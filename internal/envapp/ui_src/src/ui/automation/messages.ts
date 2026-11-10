@@ -1,6 +1,22 @@
 import type { RedevenLocale } from "../i18n";
 export const automationMessages = {
   "en-US": {
+    instructionPlaceholder: "Describe the work this step should complete…",
+    sharedContextHint: "Uses the shared workflow context",
+    outputFormat: "Output format",
+    structuredOutput: "Structured result",
+    listOutput: "List",
+    newsSourcesInstruction:
+      "Find relevant news published within the scheduled daily window. Read original sources and remove duplicates.\n\nReturn a source list with stable identities, titles, URLs and publication times. Clearly mark sources you could not access; never invent them.",
+    newsResearchInstruction:
+      "Investigate the assigned source using original material and the shared workflow context.\n\nVerify publication dates, separate confirmed facts from claims, and include source links and remaining uncertainty.",
+    newsSynthesisInstruction:
+      "Review the findings and coverage from earlier steps. Combine duplicate stories, verify major claims and cite original sources.\n\nPrepare the report in the selected output format. Record missing sources and unresolved claims as gaps.",
+    inspectionTargetsInstruction:
+      "Inspect only the assigned cluster using its explicit connection and permitted read-only tools. Record the observation time, identity, availability, workload status and findings.\n\nKeep inaccessible targets visibly unavailable. Do not modify infrastructure.",
+    inspectionSynthesisInstruction:
+      "Review every cluster result and the coverage record. Summarize observation time, health per cluster, completed versus total targets, and unavailable targets.\n\nKeep missing evidence visible as a coverage gap. A completed task does not establish that a cluster is healthy.",
+
     toolNames: {
       http_get: "Read webpage",
       containers_list: "List containers",
@@ -181,6 +197,22 @@ export const automationMessages = {
     pinnedVersion: "Pinned version",
   },
   "ko-KR": {
+    instructionPlaceholder: "이 단계에서 수행할 작업을 설명하세요…",
+    sharedContextHint: "전체 워크플로 컨텍스트 공유",
+    outputFormat: "출력 형식",
+    structuredOutput: "구조화된 결과",
+    listOutput: "목록",
+    newsSourcesInstruction:
+      "예약된 날짜의 시간 범위에 게시된 주요 뉴스를 찾고 원문을 읽어 중복 보도를 정리하세요.\n\n각 출처에 일관된 식별자를 부여하고 제목, URL, 게시 시간을 기록하세요. 접근할 수 없는 출처는 명시하고 내용을 꾸며 내지 마세요.",
+    newsResearchInstruction:
+      "공유 워크플로 컨텍스트를 참고하여 배정된 원문을 조사하세요.\n\n게시 날짜를 확인하고 검증된 사실과 주장을 구분하세요. 출처 링크와 남은 불확실성을 기록하세요.",
+    newsSynthesisInstruction:
+      "앞선 단계의 조사 결과와 조사 범위를 검토하세요. 중복 보도를 합치고 주요 주장을 검증하며 원문을 인용하세요.\n\n선택한 출력 형식에 맞춰 보고서를 작성하고 누락된 출처와 미확인 주장을 기록하세요.",
+    inspectionTargetsInstruction:
+      "지정된 연결과 허용된 읽기 전용 도구로 배정된 클러스터만 점검하세요. 관측 시간, 식별자, 가용성, 워크로드 상태와 발견 사항을 기록하세요.\n\n접근할 수 없는 대상을 정상으로 표시하거나 인프라를 수정하지 마세요.",
+    inspectionSynthesisInstruction:
+      "모든 클러스터 결과와 점검 범위를 검토하세요. 관측 시간, 대상별 상태, 완료 수와 전체 수, 접근 불가 대상을 요약하세요.\n\n누락된 증거는 점검 공백으로 남겨 두세요. 작업 완료만으로 정상 상태를 추정하지 마세요.",
+
     toolNames: {
       http_get: "웹페이지 읽기",
       containers_list: "컨테이너 목록",
@@ -360,6 +392,22 @@ export const automationMessages = {
     pinnedVersion: "고정 버전",
   },
   "es-ES": {
+    instructionPlaceholder: "Describe el trabajo que debe realizar este paso…",
+    sharedContextHint: "Usa el contexto compartido del flujo",
+    outputFormat: "Formato de salida",
+    structuredOutput: "Resultado estructurado",
+    listOutput: "Lista",
+    newsSourcesInstruction:
+      "Busca noticias relevantes publicadas en el intervalo diario programado. Lee las fuentes originales y elimina duplicados.\n\nPrepara una lista con identificadores estables, títulos, URL y fechas de publicación. Señala las fuentes inaccesibles sin inventar su contenido.",
+    newsResearchInstruction:
+      "Investiga la fuente original asignada con ayuda del contexto compartido del flujo.\n\nVerifica las fechas, distingue los hechos confirmados de las afirmaciones e incluye enlaces y las incertidumbres pendientes.",
+    newsSynthesisInstruction:
+      "Revisa los resultados anteriores y su cobertura. Agrupa noticias duplicadas, verifica las afirmaciones principales y cita las fuentes originales.\n\nPrepara el informe en el formato elegido y registra las fuentes ausentes y las afirmaciones sin resolver.",
+    inspectionTargetsInstruction:
+      "Inspecciona solo el clúster asignado con su conexión explícita y las herramientas de solo lectura autorizadas. Registra la hora, identidad, disponibilidad, estado de las cargas y hallazgos.\n\nMarca los destinos inaccesibles como no disponibles. No modifiques la infraestructura.",
+    inspectionSynthesisInstruction:
+      "Revisa los resultados de todos los clústeres y la cobertura. Resume la hora, el estado por clúster, los destinos completados y totales y los no disponibles.\n\nConserva los vacíos de evidencia. Completar una tarea no demuestra que el clúster esté sano.",
+
     toolNames: {
       http_get: "Leer página web",
       containers_list: "Listar contenedores",
@@ -544,6 +592,22 @@ export const automationMessages = {
     pinnedVersion: "Versión fijada",
   },
   "ja-JP": {
+    instructionPlaceholder: "このステップで行う作業を記述…",
+    sharedContextHint: "ワークフロー全体のコンテキストを共有",
+    outputFormat: "出力形式",
+    structuredOutput: "構造化された結果",
+    listOutput: "リスト",
+    newsSourcesInstruction:
+      "予定日の対象時間内に公開された重要なニュースを探し、一次資料を読み、重複をまとめます。\n\n各情報源に一貫した識別子を付け、見出し、URL、公開日時を整理します。アクセスできない情報源は明記し、内容を創作しないでください。",
+    newsResearchInstruction:
+      "割り当てられた一次資料を、共有コンテキストと照合して調査します。\n\n公開日を確認し、確認済みの事実と主張を区別します。出典のリンクと残る不確実性を記録してください。",
+    newsSynthesisInstruction:
+      "前のステップの調査結果と網羅性を確認します。重複する報道をまとめ、主要な主張を検証し、一次資料を引用します。\n\n指定の出力形式でレポートを作成し、不足する情報源と未確認の主張を記録してください。",
+    inspectionTargetsInstruction:
+      "指定された接続と許可済みの読み取り専用ツールで、割り当てられたクラスターだけを点検します。観測日時、識別子、可用性、ワークロードの状態と所見を記録します。\n\nアクセスできない対象を正常と判断せず、インフラを変更しないでください。",
+    inspectionSynthesisInstruction:
+      "全クラスターの結果と点検範囲を確認し、観測日時、各対象の健全性、完了数と総数、アクセスできない対象をまとめます。\n\n証拠の不足は明記してください。タスクの完了だけで正常とは判断しないでください。",
+
     toolNames: {
       http_get: "Webページを読む",
       containers_list: "コンテナー一覧",
@@ -724,6 +788,22 @@ export const automationMessages = {
     pinnedVersion: "固定バージョン",
   },
   "zh-CN": {
+    instructionPlaceholder: "描述这一步要完成的工作…",
+    sharedContextHint: "自动共享整个流程的工作上下文",
+    outputFormat: "输出格式",
+    structuredOutput: "结构化结果",
+    listOutput: "列表",
+    newsSourcesInstruction:
+      "查找当天计划时间范围内的重要新闻，优先阅读原始来源，合并重复报道。\n\n整理新闻标题、链接和发布时间，为每个来源保留稳定标识。无法访问的来源应明确说明，不编造内容。",
+    newsResearchInstruction:
+      "深入阅读分配到的原始材料，结合已有流程上下文核验新闻。\n\n确认发布时间，区分已证实的事实与各方主张，保留来源链接，并说明仍未解决的疑问。",
+    newsSynthesisInstruction:
+      "阅读前面步骤的研究结果与覆盖情况，合并同一事件的报道，核验主要结论，并引用原始来源。\n\n按照输出格式整理日报，将缺失来源和未确认的结论记录为证据缺口。",
+    inspectionTargetsInstruction:
+      "使用指定连接和已授权的只读工具，巡检当前分配到的集群。记录观测时间、集群标识、可用性、工作负载状态与发现的问题。\n\n无法访问的集群应明确标记为不可用，不将其视为健康，也不修改任何基础设施。",
+    inspectionSynthesisInstruction:
+      "汇总所有集群的巡检结果与覆盖情况，呈现观测时间、各集群健康状态、已完成与目标总数，以及无法访问的目标。\n\n缺失的证据应保留为覆盖缺口，不能根据任务完成状态推断集群健康。",
+
     toolNames: {
       http_get: "读取网页",
       containers_list: "列出容器",
@@ -901,6 +981,22 @@ export const automationMessages = {
     pinnedVersion: "固定版本",
   },
   "pt-BR": {
+    instructionPlaceholder: "Descreva o trabalho que esta etapa deve realizar…",
+    sharedContextHint: "Usa o contexto compartilhado do fluxo",
+    outputFormat: "Formato de saída",
+    structuredOutput: "Resultado estruturado",
+    listOutput: "Lista",
+    newsSourcesInstruction:
+      "Encontre notícias relevantes no período diário agendado. Leia as fontes originais e reúna matérias duplicadas.\n\nMonte uma lista com identificadores estáveis, títulos, URLs e horários de publicação. Indique fontes inacessíveis sem inventar conteúdo.",
+    newsResearchInstruction:
+      "Investigue a fonte original atribuída usando o contexto compartilhado do fluxo.\n\nVerifique as datas, diferencie fatos confirmados de alegações e inclua links e incertezas restantes.",
+    newsSynthesisInstruction:
+      "Revise os resultados anteriores e a cobertura. Reúna notícias duplicadas, verifique as principais alegações e cite fontes originais.\n\nPrepare o relatório no formato escolhido e registre fontes ausentes e alegações não resolvidas.",
+    inspectionTargetsInstruction:
+      "Inspecione apenas o cluster atribuído com a conexão explícita e as ferramentas de leitura autorizadas. Registre horário, identificação, disponibilidade, estado das cargas e constatações.\n\nMarque destinos inacessíveis como indisponíveis. Não altere a infraestrutura.",
+    inspectionSynthesisInstruction:
+      "Revise os resultados de todos os clusters e a cobertura. Resuma horário, saúde de cada cluster, destinos concluídos e totais e os indisponíveis.\n\nMantenha as lacunas de evidência. Uma tarefa concluída não comprova que o cluster está saudável.",
+
     toolNames: {
       http_get: "Ler página web",
       containers_list: "Listar contêineres",
@@ -1081,6 +1177,22 @@ export const automationMessages = {
     pinnedVersion: "Versão fixada",
   },
   "de-DE": {
+    instructionPlaceholder: "Beschreibe die Aufgabe dieses Schritts…",
+    sharedContextHint: "Nutzt den gemeinsamen Workflow-Kontext",
+    outputFormat: "Ausgabeformat",
+    structuredOutput: "Strukturiertes Ergebnis",
+    listOutput: "Liste",
+    newsSourcesInstruction:
+      "Finde relevante Nachrichten im geplanten Tageszeitraum. Lies Originalquellen und fasse doppelte Meldungen zusammen.\n\nErstelle eine Quellenliste mit stabilen Kennungen, Titeln, URLs und Veröffentlichungszeiten. Kennzeichne nicht erreichbare Quellen; erfinde keine Inhalte.",
+    newsResearchInstruction:
+      "Untersuche die zugewiesene Originalquelle anhand des gemeinsamen Workflow-Kontexts.\n\nPrüfe das Veröffentlichungsdatum, trenne bestätigte Fakten von Behauptungen und dokumentiere Quellenlinks sowie verbleibende Unsicherheit.",
+    newsSynthesisInstruction:
+      "Prüfe die bisherigen Ergebnisse und ihre Abdeckung. Fasse doppelte Meldungen zusammen, verifiziere wichtige Aussagen und zitiere Originalquellen.\n\nErstelle den Bericht im gewählten Ausgabeformat. Halte fehlende Quellen und offene Fragen als Lücken fest.",
+    inspectionTargetsInstruction:
+      "Prüfe nur den zugewiesenen Cluster über die angegebene Verbindung und erlaubte, nur lesende Werkzeuge. Erfasse Zeitpunkt, Kennung, Verfügbarkeit, Workload-Status und Befunde.\n\nKennzeichne unerreichbare Ziele als nicht verfügbar. Verändere keine Infrastruktur.",
+    inspectionSynthesisInstruction:
+      "Prüfe alle Cluster-Ergebnisse und die Abdeckung. Fasse Beobachtungszeit, Zustand je Cluster, erledigte und gesamte Ziele sowie unerreichbare Ziele zusammen.\n\nHalte fehlende Belege als Lücken fest. Eine abgeschlossene Aufgabe belegt keinen gesunden Cluster.",
+
     toolNames: {
       http_get: "Webseite lesen",
       containers_list: "Container auflisten",
@@ -1265,6 +1377,22 @@ export const automationMessages = {
     pinnedVersion: "Fixierte Version",
   },
   "fr-FR": {
+    instructionPlaceholder: "Décrivez le travail à réaliser à cette étape…",
+    sharedContextHint: "Utilise le contexte partagé du workflow",
+    outputFormat: "Format de sortie",
+    structuredOutput: "Résultat structuré",
+    listOutput: "Liste",
+    newsSourcesInstruction:
+      "Recherchez les actualités pertinentes dans la période quotidienne planifiée. Lisez les sources originales et regroupez les doublons.\n\nDressez une liste avec des identifiants stables, les titres, les URL et les dates de publication. Signalez les sources inaccessibles sans inventer leur contenu.",
+    newsResearchInstruction:
+      "Étudiez la source originale attribuée en vous appuyant sur le contexte partagé du workflow.\n\nVérifiez les dates, distinguez les faits confirmés des affirmations et indiquez les liens ainsi que les incertitudes restantes.",
+    newsSynthesisInstruction:
+      "Examinez les résultats précédents et leur couverture. Regroupez les sujets en double, vérifiez les affirmations majeures et citez les sources originales.\n\nPréparez le rapport au format choisi et consignez les sources manquantes et les affirmations non résolues.",
+    inspectionTargetsInstruction:
+      "Inspectez uniquement le cluster attribué avec sa connexion explicite et les outils autorisés en lecture seule. Notez la date, son identifiant, sa disponibilité, les charges de travail et les constats.\n\nSignalez les cibles inaccessibles comme indisponibles. Ne modifiez pas l’infrastructure.",
+    inspectionSynthesisInstruction:
+      "Examinez les résultats de tous les clusters et la couverture. Résumez la date d’observation, leur état, le nombre de cibles traitées et total, ainsi que les cibles indisponibles.\n\nConservez les lacunes de preuve. Une tâche terminée ne prouve pas le bon état du cluster.",
+
     toolNames: {
       http_get: "Lire une page web",
       containers_list: "Lister les conteneurs",
@@ -1448,6 +1576,22 @@ export const automationMessages = {
     pinnedVersion: "Version fixée",
   },
   "zh-TW": {
+    instructionPlaceholder: "描述這個步驟要完成的工作…",
+    sharedContextHint: "自動共用整個流程的工作脈絡",
+    outputFormat: "輸出格式",
+    structuredOutput: "結構化結果",
+    listOutput: "清單",
+    newsSourcesInstruction:
+      "查找當天排程時間範圍內的重要新聞，優先閱讀原始來源，合併重複報導。\n\n整理新聞標題、連結與發布時間，為每個來源保留穩定識別碼。無法存取的來源應明確說明，不捏造內容。",
+    newsResearchInstruction:
+      "深入閱讀分配到的原始資料，結合既有流程脈絡查證新聞。\n\n確認發布時間，區分已證實的事實與各方主張，保留來源連結，並說明尚未釐清的疑問。",
+    newsSynthesisInstruction:
+      "閱讀先前步驟的研究結果與涵蓋情形，合併同一事件的報導，查證主要結論，並引用原始來源。\n\n依照輸出格式整理日報，將缺失來源與未確認的結論記錄為證據缺口。",
+    inspectionTargetsInstruction:
+      "使用指定連線與已授權的唯讀工具，巡檢目前分配到的叢集。記錄觀測時間、叢集識別碼、可用性、工作負載狀態與發現的問題。\n\n無法存取的叢集應明確標示為無法使用，不視為健康，也不修改任何基礎設施。",
+    inspectionSynthesisInstruction:
+      "彙整所有叢集的巡檢結果與涵蓋情形，呈現觀測時間、各叢集健康狀態、已完成與目標總數，以及無法存取的目標。\n\n缺失的證據應保留為涵蓋缺口，不可根據工作完成狀態推斷叢集健康。",
+
     toolNames: {
       http_get: "讀取網頁",
       containers_list: "列出容器",
@@ -1625,6 +1769,22 @@ export const automationMessages = {
     pinnedVersion: "固定版本",
   },
   "ru-RU": {
+    instructionPlaceholder: "Опишите задачу этого шага…",
+    sharedContextHint: "Использует общий контекст процесса",
+    outputFormat: "Формат вывода",
+    structuredOutput: "Структурированный результат",
+    listOutput: "Список",
+    newsSourcesInstruction:
+      "Найдите важные новости за запланированный дневной период. Прочитайте первоисточники и объедините повторяющиеся сообщения.\n\nПодготовьте список со стабильными идентификаторами, заголовками, URL и временем публикации. Укажите недоступные источники, не выдумывая их содержание.",
+    newsResearchInstruction:
+      "Изучите назначенный первоисточник с учётом общего контекста процесса.\n\nПроверьте даты, отделите подтверждённые факты от утверждений, сохраните ссылки и укажите оставшуюся неопределённость.",
+    newsSynthesisInstruction:
+      "Изучите предыдущие результаты и полноту охвата. Объедините повторяющиеся новости, проверьте основные утверждения и приведите ссылки на первоисточники.\n\nПодготовьте отчёт в выбранном формате. Зафиксируйте отсутствующие источники и неразрешённые вопросы.",
+    inspectionTargetsInstruction:
+      "Проверяйте только назначенный кластер через указанное подключение и разрешённые инструменты чтения. Запишите время, идентификатор, доступность, состояние нагрузок и результаты.\n\nПомечайте недоступные цели явно. Не изменяйте инфраструктуру.",
+    inspectionSynthesisInstruction:
+      "Изучите результаты всех кластеров и охват проверки. Укажите время наблюдения, состояние каждого кластера, число проверенных и всех целей, недоступные цели.\n\nСохраняйте пробелы в доказательствах. Завершение задачи не означает исправность кластера.",
+
     toolNames: {
       http_get: "Чтение веб-страницы",
       containers_list: "Список контейнеров",

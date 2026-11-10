@@ -828,6 +828,12 @@ it.each(["light", "dark"])(
     await page.screenshot({
       path: `__screenshots__/redesign-inspector-${theme}.png`,
     });
+    await page.screenshot({
+      element: document.querySelector<HTMLElement>(
+        ".automation-inspector-window",
+      )!,
+      path: `__screenshots__/inspector-detail-${theme}.png`,
+    });
     await page
       .getByRole("button", { name: "关闭", exact: true })
       .last()
@@ -1110,3 +1116,42 @@ it.each(["Condition", "Join", "Render report", "Deliver artifact"])(
     if (label === "Deliver artifact") expect(saved?.require_review).toBe(true);
   },
 );
+
+it("changes the node type in its titlebar and manages dependency chips without a form", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Report", exact: true }).click();
+  await expect
+    .poll(
+      () => document.querySelector(".automation-dependency-chip")?.textContent,
+    )
+    .toBe("Research");
+  await page.getByRole("button", { name: "Depends on", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Research", exact: true }).click();
+  await expect
+    .poll(() => document.querySelectorAll(".automation-dependency-chip").length)
+    .toBe(0);
+  await userEvent.keyboard("{Escape}");
+  await page.getByRole("button", { name: "Type", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Fixed tool", exact: true }).click();
+  await expect
+    .poll(() =>
+      document.querySelector('[data-node-id="render"] .lucide-wrench'),
+    )
+    .not.toBeNull();
+  await expect
+    .poll(() =>
+      document.querySelector(".automation-node-type-trigger .lucide-wrench"),
+    )
+    .not.toBeNull();
+  await page
+    .getByRole("textbox", { name: "Source URL", exact: true })
+    .fill("https://example.test/report");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.nodes[1]).toMatchObject({
+    id: "render",
+    title: "Report",
+    kind: "tool",
+    depends_on: [],
+    parameters: { url: "https://example.test/report" },
+  });
+});

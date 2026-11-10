@@ -8,6 +8,7 @@ import {
   type Run,
 } from './api';
 import { automationMessages, automationText } from './messages';
+import { starterDefinition } from './templates';
 import { SUPPORTED_LOCALES } from '../i18n/localeMeta';
 const node = (id: string, depends_on: string[] = []): FlowNode => ({
   id,
@@ -88,4 +89,16 @@ describe('workflow projection', () => {
       }
     },
   );
+});
+
+it.each(SUPPORTED_LOCALES)('creates localized starter instructions with a stable source contract in %s', locale => {
+  const t = (key: string) => automationText(locale, key);
+  const news = starterDefinition('news', t, 'provider/model', '/work');
+  expect(news.nodes[0].instruction).toBe(t('newsSourcesInstruction'));
+  expect(news.nodes[1].instruction).toBe(t('newsResearchInstruction'));
+  expect(news.nodes[3].instruction).toBe(t('newsSynthesisInstruction'));
+  expect(news.nodes[0].output_schema).toMatchObject({ type: 'array', items: { required: ['id', 'label', 'data'], properties: { data: { required: ['url', 'title', 'published_at'] } } } });
+  const inspection = starterDefinition('inspection', t, 'provider/model', '/work');
+  expect(inspection.nodes[0].instruction).toBe(t('inspectionTargetsInstruction'));
+  expect(inspection.nodes[2].instruction).toBe(t('inspectionSynthesisInstruction'));
 });

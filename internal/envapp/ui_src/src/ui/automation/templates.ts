@@ -78,8 +78,7 @@ export function starterDefinition(
         title: translateAutomation('newsSources'),
         kind: 'agent',
         depends_on: [],
-        instruction:
-          'Identify relevant news within the scheduled daily window. Fetch original sources. Return a deduplicated array of {id,label,data:{url,title,published_at}}. Stable IDs must use source identity. Do not fabricate inaccessible sources.',
+        instruction: translateAutomation('newsSourcesInstruction'),
         output_schema: {
           type: 'array',
           items: {
@@ -88,7 +87,7 @@ export function starterDefinition(
             properties: {
               id: { type: 'string' },
               label: { type: 'string' },
-              data: { type: 'object' },
+              data: { type: 'object', required: ['url', 'title', 'published_at'], properties: { url: { type: 'string' }, title: { type: 'string' }, published_at: { type: 'string' } } },
             },
           },
         },
@@ -100,8 +99,7 @@ export function starterDefinition(
         depends_on: ['sources'],
         items_from: 'sources',
         concurrency: 3,
-        instruction:
-          'Investigate the assigned source using original material. Read the shared workflow context, verify publication dates and distinguish confirmed facts from claims. Return title, detail, sources, and explicit uncertainty.',
+        instruction: translateAutomation('newsResearchInstruction'),
         output_schema: { type: 'object' },
       },
       {
@@ -116,8 +114,7 @@ export function starterDefinition(
         title: translateAutomation('newsSynthesis'),
         kind: 'agent',
         depends_on: ['coverage'],
-        instruction:
-          'Read all source results and coverage in the workflow context. Deduplicate stories, verify major claims and cite original URLs. Produce the agreed report structure. Explicitly list missing sources and unresolved claims in gaps.',
+        instruction: translateAutomation('newsSynthesisInstruction'),
         output_schema: resultSchema,
       },
       report,
@@ -132,8 +129,7 @@ export function starterDefinition(
         depends_on: [],
         items: [],
         concurrency: 3,
-        instruction:
-          'Inspect only the assigned cluster using its explicit connection and permitted read-only tools. Record observation time, cluster ID, availability, workload status and findings. Never mark inaccessible targets healthy. Do not modify infrastructure.',
+        instruction: translateAutomation('inspectionTargetsInstruction'),
         output_schema: {
           type: 'object',
           required: ['cluster_id', 'observed_at', 'status', 'findings'],
@@ -158,8 +154,7 @@ export function starterDefinition(
         title: translateAutomation('inspectionSynthesis'),
         kind: 'agent',
         depends_on: ['coverage'],
-        instruction:
-          'Read the coverage record and every cluster result from workflow context. Produce a fixed-format inspection report. Include observed time, per-cluster health, completed/total coverage and unavailable targets. Missing evidence must remain a coverage gap. Do not infer health from task completion.',
+        instruction: translateAutomation('inspectionSynthesisInstruction'),
         output_schema: resultSchema,
       },
       report,

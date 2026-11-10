@@ -10118,7 +10118,7 @@
         "title": "Scheduled workflows and shared Flower work",
         "type": "Architecture Contract"
       },
-      "body_length": 10360,
+      "body_length": 10669,
       "summary": "Automation owns definitions, context and artifacts; ReDevPlugin owns durable scheduling and published agent.work. Canonical Floret owns admission, execution, approval and observation, with no second model runtime. Tessiven business linkage is deferred.",
       "sections": [
         {
@@ -10132,8 +10132,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "The library offers starter workflows, search, publication filters and compact graph previews. The independent editor consumes published Floe InfiniteCanvas, FloatingWindow and SurfaceFloatingLayer primitives. A typed bottom dock supports click/drop placement; nodes support dragging, keyboard movement, accessible context actions and cycle-safe dependency connections. Viewport and node positions live in owner/environment/workflow-scoped UI storage, not the execution definition. Definition and layout edits share bounded undo/redo; tab changes retain the canvas and history.\n\nNode configuration and workflow settings use separate floating inspectors. Common tool parameters, parallel items and conditions have ordinary fields; JSON/schema and execution policies expand on demand. Structured edits synchronize their raw fields; removing a node/item clears only its obsolete validation state. The dedicated Flower conversation floats over the canvas, retains its editor while hidden, and reports visibility to the canonical surface. The global companion yields on Automation just as on Tessiven; ordinary chat drafts stay mounted. Scheduling, expiring authorization, run history, shared context and artifact review remain distinct actions, with responsive layouts, localized copy and reduced-motion support.\n\nConflicts retain drafts; rebasing requires saved-version review, replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls cannot regress run revision. Authenticated transport downloads artifacts. Local drafts, layouts and offline intents grant no execution authority.",
-          "char_count": 1620
+          "body": "The library offers starter workflows, search, publication filters and compact graph previews. The independent editor consumes published Floe InfiniteCanvas, FloatingWindow and SurfaceFloatingLayer primitives. A typed bottom dock supports click/drop placement; nodes support dragging, keyboard movement, accessible context actions and cycle-safe dependency connections. Viewport and node positions live in owner/environment/workflow-scoped UI storage, not the execution definition. Definition and layout edits share bounded undo/redo; tab changes retain the canvas and history.\n\nNode configuration and workflow settings use separate floating inspectors. Node titles edit inline; type selection lives in the titlebar and dependencies appear as selectable node chips. Localized starter instructions describe work in the chosen language, with machine field names retained by output schemas. Common tool parameters, parallel items and conditions have ordinary fields; JSON/schema and execution policies expand on demand. Structured edits synchronize their raw fields; removing a node/item clears only its obsolete validation state. The dedicated Flower conversation floats over the canvas, retains its editor while hidden, and reports visibility to the canonical surface. The global companion yields on Automation just as on Tessiven; ordinary chat drafts stay mounted. Scheduling and authorization keep primary actions in fixed window footers. Scheduling, expiring authorization, run history, shared context and artifact review remain distinct actions, with responsive layouts, localized copy and reduced-motion support.\n\nConflicts retain drafts; rebasing requires saved-version review, replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls cannot regress run revision. Authenticated transport downloads artifacts. Local drafts, layouts and offline intents grant no execution authority.",
+          "char_count": 1929
         },
         {
           "id": "evidence",
@@ -24937,5 +24937,5 @@
       ]
     }
   ],
-  "source_sha256": "508def54cb7f938f1a253d2fcc82b1f17bc5979c48eac6509589e126912af5fa"
+  "source_sha256": "7e431a1bc97c2acc349147c6e52fa089272738ed9abd7f5f406349e5302187d9"
 }
