@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-09"
 ---
 # Summary
 
@@ -59,11 +59,33 @@ identities immediately and remain shutdown errors, never trigger replay.
 
 # Boundaries
 
+Published Floret v7.112.0 binds streaming output atomically before PTY dispatch.
+Redeven repairs split/invalid UTF-8 and appends each at-most-4,000-byte chunk
+before bounded live-cache eviction. Append/read I/O does not hold the process
+state lock; uncertain append failure stops capture without resend. PTY drain
+precedes master close. Floret owns retained/observed bytes, SHA-256, sealed state,
+completeness and quota/failure reason; none establishes command success. Hashes
+describe repaired UTF-8, not raw PTY bytes.
+
+Model pages contain at most 8,000 bytes; UI process pages at most 256,000 bytes,
+always whole contiguous append sequences. Initial/completion overviews show both
+ends and an omitted-middle marker separately from pagination. `preview_omitted`
+acknowledges no sequence; reading starts at `after_seq=0`. Fresh endpoint/thread/
+namespace authorization precedes UI source reads. New streams survive restart;
+historical snapshots keep their reader. Fork pins an immutable source watermark
+without process control. Restart seals an interrupted prefix with unknown
+execution, never replay or automatic wake.
+
 No authority barriers, admission receipts, recovery handles or projection-cursor
 waits. Reads never retry settlement. Detail polling refreshes bytes, never canonical
 status or provider dispatch.
 
 # Evidence
+
+- [PTY retention](../../internal/ai/terminal_output_retention_test.go): exact
+  hash, live/sealed pages, start/middle/end, model search, UI source, restart/Fork,
+  lock responsiveness and pre-read authorization. `FLORET_OUTPUT_QUALIFICATION=1`
+  raises the real PTY fixture from 2 MiB to 50 MiB; it is not a push gate.
 
 - [Local feedback](../../internal/ai/local_tool_feedback_test.go): default/single/
   equivalent/symlink/conflicting cwd. [Service acceptance](../../internal/ai/local_tool_feedback_integration_test.go):

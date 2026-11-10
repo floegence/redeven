@@ -126,6 +126,7 @@ import type { FlowerComputerStageSessionState, FlowerComputerStageSnapshot } fro
 import { createFlowerComputerActivities } from './flowerComputerActivities';
 import { FlowerToolIcon } from './FlowerToolIcon';
 import { FlowerThreadToolPreview } from './FlowerThreadToolPreview';
+import { FlowerRetainedOutput } from './FlowerRetainedOutput';
 import { FlowerActivityPreview } from './FlowerActivityPreview';
 import { FlowerComposerContextIndicator } from './chat/FlowerComposerContextIndicator';
 import { FlowerMessageImage } from './chat/FlowerMessageImage';
@@ -11169,6 +11170,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const [processHasMore, setProcessHasMore] = createSignal(false);
     const [liveError, setLiveError] = createSignal('');
     const [observationUnavailable, setObservationUnavailable] = createSignal(false);
+    const [outputRetention, setOutputRetention] = createSignal<FlowerTerminalProcessSnapshot['retention']>();
     const [restoredProcessStatus, setRestoredProcessStatus] = createSignal<FlowerActivityStatus | ''>('');
     const outputViewport = createTerminalOutputViewportController({
       interaction: { root: document.documentElement, attribute: FLOE_HOT_INTERACTION_ATTR },
@@ -11281,6 +11283,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
     const applyTerminalSnapshot = (snapshot: FlowerTerminalProcessSnapshot) => {
       if (snapshot.process_id !== processID()) throw new Error('Terminal output process changed.');
+      setOutputRetention(snapshot.retention);
       const output = terminalSnapshotOutput(snapshot);
       const mergedOutput = terminalVisibleOutputStore.appendDelta(terminalIdentity(), {
         output,
@@ -11490,6 +11493,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={terminal().operation !== 'write' && (terminal().has_more || terminal().truncated)}>
           <p class="flower-activity-terminal-notice">{copy().chat.terminalPartialOutput}</p>
         </Show>
+        <Show when={outputRetention()}>{retention => <p class="flower-activity-terminal-notice">
+          {copy().chat.toolActivity.outputBytes.replace('{count}', String(retention().retained_bytes))}
+          <Show when={retention().sealed || retention().reason}> · {retention().complete ? copy().chat.toolActivity.outputComplete : copy().chat.toolActivity.outputIncomplete}</Show>
+        </p>}</Show>
         <Show when={liveError()}>
           <div class="flower-activity-detail-recovery" role="status">
             <span>{copy().chat.history.failed}</span>
@@ -12090,6 +12097,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       onCleanup(() => controller.abort());
     });
     const threadPreviewTool = () => item().status === 'success' && ['thread_query', 'thread_read', 'threads.aggregate'].includes(historicalToolName(item().tool_name ?? '')) && Boolean(props.adapter.loadToolPreview);
+    const savedOutputRequest = createMemo(() => {
+      if (!props.adapter.loadToolPreview || !['success', 'error', 'unknown', 'canceled'].includes(item().status) || !item().tool_name) return undefined;
+      const request = { thread_id: trimString(timeline().thread_id), turn_id: trimString(timeline().turn_id), run_id: trimString(timeline().run_id), tool_call_id: trimString(item().tool_id) };
+      return Object.values(request).every(Boolean) ? request : undefined;
+    }, undefined, { equals: (a, b) => a?.thread_id === b?.thread_id && a?.turn_id === b?.turn_id && a?.run_id === b?.run_id && a?.tool_call_id === b?.tool_call_id });
     const [previewRequest, setPreviewRequest] = createSignal<FlowerToolPreviewRequest>();
     const [retainedToolPreview, setRetainedToolPreview] = createSignal<{ request: FlowerToolPreviewRequest; value: FlowerToolPreview }>();
     let previewLoad = 0;
@@ -12273,6 +12285,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {copy().chat.toolApprovalRejectedDetail}
                   </div>
                 </Show>
+                <Show when={savedOutputRequest()} keyed>{request =>
+                  <FlowerRetainedOutput request={request} load={props.adapter.loadToolPreview!} active={visible() && open()} copy={copy().chat} />
+                }</Show>
                 <Show when={threadPreviewTool() && previewRequest()} fallback={null}>
                   <FlowerThreadToolPreview preview={retainedToolPreview()?.request === previewRequest() ? retainedToolPreview()?.value : undefined} loading={toolPreview.loading}
                     failed={Boolean(toolPreview.error)} retry={() => { void reloadToolPreview(); }} copy={copy().chat} />

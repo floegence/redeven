@@ -211,7 +211,7 @@ func normalizeTruncatedToolPayload(toolName string, payload any) (any, bool, err
 			if err != nil {
 				return nil, false, err
 			}
-			if excerpt, cut := truncateByRunes(string(raw), 4000); cut {
+			if excerpt, cut := toolHeadTailPreview(string(raw), 4000), len(raw) > 4000; cut {
 				record[field] = map[string]any{"raw": excerpt, "truncated": true}
 				truncated = true
 			}
@@ -242,7 +242,7 @@ func normalizeTruncatedToolPayload(toolName string, payload any) (any, bool, err
 		if err != nil {
 			return nil, false, err
 		}
-		trimmed, truncated := truncateByRunes(string(b), 4000)
+		trimmed, truncated := toolHeadTailPreview(string(b), modelToolPreviewBytes), len(b) > modelToolPreviewBytes
 		if truncated {
 			return map[string]any{"raw": trimmed, "truncated": true}, true, nil
 		}

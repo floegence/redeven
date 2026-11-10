@@ -38,7 +38,8 @@ func builtInThreadQueryToolDefinitions() []ToolDef {
 			"title":     map[string]any{"type": "string", "description": "Optional literal, case-insensitive title fragment; only for threads."},
 			"limit":     map[string]any{"type": "integer", "minimum": 1, "maximum": 200}, "cursor": str,
 		}, []string{}),
-		add("thread_read", "Read complete content from a thread_query ref in bounded UTF-8 chunks. Follow next_cursor with unchanged ref until complete; query again if the ref expires or access changes.", map[string]any{"ref": str, "cursor": str}, []string{"ref"}),
+		add("thread_read", "Read a thread_query ref or retained output:v1: ref in bounded UTF-8 chunks. Follow next_cursor with the same ref. Output refs additionally support offset and max_bytes (default 8000, maximum 65536). A ref never grants access; output completeness is independent from execution status.", map[string]any{"ref": str, "cursor": str, "offset": map[string]any{"type": "integer", "minimum": 0}, "max_bytes": map[string]any{"type": "integer", "minimum": 4, "maximum": 65536}}, []string{"ref"}),
+		add("tool_output_search", "Find a case-sensitive UTF-8 literal within one retained output:v1: source. No regex or cross-thread index. Each call scans at most 1 MiB; continue at next_offset with the same ref and literal.", map[string]any{"ref": str, "literal": map[string]any{"type": "string", "minLength": 1, "maxLength": 256}, "offset": map[string]any{"type": "integer", "minimum": 0}, "max_matches": map[string]any{"type": "integer", "minimum": 1, "maximum": 32}}, []string{"ref", "literal"}),
 	}
 }
 
@@ -98,13 +99,10 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 	if err != nil {
 		return nil, err
 	}
-	reader, ok := s.threadRuntime.(flruntime.ThreadQueryReader)
-	if !ok {
-		return nil, errors.New("thread query is unavailable")
-	}
+	reader, queryAvailable := s.threadRuntime.(flruntime.ThreadQueryReader)
 	decode := func(out any) error {
 		queryArgs := args
-		if name == "thread_query" || name == "thread_read" {
+		if isThreadQueryTool(name) {
 			queryArgs = cloneAnyMap(args)
 			delete(queryArgs, "description")
 		}
@@ -121,6 +119,9 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 	}
 	switch name {
 	case "thread_query":
+		if !queryAvailable {
+			return nil, errors.New("thread query is unavailable")
+		}
 		var browse threadBrowseInput
 		if err := decode(&browse); err != nil {
 			return nil, err
@@ -150,6 +151,16 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 		page, err := reader.Query(ctx, scope, input)
 		return page, threadQueryToolError(err)
 	case "thread_read":
+		if strings.HasPrefix(anyToString(args["ref"]), "output:v1:") {
+			var input retainedOutputReadInput
+			if err := decode(&input); err != nil {
+				return nil, err
+			}
+			return s.readRetainedToolOutput(ctx, scope, input, false)
+		}
+		if !queryAvailable {
+			return nil, errors.New("thread query is unavailable")
+		}
 		var input threadquery.ReadInput
 		if err := decode(&input); err != nil {
 			return nil, err
@@ -157,6 +168,12 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 		page, err := reader.Read(ctx, scope, input)
 		return page, threadQueryToolError(err)
 
+	case "tool_output_search":
+		var input retainedOutputReadInput
+		if err := decode(&input); err != nil {
+			return nil, err
+		}
+		return s.readRetainedToolOutput(ctx, scope, input, true)
 	default:
 		return nil, errors.New("unknown thread query tool")
 	}
@@ -207,7 +224,7 @@ func (threadQueryIndexNotReadyFailure) ThreadQueryIndexNotReady() bool { return 
 
 func isThreadQueryTool(name string) bool {
 	switch name {
-	case "thread_query", "thread_read":
+	case "thread_query", "thread_read", "tool_output_search":
 		return true
 	}
 	return false

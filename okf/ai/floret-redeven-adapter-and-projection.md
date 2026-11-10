@@ -33,6 +33,15 @@ JSON types and complete content remain intact; the archive reference never
 authorizes execution or retry. Provider-boundary tests assert this envelope
 and the unchanged underlying result through Retry and restart.
 
+Published Floret v7.112.0 owns full-output plans, head/tail projection and retained
+sources. Flower captures privacy-processed results before display-only pruning,
+including patch mutations, then budgets generic valid JSON envelopes to 8,000
+UTF-8 bytes with both ends and an explicit omitted-middle marker. Structured
+status/error/outcome stay outside preview text. JSON escaping counts toward the
+budget. Specialized file pagination, Computer/media, complete child reports and
+plugin identity/readiness retain their typed boundaries. Never slice encoded
+JSON a second time. Content loss does not invite replay or confirmation.
+
 [Final encoder](../../internal/ai/tool_result_encoding.go) applies execution facts/content policy/JSON, then Text plus independent Decoder.UseNumber structured snapshot. Activity separately projects valid source; truncation cannot alter model content. Floret's uncertain-effect warning sits outside payload budget, preserving complete diagnostics through provider/restart/retry.
 
 Optional encoding loss emits factual error and continues provider loop, never soliciting human confirmation merely for possible mutation. Preserve result_unavailable/result_error_code separately from original owner error, invocation ID, completed_actions, needs_observation and target, including confirmed prefix/uncertain remainder. Malformed metadata cannot replace classification. Empty prefix proves no absence of effects; invocation completion is not task success. Model chooses authorized observation/work; never replay tools. Actual interactions/cancellation/dispatch/uncertainty retain authority; failure to encode safe result is infrastructure failure. Persisted questions keep canonical answer/cancel after restart, without host migration/auto-answer.

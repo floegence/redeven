@@ -421,6 +421,13 @@
       "terminalTimedOut": "コマンドがタイムアウトしました。",
       "terminalNoNewOutput": "新しい出力はありません。",
       "toolActivity": {
+        "savedOutput": "保存済みの出力を読む",
+        "outputPrevious": "前のページ",
+        "outputNext": "次のページ",
+        "outputBytes": "保持された UTF-8 バイト数：{count}",
+        "outputComplete": "取得完了",
+        "outputIncomplete": "取得が未完了、または継続中",
+        "outputUnavailable": "完全な出力を保持できませんでした。実行状態は変わりません。",
         "parentReportSubmit": "親タスクに報告",
         "parentReportAccepted": "受理済み",
         "parentReportRecorded": "報告を親タスクに記録しました。",

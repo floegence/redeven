@@ -254,7 +254,7 @@ it('lets the user retry a failed saved preview without replacing canonical tool 
   await waitFor(() => surface.textContent!.includes('Could not load details.'));
   const row = surface.querySelector('[data-flower-activity-item-id="query"]')!;
   expect(row.getAttribute('data-flower-activity-status')).toBe('success');
-  row.querySelector<HTMLButtonElement>('.flower-activity-detail-expand')!.click();
+  row.querySelector<HTMLButtonElement>('.flower-thread-tool-preview .flower-activity-detail-expand')!.click();
   await waitFor(() => row.textContent!.includes('Matches: 0'));
   expect(attempts).toBe(2);
 });

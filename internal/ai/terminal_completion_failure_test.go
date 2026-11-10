@@ -12,6 +12,7 @@ import (
 )
 
 type terminalCompletionFailureService struct {
+	flruntime.ThreadOutputService
 	flruntime.ThreadService
 	flruntime.ThreadHostWorkService
 	calls   int
@@ -20,6 +21,9 @@ type terminalCompletionFailureService struct {
 
 func (s *terminalCompletionFailureService) BindHostWork(context.Context, flruntime.BindHostWorkInput) error {
 	return nil
+}
+func (s *terminalCompletionFailureService) ReadHostWorkOutputChunks(context.Context, flruntime.HostWorkOutputChunksInput) (flruntime.HostWorkOutputChunkPage, error) {
+	return flruntime.HostWorkOutputChunkPage{}, s.failure
 }
 func (s *terminalCompletionFailureService) CompleteHostWork(_ context.Context, input flruntime.CompleteHostWorkInput) error {
 	s.calls++

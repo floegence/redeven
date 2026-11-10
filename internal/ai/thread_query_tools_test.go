@@ -35,7 +35,7 @@ func (r *threadQueryRecordingRuntime) Aggregate(context.Context, threadquery.Sco
 
 func TestThreadBrowseSchemasExcludeAdvancedQueries(t *testing.T) {
 	defs := builtInThreadQueryToolDefinitions()
-	if len(defs) != 2 || defs[0].Name != "thread_query" || defs[1].Name != "thread_read" || isThreadQueryTool("threads.aggregate") {
+	if len(defs) != 3 || defs[0].Name != "thread_query" || defs[1].Name != "thread_read" || defs[2].Name != "tool_output_search" || isThreadQueryTool("threads.aggregate") {
 		t.Fatalf("unexpected tools: %+v", defs)
 	}
 	var schema map[string]any
@@ -261,6 +261,8 @@ func TestThreadQueryDescriptionSchemas(t *testing.T) {
 		args := map[string]any{"object": "threads"}
 		if def.Name == "thread_read" {
 			args = map[string]any{"ref": "opaque"}
+		} else if def.Name == "tool_output_search" {
+			args = map[string]any{"ref": "output:v1:fixture", "literal": "needle"}
 		}
 		if err := validator.Validate(args); err != nil {
 			t.Fatalf("historical arguments rejected: %v", err)

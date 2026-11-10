@@ -5568,7 +5568,14 @@
         "computerObservationUnavailable": "ページを読み取れませんでした",
         "computerActionReadFailed": "操作は実行されました。要求された内容を読み取れませんでした",
         "computerActionObservedUnavailable": "操作は実行されました。ページを読み取れませんでした",
-        "computerObservationDetails": "技術的な詳細"
+        "computerObservationDetails": "技術的な詳細",
+        "savedOutput": "保存済みの出力を読む",
+        "outputPrevious": "前のページ",
+        "outputNext": "次のページ",
+        "outputBytes": "保持された UTF-8 バイト数：{count}",
+        "outputComplete": "取得完了",
+        "outputIncomplete": "取得が未完了、または継続中",
+        "outputUnavailable": "完全な出力を保持できませんでした。実行状態は変わりません。"
       },
       "toolActivityDetailsPending": "ツールの詳細を待っています",
       "toolActivityNoAdditionalDetails": "追加の詳細はありません",

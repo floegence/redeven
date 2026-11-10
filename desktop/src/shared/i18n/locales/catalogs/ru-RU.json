@@ -428,6 +428,13 @@
       "terminalTimedOut": "Превышено время ожидания команды.",
       "terminalNoNewOutput": "Нет нового вывода.",
       "toolActivity": {
+        "savedOutput": "Прочитать сохранённый вывод",
+        "outputPrevious": "Предыдущая страница",
+        "outputNext": "Следующая страница",
+        "outputBytes": "Сохранено байтов UTF-8: {count}",
+        "outputComplete": "Сбор завершён",
+        "outputIncomplete": "Сбор неполный или ещё продолжается",
+        "outputUnavailable": "Не удалось сохранить полный вывод. Статус выполнения не изменён.",
         "parentReportSubmit": "Отправить отчёт родительской задаче",
         "parentReportAccepted": "Принято",
         "parentReportRecorded": "Отчёт сохранён в родительской задаче.",

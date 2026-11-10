@@ -327,7 +327,7 @@ func TestTerminalSIGKILLPreservesUnknownWithoutReplay(t *testing.T) {
 		}
 		id := identity.ThreadID(ready["thread_id"])
 		snapshot, err := readSealedTerminal(t.Context(), svc.threadRuntime, id, ready["work_id"], 0, terminalProcessModelReadBytes)
-		if err != nil || snapshot.Status != "unknown" || snapshot.Observation != "unavailable" || snapshot.OutputAvailability != "unavailable" {
+		if err != nil || snapshot.Status != "unknown" || snapshot.Observation != "unavailable" || snapshot.OutputAvailability != "retained" || snapshot.Output != "started" || snapshot.Retention == nil || snapshot.Retention.Complete || snapshot.Retention.Reason != "interrupted" {
 			t.Fatalf("crash recovery=%+v %v", snapshot, err)
 		}
 		if _, err := svc.ReadTerminalProcess(t.Context(), testSendTurnMeta(), snapshot.RunID, ready["work_id"], 0, ready["thread_id"]); err != nil {

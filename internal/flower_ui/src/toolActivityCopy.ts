@@ -1,4 +1,12 @@
 export const toolActivityEnUS = {
+  "savedOutput": "Read saved output",
+  "outputPrevious": "Previous page",
+  "outputNext": "Next page",
+  "outputBytes": "Retained UTF-8 bytes: {count}",
+  "outputComplete": "Capture complete",
+  "outputIncomplete": "Capture incomplete or still active",
+  "outputUnavailable": "The complete output could not be retained. Execution status is unchanged.",
+
   "computerReadCompleted": "Read completed",
   "computerReadScope": "Requested scope only; a current screenshot is separate.",
   "computerContext": "Script context",

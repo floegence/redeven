@@ -421,6 +421,13 @@
       "terminalTimedOut": "명령 실행 시간이 초과되었습니다.",
       "terminalNoNewOutput": "새 출력이 없습니다.",
       "toolActivity": {
+        "savedOutput": "저장된 출력 읽기",
+        "outputPrevious": "이전 페이지",
+        "outputNext": "다음 페이지",
+        "outputBytes": "보존된 UTF-8 바이트: {count}",
+        "outputComplete": "수집 완료",
+        "outputIncomplete": "수집이 불완전하거나 진행 중",
+        "outputUnavailable": "전체 출력을 보존하지 못했습니다. 실행 상태는 변경되지 않습니다.",
         "parentReportSubmit": "상위 작업에 보고",
         "parentReportAccepted": "접수됨",
         "parentReportRecorded": "보고가 상위 작업에 기록되었습니다.",

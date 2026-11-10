@@ -3,12 +3,12 @@ type: Integration Contract
 title: Flower canonical thread queries
 tags: [flower, floret, tools, authorization, queries]
 lifecycle: contract
-reviewed_at: "2026-10-22"
+reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Flower exposes two read-only tools for finding another readable conversation
-and reading its content: `thread_query` and `thread_read`. The tool contract
+Flower exposes read-only conversation and source tools: `thread_query`,
+`thread_read`, and single-source `tool_output_search`. The tool contract
 is intentionally smaller than Floret's published general query API.
 `threads.aggregate` is not registered or dispatched.
 
@@ -31,6 +31,18 @@ is intentionally smaller than Floret's published general query API.
   and confirmed results are available only through authorized content reads.
 
 # Boundaries
+
+## Retained tool sources
+
+`thread_read` also accepts canonical `output:v1:` references. Read by `offset`
+or returned `output-offset:` cursor, never both; default 8,000/max 65,536 UTF-8
+bytes. Pages are contiguous, never skipping an overview's omitted middle.
+`tool_output_search` accepts one reference and a case-sensitive literal of
+1–256 UTF-8 bytes, default 20/max 32 matches, at most 1 MiB scanned per call.
+Continue from its returned offset; it is not a global conversation index. Both
+reconstruct readable scope, including canvas/automation restrictions, and
+require exact reference thread membership on every call. References grant no
+authority; source completeness, preview omission and execution stay separate.
 
 ## Authorization owner
 
@@ -61,6 +73,8 @@ filters without exposing those filters to Flower's model tools.
 # Evidence
 
 - [Tool contract and adapter](../../internal/ai/thread_query_tools.go).
+- [Retained readers](../../internal/ai/tool_output_read.go) and
+  [public-runtime acceptance](../../internal/ai/tool_output_retention_integration_test.go).
 - [Browsing validation](../../internal/ai/thread_query_tools_test.go) and
   [scope/cursor tests](../../internal/ai/thread_reference_query_test.go).
   [dependency boundary gate](../../scripts/check_floret_dependency_boundary.sh).

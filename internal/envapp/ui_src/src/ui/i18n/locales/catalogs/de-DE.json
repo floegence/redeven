@@ -5568,7 +5568,14 @@
         "computerObservationUnavailable": "Seite konnte nicht gelesen werden",
         "computerActionReadFailed": "Aktion ausgeführt; angeforderter Inhalt konnte nicht gelesen werden",
         "computerActionObservedUnavailable": "Aktion ausgeführt; Seite konnte nicht gelesen werden",
-        "computerObservationDetails": "Technische Details"
+        "computerObservationDetails": "Technische Details",
+        "savedOutput": "Gespeicherte Ausgabe lesen",
+        "outputPrevious": "Vorherige Seite",
+        "outputNext": "Nächste Seite",
+        "outputBytes": "Gespeicherte UTF-8-Bytes: {count}",
+        "outputComplete": "Erfassung vollständig",
+        "outputIncomplete": "Erfassung unvollständig oder noch aktiv",
+        "outputUnavailable": "Die vollständige Ausgabe konnte nicht gespeichert werden. Der Ausführungsstatus bleibt unverändert."
       },
       "toolActivityDetailsPending": "Warten auf Tool-Details",
       "toolActivityNoAdditionalDetails": "Keine weiteren Details",

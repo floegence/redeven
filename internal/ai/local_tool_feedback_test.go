@@ -90,6 +90,7 @@ func (h *terminalFeedbackHost) Start(req terminalProcessStartRequest) (*terminal
 }
 
 type terminalFeedbackWork struct {
+	flruntime.ThreadOutputService
 	flruntime.ThreadService
 	flruntime.ThreadHostWorkService
 	binds, completions int

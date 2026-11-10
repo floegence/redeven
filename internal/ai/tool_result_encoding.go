@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
+
+	fltools "github.com/floegence/floret/v7/tools"
 
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/logsafe"
@@ -30,6 +33,7 @@ type encodedModelToolResult struct {
 	result     ToolResult
 	text       []byte
 	structured map[string]any
+	fullOutput *fltools.FullOutputPlan
 }
 
 var errComputerResultTooLarge = errors.New("computer result exceeds final JSON envelope limit")
@@ -81,19 +85,78 @@ func encodeModelToolResult(result ToolResult) (encodedModelToolResult, error) {
 			}
 		}
 	}
-	var err error
-	if !isComputerUseTool(result.ToolName) && !completeReportTool(result.ToolName) {
-		var truncated bool
-		prepared.Data, truncated, err = normalizeTruncatedToolPayload(result.ToolName, result.Data)
-		prepared.Truncated = result.Truncated || truncated
-	}
-	var raw []byte
-	var snapshot map[string]any
+	// The canonical source is captured before presentation-only pruning.
+	raw, snapshot, err := encodeToolResultEnvelope(prepared)
 	if err == nil {
-		raw, snapshot, err = encodeToolResultEnvelope(prepared)
-	}
-	if err == nil {
-		return encodedModelToolResult{result: prepared, text: raw, structured: snapshot}, nil
+		if !isComputerUseTool(result.ToolName) {
+			prepared.Data, err = normalizeJSONCompatibleToolPayload(prepared.Data)
+			if err != nil {
+				return encodedModelToolResult{}, err
+			}
+		}
+		if ownsModelOutputBoundary(result.ToolName) {
+			return encodedModelToolResult{result: prepared, text: raw, structured: snapshot}, nil
+		}
+		source, sourceErr := toolResultPayload(prepared, false)
+		if sourceErr != nil {
+			return encodedModelToolResult{}, sourceErr
+		}
+		fullBytes, sourceErr := json.Marshal(source)
+		if sourceErr != nil {
+			return encodedModelToolResult{}, sourceErr
+		}
+		var full *fltools.FullOutputPlan
+		if len(raw) > modelToolPreviewBytes || string(fullBytes) != string(raw) {
+			full = &fltools.FullOutputPlan{Text: string(fullBytes), MIME: "application/json; charset=utf-8"}
+		}
+		if len(raw) <= modelToolPreviewBytes {
+			return encodedModelToolResult{result: prepared, text: raw, structured: snapshot, fullOutput: full}, nil
+		}
+		preview := map[string]any{"status": snapshot["status"], "truncated": true}
+		for _, key := range []string{"summary", "details"} {
+			if value, ok := snapshot[key].(string); ok && value != "" {
+				preview[key] = toolHeadTailPreview(value, 128)
+			}
+		}
+		if value, ok := snapshot["outcome"]; ok {
+			preview["outcome"] = value
+		}
+		if result.Error != nil {
+			preview["error"] = map[string]any{"code": result.Error.Code, "retryable": result.Error.Retryable, "message": toolHeadTailPreview(result.Error.Message, 256)}
+		}
+		// Plugin build/status contracts keep actionable identity and readiness.
+		if strings.HasPrefix(result.ToolName, "plugin_author_") {
+			data, _, projectionErr := normalizeTruncatedToolPayload(result.ToolName, prepared.Data)
+			if projectionErr != nil {
+				return encodedModelToolResult{}, projectionErr
+			}
+			preview["data"] = data
+		} else {
+			// Measure the serialized envelope, including JSON escaping and marker.
+			// Floret remains the sole owner of head/tail selection.
+			low, high := 64, modelToolPreviewBytes
+			for low < high {
+				mid := (low + high + 1) / 2
+				preview["data"] = map[string]any{"preview": toolHeadTailPreview(string(fullBytes), mid)}
+				candidate, marshalErr := json.Marshal(preview)
+				if marshalErr != nil {
+					return encodedModelToolResult{}, marshalErr
+				}
+				if len(candidate) <= modelToolPreviewBytes {
+					low = mid
+				} else {
+					high = mid - 1
+				}
+			}
+			preview["data"] = map[string]any{"preview": toolHeadTailPreview(string(fullBytes), low)}
+		}
+		preview["truncated"] = true
+		prepared.Truncated = true
+		visible, marshalErr := json.Marshal(preview)
+		if marshalErr != nil {
+			return encodedModelToolResult{}, marshalErr
+		}
+		return encodedModelToolResult{result: prepared, text: visible, structured: preview, fullOutput: full}, nil
 	}
 	code := aitools.ErrorCodeToolResultEncodingFailed
 	if errors.Is(err, errComputerResultTooLarge) {
@@ -163,6 +226,23 @@ func computerSourceTruncatedAtDepth(value any, depth int) bool {
 		if computerSourceTruncatedAtDepth(record[key], depth+1) {
 			return true
 		}
+	}
+	return false
+}
+
+const modelToolPreviewBytes = 8000
+
+func toolHeadTailPreview(text string, maxBytes int) string {
+	return fltools.BuildOutputProjection(fltools.Result{Text: text}, fltools.OutputPolicy{VisibleMaxBytes: maxBytes, Strategy: fltools.OutputHeadTail, PreserveFullSet: true}).VisibleText
+}
+
+func ownsModelOutputBoundary(name string) bool {
+	if isComputerUseTool(name) || completeReportTool(name) || strings.HasPrefix(name, "terminal_") {
+		return true
+	}
+	switch name {
+	case "file_read", "file_read_many", "file_search", "path_find", "attachment_read", "attachment_materialize", "image_read", "thread_read", "thread_query", "tool_output_search", "subagent_report", "skill_use":
+		return true
 	}
 	return false
 }

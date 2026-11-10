@@ -5671,7 +5671,14 @@
         "computerObservationUnavailable": "Не удалось прочитать страницу",
         "computerActionReadFailed": "Действие выполнено; не удалось прочитать запрошенное содержимое",
         "computerActionObservedUnavailable": "Действие выполнено; не удалось прочитать страницу",
-        "computerObservationDetails": "Технические сведения"
+        "computerObservationDetails": "Технические сведения",
+        "savedOutput": "Прочитать сохранённый вывод",
+        "outputPrevious": "Предыдущая страница",
+        "outputNext": "Следующая страница",
+        "outputBytes": "Сохранено байтов UTF-8: {count}",
+        "outputComplete": "Сбор завершён",
+        "outputIncomplete": "Сбор неполный или ещё продолжается",
+        "outputUnavailable": "Не удалось сохранить полный вывод. Статус выполнения не изменён."
       },
       "toolActivityDetailsPending": "Ожидание сведений об инструменте",
       "toolActivityNoAdditionalDetails": "Дополнительных сведений нет",

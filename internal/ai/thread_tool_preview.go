@@ -22,13 +22,17 @@ var ErrFlowerToolPreviewNotFound = errors.New("tool preview is unavailable")
 const threadPreviewRowLimit = 10
 
 type FlowerToolPreviewRequest struct {
-	ThreadID   string `json:"-"`
-	TurnID     string `json:"turn_id"`
-	RunID      string `json:"run_id"`
-	ToolCallID string `json:"tool_call_id"`
+	RetainedOutput bool   `json:"retained_output,omitempty"`
+	Offset         int64  `json:"offset,omitempty"`
+	ThreadID       string `json:"-"`
+	TurnID         string `json:"turn_id"`
+	RunID          string `json:"run_id"`
+	ToolCallID     string `json:"tool_call_id"`
 }
 
 type FlowerToolPreview struct {
+	Output             *flruntime.ToolOutputPage       `json:"output,omitempty"`
+	OutputUnavailable  string                          `json:"output_unavailable,omitempty"`
 	ToolName           string                          `json:"tool_name"`
 	Inputs             []fltools.StructuredActivityRow `json:"inputs"`
 	Rows               []fltools.StructuredActivityRow `json:"rows"`
@@ -52,7 +56,53 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
 	result, found, err := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{ThreadID: identity.ThreadID(req.ThreadID), TurnID: identity.TurnID(req.TurnID), RunID: identity.RunID(req.RunID), ToolCallID: req.ToolCallID})
-	if err != nil || !found || !(isThreadQueryTool(toolnames.Historical(result.ToolName)) || result.ToolName == "threads.aggregate") {
+	if err != nil || !found {
+		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
+	}
+	if req.RetainedOutput {
+		preview := FlowerToolPreview{ToolName: result.ToolName, Inputs: []fltools.StructuredActivityRow{}, Rows: []fltools.StructuredActivityRow{}, OutputUnavailable: result.OutputUnavailable}
+		if strings.HasPrefix(result.ToolName, "terminal_") {
+			var envelope struct {
+				Data struct {
+					OutputRef string `json:"output_ref"`
+				} `json:"data"`
+			}
+			if json.Unmarshal([]byte(result.Content), &envelope) == nil && envelope.Data.OutputRef != "" {
+				ref, parseErr := fltools.ParseOutputReference(envelope.Data.OutputRef)
+				if parseErr != nil || ref.Kind != "host_work" {
+					return preview, ErrFlowerToolPreviewNotFound
+				}
+				// Fork inherits the immutable source, never the source thread authority.
+				ref.ThreadID = identity.ThreadID(req.ThreadID)
+				result.OutputRef = ref.String()
+			}
+		}
+		if req.Offset < 0 {
+			return preview, ErrFlowerToolPreviewNotFound
+		}
+		if result.OutputRef == "" {
+			if req.Offset != 0 {
+				return preview, ErrFlowerToolPreviewNotFound
+			}
+			preview.Rows = []fltools.StructuredActivityRow{{Content: toolHeadTailPreview(result.Content, modelToolPreviewBytes), Format: "text", Truncated: len(result.Content) > modelToolPreviewBytes}}
+			return preview, nil
+		}
+		ref, err := fltools.ParseOutputReference(result.OutputRef)
+		if err != nil || ref.ThreadID.String() != req.ThreadID {
+			return preview, ErrFlowerToolPreviewNotFound
+		}
+		output, ok := s.threadRuntime.(flruntime.ThreadOutputService)
+		if !ok {
+			return preview, ErrFlowerToolPreviewNotFound
+		}
+		page, err := output.ReadToolOutput(ctx, flruntime.ToolOutputReadInput{ThreadID: ref.ThreadID, Ref: result.OutputRef, Offset: req.Offset, MaxBytes: modelToolPreviewBytes})
+		if err != nil {
+			return preview, err
+		}
+		preview.Output, preview.HasMore = &page, page.HasMore
+		return preview, nil
+	}
+	if req.Offset != 0 || !(isThreadQueryTool(toolnames.Historical(result.ToolName)) || result.ToolName == "threads.aggregate") {
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
 	return threadToolPreview(result)

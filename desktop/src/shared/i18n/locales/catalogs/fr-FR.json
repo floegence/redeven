@@ -421,6 +421,13 @@
       "terminalTimedOut": "Le délai d’exécution de la commande est dépassé.",
       "terminalNoNewOutput": "Aucune nouvelle sortie.",
       "toolActivity": {
+        "savedOutput": "Lire la sortie enregistrée",
+        "outputPrevious": "Page précédente",
+        "outputNext": "Page suivante",
+        "outputBytes": "Octets UTF-8 conservés : {count}",
+        "outputComplete": "Capture complète",
+        "outputIncomplete": "Capture incomplète ou en cours",
+        "outputUnavailable": "La sortie complète n’a pas pu être conservée. L’état d’exécution reste inchangé.",
         "parentReportSubmit": "Envoyer un rapport à la tâche parente",
         "parentReportAccepted": "Accepté",
         "parentReportRecorded": "Le rapport a été enregistré dans la tâche parente.",

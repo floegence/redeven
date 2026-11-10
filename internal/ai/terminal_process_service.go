@@ -52,6 +52,17 @@ func (s *Service) ReadTerminalProcess(ctx context.Context, meta *session.Meta, r
 		}
 		return &snapshot, nil
 	}
+	before := proc.Snapshot()
+	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
+		return nil, err
+	}
+	if len(threadIDs) > 1 || len(threadIDs) == 1 && strings.TrimSpace(threadIDs[0]) != before.ThreadID {
+		return nil, errors.New("terminal process not found")
+	}
+	settings, err := s.threadSettingsForRead(ctx, meta, before.ThreadID)
+	if err != nil || settings == nil {
+		return nil, errors.New("terminal process not found")
+	}
 	snapshot, err := proc.ReadAfter(ctx, terminalProcessReadRequest{
 		ProcessID: strings.TrimSpace(processID),
 		AfterSeq:  afterSeq,

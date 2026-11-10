@@ -14,6 +14,16 @@ Floret owns canonical Agent formats; Redeven owns product facts and uploads. Unk
 ## Storage owners
 Redeven consumes the exact published Floret version in go.mod with `GOWORK=off`.
 
+Floret v7.112.0 owns segmented tool sources, incremental hashes, offset indexes,
+reference counts and quotas (64 MiB/source, 1 GiB/backend logical text). Quota
+failure preserves the committed prefix and reports incompleteness, never evicts
+unrelated bodies. References have no implicit TTL; compaction/folding is not
+deletion. Fork keeps a shared immutable watermark; last-owner deletion reclaims
+chunks/quota. New archives use segmented sources; old inline artifacts/snapshots
+retain their readers. Output schema 38→39/logical 13→14 belong upstream; released
+schema 38 and its exact logical-13 fingerprint stay unchanged. Redeven adds no
+body database, lifecycle ledger, full-text index or upstream-record migration.
+
 Each validated dependency closure publishes atomically; retained sources retire only after complete verification. The oldest v2-v5 snapshots reserve historical identities through a resumable scan before new-thread admission. Segmented stores admit new threads immediately. Redeven uses public status, thread preparation and per-thread media contracts and never decodes upstream records.
 
 Published Floret v7.87.0 removes hidden Activity field preparation from ordinary startup, retains summary metadata on large activity admission, batches explicit locator writes and skips same-value SQLite upserts. Its recent manifest cache is bounded, memory-only and owned upstream. No new host indexes, full-text indexes or duplicate conversation storage are introduced. First disclosure may still prepare the selected complete activity once; this is not a claim of field-granular cold preparation.

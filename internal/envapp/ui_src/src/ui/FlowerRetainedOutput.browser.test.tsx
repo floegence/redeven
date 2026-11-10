@@ -1,0 +1,79 @@
+import '../index.css';
+import './flower-feature.css';
+import { createSignal } from 'solid-js';
+import { render } from 'solid-js/web';
+import { expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import { FlowerRetainedOutput } from '../../../../flower_ui/src/FlowerRetainedOutput';
+import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
+import type { FlowerToolPreview, FlowerToolPreviewRequest } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import { waitFor } from './FlowerSurface.navigation.testHarness';
+
+const request: FlowerToolPreviewRequest = { thread_id: 'thread', turn_id: 'turn', run_id: 'run', tool_call_id: 'call' };
+const copy = DEFAULT_FLOWER_SURFACE_COPY.chat;
+const response = (offset: number, text: string, more = false): FlowerToolPreview => ({
+  tool_name: 'web_fetch', inputs: [], rows: [], has_more: more,
+  output: { text, offset, next_offset: offset + 8000, has_more: more, retained_bytes: 16000, observed_bytes: 16000, sha256: 'hash', sealed: true, complete: true },
+});
+const click = (host: HTMLElement, label: string) => {
+  const button = [...host.querySelectorAll('button')].find(item => item.textContent === label);
+  if (!button) throw new Error(`Missing button ${label}`);
+  button.click();
+};
+
+it('loads only explicitly and pages contiguously with stable collapse state', async () => {
+  await page.viewport(390, 700);
+  const host = document.createElement('div'); host.style.cssText = 'width:340px;padding:12px'; document.body.append(host);
+  const [active, setActive] = createSignal(true);
+  const calls: FlowerToolPreviewRequest[] = [];
+  const load = async (input: FlowerToolPreviewRequest) => { calls.push(input); return response(input.offset ?? 0, input.offset ? 'SECOND-PAGE' : 'FIRST-PAGE', !input.offset); };
+  const dispose = render(() => <FlowerRetainedOutput request={request} active={active()} load={load} copy={copy} />, host);
+  try {
+    expect(calls).toHaveLength(0);
+    click(host, copy.toolActivity.savedOutput);
+    await waitFor(() => host.textContent?.includes('FIRST-PAGE') === true);
+    setActive(false); setActive(true);
+    expect(calls).toHaveLength(1);
+    click(host, copy.toolActivity.outputNext);
+    await waitFor(() => host.textContent?.includes('SECOND-PAGE') === true);
+    expect(host.textContent).not.toContain('FIRST-PAGE');
+    click(host, copy.toolActivity.outputPrevious);
+    await waitFor(() => host.textContent?.includes('FIRST-PAGE') === true);
+    expect(calls.map(call => call.offset)).toEqual([0, 8000, 0]);
+    expect(calls.every(call => call.thread_id === 'thread' && call.tool_call_id === 'call' && call.retained_output)).toBe(true);
+    expect(host.querySelectorAll('pre')).toHaveLength(1);
+    expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe(copy.toolActivity.savedOutput);
+  } finally { dispose(); host.remove(); }
+});
+
+it('rejects stale invocation results and retries an exact failed page without old content', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const [current, setCurrent] = createSignal(request);
+  const pending: { input: FlowerToolPreviewRequest; resolve: (value: FlowerToolPreview) => void; reject: (error: Error) => void }[] = [];
+  const load = (input: FlowerToolPreviewRequest) => new Promise<FlowerToolPreview>((resolve, reject) => pending.push({ input, resolve, reject }));
+  const dispose = render(() => <FlowerRetainedOutput request={current()} active copy={copy} load={load} />, host);
+  try {
+    click(host, copy.toolActivity.savedOutput);
+    await waitFor(() => pending.length === 1);
+    setCurrent({ ...request, tool_call_id: 'replacement' });
+    await waitFor(() => host.textContent?.includes(copy.toolActivity.savedOutput) === true);
+    pending[0].resolve(response(0, 'STALE-SECRET'));
+    await Promise.resolve();
+    expect(host.textContent).not.toContain('STALE-SECRET');
+    click(host, copy.toolActivity.savedOutput);
+    await waitFor(() => pending.length === 2);
+    pending[1].resolve(response(0, 'CURRENT', true));
+    await waitFor(() => host.textContent?.includes('CURRENT') === true);
+    click(host, copy.toolActivity.outputNext);
+    await waitFor(() => pending.length === 3);
+    pending[2].reject(new Error('Permission changed'));
+    await waitFor(() => host.textContent?.includes(copy.toolActivity.previewFailed) === true);
+    expect(host.textContent).not.toContain('CURRENT');
+    click(host, copy.toolActivity.previewRetry);
+    await waitFor(() => pending.length === 4);
+    expect(pending[3].input).toEqual(pending[2].input);
+    pending[3].resolve(response(8000, 'RETRIED'));
+    await waitFor(() => host.textContent?.includes('RETRIED') === true);
+  } finally { dispose(); host.remove(); }
+});

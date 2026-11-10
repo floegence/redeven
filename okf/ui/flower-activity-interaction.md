@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-09"
 ---
 # Summary
 
@@ -21,6 +21,17 @@ Thread Query:/Thread Read: remain technical labels with model intent in user lan
 Registered/hosted/source/MCP/unknown tools share compact glyphs/leading edge with prose/progress. Composer/status shares native scrollbar gutter. Existing resize observer reads only inline-size changes; existing layout scheduler publishes changed geometry. Row growth adds no width reads/observers/schedulers; embedded hosts retain ownership. Collapsed titles describe intent, never supply input/authority. Computer tools omit absent-observation filler but retain typed failures, uncertainty, blank pages and unavailable targets.
 
 Authorized Activity source rows preserve exact host-authored text without path guessing; Floret v7.105.0 retains credential protection. Redacted/invalid_utf8_replaced/truncated facts have separate localized notices. Historical altered content is not reconstructed. Computer completed_reads describes requested scope independently of current snapshot authority; context reset and failed operation index stay visible in details. Structured result rows retain validated invalidation scope/event/frame, interrupted-wait measurements, and completed read identities; these facts do not authorize retries or establish application readiness.
+
+## Saved output
+Saved-output disclosure uses the existing canonical tool-preview route and exact
+thread/turn/run/tool-call identity. Opening Activity alone never reads retained
+sources; explicit activation loads one 8,000-byte page. Next/back are contiguous
+and freshly authorized. Keep one visible page, ignore stale invocation results,
+clear failed-page content and retry that page without tool execution. Collapse/
+reopen preserves state; equal-identity object replacement does not reset it.
+Retained bytes/completeness are separate from success and preview omission.
+Terminal sources reuse this route alongside live incremental display. Every
+visible label is explicitly localized.
 
 ## Observation interruptions
 TARGET_OBSERVATION_UNAVAILABLE keeps canonical error/completed actions, but visible/accessibility copy says page read unavailable, distinguishing confirmed effects. Unknown effects/user decisions retain attention. Keyboard technical disclosure keeps original message/code. Published ActivityError.Code and bounded computer_observation=unavailable chips retain category without hidden-body reads. Exclude these interruptions from group/turn failure counts; confirmed time/operation budget exhaustion uses neutral completed-work-retained copy with canonical diagnostics. Permission/unknown-effect failures retain attention; other errors stay failures. Never infer old records from English, rewrite history, mark recovered from unrelated success or auto-retry.

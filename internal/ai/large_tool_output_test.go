@@ -1,0 +1,40 @@
+package ai
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func TestLargeGenericToolPreviewRetainsBothEnds(t *testing.T) {
+	source := "BEGIN-RETAINED-SOURCE\n" + strings.Repeat("middle UTF-8 世界\n", 4000) + "\nEND-RETAINED-SOURCE"
+	encoded, err := encodeModelToolResult(ToolResult{ToolID: "call", ToolName: "web_fetch", Status: toolResultStatusSuccess, Summary: "Fetched source", Details: "confirmed result", Data: map[string]any{"text": source}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(encoded.text) {
+		t.Fatal("preview is not a valid JSON envelope")
+	}
+	if !strings.Contains(string(encoded.text), "BEGIN-RETAINED-SOURCE") || !strings.Contains(string(encoded.text), "END-RETAINED-SOURCE") {
+		t.Fatal("large output preview lost its beginning or ending")
+	}
+	if len(encoded.text) > modelToolPreviewBytes {
+		t.Fatalf("unbounded preview: %d bytes", len(encoded.text))
+	}
+}
+
+func TestLargeGenericToolPreviewBoundsCompleteEnvelope(t *testing.T) {
+	for _, text := range []string{strings.Repeat("long", 20000), strings.Repeat("\"\n\t<世界>", 10000)} {
+		encoded, err := encodeModelToolResult(ToolResult{ToolID: "call", ToolName: "web_fetch", Status: toolResultStatusSuccess, Summary: text, Details: text, Data: map[string]any{"text": "BEGIN-RETAINED-SOURCE" + text + "END-RETAINED-SOURCE"}})
+		if err != nil || !json.Valid(encoded.text) || len(encoded.text) > modelToolPreviewBytes || encoded.fullOutput == nil {
+			t.Fatalf("unbounded or incomplete projection: bytes=%d error=%v", len(encoded.text), err)
+		}
+	}
+}
+
+func TestRetainedOutputPrecedesPatchProjection(t *testing.T) {
+	encoded, err := encodeModelToolResult(ToolResult{ToolID: "patch", ToolName: "file_apply_patch", Status: toolResultStatusSuccess, Details: "Full patch details", Data: map[string]any{"files": []string{"file.go"}, "mutations": []any{map[string]any{"diff": strings.Repeat("retained-diff\n", 2000)}}}})
+	if err != nil || encoded.fullOutput == nil || !strings.Contains(encoded.fullOutput.Text, "retained-diff") {
+		t.Fatalf("source was captured after semantic pruning: %v", err)
+	}
+}

@@ -284,7 +284,7 @@ func TestFileModelOutputRetainsExistingBounds(t *testing.T) {
 		if name == "file_read_many" {
 			limit = 40000
 		}
-		if len(result.Text) > limit || result.OutputPolicy != nil {
+		if len(result.Text) > limit || result.OutputPolicy == nil || result.OutputPolicy.VisibleMaxBytes <= len(result.Text) {
 			t.Fatalf("%s expanded to %d", name, len(result.Text))
 		}
 		projection := fltools.BuildOutputProjection(result, fltools.DefaultOutputPolicy())

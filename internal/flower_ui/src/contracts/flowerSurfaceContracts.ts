@@ -1575,6 +1575,8 @@ export type FlowerCanonicalReferenceOpenRequest = Readonly<{
 }>;
 
 export type FlowerToolPreviewRequest = Readonly<{
+  retained_output?: boolean;
+  offset?: number;
   thread_id: string;
   turn_id: string;
   run_id: string;
@@ -1582,6 +1584,8 @@ export type FlowerToolPreviewRequest = Readonly<{
 }>;
 
 export type FlowerToolPreview = Readonly<{
+  output?: Readonly<{ text: string; offset: number; next_offset: number; has_more: boolean; retained_bytes: number; observed_bytes: number; sha256: string; sealed: boolean; complete: boolean; reason?: string }>;
+  output_unavailable?: string;
   tool_name: string;
   inputs: readonly Readonly<{ title?: string; content?: string; format: 'text'; truncated?: boolean }>[];
   rows: readonly Readonly<{ title?: string; meta?: string; content?: string; format: 'text'; truncated?: boolean }>[];
@@ -1598,6 +1602,8 @@ export type FlowerTerminalProcessReadRequest = Readonly<{
 }>;
 
 export type FlowerTerminalProcessSnapshot = Readonly<{
+  output_ref?: string;
+  retention?: Readonly<{ retained_bytes: number; observed_bytes: number; sha256: string; sealed: boolean; complete: boolean; reason?: string }>;
   observation?: string;
   output_availability?: string;
   process_id: string;

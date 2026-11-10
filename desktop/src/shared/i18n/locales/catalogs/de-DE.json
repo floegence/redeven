@@ -421,6 +421,13 @@
       "terminalTimedOut": "Zeitlimit für den Befehl überschritten.",
       "terminalNoNewOutput": "Keine neue Ausgabe.",
       "toolActivity": {
+        "savedOutput": "Gespeicherte Ausgabe lesen",
+        "outputPrevious": "Vorherige Seite",
+        "outputNext": "Nächste Seite",
+        "outputBytes": "Gespeicherte UTF-8-Bytes: {count}",
+        "outputComplete": "Erfassung vollständig",
+        "outputIncomplete": "Erfassung unvollständig oder noch aktiv",
+        "outputUnavailable": "Die vollständige Ausgabe konnte nicht gespeichert werden. Der Ausführungsstatus bleibt unverändert.",
         "parentReportSubmit": "An übergeordnete Aufgabe berichten",
         "parentReportAccepted": "Angenommen",
         "parentReportRecorded": "Der Bericht wurde in der übergeordneten Aufgabe gespeichert.",

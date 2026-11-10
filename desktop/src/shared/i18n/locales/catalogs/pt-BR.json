@@ -421,6 +421,13 @@
       "terminalTimedOut": "O tempo limite do comando foi excedido.",
       "terminalNoNewOutput": "Nenhuma nova saída.",
       "toolActivity": {
+        "savedOutput": "Ler saída salva",
+        "outputPrevious": "Página anterior",
+        "outputNext": "Próxima página",
+        "outputBytes": "Bytes UTF-8 retidos: {count}",
+        "outputComplete": "Captura completa",
+        "outputIncomplete": "Captura incompleta ou em andamento",
+        "outputUnavailable": "Não foi possível reter a saída completa. O estado de execução permanece inalterado.",
         "parentReportSubmit": "Enviar relatório à tarefa principal",
         "parentReportAccepted": "Aceito",
         "parentReportRecorded": "O relatório foi registrado na tarefa principal.",

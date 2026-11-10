@@ -102,7 +102,7 @@ func TestFlowerToolDefinitionBudget(t *testing.T) {
 						slices.Sort(names)
 						slices.Sort(sizes)
 						slices.Sort(computerNames)
-						required := []string{"file_read", "file_read_many", "path_find", "goal_manage", "subagent_manage", "user_ask", "attachment_read", "file_present", "image_read", "okf_get_index", "okf_open", "okf_search", "subagent_read_events", "thread_query", "thread_read", "web_fetch"}
+						required := []string{"file_read", "file_read_many", "path_find", "goal_manage", "subagent_manage", "user_ask", "attachment_read", "file_present", "image_read", "okf_get_index", "okf_open", "okf_search", "subagent_read_events", "thread_query", "thread_read", "tool_output_search", "web_fetch"}
 						if fixture.permission == config.AIPermissionFullAccess {
 							required = append(required, "skill_use", "attachment_materialize", "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate", "file_write", "file_apply_patch")
 						}

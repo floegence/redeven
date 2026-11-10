@@ -374,6 +374,12 @@ func validateToolResultStatus(status string) (string, error) {
 // modelToolResultPayload applies the tool's content policy before final encoding.
 // Computer output is already sanitized by its owner and is never a display projection.
 func modelToolResultPayload(result ToolResult) (map[string]any, error) {
+	return toolResultPayload(result, true)
+}
+
+// Source retention precedes presentation-only pruning. Tool owners already
+// apply privacy policies before returning their result.
+func toolResultPayload(result ToolResult, project bool) (map[string]any, error) {
 	status := strings.TrimSpace(result.Status)
 	if result.Pending != nil {
 		status = "pending"
@@ -406,6 +412,9 @@ func modelToolResultPayload(result ToolResult) (map[string]any, error) {
 		return nil, err
 	}
 	modelPayload := normalized.(map[string]any)
+	if !project {
+		return modelPayload, nil
+	}
 	if completeReportTool(result.ToolName) {
 		if data, ok := modelPayload["data"].(map[string]any); ok {
 			compactSubagentModelData(data)
@@ -421,6 +430,14 @@ func modelToolResultPayload(result ToolResult) (map[string]any, error) {
 			for _, key := range []string{"command", "cwd", "execution_location", "started_at_ms", "duration_ms"} {
 				delete(data, key)
 			}
+		}
+	}
+	if result.ToolName == "terminal_exec" {
+		if data, ok := modelPayload["data"].(map[string]any); ok && data["preview_omitted"] == true {
+			data["output"] = data["output_preview"]
+			delete(data, "output_preview")
+			// An overview acknowledges no contiguous sequence; reading starts at zero.
+			data["first_seq"], data["last_seq"], data["has_more"] = 0, 0, true
 		}
 	}
 	if result.ToolName == "file_apply_patch" && status == toolResultStatusSuccess {
@@ -441,9 +458,7 @@ func modelToolResultPayload(result ToolResult) (map[string]any, error) {
 	if result.ToolName == "file_read" || result.ToolName == "file_read_many" || result.ToolName == "path_find" {
 		return modelPayload, nil
 	}
-	payload, bounded := boundedJSONMap(modelPayload, 0)
-	payload["truncated"] = result.Truncated || bounded
-	return payload, nil
+	return modelPayload, nil
 }
 
 func completeReportTool(name string) bool {
@@ -823,7 +838,8 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 	if err != nil {
 		return fltools.Result{}, err
 	}
-	var outputPolicy *fltools.OutputPolicy
+	// The envelope is already valid JSON. Never slice it a second time.
+	outputPolicy := &fltools.OutputPolicy{VisibleMaxBytes: len(text) + 1, VisibleMaxLines: strings.Count(string(text), "\n") + 1, Strategy: fltools.OutputHeadTail, PreserveFull: true}
 	if name := strings.TrimSpace(result.ToolName); completeReportTool(name) || isComputerUseTool(name) || strings.HasPrefix(name, "terminal_") {
 		// Explicit child reports must remain complete through savepoints and retry.
 		// The normal provider request budget still applies to the full result.
@@ -863,6 +879,7 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 		}
 	}
 	return fltools.Result{
+		FullOutput:       encoded.fullOutput,
 		ObservedHostWork: observedHostWork,
 		CallID:           strings.TrimSpace(result.ToolID),
 		Name:             strings.TrimSpace(result.ToolName),

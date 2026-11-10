@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/creack/pty"
+	flruntime "github.com/floegence/floret/v7/runtime"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/processenv"
 	"github.com/floegence/redeven/internal/runtimeservice"
@@ -29,7 +30,7 @@ const (
 	terminalProcessUIReadWaitMS     = 1_000
 	terminalProcessUIReadBytes      = 256_000
 	terminalProcessTailCapBytes     = 1_000_000
-	terminalProcessOutputDrainWait  = 500 * time.Millisecond
+	terminalProcessOutputDrainWait  = 45 * time.Second
 	terminalProcessGroupCleanupWait = 2 * time.Second
 	terminalProcessRecoveryTimeout  = 10 * time.Second
 	terminalProcessMaxRuntime       = 30 * time.Minute
@@ -52,20 +53,24 @@ type terminalProcessManager struct {
 }
 
 type terminalProcessStartRequest struct {
-	Complete    func(*terminalProcess) error
-	ProcessID   string
-	EndpointID  string
-	ThreadID    string
-	RunID       string
-	TurnID      string
-	ToolID      string
-	ToolName    string
-	Command     string
-	Description string
-	Stdin       string
-	CwdAbs      string
-	Shell       string
-	Env         []string
+	ReadOverview  func(context.Context) (string, bool, error)
+	CaptureOutput func(string) (flruntime.ToolOutputRetention, error)
+	ReadOutput    func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
+	OutputRef     string
+	Complete      func(*terminalProcess) error
+	ProcessID     string
+	EndpointID    string
+	ThreadID      string
+	RunID         string
+	TurnID        string
+	ToolID        string
+	ToolName      string
+	Command       string
+	Description   string
+	Stdin         string
+	CwdAbs        string
+	Shell         string
+	Env           []string
 }
 
 type terminalProcessReadRequest struct {
@@ -81,44 +86,55 @@ type terminalProcessOutputChunk struct {
 }
 
 type terminalProcessSnapshot struct {
-	InvalidUTF8Replaced bool               `json:"invalid_utf8_replaced,omitempty"`
-	Observation         string             `json:"observation,omitempty"`
-	OutputAvailability  string             `json:"output_availability,omitempty"`
-	InputBytes          int64              `json:"-"`
-	ProcessID           string             `json:"process_id"`
-	EndpointID          string             `json:"endpoint_id,omitempty"`
-	ThreadID            string             `json:"thread_id,omitempty"`
-	RunID               string             `json:"run_id,omitempty"`
-	TurnID              string             `json:"turn_id,omitempty"`
-	ToolID              string             `json:"tool_id,omitempty"`
-	ToolName            string             `json:"tool_name,omitempty"`
-	Command             string             `json:"command"`
-	Description         string             `json:"-"`
-	Cwd                 string             `json:"cwd"`
-	Status              string             `json:"status"`
-	Output              string             `json:"output"`
-	FirstSeq            int64              `json:"first_seq"`
-	LastSeq             int64              `json:"last_seq"`
-	LatestSeq           int64              `json:"latest_seq"`
-	HasMore             bool               `json:"has_more"`
-	TotalBytes          int64              `json:"total_bytes"`
-	Truncated           bool               `json:"truncated"`
-	StartedAtUnixMs     int64              `json:"started_at_ms"`
-	EndedAtUnixMs       int64              `json:"ended_at_ms,omitempty"`
-	DurationMS          int64              `json:"duration_ms,omitempty"`
-	ExitCode            int                `json:"exit_code,omitempty"`
-	ExecutionLocation   string             `json:"execution_location"`
-	Error               *aitools.ToolError `json:"error,omitempty"`
+	OutputPreview       string                         `json:"output_preview,omitempty"`
+	PreviewOmitted      bool                           `json:"preview_omitted,omitempty"`
+	OutputRef           string                         `json:"output_ref,omitempty"`
+	Retention           *flruntime.ToolOutputRetention `json:"retention,omitempty"`
+	InvalidUTF8Replaced bool                           `json:"invalid_utf8_replaced,omitempty"`
+	Observation         string                         `json:"observation,omitempty"`
+	OutputAvailability  string                         `json:"output_availability,omitempty"`
+	InputBytes          int64                          `json:"-"`
+	ProcessID           string                         `json:"process_id"`
+	EndpointID          string                         `json:"endpoint_id,omitempty"`
+	ThreadID            string                         `json:"thread_id,omitempty"`
+	RunID               string                         `json:"run_id,omitempty"`
+	TurnID              string                         `json:"turn_id,omitempty"`
+	ToolID              string                         `json:"tool_id,omitempty"`
+	ToolName            string                         `json:"tool_name,omitempty"`
+	Command             string                         `json:"command"`
+	Description         string                         `json:"-"`
+	Cwd                 string                         `json:"cwd"`
+	Status              string                         `json:"status"`
+	Output              string                         `json:"output"`
+	FirstSeq            int64                          `json:"first_seq"`
+	LastSeq             int64                          `json:"last_seq"`
+	LatestSeq           int64                          `json:"latest_seq"`
+	HasMore             bool                           `json:"has_more"`
+	TotalBytes          int64                          `json:"total_bytes"`
+	Truncated           bool                           `json:"truncated"`
+	StartedAtUnixMs     int64                          `json:"started_at_ms"`
+	EndedAtUnixMs       int64                          `json:"ended_at_ms,omitempty"`
+	DurationMS          int64                          `json:"duration_ms,omitempty"`
+	ExitCode            int                            `json:"exit_code,omitempty"`
+	ExecutionLocation   string                         `json:"execution_location"`
+	Error               *aitools.ToolError             `json:"error,omitempty"`
 	outputUTF8Repaired  bool
 	readWaitExpired     bool
 }
 
 type terminalProcess struct {
+	readOverview         func(context.Context) (string, bool, error)
+	captureOutput        func(string) (flruntime.ToolOutputRetention, error)
+	readOutput           func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
+	outputRef            string
+	outputRetention      flruntime.ToolOutputRetention
+	captureReason        string
 	complete             func(*terminalProcess) error
 	initialResult        chan bool
 	completionDone       chan struct{}
 	completionErr        error
 	outputInvalid        bool
+	outputMu             sync.Mutex
 	mu                   sync.Mutex
 	cond                 *sync.Cond
 	manager              *terminalProcessManager
@@ -146,6 +162,7 @@ type terminalProcess struct {
 	outputPending        []byte
 	retainedBytes        int
 	lastSeq              int64
+	capturedSeq          int64
 	total                int64
 	truncated            bool
 	settlementErr        error
@@ -231,6 +248,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 		return nil, err
 	}
 	proc := &terminalProcess{
+		captureOutput: req.CaptureOutput, readOutput: req.ReadOutput, readOverview: req.ReadOverview, outputRef: req.OutputRef,
 		complete: req.Complete, initialResult: make(chan bool, 1), completionDone: make(chan struct{}),
 		manager:         m,
 		id:              processID,
@@ -453,7 +471,7 @@ func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessRead
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if req.AfterSeq > p.lastSeq {
+	if p.readOutput == nil && req.AfterSeq > p.lastSeq {
 		return terminalProcessSnapshot{}, errors.New("invalid after_seq: exceeds latest sequence")
 	}
 	waitMS := req.WaitMS
@@ -468,7 +486,7 @@ func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessRead
 		return terminalProcessSnapshot{}, err
 	}
 	deadline := time.Now().Add(time.Duration(waitMS) * time.Millisecond)
-	if waitMS > 0 && p.lastSeq <= req.AfterSeq && p.status == terminalProcessStatusRunning {
+	if waitMS > 0 && p.outputReadWouldWaitLocked(req.AfterSeq) {
 		wake := func() {
 			p.mu.Lock()
 			p.cond.Broadcast()
@@ -480,15 +498,18 @@ func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessRead
 		defer timer.Stop()
 		stopCancellation := context.AfterFunc(ctx, wake)
 		defer stopCancellation()
-		for p.lastSeq <= req.AfterSeq && p.status == terminalProcessStatusRunning && ctx.Err() == nil && time.Now().Before(deadline) {
+		for p.outputReadWouldWaitLocked(req.AfterSeq) && ctx.Err() == nil && time.Now().Before(deadline) {
 			p.cond.Wait()
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return terminalProcessSnapshot{}, err
 	}
-	snapshot := p.readAfterLocked(req.AfterSeq, maxBytes)
-	snapshot.readWaitExpired = waitMS > 0 && p.lastSeq <= req.AfterSeq && p.status == terminalProcessStatusRunning && !time.Now().Before(deadline)
+	snapshot, err := p.readPageLocked(ctx, req.AfterSeq, maxBytes)
+	if err != nil {
+		return terminalProcessSnapshot{}, err
+	}
+	snapshot.readWaitExpired = waitMS > 0 && p.outputReadWouldWaitLocked(req.AfterSeq) && !time.Now().Before(deadline)
 	return snapshot, nil
 }
 
@@ -523,9 +544,9 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 			p.mu.Unlock()
 			_, err := p.Terminate(context.Background())
 			p.mu.Lock()
-			snapshot := p.readAfterLocked(0, terminalProcessModelReadBytes)
+			snapshot, readErr := p.readPageLocked(context.Background(), 0, terminalProcessModelReadBytes)
 			p.mu.Unlock()
-			return snapshot, err
+			return snapshot, errors.Join(err, readErr)
 		}
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
@@ -543,13 +564,17 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 		p.mu.Unlock()
 		_, err := p.Terminate(context.Background())
 		p.mu.Lock()
-		snapshot := p.readAfterLocked(0, terminalProcessModelReadBytes)
+		snapshot, readErr := p.readPageLocked(context.Background(), 0, terminalProcessModelReadBytes)
 		p.mu.Unlock()
-		return snapshot, err
+		return snapshot, errors.Join(err, readErr)
 	}
-	snapshot := p.readAfterLocked(0, terminalProcessModelReadBytes)
-	err := p.settlementErr
+	snapshot, readErr := p.readPageLocked(ctx, 0, terminalProcessModelReadBytes)
+	err := errors.Join(p.settlementErr, readErr)
 	p.mu.Unlock()
+	if p.readOverview != nil && readErr == nil {
+		snapshot.OutputPreview, snapshot.PreviewOmitted, readErr = p.readOverview(ctx)
+		err = errors.Join(err, readErr)
+	}
 	return snapshot, err
 }
 
@@ -653,6 +678,9 @@ func (p *terminalProcess) readLoop() {
 		if err != nil {
 			if !errors.Is(err, io.EOF) && !strings.Contains(strings.ToLower(err.Error()), "input/output error") {
 				p.mu.Lock()
+				if p.captureReason == "" {
+					p.captureReason = "capture_error"
+				}
 				if p.err == nil && p.status == terminalProcessStatusRunning {
 					p.err = &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error(), Retryable: false}
 				}
@@ -690,8 +718,11 @@ func (p *terminalProcess) waitLoop() {
 		p.groupSignalsClosed = true
 		p.mu.Unlock()
 	}
-	_ = p.tty.Close()
+	// A successful Wait does not imply that the PTY reader has consumed the
+	// final buffered bytes. Drain before closing the master, including slow
+	// durable appends (four chunks per read, each bounded by ten seconds).
 	drainErr := p.waitForOutputDrain()
+	_ = p.tty.Close()
 	status := terminalProcessStatusSuccess
 	exitCode := 0
 	var toolErr *aitools.ToolError
@@ -833,6 +864,8 @@ func (p *terminalProcess) appendOutput(chunk []byte) {
 	if p == nil || len(chunk) == 0 {
 		return
 	}
+	p.outputMu.Lock()
+	defer p.outputMu.Unlock()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.total += int64(len(chunk))
@@ -850,6 +883,8 @@ func (p *terminalProcess) appendOutput(chunk []byte) {
 // EOF releases an incomplete final rune as invalid source bytes, never silently
 // discarding it. Valid runes split across PTY reads remain intact.
 func (p *terminalProcess) flushOutput() {
+	p.outputMu.Lock()
+	defer p.outputMu.Unlock()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.appendOutputLocked(p.outputPending)
@@ -875,6 +910,22 @@ func (p *terminalProcess) appendOutputLocked(chunk []byte) {
 			size = end
 		}
 		data := append([]byte(nil), chunk[:size]...)
+		// Persist sanitized UTF-8 before the bounded live cache can discard it.
+		// A failed append may have committed; never blindly resend or resume it.
+		if p.captureOutput != nil && p.captureReason == "" {
+			before := p.outputRetention.RetainedBytes
+			p.mu.Unlock()
+			retention, err := p.captureOutput(string(data))
+			p.mu.Lock()
+			if err != nil {
+				p.captureReason = "storage_error"
+			} else {
+				p.outputRetention = retention
+				if retention.RetainedBytes > before {
+					p.capturedSeq++
+				}
+			}
+		}
 		p.lastSeq++
 		p.outputChunks = append(p.outputChunks, terminalProcessOutputChunk{seq: p.lastSeq, data: data})
 		p.retainedBytes += len(data)
@@ -998,7 +1049,16 @@ func (p *terminalProcess) snapshotWithOutputLocked(output string, firstSeq int64
 		cp := *err
 		err = &cp
 	}
+	var retention *flruntime.ToolOutputRetention
+	if p.outputRef != "" {
+		copy := p.outputRetention
+		if p.captureReason != "" {
+			copy.Reason, copy.Complete = p.captureReason, false
+		}
+		retention = &copy
+	}
 	return terminalProcessSnapshot{
+		OutputRef: p.outputRef, Retention: retention,
 		ProcessID:           p.id,
 		EndpointID:          p.endpointID,
 		ThreadID:            p.threadID,
@@ -1051,6 +1111,9 @@ func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]a
 	if snapshot.EndedAtUnixMs > 0 {
 		out["ended_at_ms"] = snapshot.EndedAtUnixMs
 	}
+	if snapshot.PreviewOmitted {
+		out["output_preview"], out["preview_omitted"] = snapshot.OutputPreview, true
+	}
 	if snapshot.outputUTF8Repaired || snapshot.InvalidUTF8Replaced {
 		out["invalid_utf8_replaced"] = true
 	}
@@ -1066,6 +1129,13 @@ func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]a
 	if snapshot.Status == terminalProcessStatusSuccess || snapshot.Status == terminalProcessStatusError || snapshot.Status == terminalProcessStatusCanceled {
 		out["exit_code"] = snapshot.ExitCode
 	}
+	if snapshot.OutputRef != "" {
+		out["output_ref"] = snapshot.OutputRef
+	}
+	if snapshot.Retention != nil {
+		out["retention"] = *snapshot.Retention
+	}
+
 	return out
 }
 
@@ -1075,4 +1145,48 @@ func newTerminalProcessID() (string, error) {
 		return "", err
 	}
 	return "tp_" + hex.EncodeToString(b[:]), nil
+}
+
+// Live and historical reads use the same canonical append sequences. The cache
+// remains an observation aid, never the retention owner or a gap repair source.
+func (p *terminalProcess) readPageLocked(ctx context.Context, after, maxBytes int64) (terminalProcessSnapshot, error) {
+	if p.readOutput == nil {
+		return p.readAfterLocked(after, maxBytes), nil
+	}
+	p.mu.Unlock()
+	page, err := p.readOutput(ctx, after, maxBytes)
+	p.mu.Lock()
+	if err != nil {
+		return terminalProcessSnapshot{}, err
+	}
+	snapshot := p.snapshotWithOutputLocked("", 0, after, page.LatestSeq, page.HasMore, false)
+	return applyTerminalOutputPage(snapshot, page), nil
+}
+
+func (p *terminalProcess) outputReadWouldWaitLocked(after int64) bool {
+	latest := p.lastSeq
+	if p.readOutput != nil {
+		latest = p.capturedSeq
+	}
+	return latest <= after && p.status == terminalProcessStatusRunning && p.captureReason == "" && p.outputRetention.Reason == ""
+}
+
+func applyTerminalOutputPage(snapshot terminalProcessSnapshot, page flruntime.HostWorkOutputChunkPage) terminalProcessSnapshot {
+	var text strings.Builder
+	snapshot.FirstSeq = 0
+	for _, chunk := range page.Chunks {
+		if snapshot.FirstSeq == 0 {
+			snapshot.FirstSeq = chunk.Seq
+		}
+		text.WriteString(chunk.Text)
+	}
+	snapshot.Output, snapshot.LastSeq, snapshot.LatestSeq = text.String(), page.LastSeq, page.LatestSeq
+	snapshot.HasMore, snapshot.Truncated = page.HasMore, false
+	retention := page.ToolOutputRetention
+	if snapshot.Retention != nil && snapshot.Retention.Reason != "" && retention.Reason == "" {
+		retention.Reason, retention.Complete = snapshot.Retention.Reason, false
+	}
+	snapshot.Retention = &retention
+	snapshot.OutputAvailability = "retained"
+	return snapshot
 }

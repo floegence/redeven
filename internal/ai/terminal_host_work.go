@@ -12,6 +12,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/logsafe"
 )
 
@@ -30,12 +31,48 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 	if !ok {
 		return errors.New("terminal durable execution service unavailable")
 	}
+	output, ok := r.threadRuntime.(flruntime.ThreadOutputService)
+	if !ok {
+		return errors.New("terminal durable output service unavailable")
+	}
 	auth, ok := floretToolExecutionAuthorizationFromContext(ctx, req.ToolID, req.ToolName)
 	if !ok {
 		return errors.New("terminal effect authorization unavailable")
 	}
-	if err := work.BindHostWork(ctx, flruntime.BindHostWorkInput{ThreadID: identity.ThreadID(req.ThreadID), TurnID: identity.TurnID(req.TurnID), RunID: identity.RunID(req.RunID), ToolCallID: req.ToolID, EffectAttemptID: auth.effectAttemptID, WorkID: req.ProcessID}); err != nil {
+	if err := work.BindHostWork(ctx, flruntime.BindHostWorkInput{ThreadID: identity.ThreadID(req.ThreadID), TurnID: identity.TurnID(req.TurnID), RunID: identity.RunID(req.RunID), ToolCallID: req.ToolID, EffectAttemptID: auth.effectAttemptID, WorkID: req.ProcessID, StreamOutput: true}); err != nil {
 		return err
+	}
+	req.OutputRef = (fltools.OutputReference{ThreadID: identity.ThreadID(req.ThreadID), Kind: "host_work", ID: req.ProcessID}).String()
+	var observed int64
+	req.CaptureOutput = func(text string) (flruntime.ToolOutputRetention, error) {
+		persist, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		retention, err := output.AppendHostWorkOutput(persist, flruntime.AppendHostWorkOutputInput{ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Offset: observed, Text: text})
+		if err == nil {
+			observed = retention.ObservedBytes
+		}
+		return retention, err
+	}
+	req.ReadOutput = func(ctx context.Context, after, maxBytes int64) (flruntime.HostWorkOutputChunkPage, error) {
+		return output.ReadHostWorkOutputChunks(ctx, flruntime.HostWorkOutputChunksInput{ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, AfterSeq: after, MaxBytes: int(maxBytes)})
+	}
+	req.ReadOverview = func(ctx context.Context) (string, bool, error) {
+		first, err := req.ReadOutput(ctx, 0, terminalProcessModelReadBytes)
+		if err != nil {
+			return "", false, err
+		}
+		page := applyTerminalOutputPage(terminalProcessSnapshot{}, first)
+		if !first.HasMore {
+			return page.Output, false, nil
+		}
+		tail, err := req.ReadOutput(ctx, max(first.LastSeq, first.LatestSeq-3), terminalProcessUIReadBytes)
+		if err != nil {
+			return "", false, err
+		}
+		last := applyTerminalOutputPage(terminalProcessSnapshot{}, tail)
+		text := page.Output + last.Output
+		policy := fltools.OutputPolicy{VisibleMaxBytes: modelToolPreviewBytes, Strategy: fltools.OutputHeadTail, PreserveFullSet: true, TruncationNotice: "[... middle omitted; read continuous output from after_seq=0 ...]"}
+		return fltools.BuildOutputProjection(fltools.Result{Text: text}, policy).VisibleText, true, nil
 	}
 	req.Complete = func(p *terminalProcess) error {
 		notify := <-p.initialResult
@@ -52,30 +89,27 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		// The canonical call already owns these fields; completion only adds
 		// the bounded output and final facts and must not overwrite the command.
 		preview.Command, preview.Cwd = "", ""
-		sealed := terminalSealedOutput{Version: 1, Snapshot: snapshot}
-		sealed.Snapshot.Output = ""
-		// The original invocation retains command and cwd. Completion facts
-		// carry identity/status only, independent of arbitrary command size.
-		sealed.Snapshot.Command, sealed.Snapshot.Cwd = "", ""
-		if sealed.Snapshot.Error != nil {
-			copy := *sealed.Snapshot.Error
+		factsSnapshot := snapshot
+		factsSnapshot.Output, factsSnapshot.Command, factsSnapshot.Cwd = "", "", ""
+		if factsSnapshot.Error != nil {
+			copy := *factsSnapshot.Error
 			copy.Message = terminalBoundedText(copy.Message, 2048)
-			sealed.Snapshot.Error = &copy
+			factsSnapshot.Error = &copy
 		}
-		for _, c := range p.outputChunks {
-			sealed.Chunks = append(sealed.Chunks, terminalSealedChunk{Seq: c.seq, Text: string(c.data)})
+		reason := p.captureReason
+		if reason == "" && p.settlementErr != nil {
+			reason = "capture_error"
 		}
 		p.mu.Unlock()
-		raw, err := json.Marshal(sealed)
-		if err != nil {
-			return err
-		}
-		text := string(raw)
 		notice := terminalCompletionNotice(snapshot)
 		persist, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		facts, _ := json.Marshal(sealed.Snapshot)
-		err = work.CompleteHostWork(persist, flruntime.CompleteHostWorkInput{Activity: terminalProcessActivity(preview), Result: facts, ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Notice: notice, Notify: notify, Output: &text})
+		if text, omitted, err := req.ReadOverview(persist); err == nil && omitted {
+			label := " Output overview (not a pagination cursor):\n"
+			notice += label + toolHeadTailPreview(text, 2048-len(notice)-len(label))
+		}
+		facts, _ := json.Marshal(factsSnapshot)
+		err := work.CompleteHostWork(persist, flruntime.CompleteHostWorkInput{Activity: terminalProcessActivity(preview), Result: facts, ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Notice: notice, Notify: notify, OutputReason: reason})
 		if err != nil && r.log != nil {
 			r.log.Error("ai: terminal completion persistence failed", "thread_id", logsafe.Text(req.ThreadID, 256), "run_id", logsafe.Text(req.RunID, 256), "process_id", logsafe.Text(req.ProcessID, 256), "error", logsafe.Error(err))
 		}
@@ -90,6 +124,9 @@ func terminalCompletionNotice(s terminalProcessSnapshot) string {
 		notice += " Output: " + s.Output
 	} else {
 		notice += " Read retained output with terminal_read using this process_id and after_seq=0."
+	}
+	if s.Retention != nil {
+		notice += fmt.Sprintf(" Retained UTF-8 bytes=%d; capture_reason=%s.", s.Retention.RetainedBytes, s.Retention.Reason)
 	}
 	if s.outputUTF8Repaired {
 		notice += " Invalid source UTF-8 bytes were replaced."
@@ -139,6 +176,18 @@ func readSealedTerminal(ctx context.Context, service flruntime.ThreadService, th
 		}
 		if w.Inherited {
 			snapshot.Observation = "source_thread"
+		}
+		if w.StreamingOutput {
+			output, ok := service.(flruntime.ThreadOutputService)
+			if !ok {
+				return snapshot, errors.New("terminal durable output service unavailable")
+			}
+			page, err := output.ReadHostWorkOutputChunks(ctx, flruntime.HostWorkOutputChunksInput{ThreadID: thread, WorkID: id, AfterSeq: after, MaxBytes: int(maxBytes)})
+			if err != nil {
+				return snapshot, err
+			}
+			snapshot.OutputRef = (fltools.OutputReference{ThreadID: thread, Kind: "host_work", ID: id}).String()
+			return applyTerminalOutputPage(snapshot, page), nil
 		}
 		if !w.OutputAvailable {
 			return snapshot, nil

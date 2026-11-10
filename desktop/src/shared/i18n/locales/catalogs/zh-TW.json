@@ -421,6 +421,13 @@
       "terminalTimedOut": "命令執行逾時。",
       "terminalNoNewOutput": "暫無新輸出。",
       "toolActivity": {
+        "savedOutput": "讀取已儲存輸出",
+        "outputPrevious": "上一頁",
+        "outputNext": "下一頁",
+        "outputBytes": "已保留 UTF-8 位元組：{count}",
+        "outputComplete": "擷取完整",
+        "outputIncomplete": "擷取不完整或仍在進行",
+        "outputUnavailable": "未能保留完整輸出；執行狀態不變。",
         "parentReportSubmit": "向父任務提交回報",
         "parentReportAccepted": "已接收",
         "parentReportRecorded": "回報已記錄至父任務。",
