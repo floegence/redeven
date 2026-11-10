@@ -1,7 +1,7 @@
 import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { FloeConfigProvider } from '@floegence/floe-webapp-core';
 import { I18nProvider } from '../i18n';
@@ -46,6 +46,28 @@ it('groups identity on two lines and keeps compact sorting beside search', async
   const search = host.querySelector('[data-plugin-center-search]')!.getBoundingClientRect();
   const sort = host.querySelector('[data-market-sort]')!.getBoundingClientRect();
   expect(Math.abs(search.top - sort.top)).toBeLessThan(2);
+});
+
+it('retains the card while actions use the latest immutable inventory revision', async () => {
+  await page.viewport(390, 850);
+  const host = document.createElement('div');
+  host.style.height = '850px';
+  document.body.append(host);
+  const original: PluginInventoryItem = Object.freeze({ ...item(), officialCatalog: undefined,
+    inventoryKey: 'instance:metrics', pluginInstanceID: 'metrics', lifecycleState: 'disabled', managementRevision: 1 });
+  const [items, setItems] = createSignal([original]);
+  const onCommand = vi.fn();
+  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items: items() }}
+    loading={false} canManagePlugins canOpenPluginSurfaces onRefresh={() => {}} onCommand={onCommand} />
+  </I18nProvider></FloeConfigProvider>, host);
+  const card = host.querySelector('[data-plugin-directory-card]')!;
+  setItems([Object.freeze({ ...original, managementRevision: 8, version: '2.0.0' })]);
+  await expect.poll(() => card.textContent).toContain('v2.0.0');
+  expect(host.querySelector('[data-plugin-directory-card]')).toBe(card);
+  expect(original.managementRevision).toBe(1);
+  expect(original.version).toBeUndefined();
+  await page.getByRole('button', { name: 'Enable', exact: true }).click();
+  expect(onCommand).toHaveBeenCalledWith({ type: 'enable', pluginInstanceID: 'metrics', expectedManagementRevision: 8 }, expect.any(AbortSignal));
 });
 
 for (const fixture of [
