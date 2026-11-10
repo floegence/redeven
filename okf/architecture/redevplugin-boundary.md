@@ -54,4 +54,6 @@ Never mutate opaque stores or mint platform tokens/grants. Legacy, wrong, drifte
 
 `scripts/check_plugin_creation_model.mjs` explicitly qualifies the actual product composer, real-model generation, immutable preview, second-turn canvas comment, automatic latest preview, pinned build history across reload, reviewed installation, full process restart, continued same-thread authoring, installation update and draft deletion with a live installed surface. Each generated turn must have canonical completion and used `plugin.author` context; a visible artifact or hidden Stop button alone cannot pass. The separate Go qualification retains canonical receipts and its documented fixture-carrier boundary.
 
+The product qualification harness owns browser review with an isolated profile and mock credential store. Its model prompts require package tests/builds and prohibit launching additional browsers or accessing the OS keychain. Real preview, interaction and installation assertions remain in the external harness; never satisfy them by opening the user's browser or resetting system credentials.
+
 Pins: go.mod and frontend/runtime manifests. internal/session/dependency_contract_test.go checks published dependency contracts; workflow, authoring and package acceptance remain in their owning concepts.

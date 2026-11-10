@@ -7,9 +7,9 @@ import { affected, runGate } from './check_flower_long_thread.mjs';
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 test('only the long-thread host isolates native input before showing its visible window', async () => {
   for (const isolated of [false, true]) {
-    const calls = [], listeners = new Map();
+    const calls = [], listeners = new Map(), startup = [];
     let options, ready;
-    const app = { setPath() {}, on() {}, quit() {}, whenReady: () => ({ then: callback => { ready = callback; } }) };
+    const app = { commandLine: { appendSwitch: (...args) => startup.push(args) }, setPath: (...args) => startup.push(args), on() {}, quit() {}, whenReady: () => { startup.push(['ready']); return { then: callback => { ready = callback; } }; } };
     class BrowserWindow {
       constructor(value) { options = value; this.webContents = { on: (name, listener) => listeners.set(name, listener) }; }
       setIgnoreMouseEvents(value) { calls.push(['ignoreMouse', value]); }
@@ -22,6 +22,7 @@ test('only the long-thread host isolates native input before showing its visible
         env: { FLOWER_PERF_PROFILE: '/test-profile', FLOWER_PERF_URL: 'http://127.0.0.1:12345' } },
     });
     await ready();
+    assert.deepEqual(startup, [['userData', '/test-profile'], ['use-mock-keychain'], ['password-store', 'basic'], ['ready']], 'Disposable qualification profiles never open the host credential store');
     assert.equal(options.show, !isolated);
     assert.equal(options.focusable, isolated ? false : undefined);
     assert.equal(options.x, isolated ? 10 : undefined);

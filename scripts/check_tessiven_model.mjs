@@ -119,7 +119,7 @@ const startProduct = async () => {
   return ready;
 };
 const openProduct = async (ready, canvasID) => {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US', colorScheme: 'light' });
   const url = new URL('_redeven_proxy/env/', ready.local_ui_url);
   url.searchParams.set('surface', 'tessiven');
@@ -149,7 +149,7 @@ const canvasPath = () => '/_redeven_proxy/api/tessiven/canvases/' + encodeURICom
 const editor = () => page.locator('.tessiven-flower-composer textarea:visible');
 const submit = async text => {
   await expect(editor()).toBeEnabled({ timeout: 30000 });
-  await editor().fill(text);
+  await editor().fill('Use only the canvas tools for this task. Browser verification is owned by the external qualification harness; do not launch browsers through tools or access the OS keychain.\n\n' + text);
   const priorTurn = report.threadID ? (await api('/_redeven_proxy/api/ai/threads/' + encodeURIComponent(report.threadID))).current.turn_id : '';
   await page.locator('.tessiven-flower-composer:visible').getByRole('button', { name: 'Send', exact: true }).click();
   const flower = page.locator('.tessiven-flower-canvas:visible [data-flower-selected-thread-id]');

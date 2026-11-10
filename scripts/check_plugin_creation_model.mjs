@@ -13,6 +13,7 @@ import {
 // Explicit opt-in qualification. Credentials are read from the selected profile
 // and written only into a new private state directory; source bytes never change.
 const [binaryRoot, reportRoot, sourceProfile] = process.argv.slice(2);
+const browserReviewBoundary = 'Browser verification is owned by this external qualification harness. Do not launch Chrome, Chromium, Electron, Playwright, Puppeteer or another browser through tools, and do not access or modify the OS keychain. Run the package tests and plugin_author_build; the harness verifies the real preview, interactions and installation.';
 if (![binaryRoot, reportRoot, sourceProfile].every((value) => value && path.isAbsolute(value))) {
   throw new Error(
     'Use <absolute product binary directory> <fresh absolute report directory> <absolute source profile>',
@@ -119,7 +120,7 @@ const startProduct = async () => {
   return ready;
 };
 const openProduct = async (ready, draftID) => {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US', colorScheme: 'light' });
   const url = new URL('_redeven_proxy/env/', ready.local_ui_url);
   if (draftID) url.searchParams.set('plugin_draft', draftID);
@@ -182,7 +183,7 @@ try {
     .locator('textarea')
     .first()
     .fill(
-      'Create a compact focus timer plugin in this dedicated draft. Read the redeven-plugin-authoring skill and plugin_author_get_status, initialize a web template with slug focus-timer and display_name Focus Timer. Implement a 25-minute timer showing 25:00 initially, with accessible buttons named Start, Pause and Reset, a live mm:ss display, and a compact 13px interface following the host light/dark theme. Compose it directly on the host canvas without an enclosing card, border, shadow or repeated page header. Use normal tools to edit the managed source and install dependencies, then plugin_author_build. Keep the original generated bindings and real tests. Do not delegate, start another preview server, install the plugin or grant permissions; I will review it in this workspace. Continue until a successful artifact is returned.',
+      browserReviewBoundary + '\n\n' + 'Create a compact focus timer plugin in this dedicated draft. Read the redeven-plugin-authoring skill and plugin_author_get_status, initialize a web template with slug focus-timer and display_name Focus Timer. Implement a 25-minute timer showing 25:00 initially, with accessible buttons named Start, Pause and Reset, a live mm:ss display, and a compact 13px interface following the host light/dark theme. Compose it directly on the host canvas without an enclosing card, border, shadow or repeated page header. Use normal tools to edit the managed source and install dependencies, then plugin_author_build. Keep the original generated bindings and real tests. Do not delegate, start another preview server, install the plugin or grant permissions; I will review it in this workspace. Continue until a successful artifact is returned.',
     );
   const send = workspace.getByRole('button', { name: 'Send', exact: true });
   report.sendAction = await send.evaluate(element => {
@@ -278,7 +279,7 @@ try {
   await expect(comment).toBeVisible();
   await expect(comment.locator('.plugin-canvas-comment-target')).toContainText('Start');
   await comment.getByRole('textbox').fill(
-    'Change the selected Start button label to Begin focus. Add a compact heading with the exact text Focus session ready. Keep this same plugin identity, Pause, Reset and the initial 25:00 display. Increment the current package patch version, update the real tests and run plugin_author_build. Do not install or grant permissions. Continue until the new successful artifact is returned.',
+    browserReviewBoundary + '\n\n' + 'Change the selected Start button label to Begin focus. Add a compact heading with the exact text Focus session ready. Keep this same plugin identity, Pause, Reset and the initial 25:00 display. Increment the current package patch version, update the real tests and run plugin_author_build. Do not install or grant permissions. Continue until the new successful artifact is returned.',
   );
   await expect(comment.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled({ timeout: 120000 });
   await page.screenshot({ path: path.join(reportRoot, 'canvas-comment.png') });
@@ -339,7 +340,7 @@ try {
   await expect(workspace.locator('[data-plugin-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
   await phase('Continuing authoring after full process restart');
   const preRestartBuild = await workspace.locator('.plugin-creation-version-label').innerText();
-  await workspace.locator('.plugin-creation-flower-composer textarea').fill(`Continue this same plugin draft. Read redeven-plugin-authoring and plugin_author_get_status, inspect the current source, and increment only its current package patch version. Preserve the exact Focus session ready heading, Begin focus, Pause, Reset, timer behavior, identity and layout. Run the real tests and plugin_author_build. Do not install or grant permissions. Report the successful artifact.`);
+  await workspace.locator('.plugin-creation-flower-composer textarea').fill(browserReviewBoundary + '\n\n' + `Continue this same plugin draft. Read redeven-plugin-authoring and plugin_author_get_status, inspect the current source, and increment only its current package patch version. Preserve the exact Focus session ready heading, Begin focus, Pause, Reset, timer behavior, identity and layout. Run the real tests and plugin_author_build. Do not install or grant permissions. Report the successful artifact.`);
   await workspace.getByRole('button', { name: 'Send', exact: true }).click();
   await completedTurn(secondTurn);
   await expect(workspace.locator('.plugin-creation-version-label')).not.toHaveText(preRestartBuild);

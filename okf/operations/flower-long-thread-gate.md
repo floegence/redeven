@@ -16,6 +16,8 @@ Run `node scripts/check_flower_long_thread.mjs --fast` for focused regressions; 
 
 Nonzero/interrupted runs, missing tests/tools/metrics or cleanup failure fail qualification. Preserve the 110 ms/21 commits/s negative regression and profile-exclusion test; no threshold/workload override or waiver.
 
+Disposable qualification browser hosts must isolate credential storage before startup: use a temporary profile, mock keychain and basic password store. Never reset, unlock or modify the user's OS keychain. These controls affect only the test host, not production storage or the workload and responsiveness budgets.
+
 ## Correctness
 Fast checks cover indexed records, bounded queues/windows, turn/disclosure identity, keyed disposal, local thinking, structural versus mutable dependencies, sealed bodies and incremental Markdown in Desktop's browser-conditioned Solid/jsdom configuration. Each sequence entry has one mounted owner: classify once, update live fields/first-prose boundaries and dispose removed owners. Read one token snapshot; retained entries must not grow dependencies. Tool-sequence turn subscriptions contain only identity and settlement, so unchanged grouping does not rerun on intermediate-message membership updates. Reuse immutable partition/row identities, restored titles and admission-only visibility. Regressions include 2,400-row subscription/identity bounds, 600 retained rows, real browser arrival/DOM placement, plain/reactive cache ownership and user-only prompt history.
 

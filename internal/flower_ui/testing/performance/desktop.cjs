@@ -1,5 +1,8 @@
 const { app, BrowserWindow, screen } = require('electron');
 app.setPath('userData', process.env.FLOWER_PERF_PROFILE);
+// This disposable fixture never needs the user's OS credential store.
+app.commandLine.appendSwitch('use-mock-keychain');
+app.commandLine.appendSwitch('password-store', 'basic');
 app.whenReady().then(async () => {
   const isolatedInput = process.argv.includes('--redeven-smoke-run=long-thread-gate');
   const origin = isolatedInput ? screen.getPrimaryDisplay().workArea : undefined;
