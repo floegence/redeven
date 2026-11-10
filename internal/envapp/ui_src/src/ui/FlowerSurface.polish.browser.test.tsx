@@ -69,7 +69,8 @@ it('uses the published floating material and retains a noninteractive model menu
   expect(menu.inert).toBe(true);
   expect(menu.getAttribute('aria-hidden')).toBe('true');
   await waitFor(() => !menu.isConnected);
-  expect(document.activeElement).toBe(trigger);
+  // Focus restoration intentionally follows unmount on the next animation frame.
+  await waitFor(() => document.activeElement === trigger);
 });
 
 

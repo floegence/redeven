@@ -59,7 +59,14 @@ vi.mock("../pages/EnvContext", () => ({
   }),
 }));
 vi.mock("../services/filesystemPicker", () => ({
-  useEnvFilesystemPicker: () => ({}),
+  useEnvFilesystemPicker: () => ({
+    scopeKey: "automation-picker-audit",
+    pathContext: { homePathAbs: "/work", defaultRootId: "work", roots: [{ id: "work", label: "Workspace", pathAbs: "/work" }] },
+    loadDirectory: async (path: string) => path === "/work" ? [
+      { id: "reports", name: "reports", path: "/work/reports", type: "folder" },
+      { id: "sources", name: "sources", path: "/work/sources", type: "folder" },
+    ] : [],
+  }),
 }));
 vi.mock("../services/sessionHTTP", () => ({
   fetchSessionHTTP: vi.fn(),
@@ -98,6 +105,7 @@ it.each(["light", "dark"])(
     const snapshot = thread({
       thread_id: "news-design",
       title: "新闻日报",
+      permission_type: "approval_required",
       messages: [
         {
           id: "plan",
@@ -116,6 +124,8 @@ it.each(["light", "dark"])(
         withModelDirectoryFixture(await base.loadSettings()),
       loadModelDirectory: async () =>
         withModelDirectoryFixture(await base.loadSettings()).model_directory!,
+      setThreadModel: vi.fn(async () => liveBootstrap(snapshot)),
+      setThreadPermissionType: vi.fn(async () => liveBootstrap(snapshot)),
       listThreads: async () => [snapshot],
       loadThread: async () => liveBootstrap(snapshot),
       connectLiveStream: async function* ({ signal }) {
@@ -185,6 +195,39 @@ it.each(["light", "dark"])(
     await page.screenshot({
       path: `__screenshots__/redesign-real-flower-${theme}.png`,
     });
+    const auditShot = async (name: string) => {
+      await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
+      await page.screenshot({ path: `__screenshots__/audit-flower-${name}-${theme}.png` });
+    };
+    const more = document.querySelector<HTMLButtonElement>(".automation-flower-window .flower-composer-more-button");
+    if (more && more.getBoundingClientRect().width) {
+      await userEvent.click(more);
+      await expect.poll(() => document.querySelector<HTMLElement>(".flower-composer-more-panel")?.getAttribute("data-floating-presence")).toBe("open");
+      await auditShot("more");
+    }
+    const model = document.querySelector<HTMLButtonElement>(".flower-composer-more-panel button.flower-model-reasoning-model-trigger:not(:disabled)")
+      ?? document.querySelector<HTMLButtonElement>(".automation-flower-window button.flower-model-reasoning-model-trigger:not(:disabled)");
+    await userEvent.click(model!);
+    await expect.poll(() => document.querySelector<HTMLElement>(".flower-model-menu")?.getAttribute("data-floating-presence")).toBe("open");
+    await auditShot("model");
+    await userEvent.keyboard("{Escape}");
+    const permission = document.querySelector<HTMLButtonElement>(".flower-composer-more-panel button.flower-permission-trigger:not(:disabled)")
+      ?? document.querySelector<HTMLButtonElement>(".automation-flower-window button.flower-permission-trigger:not(:disabled)");
+    await userEvent.click(permission!);
+    await expect.poll(() => document.querySelector<HTMLElement>(".flower-permission-menu")?.getAttribute("data-floating-presence")).toBe("open");
+    await auditShot("permissions");
+    await userEvent.keyboard("{Escape}");
+    if (document.querySelector(".flower-composer-more-panel:not([inert])")) await userEvent.keyboard("{Escape}");
+    await commands.automationGesture('[role="dialog"]:has(> .automation-flower-window) [data-floe-floating-window-resize-handle="se"]', -100, 0);
+    const overflow = document.querySelector<HTMLButtonElement>(".automation-flower-window .flower-composer-more-button");
+    expect(overflow).not.toBeNull();
+    await userEvent.click(overflow!);
+    await expect.poll(() => document.querySelector<HTMLElement>(".flower-composer-more-panel")?.getAttribute("data-floating-presence")).toBe("open");
+    await auditShot("more");
+    await userEvent.keyboard("{Escape}");
+    await commands.automationGesture('[role="dialog"]:has(> .automation-flower-window) [data-floe-floating-window-resize-handle="se"]', 100, 0);
+
+
     await page
       .getByRole("button", { name: "关闭", exact: true })
       .last()
@@ -206,6 +249,16 @@ it.each(["light", "dark"])(
     expect(vi.mocked(base.launchTurn).mock.calls[0][0].thread_id).toBe(
       "news-design",
     );
+    await page.getByRole("button", { name: "关闭", exact: true }).last().click();
+    await page.getByRole("button", { name: "流程设置", exact: true }).click();
+    await page.getByRole("button", { name: "工作目录", exact: true }).click();
+    await expect.element(page.getByRole("dialog", { name: "工作目录", exact: true })).toBeVisible();
+    await expect.element(page.getByText("reports", { exact: true })).toBeVisible();
+    await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
+    await page.screenshot({ path: `__screenshots__/audit-directory-${theme}.png` });
+    await page.getByRole("dialog", { name: "工作目录", exact: true }).getByRole("button", { name: "保存", exact: true }).click();
+    await expect.element(page.getByRole("textbox", { name: "工作目录", exact: true })).toHaveValue("/work");
+
   },
 );
 

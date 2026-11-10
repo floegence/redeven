@@ -9,6 +9,7 @@ import {
 } from './api';
 import { automationMessages, automationText } from './messages';
 import { automationFlowerMessages } from './automationFlowerMessages';
+import { automationSurfaceMessages } from './automationSurfaceMessages';
 import { automationArtifactMessages } from './automationArtifactMessages';
 import { starterDefinition } from './templates';
 import { SUPPORTED_LOCALES } from '../i18n/localeMeta';
@@ -80,8 +81,8 @@ describe('workflow projection', () => {
               : Object.entries(flatten(child, name));
           }),
         );
-      const base = flatten({ ...automationMessages['en-US'], flowerEntry: automationFlowerMessages['en-US'], delivery: automationArtifactMessages['en-US'] });
-      const actual = flatten({ ...automationMessages[locale], flowerEntry: automationFlowerMessages[locale], delivery: automationArtifactMessages[locale] });
+      const base = flatten({ ...automationMessages['en-US'], flowerEntry: automationFlowerMessages['en-US'], delivery: automationArtifactMessages['en-US'], surfaces: automationSurfaceMessages['en-US'] });
+      const actual = flatten({ ...automationMessages[locale], flowerEntry: automationFlowerMessages[locale], delivery: automationArtifactMessages[locale], surfaces: automationSurfaceMessages[locale] });
       expect(Object.keys(actual).sort()).toEqual(Object.keys(base).sort());
       for (const [key, text] of Object.entries(base)) {
         expect(actual[key].trim()).not.toBe('');

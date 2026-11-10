@@ -89,6 +89,10 @@ it.each(["light", "dark"])("retains %s document selection during refresh and iso
   await expect.poll(() => iframe.srcdoc).toContain("今日科技日报");
   const results = await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
   expect(results.violations).toEqual([]);
+  const detail = host.querySelector<HTMLDetailsElement>(".automation-delivery-details")!;
+  (detail.querySelector("summary") as HTMLElement).click();
+  await page.screenshot({ element: host, path: `__screenshots__/delivery-details-${theme}.png` });
+  expect(detail.open).toBe(true);
   await page.viewport(390, 850);
   host.style.width = "390px";
   expect(host.scrollWidth).toBeLessThanOrEqual(390);

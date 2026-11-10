@@ -38,6 +38,9 @@ import {
   Button,
   FloatingWindow,
   Dropdown,
+  Checkbox,
+  Dialog,
+  DialogPlacementProvider,
 } from "@floegence/floe-webapp-core/ui";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import {
@@ -65,6 +68,10 @@ import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
 import { fetchSessionHTTP } from "../services/sessionHTTP";
 import { LocalApiError, readApiJSONResponse } from "../services/localApi";
 import "./automation.css";
+import "./automation-surfaces.css";
+import { AutomationChoice } from "./AutomationChoice";
+import { AutomationRevisionReview } from "./AutomationRevisionReview";
+import { automationSurfaceMessages } from "./automationSurfaceMessages";
 import { starterDefinition, type Starter } from "./templates";
 import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationArtifacts } from "./AutomationArtifacts";
@@ -84,7 +91,8 @@ const terminal = (state: string) =>
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const i18n = useI18n(),
-    t = (key: string) => automationText(i18n.locale(), key);
+    t = (key: string) => automationText(i18n.locale(), key),
+    surfaceCopy = () => automationSurfaceMessages[i18n.locale()];
   const [flows, setFlows] = createSignal<Workflow[]>([]),
     [flow, setFlow] = createSignal<Workflow>(),
     [draft, setDraft] = createSignal<Definition>();
@@ -105,6 +113,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [baseRevision, setBaseRevision] = createSignal(0);
   const [conflict, setConflict] = createSignal(false);
   const [reviewedWorkflow, setReviewedWorkflow] = createSignal<Workflow>();
+  const [reviewedDraft, setReviewedDraft] = createSignal<{ definition: Definition; revision: number }>();
   const [selected, setSelected] = createSignal(""),
     [search, setSearch] = createSignal(""),
     [tab, setTab] = createSignal("canvas");
@@ -152,6 +161,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [archiveConfirm, setArchiveConfirm] = createSignal(false);
   const [intervalUnit, setIntervalUnit] = createSignal(3600000);
   const [preview, setPreview] = createSignal<string[]>([]);
+  const previewCadence = createMemo(() => JSON.stringify(schedule().cadence));
+  createEffect(() => { previewCadence(); setPreview([]); });
   const [scheduleHistory, setScheduleHistory] = createSignal<
     {
       id: string;
@@ -166,6 +177,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const node = createMemo(() =>
     draft()?.nodes.find((n) => n.id === selected()),
   );
+  // Retain the presentation while published Floe presence finishes closing.
+  const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? node() ?? previous : undefined);
+  const displayedInspector = createMemo<"" | "node" | "workflow">(previous => flow() ? inspector() || previous : "", "");
+  const inspectorOpen = createMemo(() => !!inspector() && !panel() && tab() === "canvas");
+  const displayedPanel = createMemo<"" | "schedule" | "grant" | "reviewChanges">(previous => flow() ? panel() || previous : "", "");
   createEffect(() => {
     if (selected() && !node()) {
       setSelected("");
@@ -283,6 +299,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setError("");
     setConflict(!!cached?.revision && cached.revision !== item.revision);
     setReviewedWorkflow(undefined);
+    setReviewedDraft(undefined);
     const latest = await request<Workflow>(`/workflows/${item.id}`);
     if (sequence !== refreshSequence || disposed) return;
     const editedDuringOpen = JSON.stringify(draft()) !== openingDefinition;
@@ -412,6 +429,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const latest = await request<Workflow>(`/workflows/${id}`);
     if (disposed || flow()?.id !== id) return;
     setReviewedWorkflow(latest);
+    setReviewedDraft({ definition: clone(draft()!), revision: baseRevision() });
     setPanel("reviewChanges");
     setError("");
   }
@@ -431,7 +449,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setFlow(latest);
     setBaseRevision(latest.revision);
     setConflict(false);
-    setReviewedWorkflow(undefined);
     setPanel("");
     setError("");
   }
@@ -564,8 +581,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     clearJSONDrafts(() => true);
   }
   const parameters = () =>
-    (node()?.parameters && typeof node()?.parameters === "object"
-      ? node()?.parameters
+    (inspectedNode()?.parameters && typeof inspectedNode()?.parameters === "object"
+      ? inspectedNode()?.parameters
       : {}) as Record<string, unknown>;
   const parameter = (key: string, value: unknown) =>
     patchNode({ parameters: { ...parameters(), [key]: value } });
@@ -800,8 +817,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     disposed = true;
     refreshSequence++;
   });
-  const Field = (p: { label: string; children: JSX.Element }) => (
-    <label class="automation-field">
+  const Field = (p: { label: string; class?: string; children: JSX.Element }) => (
+    <label class={`automation-field ${p.class ?? ""}`}>
       <span>{p.label}</span>
       {p.children}
     </label>
@@ -1296,20 +1313,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           {(n) => (
                             <details class="automation-run-group" open>
                               <summary>
-                                <strong>{n.title}</strong>
-                                <span>
+                                <NodeIcon kind={n.kind} size={20} /><strong>{n.title}</strong>
+                                <span class="automation-run-count">
                                   {
                                     latestAttempts(current(), n.id).filter(
                                       (a) => a.state === "completed",
                                     ).length
                                   }
                                   /{latestAttempts(current(), n.id).length}
-                                </span>
+                                </span><ChevronDown size={14} aria-hidden="true" />
                               </summary>
                               <For each={latestAttempts(current(), n.id)}>
                                 {(a) => (
                                   <div class="automation-attempt">
-                                    <span>{a.item?.label ?? n.title}</span>
+                                    <Show when={a.item}><span class="automation-attempt-item">{a.item?.label ?? a.item?.id}</span></Show>
                                     <span
                                       class="automation-status"
                                       data-state={a.state}
@@ -1367,7 +1384,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                         {t("contextReceipt")}
                                       </Button>
                                       <Show when={receipts()[a.id]}>
-                                        <pre>
+                                        <pre class="automation-receipt" tabIndex={0}>
                                           {JSON.stringify(
                                             receipts()[a.id],
                                             null,
@@ -1377,9 +1394,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                       </Show>
                                     </Show>
                                     <Show when={a.result !== undefined}>
-                                      <details>
+                                      <details class="automation-result-detail">
                                         <summary>{t("result")}</summary>
-                                        <pre>
+                                        <pre tabIndex={0}>
                                           {JSON.stringify(a.result, null, 2)}
                                         </pre>
                                       </details>
@@ -1417,9 +1434,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                 </header>
                                 <p>{c.text}</p>
                                 <Show when={c.data !== undefined}>
-                                  <details>
+                                  <details class="automation-result-detail">
                                     <summary>{t("result")}</summary>
-                                    <pre>{JSON.stringify(c.data, null, 2)}</pre>
+                                    <pre tabIndex={0}>{JSON.stringify(c.data, null, 2)}</pre>
                                   </details>
                                 </Show>
                               </article>
@@ -1477,29 +1494,29 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 onDownload={(runID, artifactID) => void action(() => downloadArtifact(runID, artifactID))} />
             </Show>
           </main>
-          <Show when={inspector()}>
+          <Show when={displayedInspector()} keyed>
             <FloatingWindow
-              open={!!inspector() && !panel() && tab() === "canvas"}
+              open={inspectorOpen()}
               onOpenChange={(open) => {
                 if (!open) setInspector("");
               }}
               boundary={boundary()}
-              title={t(inspector() === "workflow" ? "settings" : "editStep")}
+              title={t(displayedInspector() === "workflow" ? "settings" : "editStep")}
               titleIcon={
-                inspector() === "workflow" ? (
+                displayedInspector() === "workflow" ? (
                   <SlidersHorizontal size={15} />
                 ) : undefined
               }
               titleContent={
-                inspector() === "node" ? (
+                displayedInspector() === "node" ? (
                   <Dropdown
                     triggerAriaLabel={t("kind")}
                     disabled={!canEdit()}
                     triggerClass="automation-node-type-trigger"
                     trigger={
                       <>
-                        <NodeIcon kind={node()?.kind ?? "agent"} size={16} />
-                        <span>{nodeKind(node()?.kind ?? "agent")}</span>
+                        <NodeIcon kind={inspectedNode()?.kind ?? "agent"} size={16} />
+                        <span>{nodeKind(inspectedNode()?.kind ?? "agent")}</span>
                         <ChevronDown size={12} />
                       </>
                     }
@@ -1508,7 +1525,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         id: kind,
                         label: nodeKind(kind),
                         icon: () => <NodeIcon kind={kind} />,
-                        disabled: kind === node()?.kind,
+                        disabled: kind === inspectedNode()?.kind,
                       }))
                     }
                     onSelect={(kind) => setKind(kind as FlowNode["kind"])}
@@ -1520,7 +1537,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 x: Math.max(16, (boundary()?.clientWidth || 1200) - 424),
                 y: 16,
               }}
-              defaultSize={{ width: 392, height: inspector() === "workflow" ? 460 : 590 }}
+              defaultSize={{ width: 392, height: displayedInspector() === "workflow" ? 460 : 590 }}
               minSize={{ width: 280, height: 280 }}
               compactBelow={560}
               viewportInsets={{ top: 12, right: 12, left: 12, bottom: 84 }}
@@ -1537,7 +1554,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   class="automation-editor-fields"
                   disabled={!props.canWrite}
                 >
-                  <Show when={inspector() === "node" && node()}>
+                  <Show when={displayedInspector() === "node" && inspectedNode()}>
                     <fieldset
                       class="automation-editor-fields"
                       disabled={!!flow()?.plugin}
@@ -1546,7 +1563,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         <input
                           class="automation-step-title"
                           aria-label={t("node")}
-                          value={node()?.title ?? ""}
+                          value={inspectedNode()?.title ?? ""}
                           onInput={(e) =>
                             patchNode({ title: e.currentTarget.value })
                           }
@@ -1554,8 +1571,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </div>
                       <Show
                         when={
-                          node()?.kind === "agent" ||
-                          node()?.kind === "parallel"
+                          inspectedNode()?.kind === "agent" ||
+                          inspectedNode()?.kind === "parallel"
                         }
                       >
                         <section class="automation-instruction-section">
@@ -1566,7 +1583,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               rows={6}
                               class="automation-prompt-editor"
                               placeholder={t("instructionPlaceholder")}
-                              value={node()?.instruction ?? ""}
+                              value={inspectedNode()?.instruction ?? ""}
                               onInput={(e) =>
                                 patchNode({
                                   instruction: e.currentTarget.value,
@@ -1580,13 +1597,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           </div>
                         </section>
                       </Show>
-                      <Show when={node()?.kind === "parallel"}>
-                        <Field label={t("concurrency")}>
+                      <Show when={inspectedNode()?.kind === "parallel"}>
+                        <Field label={t("concurrency")} class="automation-property-field">
                           <input
                             type="number"
                             min={1}
                             max={16}
-                            value={node()?.concurrency ?? 2}
+                            value={inspectedNode()?.concurrency ?? 2}
                             onInput={(e) =>
                               patchNode({
                                 concurrency: e.currentTarget.valueAsNumber,
@@ -1594,36 +1611,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             }
                           />
                         </Field>
-                        <Field label={t("itemsFrom")}>
-                          <select
-                            value={node()?.items_from ?? ""}
-                            onChange={(e) =>
-                              patchNode({ items_from: e.currentTarget.value })
-                            }
-                          >
-                            <option value="">—</option>
-                            <For each={node()?.depends_on}>
-                              {(id) => (
-                                <option value={id}>
-                                  {
-                                    draft()?.nodes.find((n) => n.id === id)
-                                      ?.title
-                                  }
-                                </option>
-                              )}
-                            </For>
-                          </select>
+                        <Field label={t("itemsFrom")} class="automation-property-field">
+                          <AutomationChoice label={t("itemsFrom")} value={inspectedNode()?.items_from ?? ""} disabled={!canEdit()}
+                            items={[{ id: "", label: "—" }, ...(inspectedNode()?.depends_on ?? []).map(id => ({ id, label: draft()?.nodes.find(n => n.id === id)?.title ?? id }))]}
+                            onChange={items_from => patchNode({ items_from })} />
                         </Field>
-                        <Show when={!node()?.items_from}>
+                        <Show when={!inspectedNode()?.items_from}>
                           <div class="automation-items">
                             <For
-                              each={(node()?.items ?? []).map(
+                              each={(inspectedNode()?.items ?? []).map(
                                 (item) => item.id,
                               )}
                             >
                               {(id) => {
                                 const item = () =>
-                                  node()?.items?.find((item) => item.id === id);
+                                  inspectedNode()?.items?.find((item) => item.id === id);
                                 return (
                                   <div class="automation-item">
                                     <Field label={t("itemName")}>
@@ -1642,7 +1644,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                       aria-label={t("removeItem")}
                                       onClick={() =>
                                         patchNode({
-                                          items: node()?.items?.filter(
+                                          items: inspectedNode()?.items?.filter(
                                             (item) => item.id !== id,
                                           ),
                                         })
@@ -1709,7 +1711,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               onClick={() =>
                                 patchNode({
                                   items: [
-                                    ...(node()?.items ?? []),
+                                    ...(inspectedNode()?.items ?? []),
                                     {
                                       id: crypto.randomUUID(),
                                       label: "",
@@ -1729,7 +1731,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               <textarea
                                 rows={8}
                                 spellcheck={false}
-                                value={jsonValue("items", node()?.items ?? [])}
+                                value={jsonValue("items", inspectedNode()?.items ?? [])}
                                 aria-invalid={
                                   jsonErrors()[`${selected()}:items`] ||
                                   undefined
@@ -1742,54 +1744,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           </details>
                         </Show>
                       </Show>
-                      <Show when={node()?.kind === "tool"}>
-                        <Field label={t("tool")}>
-                          <select
-                            value={node()?.tool}
-                            onChange={(e) =>
-                              patchNode({
-                                tool: e.currentTarget.value,
-                                parameters:
-                                  e.currentTarget.value === "http_get"
-                                    ? { url: "" }
-                                    : { engine: "docker" },
-                              })
-                            }
-                          >
-                            <For
-                              each={[
-                                "http_get",
-                                "containers_list",
-                                "container_inspect",
-                              ]}
-                            >
-                              {(tool) => (
-                                <option value={tool}>
-                                  {t(`toolNames.${tool}`)}
-                                </option>
-                              )}
-                            </For>
-                          </select>
+                      <Show when={inspectedNode()?.kind === "tool"}>
+                        <Field label={t("tool")} class="automation-property-field">
+                          <AutomationChoice label={t("tool")} value={inspectedNode()?.tool ?? ""} disabled={!canEdit()}
+                            items={["http_get", "containers_list", "container_inspect"].map(id => ({ id, label: t(`toolNames.${id}`) }))}
+                            onChange={tool => patchNode({ tool, parameters: tool === "http_get" ? { url: "" } : { engine: "docker" } })} />
                         </Field>
                         <Show
-                          when={node()?.tool === "http_get"}
+                          when={inspectedNode()?.tool === "http_get"}
                           fallback={
                             <>
-                              <Field label={t("engine")}>
-                                <select
-                                  value={String(
-                                    parameters().engine ?? "docker",
-                                  )}
-                                  onChange={(event) =>
-                                    parameter(
-                                      "engine",
-                                      event.currentTarget.value,
-                                    )
-                                  }
-                                >
-                                  <option value="docker">Docker</option>
-                                  <option value="podman">Podman</option>
-                                </select>
+                              <Field label={t("engine")} class="automation-property-field">
+                                <AutomationChoice label={t("engine")} value={String(parameters().engine ?? "docker")} disabled={!canEdit()}
+                                  items={[{ id: "docker", label: "Docker" }, { id: "podman", label: "Podman" }]}
+                                  onChange={value => parameter("engine", value)} />
                               </Field>
                               <Field label={t("endpoint")}>
                                 <input
@@ -1802,7 +1770,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                   }
                                 />
                               </Field>
-                              <Show when={node()?.tool === "container_inspect"}>
+                              <Show when={inspectedNode()?.tool === "container_inspect"}>
                                 <Field label={t("container")}>
                                   <input
                                     value={String(
@@ -1839,7 +1807,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               spellcheck={false}
                               value={jsonValue(
                                 "parameters",
-                                node()?.parameters,
+                                inspectedNode()?.parameters,
                               )}
                               aria-invalid={
                                 jsonErrors()[`${selected()}:parameters`] ||
@@ -1852,28 +1820,17 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           </Field>
                         </details>
                       </Show>
-                      <Show when={node()?.kind === "join"}>
-                        <Field label={t("partial")}>
-                          <input
-                            type="checkbox"
-                            checked={node()?.join_policy === "partial"}
-                            disabled={!props.canWrite}
-                            onChange={(e) =>
-                              patchNode({
-                                join_policy: e.currentTarget.checked
-                                  ? "partial"
-                                  : "all",
-                              })
-                            }
-                          />
-                        </Field>
-                        <Show when={node()?.join_policy === "partial"}>
-                          <Field label={t("minimumSuccess")}>
+                      <Show when={inspectedNode()?.kind === "join"}>
+                        <Checkbox size="sm" label={t("partial")} disabled={!canEdit()}
+                          checked={inspectedNode()?.join_policy === "partial"}
+                          onChange={checked => patchNode({ join_policy: checked ? "partial" : "all" })} />
+                        <Show when={inspectedNode()?.join_policy === "partial"}>
+                          <Field label={t("minimumSuccess")} class="automation-property-field">
                             <input
                               type="number"
                               min={1}
                               max={500}
-                              value={node()?.minimum_success ?? 1}
+                              value={inspectedNode()?.minimum_success ?? 1}
                               disabled={!props.canWrite}
                               onInput={(e) =>
                                 patchNode({
@@ -1885,67 +1842,36 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           </Field>
                         </Show>
                       </Show>
-                      <Show when={node()?.kind === "render"}>
+                      <Show when={inspectedNode()?.kind === "render"}>
                         <Field label={t("template")}>
                           <textarea
                             rows={16}
                             spellcheck={false}
-                            value={node()?.template ?? ""}
+                            value={inspectedNode()?.template ?? ""}
                             onInput={(e) =>
                               patchNode({ template: e.currentTarget.value })
                             }
                           />
                         </Field>
                       </Show>
-                      <Show when={node()?.kind === "deliver"}>
-                        <label class="automation-check">
-                          <input
-                            type="checkbox"
-                            checked={node()?.require_review}
-                            onChange={(e) =>
-                              patchNode({
-                                require_review: e.currentTarget.checked,
-                              })
-                            }
-                          />
-                          {t("review")}
-                        </label>
+                      <Show when={inspectedNode()?.kind === "deliver"}>
+                        <Checkbox size="sm" label={t("review")} disabled={!canEdit()}
+                          checked={inspectedNode()?.require_review} onChange={require_review => patchNode({ require_review })} />
                       </Show>
-                      <Show when={node()?.kind === "condition"}>
+                      <Show when={inspectedNode()?.kind === "condition"}>
                         <Field label={t("dependencies")}>
-                          <select
-                            value={node()?.condition?.node_id ?? ""}
-                            onChange={(event) =>
-                              patchNode({
-                                condition: {
-                                  node_id: event.currentTarget.value,
-                                  field: node()?.condition?.field ?? "ok",
-                                  equals: node()?.condition?.equals ?? true,
-                                },
-                              })
-                            }
-                          >
-                            <option value="">—</option>
-                            <For each={node()?.depends_on}>
-                              {(id) => (
-                                <option value={id}>
-                                  {
-                                    draft()?.nodes.find((n) => n.id === id)
-                                      ?.title
-                                  }
-                                </option>
-                              )}
-                            </For>
-                          </select>
+                          <AutomationChoice label={t("dependencies")} value={inspectedNode()?.condition?.node_id ?? ""} disabled={!canEdit()}
+                            items={[{ id: "", label: "—" }, ...(inspectedNode()?.depends_on ?? []).map(id => ({ id, label: draft()?.nodes.find(n => n.id === id)?.title ?? id }))]}
+                            onChange={node_id => patchNode({ condition: { node_id, field: inspectedNode()?.condition?.field ?? "ok", equals: inspectedNode()?.condition?.equals ?? true } })} />
                         </Field>
                         <Field label={t("field")}>
                           <input
-                            value={node()?.condition?.field ?? ""}
+                            value={inspectedNode()?.condition?.field ?? ""}
                             onInput={(event) =>
                               patchNode({
                                 condition: {
-                                  node_id: node()?.condition?.node_id ?? "",
-                                  equals: node()?.condition?.equals ?? true,
+                                  node_id: inspectedNode()?.condition?.node_id ?? "",
+                                  equals: inspectedNode()?.condition?.equals ?? true,
                                   field: event.currentTarget.value,
                                 },
                               })
@@ -1956,7 +1882,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           <input
                             value={
                               jsonDrafts()[`${selected()}:equals`] ??
-                              JSON.stringify(node()?.condition?.equals ?? true)
+                              JSON.stringify(inspectedNode()?.condition?.equals ?? true)
                             }
                             aria-invalid={
                               jsonErrors()[`${selected()}:equals`] || undefined
@@ -1969,8 +1895,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                 patchNode(
                                   {
                                     condition: {
-                                      node_id: node()?.condition?.node_id ?? "",
-                                      field: node()?.condition?.field ?? "",
+                                      node_id: inspectedNode()?.condition?.node_id ?? "",
+                                      field: inspectedNode()?.condition?.field ?? "",
                                       equals: JSON.parse(value),
                                     },
                                   },
@@ -1988,7 +1914,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           <Field label={t("condition")}>
                             <textarea
                               rows={6}
-                              value={jsonValue("condition", node()?.condition)}
+                              value={jsonValue("condition", inspectedNode()?.condition)}
                               aria-invalid={
                                 jsonErrors()[`${selected()}:condition`] ||
                                 undefined
@@ -2006,7 +1932,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           <span>{t("dependencies")}</span>
                         </div>
                         <div class="automation-dependency-chips">
-                          <For each={node()?.depends_on}>
+                          <For each={inspectedNode()?.depends_on}>
                             {(id) => {
                               const dependency = () =>
                                 draft()?.nodes.find((n) => n.id === id);
@@ -2040,7 +1966,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                   label: other.title,
                                   keepOpen: true,
                                   icon: () =>
-                                    node()?.depends_on.includes(other.id) ? (
+                                    inspectedNode()?.depends_on.includes(other.id) ? (
                                       <Check size={14} />
                                     ) : (
                                       <NodeIcon kind={other.kind} size={14} />
@@ -2049,11 +1975,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             }
                             onSelect={(id) =>
                               patchNode({
-                                depends_on: node()?.depends_on.includes(id)
-                                  ? node()!.depends_on.filter(
+                                depends_on: inspectedNode()?.depends_on.includes(id)
+                                  ? inspectedNode()!.depends_on.filter(
                                       (value) => value !== id,
                                     )
-                                  : [...(node()?.depends_on ?? []), id],
+                                  : [...(inspectedNode()?.depends_on ?? []), id],
                               })
                             }
                           />
@@ -2061,8 +1987,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </div>
                       <Show
                         when={
-                          node()?.kind === "agent" ||
-                          node()?.kind === "parallel"
+                          inspectedNode()?.kind === "agent" ||
+                          inspectedNode()?.kind === "parallel"
                         }
                       >
                         <details class="automation-disclosure automation-output-format">
@@ -2070,8 +1996,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             <FileText size={14} />
                             {t("outputFormat")}
                             <span>
-                              {Array.isArray(node()?.output_schema) ||
-                              (node()?.output_schema as { type?: string })
+                              {Array.isArray(inspectedNode()?.output_schema) ||
+                              (inspectedNode()?.output_schema as { type?: string })
                                 ?.type === "array"
                                 ? t("listOutput")
                                 : t("structuredOutput")}
@@ -2083,7 +2009,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               spellcheck={false}
                               value={jsonValue(
                                 "output_schema",
-                                node()?.output_schema,
+                                inspectedNode()?.output_schema,
                               )}
                               aria-invalid={
                                 jsonErrors()[`${selected()}:output_schema`] ||
@@ -2112,7 +2038,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </div>
                     </fieldset>
                   </Show>
-                  <Show when={inspector() === "workflow"}>
+                  <Show when={displayedInspector() === "workflow"}>
                     <AutomationWorkflowSettings definition={draft()!} models={options().models}
                       canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
                       onEdit={edit} selectDirectory={props.selectDirectory}
@@ -2128,26 +2054,26 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}
               onChanged={() => void syncCurrent().catch(fail)} renderSurface={props.renderFlower!} />
           </Show>
-          <Show when={panel()}>
+          <Show when={displayedPanel()} keyed>
             <FloatingWindow
               open={!!panel()}
               onOpenChange={(open) => {
                 if (!open) setPanel("");
               }}
               boundary={boundary()}
-              title={t(panel())}
+              title={t(displayedPanel())}
               titleIcon={
-                panel() === "schedule" ? (
+                displayedPanel() === "schedule" ? (
                   <Clock size={16} />
                 ) : (
                   <Check size={16} />
                 )
               }
               defaultPosition={{
-                x: Math.max(16, (boundary()?.clientWidth || 1200) - 416),
+                x: Math.max(16, (boundary()?.clientWidth || 1200) - (displayedPanel() === "reviewChanges" ? 644 : 432)),
                 y: 16,
               }}
-              defaultSize={{ width: 384, height: 570 }}
+              defaultSize={{ width: displayedPanel() === "reviewChanges" ? 620 : 408, height: 580 }}
               minSize={{ width: 300, height: 300 }}
               compactBelow={560}
               viewportInsets={{ top: 12, right: 12, left: 12, bottom: 12 }}
@@ -2159,7 +2085,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               class="automation-control-window"
               maximizable={false}
               footer={
-                panel() === "grant" ? (
+                displayedPanel() === "grant" ? (
                   <div class="automation-panel-footer">
                     <Button
                       variant="default"
@@ -2171,8 +2097,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       {t("publish")}
                     </Button>
                   </div>
-                ) : panel() === "schedule" ? (
+                ) : displayedPanel() === "schedule" ? (
                   <div class="automation-panel-footer">
+                    <Show when={!flow()?.published_version || flow()?.published_revision !== flow()?.revision || dirty()}><p class="automation-prerequisite">{surfaceCopy().publishFirst}</p></Show>
                     <Button
                       variant="default"
                       size="sm"
@@ -2199,36 +2126,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       {t("pause")}
                     </Button>
                   </div>
-                ) : undefined
-              }
-              zIndex={30}
-            >
-              <aside class="automation-side-panel">
-                <Show when={panel() === "reviewChanges" && reviewedWorkflow()}>
-                  <div class="automation-panel-content automation-conflict-review">
-                    <p>{t("conflictHelp")}</p>
-                    <section aria-label={t("savedVersion")}>
-                      <h3>
-                        {t("savedVersion")} · r{reviewedWorkflow()!.revision}
-                      </h3>
-                      <pre tabIndex={0}>
-                        {JSON.stringify(
-                          reviewedWorkflow()!.definition,
-                          null,
-                          2,
-                        )}
-                      </pre>
-                    </section>
-                    <section aria-label={t("yourDraft")}>
-                      <h3>
-                        {t("yourDraft")} · r{baseRevision()}
-                      </h3>
-                      <pre tabIndex={0}>{JSON.stringify(draft(), null, 2)}</pre>
-                    </section>
+                ) : displayedPanel() === "reviewChanges" ? (
+                    <div class="automation-panel-footer">
                     <Button
-                      variant="ghost"
+                      variant="default"
                       size="sm"
-                      class="automation-primary"
+                      class="automation-panel-primary"
                       disabled={busy() || !props.canWrite}
                       onClick={() => resolveConflict(false)}
                     >
@@ -2242,10 +2145,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     >
                       {t("useSaved")}
                     </Button>
+                    </div>
+                ) : undefined
+              }
+              zIndex={30}
+            >
+              <aside class="automation-side-panel">
+                <Show when={displayedPanel() === "reviewChanges" && reviewedWorkflow() && reviewedDraft()}>
+                  <div class="automation-panel-content automation-conflict-review">
+                    <p>{t("conflictHelp")}</p>
+                    <AutomationRevisionReview saved={reviewedWorkflow()!.definition} draft={reviewedDraft()!.definition}
+                      savedRevision={reviewedWorkflow()!.revision} draftRevision={reviewedDraft()!.revision} t={t} />
+
                   </div>
                 </Show>
-                <Show when={panel() === "grant"}>
-                  <div class="automation-panel-content">
+                <Show when={displayedPanel() === "grant"}>
+                  <div class="automation-panel-content automation-control-sheet"><fieldset class="automation-sheet-fields" disabled={!props.canWrite}>
                     <h2 class="automation-panel-title">{draft()?.title}</h2>
                     <p class="automation-panel-intro">{t("grantHelp")}</p>
                     <Show when={flow()?.plugin}>
@@ -2269,8 +2184,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </div>
                     </dl>
                     <Button
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
+                      class="automation-review-settings"
                       onClick={() => {
                         setPanel("");
                         setInspector("workflow");
@@ -2283,32 +2199,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       <div class="automation-tool-choices">
                         <For each={["web_search_pages", "web_fetch"]}>
                           {(tool) => (
-                            <label class="automation-check">
-                              <input
-                                type="checkbox"
-                                checked={allowedTools()
-                                  .split(",")
-                                  .map((s) => s.trim())
-                                  .includes(tool)}
-                                onChange={(event) => {
-                                  const tools = allowedTools()
-                                    .split(",")
-                                    .map((s) => s.trim())
-                                    .filter(Boolean);
-                                  setAllowedTools(
-                                    (event.currentTarget.checked
-                                      ? [...tools, tool]
-                                      : tools.filter((t) => t !== tool)
-                                    ).join(", "),
-                                  );
-                                }}
-                              />
-                              {t(`toolNames.${tool}`)}
-                            </label>
+                            <Checkbox size="sm" label={t(`toolNames.${tool}`)} disabled={!props.canWrite}
+                              checked={allowedTools().split(",").map(value => value.trim()).includes(tool)}
+                              onChange={checked => { const tools = allowedTools().split(",").map(value => value.trim()).filter(Boolean);
+                                setAllowedTools((checked ? [...tools, tool] : tools.filter(value => value !== tool)).join(", ")); }} />
                           )}
                         </For>
                       </div>
                     </Show>
+                    <Field label={t("expires")} class="automation-property-field">
+                      <input
+                        type="date"
+                        value={expires()}
+                        min={new Date().toISOString().slice(0, 10)}
+                        onInput={(e) => setExpires(e.currentTarget.value)}
+                      />
+                    </Field>
                     <details class="automation-disclosure">
                       <summary>{t("tools")}</summary>{" "}
                       <Field label={t("tools")}>
@@ -2322,65 +2228,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         />
                       </Field>
                     </details>
-                    <Field label={t("expires")}>
-                      <input
-                        type="date"
-                        value={expires()}
-                        min={new Date().toISOString().slice(0, 10)}
-                        onInput={(e) => setExpires(e.currentTarget.value)}
-                      />
-                    </Field>
-                    <Show when={flow()?.published_version}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy() || !props.canWrite}
-                        onClick={() =>
-                          void action(async () => {
-                            await request(
-                              `/workflows/${flow()!.id}/revoke`,
-                              {},
-                            );
-                            setPanel("");
-                          })
-                        }
-                      >
-                        {t("revoke")}
-                      </Button>
-                    </Show>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy() || !props.canWrite}
-                      onClick={() => setArchiveConfirm(true)}
-                    >
-                      {t("delete")}
-                    </Button>
-                    <Show when={archiveConfirm()}>
-                      <p>{t("deleteHelp")}</p>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy()}
-                        onClick={() =>
-                          void action(async () => {
-                            await request(`/workflows/${flow()!.id}/archive`, {
-                              revision: flow()!.revision,
-                            });
-                            setFlow(undefined);
-                            setDraft(undefined);
-                            setPanel("");
-                            await refreshList();
-                          })
-                        }
-                      >
-                        {t("delete")}
-                      </Button>
-                    </Show>
-                  </div>
+                    <details class="automation-disclosure automation-management">
+                      <summary>{surfaceCopy().manage}</summary>
+                      <Show when={flow()?.published_version}>
+                        <Button variant="ghost-destructive" size="sm" disabled={busy() || !props.canWrite}
+                          onClick={() => void action(async () => { await request(`/workflows/${flow()!.id}/revoke`, {}); setPanel(""); })}>{t("revoke")}</Button>
+                      </Show>
+                      <Button variant="ghost-destructive" size="sm" disabled={busy() || !props.canWrite}
+                        onClick={() => setArchiveConfirm(true)}><Trash2 size={14} />{t("delete")}</Button>
+                    </details>
+                  </fieldset></div>
                 </Show>
-                <Show when={panel() === "schedule"}>
-                  <div class="automation-panel-content">
+                <Show when={displayedPanel() === "schedule"}>
+                  <div class="automation-panel-content automation-control-sheet"><fieldset class="automation-sheet-fields" disabled={!props.canWrite}>
                     <h2 class="automation-panel-title">{draft()?.title}</h2>
                     <div
                       class="automation-cadence"
@@ -2448,32 +2308,17 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             />
                           </Field>
                           <Field label={t("unit")}>
-                            <select
-                              value={intervalUnit()}
-                              onChange={(event) => {
-                                const unit = Number(event.currentTarget.value),
-                                  count =
-                                    (schedule().cadence.interval_ms ??
-                                      3600000) / intervalUnit();
-                                setIntervalUnit(unit);
-                                setSchedule((s) => ({
-                                  ...s,
-                                  cadence: {
-                                    ...s.cadence,
-                                    interval_ms: count * unit,
-                                  },
-                                }));
-                              }}
-                            >
-                              <option value={1000}>{t("seconds")}</option>
-                              <option value={60000}>{t("minutes")}</option>
-                              <option value={3600000}>{t("hours")}</option>
-                            </select>
+                            <AutomationChoice label={t("unit")} value={String(intervalUnit())} disabled={!canEdit()}
+                              items={[{ id: "1000", label: t("seconds") }, { id: "60000", label: t("minutes") }, { id: "3600000", label: t("hours") }]}
+                              onChange={value => {
+                                const unit = Number(value), count = (schedule().cadence.interval_ms ?? 3600000) / intervalUnit();
+                                setIntervalUnit(unit); setSchedule(s => ({ ...s, cadence: { ...s.cadence, interval_ms: count * unit } }));
+                              }} />
                           </Field>
                         </div>
                       }
                     >
-                      <Field label={t("timezone")}>
+                      <Field label={t("timezone")} class="automation-property-field">
                         <input
                           value={schedule().cadence.timezone ?? ""}
                           onInput={(e) =>
@@ -2487,7 +2332,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           }
                         />
                       </Field>
-                      <Field label={t("time")}>
+                      <Field label={t("time")} class="automation-property-field">
                         <input
                           type="time"
                           value={`${String(schedule().cadence.hour ?? 8).padStart(2, "0")}:${String(schedule().cadence.minute ?? 0).padStart(2, "0")}`}
@@ -2505,23 +2350,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     </Show>
                     <details class="automation-disclosure">
                       <summary>{t("advanced")}</summary>{" "}
-                      <Field label={t("overlap")}>
-                        <select
-                          value={schedule().overlap}
-                          onChange={(e) =>
-                            setSchedule((s) => ({
-                              ...s,
-                              overlap: e.currentTarget.value,
-                            }))
-                          }
-                        >
-                          <For each={["skip", "latest", "queue"]}>
-                            {(mode) => <option value={mode}>{t(mode)}</option>}
-                          </For>
-                        </select>
+                      <Field label={t("overlap")} class="automation-property-field">
+                        <AutomationChoice label={t("overlap")} value={schedule().overlap} disabled={!canEdit()}
+                          items={["skip", "latest", "queue"].map(id => ({ id, label: t(id) }))}
+                          onChange={overlap => setSchedule(s => ({ ...s, overlap }))} />
                       </Field>
                       <Show when={schedule().overlap === "queue"}>
-                        <Field label={t("queue")}>
+                        <Field label={t("queue")} class="automation-property-field">
                           <input
                             type="number"
                             min={1}
@@ -2536,19 +2371,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           />
                         </Field>
                       </Show>
-                      <Field label={t("missed")}>
-                        <select
-                          value={schedule().missed}
-                          onChange={(e) =>
-                            setSchedule((s) => ({
-                              ...s,
-                              missed: e.currentTarget.value,
-                            }))
-                          }
-                        >
-                          <option value="skip">{t("skip")}</option>
-                          <option value="latest">{t("latest")}</option>
-                        </select>
+                      <Field label={t("missed")} class="automation-property-field">
+                        <AutomationChoice label={t("missed")} value={schedule().missed} disabled={!canEdit()}
+                          items={["skip", "latest"].map(id => ({ id, label: t(id) }))}
+                          onChange={missed => setSchedule(s => ({ ...s, missed }))} />
                       </Field>
                     </details>{" "}
                     <Show when={flow()?.published_version}>
@@ -2563,14 +2389,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       disabled={busy()}
                       onClick={() =>
                         void action(async () => {
-                          setPreview(
-                            await request<string[]>(
-                              `/workflows/${flow()!.id}/schedule-preview`,
-                              {
-                                cadence: schedule().cadence,
-                              },
-                            ),
-                          );
+                          const id = flow()!.id, cadence = schedule().cadence, key = previewCadence();
+                          const times = await request<string[]>(`/workflows/${id}/schedule-preview`, { cadence });
+                          if (!disposed && flow()?.id === id && previewCadence() === key) setPreview(times);
                         })
                       }
                       class="automation-preview-action"
@@ -2583,7 +2404,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       <Show when={schedule().cadence.kind === "completion"}>
                         <p>{t("completionPreview")}</p>
                       </Show>
-                      <ol>
+                      <ol class="automation-schedule-preview">
                         <For each={preview()}>
                           {(at) => (
                             <li>
@@ -2598,6 +2419,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         <History size={14} />
                         {t("scheduleHistory")}
                       </summary>
+                      <Show when={!scheduleHistory().length}><p class="automation-detail-empty">{surfaceCopy().noHistory}</p></Show>
                       <For each={scheduleHistory()}>
                         {(item) => (
                           <article class="automation-claim">
@@ -2638,15 +2460,23 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         )}
                       </p>
                     </Show>
-                  </div>
+                  </fieldset></div>
                 </Show>
               </aside>
             </FloatingWindow>
           </Show>
+          <DialogPlacementProvider mode="global"><Dialog open={archiveConfirm()} closeLabel={t("close")} onOpenChange={setArchiveConfirm} title={t("delete")}
+            footer={<div class="automation-confirm-actions"><Button variant="ghost" disabled={busy()} onClick={() => setArchiveConfirm(false)}>{i18n.t("common.actions.cancel")}</Button>
+              <Button variant="destructive" disabled={busy() || !props.canWrite} onClick={() => void action(async () => {
+                await request(`/workflows/${flow()!.id}/archive`, { revision: flow()!.revision });
+                setArchiveConfirm(false); setFlow(undefined); setDraft(undefined); setPanel(""); await refreshList();
+              })}>{t("delete")}</Button></div>}>
+            <div class="automation-confirm-copy"><strong>{draft()?.title}</strong><p>{t("deleteHelp")}</p></div>
+          </Dialog></DialogPlacementProvider>
         </div>
       </Show>
       <Show when={issues().length}>
-        <div class="automation-validation" role="status">
+        <div class="automation-validation" role="status"><span>{t("validation")}</span>
           <For each={issues()}>
             {(issue) => (
               <Button
@@ -2662,7 +2492,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               >
                 {draft()?.nodes.find((n) => n.id === issue.node_id)?.title ??
                   t("workflow")}{" "}
-                · {issue.field} · {issue.code}
+                · {t(({ working_directory: "directory", max_concurrent: "concurrency", timeout_seconds: "timeout", output_schema: "outputFormat", depends_on: "dependencies", nodes: "canvas" } as Record<string, string>)[issue.field] ?? issue.field)}
               </Button>
             )}
           </For>

@@ -84,6 +84,7 @@
   margin-bottom: 40px;
 }
 .automation-workspace .automation-starter {
+  min-width: 0;
   display: flex;
   justify-content: flex-start;
   gap: 14px;
@@ -1047,31 +1048,29 @@
   color: var(--primary);
 }
 .automation-run-group {
-  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  border-radius: 12px;
-  margin-bottom: 12px;
-  overflow: hidden;
-  background: var(--card);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  padding: 6px 0;
 }
 .automation-run-group > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 18px;
+  padding: 12px 0;
+  gap: 12px;
   font-weight: 550;
   cursor: pointer;
+  list-style: none;
 }
 .automation-attempt {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 0 18px;
-  padding: 12px 0;
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  margin: 0 0 0 42px;
+  padding: 2px 0 14px;
 }
 .automation-attempt > details {
-  width: 100%;
+  flex-basis: 100%;
 }
 .automation-attempt small,
 .automation-attempt code {
@@ -1167,13 +1166,7 @@
 .automation-conflict span {
   flex: 1;
 }
-.automation-conflict-review section {
-  margin: 14px 0;
-}
-.automation-conflict-review h3 {
-  font-size: 12px;
-  font-weight: 550;
-}
+
 .automation-claim {
   display: flex;
   flex-wrap: wrap;
@@ -1410,17 +1403,17 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  margin: 12px 0 20px;
+  margin: 0 0 20px;
   border-radius: 10px;
   background: var(--muted);
 }
 .automation-cadence button {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   height: auto;
-  min-height: 64px;
-  padding: 10px 6px;
+  min-height: 52px;
+  padding: 8px 6px;
   font-size: 10px;
   white-space: normal;
   text-align: center;
@@ -1460,14 +1453,15 @@
   margin-bottom: 5px;
 }
 .automation-panel-title {
-  margin: 0 0 20px;
-  font-size: 20px;
+  margin: 0 0 18px;
+  font-size: 18px;
   font-weight: 550;
   letter-spacing: -0.025em;
   line-height: 1.4;
 }
-.automation-panel-content > .automation-panel-intro {
-  margin: -6px 0 22px;
+.automation-panel-intro {
+  margin: -6px 0 18px;
+  color: var(--muted-foreground);
   font-size: 11px;
   line-height: 1.8;
 }
@@ -1479,8 +1473,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 18px;
-  padding: 12px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  padding: 9px 0;
 }
 .automation-grant-summary dt {
   font-size: 11px;
@@ -1497,25 +1490,22 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 22px 0;
+  margin: 16px 0;
 }
 .automation-tool-choices label {
   font-size: 11px;
   margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  padding: 0;
   cursor: pointer;
   transition: background-color var(--floe-duration-fast) var(--floe-ease-out);
 }
-.automation-tool-choices label:has(:checked) {
-  background: var(--muted);
-}
+
 .automation-panel-footer {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
+  flex-wrap: wrap;
 }
 .automation-panel-primary {
   flex: 1;
@@ -1523,11 +1513,11 @@
 .automation-control-window [data-floe-floating-window-footer] {
   padding: 14px 20px;
 }
-.automation-panel-content > .automation-preview-action {
+.automation-control-sheet .automation-preview-action {
   display: flex;
   width: 100%;
   justify-content: flex-start;
-  margin: 20px 0 0;
+  margin: 12px 0 0;
   padding: 10px 0;
 }
 .automation-preview-action > svg:last-child {

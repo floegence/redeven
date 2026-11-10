@@ -1,5 +1,6 @@
 import "../../index.css";
 import { render } from "solid-js/web";
+import { createSignal } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, commands, userEvent } from "vitest/browser";
 import { I18nProvider } from "../i18n";
@@ -28,8 +29,11 @@ const state = vi.hoisted(() => ({
   schedule: undefined as Schedule | undefined,
   calls: [] as string[],
   plugin: false,
+  archived: false,
+  issues: [] as { node_id?: string; field: string; code: string }[],
   run: undefined as Run | undefined,
   saveWait: undefined as Promise<void> | undefined,
+  previewWait: undefined as Promise<void> | undefined,
   workflowWait: undefined as Promise<void> | undefined,
   downloads: [] as string[],
   flowerMounts: 0,
@@ -93,6 +97,7 @@ vi.mock("../services/sessionHTTP", () => ({
         ? { plugin: { work_id: "analysis", request_id: "original" } }
         : {}),
     };
+    if (path.endsWith("/archive")) { state.archived = true; return {}; }
     if (path.endsWith("/schedule-history")) return [];
     if (path.endsWith("/schedule-pause")) {
       if (state.schedule)
@@ -103,8 +108,10 @@ vi.mock("../services/sessionHTTP", () => ({
         };
       return { paused: true };
     }
-    if (path.endsWith("/schedule-preview"))
+    if (path.endsWith("/schedule-preview")) {
+      await state.previewWait;
       return ["2026-11-10T16:00:00Z", "2026-11-11T16:00:00Z"];
+    }
     if (path.endsWith("/schedule")) {
       if (options.method === "GET") return state.schedule ?? null;
       const body = JSON.parse(options.body!);
@@ -129,7 +136,7 @@ vi.mock("../services/sessionHTTP", () => ({
       state.revision++;
       return { ...workflow, revision: state.revision, definition: state.saved };
     }
-    if (path.endsWith("/validate")) return [];
+    if (path.endsWith("/validate")) return state.issues;
     if (path.endsWith("/publish")) {
       state.publishBody = JSON.parse(options.body!);
       state.publishedVersion++;
@@ -142,7 +149,7 @@ vi.mock("../services/sessionHTTP", () => ({
         state.saved = JSON.parse(options.body!).definition;
         return { ...workflow, definition: state.saved };
       }
-      return [workflow];
+      return state.archived ? [] : [workflow];
     }
     if (path.endsWith("/runs")) return state.run ? [state.run] : [];
     if (path.endsWith("/runs/large")) return state.run;
@@ -172,8 +179,11 @@ afterEach(() => {
   state.schedule = undefined;
   state.calls = [];
   state.plugin = false;
+  state.archived = false;
+  state.issues = [];
   state.run = undefined;
   state.saveWait = undefined;
+  state.previewWait = undefined;
   state.workflowWait = undefined;
   state.downloads = [];
   state.flowerMounts = 0;
@@ -182,7 +192,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.documentElement.classList.remove("dark");
 });
-async function mount(width = 1200, canWrite = true, select = true) {
+async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, select = true) {
   await page.viewport(width, 900);
   host = document.createElement("div");
   host.style.cssText = `height:800px;width:${width}px`;
@@ -190,7 +200,7 @@ async function mount(width = 1200, canWrite = true, select = true) {
   dispose = render(
     () => (
       <AutomationWorkspace
-        canWrite={canWrite}
+        canWrite={typeof canWrite === "function" ? canWrite() : canWrite}
         storageKey="acceptance"
         renderFlower={renderTestFlower}
       />
@@ -236,6 +246,7 @@ it("preserves input typed while a previous save is in flight", async () => {
     .toBe("First saved instruction");
   await expect.element(field).toHaveValue("Newer local instruction");
   state.saveWait = undefined;
+  state.previewWait = undefined;
   await expect
     .element(page.getByRole("button", { name: "Save", exact: true }))
     .toBeEnabled();
@@ -1048,9 +1059,7 @@ it("publishes the reviewed tools and enables an interval only after the separate
   await page
     .getByRole("button", { name: "Publish & authorize", exact: true })
     .click();
-  await page
-    .getByRole("checkbox", { name: "Read webpages", exact: true })
-    .click();
+  await userEvent.click(page.getByRole("checkbox", { name: "Read webpages", exact: true }).element().closest("label")!);
   await page
     .getByRole("button", { name: "Publish & authorize", exact: true })
     .last()
@@ -1064,9 +1073,8 @@ it("publishes the reviewed tools and enables an interval only after the separate
   await page
     .getByRole("button", { name: "Fixed interval", exact: true })
     .click();
-  await page
-    .getByRole("combobox", { name: "Unit", exact: true })
-    .selectOptions("60000");
+  await page.getByRole("button", { name: "Unit", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Minutes", exact: true }).click();
   await page
     .getByRole("spinbutton", { name: "Fixed interval", exact: true })
     .fill("90");
@@ -1134,9 +1142,7 @@ it.each(["Condition", "Join", "Render report", "Deliver artifact"])(
         .getByRole("textbox", { name: "Equals (JSON)", exact: true })
         .fill("true");
     } else if (label === "Join") {
-      await page
-        .getByRole("checkbox", { name: "Allow partial results", exact: true })
-        .click();
+      await userEvent.click(page.getByRole("checkbox", { name: "Allow partial results", exact: true }).element().closest("label")!);
       await page
         .getByRole("spinbutton", {
           name: "Minimum successful items",
@@ -1203,6 +1209,8 @@ it("changes the node type in its titlebar and manages dependency chips without a
       document.querySelector('.automation-node-type-trigger .automation-node-art[data-kind="tool"]'),
     )
     .not.toBeNull();
+  expect(getComputedStyle(document.querySelector('.automation-node-type-trigger .automation-node-art[data-kind="tool"]')!).color)
+    .toBe(getComputedStyle(document.querySelector('[data-node-id="render"] .automation-node-art[data-kind="tool"]')!).color);
   await page
     .getByRole("textbox", { name: "Source URL", exact: true })
     .fill("https://example.test/report");
@@ -1214,4 +1222,177 @@ it("changes the node type in its titlebar and manages dependency chips without a
     depends_on: [],
     parameters: { url: "https://example.test/report" },
   });
+});
+
+// Closing must preserve the visible surface until Floe finishes its exit transition.
+it.each([
+  ["Workflow settings", ".automation-inspector-window"],
+  ["Schedule", ".automation-control-window"],
+  ["Publish & authorize", ".automation-control-window"],
+])("retains %s content through closing and rapid reversal", async (label, selector) => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await settleFloatingWindows();
+  const surface = document.querySelector<HTMLElement>(selector)!;
+  const text = surface.textContent;
+  (page.getByRole("button", { name: "Close", exact: true }).last().element() as HTMLButtonElement).click();
+  expect(surface.isConnected).toBe(true);
+  expect(surface.getAttribute("data-floating-presence")).toBe("exiting");
+  expect(surface.textContent).toBe(text);
+  expect(surface.closest('[role="dialog"]')?.getAttribute("aria-hidden")).toBe("true");
+  (page.getByRole("button", { name: label, exact: true }).element() as HTMLButtonElement).click();
+  await expect.poll(() => surface.getAttribute("data-floating-presence")).toBe("open");
+  expect(document.querySelector(selector)).toBe(surface);
+});
+
+
+it("invalidates schedule previews on cadence edits, including a response that arrives late", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByRole("button", { name: "Preview next runs", exact: true }).click();
+  await expect.poll(() => document.querySelectorAll(".automation-schedule-preview li").length).toBe(2);
+  await page.getByRole("button", { name: "Fixed interval", exact: true }).click();
+  expect(document.querySelector(".automation-schedule-preview")).toBeNull();
+  let release!: () => void;
+  state.previewWait = new Promise<void>(resolve => { release = resolve; });
+  await page.getByRole("button", { name: "Preview next runs", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "Fixed interval", exact: true }).fill("4");
+  release();
+  await expect.element(page.getByRole("button", { name: "Preview next runs", exact: true })).not.toBeDisabled();
+  expect(document.querySelector(".automation-schedule-preview")).toBeNull();
+});
+
+
+it("requires an independent confirmation to archive and returns focus on cancel", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByText("Manage workflow", { exact: true }).click();
+  await page.getByRole("button", { name: "Delete workflow", exact: true }).click();
+  await expect.element(page.getByRole("dialog", { name: "Delete workflow", exact: true })).toBeVisible();
+  expect(state.archived).toBe(false);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.poll(() => document.activeElement?.textContent).toBe("Delete workflow");
+  expect(state.archived).toBe(false);
+  await page.getByRole("button", { name: "Delete workflow", exact: true }).click();
+  await page.getByRole("dialog", { name: "Delete workflow", exact: true }).getByRole("button", { name: "Delete workflow", exact: true }).click();
+  await expect.poll(() => state.archived).toBe(true);
+  await expect.element(page.getByRole("heading", { name: "Automations", exact: true })).toBeVisible();
+  expect(state.calls.filter(path => path.endsWith("/archive"))).toHaveLength(1);
+});
+
+it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { theme: "light", width: 390 }, { theme: "dark", width: 390 }])(
+  "audits all configuration surfaces and menus ($theme, $width)", async ({ theme, width }) => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    await mount(width, true, false);
+    const shot = async (name: string) => {
+      await settleFloatingWindows();
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      for (const surface of document.querySelectorAll<HTMLElement>('[role="dialog"]:not([aria-hidden="true"])')) {
+        const box = surface.getBoundingClientRect();
+        expect(box.left).toBeGreaterThanOrEqual(-1);
+        expect(box.right).toBeLessThanOrEqual(width + 1);
+      }
+      await page.screenshot({ path: `__screenshots__/audit-${name}-${theme}-${width}.png` });
+    };
+    const close = async () => {
+      await page.getByRole("button", { name: "Close", exact: true }).last().click();
+      await settleFloatingWindows();
+    };
+    for (const [kind, label] of [["agent", "Flower task"], ["tool", "Fixed tool"], ["parallel", "Parallel group"], ["condition", "Condition"], ["join", "Join"], ["render", "Render report"], ["deliver", "Deliver artifact"]]) {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      if (kind === "join") await userEvent.click(page.getByRole("checkbox", { name: "Allow partial results", exact: true }).element().closest("label")!);
+      if (kind === "parallel") await page.getByRole("button", { name: "Add item", exact: true }).click();
+      await shot(`node-${kind}`);
+      if (kind === "tool") {
+        await page.getByRole("button", { name: "Fixed tool", exact: true }).last().click();
+        await shot("tool-menu");
+        await userEvent.keyboard("{Escape}");
+      }
+      if (kind === "agent") {
+        await userEvent.click(document.querySelector<HTMLElement>(".automation-output-format > summary")!);
+        await shot("result-schema");
+        await page.getByRole("button", { name: "Type", exact: true }).click();
+        await shot("node-type-menu");
+        await userEvent.keyboard("{Escape}");
+        await page.getByRole("button", { name: "Depends on", exact: true }).click();
+        await shot("dependency-menu");
+        await userEvent.keyboard("{Escape}");
+      }
+      await close();
+    }
+    await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+    await page.getByText("Advanced settings", { exact: true }).click();
+    await shot("settings-advanced");
+    await page.getByRole("button", { name: "Model", exact: true }).click();
+    await shot("settings-model");
+    await userEvent.keyboard("{Escape}");
+    await close();
+    await page.getByRole("button", { name: "Schedule", exact: true }).click();
+    await page.getByText("Advanced settings", { exact: true }).click();
+    await page.getByRole("button", { name: "When already running", exact: true }).click();
+    await shot("schedule-policy");
+    await page.getByRole("menuitem", { name: "Queue", exact: true }).click();
+    await page.getByRole("spinbutton", { name: "Queue", exact: true }).fill("3");
+    await page.getByRole("button", { name: "Preview next runs", exact: true }).click();
+    await page.getByText("Schedule history", { exact: true }).click();
+    await expect.element(page.getByText("No scheduled runs yet", { exact: true })).toBeVisible();
+    await shot("schedule-expanded");
+    await page.getByRole("button", { name: "After completion", exact: true }).click();
+    await page.getByRole("button", { name: "Unit", exact: true }).click();
+    await shot("schedule-unit");
+    await page.getByRole("menuitem", { name: "Minutes", exact: true }).click();
+    await shot("schedule-completion");
+    await close();
+    await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+    await page.getByText("Manage workflow", { exact: true }).click();
+    await shot("manage");
+    await page.getByRole("button", { name: "Delete workflow", exact: true }).click();
+    await shot("delete-confirm");
+    expect((await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(v => v.id)).toEqual([]);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await close();
+    state.revision = 2;
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Review changes", exact: true }).click();
+    await shot("revision-review");
+    expect(document.querySelectorAll(".automation-revision > details[open]")).toHaveLength(0);
+  }, 60000,
+);
+
+
+it.each(["light", "dark"])("keeps validation and errors actionable in the %s theme", async theme => {
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  await mount(390, true, false);
+  state.issues = [{ node_id: "research", field: "instruction", code: "required" }];
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).last().click();
+  await expect.element(page.getByRole("alert")).toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: "Instruction", exact: true })).toBeVisible();
+  await settleFloatingWindows();
+  await page.screenshot({ path: `__screenshots__/audit-validation-${theme}-390.png` });
+  await page.getByRole("alert").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Research · Instruction", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Instruction", exact: true })).toBeVisible();
+  expect(state.publishBody).toBeUndefined();
+});
+
+it("keeps read-only authorization and schedule controls inert", async () => {
+  const [canWrite, setCanWrite] = createSignal(true);
+  await mount(390, canWrite, false);
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  setCanWrite(false);
+  await expect.element(page.getByRole("button", { name: "Daily", exact: true })).toBeDisabled();
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "When already running", exact: true })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Enable schedule", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  setCanWrite(true);
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  setCanWrite(false);
+  await expect.element(page.getByRole("checkbox", { name: "Web search", exact: true })).toBeDisabled();
+  await page.getByText("Manage workflow", { exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Delete workflow", exact: true })).toBeDisabled();
+  expect(state.archived).toBe(false);
+  expect(state.publishBody).toBeUndefined();
+  expect(state.schedule).toBeUndefined();
 });

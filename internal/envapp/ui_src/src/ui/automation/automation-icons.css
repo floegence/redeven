@@ -23,7 +23,7 @@
 .automation-node-art {
   --automation-node-ink: var(--info);
 }
-.automation-workspace .automation-kind-icon.automation-node-art {
+.automation-kind-icon.automation-node-art[data-kind] {
   color: var(--automation-node-ink);
   background: color-mix(in srgb, var(--automation-node-ink) 7%, var(--card));
   box-shadow: none;
@@ -54,7 +54,7 @@
     forced-color-adjust: none;
     background: ButtonFace;
   }
-  .automation-workspace .automation-kind-icon.automation-node-art {
+  .automation-kind-icon.automation-node-art[data-kind] {
     color: ButtonText;
     background: ButtonFace;
     forced-color-adjust: auto;

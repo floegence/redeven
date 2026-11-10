@@ -1,0 +1,96 @@
+.automation-choice-container { width: 100%; min-width: 0; }
+.automation-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--floe-state-hover);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  transition: background-color var(--floe-duration-fast) var(--floe-ease-out);
+}
+.automation-choice > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.automation-choice > svg { flex: none; color: var(--muted-foreground); }
+.automation-choice:hover:not(:disabled) { background: var(--floe-state-selected); }
+.automation-choice:disabled { opacity: 0.6; }
+.automation-sheet-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.automation-property-field {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 42px;
+  margin: 2px 0;
+}
+.automation-property-field > span { flex: 0 0 auto; max-width: 50%; }
+.automation-property-field input:not([type="checkbox"]) {
+  width: 60%;
+  padding: 8px 5px;
+  border: 0;
+  background: transparent;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.automation-property-field .automation-choice-container { width: 60%; flex: 1 1 60%; }
+.automation-property-field .automation-choice { width: 100%; background: transparent; text-align: right; justify-content: flex-end; }
+.automation-property-field .automation-choice > span { white-space: normal; line-height: 1.5; }
+.automation-property-field .automation-choice:hover:not(:disabled) { background: var(--floe-state-hover); }
+.automation-review-settings { margin: 0 0 0 -8px; color: var(--muted-foreground); }
+.automation-control-sheet .automation-disclosure { margin-top: 12px; padding-top: 12px; }
+.automation-control-sheet .automation-disclosure > summary { min-height: 22px; }
+.automation-control-sheet .automation-management { border-top: 0; margin-top: 4px; }
+.automation-management > button { margin-top: 10px; }
+.automation-prerequisite { flex-basis: 100%; margin: 0 0 3px; color: var(--muted-foreground); font-size: 11px; line-height: 1.6; }
+.automation-detail-empty { padding: 16px 0 4px; margin: 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.6; }
+.automation-panel-content .automation-schedule-preview { padding: 0; margin: 8px 0 16px; background: transparent; list-style: none; }
+.automation-schedule-preview li { padding: 7px 0; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.automation-schedule-preview li:first-child { color: var(--foreground); }
+.automation-schedule-preview li + li { border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent); }
+.automation-confirm-copy { padding: 2px 0 10px; }
+.automation-confirm-copy strong { font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
+.automation-confirm-copy p { margin: 12px 0 0; color: var(--muted-foreground); font-size: 13px; line-height: 1.7; }
+.automation-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; width: 100%; }
+.automation-revision-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+.automation-revision { min-width: 0; display: grid; grid-template-rows: subgrid; grid-row: span var(--automation-revision-rows); }
+.automation-revision + .automation-revision { border-left: 1px solid var(--border); padding-left: 24px; }
+.automation-revision header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0 12px; border-bottom: 1px solid var(--border); }
+.automation-revision header h3 { margin: 0; font-size: 12px; font-weight: 550; }
+.automation-revision header > span { color: var(--muted-foreground); font-size: 10px; font-variant-numeric: tabular-nums; }
+.automation-revision h4 { display: flex; align-items: center; gap: 8px; margin: 16px 0; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+.automation-revision-field { margin: 14px 0; min-width: 0; }
+.automation-revision-field > span { color: var(--muted-foreground); font-size: 10px; }
+.automation-revision-field > p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; font-size: 12px; line-height: 1.7; max-height: 240px; overflow: auto; }
+.automation-revision-node { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); margin-top: 18px; }
+.automation-revision-kind { color: var(--muted-foreground); font-size: 10px; margin: -8px 0 12px; }
+.automation-revision-fields > summary { cursor: pointer; color: var(--muted-foreground); font-size: 10px; padding: 4px 0; }
+.automation-validation { align-items: center; }
+.automation-validation > span { font-size: 11px; color: var(--muted-foreground); margin-right: 6px; }
+.automation-run-group > summary::-webkit-details-marker { display: none; }
+.automation-run-group > summary > strong { flex: 1; min-width: 0; font-weight: 550; }
+.automation-run-count { font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.automation-run-group > summary > svg { color: var(--muted-foreground); transform: rotate(-90deg); transition: transform var(--floe-duration-fast) var(--floe-ease-out); }
+.automation-run-group[open] > summary > svg { transform: rotate(0); }
+.automation-attempt-item { font-weight: 500; overflow-wrap: anywhere; }
+.automation-result-detail { min-width: 0; }
+.automation-result-detail > summary { color: var(--muted-foreground); font-size: 11px; cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: center; min-height: 24px; }
+.automation-result-detail > summary::-webkit-details-marker { display: none; }
+.automation-result-detail > summary::before { content: "›"; font-size: 15px; transition: transform var(--floe-duration-fast) var(--floe-ease-out); }
+.automation-result-detail[open] > summary::before { transform: rotate(90deg); }
+.automation-receipt { flex-basis: 100%; }
+.automation-attempt > code { overflow-wrap: anywhere; white-space: pre-wrap; color: var(--destructive); }
+@media (max-width: 560px) {
+  .automation-revision-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .automation-revision { display: block; grid-row: auto; }
+  .automation-revision + .automation-revision { border-left: 0; padding-left: 0; }
+}
+@media (pointer: coarse) {
+  .automation-choice { min-height: 44px; }
+  .automation-control-sheet .automation-disclosure > summary { min-height: 44px; }
+}
