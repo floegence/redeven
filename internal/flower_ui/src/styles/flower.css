@@ -13159,3 +13159,32 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-message-version-content p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; }
 
 .flower-message-edit-error { margin:0; padding:8px 12px; color:var(--destructive); font-size:var(--floe-type-body); }
+
+/* The historical row owns editing; keep the full input and resources within its width. */
+.flower-message-editor {
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  text-align: start;
+}
+
+.flower-message-editor .flower-attachment-remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.flower-message-editor .flower-attachment-remove:disabled {
+  opacity: 0.45;
+}
+
+.flower-message-editor .flower-attachment-item[data-attachment-kind='file'] {
+  height: auto;
+  min-height: 2rem;
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .flower-message-editor [data-flower-message-edit-cancel] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

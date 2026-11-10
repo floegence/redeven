@@ -68,7 +68,7 @@ Contextual PromptCard has no placeholder and opens with the real editor caret; o
 
 ## Latest sent message editing
 
-[Message editing](flower-message-editing.md) reuses the composer with a separate draft, preserves complete resources and submits an immutable canonical revision. Opening or canceling does not stop execution; unknown submission retains the exact key for explicit Retry.
+[Message editing](flower-message-editing.md) mounts the shared input surface inside the original user row with a separate draft, preserves complete resources and submits an immutable canonical revision. The bottom input returns with its ordinary draft after editing ends. Opening or canceling does not stop execution or jump to the bottom; unknown submission retains the exact key for explicit Retry.
 
 # Boundaries
 

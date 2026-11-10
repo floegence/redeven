@@ -7,21 +7,23 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Edit the latest eligible user message in the existing composer. Opening the editor is read-only. Sending creates an immutable replacement branch inside the same thread, preserving the original version. Floret owns conversation admission and history; Redeven owns authorization, resource preparation and presentation.
+Edit the latest eligible user message in its original transcript row. Opening the editor is read-only. Sending creates an immutable replacement branch inside the same thread, preserving the original version. Floret owns conversation admission and history; Redeven owns authorization, resource preparation and presentation.
 
 # Contract
 
 ## Interaction
 
-The latest canonically eligible user row exposes a pencil action. The existing composer becomes the editor, containing its complete text, captured references and admitted attachments. Keep the interface to one input control and its existing action row: no additional heading, instruction banner or duplicate Stop control. Cancel is a compact accessible X beside Send; Escape cancels. Preserve the ordinary unsent draft independently and restore it after cancellation or confirmed submission.
+The latest canonically eligible user row exposes a pencil action. Its displayed body and actions become one inline editor containing the complete text, captured references and admitted attachments. One shared input surface owns text, attachment staging, previews and reference suggestions; it mounts either in that row or in the bottom dock. During editing the bottom input is absent, and its independent ordinary draft (including resources) is retained. Cancellation or confirmed submission restores that draft. Do not insert headings, instructions, model settings or context-usage controls into the inline editor. Cancel is an accessible X beside Send; Escape cancels and returns focus to the source row's pencil.
+
+The row keeps its canonical identity. Opening stops viewport following, preserves the reading anchor and focuses the inline input without scrolling to the bottom; it does not stop the run. History paging protects a mounted editor even while a preview owns focus. The editor fits the transcript column on desktop and mobile, with touch-sized actions. Attachment removal stays visible while editing. Retained attachments use the admitted-attachment preview loader independently of staged-upload support. Removing a retained attachment only changes the local draft; cancelling releases only the edit staging scope, preserving ordinary-draft uploads. File/directory suggestions and captured-context previews use the same controls and exact reference identities as ordinary composition.
 
 Editing remains local until Send. For a running turn, Send means stop the exact source turn gracefully, recheck authority and submit the replacement. Opening, typing, inspecting previous versions and canceling never stop execution. Waiting-input interactions use the same edit submission path; Enter does not answer the old question. IME composition never submits. Slash-prefixed replacement text remains literal. Reference suggestions retain their ordinary keyboard behavior; prompt-history recall does not replace an edit draft.
 
-A clock action opens the previous version read-only. Use this version restores its input into the editor and still requires Send. Switching threads retains each independent draft; late responses update only their originating edit. Read-only surfaces expose no edit capability.
+A clock action opens the previous version read-only. Use this version restores its input into the editor and still requires Send. Switching threads retains each independent draft; returning reads around the exact source item and reveals the inline editor, even when the latest reply is far below or outside the bounded historical window. Late responses update only their originating edit. A confirmed resend reveals the latest output only if navigation and reading intent have not changed while admission was pending. Read-only surfaces expose no edit capability.
 
 ## Canonical ownership and admission
 
-Consume published Floret v7.111.3's optional `runtime.ThreadMessageEditor`. The request identifies the thread, source item, exact complete expected input and an immutable request key. Floret validates eligibility, cancels if explicitly requested, and atomically appends the revision boundary, new turn marker and replacement user entry. Original journal bytes remain intact. Execution uses the normal provider pipeline with fresh TurnID/RunID and an explicit prompt-lineage boundary; superseded responses never leak into the new model context.
+Consume the published Floret dependency in `go.mod` through optional `runtime.ThreadMessageEditor` (introduced in v7.111.3). The request identifies the thread, source item, exact complete expected input and an immutable request key. Floret validates eligibility, cancels if explicitly requested, and atomically appends the revision boundary, new turn marker and replacement user entry. Original journal bytes remain intact. Execution uses the normal provider pipeline with fresh TurnID/RunID and an explicit prompt-lineage boundary; superseded responses never leak into the new model context.
 
 The latest source is not guessed from a visible text match. Applied steering, Goal submission, unknown effects, outstanding bound host work and open children from the discarded turn can make the source ineligible. No automatic tool replay, child cancellation, file rollback or fallback to an older input is permitted. Goal, Todo, queue and accumulated usage survive; deleted-Goal suppression names the replacement input consistently in full and bounded reads, after restart and Fork. Host shutdown fences replacement admission after the asynchronous Stop transition.
 
@@ -39,7 +41,7 @@ The v7.111 dependency also introduces the explicit provider-context v12 boundary
 
 ## Failure handling
 
-A rejected request keeps the editable draft and displays the actual error. A lost response or 5xx result freezes the exact payload and key; explicit Retry resends that command once per user action. No hidden retry, new key, cancellation or resource removal can discard an unresolved command. Detached UI state does not authorize task replay. Edit drafts are browser presentation state, not a durable pending engine operation; process restart never automatically resubmits them.
+A rejected request keeps the editable draft and displays the actual error. A lost response or 5xx result freezes the exact payload and key; explicit Retry resends that command once per user action. No hidden retry, new key, cancellation or resource removal can discard an unresolved command. If live observation removes the original row before the response arrives, the local edit session retains its source-row placement until acknowledgement or explicit cancellation after rejection. This presentation-only row never enters ThreadCache, canonical reads or future model context; it does not authorize rereading a superseded source. Detached UI state does not authorize task replay. Edit drafts are browser presentation state, not a durable pending engine operation; process restart never automatically resubmits them.
 
 History lookup is explicit and can read the complete retained source projection; ordinary live token updates do not reload eligibility or history. Eligibility refreshes only when selected thread, latest user identity, status, access or confirmed edit changes. The version dialog presents the prior source turn rather than inserting its output into the live thread.
 
@@ -47,7 +49,7 @@ History lookup is explicit and can read the complete retained source projection;
 
 The comparison uses pinned source snapshots, not a claim about the latest binaries:
 
-- Codex `ba0d0e1f74ee0f41c27ef24b37ed5fc030b487e7`, `codex-rs/tui/src/app_backtrack.rs`: backtrack previews select a user prompt, request revert-before-turn, and restore the prompt into the composer. Flower adopts composer reuse and explicit selection, while postponing canonical mutation until Send so cancel is genuinely local.
+- Codex `ba0d0e1f74ee0f41c27ef24b37ed5fc030b487e7`, `codex-rs/tui/src/app_backtrack.rs`: backtrack previews select a user prompt, request revert-before-turn, and restore the prompt into the composer. Flower reuses its input and resource controls in the original message row and postpones canonical mutation until Send, keeping cancellation local.
 - OpenCode v2.0.32 `843a6c514e606b436a7fe713422ace0a93ad3d61`, `packages/core/src/session.ts`: separates revert stage, clear and commit. Flower uses one atomic revision admission instead of adding an independently durable staged-revert lifecycle.
 - DeepSeek Harness `ce7073d51254c26cd63b22a60835b8f948deb447`, `packages/client/ui-chat/src/client/apply.ts`: branches at an explicit sequence and opens the child session. Flower retains immutable historical provenance but keeps latest-message editing in the existing thread; explicit Fork remains a separate user action.
 
@@ -61,6 +63,6 @@ Opening, inspecting or cancelling an edit is read-only. Only explicit Send stops
 
 - [Product service and source validation](../../internal/ai/message_edit.go), [service regressions](../../internal/ai/message_edit_test.go).
 - [Real HTTP acceptance](../../internal/codeapp/appserver/server_ai_message_edit_test.go): opening during execution, strict payloads, graceful replacement, same-key replay, stale/conflicting input, version reads and permissions.
-- [Browser interaction](../../internal/envapp/ui_src/src/ui/FlowerSurface.messageEdit.browser.test.tsx): draft restoration, active/waiting turns, literal slash text, exact retry, references/attachments, mobile IME and delayed thread-switch responses.
+- [Browser interaction](../../internal/envapp/ui_src/src/ui/FlowerSurface.messageEdit.browser.test.tsx): source-row ownership, independent ordinary drafts/resources, cancel focus, active/waiting turns, literal slash text, exact retry/rejection, retained preview/removal, new references/uploads, mobile IME/sizing, long-response reading position, bounded edit restoration, canonical-before-response ordering and delayed thread-switch responses.
 - [Shared adapter](../../internal/flower_ui/src/runtimeFlowerSurfaceAdapter.test.ts), [Desktop allowlist](../../desktop/src/main/runtimeFlowerRoutes.test.ts), [Desktop transport](../../desktop/src/welcome/flower/localEnvironmentFlowerSurfaceAdapter.client.test.tsx), [Env transport](../../internal/envapp/ui_src/src/ui/flower/envLocalFlowerSurfaceAdapter.test.ts).
 - [Submission and recall](flower-turn-launcher.md), [long-thread acceptance](../operations/flower-long-thread-gate.md).

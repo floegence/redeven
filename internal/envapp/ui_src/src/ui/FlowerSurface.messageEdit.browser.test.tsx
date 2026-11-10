@@ -1,8 +1,11 @@
 import '../index.css';
 import './flower-feature.css';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { page } from 'vitest/browser';
-import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerSurfaceAdapter, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import { describe, expect, it, vi, beforeEach, onTestFinished } from 'vitest';
+import { commands, page, userEvent } from 'vitest/browser';
+import { render } from 'solid-js/web';
+import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
+import { FlowerSurface, createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src';
+import type { FlowerLiveStreamEnvelope, FlowerMessageEditDraft, FlowerMessageEditInput, FlowerSurfaceAdapter, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { adapter, thread, liveBootstrap, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.media.test-support';
@@ -23,6 +26,7 @@ async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false) 
  await page.viewport(900, 800);
  const stop = vi.fn(async () => undefined);
  const surface = renderSurfaceWithAdapter({ ...adapter(true), loadSettings: async () => withModelDirectoryFixture(await adapter(true).loadSettings()), listThreads: async () => [initial], loadThread: async () => view(active), prepareMessageEdit: vi.fn(async () => draft), editLastMessage: vi.fn(async () => {}), stopThread: stop, ...extra });
+ surface.style.height = '760px';
  await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
  (surface.querySelector('[data-thread-id="edit-message"] button') as HTMLButtonElement).click();
  await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"]'));
@@ -35,7 +39,7 @@ function setText(surface: HTMLElement, value: string) {
 async function open(surface: HTMLElement) {
  surface.querySelector<HTMLButtonElement>('[data-flower-message-edit="user:old"]')!.click();
  await waitFor(() => !!surface.querySelector('[data-flower-message-editing]'));
- await waitFor(() => surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')?.value === draft.prompt);
+ await waitFor(() => surface.querySelector<HTMLTextAreaElement>('[data-flower-message-id="user:old"] textarea')?.value === draft.prompt);
 }
 function send(surface: HTMLElement) { surface.querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
 
@@ -44,6 +48,11 @@ describe('Flower latest message editing', () => {
   const { surface, stop } = await mount({}, true);
   setText(surface, 'Unsent next message'); await open(surface);
   expect(stop).not.toHaveBeenCalled();
+  const row = surface.querySelector('[data-flower-message-id="user:old"]')!;
+  expect(row.querySelector('textarea')).not.toBeNull();
+  expect(row.querySelector('textarea')!.value).toBe('Original input');
+  expect(surface.querySelector('.flower-chat-bottom-dock textarea')).toBeNull();
+  expect(document.activeElement).toBe(row.querySelector('textarea'));
   expect(surface.querySelector('[data-flower-message-editing]')!.querySelector('h1,h2,h3,.flower-message-edit-notice')).toBeNull();
   expect(surface.textContent).toContain('Captured context');
   const field = setText(surface, 'Changed draft');
@@ -51,6 +60,7 @@ describe('Flower latest message editing', () => {
   await waitFor(() => !surface.querySelector('[data-flower-message-editing]'));
   expect(surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!.value).toBe('Unsent next message');
   expect(stop).not.toHaveBeenCalled();
+  await waitFor(() => document.activeElement === row.querySelector('[data-flower-message-edit]'));
  });
  it('sends a frozen complete input, handles active turns, and restores the ordinary draft', async () => {
   const edit = vi.fn(async (_thread: string, _input: FlowerMessageEditInput) => {});
@@ -133,6 +143,205 @@ describe('Flower latest message editing', () => {
   await waitFor(()=>edit.mock.calls.length===1);
   expect(scope).toHaveBeenCalledWith('edit-message');expect(upload).toHaveBeenCalledOnce();
   expect(edit.mock.calls[0]![1]).toMatchObject({item_id:'user:old',attachment_ids:['added'],retained_reference_ids:['ref-old'],staging_scope:{staging_scope_id:'edit-scope',target_id:'edit-message'}});
+ });
+
+ it('preserves ordinary attachments and releases only new edit uploads when cancelled', async () => {
+  const capability = { model_id: 'openai/gpt-5.2', revision: 'edit-capability', enabled: true, supports_long_text: true, max_attachments: 10, max_file_size_bytes: 1000000, max_total_size_bytes: 2000000, routes: { 'text/plain': 'tool_read' as const } };
+  const remove = vi.fn(async () => {}), release = vi.fn(async () => {}), edit = vi.fn(async () => {});
+  const scopes = vi.fn(async (targetID?: string) => ({ staging_scope_id: crypto.randomUUID(), target_id: targetID!, capability: 'secret', expires_at_unix_ms: Date.now() + 60000 }));
+  const { surface } = await mount({ loadAttachmentCapability: async () => capability,
+   createAttachmentStagingScope: scopes,
+   uploadAttachment: async ({ file }) => ({ attachment_id: file.name, name: file.name, mime_type: file.type, size_bytes: file.size, digest_sha256: 'b'.repeat(64), locator: 'staged', source: 'file' as const, capability_revision: capability.revision }),
+   deleteStagedAttachment: remove, releaseAttachmentStagingScope: release, editLastMessage: edit,
+  });
+  const add = async (name: string) => {
+   const picker = surface.querySelector<HTMLInputElement>('input[type="file"]')!;
+   Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['test'], name, { type: 'text/plain' })] });
+   picker.dispatchEvent(new Event('change', { bubbles: true }));
+   await waitFor(() => !!surface.querySelector('[data-attachment-status="staged_ready"]'));
+  };
+  setText(surface, 'Next draft'); await add('ordinary.txt'); await open(surface); await add('edit.txt');
+  surface.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.click();
+  await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+  expect(scopes).toHaveBeenCalledTimes(2);
+  expect(release).toHaveBeenCalledWith(await scopes.mock.results[1]!.value);
+  expect(release).not.toHaveBeenCalledWith(await scopes.mock.results[0]!.value);
+  expect(remove).not.toHaveBeenCalled();
+  expect(surface.querySelector('.flower-chat-bottom-dock')!.textContent).toContain('ordinary.txt');
+  expect(surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')!.value).toBe('Next draft');
+  expect(edit).not.toHaveBeenCalled();
+ });
+
+ it('retains the inline editor when canonical replacement arrives before an unknown response', async () => {
+  await page.viewport(900, 800);
+  const events: FlowerLiveStreamEnvelope[] = [];
+  let wake: (() => void) | undefined;
+  let reject!: (error: unknown) => void;
+  const pending = new Promise<void>((_resolve, fail) => { reject = fail; });
+  let current = view().current!;
+  const edit = vi.fn(async (_thread: string, _input: FlowerMessageEditInput) => {}).mockImplementationOnce(() => pending);
+  const runtime: FlowerSurfaceAdapter = { ...adapter(true),
+   loadSettings: async () => withModelDirectoryFixture(await adapter(true).loadSettings()),
+   listThreads: async () => [initial], loadThread: async () => ({ current, thread: applyFlowerRuntimeCurrentView(initial, current) }),
+   prepareMessageEdit: async () => draft, editLastMessage: edit,
+   async *connectLiveStream({ signal }) {
+    yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [initial] };
+    const abort = () => wake?.(); signal.addEventListener('abort', abort, { once: true });
+    try { while (!signal.aborted) {
+     const event = events.shift(); if (event) yield event; else await new Promise<void>(resolve => { wake = resolve; });
+    } } finally { signal.removeEventListener('abort', abort); }
+   },
+  };
+  const surface = document.createElement('div'); surface.style.height = '760px'; document.body.append(surface);
+  const dispose = render(() => <FloeConfigProvider><LayoutProvider><FlowerSurface adapter={runtime} draftCoordinator={createFlowerComposerDraftCoordinator()} notify={notification => { throw new Error(notification.message); }} /></LayoutProvider></FloeConfigProvider>, surface);
+  onTestFinished(() => { dispose(); surface.remove(); });
+  await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="edit-message"] button')!.click();
+  await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"]'));
+  setText(surface, 'Ordinary draft'); await open(surface); setText(surface, 'Replacement'); send(surface);
+  await waitFor(() => edit.mock.calls.length === 1);
+  const key = edit.mock.calls[0]![1].client_request_id;
+  current = { ...current, view_version: 3, turn_id: 'new', run_id: 'new-run', items: [{ id: `user:${key}`, ordinal: 2, kind: 'user', turn_id: 'new', run_id: 'new-run', text: 'Replacement' }] };
+  events.push({ schema_version: 3, kind: 'thread.batch', thread_id: initial.thread_id, current }); wake?.();
+  await waitFor(() => !!surface.querySelector(`[data-flower-message-id="user:${key}"]`));
+  expect(surface.querySelector<HTMLTextAreaElement>('[data-flower-message-editing] textarea')?.value).toBe('Replacement');
+  reject(flowerTurnAdmissionError('unknown', new Error('Lost acknowledgement')));
+  await waitFor(() => surface.textContent!.includes('Submission could not be confirmed'));
+  send(surface); await waitFor(() => edit.mock.calls.length === 2);
+  expect(edit.mock.calls[1]).toEqual(edit.mock.calls[0]);
+  await waitFor(() => !surface.querySelector('[data-flower-message-editing]'));
+  expect(surface.querySelector('[data-flower-message-id="user:old"]')).toBeNull();
+  expect(surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')!.value).toBe('Ordinary draft');
+ });
+
+ it('keeps a rejected draft editable at the source row', async () => {
+  const edit = vi.fn(async () => {}).mockRejectedValueOnce(flowerTurnAdmissionError('rejected', new Error('Source changed')));
+  const { surface } = await mount({ editLastMessage: edit });
+  await open(surface); setText(surface, 'My revision'); send(surface);
+  await waitFor(() => surface.textContent!.includes('Source changed'));
+  const row = surface.querySelector<HTMLElement>('[data-flower-message-id="user:old"]')!;
+  expect(row.querySelector<HTMLTextAreaElement>('textarea')!.readOnly).toBe(false);
+  expect(row.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('My revision');
+  expect(row.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.disabled).toBe(false);
+ });
+
+ it('previews and removes retained resources in place without changing the original on cancel', async () => {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d')!; context.fillStyle = '#39a'; context.fillRect(0, 0, 64, 64);
+  const image = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!), 'image/png'));
+  const attachment = { attachment_id: 'image', thread_id: 'edit-message', turn_id: 'old', name: 'diagram.png', mime_type: 'image/png', size_bytes: image.size, url: '/uploads/diagram.png' };
+  const edit = vi.fn(async () => {}), remove = vi.fn(async () => {});
+  const { surface } = await mount({ prepareMessageEdit: async () => ({ ...draft, attachments: [attachment] }),
+   loadMessageAttachment: async () => image, deleteStagedAttachment: remove, editLastMessage: edit });
+  setText(surface, 'Unsent draft'); await open(surface);
+  const row = surface.querySelector<HTMLElement>('[data-flower-message-id="user:old"]')!;
+  await waitFor(() => !!row.querySelector<HTMLImageElement>('.flower-attachment-item img')?.naturalWidth);
+  row.querySelector<HTMLButtonElement>('.flower-attachment-preview-trigger')!.click();
+  await waitFor(() => !!document.querySelector<HTMLImageElement>('.flower-attachment-preview-window img')?.naturalWidth);
+  document.querySelector<HTMLButtonElement>('.flower-attachment-preview-window [aria-label="Close"]')!.click();
+  row.querySelector<HTMLButtonElement>('.flower-composer-reference-chip-preview')!.click();
+  await waitFor(() => document.body.textContent!.includes('Full captured body'));
+  document.querySelector<HTMLButtonElement>('.flower-chat-context-preview-window [aria-label="Close"]')!.click();
+  row.querySelector<HTMLButtonElement>('.flower-attachment-item [aria-label="Remove attachment"]')!.click();
+  row.querySelector<HTMLButtonElement>('.flower-composer-reference-chip-remove')!.click();
+  expect(row.querySelector('.flower-attachment-item')).toBeNull();
+  expect(row.querySelector('.flower-composer-reference-chip')).toBeNull();
+  row.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.click();
+  await waitFor(() => !row.querySelector('textarea'));
+  expect(surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')!.value).toBe('Unsent draft');
+  expect(edit).not.toHaveBeenCalled(); expect(remove).not.toHaveBeenCalled();
+  await open(surface);
+  expect(row.textContent).toContain('Captured context'); expect(row.querySelector('.flower-attachment-item')).not.toBeNull();
+ });
+
+ it('adds file and directory references at the source row and retains complete captured context', async () => {
+  const edit = vi.fn(async (_thread: string, _input: FlowerMessageEditInput) => {});
+  const { surface } = await mount({ editLastMessage: edit,
+   getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace', defaultRootId: 'workspace', roots: [{ id: 'workspace', label: 'Workspace', pathAbs: '/workspace', kind: 'workspace', permissions: { read: true, write: true } }] }),
+   listWorkingDirectoryEntries: async () => [{ name: 'main.ts', path: '/workspace/main.ts', isDirectory: false, modifiedAt: 2 }, { name: 'src', path: '/workspace/src', isDirectory: true, modifiedAt: 1 }],
+  });
+  await open(surface);
+  const row = surface.querySelector<HTMLElement>('[data-flower-message-id="user:old"]')!;
+  for (const name of ['main', 'src']) {
+   const field = setText(row, `Update @${name}`);
+   await waitFor(() => !!document.querySelector('.flower-composer-reference-option'));
+   const menu = document.querySelector<HTMLElement>('.flower-composer-reference-menu')!;
+   expect(menu.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+   expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+   await userEvent.keyboard('{Enter}');
+   await waitFor(() => row.querySelectorAll('.flower-composer-reference-chip').length === (name === 'main' ? 2 : 3));
+   expect(document.activeElement).toBe(field);
+  }
+  expect(edit).not.toHaveBeenCalled();
+  setText(row, 'Update both'); send(row); await waitFor(() => edit.mock.calls.length === 1);
+  expect(edit.mock.calls[0]![1]).toMatchObject({ retained_reference_ids: ['ref-old'], context_action: { context: [
+   { kind: 'file_path', path: '/workspace/main.ts', is_directory: false }, { kind: 'file_path', path: '/workspace/src', is_directory: true },
+  ] } });
+ });
+
+ it('keeps an edit at the original row across thread switches', async () => {
+  const other = thread({ thread_id: 'other', title: 'Other conversation', model_id: 'openai/gpt-5.2' });
+  const current = { ...view().current!, items: [...view().current!.items!, { id: 'answer:long', turn_id: 'old', run_id: 'old-run', ordinal: 2, kind: 'assistant' as const, text: 'Long response paragraph.\n\n'.repeat(60) }] };
+  const history = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistory']>>(async (id, input) => {
+   if (id === 'other') return liveBootstrap(other, 2);
+   const window = input.anchor_id === draft.item_id
+    ? { ...current, items: [current.items[0]!], window: { first_item_id: draft.item_id, last_item_id: draft.item_id, has_before: false, has_after: true } } : current;
+   return { current: window, thread: applyFlowerRuntimeCurrentView(initial, window) };
+  });
+  const { surface } = await mount({ listThreads: async () => [initial, other], loadHistory: history, loadThread: async id => id === 'other' ? liveBootstrap(other, 2) : { current, thread: applyFlowerRuntimeCurrentView(initial, current) } });
+  setText(surface, 'Next message'); await open(surface); setText(surface, 'Local revision');
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="other"] .flower-thread-card-select-button')!.click();
+  await waitFor(() => !surface.querySelector('[data-flower-message-editing]'));
+  setText(surface, 'Other draft');
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="edit-message"] .flower-thread-card-select-button')!.click();
+  await waitFor(() => surface.querySelector<HTMLTextAreaElement>('[data-flower-message-id="user:old"] textarea')?.value === 'Local revision');
+  expect(history.mock.calls.some(([id, input]) => id === 'edit-message' && input.anchor_id === draft.item_id && input.direction === 'around')).toBe(true);
+  const resumed = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  await waitFor(() => resumed.getBoundingClientRect().top >= surface.querySelector('.flower-chat-transcript')!.getBoundingClientRect().top);
+  expect(resumed.getBoundingClientRect().bottom).toBeLessThan(surface.querySelector('.flower-chat-transcript')!.getBoundingClientRect().bottom);
+  surface.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.click();
+  await waitFor(() => surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')?.value === 'Next message');
+ });
+
+ it('keeps the source row in view above a long response and sizes the editor for desktop and mobile', async () => {
+  const current = { ...view().current!, items: [
+   { id: 'user:earlier', turn_id: 'earlier', run_id: 'earlier-run', ordinal: 1, kind: 'user' as const, text: 'Summarize this project' },
+   { id: 'answer:earlier', turn_id: 'earlier', run_id: 'earlier-run', ordinal: 2, kind: 'assistant' as const, text: 'The project contains a web application and an agent runtime.' },
+   { ...view().current!.items![0]!, ordinal: 3 },
+   { id: 'answer:old', turn_id: 'old', run_id: 'old-run', ordinal: 4, kind: 'assistant' as const, text: Array.from({ length: 30 }, (_, i) => `Paragraph ${i + 1}: A detailed explanation of the implementation and its validation.`).join('\n\n') },
+  ] };
+  const { surface } = await mount({ loadThread: async () => ({ current, thread: applyFlowerRuntimeCurrentView(initial, current) }),
+   prepareMessageEdit: async () => ({ ...draft, attachments: [{ attachment_id: 'file', thread_id: 'edit-message', turn_id: 'old', name: 'implementation-notes.txt', mime_type: 'text/plain', size_bytes: 400 }] }),
+  });
+  surface.style.height = '760px';
+  const viewport = surface.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const row = surface.querySelector<HTMLElement>('[data-flower-message-id="user:old"]')!;
+  const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+  await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -10000, preserveScroll: true });
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const before = row.getBoundingClientRect().top;
+  expect(before).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+  expect(before).toBeLessThan(viewport.getBoundingClientRect().bottom - 100);
+  await open(surface);
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(Math.abs(row.getBoundingClientRect().top - before)).toBeLessThanOrEqual(2);
+  expect(row.querySelector('textarea')).toBe(document.activeElement);
+  expect(viewport.scrollTop + viewport.clientHeight).toBeLessThan(viewport.scrollHeight - 100);
+  const editor = row.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth);
+  expect(editor.querySelector('.flower-composer-controls-viewport')).toBeNull();
+  await page.screenshot({ element: surface, path: '__screenshots__/flower-message-edit-desktop.png' });
+  await page.viewport(390, 844); surface.style.height = '800px';
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth);
+  expect(editor.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+  expect(editor.querySelector<HTMLButtonElement>('.flower-composer-submit')!.offsetWidth).toBeGreaterThanOrEqual(44);
+  expect(editor.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.offsetWidth).toBeGreaterThanOrEqual(44);
+  expect(getComputedStyle(editor.querySelector('.flower-attachment-remove')!).opacity).toBe('1');
+  await page.screenshot({ element: surface, path: '__screenshots__/flower-message-edit-mobile.png' });
+  setText(surface, 'Resend from this row'); send(surface);
+  await waitFor(() => !surface.querySelector('[data-flower-message-editing]'));
+  await waitFor(() => viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 5);
  });
 
 });
