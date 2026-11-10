@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower latest user message editing
 tags: [flower, composer, revisions, history]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Editing remains local until Send. For a running turn, Send means stop the exact 
 A clock action opens the previous version read-only. Use this version restores its input into the editor and still requires Send. Switching threads retains each independent draft; returning reads around the exact source item and reveals the inline editor, even when the latest reply is far below or outside the bounded historical window. Late responses update only their originating edit. A confirmed resend reveals the latest output only if navigation and reading intent have not changed while admission was pending. Read-only surfaces expose no edit capability.
 
 Eligibility observes only message membership, thread status and the latest user identity. Reading immutable roles must not subscribe to every retained assistant row; a 2,400-row regression bounds the dependency count while preserving new-user and identity changes.
+
+Copy, edit and previous-version actions share icon size, tone, hit area, hover and keyboard-focus treatment; mobile actions have at least 44px targets. The visible edit action already owns the complete canonical draft from eligibility preparation. Clicking opens that exact input synchronously, including resources, without another network read or a truncated preview. Focus and input are available before the next paint. Only Send revalidates the frozen storage generation, source identity and fingerprint; stale rejection retains the local correction. The editor uses a 120ms opacity-only entry transition without animating layout or delaying input. Reduced-motion and direct-manipulation preferences settle it immediately and never replay entry on release.
 
 ## Canonical ownership and admission
 
@@ -67,6 +69,6 @@ Opening, inspecting or cancelling an edit is read-only. Only explicit Send stops
 
 - [Product service and source validation](../../internal/ai/message_edit.go), [service regressions](../../internal/ai/message_edit_test.go).
 - [Real HTTP acceptance](../../internal/codeapp/appserver/server_ai_message_edit_test.go): opening during execution, strict payloads, graceful replacement, same-key replay, stale/conflicting input, version reads and permissions.
-- [Browser interaction](../../internal/envapp/ui_src/src/ui/FlowerSurface.messageEdit.browser.test.tsx): source-row ownership, independent ordinary drafts/resources, cancel focus, active/waiting turns, literal slash text, exact retry/rejection, retained preview/removal, new references/uploads, mobile IME/sizing, long-response reading position, bounded edit restoration, canonical-before-response ordering and delayed thread-switch responses.
+- [Browser interaction](../../internal/envapp/ui_src/src/ui/FlowerSurface.messageEdit.browser.test.tsx): immediate complete input with a hanging duplicate read, first-frame sizing/focus, uniform actions/touch targets, reduced motion, stale-source rejection, source-row ownership, independent ordinary drafts/resources, active/waiting turns, exact retry, resource preview/removal, mobile IME, reading anchors, bounded restoration and delayed responses.
 - [Shared adapter](../../internal/flower_ui/src/runtimeFlowerSurfaceAdapter.test.ts), [Desktop allowlist](../../desktop/src/main/runtimeFlowerRoutes.test.ts), [Desktop transport](../../desktop/src/welcome/flower/localEnvironmentFlowerSurfaceAdapter.client.test.tsx), [Env transport](../../internal/envapp/ui_src/src/ui/flower/envLocalFlowerSurfaceAdapter.test.ts).
 - [Submission and recall](flower-turn-launcher.md), [long-thread acceptance](../operations/flower-long-thread-gate.md).

@@ -4091,30 +4091,40 @@
   user-select: text;
 }
 
-.flower-message-copy-button {
+.flower-message-action {
   position: relative;
   display: inline-flex;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.75rem;
+  height: 1.75rem;
   flex: 0 0 auto;
   cursor: pointer;
   align-items: center;
   justify-content: center;
+  padding: 0;
   border: 0;
   border-radius: 0.35rem;
   background: transparent;
-  color: color-mix(in srgb, var(--muted-foreground) 66%, transparent);
-  opacity: 0.72;
+  color: color-mix(in srgb, var(--muted-foreground) 72%, transparent);
+  opacity: 1;
   transition:
     background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 
-.flower-message-copy-button:hover,
-.flower-message-copy-button:focus-visible {
+.flower-message-action:not(:disabled):hover,
+.flower-message-action:focus-visible {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground) 28%);
   opacity: 1;
-  outline: none;
+}
+
+.flower-message-action:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.flower-message-action:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 
 .flower-message-copy-button[data-copied='true'] {
@@ -4122,8 +4132,11 @@
   opacity: 1;
 }
 
-.flower-message-copy-button-user {
-  color: color-mix(in srgb, var(--foreground) 46%, transparent);
+@media (max-width: 767px), (pointer: coarse) {
+  .flower-message-action-row-user .flower-message-action {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 .flower-message-copy-button-assistant {
@@ -4145,6 +4158,13 @@
 .flower-message-copy-button[data-copied='true'] .flower-message-copy-icon-copied {
   opacity: 1;
   transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flower-message-action,
+  .flower-message-copy-icon {
+    transition: none;
+  }
 }
 
 .flower-compaction-divider {
@@ -13166,6 +13186,21 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   min-width: 0;
   align-self: stretch;
   text-align: start;
+  opacity: 1;
+  transition: opacity 120ms ease-out;
+}
+
+/* Paint-only arrival: input, focus and final geometry never wait for motion. */
+@starting-style {
+  .flower-message-editor:not([data-flower-reduced-motion='true']) { opacity: 0.88; }
+}
+
+.flower-message-editor[data-flower-reduced-motion='true'] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flower-message-editor { transition: none; }
 }
 
 .flower-message-editor .flower-attachment-remove {

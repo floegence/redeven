@@ -1964,7 +1964,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const currentMessageEdit = createMemo(() => messageEdits().get(selectedThreadID()));
   const messageEditFrozen = () => Boolean(currentMessageEdit() && currentMessageEdit()!.state !== 'editing');
   const [editableMessage, setEditableMessage] = createSignal<FlowerMessageEditDraft>();
-  const [messageEditPreparing, setMessageEditPreparing] = createSignal(false);
+  const [messageVersionLoading, setMessageVersionLoading] = createSignal(false);
   const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
   const [messageVersion, setMessageVersion] = createSignal<{ threadID: string; key: string; history: FlowerMessageEditHistory }>();
   let messageEditReadSequence = 0;
@@ -1996,13 +1996,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       else surfaceRef?.querySelector<HTMLButtonElement>(`[data-flower-message-edit="${CSS.escape(target.target.item_id)}"]`)?.focus({ preventScroll: true });
     });
   };
-  const openMessageEdit = async (source?: FlowerMessageEditDraft, restoreKey?: string) => {
+  const openMessageEdit = (source?: FlowerMessageEditDraft, restoreKey?: string) => {
     const threadID = selectedThreadID();
-    if (!threadID || !props.adapter.prepareMessageEdit || !props.adapter.editLastMessage || messageEditPreparing() || currentMessageEdit()) return;
-    setMessageEditPreparing(true);
+    // Eligibility already loaded the complete canonical input. Opening is local;
+    // admission checks this exact generation, source and fingerprint on Send.
+    const target = editableMessage();
+    if (!threadID || !target || !props.adapter.editLastMessage || selectedThreadReadOnly() || messageVersionLoading() || currentMessageEdit()) return;
     try {
-      const target = await withFlowerRequestDeadline(() => props.adapter.prepareMessageEdit!(threadID), copy().chat.syncTimeout);
-      if (surfaceDisposed || selectedThreadID() !== threadID) return;
+      if (surfaceDisposed) return;
       const entries = selectedTimelineEntries();
       const rowIndex = entries.findIndex(entry => entry.type === 'message' && entry.message.id === target.item_id);
       const retainedRow = entries[rowIndex];
@@ -2022,17 +2023,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       queueMicrotask(() => { if (selectedThreadID() !== threadID) return; focusComposerIfConnected();
         if (composerRef instanceof HTMLTextAreaElement) composerRef.setSelectionRange(composerRef.value.length, composerRef.value.length); });
     } catch (error) { if (selectedThreadID() === threadID) notifyComposerError(getErrorMessage(error)); }
-    finally { setMessageEditPreparing(false); }
   };
   const openMessageVersion = async (key: string) => {
     const threadID = selectedThreadID();
-    if (!props.adapter.loadMessageEditHistory || messageEditPreparing()) return;
-    setMessageEditPreparing(true);
+    if (!props.adapter.loadMessageEditHistory || messageVersionLoading()) return;
+    setMessageVersionLoading(true);
     try {
       const history = await withFlowerRequestDeadline(() => props.adapter.loadMessageEditHistory!(threadID, key), copy().chat.syncTimeout);
       if (!surfaceDisposed && selectedThreadID() === threadID) setMessageVersion({ threadID, key, history });
     } catch (error) { if (selectedThreadID() === threadID) notifyThreadActionError(getErrorMessage(error)); }
-    finally { setMessageEditPreparing(false); }
+    finally { setMessageVersionLoading(false); }
   };
   const submitMessageEdit = async () => {
     let edit = currentMessageEdit();
@@ -9143,7 +9143,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show when={Boolean(value())}>
         <button
           type="button"
-          class={cn('flower-message-copy-button', `flower-message-copy-button-${buttonProps.placement}`)}
+          class={cn('flower-message-action', 'flower-message-copy-button', `flower-message-copy-button-${buttonProps.placement}`)}
           data-copied={copied() ? 'true' : 'false'}
           aria-label={label()}
           title={label()}
@@ -13043,11 +13043,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   </Show>
                   <MessageCopyButton message={message()} text={copyText()} placement="user" />
                   <Show when={editableMessage()?.item_id === message().id && !pendingDelivery() && !selectedThreadReadOnly()}>
-                    <Button variant="ghost" size="icon" icon={Pencil} aria-label={copy().chat.messageEditTitle} title={copy().chat.messageEditTitle}
-                      data-flower-message-edit={message().id} disabled={messageEditPreparing() || Boolean(currentMessageEdit())} onClick={() => void openMessageEdit()} />
-                    <Show when={editableMessage()?.revision_request_key}>{key => <Button variant="ghost" size="icon" icon={Clock}
-                      aria-label={copy().chat.messageEditPrevious} title={copy().chat.messageEditPrevious} disabled={messageEditPreparing()}
-                      onClick={() => void openMessageVersion(key())} />}</Show>
+                    <button type="button" class="flower-message-action" aria-label={copy().chat.messageEditTitle} title={copy().chat.messageEditTitle}
+                      data-flower-message-edit={message().id} disabled={messageVersionLoading() || Boolean(currentMessageEdit())} onClick={() => openMessageEdit()}>
+                      <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <Show when={editableMessage()?.revision_request_key}>{key => <button type="button" class="flower-message-action"
+                      aria-label={copy().chat.messageEditPrevious} title={copy().chat.messageEditPrevious} disabled={messageVersionLoading()}
+                      onClick={() => void openMessageVersion(key())}><Clock class="h-3.5 w-3.5" aria-hidden="true" /></button>}</Show>
                   </Show>
                   <Show when={pendingDelivery()}>{pending => <span role="status" title={pending().deliveryError}>
                     {pending().delivery === 'failed' ? copy().chat.sendFailed : pending().delivery === 'unknown' ? copy().chat.sendUnknown
@@ -14646,6 +14648,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 aria-busy={composerReferenceMutationCount() > 0 ? 'true' : undefined}
                 data-flower-bottom-mode={bottomActionMode()}
                 data-flower-message-editing={inline ? currentMessageEdit()?.target.item_id : undefined}
+                data-flower-reduced-motion={inline && reducedMotionPreferred() ? 'true' : undefined}
                 data-flower-companion-compact={companionCompactComposer() ? 'true' : undefined}
                 data-flower-attachment-drag={attachmentDragActive() ? 'true' : undefined}
                 data-flower-text-entry={(bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) && !composerTextareaDisabled() ? 'true' : undefined}
@@ -15828,8 +15831,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <DialogPlacementProvider mode="global">
         <Dialog open={Boolean(messageVersion()) && messageVersion()?.threadID === selectedThreadID()} onOpenChange={open => { if (!open) setMessageVersion(undefined); }}
           title={copy().chat.messageEditPrevious} closeLabel={copy().computer.close} presentation="dialog" class="flower-message-version-dialog"
-          footer={<Button variant="primary" disabled={Boolean(currentMessageEdit()) || messageEditPreparing()}
-            onClick={() => { const version = messageVersion(); if (version) void openMessageEdit(version.history.draft, version.key); }}>{copy().chat.messageEditUseVersion}</Button>}>
+          footer={<Button variant="primary" disabled={!editableMessage() || selectedThreadReadOnly() || Boolean(currentMessageEdit()) || messageVersionLoading()}
+            onClick={() => { const version = messageVersion(); if (version) openMessageEdit(version.history.draft, version.key); }}>{copy().chat.messageEditUseVersion}</Button>}>
           <Show when={messageVersion()}>{version => <div class="flower-message-version-content">
             <For each={version().history.items.filter(item => item.turn_id === version().history.draft.turn_id && (item.kind === 'user' || item.kind === 'assistant'))}>{item =>
               <article data-message-version-kind={item.kind}><p>{item.text}</p><For each={item.attachments}>{attachment => <span>{attachment.name}</span>}</For></article>

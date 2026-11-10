@@ -44,6 +44,117 @@ async function open(surface: HTMLElement) {
 function send(surface: HTMLElement) { surface.querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
 
 describe('Flower latest message editing', () => {
+ it.each([900, 390])('opens the complete prepared input immediately at %ipx without another network read', async width => {
+  const complete = { ...draft, prompt: 'Complete canonical input\n'.repeat(30), attachments: [{ attachment_id: 'file', thread_id: 'edit-message', turn_id: 'old', name: 'notes.txt', mime_type: 'text/plain', size_bytes: 4 }] };
+  const prepare = vi.fn(async () => complete);
+  const { surface } = await mount({ prepareMessageEdit: prepare });
+  await page.viewport(width, 800);
+  const reads = prepare.mock.calls.length;
+  // Any extra read hangs: a visible edit action already has the full canonical input.
+  prepare.mockImplementation(() => new Promise(() => {}));
+  setText(surface, 'Independent draft');
+  surface.querySelector<HTMLButtonElement>('[data-flower-message-edit="user:old"]')!.click();
+  const field = surface.querySelector<HTMLTextAreaElement>('[data-flower-message-id="user:old"] textarea');
+  expect(field).not.toBeNull();
+  expect(field!.value).toBe(complete.prompt);
+  expect(prepare).toHaveBeenCalledTimes(reads);
+  expect(surface.querySelector('[data-flower-message-editing]')!.textContent).toContain('notes.txt');
+  expect(surface.querySelector('[data-flower-message-editing]')!.textContent).toContain('Captured context');
+  await Promise.resolve();
+  expect(document.activeElement).toBe(field);
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  const height = field!.getBoundingClientRect().height;
+  expect(height).toBeGreaterThan(24);
+  expect(field!.scrollHeight).toBeGreaterThan(height);
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(field!.getBoundingClientRect().height).toBe(height);
+  field!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')?.value).toBe('Independent draft');
+ });
+
+ it('uses matching copy, edit and version controls with mobile touch targets', async () => {
+  const { surface } = await mount({ prepareMessageEdit: async () => ({ ...draft, revision_request_key: 'previous' }) });
+  const actions = surface.querySelector<HTMLElement>('.flower-message-action-row-user')!;
+  const buttons = [...actions.querySelectorAll<HTMLButtonElement>('button')];
+  expect(buttons).toHaveLength(3);
+  const visual = (button: HTMLButtonElement) => {
+   const style = getComputedStyle(button);
+   const icon = getComputedStyle(button.querySelector('svg')!);
+   return { width: style.width, height: style.height, color: style.color, opacity: style.opacity, border: style.border, radius: style.borderRadius, background: style.backgroundColor, iconWidth: icon.width, iconHeight: icon.height, stroke: icon.strokeWidth };
+  };
+  expect(visual(buttons[1]!)).toEqual(visual(buttons[0]!));
+  expect(visual(buttons[2]!)).toEqual(visual(buttons[0]!));
+  buttons[1]!.focus({ preventScroll: true });
+  expect(getComputedStyle(buttons[1]!).outlineStyle).toBe('solid');
+  buttons[1]!.blur();
+  await page.screenshot({ element: surface, path: '__screenshots__/flower-message-actions-desktop.png' });
+  await page.viewport(390, 844);
+  for (const button of buttons) {
+   expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+   expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ element: surface, path: '__screenshots__/flower-message-actions-mobile.png' });
+ });
+
+ it.each(['no-preference', 'reduce'] as const)('reveals an immediately usable editor with %s motion', async reducedMotion => {
+  const media = commands as unknown as { emulateMediaPreferences: (value: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+  await media.emulateMediaPreferences({ reducedMotion });
+  onTestFinished(() => media.emulateMediaPreferences({ reducedMotion: 'no-preference' }));
+  const { surface } = await mount();
+  surface.querySelector<HTMLButtonElement>('[data-flower-message-edit="user:old"]')!.click();
+  await Promise.resolve();
+  const editor = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  expect(editor).not.toBeNull();
+  const field = editor.querySelector<HTMLTextAreaElement>('textarea')!;
+  expect(document.activeElement).toBe(field);
+  expect(field.disabled || field.readOnly).toBe(false);
+  const motion = getComputedStyle(editor);
+  expect(motion.transitionProperty).toBe(reducedMotion === 'reduce' ? 'none' : 'opacity');
+  expect(motion.transitionDuration).toBe(reducedMotion === 'reduce' ? '0s' : '0.12s');
+  expect(Number(motion.opacity)).toBeGreaterThanOrEqual(0.85);
+  expect(motion.transform).toBe('none');
+  const arrival = editor.getAnimations()[0];
+  if (arrival) expect(arrival.effect?.getTiming().duration).toBe(120);
+  setText(editor, 'Typing before the transition finishes');
+  if (arrival) expect(editor.getAnimations()[0]).toBe(arrival);
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(field.value).toBe('Typing before the transition finishes');
+  expect(editor.getBoundingClientRect().height).toBeGreaterThan(0);
+ });
+
+ it('settles editor motion during direct manipulation without replacing the input', async () => {
+  const { surface } = await mount();
+  document.documentElement.setAttribute('data-floe-hot-interaction', 'resize');
+  onTestFinished(() => document.documentElement.removeAttribute('data-floe-hot-interaction'));
+  await Promise.resolve();
+  await open(surface);
+  const editor = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  const field = setText(editor, 'Keep typing');
+  expect(getComputedStyle(editor).transitionProperty).toBe('none');
+  expect(document.activeElement).toBe(field);
+  expect(field.value).toBe('Keep typing');
+  document.documentElement.removeAttribute('data-floe-hot-interaction');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(getComputedStyle(editor).opacity).toBe('1');
+  expect(editor.getAnimations()).toHaveLength(0);
+  expect(editor.querySelector('textarea')).toBe(field);
+ });
+
+ it('submits the prepared source authority and keeps the draft when that source is stale', async () => {
+  const prepare = vi.fn(async () => draft);
+  const edit = vi.fn(async (_thread: string, _input: FlowerMessageEditInput) => { throw flowerTurnAdmissionError('rejected', new Error('Source changed')); });
+  const { surface } = await mount({ prepareMessageEdit: prepare, editLastMessage: edit });
+  const reads = prepare.mock.calls.length;
+  // The server has moved on since eligibility. Only Send decides admission.
+  prepare.mockResolvedValue({ ...draft, item_id: 'user:new', input_fingerprint: 'b'.repeat(64) });
+  await open(surface); setText(surface, 'My correction'); send(surface);
+  await waitFor(() => surface.textContent!.includes('Source changed'));
+  expect(prepare).toHaveBeenCalledTimes(reads);
+  expect(edit.mock.calls[0]![1]).toMatchObject({ item_id: draft.item_id, storage_generation: draft.storage_generation, expected_input_fingerprint: draft.input_fingerprint, prompt: 'My correction', retained_reference_ids: ['ref-old'] });
+  expect(surface.querySelector<HTMLTextAreaElement>('[data-flower-message-editing] textarea')?.value).toBe('My correction');
+  expect(surface.querySelector<HTMLTextAreaElement>('[data-flower-message-editing] textarea')?.readOnly).toBe(false);
+ });
+
  it('opens without stopping, preserves the ordinary draft and cancels with Escape', async () => {
   const { surface, stop } = await mount({}, true);
   setText(surface, 'Unsent next message'); await open(surface);
