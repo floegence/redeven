@@ -1230,6 +1230,7 @@ func TestFloretLegacyThreadTranscriptAPIsAreNotUsedInProduction(t *testing.T) {
 		if parseErr != nil {
 			return parseErr
 		}
+		// The published ThreadMessageEditor is not a retired transcript reader.
 		if legacy {
 			rel, _ := filepath.Rel(root, path)
 			t.Fatalf("%s must not use the Floret ThreadMessage transcript API", rel)
