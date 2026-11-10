@@ -1914,6 +1914,104 @@ describe('EnvAppShell environment entry affordances', () => {
     } finally { dispose(); }
   }, 10000);
 
+  it.each(['activity', 'workbench'] as const)('opens launcher plugins above the retained creation workspace in %s', async mode => {
+    pluginPanelState.renderActual = true;
+    window.history.replaceState({}, '', '/?plugin_draft=draft-launcher');
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', mode);
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
+    const host = document.createElement('div'); document.body.append(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    try {
+      const workspace = () => host.querySelector<HTMLElement>('[data-testid="plugin-creation-workspace"]');
+      await flushUntil(() => Boolean(workspace()?.querySelector('textarea')) && pluginPanelState.lastProps?.model?.tiles?.some(
+        (tile: any) => tile.kind === 'plugin' && tile.action === 'open_surface',
+      ), 80);
+      const retainedWorkspace = workspace()!;
+      const composer = retainedWorkspace.querySelector<HTMLTextAreaElement>('textarea')!;
+      composer.value = 'Keep this unfinished plugin request';
+      const launch = async () => {
+        host.querySelector<HTMLButtonElement>(mode === 'activity'
+          ? '[data-activity-id="plugins"]' : '[data-workbench-dock-action="plugins"]')!.click();
+        await flushUntil(() => Boolean(document.querySelector('[data-plugin-panel-tile="instance:plugin_example_metrics"]')), 80);
+        document.querySelector<HTMLButtonElement>('[data-plugin-panel-tile="instance:plugin_example_metrics"]')!.click();
+        await flushAsync();
+      };
+      await launch();
+      await flushUntil(() => Boolean(host.querySelector('[data-plugin-surface-host][data-visible="true"]')), 80);
+      const surface = host.querySelector<HTMLElement>('[data-plugin-surface-host][data-visible="true"]');
+      expect(surface).not.toBeNull();
+      expect(surface?.dataset.pluginInstanceId).toBe(examplePluginCatalog.pluginInstanceID);
+      expect(workbenchPluginSurfaceState.open).not.toHaveBeenCalled();
+      expect(pluginPanelState.lastProps.open).toBe(false);
+      expect(workspace()).toBe(retainedWorkspace);
+      expect(composer.value).toBe('Keep this unfinished plugin request');
+      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-launcher');
+
+      await launch();
+      expect(host.querySelectorAll('[data-plugin-surface-host]')).toHaveLength(1);
+      expect(host.querySelector('[data-plugin-surface-host]')).toBe(surface);
+      surface!.querySelector<HTMLButtonElement>('[aria-label="Close Plugin Surface"]')!.click();
+      await flushUntil(() => !host.querySelector('[data-plugin-surface-host]'), 80);
+      expect(host.querySelector('[data-plugin-surface-host]')).toBeNull();
+      expect(workspace()).toBe(retainedWorkspace);
+      expect(composer.value).toBe('Keep this unfinished plugin request');
+      expect(notificationErrorMock).not.toHaveBeenCalled();
+    } finally { dispose(); }
+  }, 10000);
+
+  it('keeps authoring launcher windows separate and rejects queued opens after their project changes', async () => {
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    const projection = examplePluginProjection('enabled');
+    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(projection);
+    const host = document.createElement('div'); document.body.append(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    const release = deferred<void>();
+    const navigate = async (draft: string | undefined) => {
+      window.history.pushState({}, '', draft ? `/?plugin_draft=${draft}` : '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      await flushAsync();
+    };
+    try {
+      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.action === 'open_surface'), 80);
+      const launch = () => pluginPanelState.lastProps.onOpenPluginSurface(projection.items[0].defaultLaunchTarget);
+      await launch();
+      await flushUntil(() => Boolean(pluginSurfaceFrameState.lastProps), 80);
+      const ordinary = pluginSurfaceFrameState.lastProps;
+      expect(ordinary.visible).toBe(true);
+      await navigate('draft-first');
+      await launch();
+      await flushUntil(() => pluginSurfaceFrameState.lastProps.instanceID !== ordinary.instanceID, 80);
+      const authoring = pluginSurfaceFrameState.lastProps;
+      expect(authoring.instanceID).not.toBe(ordinary.instanceID);
+      expect(authoring.visible).toBe(true);
+      expect(ordinary.visible).toBe(false);
+      expect(host.querySelectorAll('[data-plugin-surface-host]')).toHaveLength(2);
+
+      const closing = authoring.serializeClose(async () => {
+        await release.promise;
+        authoring.onClosed(authoring.instanceID);
+      });
+      const opening = launch();
+      await navigate('draft-second');
+      release.resolve();
+      await Promise.all([closing, opening]);
+      expect(notificationErrorMock).toHaveBeenCalledTimes(1);
+      expect(host.querySelectorAll('[data-plugin-surface-host]')).toHaveLength(1);
+      expect(ordinary.visible).toBe(false);
+      expect(workbenchPluginSurfaceState.open).not.toHaveBeenCalled();
+      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-second');
+      await navigate(undefined);
+      expect(ordinary.visible).toBe(true);
+      expect(pluginSurfaceFrameState.propsByInstanceID.get(ordinary.instanceID)).toBe(ordinary);
+    } finally { release.resolve(); dispose(); }
+  }, 10000);
+
   it('returns Flower-origin runtime settings to Flower and clears the origin on normal settings entry', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });

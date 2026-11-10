@@ -2297,7 +2297,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     options: PluginSurfaceOpenOptions = {},
   ): Promise<void> => {
     const mode = viewMode();
-    return serializePluginPlacementOperation(() => performOpenPluginSurface(target, options, mode));
+    // Capture authoring placement at the click, before queued closes can change
+    // navigation. Launcher and installed-preview actions share the same owner.
+    const creationID = options.creationID ?? pluginCreationOwner() ?? undefined;
+    const placement: PluginSurfaceOpenOptions = creationID
+      ? { ...options, activityPlacement: 'window', creationID }
+      : options;
+    return serializePluginPlacementOperation(() => performOpenPluginSurface(target, placement, mode));
   };
   const performOpenPinnedActivityPlugin = async (
     inventoryKey: string, restoredTarget?: PluginSurfaceLaunchTarget, stillCurrent: () => boolean = () => true,

@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin discovery, placement and layout continuity
 tags: [ui, plugins, activity, workbench, plugin-center]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Session-ready invokes idempotent Host recoverEnabled, no timer. Placements consu
 
 ### Activity pages/windows
 Center opens/focuses installed plugin above retained Activity page, preserving search/filter/selection/scroll and origin focus on close. Existing pinned page keeps separate slot/edits; never move its iframe. Queued opens capture placement without reversing later navigation. Workbench opens exact widget before leaving Center. Creation opens independent project-owned window in either mode, retaining route/composer/preview when hidden; mobile isolates until close. Queued creation rechecks project; eviction closes exact window only.
+
+Launcher and installed-preview actions capture the same current creation owner before joining the placement queue. During authoring, Launcher opens above that project in either display mode instead of targeting the covered Activity page or Workbench canvas. Repeated opens reuse only that project's exact target window; ordinary placements remain independent. A changed project rejects the queued open without navigating back or substituting the new project.
 
 Allocate fresh slot only for visible placement/document; hidden unopened layouts need no iframe/authority/open/revoke. After opening starts, hiding retains independent slot/draft/selection/undo/work. Concurrent visible opens capture current context revision and deliver later changes once. Windows use openSurfaceInSlot. Bridge/open failure replaces iframe with local recovery; timeout offers Retry. Restart restores shortcuts, opens built-in page.
 
