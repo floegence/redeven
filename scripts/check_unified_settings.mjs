@@ -145,8 +145,9 @@ assert.doesNotMatch(managedSettings, /<select[ >]/);
 assert.match(managedSettings, /const value = clone\(draft\(\)\)/);
 assert.match(read('internal/envapp/ui_src/src/ui/plugins/PluginConnectionsDialog.tsx'), /<SettingsList>/);
 
-// IMPORTANT: Product navigation cannot reintroduce obsolete backup interfaces.
-assert.match(settings, /data-settings-parent/);
+// IMPORTANT: Env header navigation never inserts a leading Back control or slot.
+assert.doesNotMatch(settings, /data-settings-parent|parentNavigation|ChevronLeft/);
+assert.doesNotMatch(page, /parentNavigation/);
 // IMPORTANT: Path identity and parent navigation follow the active product owner.
 assert.match(page, /data-settings-resource-path/);
 assert.match(page, /data-settings-category-parent/);

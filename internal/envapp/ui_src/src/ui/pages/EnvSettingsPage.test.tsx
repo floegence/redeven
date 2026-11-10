@@ -213,7 +213,7 @@ vi.mock('@floegence/floe-webapp-core/ui', async (importOriginal) => ({
   // so the double matches the floe field's real contract instead of only its value.
   Input: (props: any) => <input type={props.type} aria-label={props['aria-label']} value={props.value} onInput={props.onInput} placeholder={props.placeholder} disabled={props.disabled} />,
   Select: (props: any) => (
-    <select value={props.value} onChange={(event) => props.onChange?.((event.currentTarget as HTMLSelectElement).value)} disabled={props.disabled}>
+    <select value={props.value} onChange={(event) => { const value = (event.currentTarget as HTMLSelectElement).value; props.onChange?.(value); props.onOptionSelect?.(props.options.find((option: { value: string }) => option.value === value)); }} disabled={props.disabled}>
       {(props.options ?? []).map((option: any) => (
         <option value={option.value}>{option.label}</option>
       ))}

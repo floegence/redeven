@@ -157,7 +157,6 @@ export function TerminalSettingsPanel(props: { resource?: string }) {
   const selection = () => target()?.kind === 'widget' ? terminalSettingsResource({ kind: 'widget', id: target()!.id }) : props.resource ?? '';
   const navigationActive = () => !host || host.present() && host.target()?.section === 'terminal';
   const chooseTarget = (resource: string) => { if (navigationActive()) env.openSettings('terminal', { resource: resource || undefined }); };
-  const parentResource = () => target()?.kind === 'widget' && target()?.sessionId ? terminalSettingsResource({ kind: 'widget', id: target()!.id }) : '';
   // IMPORTANT: Select reads options outside render callbacks. Resolve owner
   // identity here so late inventory changes cannot allocate unowned computations.
   const targetOptions = createMemo(() => ([
@@ -172,7 +171,7 @@ export function TerminalSettingsPanel(props: { resource?: string }) {
           ...(target()?.sessionId && !valid() ? [{ value: target()!.sessionId!, label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
         ]));
   return <div class="space-y-4" data-testid="terminal-settings-panel">
-    <SettingsResourceHeader active={navigationActive()} onBack={props.resource ? () => chooseTarget(parentResource()) : undefined} onRoot={() => chooseTarget('')} path={
+    <SettingsResourceHeader active={navigationActive()} onRoot={() => chooseTarget('')} path={
       <div class="settings-resource-segments">
         <div data-settings-resource-picker><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.target')} value={selection()} options={targetOptions()} onChange={chooseTarget} /></div>
         <Show when={target()?.kind === 'widget'}><ChevronRight class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /><div data-settings-resource-picker><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.sessionTarget')} value={target()?.sessionId ?? ''} options={sessionOptions()} onChange={sessionId => chooseTarget(terminalSettingsResource({ kind: 'widget', id: target()!.id, ...(sessionId ? { sessionId } : {}) }))} /></div></Show>

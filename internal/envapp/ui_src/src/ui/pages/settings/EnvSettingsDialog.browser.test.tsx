@@ -384,12 +384,22 @@ it('keeps storage overview separate and opens exact owner destinations', async (
   expect(storageNavigation.files).toHaveBeenCalledWith('/environment/task_files');
 });
 
-it.each([1440, 320])('returns from an exact resource using the header without saving or closing at %ipx', async width => {
+async function returnToCategory(width: number) {
+  const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
+  expect(header.querySelector('[data-settings-parent]')).toBeNull();
+  if (width >= 768) await userEvent.click(header.querySelector<HTMLButtonElement>('[data-settings-category-parent]')!);
+  else {
+    const category = header.querySelector<HTMLElement>('.redeven-settings-mobile-nav [role=combobox]')!;
+    const name = category.textContent!.trim();
+    await userEvent.click(category);
+    await page.getByRole('option', { name, exact: true }).click();
+  }
+}
+
+it.each([1440, 320])('returns through terminal path selectors without saving or closing at %ipx', async width => {
   mount('terminal'); await page.viewport(width, 900);
   session.open({ section: 'terminal', resource: terminalSettingsResource({ kind: 'widget', id: 'widget-a', sessionId: 'session-a' }) });
-  await expect.poll(() => document.querySelector<HTMLButtonElement>('[data-settings-parent]')?.checkVisibility()).toBe(true);
   const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
-  const back = header.querySelector<HTMLButtonElement>('[data-settings-parent]')!;
   await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent, { timeout: 5000 }).toContain('Workspace terminal');
   const path = header.querySelector<HTMLElement>('[data-settings-resource-path]')!;
   expect(path.textContent).toContain('Workbench terminal 1');
@@ -398,11 +408,12 @@ it.each([1440, 320])('returns from an exact resource using the header without sa
     expect(picker.getBoundingClientRect().width).toBeGreaterThan(width >= 768 ? 220 : 150);
   }
   expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
-  expect(back.getBoundingClientRect().right).toBeLessThan(header.getBoundingClientRect().right);
+  expect(header.querySelector('[data-settings-parent]')).toBeNull();
   await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/terminal-${width}.png` });
-  await userEvent.click(back);
+  await userEvent.click(path.querySelectorAll<HTMLElement>('[role=combobox]')[1]);
+  await userEvent.click(document.querySelector<HTMLElement>('[role=option]')!);
   await expect.poll(() => session.target()).toEqual({ section: 'terminal', resource: terminalSettingsResource({ kind: 'widget', id: 'widget-a' }) });
-  await userEvent.click(back);
+  await returnToCategory(width);
   await expect.poll(() => session.target()).toEqual({ section: 'terminal' });
   expect(session.present()).toBe(true);
   expect(document.querySelector('[data-settings-parent]')).toBeNull();
@@ -428,7 +439,7 @@ it.each([1440, 320])('projects browser subpages into the header and retires hidd
   await expect.poll(() => header.querySelector('[data-settings-resource-path]')).toBeNull();
   session.open({ section: 'browser' });
   await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
-  await userEvent.click(header.querySelector<HTMLElement>('[data-settings-parent]')!);
+  await returnToCategory(width);
   await expect.poll(() => panel().querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('overview');
   expect(header.querySelector('[data-settings-resource-path]')).toBeNull();
   expect(header.querySelector('[data-settings-parent]')).toBeNull();
@@ -448,10 +459,10 @@ it.each([1440, 320])('shows each browser setup ancestor and returns one level at
   expect(path().textContent).toContain(computerUseEnUS.chromeTitle);
   expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/browser-setup-${width}.png` });
-  await userEvent.click(header.querySelector<HTMLButtonElement>('[data-settings-parent]')!);
+  await userEvent.click(path().querySelector<HTMLButtonElement>('button')!);
   await expect.poll(() => panel().querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('chrome');
   expect(path().textContent).not.toContain(computerUseEnUS.connectionTitle);
-  await userEvent.click(header.querySelector<HTMLButtonElement>('[data-settings-parent]')!);
+  await returnToCategory(width);
   await expect.poll(() => panel().querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('overview');
   expect(path()).toBeNull();
   expect(adapter.computerManagement.setupExtension).not.toHaveBeenCalled();
@@ -470,7 +481,7 @@ it.each([1440, 320])('shows the path of a contextual browser owner without trans
   await expect.poll(() => header().querySelector('[data-settings-resource-path]')).toBeNull();
   session.open({ section: 'browser', resource: 'context-thread' });
   await expect.poll(() => header().querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
-  await userEvent.click(header().querySelector<HTMLElement>('[data-settings-parent]')!);
+  await returnToCategory(width);
   await expect.poll(() => session.target()).toEqual({ section: 'browser' });
   expect(header().querySelector('[data-settings-resource-path]')).toBeNull();
   session.open({ section: 'browser', resource: 'context-thread' });

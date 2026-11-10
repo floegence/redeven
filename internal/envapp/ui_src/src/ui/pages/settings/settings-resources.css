@@ -35,9 +35,7 @@
   .redeven-settings-header:has([data-settings-resource-path]) { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: start; }
   .redeven-settings-header:has([data-settings-resource-path]) > div:first-child,
   .redeven-settings-header-location:has([data-settings-resource-path]) { display: contents; }
-  .redeven-settings-header:has([data-settings-resource-path]) [data-settings-parent] { grid-column: 1; grid-row: 1; }
   .redeven-settings-header:has([data-settings-resource-path]) .redeven-settings-mobile-nav { grid-column: 1 / -1; grid-row: 1; }
-  .redeven-settings-header:has([data-settings-parent]) .redeven-settings-mobile-nav { grid-column: 2 / -1; }
   .redeven-settings-header-resource { grid-column: 1 / 3; grid-row: 2; }
   .redeven-settings-header:has([data-settings-resource-path]) > .redeven-settings-header-actions { grid-column: 3; grid-row: 2; }
   .redeven-settings-header:not(:has(.redeven-settings-header-actions)) .redeven-settings-header-resource { grid-column: 1 / -1; }

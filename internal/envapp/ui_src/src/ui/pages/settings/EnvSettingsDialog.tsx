@@ -1,6 +1,6 @@
 import { SettingsResourceHeaderContext, type SettingsResourceHeaderContent } from './SettingsResources';
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { ChevronLeft, X } from '@floegence/floe-webapp-core/icons';
+import { X } from '@floegence/floe-webapp-core/icons';
 import { ENV_APP_FLOATING_LAYER } from '../../utils/envAppLayers';
 import { For, Show, Suspense, createMemo, createResource, createSignal, onCleanup, lazy, type JSX } from 'solid-js';
 import type { FloeShellThemeMode, ThemeType } from '@floegence/floe-webapp-core';
@@ -118,12 +118,9 @@ export function EnvSettingsDialog(props: {
     {/* IMPORTANT: An invalid deep link is presentation state, not an owner change.
         Keep the scope-owned forms alive so returning never discards drafts. */}
     <div class="h-full min-h-0" hidden={!supported()} inert={!supported()}>
-      <SettingsResourceHeaderContext.Provider value={publishResourceHeader}><Show when={scope()} keyed>{(_scope) => <EnvSettingsPage parentNavigation={
-        // IMPORTANT: Back follows the presented owner's immediate parent.
-        // Category navigation clears only selection, never saves/closes drafts.
-        <Show when={target()?.resource || resourceHeader()?.onBack}><Button variant="ghost" size="icon" class="shrink-0" data-settings-parent aria-label={i18n.t('common.actions.back')}
-          onClick={() => { if (!props.session.present()) return; const back = resourceHeader()?.onBack; if (back) back(); else returnToCategory(); }}><ChevronLeft class="size-4" /></Button></Show>
-      } resourcePath={resourceHeader()?.path} onCategoryParent={returnToCategory} resourceHeader={resourceHeader()?.actions} panels={panels} initialSection={(target()?.section ?? 'appearance') as EnvSettingsSection} onNavigate={section => props.session.open({ section })} onHeaderChange={content => setHeader(() => content)} />}</Show></SettingsResourceHeaderContext.Provider>
+      {/* IMPORTANT: Keep the header origin fixed at every depth. Breadcrumbs
+          and selectors own navigation; never insert a leading Back button. */}
+      <SettingsResourceHeaderContext.Provider value={publishResourceHeader}><Show when={scope()} keyed>{(_scope) => <EnvSettingsPage resourcePath={resourceHeader()?.path} onCategoryParent={returnToCategory} resourceHeader={resourceHeader()?.actions} panels={panels} initialSection={(target()?.section ?? 'appearance') as EnvSettingsSection} onNavigate={section => props.session.open({ section })} onHeaderChange={content => setHeader(() => content)} />}</Show></SettingsResourceHeaderContext.Provider>
     </div>
     <Show when={!supported()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>
   </SettingsDialog>;

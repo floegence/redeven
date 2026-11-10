@@ -121,7 +121,6 @@ const sectionComponents: Partial<Record<EnvSettingsSection, () => JSX.Element>> 
 };
 
 type EnvSettingsPageProps = {
-  parentNavigation?: JSX.Element;
   resourceHeader?: JSX.Element;
   resourcePath?: JSX.Element;
   onCategoryParent?: () => void;
@@ -161,7 +160,6 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
   const header = (
       <div class="redeven-settings-header flex items-center justify-between gap-3 shrink-0">
         <div class="flex flex-1 items-center gap-3 min-w-0">
-          {props.parentNavigation}
           <Show when={!props.onHeaderChange && returnToFlower()}>
             <button
               type="button"
@@ -183,7 +181,12 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
           </div>
           <div class="redeven-settings-mobile-nav min-w-0 flex-1"><Select
           value={sectionSelection.visual()}
-          onChange={(v) => v && sectionSelection.request(v as EnvSettingsSection)}
+          // IMPORTANT: Reselecting the current category returns to its root.
+          // Narrow dialogs need no separate Back control or second navigation.
+          onOptionSelect={option => {
+            if (option.value === ctx.activeSection()) props.onCategoryParent?.();
+            else sectionSelection.request(option.value as EnvSettingsSection);
+          }}
           options={localizedItems().map((it) => ({ value: it.id, label: it.label }))}
           ariaLabel={i18n.t('settings.runtimeTitle')} class="w-full"
         /></div>
@@ -293,13 +296,13 @@ export function EnvSettingsPage(props: EnvSettingsPageProps = {}) {
   if (props.context) {
     return (
       <EnvSettingsPageCtx.Provider value={props.context}>
-        <EnvSettingsPageContent parentNavigation={props.parentNavigation} resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} context={props.context} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
+        <EnvSettingsPageContent resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} context={props.context} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
       </EnvSettingsPageCtx.Provider>
     );
   }
   return (
     <EnvSettingsPageProvider initialSection={props.initialSection}>
-      <EnvSettingsPageContent parentNavigation={props.parentNavigation} resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
+      <EnvSettingsPageContent resourcePath={props.resourcePath} onCategoryParent={props.onCategoryParent} resourceHeader={props.resourceHeader} panels={props.panels} onNavigate={props.onNavigate} onHeaderChange={props.onHeaderChange} />
     </EnvSettingsPageProvider>
   );
 }

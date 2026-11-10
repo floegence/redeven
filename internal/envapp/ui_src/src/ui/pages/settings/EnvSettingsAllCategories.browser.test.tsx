@@ -617,17 +617,23 @@ it.each([320, 1024])('uses one icon list and header-owned resource navigation at
   }
 });
 
-it.each([320, 1440])('shows the exact resource in the header path and returns through its category at %ipx', async width => {
+it.each([320, 1440])('keeps the header stable without a back button when entering resources at %ipx', async width => {
   await mount(width, 'zh-CN');
+  await expect.poll(() => getComputedStyle(document.querySelector<HTMLElement>('[role=dialog]')!).opacity).toBe('1');
   for (const section of ['containers', 'services', 'plugins'] as const) {
     session.open({ section });
     const live = () => document.querySelector<HTMLElement>(`[data-testid="settings-section-${section}"]`)!;
     await expect.poll(() => live()?.querySelector('[data-settings-resource-list] button'), { timeout: 5000 }).not.toBeNull();
     const row = live().querySelector<HTMLButtonElement>('[data-settings-resource-list] button')!;
     const name = row.getAttribute('aria-label')!;
-    await userEvent.click(row);
     const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
+    const anchor = () => header.querySelector<HTMLElement>(width >= 768 ? '.redeven-settings-breadcrumb > span' : '.redeven-settings-mobile-nav')!;
+    const before = anchor().getBoundingClientRect();
+    await userEvent.click(row);
     await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent).toContain(name);
+    expect(header.querySelector('[data-settings-parent]')).toBeNull();
+    expect(anchor().getBoundingClientRect().left).toBeCloseTo(before.left, 0);
+    expect(anchor().getBoundingClientRect().top).toBeCloseTo(before.top, 0);
     expect(header.querySelectorAll('[data-settings-resource-picker]')).toHaveLength(1);
     const path = header.querySelector<HTMLElement>('[data-settings-resource-path]')!;
     expect(path.checkVisibility()).toBe(true);
@@ -637,7 +643,12 @@ it.each([320, 1440])('shows the exact resource in the header path and returns th
     await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/${section}-${width}.png` });
     const parent = header.querySelector<HTMLButtonElement>('[data-settings-category-parent]')!;
     if (width >= 768) await userEvent.click(parent);
-    else await userEvent.click(header.querySelector<HTMLElement>('[data-settings-parent]')!);
+    else {
+      const category = header.querySelector<HTMLElement>('.redeven-settings-mobile-nav [role=combobox]')!;
+      const name = category.textContent!.trim();
+      await userEvent.click(category);
+      await page.getByRole('option', { name, exact: true }).click();
+    }
     await expect.poll(() => session.target()).toEqual({ section });
     expect(header.querySelector('[data-settings-resource-path]')).toBeNull();
     expect(api.mutations).not.toHaveBeenCalled();
