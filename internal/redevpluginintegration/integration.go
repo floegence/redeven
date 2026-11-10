@@ -15,6 +15,7 @@ import (
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/diagnostics"
 	"github.com/floegence/redeven/internal/hostnetwork"
+	"github.com/floegence/redeven/internal/marketstats"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginmarket"
 	"github.com/floegence/redeven/internal/session"
@@ -71,6 +72,7 @@ type Integration struct {
 	marketResults          chan marketRefreshResult
 	marketControllerDone   chan struct{}
 	marketControllerCancel context.CancelFunc
+	adoptionReporter       *marketstats.Reporter
 	closers                []func() error
 }
 
@@ -182,6 +184,19 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 	if opts.Automation != nil {
 		opts.Automation.SetPluginValidator(h.ValidateCapabilityContinuation)
 	}
+	// Product analytics reads released audit evidence asynchronously. Its own
+	// store and network failures can never alter installation/startup results.
+	audit := hostConfig.Core.Audit.(*observabilityAdapter)
+	transport := hostnetwork.NewTransport(nil)
+	reporter := &marketstats.Reporter{
+		Path:    filepath.Join(stateAbs, "apps", "plugins", "market-adoptions", "adoptions.sqlite"),
+		Client:  &http.Client{Transport: transport},
+		Origin:  strings.TrimSpace(os.Getenv("REDEVEN_PLUGIN_MARKET_ORIGIN")),
+		Collect: newPluginAdoptionCollector(audit.primary),
+	}
+	integration.adoptionReporter = reporter
+	integration.closers = append(integration.closers, func() error { transport.CloseIdleConnections(); return nil }, reporter.Close)
+	reporter.Start()
 	if integration.marketService != nil {
 		integration.startMarketRefreshController(defaultMarketRefreshPolicy())
 	}

@@ -11,9 +11,11 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/floegence/redeven/internal/marketstats"
 	"github.com/floegence/redeven/internal/pluginmarket"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionhop"
@@ -38,6 +40,21 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 		pluginID = "github.repo.1289352675.weather"
 	}
 	stateDir := t.TempDir()
+	var received []marketstats.Event
+	var receiptsMu sync.Mutex
+	statisticsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var event marketstats.Event
+		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+			t.Error(err)
+		}
+		receiptsMu.Lock()
+		received = append(received, event)
+		receiptsMu.Unlock()
+		json.NewEncoder(w).Encode(map[string]bool{"accepted": true})
+	}))
+	defer statisticsServer.Close()
+	t.Setenv("REDEVEN_PLUGIN_MARKET_ORIGIN", statisticsServer.URL)
+
 	cachePath := filepath.Join(stateDir, "market-lkg.json")
 	market, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
 		Origin: liveOrigin, CachePath: cachePath,
@@ -235,6 +252,24 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 				persisted.SourceProvenance.ReleaseID != record.SourceProvenance.ReleaseID ||
 				persisted.SourceProvenance.AssetID != record.SourceProvenance.AssetID {
 				t.Fatalf("source identity was not preserved across Host restart: %+v", persisted)
+			}
+			if err := integration.adoptionReporter.Flush(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if err := integration.adoptionReporter.Flush(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			receiptsMu.Lock()
+			defer receiptsMu.Unlock()
+			if len(received) == 0 || received[0].ItemID != pluginID || received[0].Kind != "plugin" {
+				t.Fatalf("real plugin adoption mismatch: %+v", received)
+			}
+			// Shutdown may interrupt an acknowledgement after the collector has
+			// received it. Replays must preserve one exact idempotent receipt.
+			for _, event := range received[1:] {
+				if event != received[0] {
+					t.Fatalf("restart created a distinct adoption: %+v", received)
+				}
 			}
 			t.Logf("verified %s %s, exact package %s, durable request %s after Host restart", pluginID, release.Version, record.PackageHash, replay.Data.RequestID)
 			return
