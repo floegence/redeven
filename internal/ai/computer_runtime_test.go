@@ -125,7 +125,8 @@ func TestNativeReadinessTimeoutAndPermissions(t *testing.T) {
 				t.Fatal(err)
 			}
 			executor := NewNativeDesktopTargetExecutor(helper)
-			executor.Timeout = 2 * time.Second
+			// Permission classification uses the normal readiness deadline. A short
+			// process-launch deadline would test scheduler load instead of the reply.
 			if test.code == "TARGET_SETUP_REQUIRED" {
 				executor.Timeout = 50 * time.Millisecond
 			}
