@@ -29,12 +29,12 @@ export default function EnvAutomationPage() {
           env.env()?.permissions?.can_execute === true
         }
         storageKey={env.flowerScopeKey?.() ?? env.env_id()}
-        renderFlower={(threadID, workflowID, onChanged) => (
+        renderFlower={(threadID, workflowID, onChanged, visible) => (
           <EnvAIPage
             draftCoordinator={drafts}
             presentation="companion"
-            engaged
-            transcriptVisible
+            engaged={visible()}
+            transcriptVisible={visible()}
             embeddedConversation={{
               scope: `automation:${workflowID}`,
               threadID,

@@ -13,22 +13,35 @@ import {
   Play,
   Pause,
   Clock,
-  GitBranch,
-  Bot,
+  Search,
+  ArrowRight,
+  SlidersHorizontal,
+  CalendarDays,
+  History,
+  Layers,
+  Undo2,
+  Redo2,
   FileText,
   ChevronLeft,
   X,
   Check,
-  Undo2,
-  Redo2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
 } from "lucide-solid";
+import {
+  Button,
+  FloatingWindow,
+  Dropdown,
+} from "@floegence/floe-webapp-core/ui";
+import { FlowerIcon } from "../icons/FlowerIcon";
+import {
+  AutomationCanvas,
+  FlowThumbnail,
+  NodeIcon,
+  type CanvasControl,
+  type Point,
+} from "./AutomationCanvas";
 import { useI18n } from "../i18n";
 import {
   request,
-  layoutNodes,
   descendants,
   latestAttempts,
   reportDocument,
@@ -56,6 +69,7 @@ export type AutomationWorkspaceProps = {
     threadID: string,
     workflowID: string,
     onChanged: () => void,
+    visible: () => boolean,
   ) => JSX.Element;
 };
 const kinds: FlowNode["kind"][] = [
@@ -84,7 +98,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     { node_id?: string; field: string; code: string }[]
   >([]);
   const [receipts, setReceipts] = createSignal<Record<string, unknown>>({});
-  const [starter, setStarter] = createSignal<Starter>("blank");
+  const [filter, setFilter] = createSignal("all");
+  const [inspector, setInspector] = createSignal<"node" | "workflow" | "">("");
+  const [flowerOpen, setFlowerOpen] = createSignal(false);
+  const [boundary, setBoundary] = createSignal<HTMLDivElement>();
+  let canvasControl: CanvasControl | undefined;
   const [baseRevision, setBaseRevision] = createSignal(0);
   const [conflict, setConflict] = createSignal(false);
   const [reviewedWorkflow, setReviewedWorkflow] = createSignal<Workflow>();
@@ -95,13 +113,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     [run, setRun] = createSignal<Run>(),
     [error, setError] = createSignal(""),
     [busy, setBusy] = createSignal(false);
-  const [zoom, setZoom] = createSignal(1),
-    [panel, setPanel] = createSignal<
-      "schedule" | "grant" | "flower" | "reviewChanges" | ""
+  const [panel, setPanel] = createSignal<
+      "schedule" | "grant" | "reviewChanges" | ""
     >(""),
     [thread, setThread] = createSignal("");
-  const [history, setHistory] = createSignal<Definition[]>([]),
-    [future, setFuture] = createSignal<Definition[]>([]);
+  type EditSnapshot = {
+    definition: Definition;
+    positions: Record<string, Point>;
+  };
+  const snapshot = (definition = draft()!): EditSnapshot => ({
+    definition: clone(definition),
+    positions: clone(canvasControl?.positions() ?? {}),
+  });
+  const [history, setHistory] = createSignal<EditSnapshot[]>([]),
+    [future, setFuture] = createSignal<EditSnapshot[]>([]);
   const [jsonDrafts, setJSONDrafts] = createSignal<Record<string, string>>({}),
     [jsonErrors, setJSONErrors] = createSignal<Record<string, boolean>>({});
   const [schedule, setSchedule] = createSignal<Schedule>({
@@ -126,6 +151,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     ),
     [requirement, setRequirement] = createSignal("");
   const [archiveConfirm, setArchiveConfirm] = createSignal(false);
+  const [intervalUnit, setIntervalUnit] = createSignal(3600000);
   const [preview, setPreview] = createSignal<string[]>([]);
   const [scheduleHistory, setScheduleHistory] = createSignal<
     {
@@ -136,30 +162,34 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       reference?: string;
     }[]
   >([]);
+  const canEdit = createMemo(() => props.canWrite && !flow()?.plugin);
   const node = createMemo(() =>
     draft()?.nodes.find((n) => n.id === selected()),
   );
+  createEffect(() => {
+    if (selected() && !node()) {
+      setSelected("");
+      if (inspector() === "node") setInspector("");
+    }
+  });
   const dirty = createMemo(
     () =>
       JSON.stringify(flow()?.definition) !== JSON.stringify(draft()) ||
       Object.values(jsonErrors()).some(Boolean),
   );
-  const graph = createMemo(() => layoutNodes(draft()?.nodes ?? []));
-  const graphWidth = createMemo(() =>
-      Math.max(700, ...graph().map((p) => p.x + 270)),
-    ),
-    graphHeight = createMemo(() =>
-      Math.max(420, ...graph().map((p) => p.y + 150)),
-    );
   const filtered = createMemo(() =>
-    flows().filter((f) =>
-      f.definition.title
-        .toLocaleLowerCase()
-        .includes(search().toLocaleLowerCase()),
+    flows().filter(
+      (f) =>
+        (filter() === "all" ||
+          (filter() === "draft"
+            ? f.published_revision !== f.revision
+            : f.published_revision === f.revision)) &&
+        f.definition.title
+          .toLocaleLowerCase()
+          .includes(search().toLocaleLowerCase()),
     ),
   );
-  let viewport: HTMLDivElement | undefined,
-    disposed = false,
+  let disposed = false,
     refreshSequence = 0,
     runSelectionSequence = 0;
   const cacheKey = (id: string) => `${props.storageKey}:automation-draft:${id}`;
@@ -236,7 +266,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const openingDefinition = JSON.stringify(draft());
     setAllowedTools(item.plugin ? "" : "web_search_pages, web_fetch");
     setArchiveConfirm(false);
-    setSelected((cached?.definition ?? item.definition).nodes[0]?.id ?? "");
+    setSelected("");
+    setInspector("");
+    setFlowerOpen(false);
+    setTab("canvas");
     setHistory([]);
     setFuture([]);
     setJSONDrafts({});
@@ -274,22 +307,56 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   function edit(change: (d: Definition) => void) {
     const current = draft();
     if (!current || !props.canWrite) return;
-    setHistory((h) => [...h.slice(-49), clone(current)]);
+    setHistory((h) => [...h.slice(-49), snapshot(current)]);
     setFuture([]);
     const next = clone(current);
     change(next);
     setDraft(next);
   }
-  const patchNode = (patch: Partial<FlowNode>) =>
+  function clearJSONDrafts(
+    matches: (field: string) => boolean,
+    nodeID = selected(),
+  ) {
+    const keep = ([key]: [string, unknown]) =>
+      !key.startsWith(`${nodeID}:`) || !matches(key.slice(nodeID.length + 1));
+    setJSONDrafts((values) =>
+      Object.fromEntries(Object.entries(values).filter(keep)),
+    );
+    setJSONErrors((values) =>
+      Object.fromEntries(Object.entries(values).filter(keep)),
+    );
+  }
+  function patchNode(patch: Partial<FlowNode>, preservedDraft?: string) {
+    const previous = node();
+    clearJSONDrafts((field) => {
+      if (field === preservedDraft) return false;
+      if (Object.hasOwn(patch, field)) return true;
+      if (field === "equals" && patch.condition)
+        return (
+          JSON.stringify(previous?.condition?.equals) !==
+          JSON.stringify(patch.condition.equals)
+        );
+      if (field.startsWith("item:") && patch.items) {
+        const id = field.slice(5),
+          before = previous?.items?.find((item) => item.id === id),
+          after = patch.items.find((item) => item.id === id);
+        return (
+          !after || JSON.stringify(before?.data) !== JSON.stringify(after.data)
+        );
+      }
+      return false;
+    });
     edit((d) => {
       const i = d.nodes.findIndex((n) => n.id === selected());
       if (i >= 0) d.nodes[i] = { ...d.nodes[i], ...patch };
     });
+  }
   function undo() {
     const h = history();
     if (!h.length) return;
-    setFuture((f) => [clone(draft()!), ...f]);
-    setDraft(h[h.length - 1]);
+    setFuture((f) => [snapshot(), ...f]);
+    setDraft(h[h.length - 1].definition);
+    canvasControl?.restore(h[h.length - 1].positions);
     setHistory(h.slice(0, -1));
     setJSONDrafts({});
     setJSONErrors({});
@@ -297,8 +364,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   function redo() {
     const f = future();
     if (!f.length) return;
-    setHistory((h) => [...h, clone(draft()!)]);
-    setDraft(f[0]);
+    setHistory((h) => [...h, snapshot()]);
+    setDraft(f[0].definition);
+    canvasControl?.restore(f[0].positions);
     setFuture(f.slice(1));
     setJSONDrafts({});
     setJSONErrors({});
@@ -345,7 +413,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const latest = reviewedWorkflow();
     if (!latest || latest.id !== flow()?.id) return;
     if (useSaved) {
-      setHistory((h) => [...h.slice(-49), clone(draft()!)]);
+      setHistory((h) => [...h.slice(-49), snapshot()]);
       setFuture([]);
       setDraft(clone(latest.definition));
       setJSONDrafts({});
@@ -376,9 +444,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setDraft(clone(latest.definition));
     await refreshList();
   }
-  async function create() {
+  async function create(starter: Starter = "blank") {
     const d = starterDefinition(
-      starter(),
+      starter,
       t,
       options().models[0]?.id ?? "",
       options().default_directory,
@@ -394,21 +462,69 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     await refreshList();
     await open(result);
   }
-  function add() {
-    const id = `step_${crypto.randomUUID().slice(0, 8)}`;
-    edit((d) =>
-      d.nodes.push({
-        id,
-        title: t("node"),
-        kind: "agent",
-        depends_on: selected() ? [selected()] : [],
-        instruction: t("instruction"),
-      }),
-    );
-    setSelected(id);
+  function newNode(
+    kind: FlowNode["kind"],
+    id: string,
+    after?: string,
+  ): FlowNode {
+    const base: FlowNode = {
+      id,
+      kind,
+      title: t(`kinds.${kind}`),
+      depends_on: after ? [after] : [],
+    };
+    if (kind === "agent" || kind === "parallel") {
+      base.instruction = "";
+      base.output_schema = { type: "object" };
+    }
+    if (kind === "parallel") {
+      base.items = [];
+      base.concurrency = 2;
+    }
+    if (kind === "tool") {
+      base.tool = "http_get";
+      base.parameters = { url: "" };
+    }
+    if (kind === "render")
+      base.template =
+        '<!doctype html><html><head><meta charset="utf-8"></head><body><h1>{{.Title}}</h1>{{range $step,$values := .Inputs}}<section><h2>{{$step}}</h2>{{range $values}}<pre>{{.}}</pre>{{end}}</section>{{end}}</body></html>';
+    if (kind === "deliver") {
+      base.tool = "artifact.save";
+      base.require_review = true;
+    }
+    if (kind === "condition")
+      base.condition = { node_id: after ?? "", field: "ok", equals: true };
+    if (kind === "join") base.join_policy = "all";
+    return base;
   }
-  function remove() {
-    const id = selected();
+  function add(
+    kind: FlowNode["kind"] = "agent",
+    after?: string,
+    point?: { x: number; y: number },
+  ) {
+    if (!props.canWrite || flow()?.plugin) return;
+    const id = `step_${crypto.randomUUID().slice(0, 8)}`;
+    edit((d) => d.nodes.push(newNode(kind, id, after)));
+    canvasControl?.place(id, point);
+    setSelected(id);
+    setInspector("node");
+  }
+  function duplicate(id: string) {
+    const source = draft()?.nodes.find((n) => n.id === id);
+    if (!source || !props.canWrite || flow()?.plugin) return;
+    const copy = {
+      ...clone(source),
+      id: `step_${crypto.randomUUID().slice(0, 8)}`,
+      title: `${source.title} · ${t("copy")}`,
+    };
+    edit((d) => d.nodes.push(copy));
+    canvasControl?.place(copy.id);
+    setSelected(copy.id);
+    setInspector("node");
+  }
+  function remove(id = selected()) {
+    if (!props.canWrite || flow()?.plugin || (draft()?.nodes.length ?? 0) < 2)
+      return;
     edit((d) => {
       d.nodes = d.nodes
         .filter((n) => n.id !== id)
@@ -421,46 +537,44 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             : {}),
         }));
     });
-    setSelected(draft()?.nodes[0]?.id ?? "");
+    clearJSONDrafts(() => true, id);
+    if (selected() === id) {
+      setSelected("");
+      setInspector("");
+    }
   }
   function setKind(kind: FlowNode["kind"]) {
     const original = node();
     if (!original) return;
-    const base: FlowNode = {
-      id: original.id,
+    const base = {
+      ...newNode(kind, original.id, original.depends_on[0]),
       title: original.title,
-      kind,
       depends_on: original.depends_on,
     };
-    if (kind === "agent" || kind === "parallel")
-      base.instruction = original.instruction ?? t("instruction");
-    if (kind === "parallel") {
-      base.items = [];
-      base.concurrency = 2;
-    }
-    if (kind === "tool") {
-      base.tool = "http_get";
-      base.parameters = { url: "https://example.com" };
-    }
-    if (kind === "render")
-      base.template =
-        '<!doctype html><html><head><meta charset="utf-8"><style>body{font:16px system-ui;max-width:960px;margin:40px auto;line-height:1.6}</style></head><body><h1>{{.Title}}</h1><p>{{.ScheduledAt}}</p>{{range $step,$values := .Inputs}}<h2>{{$step}}</h2>{{range $values}}<pre>{{.}}</pre>{{end}}{{end}}</body></html>';
-    if (kind === "deliver") {
-      base.tool = "artifact.save";
-      base.require_review = true;
-    }
-    if (kind === "condition")
-      base.condition = {
-        node_id: base.depends_on[0] ?? "",
-        field: "ok",
-        equals: true,
-      };
     edit((d) => {
       d.nodes[d.nodes.findIndex((n) => n.id === base.id)] = base;
     });
-    setJSONDrafts({});
-    setJSONErrors({});
+    clearJSONDrafts(() => true);
   }
+  const parameters = () =>
+    (node()?.parameters && typeof node()?.parameters === "object"
+      ? node()?.parameters
+      : {}) as Record<string, unknown>;
+  const parameter = (key: string, value: unknown) =>
+    patchNode({ parameters: { ...parameters(), [key]: value } });
+  const patchItem = (
+    id: string,
+    patch: Partial<NonNullable<FlowNode["items"]>[number]>,
+    preservedDraft?: string,
+  ) =>
+    patchNode(
+      {
+        items: (node()?.items ?? []).map((item) =>
+          item.id === id ? { ...item, ...patch } : item,
+        ),
+      },
+      preservedDraft,
+    );
   function jsonValue(field: string, value: unknown) {
     return (
       jsonDrafts()[`${selected()}:${field}`] ??
@@ -472,7 +586,30 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setJSONDrafts((v) => ({ ...v, [key]: value }));
     try {
       const parsed = JSON.parse(value);
-      patchNode({ [field]: parsed });
+      if (
+        field === "items" &&
+        (!Array.isArray(parsed) ||
+          !parsed.every(
+            (item) =>
+              item &&
+              typeof item.id === "string" &&
+              item.id &&
+              typeof item.label === "string",
+          ) ||
+          new Set(parsed.map((item) => item.id)).size !== parsed.length)
+      )
+        throw new Error("Invalid items");
+      if (
+        field === "condition" &&
+        (!parsed ||
+          typeof parsed.node_id !== "string" ||
+          typeof parsed.field !== "string" ||
+          !Object.hasOwn(parsed, "equals"))
+      )
+        throw new Error("Invalid condition");
+      patchNode({ [field]: parsed }, field);
+      if (field === "items") clearJSONDrafts((key) => key.startsWith("item:"));
+      if (field === "condition") clearJSONDrafts((key) => key === "equals");
       setJSONErrors((v) => ({ ...v, [key]: false }));
     } catch {
       setJSONErrors((v) => ({ ...v, [key]: true }));
@@ -482,8 +619,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const id = flow()?.id;
     if (!id) return;
     const current = await request<Schedule | null>(`/workflows/${id}/schedule`);
-    if (current) setSchedule(current);
-    else setSchedule((s) => ({ ...s, id, revision: 0, enabled: false }));
+    if (current) {
+      setSchedule(current);
+      const ms = current.cadence.interval_ms ?? 3600000;
+      setIntervalUnit(
+        ms % 3600000 === 0 ? 3600000 : ms % 60000 === 0 ? 60000 : 1000,
+      );
+    } else setSchedule((s) => ({ ...s, id, revision: 0, enabled: false }));
     setPreview([]);
     setScheduleHistory(await request(`/workflows/${id}/schedule-history`));
     setPanel("schedule");
@@ -520,7 +662,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     >(`/workflows/${flow()!.id}/validate`, { definition: draft() });
     setIssues(validation);
     if (validation.length) {
-      if (validation[0].node_id) setSelected(validation[0].node_id);
+      if (validation[0].node_id) {
+        setSelected(validation[0].node_id);
+        setInspector("node");
+      } else setInspector("workflow");
       setTab("canvas");
       setPanel("");
       throw new Error(t("validation"));
@@ -582,6 +727,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     await refreshRuns();
   }
   async function design() {
+    if (thread()) {
+      setFlowerOpen(true);
+      return;
+    }
     const current = dirty() ? await save() : flow();
     if (!current) return;
     const result = await request<{ thread_id: string }>(
@@ -589,7 +738,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       {},
     );
     setThread(result.thread_id);
-    setPanel("flower");
+    setFlowerOpen(true);
   }
   async function downloadArtifact(runID: string, artifactID: string) {
     const response = await fetchSessionHTTP(
@@ -622,12 +771,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       "pending"
     );
   };
-  function fit() {
-    if (viewport)
-      setZoom(
-        Math.max(0.35, Math.min(1, (viewport.clientWidth - 48) / graphWidth())),
-      );
-  }
   onMount(() => {
     void request<{
       models: { id: string; label?: string }[];
@@ -639,7 +782,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const timer = setInterval(() => {
       if (flow() && !document.hidden) {
         void refreshRuns().catch(fail);
-        if (panel() === "flower") void syncCurrent().catch(fail);
+        if (flowerOpen()) void syncCurrent().catch(fail);
       }
     }, 2500);
     onCleanup(() => clearInterval(timer));
@@ -660,63 +803,142 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         when={flow()}
         fallback={
           <section class="automation-library">
-            <header>
+            <header class="automation-library-header">
               <div>
+                <span class="automation-eyebrow">
+                  <CalendarDays size={15} />
+                  {t("libraryEyebrow")}
+                </span>
                 <h1>{t("title")}</h1>
-                <p>{t("empty")}</p>
+                <p>{t("libraryIntro")}</p>
               </div>
-              <select
-                aria-label={t("template")}
-                value={starter()}
-                onChange={(e) => setStarter(e.currentTarget.value as Starter)}
-              >
-                <For each={["blank", "news", "inspection"]}>
-                  {(kind) => <option value={kind}>{t(kind)}</option>}
-                </For>
-              </select>
-              <button
-                class="automation-primary"
+              <Dropdown
                 disabled={!props.canWrite || busy()}
-                onClick={() => void action(create)}
-              >
-                <Plus size={16} />
-                {t("create")}
-              </button>
+                triggerClass="automation-create-trigger"
+                trigger={
+                  <>
+                    <Plus size={16} />
+                    {t("create")}
+                  </>
+                }
+                items={(["blank", "news", "inspection"] as Starter[]).map(
+                  (id) => ({ id, label: t(id) }),
+                )}
+                onSelect={(id) => void action(() => create(id as Starter))}
+              />
             </header>
-            <input
-              type="search"
-              aria-label={t("search")}
-              placeholder={t("search")}
-              value={search()}
-              onInput={(e) => setSearch(e.currentTarget.value)}
-            />
-            <div class="automation-grid">
-              <For each={filtered()}>
-                {(item) => (
-                  <button
-                    class="automation-flow-card"
-                    onClick={() => void action(() => open(item))}
+            <section class="automation-starters" aria-label={t("startFrom")}>
+              <For each={["blank", "news", "inspection"] as Starter[]}>
+                {(kind) => (
+                  <Button
+                    variant="ghost"
+                    class="automation-starter"
+                    disabled={!props.canWrite || busy()}
+                    onClick={() => void action(() => create(kind))}
                   >
-                    <GitBranch size={22} />
-                    <strong>{item.definition.title}</strong>
-                    <p>{item.definition.goal}</p>
-                    <footer>
-                      <span>
-                        {item.definition.nodes.length} {t("node")}
-                      </span>
-                      <span>
-                        {item.published_version ? t("published") : t("draft")}
-                      </span>
-                    </footer>
-                  </button>
+                    <NodeIcon
+                      kind={
+                        kind === "news"
+                          ? "render"
+                          : kind === "inspection"
+                            ? "parallel"
+                            : "agent"
+                      }
+                      size={22}
+                    />
+                    <span>
+                      <strong>{t(kind)}</strong>
+                      <small>
+                        {t(kind === "blank" ? "blankHint" : `${kind}Goal`)}
+                      </small>
+                    </span>
+                    <ArrowRight size={16} />
+                  </Button>
                 )}
               </For>
+            </section>
+            <div class="automation-library-controls">
+              <nav aria-label={t("filter")}>
+                <For each={["all", "published", "draft"]}>
+                  {(value) => (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={filter() === value}
+                      onClick={() => setFilter(value)}
+                    >
+                      {t(value)}
+                      <Show when={value === "all"}>
+                        <span class="automation-count">{flows().length}</span>
+                      </Show>
+                    </Button>
+                  )}
+                </For>
+              </nav>
+              <label class="automation-search">
+                <Search size={15} />
+                <input
+                  type="search"
+                  aria-label={t("search")}
+                  placeholder={t("search")}
+                  value={search()}
+                  onInput={(e) => setSearch(e.currentTarget.value)}
+                />
+              </label>
             </div>
+            <Show
+              when={filtered().length}
+              fallback={
+                <div class="automation-empty">
+                  <Layers size={28} />
+                  <h2>{t(flows().length ? "noMatches" : "empty")}</h2>
+                  <p>{t(flows().length ? "searchHint" : "blankHint")}</p>
+                </div>
+              }
+            >
+              <div class="automation-grid">
+                <For each={filtered()}>
+                  {(item) => (
+                    <Button
+                      variant="ghost"
+                      class="automation-flow-card"
+                      onClick={() => void action(() => open(item))}
+                    >
+                      <FlowThumbnail nodes={item.definition.nodes} />
+                      <div class="automation-card-copy">
+                        <strong>{item.definition.title}</strong>
+                        <p>{item.definition.goal}</p>
+                      </div>
+                      <footer>
+                        <span>
+                          {item.definition.nodes.length} {t("node")}
+                        </span>
+                        <span
+                          class="automation-status"
+                          data-state={
+                            item.published_revision === item.revision
+                              ? "completed"
+                              : "draft"
+                          }
+                        >
+                          {item.published_revision === item.revision
+                            ? t("published")
+                            : t("draft")}
+                        </span>
+                        <ArrowRight size={15} />
+                      </footer>
+                    </Button>
+                  )}
+                </For>
+              </div>
+            </Show>
           </section>
         }
       >
         <header class="automation-toolbar">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             aria-label={t("close")}
             disabled={busy()}
             onClick={() => {
@@ -724,10 +946,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               setFlow(undefined);
               setDraft(undefined);
               setPanel("");
+              setFlowerOpen(false);
             }}
           >
             <ChevronLeft size={18} />
-          </button>
+          </Button>
           <input
             class="automation-title"
             aria-label={t("workflow")}
@@ -739,11 +962,46 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             }
             disabled={!props.canWrite || !!flow()?.plugin}
           />
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("undo")}
+            disabled={!props.canWrite || !history().length}
+            onClick={undo}
+          >
+            <Undo2 size={15} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("redo")}
+            disabled={!props.canWrite || !future().length}
+            onClick={redo}
+          >
+            <Redo2 size={15} />
+          </Button>
           <span class="automation-version">
-            {dirty() ? t("dirty") : `v${flow()?.published_version ?? 0}`}
+            {dirty()
+              ? t("dirty")
+              : flow()?.published_version
+                ? `${t("published")} · v${flow()?.published_version}`
+                : t("draft")}
           </span>
           <div class="automation-toolbar-actions">
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("settings")}
+              title={t("settings")}
+              onClick={() =>
+                setInspector(inspector() === "workflow" ? "" : "workflow")
+              }
+            >
+              <SlidersHorizontal size={16} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               disabled={busy() || !props.canWrite || !dirty() || conflict()}
               onClick={() =>
                 void action(async () => {
@@ -752,235 +1010,595 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               }
             >
               {i18n.t("common.actions.save")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               disabled={busy() || !props.canWrite}
               onClick={() => setPanel("grant")}
             >
               <Check size={15} />
               {t("publish")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               disabled={busy() || !props.canWrite || !!flow()?.plugin}
               onClick={() => void action(openSchedule)}
             >
               <Clock size={15} />
               {t("schedule")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               class="automation-primary"
               disabled={busy() || !props.canWrite}
               onClick={() => void action(runNow)}
             >
               <Play size={15} />
               {t("run")}
-            </button>
+            </Button>
           </div>
         </header>
         <Show when={conflict()}>
           <div class="automation-conflict" role="status">
             <span>{t("conflict")}</span>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               disabled={busy()}
               onClick={() => void action(reviewChanges)}
             >
               {t("reviewChanges")}
-            </button>
+            </Button>
           </div>
         </Show>
         <nav class="automation-tabs" aria-label={t("workflow")}>
           <For each={["canvas", "runs", "context", "artifacts"]}>
             {(value) => (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 aria-current={tab() === value ? "page" : undefined}
                 onClick={() => setTab(value)}
               >
+                {value === "canvas" ? (
+                  <Layers size={14} />
+                ) : value === "runs" ? (
+                  <History size={14} />
+                ) : value === "context" ? (
+                  <FlowerIcon size={14} />
+                ) : (
+                  <FileText size={14} />
+                )}
                 {t(value)}
                 <Show when={value === "runs"}>
                   <span>{runs().length}</span>
                 </Show>
-              </button>
+              </Button>
             )}
           </For>
-          <button
-            class="automation-flower-toggle"
-            disabled={busy() || !props.canWrite || !!flow()?.plugin}
-            onClick={() => void action(design)}
-          >
-            <Bot size={16} />
-            {t("flower")}
-          </button>
+          <Show when={tab() !== "canvas"}>
+            {" "}
+            <Button
+              variant="ghost"
+              size="sm"
+              class="automation-flower-toggle"
+              disabled={busy() || !props.canWrite || !!flow()?.plugin}
+              onClick={() => void action(design)}
+            >
+              <FlowerIcon size={16} />
+              {t("flower")}
+            </Button>
+          </Show>
         </nav>
         <div
+          ref={setBoundary}
           class="automation-body"
+          data-floe-dialog-surface-host="true"
+          data-floe-surface-portal-layer="true"
           classList={{ "automation-panel-open": panel() !== "" }}
         >
           <main class="automation-main">
-            <Show when={tab() === "canvas"}>
-              <div class="automation-canvas-layout">
-                <div class="automation-canvas" ref={viewport}>
-                  <div class="automation-canvas-controls">
-                    <button
-                      aria-label={t("undo")}
-                      disabled={!props.canWrite || !history().length}
-                      onClick={undo}
-                    >
-                      <Undo2 size={16} />
-                    </button>
-                    <button
-                      aria-label={t("redo")}
-                      disabled={!props.canWrite || !future().length}
-                      onClick={redo}
-                    >
-                      <Redo2 size={16} />
-                    </button>
-                    <button
-                      disabled={!props.canWrite || !!flow()?.plugin}
-                      onClick={add}
-                    >
-                      <Plus size={16} />
-                      {t("add")}
-                    </button>
-                    <button
-                      aria-label={t("zoomOut")}
-                      onClick={() => setZoom((z) => Math.max(0.35, z - 0.1))}
-                    >
-                      <ZoomOut size={16} />
-                    </button>
-                    <button
-                      aria-label={t("zoomIn")}
-                      onClick={() => setZoom((z) => Math.min(1.5, z + 0.1))}
-                    >
-                      <ZoomIn size={16} />
-                    </button>
-                    <button aria-label={t("fit")} onClick={fit}>
-                      <Maximize2 size={16} />
-                    </button>
-                  </div>
-                  <div
-                    style={{
-                      width: `${graphWidth() * zoom()}px`,
-                      height: `${graphHeight() * zoom()}px`,
-                    }}
+            <div
+              class="automation-canvas-layout"
+              hidden={tab() !== "canvas"}
+              inert={tab() !== "canvas"}
+            >
+              <AutomationCanvas
+                active={tab() === "canvas"}
+                nodes={draft()?.nodes ?? []}
+                selected={selected()}
+                storageKey={`${props.storageKey}:automation-view:${flow()!.id}`}
+                canEdit={canEdit()}
+                t={t}
+                status={stateFor}
+                onSelect={(id) => {
+                  setSelected(id);
+                  if (!id && inspector() === "node") setInspector("");
+                }}
+                onEdit={(id) => {
+                  setSelected(id);
+                  setInspector("node");
+                }}
+                onAdd={add}
+                onDuplicate={duplicate}
+                onRemove={remove}
+                onConnect={(source, target) =>
+                  edit((d) => {
+                    const node = d.nodes.find((n) => n.id === target);
+                    if (
+                      node &&
+                      !node.depends_on.includes(source) &&
+                      !descendants(d.nodes, target).has(source)
+                    )
+                      node.depends_on.push(source);
+                  })
+                }
+                onUndo={undo}
+                onRedo={redo}
+                onLayoutChange={(positions) => {
+                  setHistory((h) => [
+                    ...h.slice(-49),
+                    { ...snapshot(), positions: clone(positions) },
+                  ]);
+                  setFuture([]);
+                }}
+                onControl={(control) => {
+                  canvasControl = control;
+                }}
+                onFlower={() => void action(design)}
+                flowerDisabled={busy() || !props.canWrite || !!flow()?.plugin}
+              />
+            </div>
+            <Show when={tab() !== "canvas"}>
+              <section class="automation-results">
+                <div class="automation-run-picker">
+                  <select
+                    aria-label={t("runs")}
+                    disabled={busy()}
+                    value={run()?.id ?? ""}
+                    onChange={(e) =>
+                      void action(() => selectRun(e.currentTarget.value))
+                    }
                   >
-                    <div
-                      class="automation-graph"
-                      style={{
-                        width: `${graphWidth()}px`,
-                        height: `${graphHeight()}px`,
-                        transform: `scale(${zoom()})`,
-                      }}
+                    <option value="">{t("runs")}</option>
+                    <For each={runs()}>
+                      {(r) => (
+                        <option value={r.id}>
+                          {new Date(r.scheduled_at).toLocaleString(
+                            i18n.locale(),
+                          )}{" "}
+                          · {status(r.status)} · v{r.definition_version}
+                        </option>
+                      )}
+                    </For>
+                  </select>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("refresh")}
+                    onClick={() => void action(() => refreshRuns())}
+                  >
+                    {t("refresh")}
+                  </Button>
+                </div>
+                <Show
+                  when={run()}
+                  fallback={
+                    <Show
+                      when={runs().length}
+                      fallback={
+                        <div class="automation-empty">
+                          <History size={28} />
+                          <h2>{t("noRuns")}</h2>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={!props.canWrite || busy()}
+                            onClick={() => void action(runNow)}
+                          >
+                            <Play size={14} />
+                            {t("run")}
+                          </Button>
+                        </div>
+                      }
                     >
-                      <svg
-                        class="automation-edges"
-                        width={graphWidth()}
-                        height={graphHeight()}
-                        aria-hidden="true"
-                      >
-                        <For each={graph()}>
-                          {(point) => (
-                            <For each={point.node.depends_on}>
-                              {(id) => {
-                                const source = () =>
-                                  graph().find((p) => p.node.id === id);
-                                return (
-                                  <Show when={source()}>
-                                    {(p) => (
-                                      <path
-                                        d={`M${p().x + 224},${p().y + 48} C${p().x + 252},${p().y + 48} ${point.x - 28},${point.y + 48} ${point.x},${point.y + 48}`}
-                                      />
-                                    )}
-                                  </Show>
-                                );
-                              }}
-                            </For>
+                      <div class="automation-run-list">
+                        <For each={runs()}>
+                          {(r) => (
+                            <Button
+                              variant="ghost"
+                              class="automation-run-row"
+                              onClick={() => void action(() => selectRun(r.id))}
+                            >
+                              <History size={17} />
+                              <span>
+                                <strong>
+                                  {new Date(r.scheduled_at).toLocaleString(
+                                    i18n.locale(),
+                                  )}
+                                </strong>
+                                <small>v{r.definition_version}</small>
+                              </span>
+                              <span
+                                class="automation-status"
+                                data-state={r.status}
+                              >
+                                {status(r.status)}
+                              </span>
+                              <ArrowRight size={15} />
+                            </Button>
                           )}
                         </For>
-                      </svg>
-                      <For each={graph()}>
-                        {(point) => (
-                          <button
-                            class="automation-node"
-                            classList={{
-                              selected: selected() === point.node.id,
-                            }}
-                            style={{
-                              left: `${point.x}px`,
-                              top: `${point.y}px`,
-                            }}
-                            aria-pressed={selected() === point.node.id}
-                            onClick={() => setSelected(point.node.id)}
+                      </div>
+                    </Show>
+                  }
+                >
+                  {(current) => (
+                    <>
+                      <header class="automation-run-header">
+                        <span
+                          class="automation-status"
+                          data-state={current().status}
+                        >
+                          {status(current().status)}
+                        </span>
+                        <time
+                          dateTime={current().scheduled_at}
+                          title={current().id}
+                        >
+                          {new Date(current().scheduled_at).toLocaleString(
+                            i18n.locale(),
+                          )}
+                        </time>
+                        <span>
+                          {t("basis")} {current().context_revision}
+                        </span>
+                        <Show when={!terminal(current().status)}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy() || !props.canWrite}
+                            onClick={() =>
+                              void action(async () => {
+                                setRun(
+                                  await request<Run>(
+                                    `/runs/${current().id}/cancel`,
+                                    {},
+                                  ),
+                                );
+                              })
+                            }
                           >
-                            <header>
-                              <GitBranch size={15} />
-                              <span>{nodeKind(point.node.kind)}</span>
-                              <Show when={stateFor(point.node.id)}>
-                                <span
-                                  class="automation-status"
-                                  data-state={stateFor(point.node.id)}
-                                >
-                                  {status(stateFor(point.node.id))}
+                            <Pause size={14} />
+                            {t("stop")}
+                          </Button>
+                        </Show>
+                        <Show
+                          when={
+                            current().status === "failed" ||
+                            current().status === "partial"
+                          }
+                        >
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy() || !props.canWrite}
+                            onClick={() =>
+                              void action(async () => {
+                                setRun(
+                                  await request<Run>(
+                                    `/runs/${current().id}/retry`,
+                                    {},
+                                  ),
+                                );
+                              })
+                            }
+                          >
+                            {i18n.t("common.actions.retry")}
+                          </Button>
+                        </Show>
+                      </header>
+                      <Show when={tab() === "runs"}>
+                        <For each={current().definition.nodes}>
+                          {(n) => (
+                            <details class="automation-run-group" open>
+                              <summary>
+                                <strong>{n.title}</strong>
+                                <span>
+                                  {
+                                    latestAttempts(current(), n.id).filter(
+                                      (a) => a.state === "completed",
+                                    ).length
+                                  }
+                                  /{latestAttempts(current(), n.id).length}
                                 </span>
-                              </Show>
-                            </header>
-                            <strong>{point.node.title}</strong>
-                            <footer>
-                              {point.node.kind === "parallel"
-                                ? `${point.node.items?.length ?? "…"} × ${point.node.concurrency ?? 1}`
-                                : point.node.id}
-                            </footer>
-                          </button>
-                        )}
-                      </For>
-                    </div>
-                  </div>
-                </div>
-                <aside class="automation-editor">
-                  <fieldset
-                    class="automation-editor-fields"
-                    disabled={!props.canWrite}
-                  >
-                    <Show when={node()}>
-                      <fieldset
-                        class="automation-editor-fields"
-                        disabled={!!flow()?.plugin}
-                      >
-                        <header>
-                          <strong>{t("node")}</strong>
-                          <button
+                              </summary>
+                              <For each={latestAttempts(current(), n.id)}>
+                                {(a) => (
+                                  <div class="automation-attempt">
+                                    <span>{a.item?.label ?? n.title}</span>
+                                    <span
+                                      class="automation-status"
+                                      data-state={a.state}
+                                    >
+                                      {status(a.state)}
+                                    </span>
+                                    <small>
+                                      {t("attempt")} {a.number} · {t("basis")}{" "}
+                                      {a.context_revision}
+                                    </small>
+                                    <Show when={a.state === "unknown"}>
+                                      <p class="automation-unknown-help">
+                                        {t("unknownHelp")}
+                                      </p>
+                                    </Show>
+                                    <Show when={a.error}>
+                                      <code>{a.error}</code>
+                                    </Show>
+                                    <Show when={a.state === "review"}>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={!props.canWrite || busy()}
+                                        onClick={() =>
+                                          void action(async () => {
+                                            setRun(
+                                              await request<Run>(
+                                                `/runs/${current().id}/approve`,
+                                                { attempt_id: a.id },
+                                              ),
+                                            );
+                                          })
+                                        }
+                                      >
+                                        {t("approve")}
+                                      </Button>
+                                    </Show>
+                                    <Show when={a.thread_id}>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={busy()}
+                                        onClick={() =>
+                                          void action(async () => {
+                                            const receipt = await request(
+                                              `/runs/${current().id}/attempts/${a.id}/context`,
+                                            );
+                                            setReceipts((v) => ({
+                                              ...v,
+                                              [a.id]: receipt,
+                                            }));
+                                          })
+                                        }
+                                      >
+                                        {t("contextReceipt")}
+                                      </Button>
+                                      <Show when={receipts()[a.id]}>
+                                        <pre>
+                                          {JSON.stringify(
+                                            receipts()[a.id],
+                                            null,
+                                            2,
+                                          )}
+                                        </pre>
+                                      </Show>
+                                    </Show>
+                                    <Show when={a.result !== undefined}>
+                                      <details>
+                                        <summary>{t("result")}</summary>
+                                        <pre>
+                                          {JSON.stringify(a.result, null, 2)}
+                                        </pre>
+                                      </details>
+                                    </Show>
+                                  </div>
+                                )}
+                              </For>
+                            </details>
+                          )}
+                        </For>
+                      </Show>
+                      <Show when={tab() === "context"}>
+                        <div class="automation-context-list">
+                          <For each={current().contributions}>
+                            {(c) => (
+                              <article
+                                classList={{
+                                  "automation-invalidated": c.invalidated,
+                                }}
+                              >
+                                <header>
+                                  <strong>
+                                    {current().definition.nodes.find(
+                                      (n) => n.id === c.node_id,
+                                    )?.title ??
+                                      c.node_id ??
+                                      t("requirement")}
+                                  </strong>
+                                  <span>
+                                    r{c.revision} ← r{c.basis}
+                                  </span>
+                                  <Show when={c.invalidated}>
+                                    <span>{t("invalidated")}</span>
+                                  </Show>
+                                </header>
+                                <p>{c.text}</p>
+                                <Show when={c.data !== undefined}>
+                                  <details>
+                                    <summary>{t("result")}</summary>
+                                    <pre>{JSON.stringify(c.data, null, 2)}</pre>
+                                  </details>
+                                </Show>
+                              </article>
+                            )}
+                          </For>
+                        </div>
+                        <Show when={!terminal(current().status)}>
+                          <Field label={t("requirement")}>
+                            <textarea
+                              rows={3}
+                              value={requirement()}
+                              onInput={(e) =>
+                                setRequirement(e.currentTarget.value)
+                              }
+                            />
+                          </Field>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             disabled={
-                              !props.canWrite || draft()!.nodes.length < 2
+                              !props.canWrite || !requirement().trim() || busy()
                             }
-                            aria-label={t("remove")}
-                            onClick={remove}
-                          >
-                            <X size={16} />
-                          </button>
-                        </header>
-                        <Field label={t("node")}>
-                          <input
-                            value={node()?.title ?? ""}
-                            disabled={!props.canWrite}
-                            onInput={(e) =>
-                              patchNode({ title: e.currentTarget.value })
-                            }
-                          />
-                        </Field>
-                        <Field label={t("kind")}>
-                          <select
-                            value={node()?.kind}
-                            disabled={!props.canWrite}
-                            onChange={(e) =>
-                              setKind(e.currentTarget.value as FlowNode["kind"])
+                            onClick={() =>
+                              void action(async () => {
+                                setRun(
+                                  await request<Run>(
+                                    `/runs/${current().id}/contribute`,
+                                    {
+                                      id: crypto.randomUUID(),
+                                      text: requirement(),
+                                      basis: current().context_revision,
+                                    },
+                                  ),
+                                );
+                                setRequirement("");
+                              })
                             }
                           >
-                            <For each={kinds}>
-                              {(kind) => (
-                                <option value={kind}>{nodeKind(kind)}</option>
-                              )}
-                            </For>
-                          </select>
-                        </Field>
+                            {t("contribute")}
+                          </Button>
+                        </Show>
+                      </Show>
+                      <Show when={tab() === "artifacts"}>
+                        <Show
+                          when={current().artifacts.length}
+                          fallback={
+                            <p class="automation-empty">{t("noArtifacts")}</p>
+                          }
+                        >
+                          <For each={current().artifacts}>
+                            {(a) => (
+                              <article
+                                class="automation-artifact"
+                                classList={{
+                                  "automation-invalidated": a.invalidated,
+                                }}
+                              >
+                                <header>
+                                  <FileText size={18} />
+                                  <Show when={a.invalidated}>
+                                    <span>{t("invalidated")}</span>
+                                  </Show>
+                                  <strong>
+                                    {
+                                      current().definition.nodes.find(
+                                        (n) => n.id === a.node_id,
+                                      )?.title
+                                    }
+                                  </strong>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busy()}
+                                    onClick={() =>
+                                      void action(() =>
+                                        downloadArtifact(current().id, a.id),
+                                      )
+                                    }
+                                  >
+                                    {t("download")}
+                                  </Button>
+                                </header>
+                                <iframe
+                                  title={t("artifacts")}
+                                  sandbox=""
+                                  referrerPolicy="no-referrer"
+                                  srcdoc={reportDocument(a.content)}
+                                />
+                                <footer>
+                                  <code>SHA-256 {a.digest}</code>
+                                  <span>
+                                    {t("basis")} {a.context_revision}
+                                  </span>
+                                </footer>
+                              </article>
+                            )}
+                          </For>
+                        </Show>
+                      </Show>
+                    </>
+                  )}
+                </Show>
+              </section>
+            </Show>
+          </main>
+          <Show when={inspector()}>
+            <FloatingWindow
+              open={!!inspector() && !panel() && tab() === "canvas"}
+              onOpenChange={(open) => {
+                if (!open) setInspector("");
+              }}
+              boundary={boundary()}
+              title={t(inspector() === "workflow" ? "settings" : "editStep")}
+              titleIcon={<SlidersHorizontal size={15} />}
+              defaultPosition={{
+                x: Math.max(16, (boundary()?.clientWidth || 1200) - 352),
+                y: 16,
+              }}
+              defaultSize={{ width: 320, height: 540 }}
+              minSize={{ width: 280, height: 280 }}
+              compactBelow={560}
+              viewportInsets={{ top: 12, right: 12, left: 12, bottom: 84 }}
+              labels={{
+                close: t("close"),
+                maximize: t("expand"),
+                restore: t("restore"),
+              }}
+              class="automation-inspector-window"
+              zIndex={20}
+            >
+              <aside class="automation-editor">
+                <fieldset
+                  class="automation-editor-fields"
+                  disabled={!props.canWrite}
+                >
+                  <Show when={inspector() === "node" && node()}>
+                    <fieldset
+                      class="automation-editor-fields"
+                      disabled={!!flow()?.plugin}
+                    >
+                      <Field label={t("node")}>
+                        <input
+                          value={node()?.title ?? ""}
+                          disabled={!props.canWrite}
+                          onInput={(e) =>
+                            patchNode({ title: e.currentTarget.value })
+                          }
+                        />
+                      </Field>
+                      <Field label={t("kind")}>
+                        <select
+                          value={node()?.kind}
+                          disabled={!props.canWrite}
+                          onChange={(e) =>
+                            setKind(e.currentTarget.value as FlowNode["kind"])
+                          }
+                        >
+                          <For each={kinds}>
+                            {(kind) => (
+                              <option value={kind}>{nodeKind(kind)}</option>
+                            )}
+                          </For>
+                        </select>
+                      </Field>
+                      <details class="automation-disclosure">
+                        <summary>
+                          {t("dependencies")}
+                          <span>{node()?.depends_on.length ?? 0}</span>
+                        </summary>{" "}
                         <fieldset>
                           <legend>{t("dependencies")}</legend>
                           <For
@@ -1017,23 +1635,26 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             )}
                           </For>
                         </fieldset>
-                        <Show
-                          when={
-                            node()?.kind === "agent" ||
-                            node()?.kind === "parallel"
-                          }
-                        >
-                          <Field label={t("instruction")}>
-                            <textarea
-                              rows={6}
-                              value={node()?.instruction ?? ""}
-                              onInput={(e) =>
-                                patchNode({
-                                  instruction: e.currentTarget.value,
-                                })
-                              }
-                            />
-                          </Field>
+                      </details>
+                      <Show
+                        when={
+                          node()?.kind === "agent" ||
+                          node()?.kind === "parallel"
+                        }
+                      >
+                        <Field label={t("instruction")}>
+                          <textarea
+                            rows={6}
+                            value={node()?.instruction ?? ""}
+                            onInput={(e) =>
+                              patchNode({
+                                instruction: e.currentTarget.value,
+                              })
+                            }
+                          />
+                        </Field>
+                        <details class="automation-disclosure">
+                          <summary>{t("schema")}</summary>{" "}
                           <Field label={t("schema")}>
                             <textarea
                               rows={4}
@@ -1051,42 +1672,153 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               }
                             />
                           </Field>
-                        </Show>
-                        <Show when={node()?.kind === "parallel"}>
-                          <Field label={t("concurrency")}>
-                            <input
-                              type="number"
-                              min={1}
-                              max={16}
-                              value={node()?.concurrency ?? 2}
-                              onInput={(e) =>
+                        </details>
+                      </Show>
+                      <Show when={node()?.kind === "parallel"}>
+                        <Field label={t("concurrency")}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={16}
+                            value={node()?.concurrency ?? 2}
+                            onInput={(e) =>
+                              patchNode({
+                                concurrency: e.currentTarget.valueAsNumber,
+                              })
+                            }
+                          />
+                        </Field>
+                        <Field label={t("itemsFrom")}>
+                          <select
+                            value={node()?.items_from ?? ""}
+                            onChange={(e) =>
+                              patchNode({ items_from: e.currentTarget.value })
+                            }
+                          >
+                            <option value="">—</option>
+                            <For each={node()?.depends_on}>
+                              {(id) => (
+                                <option value={id}>
+                                  {
+                                    draft()?.nodes.find((n) => n.id === id)
+                                      ?.title
+                                  }
+                                </option>
+                              )}
+                            </For>
+                          </select>
+                        </Field>
+                        <Show when={!node()?.items_from}>
+                          <div class="automation-items">
+                            <For
+                              each={(node()?.items ?? []).map(
+                                (item) => item.id,
+                              )}
+                            >
+                              {(id) => {
+                                const item = () =>
+                                  node()?.items?.find((item) => item.id === id);
+                                return (
+                                  <div class="automation-item">
+                                    <Field label={t("itemName")}>
+                                      <input
+                                        value={item()?.label ?? ""}
+                                        onInput={(event) =>
+                                          patchItem(id, {
+                                            label: event.currentTarget.value,
+                                          })
+                                        }
+                                      />
+                                    </Field>
+                                    <Button
+                                      variant="ghost-destructive"
+                                      size="sm"
+                                      aria-label={t("removeItem")}
+                                      onClick={() =>
+                                        patchNode({
+                                          items: node()?.items?.filter(
+                                            (item) => item.id !== id,
+                                          ),
+                                        })
+                                      }
+                                    >
+                                      <X size={14} />
+                                    </Button>
+                                    <details class="automation-disclosure">
+                                      <summary>{t("itemData")}</summary>
+                                      <Field label={t("itemData")}>
+                                        <textarea
+                                          rows={3}
+                                          value={
+                                            jsonDrafts()[
+                                              `${selected()}:item:${id}`
+                                            ] ??
+                                            JSON.stringify(
+                                              item()?.data ?? {},
+                                              null,
+                                              2,
+                                            )
+                                          }
+                                          aria-invalid={
+                                            jsonErrors()[
+                                              `${selected()}:item:${id}`
+                                            ] || undefined
+                                          }
+                                          onInput={(event) => {
+                                            const key = `${selected()}:item:${id}`,
+                                              value = event.currentTarget.value;
+                                            setJSONDrafts((d) => ({
+                                              ...d,
+                                              [key]: value,
+                                            }));
+                                            try {
+                                              patchItem(
+                                                id,
+                                                {
+                                                  data: JSON.parse(value),
+                                                },
+                                                `item:${id}`,
+                                              );
+                                              setJSONErrors((e) => ({
+                                                ...e,
+                                                [key]: false,
+                                              }));
+                                            } catch {
+                                              setJSONErrors((e) => ({
+                                                ...e,
+                                                [key]: true,
+                                              }));
+                                            }
+                                          }}
+                                        />
+                                      </Field>
+                                    </details>
+                                  </div>
+                                );
+                              }}
+                            </For>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() =>
                                 patchNode({
-                                  concurrency: e.currentTarget.valueAsNumber,
+                                  items: [
+                                    ...(node()?.items ?? []),
+                                    {
+                                      id: crypto.randomUUID(),
+                                      label: "",
+                                      data: {},
+                                    },
+                                  ],
                                 })
                               }
-                            />
-                          </Field>
-                          <Field label={t("itemsFrom")}>
-                            <select
-                              value={node()?.items_from ?? ""}
-                              onChange={(e) =>
-                                patchNode({ items_from: e.currentTarget.value })
-                              }
                             >
-                              <option value="">—</option>
-                              <For each={node()?.depends_on}>
-                                {(id) => (
-                                  <option value={id}>
-                                    {
-                                      draft()?.nodes.find((n) => n.id === id)
-                                        ?.title
-                                    }
-                                  </option>
-                                )}
-                              </For>
-                            </select>
-                          </Field>
-                          <Show when={!node()?.items_from}>
+                              <Plus size={14} />
+                              {t("addItem")}
+                            </Button>
+                          </div>
+                          <details class="automation-disclosure">
+                            <summary>{t("items")}</summary>{" "}
                             <Field label={t("items")}>
                               <textarea
                                 rows={8}
@@ -1101,27 +1833,100 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                 }
                               />
                             </Field>
-                          </Show>
+                          </details>
                         </Show>
-                        <Show when={node()?.kind === "tool"}>
-                          <Field label={t("tool")}>
-                            <select
-                              value={node()?.tool}
-                              onChange={(e) =>
-                                patchNode({ tool: e.currentTarget.value })
-                              }
+                      </Show>
+                      <Show when={node()?.kind === "tool"}>
+                        <Field label={t("tool")}>
+                          <select
+                            value={node()?.tool}
+                            onChange={(e) =>
+                              patchNode({
+                                tool: e.currentTarget.value,
+                                parameters:
+                                  e.currentTarget.value === "http_get"
+                                    ? { url: "" }
+                                    : { engine: "docker" },
+                              })
+                            }
+                          >
+                            <For
+                              each={[
+                                "http_get",
+                                "containers_list",
+                                "container_inspect",
+                              ]}
                             >
-                              <For
-                                each={[
-                                  "http_get",
-                                  "containers_list",
-                                  "container_inspect",
-                                ]}
-                              >
-                                {(tool) => <option>{tool}</option>}
-                              </For>
-                            </select>
+                              {(tool) => (
+                                <option value={tool}>
+                                  {t(`toolNames.${tool}`)}
+                                </option>
+                              )}
+                            </For>
+                          </select>
+                        </Field>
+                        <Show
+                          when={node()?.tool === "http_get"}
+                          fallback={
+                            <>
+                              <Field label={t("engine")}>
+                                <select
+                                  value={String(
+                                    parameters().engine ?? "docker",
+                                  )}
+                                  onChange={(event) =>
+                                    parameter(
+                                      "engine",
+                                      event.currentTarget.value,
+                                    )
+                                  }
+                                >
+                                  <option value="docker">Docker</option>
+                                  <option value="podman">Podman</option>
+                                </select>
+                              </Field>
+                              <Field label={t("endpoint")}>
+                                <input
+                                  value={String(parameters().endpoint_id ?? "")}
+                                  onInput={(event) =>
+                                    parameter(
+                                      "endpoint_id",
+                                      event.currentTarget.value,
+                                    )
+                                  }
+                                />
+                              </Field>
+                              <Show when={node()?.tool === "container_inspect"}>
+                                <Field label={t("container")}>
+                                  <input
+                                    value={String(
+                                      parameters().container_id ?? "",
+                                    )}
+                                    onInput={(event) =>
+                                      parameter(
+                                        "container_id",
+                                        event.currentTarget.value,
+                                      )
+                                    }
+                                  />
+                                </Field>
+                              </Show>
+                            </>
+                          }
+                        >
+                          <Field label={t("url")}>
+                            <input
+                              type="url"
+                              placeholder="https://"
+                              value={String(parameters().url ?? "")}
+                              onInput={(event) =>
+                                parameter("url", event.currentTarget.value)
+                              }
+                            />
                           </Field>
+                        </Show>
+                        <details class="automation-disclosure">
+                          <summary>{t("parameters")}</summary>{" "}
                           <Field label={t("parameters")}>
                             <textarea
                               rows={8}
@@ -1139,67 +1944,141 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               }
                             />
                           </Field>
-                        </Show>
-                        <Show when={node()?.kind === "join"}>
-                          <Field label={t("partial")}>
+                        </details>
+                      </Show>
+                      <Show when={node()?.kind === "join"}>
+                        <Field label={t("partial")}>
+                          <input
+                            type="checkbox"
+                            checked={node()?.join_policy === "partial"}
+                            disabled={!props.canWrite}
+                            onChange={(e) =>
+                              patchNode({
+                                join_policy: e.currentTarget.checked
+                                  ? "partial"
+                                  : "all",
+                              })
+                            }
+                          />
+                        </Field>
+                        <Show when={node()?.join_policy === "partial"}>
+                          <Field label={t("minimumSuccess")}>
                             <input
-                              type="checkbox"
-                              checked={node()?.join_policy === "partial"}
+                              type="number"
+                              min={1}
+                              max={500}
+                              value={node()?.minimum_success ?? 1}
                               disabled={!props.canWrite}
-                              onChange={(e) =>
-                                patchNode({
-                                  join_policy: e.currentTarget.checked
-                                    ? "partial"
-                                    : "all",
-                                })
-                              }
-                            />
-                          </Field>
-                          <Show when={node()?.join_policy === "partial"}>
-                            <Field label={t("minimumSuccess")}>
-                              <input
-                                type="number"
-                                min={1}
-                                max={500}
-                                value={node()?.minimum_success ?? 1}
-                                disabled={!props.canWrite}
-                                onInput={(e) =>
-                                  patchNode({
-                                    minimum_success:
-                                      e.currentTarget.valueAsNumber,
-                                  })
-                                }
-                              />
-                            </Field>
-                          </Show>
-                        </Show>
-                        <Show when={node()?.kind === "render"}>
-                          <Field label={t("template")}>
-                            <textarea
-                              rows={16}
-                              spellcheck={false}
-                              value={node()?.template ?? ""}
                               onInput={(e) =>
-                                patchNode({ template: e.currentTarget.value })
+                                patchNode({
+                                  minimum_success:
+                                    e.currentTarget.valueAsNumber,
+                                })
                               }
                             />
                           </Field>
                         </Show>
-                        <Show when={node()?.kind === "deliver"}>
-                          <label class="automation-check">
-                            <input
-                              type="checkbox"
-                              checked={node()?.require_review}
-                              onChange={(e) =>
-                                patchNode({
-                                  require_review: e.currentTarget.checked,
-                                })
+                      </Show>
+                      <Show when={node()?.kind === "render"}>
+                        <Field label={t("template")}>
+                          <textarea
+                            rows={16}
+                            spellcheck={false}
+                            value={node()?.template ?? ""}
+                            onInput={(e) =>
+                              patchNode({ template: e.currentTarget.value })
+                            }
+                          />
+                        </Field>
+                      </Show>
+                      <Show when={node()?.kind === "deliver"}>
+                        <label class="automation-check">
+                          <input
+                            type="checkbox"
+                            checked={node()?.require_review}
+                            onChange={(e) =>
+                              patchNode({
+                                require_review: e.currentTarget.checked,
+                              })
+                            }
+                          />
+                          {t("review")}
+                        </label>
+                      </Show>
+                      <Show when={node()?.kind === "condition"}>
+                        <Field label={t("dependencies")}>
+                          <select
+                            value={node()?.condition?.node_id ?? ""}
+                            onChange={(event) =>
+                              patchNode({
+                                condition: {
+                                  node_id: event.currentTarget.value,
+                                  field: node()?.condition?.field ?? "ok",
+                                  equals: node()?.condition?.equals ?? true,
+                                },
+                              })
+                            }
+                          >
+                            <option value="">—</option>
+                            <For each={node()?.depends_on}>
+                              {(id) => (
+                                <option value={id}>
+                                  {
+                                    draft()?.nodes.find((n) => n.id === id)
+                                      ?.title
+                                  }
+                                </option>
+                              )}
+                            </For>
+                          </select>
+                        </Field>
+                        <Field label={t("field")}>
+                          <input
+                            value={node()?.condition?.field ?? ""}
+                            onInput={(event) =>
+                              patchNode({
+                                condition: {
+                                  node_id: node()?.condition?.node_id ?? "",
+                                  equals: node()?.condition?.equals ?? true,
+                                  field: event.currentTarget.value,
+                                },
+                              })
+                            }
+                          />
+                        </Field>
+                        <Field label={t("equals")}>
+                          <input
+                            value={
+                              jsonDrafts()[`${selected()}:equals`] ??
+                              JSON.stringify(node()?.condition?.equals ?? true)
+                            }
+                            aria-invalid={
+                              jsonErrors()[`${selected()}:equals`] || undefined
+                            }
+                            onInput={(event) => {
+                              const key = `${selected()}:equals`,
+                                value = event.currentTarget.value;
+                              setJSONDrafts((d) => ({ ...d, [key]: value }));
+                              try {
+                                patchNode(
+                                  {
+                                    condition: {
+                                      node_id: node()?.condition?.node_id ?? "",
+                                      field: node()?.condition?.field ?? "",
+                                      equals: JSON.parse(value),
+                                    },
+                                  },
+                                  "equals",
+                                );
+                                setJSONErrors((e) => ({ ...e, [key]: false }));
+                              } catch {
+                                setJSONErrors((e) => ({ ...e, [key]: true }));
                               }
-                            />
-                            {t("review")}
-                          </label>
-                        </Show>
-                        <Show when={node()?.kind === "condition"}>
+                            }}
+                          />
+                        </Field>
+                        <details class="automation-disclosure">
+                          <summary>{t("advanced")}</summary>{" "}
                           <Field label={t("condition")}>
                             <textarea
                               rows={6}
@@ -1213,11 +2092,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                               }
                             />
                           </Field>
-                        </Show>
-                      </fieldset>
-                    </Show>
-                    <details class="automation-settings" open>
-                      <summary>{t("workflow")}</summary>
+                        </details>
+                      </Show>
+                      <Button
+                        variant="ghost-destructive"
+                        size="sm"
+                        disabled={!props.canWrite || draft()!.nodes.length < 2}
+                        onClick={() => remove()}
+                      >
+                        {t("remove")}
+                      </Button>
+                    </fieldset>
+                  </Show>
+                  <Show when={inspector() === "workflow"}>
+                    <div class="automation-settings">
                       <Field label={t("goal")}>
                         <textarea
                           rows={3}
@@ -1272,7 +2160,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           }
                         />
                         <Show when={props.selectDirectory}>
-                          <button
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             disabled={!props.canWrite}
                             onClick={() =>
                               props.selectDirectory?.(
@@ -1285,708 +2175,577 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             }
                           >
                             {t("directory")}
-                          </button>
+                          </Button>
                         </Show>
                       </Field>
-                      <Field label={t("concurrency")}>
-                        <input
-                          type="number"
-                          min={1}
-                          max={16}
-                          disabled={!!flow()?.plugin}
-                          value={draft()?.max_concurrent ?? 2}
-                          onInput={(e) =>
-                            edit((d) => {
-                              d.max_concurrent = e.currentTarget.valueAsNumber;
-                            })
-                          }
-                        />
-                      </Field>
-                      <Field label={t("timeout")}>
-                        <input
-                          type="number"
-                          min={1}
-                          max={86400}
-                          disabled={!!flow()?.plugin}
-                          value={draft()?.timeout_seconds ?? 1800}
-                          onInput={(e) =>
-                            edit((d) => {
-                              d.timeout_seconds = e.currentTarget.valueAsNumber;
-                            })
-                          }
-                        />
-                      </Field>
-                      <label class="automation-check">
-                        <input
-                          type="checkbox"
-                          checked={draft()?.allow_partial}
-                          disabled={!!flow()?.plugin}
-                          onChange={(e) =>
-                            edit((d) => {
-                              d.allow_partial = e.currentTarget.checked;
-                            })
-                          }
-                        />
-                        {t("partial")}
-                      </label>
-                    </details>
-                  </fieldset>
-                </aside>
-              </div>
-            </Show>
-            <Show when={tab() !== "canvas"}>
-              <section class="automation-results">
-                <div class="automation-run-picker">
-                  <select
-                    aria-label={t("runs")}
-                    disabled={busy()}
-                    value={run()?.id ?? ""}
-                    onChange={(e) =>
-                      void action(() => selectRun(e.currentTarget.value))
-                    }
-                  >
-                    <option value="">{t("runs")}</option>
-                    <For each={runs()}>
-                      {(r) => (
-                        <option value={r.id}>
-                          {new Date(r.scheduled_at).toLocaleString(
-                            i18n.locale(),
-                          )}{" "}
-                          · {status(r.status)} · v{r.definition_version}
-                        </option>
-                      )}
-                    </For>
-                  </select>
-                  <button
-                    aria-label={t("refresh")}
-                    onClick={() => void action(() => refreshRuns())}
-                  >
-                    {t("refresh")}
-                  </button>
-                </div>
-                <Show
-                  when={run()}
-                  fallback={<p class="automation-empty">{t("noRuns")}</p>}
-                >
-                  {(current) => (
-                    <>
-                      <header class="automation-run-header">
-                        <span
-                          class="automation-status"
-                          data-state={current().status}
-                        >
-                          {status(current().status)}
-                        </span>
-                        <code>{current().id}</code>
-                        <span>
-                          {t("basis")} {current().context_revision}
-                        </span>
-                        <Show when={!terminal(current().status)}>
-                          <button
-                            disabled={busy() || !props.canWrite}
-                            onClick={() =>
-                              void action(async () => {
-                                setRun(
-                                  await request<Run>(
-                                    `/runs/${current().id}/cancel`,
-                                    {},
-                                  ),
-                                );
+                      <details class="automation-disclosure">
+                        <summary>{t("advanced")}</summary>{" "}
+                        <Field label={t("concurrency")}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={16}
+                            disabled={!!flow()?.plugin}
+                            value={draft()?.max_concurrent ?? 2}
+                            onInput={(e) =>
+                              edit((d) => {
+                                d.max_concurrent =
+                                  e.currentTarget.valueAsNumber;
                               })
                             }
-                          >
-                            <Pause size={14} />
-                            {t("stop")}
-                          </button>
-                        </Show>
-                        <Show
-                          when={
-                            current().status === "failed" ||
-                            current().status === "partial"
-                          }
-                        >
-                          <button
-                            disabled={busy() || !props.canWrite}
-                            onClick={() =>
-                              void action(async () => {
-                                setRun(
-                                  await request<Run>(
-                                    `/runs/${current().id}/retry`,
-                                    {},
-                                  ),
-                                );
+                          />
+                        </Field>
+                        <Field label={t("timeout")}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={86400}
+                            disabled={!!flow()?.plugin}
+                            value={draft()?.timeout_seconds ?? 1800}
+                            onInput={(e) =>
+                              edit((d) => {
+                                d.timeout_seconds =
+                                  e.currentTarget.valueAsNumber;
                               })
                             }
-                          >
-                            {i18n.t("common.actions.retry")}
-                          </button>
-                        </Show>
-                      </header>
-                      <Show when={tab() === "runs"}>
-                        <For each={current().definition.nodes}>
-                          {(n) => (
-                            <details class="automation-run-group" open>
-                              <summary>
-                                <strong>{n.title}</strong>
-                                <span>
-                                  {
-                                    latestAttempts(current(), n.id).filter(
-                                      (a) => a.state === "completed",
-                                    ).length
-                                  }
-                                  /{latestAttempts(current(), n.id).length}
-                                </span>
-                              </summary>
-                              <For each={latestAttempts(current(), n.id)}>
-                                {(a) => (
-                                  <div class="automation-attempt">
-                                    <span>{a.item?.label ?? n.title}</span>
-                                    <span
-                                      class="automation-status"
-                                      data-state={a.state}
-                                    >
-                                      {status(a.state)}
-                                    </span>
-                                    <small>
-                                      {t("attempt")} {a.number} · {t("basis")}{" "}
-                                      {a.context_revision}
-                                    </small>
-                                    <Show when={a.state === "unknown"}>
-                                      <p class="automation-unknown-help">
-                                        {t("unknownHelp")}
-                                      </p>
-                                    </Show>
-                                    <Show when={a.error}>
-                                      <code>{a.error}</code>
-                                    </Show>
-                                    <Show when={a.state === "review"}>
-                                      <button
-                                        disabled={!props.canWrite || busy()}
-                                        onClick={() =>
-                                          void action(async () => {
-                                            setRun(
-                                              await request<Run>(
-                                                `/runs/${current().id}/approve`,
-                                                { attempt_id: a.id },
-                                              ),
-                                            );
-                                          })
-                                        }
-                                      >
-                                        {t("approve")}
-                                      </button>
-                                    </Show>
-                                    <Show when={a.thread_id}>
-                                      <button
-                                        disabled={busy()}
-                                        onClick={() =>
-                                          void action(async () => {
-                                            const receipt = await request(
-                                              `/runs/${current().id}/attempts/${a.id}/context`,
-                                            );
-                                            setReceipts((v) => ({
-                                              ...v,
-                                              [a.id]: receipt,
-                                            }));
-                                          })
-                                        }
-                                      >
-                                        {t("contextReceipt")}
-                                      </button>
-                                      <Show when={receipts()[a.id]}>
-                                        <pre>
-                                          {JSON.stringify(
-                                            receipts()[a.id],
-                                            null,
-                                            2,
-                                          )}
-                                        </pre>
-                                      </Show>
-                                    </Show>
-                                    <Show when={a.result !== undefined}>
-                                      <details>
-                                        <summary>{t("result")}</summary>
-                                        <pre>
-                                          {JSON.stringify(a.result, null, 2)}
-                                        </pre>
-                                      </details>
-                                    </Show>
-                                  </div>
-                                )}
-                              </For>
-                            </details>
+                          />
+                        </Field>
+                        <label class="automation-check">
+                          <input
+                            type="checkbox"
+                            checked={draft()?.allow_partial}
+                            disabled={!!flow()?.plugin}
+                            onChange={(e) =>
+                              edit((d) => {
+                                d.allow_partial = e.currentTarget.checked;
+                              })
+                            }
+                          />
+                          {t("partial")}
+                        </label>
+                      </details>
+                    </div>
+                  </Show>
+                </fieldset>
+              </aside>
+            </FloatingWindow>
+          </Show>
+          <Show when={thread()}>
+            <FloatingWindow
+              open={flowerOpen()}
+              onOpenChange={setFlowerOpen}
+              boundary={boundary()}
+              title="Flower"
+              titleIcon={<FlowerIcon size={18} />}
+              defaultPosition={{ x: 16, y: 64 }}
+              defaultSize={{ width: 380, height: 520 }}
+              minSize={{ width: 300, height: 280 }}
+              compactBelow={560}
+              viewportInsets={{ top: 12, left: 12, right: 12, bottom: 84 }}
+              labels={{
+                close: t("close"),
+                maximize: t("expand"),
+                restore: t("restore"),
+              }}
+              class="automation-flower-window"
+              zIndex={25}
+            >
+              {props.renderFlower?.(
+                thread(),
+                flow()!.id,
+                () => void syncCurrent().catch(fail),
+                flowerOpen,
+              )}
+            </FloatingWindow>
+          </Show>
+          <Show when={panel()}>
+            <FloatingWindow
+              open={!!panel()}
+              onOpenChange={(open) => {
+                if (!open) setPanel("");
+              }}
+              boundary={boundary()}
+              title={t(panel())}
+              titleIcon={
+                panel() === "schedule" ? (
+                  <Clock size={16} />
+                ) : (
+                  <Check size={16} />
+                )
+              }
+              defaultPosition={{
+                x: Math.max(16, (boundary()?.clientWidth || 1200) - 416),
+                y: 16,
+              }}
+              defaultSize={{ width: 384, height: 570 }}
+              minSize={{ width: 300, height: 300 }}
+              compactBelow={560}
+              viewportInsets={{ top: 12, right: 12, left: 12, bottom: 12 }}
+              labels={{
+                close: t("close"),
+                maximize: t("expand"),
+                restore: t("restore"),
+              }}
+              class="automation-control-window"
+              zIndex={30}
+            >
+              <aside class="automation-side-panel">
+                <Show when={panel() === "reviewChanges" && reviewedWorkflow()}>
+                  <div class="automation-panel-content automation-conflict-review">
+                    <p>{t("conflictHelp")}</p>
+                    <section aria-label={t("savedVersion")}>
+                      <h3>
+                        {t("savedVersion")} · r{reviewedWorkflow()!.revision}
+                      </h3>
+                      <pre tabIndex={0}>
+                        {JSON.stringify(
+                          reviewedWorkflow()!.definition,
+                          null,
+                          2,
+                        )}
+                      </pre>
+                    </section>
+                    <section aria-label={t("yourDraft")}>
+                      <h3>
+                        {t("yourDraft")} · r{baseRevision()}
+                      </h3>
+                      <pre tabIndex={0}>{JSON.stringify(draft(), null, 2)}</pre>
+                    </section>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      class="automation-primary"
+                      disabled={busy() || !props.canWrite}
+                      onClick={() => resolveConflict(false)}
+                    >
+                      {t("keepDraft")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy() || !props.canWrite}
+                      onClick={() => resolveConflict(true)}
+                    >
+                      {t("useSaved")}
+                    </Button>
+                  </div>
+                </Show>
+                <Show when={panel() === "grant"}>
+                  <div class="automation-panel-content">
+                    <p>{t("grantHelp")}</p>
+                    <Show when={flow()?.plugin}>
+                      <p>
+                        {t("pluginRequest")} · {flow()?.plugin?.work_id}
+                      </p>
+                    </Show>
+                    <dl class="automation-grant-summary">
+                      <div>
+                        <dt>{t("model")}</dt>
+                        <dd>
+                          {options().models.find((m) => m.id === draft()?.model)
+                            ?.label ??
+                            draft()?.model ??
+                            "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t("directory")}</dt>
+                        <dd>{draft()?.working_directory || "—"}</dd>
+                      </div>
+                    </dl>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setPanel("");
+                        setInspector("workflow");
+                        setTab("canvas");
+                      }}
+                    >
+                      {t("settings")}
+                    </Button>
+                    <Show when={!flow()?.plugin}>
+                      <div class="automation-tool-choices">
+                        <For each={["web_search_pages", "web_fetch"]}>
+                          {(tool) => (
+                            <label class="automation-check">
+                              <input
+                                type="checkbox"
+                                checked={allowedTools()
+                                  .split(",")
+                                  .map((s) => s.trim())
+                                  .includes(tool)}
+                                onChange={(event) => {
+                                  const tools = allowedTools()
+                                    .split(",")
+                                    .map((s) => s.trim())
+                                    .filter(Boolean);
+                                  setAllowedTools(
+                                    (event.currentTarget.checked
+                                      ? [...tools, tool]
+                                      : tools.filter((t) => t !== tool)
+                                    ).join(", "),
+                                  );
+                                }}
+                              />
+                              {t(`toolNames.${tool}`)}
+                            </label>
                           )}
                         </For>
-                      </Show>
-                      <Show when={tab() === "context"}>
-                        <div class="automation-context-list">
-                          <For each={current().contributions}>
-                            {(c) => (
-                              <article
-                                classList={{
-                                  "automation-invalidated": c.invalidated,
-                                }}
-                              >
-                                <header>
-                                  <strong>
-                                    {c.node_id ?? t("requirement")}
-                                  </strong>
-                                  <span>
-                                    r{c.revision} ← r{c.basis}
-                                  </span>
-                                  <Show when={c.invalidated}>
-                                    <span>{t("invalidated")}</span>
-                                  </Show>
-                                </header>
-                                <p>{c.text}</p>
-                                <Show when={c.data !== undefined}>
-                                  <details>
-                                    <summary>{t("result")}</summary>
-                                    <pre>{JSON.stringify(c.data, null, 2)}</pre>
-                                  </details>
-                                </Show>
-                              </article>
-                            )}
-                          </For>
-                        </div>
-                        <Show when={!terminal(current().status)}>
-                          <Field label={t("requirement")}>
-                            <textarea
-                              rows={3}
-                              value={requirement()}
-                              onInput={(e) =>
-                                setRequirement(e.currentTarget.value)
+                      </div>
+                    </Show>
+                    <details class="automation-disclosure">
+                      <summary>{t("tools")}</summary>{" "}
+                      <Field label={t("tools")}>
+                        <textarea
+                          rows={5}
+                          disabled={!!flow()?.plugin}
+                          value={allowedTools()}
+                          onInput={(e) =>
+                            setAllowedTools(e.currentTarget.value)
+                          }
+                        />
+                      </Field>
+                    </details>
+                    <Field label={t("expires")}>
+                      <input
+                        type="date"
+                        value={expires()}
+                        min={new Date().toISOString().slice(0, 10)}
+                        onInput={(e) => setExpires(e.currentTarget.value)}
+                      />
+                    </Field>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      class="automation-primary"
+                      disabled={busy() || !props.canWrite}
+                      onClick={() => void action(publish)}
+                    >
+                      {t("publish")}
+                    </Button>
+                    <Show when={flow()?.published_version}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy() || !props.canWrite}
+                        onClick={() =>
+                          void action(async () => {
+                            await request(
+                              `/workflows/${flow()!.id}/revoke`,
+                              {},
+                            );
+                            setPanel("");
+                          })
+                        }
+                      >
+                        {t("revoke")}
+                      </Button>
+                    </Show>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy() || !props.canWrite}
+                      onClick={() => setArchiveConfirm(true)}
+                    >
+                      {t("delete")}
+                    </Button>
+                    <Show when={archiveConfirm()}>
+                      <p>{t("deleteHelp")}</p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy()}
+                        onClick={() =>
+                          void action(async () => {
+                            await request(`/workflows/${flow()!.id}/archive`, {
+                              revision: flow()!.revision,
+                            });
+                            setFlow(undefined);
+                            setDraft(undefined);
+                            setPanel("");
+                            await refreshList();
+                          })
+                        }
+                      >
+                        {t("delete")}
+                      </Button>
+                    </Show>
+                  </div>
+                </Show>
+                <Show when={panel() === "schedule"}>
+                  <div class="automation-panel-content">
+                    <div
+                      class="automation-cadence"
+                      role="group"
+                      aria-label={t("schedule")}
+                    >
+                      <For each={["daily", "interval", "completion"]}>
+                        {(kind) => (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-pressed={schedule().cadence.kind === kind}
+                            onClick={() =>
+                              setSchedule((s) => ({
+                                ...s,
+                                cadence:
+                                  kind === "daily"
+                                    ? {
+                                        kind,
+                                        timezone:
+                                          Intl.DateTimeFormat().resolvedOptions()
+                                            .timeZone,
+                                        hour: 8,
+                                        minute: 0,
+                                      }
+                                    : { kind, interval_ms: 3600000 },
+                              }))
+                            }
+                          >
+                            <Clock size={15} />
+                            {t(kind)}
+                          </Button>
+                        )}
+                      </For>
+                    </div>
+                    <Show
+                      when={schedule().cadence.kind === "daily"}
+                      fallback={
+                        <div class="automation-interval">
+                          <Field label={t("interval")}>
+                            <input
+                              type="number"
+                              min={1}
+                              value={
+                                (schedule().cadence.interval_ms ?? 3600000) /
+                                intervalUnit()
+                              }
+                              onInput={(event) =>
+                                setSchedule((s) => ({
+                                  ...s,
+                                  cadence: {
+                                    ...s.cadence,
+                                    interval_ms:
+                                      event.currentTarget.valueAsNumber *
+                                      intervalUnit(),
+                                  },
+                                }))
                               }
                             />
                           </Field>
-                          <button
-                            disabled={
-                              !props.canWrite || !requirement().trim() || busy()
-                            }
-                            onClick={() =>
-                              void action(async () => {
-                                setRun(
-                                  await request<Run>(
-                                    `/runs/${current().id}/contribute`,
-                                    {
-                                      id: crypto.randomUUID(),
-                                      text: requirement(),
-                                      basis: current().context_revision,
-                                    },
-                                  ),
-                                );
-                                setRequirement("");
-                              })
-                            }
-                          >
-                            {t("contribute")}
-                          </button>
-                        </Show>
-                      </Show>
-                      <Show when={tab() === "artifacts"}>
-                        <Show
-                          when={current().artifacts.length}
-                          fallback={
-                            <p class="automation-empty">{t("noArtifacts")}</p>
-                          }
-                        >
-                          <For each={current().artifacts}>
-                            {(a) => (
-                              <article
-                                class="automation-artifact"
-                                classList={{
-                                  "automation-invalidated": a.invalidated,
-                                }}
-                              >
-                                <header>
-                                  <FileText size={18} />
-                                  <Show when={a.invalidated}>
-                                    <span>{t("invalidated")}</span>
-                                  </Show>
-                                  <strong>
-                                    {
-                                      current().definition.nodes.find(
-                                        (n) => n.id === a.node_id,
-                                      )?.title
-                                    }
-                                  </strong>
-                                  <button
-                                    disabled={busy()}
-                                    onClick={() =>
-                                      void action(() =>
-                                        downloadArtifact(current().id, a.id),
-                                      )
-                                    }
-                                  >
-                                    {t("download")}
-                                  </button>
-                                </header>
-                                <iframe
-                                  title={t("artifacts")}
-                                  sandbox=""
-                                  referrerPolicy="no-referrer"
-                                  srcdoc={reportDocument(a.content)}
-                                />
-                                <footer>
-                                  <code>SHA-256 {a.digest}</code>
-                                  <span>
-                                    {t("basis")} {a.context_revision}
-                                  </span>
-                                </footer>
-                              </article>
-                            )}
-                          </For>
-                        </Show>
-                      </Show>
-                    </>
-                  )}
-                </Show>
-              </section>
-            </Show>
-          </main>
-          <Show when={panel()}>
-            <aside
-              class="automation-side-panel"
-              aria-label={t(panel() === "grant" ? "grant" : panel())}
-            >
-              <header>
-                <strong>{t(panel() === "grant" ? "grant" : panel())}</strong>
-                <button aria-label={t("close")} onClick={() => setPanel("")}>
-                  <X size={18} />
-                </button>
-              </header>
-              <Show when={panel() === "reviewChanges" && reviewedWorkflow()}>
-                <div class="automation-panel-content automation-conflict-review">
-                  <p>{t("conflictHelp")}</p>
-                  <section aria-label={t("savedVersion")}>
-                    <h3>
-                      {t("savedVersion")} · r{reviewedWorkflow()!.revision}
-                    </h3>
-                    <pre tabIndex={0}>
-                      {JSON.stringify(reviewedWorkflow()!.definition, null, 2)}
-                    </pre>
-                  </section>
-                  <section aria-label={t("yourDraft")}>
-                    <h3>
-                      {t("yourDraft")} · r{baseRevision()}
-                    </h3>
-                    <pre tabIndex={0}>{JSON.stringify(draft(), null, 2)}</pre>
-                  </section>
-                  <button
-                    class="automation-primary"
-                    disabled={busy() || !props.canWrite}
-                    onClick={() => resolveConflict(false)}
-                  >
-                    {t("keepDraft")}
-                  </button>
-                  <button
-                    disabled={busy() || !props.canWrite}
-                    onClick={() => resolveConflict(true)}
-                  >
-                    {t("useSaved")}
-                  </button>
-                </div>
-              </Show>
-              <Show when={panel() === "grant"}>
-                <div class="automation-panel-content">
-                  <p>{t("grantHelp")}</p>
-                  <Show when={flow()?.plugin}>
-                    <p>
-                      {t("pluginRequest")} · {flow()?.plugin?.work_id}
-                    </p>
-                  </Show>
-                  <Field label={t("tools")}>
-                    <textarea
-                      rows={5}
-                      disabled={!!flow()?.plugin}
-                      value={allowedTools()}
-                      onInput={(e) => setAllowedTools(e.currentTarget.value)}
-                    />
-                  </Field>
-                  <Field label={t("expires")}>
-                    <input
-                      type="date"
-                      value={expires()}
-                      min={new Date().toISOString().slice(0, 10)}
-                      onInput={(e) => setExpires(e.currentTarget.value)}
-                    />
-                  </Field>
-                  <button
-                    class="automation-primary"
-                    disabled={busy() || !props.canWrite}
-                    onClick={() => void action(publish)}
-                  >
-                    {t("publish")}
-                  </button>
-                  <Show when={flow()?.published_version}>
-                    <button
-                      disabled={busy() || !props.canWrite}
-                      onClick={() =>
-                        void action(async () => {
-                          await request(`/workflows/${flow()!.id}/revoke`, {});
-                          setPanel("");
-                        })
+                          <Field label={t("unit")}>
+                            <select
+                              value={intervalUnit()}
+                              onChange={(event) => {
+                                const unit = Number(event.currentTarget.value),
+                                  count =
+                                    (schedule().cadence.interval_ms ??
+                                      3600000) / intervalUnit();
+                                setIntervalUnit(unit);
+                                setSchedule((s) => ({
+                                  ...s,
+                                  cadence: {
+                                    ...s.cadence,
+                                    interval_ms: count * unit,
+                                  },
+                                }));
+                              }}
+                            >
+                              <option value={1000}>{t("seconds")}</option>
+                              <option value={60000}>{t("minutes")}</option>
+                              <option value={3600000}>{t("hours")}</option>
+                            </select>
+                          </Field>
+                        </div>
                       }
                     >
-                      {t("revoke")}
-                    </button>
-                  </Show>
-                  <button
-                    disabled={busy() || !props.canWrite}
-                    onClick={() => setArchiveConfirm(true)}
-                  >
-                    {t("delete")}
-                  </button>
-                  <Show when={archiveConfirm()}>
-                    <p>{t("deleteHelp")}</p>
-                    <button
-                      disabled={busy()}
-                      onClick={() =>
-                        void action(async () => {
-                          await request(`/workflows/${flow()!.id}/archive`, {
-                            revision: flow()!.revision,
-                          });
-                          setFlow(undefined);
-                          setDraft(undefined);
-                          setPanel("");
-                          await refreshList();
-                        })
-                      }
-                    >
-                      {t("delete")}
-                    </button>
-                  </Show>
-                </div>
-              </Show>
-              <Show when={panel() === "schedule"}>
-                <div class="automation-panel-content">
-                  <Field label={t("schedule")}>
-                    <select
-                      value={schedule().cadence.kind}
-                      onChange={(e) =>
-                        setSchedule((s) => ({
-                          ...s,
-                          cadence:
-                            e.currentTarget.value === "daily"
-                              ? {
-                                  kind: "daily",
-                                  timezone:
-                                    Intl.DateTimeFormat().resolvedOptions()
-                                      .timeZone,
-                                  hour: 8,
-                                  minute: 0,
-                                }
-                              : {
-                                  kind: e.currentTarget.value,
-                                  interval_ms: 3600000,
-                                },
-                        }))
-                      }
-                    >
-                      <For each={["interval", "completion", "daily"]}>
-                        {(kind) => <option value={kind}>{t(kind)}</option>}
-                      </For>
-                    </select>
-                  </Field>
-                  <Show
-                    when={schedule().cadence.kind === "daily"}
-                    fallback={
-                      <Field label={t("seconds")}>
+                      <Field label={t("timezone")}>
                         <input
-                          type="number"
-                          min={1}
-                          value={
-                            (schedule().cadence.interval_ms ?? 3600000) / 1000
-                          }
+                          value={schedule().cadence.timezone ?? ""}
                           onInput={(e) =>
                             setSchedule((s) => ({
                               ...s,
                               cadence: {
                                 ...s.cadence,
-                                interval_ms:
-                                  e.currentTarget.valueAsNumber * 1000,
+                                timezone: e.currentTarget.value,
                               },
                             }))
                           }
                         />
                       </Field>
-                    }
-                  >
-                    <Field label={t("timezone")}>
-                      <input
-                        value={schedule().cadence.timezone ?? ""}
-                        onInput={(e) =>
-                          setSchedule((s) => ({
-                            ...s,
-                            cadence: {
-                              ...s.cadence,
-                              timezone: e.currentTarget.value,
-                            },
-                          }))
-                        }
-                      />
-                    </Field>
-                    <Field label={t("time")}>
-                      <input
-                        type="time"
-                        value={`${String(schedule().cadence.hour ?? 8).padStart(2, "0")}:${String(schedule().cadence.minute ?? 0).padStart(2, "0")}`}
-                        onInput={(e) => {
-                          const [hour, minute] = e.currentTarget.value
-                            .split(":")
-                            .map(Number);
-                          setSchedule((s) => ({
-                            ...s,
-                            cadence: { ...s.cadence, hour, minute },
-                          }));
-                        }}
-                      />
-                    </Field>
-                  </Show>
-                  <Field label={t("overlap")}>
-                    <select
-                      value={schedule().overlap}
-                      onChange={(e) =>
-                        setSchedule((s) => ({
-                          ...s,
-                          overlap: e.currentTarget.value,
-                        }))
-                      }
-                    >
-                      <For each={["skip", "latest", "queue"]}>
-                        {(mode) => <option value={mode}>{t(mode)}</option>}
-                      </For>
-                    </select>
-                  </Field>
-                  <Show when={schedule().overlap === "queue"}>
-                    <Field label={t("queue")}>
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={schedule().queue_limit}
-                        onInput={(e) =>
-                          setSchedule((s) => ({
-                            ...s,
-                            queue_limit: e.currentTarget.valueAsNumber,
-                          }))
-                        }
-                      />
-                    </Field>
-                  </Show>
-                  <Field label={t("missed")}>
-                    <select
-                      value={schedule().missed}
-                      onChange={(e) =>
-                        setSchedule((s) => ({
-                          ...s,
-                          missed: e.currentTarget.value,
-                        }))
-                      }
-                    >
-                      <option value="skip">{t("skip")}</option>
-                      <option value="latest">{t("latest")}</option>
-                    </select>
-                  </Field>
-                  <p>
-                    {t("pinnedVersion")} · v
-                    {schedule().version ?? flow()?.published_version}
-                  </p>
-                  <button
-                    disabled={busy()}
-                    onClick={() =>
-                      void action(async () => {
-                        setPreview(
-                          await request<string[]>(
-                            `/workflows/${flow()!.id}/schedule-preview`,
-                            { cadence: schedule().cadence },
-                          ),
-                        );
-                      })
-                    }
-                  >
-                    {t("preview")}
-                  </button>
-                  <Show when={preview().length}>
-                    <Show when={schedule().cadence.kind === "completion"}>
-                      <p>{t("completionPreview")}</p>
+                      <Field label={t("time")}>
+                        <input
+                          type="time"
+                          value={`${String(schedule().cadence.hour ?? 8).padStart(2, "0")}:${String(schedule().cadence.minute ?? 0).padStart(2, "0")}`}
+                          onInput={(e) => {
+                            const [hour, minute] = e.currentTarget.value
+                              .split(":")
+                              .map(Number);
+                            setSchedule((s) => ({
+                              ...s,
+                              cadence: { ...s.cadence, hour, minute },
+                            }));
+                          }}
+                        />
+                      </Field>
                     </Show>
-                    <ol>
-                      <For each={preview()}>
-                        {(at) => (
-                          <li>{new Date(at).toLocaleString(i18n.locale())}</li>
+                    <details class="automation-disclosure">
+                      <summary>{t("advanced")}</summary>{" "}
+                      <Field label={t("overlap")}>
+                        <select
+                          value={schedule().overlap}
+                          onChange={(e) =>
+                            setSchedule((s) => ({
+                              ...s,
+                              overlap: e.currentTarget.value,
+                            }))
+                          }
+                        >
+                          <For each={["skip", "latest", "queue"]}>
+                            {(mode) => <option value={mode}>{t(mode)}</option>}
+                          </For>
+                        </select>
+                      </Field>
+                      <Show when={schedule().overlap === "queue"}>
+                        <Field label={t("queue")}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={schedule().queue_limit}
+                            onInput={(e) =>
+                              setSchedule((s) => ({
+                                ...s,
+                                queue_limit: e.currentTarget.valueAsNumber,
+                              }))
+                            }
+                          />
+                        </Field>
+                      </Show>
+                      <Field label={t("missed")}>
+                        <select
+                          value={schedule().missed}
+                          onChange={(e) =>
+                            setSchedule((s) => ({
+                              ...s,
+                              missed: e.currentTarget.value,
+                            }))
+                          }
+                        >
+                          <option value="skip">{t("skip")}</option>
+                          <option value="latest">{t("latest")}</option>
+                        </select>
+                      </Field>
+                    </details>{" "}
+                    <p>
+                      {t("pinnedVersion")} · v
+                      {schedule().version ?? flow()?.published_version}
+                    </p>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy()}
+                      onClick={() =>
+                        void action(async () => {
+                          setPreview(
+                            await request<string[]>(
+                              `/workflows/${flow()!.id}/schedule-preview`,
+                              {
+                                cadence: schedule().cadence,
+                              },
+                            ),
+                          );
+                        })
+                      }
+                    >
+                      {t("preview")}
+                    </Button>
+                    <Show when={preview().length}>
+                      <Show when={schedule().cadence.kind === "completion"}>
+                        <p>{t("completionPreview")}</p>
+                      </Show>
+                      <ol>
+                        <For each={preview()}>
+                          {(at) => (
+                            <li>
+                              {new Date(at).toLocaleString(i18n.locale())}
+                            </li>
+                          )}
+                        </For>
+                      </ol>
+                    </Show>
+                    <details>
+                      <summary>{t("scheduleHistory")}</summary>
+                      <For each={scheduleHistory()}>
+                        {(item) => (
+                          <article class="automation-claim">
+                            <time>
+                              {new Date(item.scheduled_at).toLocaleString(
+                                i18n.locale(),
+                              )}
+                            </time>
+                            <span>{status(item.state)}</span>
+                            <Show when={item.outcome}>
+                              <code>{item.outcome}</code>
+                            </Show>
+                            <Show when={item.reference}>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy()}
+                                onClick={() => {
+                                  void action(async () => {
+                                    await selectRun(item.reference!);
+                                    setTab("runs");
+                                    setPanel("");
+                                  });
+                                }}
+                              >
+                                {t("runs")}
+                              </Button>
+                            </Show>
+                          </article>
                         )}
                       </For>
-                    </ol>
-                  </Show>
-                  <details>
-                    <summary>{t("scheduleHistory")}</summary>
-                    <For each={scheduleHistory()}>
-                      {(item) => (
-                        <article class="automation-claim">
-                          <time>
-                            {new Date(item.scheduled_at).toLocaleString(
-                              i18n.locale(),
-                            )}
-                          </time>
-                          <span>{status(item.state)}</span>
-                          <Show when={item.outcome}>
-                            <code>{item.outcome}</code>
-                          </Show>
-                          <Show when={item.reference}>
-                            <button
-                              disabled={busy()}
-                              onClick={() => {
-                                void action(async () => {
-                                  await selectRun(item.reference!);
-                                  setTab("runs");
-                                  setPanel("");
-                                });
-                              }}
-                            >
-                              {t("runs")}
-                            </button>
-                          </Show>
-                        </article>
-                      )}
-                    </For>
-                  </details>
-                  <Show when={schedule().next_at}>
-                    <p>
-                      {t("next")} ·{" "}
-                      {new Date(schedule().next_at!).toLocaleString(
-                        i18n.locale(),
-                      )}
-                    </p>
-                  </Show>
-                  <button
-                    class="automation-primary"
-                    disabled={
-                      busy() ||
-                      !props.canWrite ||
-                      !flow()?.published_version ||
-                      flow()?.published_revision !== flow()?.revision ||
-                      dirty()
-                    }
-                    onClick={() => void action(() => saveSchedule(true))}
-                  >
-                    {t("enable")}
-                  </button>
-                  <button
-                    disabled={busy() || !props.canWrite || !schedule().enabled}
-                    onClick={() => void action(() => saveSchedule(false))}
-                  >
-                    {t("pause")}
-                  </button>
-                </div>
-              </Show>
-              <Show when={panel() === "flower" && thread()}>
-                {props.renderFlower?.(
-                  thread(),
-                  flow()!.id,
-                  () => void syncCurrent().catch(fail),
-                )}
-              </Show>
-            </aside>
+                    </details>
+                    <Show when={schedule().next_at}>
+                      <p>
+                        {t("next")} ·{" "}
+                        {new Date(schedule().next_at!).toLocaleString(
+                          i18n.locale(),
+                        )}
+                      </p>
+                    </Show>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      class="automation-primary"
+                      disabled={
+                        busy() ||
+                        !props.canWrite ||
+                        !flow()?.published_version ||
+                        flow()?.published_revision !== flow()?.revision ||
+                        dirty()
+                      }
+                      onClick={() => void action(() => saveSchedule(true))}
+                    >
+                      {t("enable")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={
+                        busy() || !props.canWrite || !schedule().enabled
+                      }
+                      onClick={() => void action(() => saveSchedule(false))}
+                    >
+                      {t("pause")}
+                    </Button>
+                  </div>
+                </Show>
+              </aside>
+            </FloatingWindow>
           </Show>
         </div>
       </Show>
@@ -1994,16 +2753,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         <div class="automation-validation" role="status">
           <For each={issues()}>
             {(issue) => (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
-                  if (issue.node_id) setSelected(issue.node_id);
+                  if (issue.node_id) {
+                    setSelected(issue.node_id);
+                    setInspector("node");
+                  } else setInspector("workflow");
                   setTab("canvas");
                 }}
               >
                 {draft()?.nodes.find((n) => n.id === issue.node_id)?.title ??
                   t("workflow")}{" "}
                 · {issue.field} · {issue.code}
-              </button>
+              </Button>
             )}
           </For>
         </div>
@@ -2011,9 +2775,14 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       <Show when={error()}>
         <div class="automation-error" role="alert">
           <span>{error()}</span>
-          <button aria-label={t("close")} onClick={() => setError("")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("close")}
+            onClick={() => setError("")}
+          >
             <X size={16} />
-          </button>
+          </Button>
         </div>
       </Show>
       <Show when={busy()}>

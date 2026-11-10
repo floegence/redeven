@@ -129,6 +129,22 @@ export default mergeConfig(viteConfig, defineConfig({
         ? { port: configuredBrowserPort }
         : undefined,
       commands: {
+        automationGesture: async ({ page }, selector: string, dx: number, dy: number, cancel = false) => {
+          const frame = await frameForSelector(page, selector);
+          const element = frame.locator(selector).first();
+          const rect = await element.boundingBox();
+          if (!rect) throw new Error('Automation gesture target is unavailable');
+          const x = rect.x + rect.width / 2, y = selector === '.automation-infinite' ? rect.y + rect.height - 150 : rect.y + rect.height / 2;
+          await page.mouse.move(x, y); await page.mouse.down();
+          await page.mouse.move(x + dx, y + dy, { steps: 12 });
+          if (cancel) await page.keyboard.press('Escape');
+          await page.mouse.up();
+        },
+        automationDrop: async ({ page }, label: string) => {
+          const frame = await frameForSelector(page, '.automation-canvas');
+          await frame.getByRole('navigation', { name: 'Add step', exact: true }).getByRole('button', { name: label, exact: true }).dragTo(frame.locator('.automation-infinite'), { targetPosition: { x: 140, y: 160 } });
+        },
+
         inspectPreviewDocumentContinuity: async ({ page }, panelSelector: string, names: string[]) => {
           const host = await frameForSelector(page, panelSelector);
           return inspectPreviewContinuity(page, host, panelSelector, names);

@@ -57,7 +57,11 @@ Shutdown stops scheduling, drains the controller, stops AI execution, then close
 
 # Boundaries
 
-Independent canvas: DAG/inspector, undo/redo, recovery/CAS review, keyboard/zoom/fit, narrow layouts, schedule/run/context history and artifacts. Conflicts retain drafts; rebasing requires saved-version review, replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls cannot regress run revision. Authenticated transport downloads artifacts. Local drafts/offline intents grant no execution authority. Each locale owns its copy.
+The library offers starter workflows, search, publication filters and compact graph previews. The independent editor consumes published Floe InfiniteCanvas, FloatingWindow and SurfaceFloatingLayer primitives. A typed bottom dock supports click/drop placement; nodes support dragging, keyboard movement, accessible context actions and cycle-safe dependency connections. Viewport and node positions live in owner/environment/workflow-scoped UI storage, not the execution definition. Definition and layout edits share bounded undo/redo; tab changes retain the canvas and history.
+
+Node configuration and workflow settings use separate floating inspectors. Common tool parameters, parallel items and conditions have ordinary fields; JSON/schema and execution policies expand on demand. Structured edits synchronize their raw fields; removing a node/item clears only its obsolete validation state. The dedicated Flower conversation floats over the canvas, retains its editor while hidden, and reports visibility to the canonical surface. The global companion yields on Automation just as on Tessiven; ordinary chat drafts stay mounted. Scheduling, expiring authorization, run history, shared context and artifact review remain distinct actions, with responsive layouts, localized copy and reduced-motion support.
+
+Conflicts retain drafts; rebasing requires saved-version review, replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls cannot regress run revision. Authenticated transport downloads artifacts. Local drafts, layouts and offline intents grant no execution authority.
 
 # Evidence
 
@@ -66,4 +70,4 @@ Independent canvas: DAG/inspector, undo/redo, recovery/CAS review, keyboard/zoom
 - internal/ai/flower_work_test.go and internal/automation/engine_test.go: declaration conformance, ordinary-chat isolation, required results and canonical publication failures.
 - internal/codeapp/automation*: authority, fixed tools and scoped scheduled reports.
 - internal/automation/plugin_result_test.go and internal/redevpluginintegration/agent_work*: submission/publication limits, persisted encoding, installed-host result delivery, model-visible correction, retained history and review/revocation. Bridge qualification uses a local scripted provider with real Floret and the installed host.
-- internal/envapp/ui_src/src/ui/automation: canvas/API/browser acceptance.
+- internal/envapp/ui_src/src/ui/automation: API/localization checks and browser acceptance for native gestures, keyboard/context actions, layout history, typed configuration, authorization/scheduling, conflict recovery, read-only access, 500 parallel items, sandboxed reports and light/dark/narrow layouts. AutomationFlower.browser.test.tsx exercises the real Flower transcript/composer through the production page adapter, including retained drafts and dedicated-thread submission. EnvAppShell.flowerCompanion.browser.test.tsx checks companion ownership when entering/leaving Automation and Tessiven.

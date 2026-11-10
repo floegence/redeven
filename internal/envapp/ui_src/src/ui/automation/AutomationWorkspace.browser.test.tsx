@@ -1,7 +1,22 @@
 import "../../index.css";
 import { render } from "solid-js/web";
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, commands, userEvent } from "vitest/browser";
+import { I18nProvider } from "../i18n";
+import { starterDefinition } from "./templates";
+import { automationText } from "./messages";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    automationGesture: (
+      selector: string,
+      dx: number,
+      dy: number,
+      cancel?: boolean,
+    ) => Promise<void>;
+    automationDrop: (label: string) => Promise<void>;
+  }
+}
 import { AutomationWorkspace } from "./AutomationWorkspace";
 import type { Workflow, Definition, Schedule, Run } from "./api";
 import axe from "axe-core";
@@ -16,6 +31,12 @@ const state = vi.hoisted(() => ({
   saveWait: undefined as Promise<void> | undefined,
   workflowWait: undefined as Promise<void> | undefined,
   downloads: [] as string[],
+  flowerMounts: 0,
+  publishedVersion: 0,
+  publishedRevision: 0,
+  publishBody: undefined as
+    | { revision: number; tools: string[]; expires_at: string }
+    | undefined,
 }));
 vi.mock("../services/sessionHTTP", () => ({
   fetchSessionHTTP: async (path: string) => {
@@ -62,7 +83,8 @@ vi.mock("../services/sessionHTTP", () => ({
     const workflow: Workflow = {
       id: "flow",
       revision: state.revision,
-      published_version: 0,
+      published_version: state.publishedVersion,
+      published_revision: state.publishedRevision,
       definition,
       created_at: "2026-11-09",
       updated_at: "2026-11-09",
@@ -106,7 +128,21 @@ vi.mock("../services/sessionHTTP", () => ({
       state.revision++;
       return { ...workflow, revision: state.revision, definition: state.saved };
     }
-    if (path.endsWith("/workflows")) return [workflow];
+    if (path.endsWith("/validate")) return [];
+    if (path.endsWith("/publish")) {
+      state.publishBody = JSON.parse(options.body!);
+      state.publishedVersion++;
+      state.publishedRevision = state.revision;
+      return { published: true };
+    }
+    if (path.endsWith("/designer")) return { thread_id: "design-thread" };
+    if (path.endsWith("/workflows")) {
+      if (options.method === "POST") {
+        state.saved = JSON.parse(options.body!).definition;
+        return { ...workflow, definition: state.saved };
+      }
+      return [workflow];
+    }
     if (path.endsWith("/runs")) return state.run ? [state.run] : [];
     if (path.endsWith("/runs/large")) return state.run;
     if (path.endsWith("/workflows/flow")) {
@@ -130,22 +166,44 @@ afterEach(() => {
   state.saveWait = undefined;
   state.workflowWait = undefined;
   state.downloads = [];
+  state.flowerMounts = 0;
+  state.publishedVersion = state.publishedRevision = 0;
+  state.publishBody = undefined;
   vi.restoreAllMocks();
   document.documentElement.classList.remove("dark");
 });
-async function mount(width = 1200, canWrite = true) {
+async function mount(width = 1200, canWrite = true, select = true) {
   await page.viewport(width, 900);
   host = document.createElement("div");
   host.style.cssText = `height:800px;width:${width}px`;
   document.body.append(host);
   dispose = render(
-    () => <AutomationWorkspace canWrite={canWrite} storageKey="acceptance" />,
+    () => (
+      <AutomationWorkspace
+        canWrite={canWrite}
+        storageKey="acceptance"
+        renderFlower={() => {
+          state.flowerMounts++;
+          return (
+            <div class="automation-test-flower">
+              <p>Research sources, verify findings, then prepare the report.</p>
+              <label>
+                Message Flower
+                <textarea rows={3} />
+              </label>
+            </div>
+          );
+        }}
+      />
+    ),
     host,
   );
   await page.getByRole("button", { name: /Morning research/ }).click();
   await expect
     .poll(() => host.querySelectorAll(".automation-node").length)
     .toBe(2);
+  if (select)
+    await page.getByRole("button", { name: "Research", exact: true }).click();
 }
 it("saves focused input without blur, preserves node focus, and undoes an edit", async () => {
   await mount();
@@ -284,7 +342,9 @@ it.each([390, 1200])(
   "keeps configuration and primary actions reachable at %i px",
   async (width) => {
     await mount(width);
-    await page.getByRole("button", { name: "Add step", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Flower task", exact: true })
+      .click();
     await expect
       .poll(() => host.querySelectorAll(".automation-node").length)
       .toBe(3);
@@ -310,14 +370,16 @@ it("shows schedule previews without silently enabling a plan", async () => {
     .getByRole("button", { name: "Preview next runs", exact: true })
     .click();
   await expect
-    .poll(() => host.querySelectorAll(".automation-panel-content ol li").length)
+    .poll(
+      () => document.querySelectorAll(".automation-panel-content ol li").length,
+    )
     .toBe(2);
   expect(state.schedule).toBeUndefined();
   expect(state.calls.some((p) => p.endsWith("/schedule-history"))).toBe(true);
 });
 it("disables every editor input for a read-only viewer", async () => {
   await mount(1200, false);
-  for (const control of host.querySelectorAll<HTMLInputElement>(
+  for (const control of document.querySelectorAll<HTMLInputElement>(
     ".automation-editor input,.automation-editor textarea,.automation-editor select",
   ))
     expect(control.matches(":disabled")).toBe(true);
@@ -344,6 +406,7 @@ it("pauses an existing schedule while retaining an unsaved draft", async () => {
     .click();
   await expect.poll(() => state.schedule?.enabled).toBe(false);
   expect(state.saved).toBeUndefined();
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await expect
     .element(page.getByRole("textbox", { name: "Instruction", exact: true }))
     .toHaveValue("Unsaved requirement");
@@ -355,7 +418,7 @@ it("restricts plugin analysis to host model and directory review", async () => {
     .element(page.getByRole("textbox", { name: "Workflow", exact: true }))
     .toBeDisabled();
   await expect
-    .element(page.getByRole("button", { name: "Add step", exact: true }))
+    .element(page.getByRole("button", { name: "Flower task", exact: true }))
     .toBeDisabled();
   await expect
     .element(page.getByRole("button", { name: "Schedule", exact: true }))
@@ -482,7 +545,7 @@ it.each(["light", "dark"])(
   async (theme) => {
     if (theme === "dark") document.documentElement.classList.add("dark");
     await mount();
-    const result = await axe.run(host, {
+    const result = await axe.run(document.body, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
     });
     expect(
@@ -510,5 +573,540 @@ it.each(["light", "dark"])(
       expect(bounds.left).toBeGreaterThanOrEqual(container.left);
       expect(bounds.right).toBeLessThanOrEqual(container.right);
     }
+  },
+);
+
+it("pans, moves nodes, restores layout with undo and retains the view across tabs", async () => {
+  await mount(1200, true, false);
+  const surface = () =>
+    host.querySelector<HTMLElement>(".floe-infinite-canvas__viewport")!;
+  const node = () =>
+    host.querySelector<HTMLElement>('[data-node-id="research"]')!;
+  const beforeView = surface().style.transform;
+  await commands.automationGesture(".automation-infinite", 90, 45);
+  expect(surface().style.transform).not.toBe(beforeView);
+  const before = node().style.cssText;
+  await commands.automationGesture(
+    '[data-node-id="research"] .automation-node',
+    90,
+    50,
+  );
+  const moved = node().style.cssText;
+  expect(moved).not.toBe(before);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(node().style.cssText).toBe(before);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  expect(node().style.cssText).toBe(moved);
+  await page.getByRole("button", { name: /^Runs/ }).click();
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  expect(node().style.cssText).toBe(moved);
+  expect(state.saved).toBeUndefined();
+});
+it("cancels a node drag and supports keyboard positioning and context actions", async () => {
+  await mount(1200, true, false);
+  const node = () =>
+    host.querySelector<HTMLElement>('[data-node-id="research"]')!;
+  const before = node().style.cssText;
+  await commands.automationGesture(
+    '[data-node-id="research"] .automation-node',
+    100,
+    60,
+    true,
+  );
+  expect(node().style.cssText).toBe(before);
+  node().querySelector<HTMLButtonElement>("button")!.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(node().style.cssText).not.toBe(before);
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await expect
+    .element(page.getByRole("menu", { name: "Step actions" }))
+    .toBeVisible();
+  await page
+    .getByRole("menuitem", { name: "Duplicate step", exact: true })
+    .click();
+  await expect
+    .poll(() => host.querySelectorAll(".automation-node").length)
+    .toBe(3);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(host.querySelectorAll(".automation-node")).toHaveLength(2);
+});
+it("adds typed steps from the dock and connects only acyclic dependencies", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Fixed tool", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Source URL", exact: true })
+    .fill("https://example.test/news");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page
+    .getByRole("button", { name: "Connect from Research", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Connect to Fixed tool", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Connect from Report", exact: true })
+    .click();
+  await expect
+    .element(
+      page.getByRole("button", { name: "Connect to Research", exact: true }),
+    )
+    .toBeDisabled();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const tool = state.saved?.nodes.find((n) => n.kind === "tool");
+  expect(tool?.parameters).toEqual({ url: "https://example.test/news" });
+  expect(tool?.depends_on).toEqual(["research"]);
+});
+it("accepts palette drops at a canvas location", async () => {
+  await mount(1200, true, false);
+  await commands.automationDrop("Condition");
+  await expect
+    .poll(() => host.querySelectorAll(".automation-node").length)
+    .toBe(3);
+  await expect
+    .element(page.getByRole("textbox", { name: "Field path", exact: true }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.nodes[2].kind).toBe("condition");
+});
+it("keeps a floating Flower conversation mounted while hidden and the canvas unchanged", async () => {
+  await mount(1200, true, false);
+  const canvas = host.querySelector(".automation-canvas")!;
+  const bounds = canvas.getBoundingClientRect();
+  await page
+    .getByRole("button", { name: "Design with Flower", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Message Flower", exact: true })
+    .fill("Retain this draft");
+  await commands.automationGesture(
+    ".automation-flower-window [data-floe-floating-window-titlebar]",
+    100,
+    30,
+  );
+  expect(canvas.getBoundingClientRect().width).toBe(bounds.width);
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page
+    .getByRole("button", { name: "Design with Flower", exact: true })
+    .click();
+  await expect
+    .element(page.getByRole("textbox", { name: "Message Flower", exact: true }))
+    .toHaveValue("Retain this draft");
+  expect(state.flowerMounts).toBe(1);
+});
+it("creates from a template and filters workflows without an empty-state prompt", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect
+    .element(page.getByText("Create your first workflow", { exact: true }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: /Daily news/ }).click();
+  await expect
+    .poll(() => host.querySelectorAll(".automation-node").length)
+    .toBe(6);
+  expect(state.saved?.nodes.filter((n) => n.kind === "parallel")).toHaveLength(
+    1,
+  );
+});
+it.each(["light", "dark"])(
+  "captures the Chinese %s library, canvas and scheduling surfaces",
+  async (theme) => {
+    if (theme === "dark") document.documentElement.classList.add("dark");
+    localStorage.setItem("redeven_ui_language_preference", "zh-CN");
+    state.saved = starterDefinition(
+      "news",
+      (key) => automationText("zh-CN", key),
+      "provider/model",
+      "/work",
+    );
+    state.run = {
+      id: "large",
+      workflow_id: "flow",
+      definition_version: 1,
+      definition: state.saved,
+      status: "completed",
+      revision: 7,
+      context_revision: 6,
+      scheduled_at: "2026-11-10T16:00:00Z",
+      attempts: state.saved.nodes.map((node, i) => ({
+        id: `attempt_${i}`,
+        node_id: node.id,
+        number: 1,
+        state: "completed",
+        context_revision: i + 1,
+        result: { verified: true },
+      })),
+      contributions: [
+        {
+          id: "sources",
+          kind: "finding",
+          node_id: state.saved.nodes[0].id,
+          text: "已收集可信来源，覆盖开源项目、人工智能与开发者工具。",
+          basis: 1,
+          revision: 2,
+          created_at: "2026-11-10T16:01:00Z",
+        },
+        {
+          id: "verified",
+          kind: "finding",
+          node_id: state.saved.nodes[1].id,
+          text: "逐项核验原始材料，保留发布时间与引用，合并重复报道。",
+          basis: 2,
+          revision: 3,
+          created_at: "2026-11-10T16:04:00Z",
+        },
+        {
+          id: "report",
+          kind: "result",
+          node_id: state.saved.nodes[4].id,
+          text: "日报已经生成，共包含六条要闻及对应来源。",
+          basis: 3,
+          revision: 6,
+          created_at: "2026-11-10T16:07:00Z",
+        },
+      ],
+      artifacts: [
+        {
+          id: "report",
+          node_id: state.saved.nodes[4].id,
+          media_type: "text/html",
+          content:
+            '<!doctype html><html lang="zh-CN"><style>body{font:16px/1.8 system-ui;padding:32px;color:#242424;background:#faf9f6}small{color:#67675f}h1{font-size:32px}article{border-top:1px solid #ddd8ca;padding:20px 0}</style><small>2026.11.10 · 每日精选</small><h1>今日科技日报</h1><p>从原始资料中整理值得关注的进展。</p><article><h2>开源生态持续演进</h2><p>本节呈现已经核验的主要进展、影响与原始来源。</p></article><article><h2>人工智能研究动态</h2><p>本节保留研究结论及其适用范围，便于进一步阅读。</p></article></html>',
+          digest: "c74f…97b2",
+          context_revision: 6,
+        },
+      ],
+    };
+    await page.viewport(1440, 1000);
+    host = document.createElement("div");
+    host.style.cssText = "height:1000px;width:1440px";
+    document.body.append(host);
+    dispose = render(
+      () => (
+        <I18nProvider>
+          <AutomationWorkspace
+            canWrite
+            storageKey="visual-acceptance"
+            renderFlower={() => (
+              <div class="automation-test-flower">
+                <p>我会先收集新闻来源，并行核对原始材料，再生成日报。</p>
+                <label>
+                  消息
+                  <textarea rows={3} placeholder="继续完善这个流程…" />
+                </label>
+              </div>
+            )}
+          />
+        </I18nProvider>
+      ),
+      host,
+    );
+    await expect
+      .element(page.getByRole("heading", { name: "自动化", exact: true }))
+      .toBeVisible();
+    await page.screenshot({
+      element: host,
+      path: `__screenshots__/redesign-library-${theme}.png`,
+    });
+    const cards = host.querySelectorAll<HTMLButtonElement>(
+      ".automation-flow-card",
+    );
+    cards[0].click();
+    await expect
+      .poll(() => host.querySelectorAll(".automation-node").length)
+      .toBe(6);
+    await page
+      .getByRole("button", { name: "发现新闻来源", exact: true })
+      .click({ button: "right" });
+    await expect
+      .element(page.getByRole("menu", { name: "步骤操作", exact: true }))
+      .toBeVisible();
+    await page.screenshot({
+      path: `__screenshots__/redesign-context-menu-${theme}.png`,
+    });
+    await page.getByRole("menuitem", { name: "配置步骤", exact: true }).click();
+    await settleFloatingWindows();
+    await page.screenshot({
+      path: `__screenshots__/redesign-inspector-${theme}.png`,
+    });
+    await page
+      .getByRole("button", { name: "关闭", exact: true })
+      .last()
+      .click();
+    await page
+      .getByRole("button", { name: "用 Flower 设计", exact: true })
+      .click();
+    await settleFloatingWindows();
+    await page.screenshot({
+      path: `__screenshots__/redesign-canvas-flower-${theme}.png`,
+    });
+    await page
+      .getByRole("button", { name: "关闭", exact: true })
+      .last()
+      .click();
+    await page.getByRole("button", { name: "运行计划", exact: true }).click();
+    await settleFloatingWindows();
+    await page.screenshot({
+      path: `__screenshots__/redesign-schedule-${theme}.png`,
+    });
+    const result = await axe.run(document.body, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
+    });
+    expect(
+      result.violations.map((v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => ({
+          target: n.target,
+          message: n.failureSummary,
+        })),
+      })),
+    ).toEqual([]);
+    await page
+      .getByRole("button", { name: "关闭", exact: true })
+      .last()
+      .click();
+    await page.getByRole("button", { name: "发布并授权", exact: true }).click();
+    await settleFloatingWindows();
+    await page.screenshot({
+      path: `__screenshots__/redesign-grant-${theme}.png`,
+    });
+    expect(
+      (
+        await axe.run(document.body, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
+        })
+      ).violations.map((v) => v.id),
+    ).toEqual([]);
+    await page
+      .getByRole("button", { name: "关闭", exact: true })
+      .last()
+      .click();
+    await page.getByRole("button", { name: /^运行记录/ }).click();
+    await page
+      .getByRole("combobox", { name: "运行记录", exact: true })
+      .selectOptions("large");
+    await settleFloatingWindows();
+    await page.screenshot({
+      path: `__screenshots__/redesign-runs-${theme}.png`,
+    });
+    await page.getByRole("button", { name: "流程上下文", exact: true }).click();
+    await page.screenshot({
+      path: `__screenshots__/redesign-context-${theme}.png`,
+    });
+    expect(
+      (
+        await axe.run(document.body, {
+          runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
+        })
+      ).violations.map((v) => v.id),
+    ).toEqual([]);
+    await page.getByRole("button", { name: "交付制品", exact: true }).click();
+    expect(host.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+    await expect
+      .element(page.getByRole("button", { name: "下载 HTML", exact: true }))
+      .toBeVisible();
+    await page.screenshot({
+      path: `__screenshots__/redesign-artifacts-${theme}.png`,
+    });
+  },
+);
+
+async function settleFloatingWindows() {
+  await expect
+    .poll(() =>
+      [...document.querySelectorAll("[data-floating-presence]")].every(
+        (el) =>
+          el.getAttribute("data-floating-presence") === "open" ||
+          el.getAttribute("data-floating-presence") === "closed",
+      ),
+    )
+    .toBe(true);
+  await Promise.all(
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => {})),
+  );
+}
+
+it("clears a removed step JSON error so the remaining workflow can be saved", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Fixed tool", exact: true }).click();
+  await page.getByText("Parameters (JSON)", { exact: true }).first().click();
+  await page
+    .getByRole("textbox", { name: "Parameters (JSON)", exact: true })
+    .fill("{");
+  await expect
+    .element(
+      page.getByRole("textbox", { name: "Parameters (JSON)", exact: true }),
+    )
+    .toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Remove step", exact: true }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Save", exact: true }))
+    .toBeDisabled();
+  await page.getByRole("button", { name: "Research", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Instruction", exact: true })
+    .fill("Retain only this research");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => state.saved?.nodes.length).toBe(2);
+});
+it("synchronizes raw parameters when the source URL is edited", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Fixed tool", exact: true }).click();
+  await page.getByText("Parameters (JSON)", { exact: true }).first().click();
+  const raw = page.getByRole("textbox", {
+    name: "Parameters (JSON)",
+    exact: true,
+  });
+  await raw.fill("{");
+  await page
+    .getByRole("textbox", { name: "Source URL", exact: true })
+    .fill("https://example.test/updated");
+  await expect.element(raw).not.toHaveAttribute("aria-invalid", "true");
+  expect(
+    JSON.parse(
+      (document.querySelector("textarea") as HTMLTextAreaElement).value,
+    ),
+  ).toEqual({
+    url: "https://example.test/updated",
+  });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.nodes[2].parameters).toEqual({
+    url: "https://example.test/updated",
+  });
+});
+
+it("publishes the reviewed tools and enables an interval only after the separate schedule action", async () => {
+  await mount(1200, true, false);
+  await page
+    .getByRole("button", { name: "Publish & authorize", exact: true })
+    .click();
+  await page
+    .getByRole("checkbox", { name: "Read webpages", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Publish & authorize", exact: true })
+    .last()
+    .click();
+  await expect.poll(() => state.publishedVersion).toBe(1);
+  expect(state.publishBody?.tools).toEqual(["web_search_pages"]);
+  expect(state.publishBody?.revision).toBe(1);
+  expect(Date.parse(state.publishBody!.expires_at)).toBeGreaterThan(Date.now());
+  expect(state.schedule).toBeUndefined();
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Fixed interval", exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Unit", exact: true })
+    .selectOptions("60000");
+  await page
+    .getByRole("spinbutton", { name: "Fixed interval", exact: true })
+    .fill("90");
+  await page
+    .getByRole("button", { name: "Enable schedule", exact: true })
+    .click();
+  await expect.poll(() => state.schedule?.enabled).toBe(true);
+  expect(state.schedule?.cadence).toEqual({
+    kind: "interval",
+    interval_ms: 5400000,
+  });
+  expect(state.schedule?.version).toBe(1);
+});
+it("removes an invalid parallel item without retaining a hidden error", async () => {
+  await mount(1200, true, false);
+  await page
+    .getByRole("button", { name: "Parallel group", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Item name", exact: true })
+    .fill("Cluster A");
+  await page.getByText("Item data", { exact: true }).first().click();
+  await page.getByRole("textbox", { name: "Item data", exact: true }).fill("{");
+  await page.getByRole("button", { name: "Remove item", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => state.saved?.nodes[2].items).toEqual([]);
+});
+
+it("can undo layout while viewing run history and return to the restored canvas", async () => {
+  const warnings = vi.spyOn(console, "warn");
+  await mount(1200, true, false);
+  const node = () =>
+    host.querySelector<HTMLElement>('[data-node-id="research"]')!;
+  const before = node().style.cssText;
+  await commands.automationGesture(
+    '[data-node-id="research"] .automation-node',
+    80,
+    30,
+  );
+  expect(node().style.cssText).not.toBe(before);
+  await page.getByRole("button", { name: /^Runs/ }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  expect(node().style.cssText).toBe(before);
+  expect(
+    warnings.mock.calls
+      .flat()
+      .some((message) =>
+        String(message).includes("computations created outside"),
+      ),
+  ).toBe(false);
+});
+
+it.each(["Condition", "Join", "Render report", "Deliver artifact"])(
+  "configures the %s step without requiring raw JSON",
+  async (label) => {
+    await mount();
+    await page.getByRole("button", { name: label, exact: true }).click();
+    if (label === "Condition") {
+      await page
+        .getByRole("textbox", { name: "Field path", exact: true })
+        .fill("verified");
+      await page
+        .getByRole("textbox", { name: "Equals (JSON)", exact: true })
+        .fill("true");
+    } else if (label === "Join") {
+      await page
+        .getByRole("checkbox", { name: "Allow partial results", exact: true })
+        .click();
+      await page
+        .getByRole("spinbutton", {
+          name: "Minimum successful items",
+          exact: true,
+        })
+        .fill("1");
+    } else if (label === "Render report") {
+      await page
+        .getByRole("textbox", { name: "HTML template", exact: true })
+        .fill("<h1>{{.Title}}</h1>");
+    } else {
+      await expect
+        .element(
+          page.getByRole("checkbox", {
+            name: "Review before delivery",
+            exact: true,
+          }),
+        )
+        .toBeChecked();
+    }
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const saved = state.saved?.nodes[2];
+    expect(saved?.depends_on).toEqual(["research"]);
+    if (label === "Condition")
+      expect(saved?.condition).toEqual({
+        node_id: "research",
+        field: "verified",
+        equals: true,
+      });
+    if (label === "Join")
+      expect([saved?.join_policy, saved?.minimum_success]).toEqual([
+        "partial",
+        1,
+      ]);
+    if (label === "Render report")
+      expect(saved?.template).toBe("<h1>{{.Title}}</h1>");
+    if (label === "Deliver artifact") expect(saved?.require_review).toBe(true);
   },
 );

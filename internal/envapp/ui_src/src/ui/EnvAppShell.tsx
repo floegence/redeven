@@ -3648,7 +3648,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     !pluginPageOpen() && viewMode() === 'activity'
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
     && activityFlowerPlacement() !== 'full_page'
-    && (standaloneFilePreview || layout.sidebarActiveTab() !== ENV_TESSIVEN_ACTIVITY_ID)
+    && (standaloneFilePreview || (layout.sidebarActiveTab() !== ENV_TESSIVEN_ACTIVITY_ID && layout.sidebarActiveTab() !== 'automation'))
     // Only the floating companion yields to Ask Flower; page hosts stay visible.
     && !activityFlowerLauncherVisible()
     && activityContentAvailable()

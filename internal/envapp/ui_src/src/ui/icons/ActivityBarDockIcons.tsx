@@ -34,8 +34,8 @@ export function ActivityBarSettingsIcon(props: ActivityRailIconProps) {
 
 export function ActivityBarAutomationIcon(props: ActivityRailIconProps) {
   return <ActivityRailGlyph {...props} identity="automation"
-    shape={() => <><rect x="3.5" y="8.5" width="6" height="7" rx="2" /><rect x="15" y="3.5" width="5.5" height="6" rx="2" /><rect x="15" y="14.5" width="5.5" height="6" rx="2" /></>}
-    lines={() => <path d="M9.5 12h2a1 1 0 0 0 1-1V7.5a1 1 0 0 1 1-1H15M12.5 11v5.5a1 1 0 0 0 1 1H15" />}
+    shape={() => <path d="m13.5 2.75-9 11h6l-1 7.5 10-12h-6l1-6.5Z" />}
+    lines={() => <></>}
   />;
 }
 
