@@ -65,9 +65,20 @@ try {
     const activityFields = [];
     const activityValues = [];
     const activityOwners = new Map();
+    const historyReads = new Set();
+    let historyReadRevision = 0;
     try {
     page.on('pageerror', error => evidence.errors.push(String(error)));
     page.on('console', message => { if (message.type() === 'error') evidence.errors.push(message.text()); });
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.pathname === '/fixture' && ['history', 'history_page', 'history_item', 'history_body', 'parent_events'].includes(url.searchParams.get('op'))) {
+        historyReads.add(request);
+        historyReadRevision++;
+      }
+    });
+    page.on('requestfinished', request => historyReads.delete(request));
+    page.on('requestfailed', request => historyReads.delete(request));
     page.on('response', response => {
       const request = response.request(), url = new URL(response.url());
       if (url.pathname !== '/fixture') return;
@@ -201,6 +212,53 @@ try {
         assert.equal(await page.locator(failures).count(), 0);
         assert.equal(await viewport.getByRole('button', { name: /^(Load (earlier|newer)|Earlier messages|Newer messages)$/i }).count(), 0);
       };
+      const settleReading = async () => {
+        const deadline = Date.now() + 60000;
+        let stableFrames = 0, revision = historyReadRevision;
+        while (stableFrames < 3) {
+          const moving = await viewport.evaluate(node => new Promise(resolve => requestAnimationFrame(() => resolve(
+            [...node.querySelectorAll('[data-state]')].some(element => ['opening', 'closing'].includes(element.getAttribute('data-state'))),
+          ))));
+          stableFrames = !historyReads.size && revision === historyReadRevision && !moving ? stableFrames + 1 : 0;
+          revision = historyReadRevision;
+          assert.ok(Date.now() < deadline, 'History reads and disclosure motion must settle before inspecting their current owners.');
+        }
+        await Promise.all(pending);
+        await checkReady();
+      };
+      const revealSection = async control => {
+        const section = control.locator('xpath=ancestor::*[@data-flower-history-section][1]');
+        if (await section.count()) {
+          await section.scrollIntoViewIfNeeded();
+          await page.waitForFunction(key => [...document.querySelectorAll('[data-flower-history-section]')]
+            .some(node => node.getAttribute('data-flower-history-section') === key && node.getAttribute('data-flower-history-mounted') === 'true'),
+          await section.getAttribute('data-flower-history-section'), { timeout: 15000 });
+        }
+        await control.scrollIntoViewIfNeeded();
+      };
+      const revealToolParents = async row => {
+        const opened = new Set();
+        for (;;) {
+          await settleReading();
+          const owner = await row.evaluate(node => {
+            const ancestors = [];
+            for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+              if (parent.matches('.flower-turn-row-viewport,.flower-tool-sequence-viewport')) ancestors.unshift(parent.id);
+            }
+            const controls = [...document.querySelectorAll('.flower-turn-summary-button,.flower-tool-sequence-toggle')];
+            return ancestors.find(id => controls.some(control => control.getAttribute('aria-controls')?.split(/\s+/u).includes(id)
+              && control.getAttribute('aria-expanded') === 'false'));
+          });
+          if (!owner) break;
+          assert.ok(!opened.has(owner), 'An explicitly opened tool owner must not collapse again during inspection.');
+          opened.add(owner);
+          const control = page.locator('.flower-turn-summary-button[aria-controls~=' + JSON.stringify(owner)
+            + '],.flower-tool-sequence-toggle[aria-controls~=' + JSON.stringify(owner) + ']').first();
+          await revealSection(control);
+          await control.click();
+        }
+        await revealSection(row);
+      };
       evidence.interactions = [];
       await page.screenshot({ path: output + '.opened.png' });
       const visibleProcessControls = () => viewport.locator('.flower-turn-summary-button').evaluateAll(nodes => nodes.filter(node => {
@@ -227,10 +285,14 @@ try {
       for (const controls of visibleProcesses.reverse()) {
         const process = viewport.locator('.flower-turn-summary-button[aria-controls=' + JSON.stringify(controls) + ']');
         if (await process.getAttribute('aria-expanded') === 'false') await process.click();
+        await settleReading();
         const turnID = await process.evaluate(node => node.closest('[data-flower-turn-id]')?.getAttribute('data-flower-turn-id'));
         const turn = page.locator('[data-flower-turn-id=' + JSON.stringify(turnID) + ']');
-        for (const sequence of await turn.locator('.flower-tool-sequence-toggle').all()) {
+        const sequence = turn.locator('.flower-tool-sequence-toggle').last();
+        if (await sequence.count()) {
+          await revealSection(sequence);
           if (await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
+          await settleReading();
         }
         if (await turn.locator('[data-flower-activity-item-id][data-flower-activity-status="success"] button[data-flower-disclosure-trigger]').count()) { selectedTurn = turn; break; }
       }
@@ -241,6 +303,9 @@ try {
       const toolIDs = await Promise.all(disclosures.slice(-12).reverse().map(row => row.getAttribute('data-flower-activity-item-id')));
       for (const disclosure of toolIDs) {
         const row = page.locator('[data-flower-activity-item-id=' + JSON.stringify(disclosure) + ']');
+        // Completing a folded history gap can discover intervening prose and
+        // split its provisional sequence. Reveal this row's current owners.
+        await revealToolParents(row);
         const button = row.locator('button[data-flower-disclosure-trigger]').first();
         if (await button.getAttribute('aria-expanded') === 'false') await button.click();
         await row.locator('.flower-activity-inline-details').waitFor({ state: 'visible' });
@@ -300,9 +365,9 @@ try {
       assert.ok(verifiedDetail, 'At least one expanded tool must render exact authorized field content.');
       // Restore collapsed work before testing whole-history navigation.
       const openSequences = page.locator('.flower-tool-sequence-toggle[aria-expanded="true"]');
-      while (await openSequences.count()) await openSequences.last().click();
+      while (await openSequences.count()) { await revealSection(openSequences.last()); await openSequences.last().click(); await settleReading(); }
       const openProcesses = page.locator('.flower-turn-summary-button[aria-expanded="true"]');
-      while (await openProcesses.count()) await openProcesses.last().click();
+      while (await openProcesses.count()) { await revealSection(openProcesses.last()); await openProcesses.last().click(); await settleReading(); }
       for (let step = 0; step < 4; step++) {
         await viewport.hover();
         await page.mouse.wheel(0, 550);
