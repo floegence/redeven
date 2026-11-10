@@ -13036,7 +13036,7 @@
         "title": "ReDevPlugin host integration boundary",
         "type": "Architecture Boundary"
       },
-      "body_length": 8839,
+      "body_length": 8876,
       "summary": "Redeven consumes one coordinated published ReDevPlugin Go/npm/Rust/machine release. Product adapters never recreate upstream runtime, permission or storage mechanics. Failed channel binding grants nothing and cannot close the host channel; request panic releases admission and HTTP contains failure.",
       "sections": [
         {
@@ -13057,8 +13057,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "`scripts/check_plugin_creation_model.mjs` explicitly qualifies the actual product composer, real-model generation, immutable preview, second-turn canvas comment, explicit preview update, reviewed installation, full process restart, continued same-thread authoring, installation update and draft deletion with a live installed surface. Each generated turn must have canonical completion and used `plugin.author` context; a visible artifact or hidden Stop button alone cannot pass. The separate Go qualification retains canonical receipts and its documented fixture-carrier boundary.\n\nPins: go.mod and frontend/runtime manifests. internal/session/dependency_contract_test.go checks published dependency contracts; workflow, authoring and package acceptance remain in their owning concepts.",
-          "char_count": 787
+          "body": "`scripts/check_plugin_creation_model.mjs` explicitly qualifies the actual product composer, real-model generation, immutable preview, second-turn canvas comment, automatic latest preview, pinned build history across reload, reviewed installation, full process restart, continued same-thread authoring, installation update and draft deletion with a live installed surface. Each generated turn must have canonical completion and used `plugin.author` context; a visible artifact or hidden Stop button alone cannot pass. The separate Go qualification retains canonical receipts and its documented fixture-carrier boundary.\n\nPins: go.mod and frontend/runtime manifests. internal/session/dependency_contract_test.go checks published dependency contracts; workflow, authoring and package acceptance remain in their owning concepts.",
+          "char_count": 824
         }
       ],
       "snippet": "Redeven consumes one coordinated published ReDevPlugin Go/npm/Rust/machine release. Product adapters never recreate upstream runtime, permission or storage mechanics. Failed channel binding grants nothing and cannot close the host channel; ",
@@ -24925,5 +24925,5 @@
       ]
     }
   ],
-  "source_sha256": "774f210cbb2cca6dd27ef0ef231f73caa0487010be3de24be692593e9499a8ae"
+  "source_sha256": "931138f321334991d921246956e9e91124e985f343418f187b48daee0b2aa79d"
 }

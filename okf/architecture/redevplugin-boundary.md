@@ -52,6 +52,6 @@ Never mutate opaque stores or mint platform tokens/grants. Legacy, wrong, drifte
 
 # Evidence
 
-`scripts/check_plugin_creation_model.mjs` explicitly qualifies the actual product composer, real-model generation, immutable preview, second-turn canvas comment, explicit preview update, reviewed installation, full process restart, continued same-thread authoring, installation update and draft deletion with a live installed surface. Each generated turn must have canonical completion and used `plugin.author` context; a visible artifact or hidden Stop button alone cannot pass. The separate Go qualification retains canonical receipts and its documented fixture-carrier boundary.
+`scripts/check_plugin_creation_model.mjs` explicitly qualifies the actual product composer, real-model generation, immutable preview, second-turn canvas comment, automatic latest preview, pinned build history across reload, reviewed installation, full process restart, continued same-thread authoring, installation update and draft deletion with a live installed surface. Each generated turn must have canonical completion and used `plugin.author` context; a visible artifact or hidden Stop button alone cannot pass. The separate Go qualification retains canonical receipts and its documented fixture-carrier boundary.
 
 Pins: go.mod and frontend/runtime manifests. internal/session/dependency_contract_test.go checks published dependency contracts; workflow, authoring and package acceptance remain in their owning concepts.
