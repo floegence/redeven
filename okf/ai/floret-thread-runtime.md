@@ -13,6 +13,8 @@ Floret v7 ThreadService alone owns active/canonical lifecycle. Canonical records
 # Contract
 
 ## Typed runtime
+Canonical records deduplicate; drafts and execution tokens stay transient.
+
 Optional ThreadGoalController and WithAgentGoals provide [canonical Goals](flower-goals.md).
 
 Redeven-specific authorization, DTO mapping, live projection, and adapter ownership are specified in [Floret Redeven adapter and projection](floret-redeven-adapter-and-projection.md).

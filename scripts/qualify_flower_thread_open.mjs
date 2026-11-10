@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
+import { assertHistoryTraversal } from './flower_history_qualification_contract.mjs';
 
 const root = process.cwd();
 const argument = name => process.argv.find(value => value.startsWith('--' + name + '='))?.slice(name.length + 3);
@@ -202,22 +203,26 @@ try {
       };
       evidence.interactions = [];
       await page.screenshot({ path: output + '.opened.png' });
-      for (let step = 0; step < 4; step++) {
-        await viewport.hover();
-        await page.mouse.wheel(0, -550);
-        await page.waitForTimeout(350);
-        await checkReady();
-        evidence.interactions.push({ action: 'scroll-earlier', step });
-      }
-      // Completed work is intentionally collapsed. Exercise the actual nesting
-      // before requiring a tool body, rather than silently skipping this check.
-      let selectedTurn;
-      const visibleProcesses = await viewport.locator('.flower-turn-summary-button').evaluateAll(nodes => nodes.filter(node => {
+      const visibleProcessControls = () => viewport.locator('.flower-turn-summary-button').evaluateAll(nodes => nodes.filter(node => {
         const bounds = node.closest('.flower-chat-transcript')?.getBoundingClientRect();
         const box = node.getBoundingClientRect();
         return bounds && box.height > 0 && box.bottom > bounds.top && box.top < bounds.bottom
           && node.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true });
       }).map(node => node.getAttribute('aria-controls')).filter(Boolean));
+      let visibleProcesses = await visibleProcessControls();
+      for (let step = 0; step < 80 && visibleProcesses.length === 0; step++) {
+        const box = await viewport.boundingBox();
+        assert.ok(box, 'The transcript must remain mounted.');
+        await page.mouse.move(box.x + 16, box.y + box.height / 2);
+        await page.mouse.wheel(0, -Math.min(box.height / 2, 180));
+        await page.waitForTimeout(350);
+        await checkReady();
+        evidence.interactions.push({ action: 'scroll-earlier', step });
+        visibleProcesses = await visibleProcessControls();
+      }
+      // Completed work is intentionally collapsed. Exercise the actual nesting
+      // before requiring a tool body, rather than silently skipping this check.
+      let selectedTurn;
       assert.ok(visibleProcesses.length, 'Historical reading must expose a visible work-process control.');
       for (const controls of visibleProcesses.reverse()) {
         const process = viewport.locator('.flower-turn-summary-button[aria-controls=' + JSON.stringify(controls) + ']');
@@ -372,18 +377,29 @@ try {
           if (step % 10 === 9) await verifyIdle(direction);
         }
         await verifyIdle(direction);
-        const travel = evidence.historyScroll.slice(start).map(step => step.ordinal).filter(Number.isSafeInteger);
-        assert.ok(travel.length === historyScrollSteps, 'Every reading position must retain canonical identity.');
-        if (historyScrollSteps >= 20) {
-          assert.ok(new Set(travel).size >= 8, 'Scrolling must advance beyond a few alternating windows.');
-          assert.ok(direction < 0 ? travel.at(-1) < travel[0] : travel.at(-1) > travel[0], 'Reading must advance in the requested direction.');
-        }
+        (evidence.historyTraversal ??= []).push({ direction,
+          ...assertHistoryTraversal(evidence.historyScroll.slice(start), direction, historyScrollSteps) });
       }
       await Promise.all(pending);
       const reads = evidence.requests.slice(responses).filter(read => read.op === 'history');
       const selections = reads.filter(read => read.status === 200).map(read => ({
         bytes: Buffer.byteLength(read.input ?? ''), items: JSON.parse(read.input ?? '{}').item_ids?.length ?? 0,
       })).filter(read => read.items > 0);
+      // Folded short conversations need not accumulate a full observer window.
+      // Exercise the exact public selection separately, without changing the
+      // mounted reader's observer interest or manufacturing UI navigation.
+      const readHistory = async input => {
+        const response = await page.request.post(info.url + '/fixture?op=history', { data: input });
+        assert.equal(response.status(), 200, 'Complete history selection must cross the product HTTP decoder.');
+        return response.json();
+      };
+      const fullWindow = await readHistory({ limit: 150 });
+      const fullItems = fullWindow.current.items;
+      assert.equal(fullItems.length, 150, 'The fixture must contain a complete reading window.');
+      const selection = { item_ids: fullItems.map(item => item.id) };
+      const selectedWindow = await readHistory(selection);
+      assert.deepEqual(selectedWindow.current.items, fullItems, 'Selection must preserve every canonical item and its order.');
+      selections.push({ bytes: Buffer.byteLength(JSON.stringify(selection)), items: selection.item_ids.length, source: 'explicit-http', exact: true });
       evidence.historySelections = selections;
       // The same complete window can be below 8 KiB with short canonical IDs.
       // Require the real 150-item reading window here; the product HTTP test
