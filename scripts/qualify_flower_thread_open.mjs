@@ -266,7 +266,8 @@ try {
         const box = node.getBoundingClientRect();
         return bounds && box.height > 0 && box.bottom > bounds.top && box.top < bounds.bottom
           && node.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true });
-      }).map(node => node.getAttribute('aria-controls')).filter(Boolean));
+      }).map(node => node.closest('[data-flower-turn-id]')?.getAttribute('data-flower-turn-id')).filter(Boolean));
+      await settleReading();
       let visibleProcesses = await visibleProcessControls();
       for (let step = 0; step < 80 && visibleProcesses.length === 0; step++) {
         const box = await viewport.boundingBox();
@@ -274,7 +275,7 @@ try {
         await page.mouse.move(box.x + 16, box.y + box.height / 2);
         await page.mouse.wheel(0, -Math.min(box.height / 2, 180));
         await page.waitForTimeout(350);
-        await checkReady();
+        await settleReading();
         evidence.interactions.push({ action: 'scroll-earlier', step });
         visibleProcesses = await visibleProcessControls();
       }
@@ -282,11 +283,10 @@ try {
       // before requiring a tool body, rather than silently skipping this check.
       let selectedTurn;
       assert.ok(visibleProcesses.length, 'Historical reading must expose a visible work-process control.');
-      for (const controls of visibleProcesses.reverse()) {
-        const process = viewport.locator('.flower-turn-summary-button[aria-controls=' + JSON.stringify(controls) + ']');
+      for (const turnID of visibleProcesses.reverse()) {
+        const process = viewport.locator('[data-flower-turn-id=' + JSON.stringify(turnID) + '] .flower-turn-summary-button').first();
         if (await process.getAttribute('aria-expanded') === 'false') await process.click();
         await settleReading();
-        const turnID = await process.evaluate(node => node.closest('[data-flower-turn-id]')?.getAttribute('data-flower-turn-id'));
         const turn = page.locator('[data-flower-turn-id=' + JSON.stringify(turnID) + ']');
         const sequence = turn.locator('.flower-tool-sequence-toggle').last();
         if (await sequence.count()) {
