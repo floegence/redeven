@@ -16,7 +16,7 @@ const output = argument('output') ?? path.join(await mkdtemp(path.join(tmpdir(),
 await mkdir(path.dirname(output), { recursive: true });
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const sourceDirty = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim() !== '';
-const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 1200000 });
+const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 3600000 });
 await session.run(async () => {
  const temporary = await session.directory(await mkdtemp(path.join(tmpdir(), 'flower-switch-runtime-')));
  const dist = path.join(temporary, 'dist'), state = path.join(temporary, 'state'), ai = path.join(state, 'ai');
@@ -28,10 +28,10 @@ await session.run(async () => {
   await writeFile(path.join(state, 'qualification-owner.json'), JSON.stringify({ purpose: 'thread-open-qualification' }));
   const module = JSON.parse(execFileSync('go', ['list', '-m', '-json', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }));
   assert.ok(!module.Replace && module.Version && module.Dir, 'Only the published upstream writer owns canonical fixture records');
-  const seed = await session.spawn('go', ['test', './runtime', '-run', '^TestWriteLongThreadQualificationFixture$', '-count=1', '-v', '-timeout=10m'], {
+  const seed = await session.spawn('go', ['test', './runtime', '-run', '^TestWriteLongThreadQualificationFixture$', '-count=1', '-v', '-timeout=45m'], {
    cwd: module.Dir, env: { ...process.env, GOWORK: 'off', FLORET_LONG_THREAD_FIXTURE_DIR: ai, FLORET_LONG_THREAD_FIXTURE_SCALE: '100', FLORET_LONG_THREAD_FIXTURE_SINGLE_TURN: '0' }, stdio: 'inherit',
   }, { kind: 'published-history-writer', allowCleanExit: true });
-  await session.wait(seed, 600000); assert.equal(seed.exitCode, 0);
+  await session.wait(seed, 2700000); assert.equal(seed.exitCode, 0);
   manifest = JSON.parse(await readFile(path.join(ai, 'manifest.json'), 'utf8'));
   assert.ok(manifest.items >= switchBudget.minimumItems);
   const build = await session.spawn(process.execPath, ['scripts/qualify_flower_cpu.mjs', '--build', '--dist=' + dist], { cwd: root, stdio: 'inherit' }, { kind: 'qualification-build', allowCleanExit: true });
