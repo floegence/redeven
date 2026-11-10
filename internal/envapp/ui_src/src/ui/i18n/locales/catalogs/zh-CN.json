@@ -455,7 +455,7 @@
     },
     "plugins": {
       "installed": "已安装插件",
-      "preview": "作者预览",
+      "generation": "插件生成",
       "previewEmpty": "暂无插件预览",
       "target": "插件配置",
       "noOptions": "未提供配置项",

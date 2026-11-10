@@ -455,7 +455,7 @@
     },
     "plugins": {
       "installed": "インストール済みプラグイン",
-      "preview": "作成者プレビュー",
+      "generation": "プラグイン生成",
       "previewEmpty": "プラグインのプレビューはありません",
       "target": "プラグイン設定",
       "noOptions": "設定項目はありません",

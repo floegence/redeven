@@ -1,4 +1,4 @@
-import { SettingsResourceHeaderContext } from './SettingsResources';
+import { SettingsResourceHeaderContext, type SettingsResourceHeaderContent } from './SettingsResources';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { ChevronLeft, X } from '@floegence/floe-webapp-core/icons';
 import { ENV_APP_FLOATING_LAYER } from '../../utils/envAppLayers';
@@ -40,12 +40,18 @@ export function EnvSettingsDialog(props: {
   const env = useEnvContext();
   const i18n = useI18n();
   const [header, setHeader] = createSignal<JSX.Element>(null);
-  const [resourceHeader, setResourceHeader] = createSignal<JSX.Element>(null);
-  const publishResourceHeader = (content: JSX.Element) => {
+  const [contributedHeader, setResourceHeader] = createSignal<SettingsResourceHeaderContent | null>(null);
+  const publishResourceHeader = (content: SettingsResourceHeaderContent) => {
     setResourceHeader(() => content);
     return () => setResourceHeader(previous => previous === content ? null : previous);
   };
   const target = props.session.target;
+  const returnToCategory = () => {
+    const current = target();
+    if (!props.session.present() || !current) return;
+    if (resourceHeader()?.onRoot) resourceHeader()!.onRoot!();
+    else if (current.resource) props.session.open({ section: current.section });
+  };
   // IMPORTANT: Keep derived target ownership here. Inline conditional prop
   // getters can allocate reactive computations when controls read on events.
   const terminalResource = createMemo(() => target()?.section === 'terminal' ? target()?.resource : undefined);
@@ -55,6 +61,7 @@ export function EnvSettingsDialog(props: {
   const scope = () => JSON.stringify([env.flowerScopeKey?.() ?? env.env_id()]);
   const copy = createMemo(() => createLocalizedFlowerSurfaceCopy({ locale: i18n.locale(), t: (key, values) => i18n.t(key as EnvAppTranslationKey, values), tn: (key, count, values) => i18n.tn(key as EnvAppTranslationKey, count, values) }));
   const hosted = (section: string) => [...props.panels].reverse().find(panel => target()?.section === section && panel.target.section === section && panel.target.resource === target()?.resource);
+  const resourceHeader = createMemo(() => props.session.present() ? hosted(target()?.section ?? '')?.header?.() ?? contributedHeader() : null);
   const panel = (section: EnvSettingsSection, fallback: () => JSX.Element) => () => <>
     <UIFirstKeepAlivePanel active={!hosted(section) && !target()?.resource} render={fallback} class="h-full min-h-0" />
     <Show when={!hosted(section) && target()?.resource}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>
@@ -112,11 +119,11 @@ export function EnvSettingsDialog(props: {
         Keep the scope-owned forms alive so returning never discards drafts. */}
     <div class="h-full min-h-0" hidden={!supported()} inert={!supported()}>
       <SettingsResourceHeaderContext.Provider value={publishResourceHeader}><Show when={scope()} keyed>{(_scope) => <EnvSettingsPage parentNavigation={
-        // IMPORTANT: Only clear the resource. Returning preserves drafts and
-        // keeps the parent action in the first header row on narrow dialogs.
-        <Show when={target()?.resource}><Button variant="ghost" size="icon" class="shrink-0" data-settings-parent aria-label={i18n.t('common.actions.back')}
-          onClick={() => { const current = target(); if (props.session.present() && current?.resource) props.session.open({ section: current.section }); }}><ChevronLeft class="size-4" /></Button></Show>
-      } resourceHeader={resourceHeader()} panels={panels} initialSection={(target()?.section ?? 'appearance') as EnvSettingsSection} onNavigate={section => props.session.open({ section })} onHeaderChange={content => setHeader(() => content)} />}</Show></SettingsResourceHeaderContext.Provider>
+        // IMPORTANT: Back follows the presented owner's immediate parent.
+        // Category navigation clears only selection, never saves/closes drafts.
+        <Show when={target()?.resource || resourceHeader()?.onBack}><Button variant="ghost" size="icon" class="shrink-0" data-settings-parent aria-label={i18n.t('common.actions.back')}
+          onClick={() => { if (!props.session.present()) return; const back = resourceHeader()?.onBack; if (back) back(); else returnToCategory(); }}><ChevronLeft class="size-4" /></Button></Show>
+      } resourcePath={resourceHeader()?.path} onCategoryParent={returnToCategory} resourceHeader={resourceHeader()?.actions} panels={panels} initialSection={(target()?.section ?? 'appearance') as EnvSettingsSection} onNavigate={section => props.session.open({ section })} onHeaderChange={content => setHeader(() => content)} />}</Show></SettingsResourceHeaderContext.Provider>
     </div>
     <Show when={!supported()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>
   </SettingsDialog>;

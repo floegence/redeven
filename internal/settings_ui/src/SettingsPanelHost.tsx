@@ -1,13 +1,15 @@
 import { createContext, useContext, createEffect, createSignal, on, untrack, onCleanup, type JSX } from 'solid-js';
 import { createRetainedContent } from '@floegence/floe-webapp-core';
 import type { SettingsSection, SettingsTarget } from './settingsSession';
+import type { SettingsResourceHeaderContent } from './SettingsResourceHeader';
 
-export type SettingsPanelRegistration = Readonly<{ target: SettingsTarget; render: () => JSX.Element; onClose: () => void }>;
+export type SettingsPanelRegistration = Readonly<{ target: SettingsTarget; render: () => JSX.Element; onClose: () => void; header?: () => SettingsResourceHeaderContent | undefined }>;
 export type SettingsPanelHost = Readonly<{
   open: (target: SettingsTarget) => void;
   close: () => void;
   target: () => SettingsTarget | null;
   present: () => boolean;
+  supportsResourceHeader?: boolean;
   register: (entry: SettingsPanelRegistration) => () => void;
 }>;
 export const SettingsPanelContext = createContext<SettingsPanelHost>();
@@ -23,6 +25,7 @@ export function useSettingsPresentation(section: SettingsSection) {
 /** Move the existing domain editor into its host, retaining its original owner. */
 export function HostedSettingsPanel(props: {
   embedded?: boolean; target: SettingsTarget; open: boolean; onClose: () => void; children: JSX.Element;
+  header?: () => SettingsResourceHeaderContent | undefined;
   fallback: (body: JSX.Element) => JSX.Element;
 }) {
   if (props.embedded) return props.children;
@@ -44,7 +47,9 @@ export function HostedSettingsPanel(props: {
   createEffect(() => {
     const target = captured();
     if (!target) return;
-    const unregister = host.register({ target, render: () => <Content />, onClose: props.onClose });
+    // IMPORTANT: Moving retained DOM does not transfer context. Contextual
+    // owners publish header metadata through the same exact registration.
+    const unregister = host.register({ target, render: () => <Content />, onClose: props.onClose, header: props.header });
     onCleanup(unregister);
   });
   // IMPORTANT: Opening the domain precedes registering its host target. Only a

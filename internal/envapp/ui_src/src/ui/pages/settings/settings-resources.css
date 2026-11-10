@@ -14,26 +14,38 @@
 .settings-resource-header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .settings-resource-header > [data-settings-resource-picker] { width: 240px; max-width: 100%; min-width: 0; }
 .settings-resource-header > button { flex: none; }
-.redeven-settings-header-resource { min-width: 0; flex: 1; }
-.redeven-settings-header-resource .settings-resource-header { justify-content: flex-end; }
 .container-settings-configuration .container-service-config-unavailable { min-height: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--floe-radius-group); text-align: start; display: flex; align-items: flex-start; gap: 12px; }
 .container-settings-configuration .container-service-config-unavailable strong { font-size: var(--floe-type-control); font-weight: 400; }
 .container-settings-configuration .container-service-config-unavailable svg { flex: none; }
 .container-settings-configuration .floe-tabs { background: transparent; }
+/* IMPORTANT: Identity is the final breadcrumb, never a detached toolbar. Keep
+ * one picker owner through responsive changes; only layout may wrap. */
+.redeven-settings-header-location { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.redeven-settings-breadcrumb { flex: 0 1 auto; }
+.redeven-settings-category-parent { min-width: 0; max-width: 220px; padding-inline: 6px; color: var(--muted-foreground); }
+.redeven-settings-category-parent > span { overflow: hidden; text-overflow: ellipsis; }
+.redeven-settings-header-resource { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 360px; }
+.redeven-settings-header-resource [data-settings-resource-picker] { min-width: 0; width: 100%; }
+.redeven-settings-header > .redeven-settings-header-actions { display: flex; flex: none; align-items: center; }
+.settings-resource-segments { display: flex; align-items: center; min-width: 0; gap: 8px; flex: 1; }
+.settings-resource-segments > [data-settings-resource-picker] { flex: 1; }
+.settings-resource-current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--floe-type-control); }
 @container redeven-settings (width < 768px) {
-  .redeven-settings-header:has(.redeven-settings-header-resource) > div:first-child { flex: 0 1 120px; }
-  .redeven-settings-header-resource .settings-resource-header > [data-settings-resource-picker] { width: 100%; }
+  .redeven-settings-header:has([data-settings-resource-path]) { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: start; }
+  .redeven-settings-header:has([data-settings-resource-path]) > div:first-child,
+  .redeven-settings-header-location:has([data-settings-resource-path]) { display: contents; }
+  .redeven-settings-header:has([data-settings-resource-path]) [data-settings-parent] { grid-column: 1; grid-row: 1; }
+  .redeven-settings-header:has([data-settings-resource-path]) .redeven-settings-mobile-nav { grid-column: 1 / -1; grid-row: 1; }
+  .redeven-settings-header:has([data-settings-parent]) .redeven-settings-mobile-nav { grid-column: 2 / -1; }
+  .redeven-settings-header-resource { grid-column: 1 / 3; grid-row: 2; }
+  .redeven-settings-header:has([data-settings-resource-path]) > .redeven-settings-header-actions { grid-column: 3; grid-row: 2; }
+  .redeven-settings-header:not(:has(.redeven-settings-header-actions)) .redeven-settings-header-resource { grid-column: 1 / -1; }
+  .redeven-settings-header-resource > svg { display: none; }
+  .redeven-env-settings-dialog-header:has([data-settings-resource-path]) { align-items: flex-start; }
+  .settings-resource-segments { flex-wrap: wrap; }
+  .settings-resource-segments > [data-settings-resource-picker] { flex-basis: 100%; }
+  .settings-resource-segments > svg { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .settings-resource-row { transition: background-color 140ms ease, color 140ms ease; }
-}
-
-/* Long resource names keep usable space on small dialogs; both rows remain
- * inside the modal header, never as another content toolbar. */
-@container redeven-settings (width < 480px) {
-  .redeven-settings-header:has(.redeven-settings-header-resource) { flex-wrap: wrap; }
-  .redeven-settings-header:has(.redeven-settings-header-resource) > div:first-child { flex: 1 1 100%; }
-  .redeven-settings-header-resource { flex: 1 1 100%; }
-  .redeven-settings-header-resource .settings-resource-header > [data-settings-resource-picker] { flex: 1; }
-  .redeven-env-settings-dialog-header:has(.redeven-settings-header-resource) { align-items: flex-start; }
 }

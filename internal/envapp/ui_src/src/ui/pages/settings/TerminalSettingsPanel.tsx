@@ -4,8 +4,8 @@ import { useResolvedFloeConfig, useTheme } from '@floegence/floe-webapp-core';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { SettingsSelect as Select } from './SettingsSelect';
 import { useSettingsPanelHost } from '../../../../../../settings_ui/src/SettingsPanelHost';
-import { RefreshIcon } from '@floegence/floe-webapp-core/icons';
-import { SettingsResourceToolbar } from './SettingsPrimitives';
+import { ChevronRight, RefreshIcon } from '@floegence/floe-webapp-core/icons';
+import { SettingsResourceHeader } from './SettingsResources';
 import { useI18n } from '../../i18n';
 import { useEnvContext } from '../EnvContext';
 import { useEnvSettingsPage } from './EnvSettingsPageContext';
@@ -155,19 +155,29 @@ export function TerminalSettingsPanel(props: { resource?: string }) {
     </fieldset>;
   };
   const selection = () => target()?.kind === 'widget' ? terminalSettingsResource({ kind: 'widget', id: target()!.id }) : props.resource ?? '';
+  const navigationActive = () => !host || host.present() && host.target()?.section === 'terminal';
+  const chooseTarget = (resource: string) => { if (navigationActive()) env.openSettings('terminal', { resource: resource || undefined }); };
+  const parentResource = () => target()?.kind === 'widget' && target()?.sessionId ? terminalSettingsResource({ kind: 'widget', id: target()!.id }) : '';
+  // IMPORTANT: Select reads options outside render callbacks. Resolve owner
+  // identity here so late inventory changes cannot allocate unowned computations.
+  const targetOptions = createMemo(() => ([
+          { value: '', label: i18n.t('terminal.settings.defaultsTarget') },
+          ...sessions().map(session => ({ value: terminalSettingsResource({ kind: 'session', id: session.id }), label: session.name || session.id })),
+          ...widgets().map((widget, index) => ({ value: terminalSettingsResource({ kind: 'widget', id: widget.widget_id }), label: i18n.t('terminal.settings.widgetTarget', { number: index + 1 }) })),
+          ...(props.resource && (!target() || !available(parseTerminalSettingsResource(selection()))) ? [{ value: selection(), label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
+        ]));
+  const sessionOptions = createMemo(() => ([
+          { value: '', label: i18n.t('terminal.settings.defaultsTarget') },
+          ...sessions().filter(session => { const selected = target(); const state = selected?.kind === 'widget' ? widgetState(selected.id)?.state : undefined; return state?.kind === 'terminal' && state.session_ids.includes(session.id); }).map(session => ({ value: session.id, label: session.name || session.id })),
+          ...(target()?.sessionId && !valid() ? [{ value: target()!.sessionId!, label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
+        ]));
   return <div class="space-y-4" data-testid="terminal-settings-panel">
-    <SettingsResourceToolbar label={i18n.t('terminal.settings.target')} actions={
-      <Button size="sm" variant="ghost" icon={RefreshIcon} onClick={() => { void catalog?.refresh(); void Promise.resolve(refetch()).then(() => setStreamRestart(value => value + 1)); }} disabled={snapshot.loading}>{i18n.t('common.actions.refresh')}</Button>
-    }><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.target')} value={selection()} options={[
-      { value: '', label: i18n.t('terminal.settings.defaultsTarget') },
-      ...sessions().map(session => ({ value: terminalSettingsResource({ kind: 'session', id: session.id }), label: session.name || session.id })),
-      ...widgets().map((widget, index) => ({ value: terminalSettingsResource({ kind: 'widget', id: widget.widget_id }), label: i18n.t('terminal.settings.widgetTarget', { number: index + 1 }) })),
-    ]} onChange={resource => env.openSettings('terminal', { resource: resource || undefined })} />
-    </SettingsResourceToolbar>
-    <Show when={target()?.kind === 'widget'}><SettingsResourceToolbar label={i18n.t('terminal.settings.sessionTarget')}><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.sessionTarget')} value={target()?.sessionId ?? ''} options={[
-      { value: '', label: i18n.t('terminal.settings.defaultsTarget') },
-      ...sessions().filter(session => { const state = widgetState(target()!.id)?.state; return state?.kind === 'terminal' && state.session_ids.includes(session.id); }).map(session => ({ value: session.id, label: session.name || session.id })),
-    ]} onChange={sessionId => env.openSettings('terminal', { resource: terminalSettingsResource({ kind: 'widget', id: target()!.id, ...(sessionId ? { sessionId } : {}) }) })} /></SettingsResourceToolbar></Show>
+    <SettingsResourceHeader active={navigationActive()} onBack={props.resource ? () => chooseTarget(parentResource()) : undefined} onRoot={() => chooseTarget('')} path={
+      <div class="settings-resource-segments">
+        <div data-settings-resource-picker><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.target')} value={selection()} options={targetOptions()} onChange={chooseTarget} /></div>
+        <Show when={target()?.kind === 'widget'}><ChevronRight class="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /><div data-settings-resource-picker><Select section="terminal" class="w-full" ariaLabel={i18n.t('terminal.settings.sessionTarget')} value={target()?.sessionId ?? ''} options={sessionOptions()} onChange={sessionId => chooseTarget(terminalSettingsResource({ kind: 'widget', id: target()!.id, ...(sessionId ? { sessionId } : {}) }))} /></div></Show>
+      </div>
+    }><Button size="icon" variant="ghost" icon={RefreshIcon} aria-label={i18n.t('common.actions.refresh')} onClick={() => { if (!navigationActive()) return; void catalog?.refresh(); void Promise.resolve(refetch()).then(() => setStreamRestart(value => value + 1)); }} disabled={snapshot.loading} /></SettingsResourceHeader>
     <Show when={streamError()}><p role="alert">{streamError()}</p></Show>
     <Show when={snapshot.error || error()}><p role="alert">{error() || String(snapshot.error)}</p></Show>
     <Show when={!valid()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>

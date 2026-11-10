@@ -86,9 +86,8 @@ export function ContainerSettingsPanel(props: { resource?: string }) {
   const [visited, setVisited] = createSignal<string[]>([]);
   createEffect(() => { const id = target(); if (id && ids().includes(id)) setVisited(old => old.includes(id) ? old : [...old, id]); });
   return <div class="space-y-5 min-w-0" data-testid="container-settings-panel" aria-busy={services.loading}>
-    <SettingsResourceHeader active={presented()}><div class="settings-resource-header">
-      <Show when={target()}><div data-settings-resource-picker><Select section="containers" class="w-full" value={target()} onChange={choose}
-        options={[{ value: '', label: i18n.t('containers.services.title') }, ...(serviceData() ?? []).map(service => ({ value: service.service_id, label: service.name })), ...(target() && !ids().includes(target()) ? [{ value: target(), label: i18n.t('settings.targetUnavailable'), disabled: true }] : [])]} ariaLabel={i18n.t('containers.services.title')} /></div></Show>
+    <SettingsResourceHeader active={presented()} path={<Show when={target()}><div data-settings-resource-picker><Select section="containers" class="w-full" value={target()} onChange={choose}
+        options={[{ value: '', label: i18n.t('containers.services.title') }, ...(serviceData() ?? []).map(service => ({ value: service.service_id, label: service.name })), ...(target() && !ids().includes(target()) ? [{ value: target(), label: i18n.t('settings.targetUnavailable'), disabled: true }] : [])]} ariaLabel={i18n.t('containers.services.title')} /></div></Show>}><div class="settings-resource-header">
       <Button data-settings-config-refresh size="icon" variant="ghost" icon={Refresh} disabled={services.loading || !ctx.canInteract()} onClick={() => { if (!presented() || !ctx.canInteract()) return; void refetch(); setRefreshRevision(value => value + 1); }} aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} />
     </div></SettingsResourceHeader>
     <Show when={!target() && ids().length}><SettingsResourceList label={i18n.t('containers.services.title')}>

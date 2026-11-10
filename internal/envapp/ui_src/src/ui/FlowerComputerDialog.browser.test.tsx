@@ -99,6 +99,27 @@ it('uses embedded presentation when a contextual setup is registered with the Se
   expect(close).not.toHaveBeenCalled();
 });
 
+it('keeps local parent navigation when a settings host does not project resource headers', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const [target, setTarget] = createSignal<SettingsTarget | null>(null);
+  const [entry, setEntry] = createSignal<SettingsPanelRegistration>();
+  const close = vi.fn();
+  const stop = render(() => <FloeConfigProvider><LayoutProvider><SettingsPanelContext.Provider value={{
+    open: setTarget, close, target, present: () => true, register: value => { setEntry(value); return () => setEntry(undefined); },
+  }}><FlowerComputerConnections open threadID="thread" onOpenChange={close} copy={copy}
+    adapter={{ runtime: { display_name: 'Test environment', runtime_id: 'test', runtime_kind: 'env_local', carrier_kind: 'server', subtitle: '' }, computerManagement: { loadEnvironment: async () => environment } as never }} />
+    <Show when={entry()}>{current => current().render()}</Show>
+  </SettingsPanelContext.Provider></LayoutProvider></FloeConfigProvider>, host);
+  dispose = () => { stop(); host.remove(); };
+  await ready();
+  await userEvent.click(button(copy.manage));
+  const parent = host.querySelector<HTMLButtonElement>('[data-computer-subpage-navigation] button');
+  expect(parent).not.toBeNull();
+  await userEvent.click(parent!);
+  expect(host.querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('overview');
+  expect(close).not.toHaveBeenCalled();
+});
+
 for (const width of [1000, 390]) {
   it(`hands missing Ubuntu desktop components to Flower at ${width}px`, async () => {
     await page.viewport(width, 800);

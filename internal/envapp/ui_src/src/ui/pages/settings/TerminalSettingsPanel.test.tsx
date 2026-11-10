@@ -22,12 +22,11 @@ const state = vi.hoisted(() => ({
 vi.mock('@floegence/floe-webapp-core', () => ({ useResolvedFloeConfig: () => ({ persist: {} }), useTheme: () => ({ resolvedTheme: () => 'light' }) }));
 vi.mock('@floegence/floe-webapp-core/ui', () => ({
   Button: (props: any) => <button disabled={props.disabled} onClick={props.onClick}>{props.children}</button>,
-  Select: (props: any) => <select aria-label={props.ariaLabel ?? props['aria-label']} value={props.value} onChange={event => props.onChange(event.currentTarget.value)}>{props.options.map((option: any) => <option value={option.value}>{option.label}</option>)}</select>,
+  Select: (props: any) => <select aria-label={props.ariaLabel ?? props['aria-label']} value={props.value} onChange={event => props.onChange(event.currentTarget.value)}>{props.options.map((option: any) => <option value={option.value} disabled={option.disabled}>{option.label}</option>)}</select>,
 }));
 vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string, values?: { number: number }) => values ? `${key} ${values.number}` : key }) }));
 vi.mock('../EnvContext', () => ({ useEnvContext: () => ({ resourceCacheAccess: () => state.access(), env: () => ({ permissions: { can_read: true, can_write: state.permission(), can_execute: true } }), openSettings: state.open }) }));
 vi.mock('./EnvSettingsPageContext', () => ({ useEnvSettingsPage: () => ({ canInteract: () => state.access().phase === 'ready', canAdmin: () => state.permission() }) }));
-vi.mock('./SettingsPrimitives', () => ({ SettingsResourceToolbar: (props: { label: string; children: import('solid-js').JSX.Element; actions?: import('solid-js').JSX.Element }) => <div aria-label={props.label}>{props.children}{props.actions}</div> }));
 vi.mock('../../services/terminalSessionCatalog', () => ({ useTerminalSessionCatalog: () => ({ sessions: () => state.sessions(), refresh: state.refresh }) }));
 vi.mock('../../services/terminalPreferences', () => ({ ensureTerminalPreferencesInitialized: () => {}, useTerminalPreferences: () => state.preferences, TERMINAL_MIN_FONT_SIZE: 10, TERMINAL_MAX_FONT_SIZE: 20 }));
 vi.mock('../../services/workbenchLayoutApi', () => ({ getWorkbenchLayoutSnapshot: state.snapshot, putWorkbenchWidgetState: state.put, connectWorkbenchLayoutEventStream: state.stream }));
@@ -186,7 +185,8 @@ it('drops saved state for widgets removed by a full layout and never reuses it f
   editor().onFontSizeChange(16); await settle(); expect(editor().fontSize).toBe(16);
   emit(2, { ...snapshot(2), widgets: [widget('widget-b')], widget_states: [] }); await settle();
   expect(editorElement()).toBeUndefined(); expect(host.textContent).toContain('settings.targetUnavailable');
-  expect([...targetSelect().options].some(option => option.value.includes('widget-a'))).toBe(false);
+  expect([...targetSelect().options].some(option => !option.disabled && option.value.includes('widget-a'))).toBe(false);
+  expect([...targetSelect().options].find(option => option.value.includes('widget-a'))?.textContent).toBe('settings.targetUnavailable');
   emit(3, { ...snapshot(3), widgets: [widget(), widget('widget-b')], widget_states: [] }); await settle();
   expect(editor().fontSize).toBe(12);
   emit(4, { ...snapshot(4), widget_states: [widgetState(3, ['session-a'], 19)] }); await settle();
@@ -197,7 +197,8 @@ it('does not resurrect a removed widget from a late successful font response', a
   await mount({ kind: 'widget', id: 'widget-a' }); const pending = deferred<RuntimeWorkbenchWidgetState>(); state.put.mockReturnValueOnce(pending.promise);
   editor().onFontSizeChange(16); await settle(); emit(3, { ...snapshot(3), widgets: [], widget_states: [] }); await settle();
   pending.resolve(widgetState(2, ['session-a'], 16)); await settle(); expect(editorElement()).toBeUndefined(); expect(host.textContent).toContain('settings.targetUnavailable');
-  expect([...targetSelect().options].some(option => option.value.includes('widget-a'))).toBe(false);
+  expect([...targetSelect().options].some(option => !option.disabled && option.value.includes('widget-a'))).toBe(false);
+  expect([...targetSelect().options].find(option => option.value.includes('widget-a'))?.textContent).toBe('settings.targetUnavailable');
 });
 
 it('retains the same editor and input drafts while switching stable settings targets', async () => {

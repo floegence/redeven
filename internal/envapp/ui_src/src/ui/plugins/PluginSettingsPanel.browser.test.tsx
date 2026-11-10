@@ -51,7 +51,7 @@ async function mount(width: number, installed?: PluginSettingsOwner) {
 it.each([390, 1100])('uses a labelled Floe resource picker and preserves author drafts at %ipx', async width => {
   await mount(width);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await expect.element(dialog.getByRole('group', { name: 'Author preview' })).toBeVisible();
+  await expect.element(dialog.getByRole('group', { name: 'Plugin generation' })).toBeVisible();
   const picker = dialog.getByRole('combobox', { name: 'Plugin configuration' });
   await page.getByRole('button', { name: 'Draft A', exact: true }).click();
   await expect.element(dialog.getByRole('textbox', { name: 'Connection draft' })).toBeVisible();

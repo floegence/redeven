@@ -147,6 +147,16 @@ assert.match(read('internal/envapp/ui_src/src/ui/plugins/PluginConnectionsDialog
 
 // IMPORTANT: Product navigation cannot reintroduce obsolete backup interfaces.
 assert.match(settings, /data-settings-parent/);
+// IMPORTANT: Path identity and parent navigation follow the active product owner.
+assert.match(page, /data-settings-resource-path/);
+assert.match(page, /data-settings-category-parent/);
+assert.match(settings, /resourcePath=\{resourceHeader\(\)\?\.path\}/);
+assert.match(read('internal/settings_ui/src/SettingsResourceHeader.tsx'), /if \(publish && props.active\) onCleanup/);
+assert.match(shell, /supportsResourceHeader: true/);
+assert.match(read('internal/flower_ui/src/FlowerComputerConnections.tsx'), /settingsHost\?\.supportsResourceHeader === true/);
+assert.match(read('internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx'), /settings\.plugins\.generation/);
+assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx'), /'settings\.plugins\.preview'/);
+
 assert.match(read('desktop/src/welcome/DesktopSettingsDialog.tsx'), /data-settings-parent/);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/settings-resources.css'), /settings-resource-row \{[^}]*min-width: 0/s);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/ContainerSettingsPanel.tsx'), /<ContainerServiceBrandMark engine=\{service.engine\}/);

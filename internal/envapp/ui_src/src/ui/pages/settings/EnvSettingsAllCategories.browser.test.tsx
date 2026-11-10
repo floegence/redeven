@@ -187,7 +187,7 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   }
   expect(header.querySelectorAll('.redeven-settings-header')).toHaveLength(1);
   const refresh = [...header.querySelectorAll<HTMLButtonElement>('button')].filter(button => button.getAttribute('aria-label') === copy.t('common.actions.refresh'));
-  expect(refresh.length, `${section}: refresh belongs to its API owner`).toBe(genericRefreshOwners.has(section) || ['containers', 'services', 'plugins'].includes(section) ? 1 : 0);
+  expect(refresh.length, `${section}: refresh belongs to its API owner`).toBe(genericRefreshOwners.has(section) || ['terminal', 'containers', 'services', 'plugins'].includes(section) ? 1 : 0);
   expect(header.querySelector('[aria-label="Back to Flower"]')).toBeNull();
   expect(dialog.querySelectorAll('.flower-extensions-header')).toHaveLength(0);
   expect([...panel.querySelectorAll<HTMLElement>('h1')].filter(node => node.checkVisibility() && !node.classList.contains('sr-only')), `${section}: no second visible page heading`).toHaveLength(0);
@@ -565,7 +565,7 @@ it('retains exact service drafts through real resource switches, invalid targets
 
 it.each(['appearance','terminal','browser','containers','services','plugins','logging'] as const)('retires %s category selector portal on navigation', async section => {
  await mount(1440); const panel = await openCategory(section);
- const selector=(['containers','services','plugins'].includes(section) ? document.querySelector<HTMLElement>('.redeven-settings-header-resource [role=combobox]') : panel.querySelector<HTMLElement>('[role=combobox]'))!; expect(selector).not.toBeNull();
+ const selector=(['terminal','containers','services','plugins'].includes(section) ? document.querySelector<HTMLElement>('.redeven-settings-header-resource [role=combobox]') : panel.querySelector<HTMLElement>('[role=combobox]'))!; expect(selector).not.toBeNull();
  selector.click();
  await expect.poll(() => document.querySelectorAll('[role=listbox]').length).toBeGreaterThan(0);
  session.open({section:section==='appearance'?'terminal':'appearance'});
@@ -584,7 +584,7 @@ it('hidden browser option cannot persist a frame rate choice', async () => {
 
 
 it('stale selected terminal option cannot navigate from another category', async () => {
- await mount(1440); const panel=await openCategory('terminal'); panel.querySelector<HTMLElement>('[role=combobox]')!.click();
+ await mount(1440); await openCategory('terminal'); document.querySelector<HTMLElement>('[data-settings-resource-path] [role=combobox]')!.click();
  await expect.poll(() => document.querySelectorAll('[role=option]').length).toBeGreaterThan(0);
  const option=[...document.querySelectorAll<HTMLElement>('[role=option]')].find(node=>node.getAttribute('aria-selected')!=='true')!;
  session.open({section:'appearance'}); option.click(); await new Promise(resolve=>setTimeout(resolve,0));
@@ -614,6 +614,33 @@ it.each([320, 1024])('uses one icon list and header-owned resource navigation at
     if (width === 320) expect(header.querySelector('[role=combobox]')!.getBoundingClientRect().width).toBeGreaterThan(150);
     await page.screenshot({ path: `../../../../dist/settings-resources/detail-${width}-${section}.png` });
     expect(panel?.querySelector('[data-settings-resource-toolbar]')).toBeNull();
+  }
+});
+
+it.each([320, 1440])('shows the exact resource in the header path and returns through its category at %ipx', async width => {
+  await mount(width, 'zh-CN');
+  for (const section of ['containers', 'services', 'plugins'] as const) {
+    session.open({ section });
+    const live = () => document.querySelector<HTMLElement>(`[data-testid="settings-section-${section}"]`)!;
+    await expect.poll(() => live()?.querySelector('[data-settings-resource-list] button'), { timeout: 5000 }).not.toBeNull();
+    const row = live().querySelector<HTMLButtonElement>('[data-settings-resource-list] button')!;
+    const name = row.getAttribute('aria-label')!;
+    await userEvent.click(row);
+    const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
+    await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent).toContain(name);
+    expect(header.querySelectorAll('[data-settings-resource-picker]')).toHaveLength(1);
+    const path = header.querySelector<HTMLElement>('[data-settings-resource-path]')!;
+    expect(path.checkVisibility()).toBe(true);
+    expect(path.querySelector('[role=combobox]')!.getBoundingClientRect().width).toBeGreaterThan(150);
+    expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+    expect(path.getBoundingClientRect().right).toBeLessThanOrEqual(header.getBoundingClientRect().right);
+    await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/${section}-${width}.png` });
+    const parent = header.querySelector<HTMLButtonElement>('[data-settings-category-parent]')!;
+    if (width >= 768) await userEvent.click(parent);
+    else await userEvent.click(header.querySelector<HTMLElement>('[data-settings-parent]')!);
+    await expect.poll(() => session.target()).toEqual({ section });
+    expect(header.querySelector('[data-settings-resource-path]')).toBeNull();
+    expect(api.mutations).not.toHaveBeenCalled();
   }
 });
 

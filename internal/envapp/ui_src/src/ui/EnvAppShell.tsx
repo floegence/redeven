@@ -1300,6 +1300,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [settingsPanels, setSettingsPanels] = createSignal<readonly SettingsPanelRegistration[]>([]);
   const settingsPanelHost = {
     target: settingsSession.target, present: settingsSession.present,
+    supportsResourceHeader: true,
     open: (target: import('../../../../settings_ui/src/settingsSession').SettingsTarget) => openSettings(target.section as EnvSettingsSection, { resource: target.resource }),
     close: () => settingsSession.close(),
     register: (entry: SettingsPanelRegistration) => {

@@ -455,7 +455,7 @@
     },
     "plugins": {
       "installed": "已安裝外掛",
-      "preview": "作者預覽",
+      "generation": "外掛程式生成",
       "previewEmpty": "目前沒有外掛預覽",
       "target": "外掛設定",
       "noOptions": "未提供設定項目",

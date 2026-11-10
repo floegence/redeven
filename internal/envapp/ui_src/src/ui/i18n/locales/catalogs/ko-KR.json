@@ -455,7 +455,7 @@
     },
     "plugins": {
       "installed": "설치된 플러그인",
-      "preview": "작성자 미리보기",
+      "generation": "플러그인 생성",
       "previewEmpty": "사용 가능한 플러그인 미리보기가 없습니다",
       "target": "플러그인 설정",
       "noOptions": "제공된 설정 항목 없음",

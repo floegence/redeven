@@ -1868,7 +1868,7 @@ export const enUS = defineDictionary({
     moveFailed: 'Move failed',
   },
   settings: {
-    plugins: {"installed": "Installed plugins", "preview": "Author preview", "previewEmpty": "No plugin previews available", "target": "Plugin configuration", "noOptions": "No configuration options", "unavailable": "Configuration unavailable"},
+    plugins: {"installed": "Installed plugins", "generation": "Plugin generation", "previewEmpty": "No plugin previews available", "target": "Plugin configuration", "noOptions": "No configuration options", "unavailable": "Configuration unavailable"},
     "conversationDefaults": {"title": "Personal conversation defaults", "description": "Remembered model, reasoning and working directory for new conversations. Composer choices also update these defaults.", "environmentDirectory": "Use the environment working directory"}, "workbench": {"canvasTheme": "Workbench canvas theme", "themes": {"default": "Default", "vibrancy": "Vibrancy", "mica": "Mica", "midnight": "Midnight", "aurora": "Aurora", "terminal": "Terminal"}},
     runtimeTitle: 'Settings',
     operationUnknown: 'The operation result is not confirmed. Refresh to check its status before making another change.',

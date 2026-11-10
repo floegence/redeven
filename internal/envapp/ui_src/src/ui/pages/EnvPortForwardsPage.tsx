@@ -4108,10 +4108,9 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
         </div>
       </main>
 
-      </>}><SettingsResourceHeader active={!!settingsHost?.present() && settingsHost.target()?.section === 'services'}><div class="settings-resource-header">
-        <Show when={settingsHost?.target()?.resource}><div data-settings-resource-picker><Select section="services" ariaLabel={i18n.t('webServices.collection.title')} value={settingsHost?.target()?.resource ?? ''}
+      </>}><SettingsResourceHeader active={!!settingsHost?.present() && settingsHost.target()?.section === 'services'} path={<Show when={settingsHost?.target()?.resource}><div data-settings-resource-picker><Select section="services" ariaLabel={i18n.t('webServices.collection.title')} value={settingsHost?.target()?.resource ?? ''}
           options={[{ value: '', label: i18n.t('webServices.collection.title') }, ...managedState().map(service => ({ value: service.service_id, label: managedServicePresentation(service, i18n).name, description: settingsServiceDescription(service) })), ...(settingsHost?.target()?.resource && !managedSettingsService() ? [{ value: settingsHost.target()!.resource!, label: i18n.t('settings.targetUnavailable'), disabled: true }] : [])]}
-          onChange={id => ctx.openSettings('services', { resource: id || undefined })} /></div></Show>
+          onChange={id => ctx.openSettings('services', { resource: id || undefined })} /></div></Show>}><div class="settings-resource-header">
         <Button variant="ghost" size="icon" aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} disabled={managedLoading()} onClick={() => { if (!settingsHost?.present() || settingsHost.target()?.section !== 'services') return; void loadManaged(false); setManagedSettingsRevision(value => value + 1); }}><RefreshIcon class="size-3.5" /></Button>
       </div></SettingsResourceHeader><Show when={!settingsHost?.target()?.resource}>
         <Show when={!managedLoading() && !managedState().length}><p role="status" class="text-xs text-muted-foreground">{i18n.t('webServices.empty.title')}</p></Show>

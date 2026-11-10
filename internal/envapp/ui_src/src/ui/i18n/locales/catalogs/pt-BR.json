@@ -455,7 +455,7 @@
     },
     "plugins": {
       "installed": "Plugins instalados",
-      "preview": "Prévia do autor",
+      "generation": "Geração de plugins",
       "previewEmpty": "Nenhuma prévia de plugin disponível",
       "target": "Configuração do plugin",
       "noOptions": "Sem opções de configuração",

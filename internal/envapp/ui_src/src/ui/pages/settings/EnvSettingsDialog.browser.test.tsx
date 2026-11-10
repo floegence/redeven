@@ -13,7 +13,9 @@ import { envComputerViewerFrameRate } from '../../services/computerViewerPrefere
 import { readWorkbenchLocalPreferences, writeWorkbenchTheme } from '../../services/workbenchLocalPreferences';
 import { useTerminalPreferences } from '../../services/terminalPreferences';
 import type { EnvSettingsPageContextValue } from './EnvSettingsPageContext';
-import { SettingsPanelContext } from '../../../../../../settings_ui/src/SettingsPanelHost';
+import { SettingsPanelContext, type SettingsPanelRegistration } from '../../../../../../settings_ui/src/SettingsPanelHost';
+import { FlowerComputerConnections } from '../../../../../../flower_ui/src/FlowerComputerConnections';
+import { computerUseEnUS } from '../../../../../../flower_ui/src/computerUseCopy';
 import { agentPluginsFixture } from '../../flower/agentPluginsFixture';
 import { I18nProvider } from '../../i18n';
 import { writeStoredLanguagePreference } from '../../i18n/storage';
@@ -26,6 +28,7 @@ let setLoading: (value: boolean) => void;
 let settingsError: () => Error | null;
 let setSettingsError: (value: Error | null) => void;
 let fromFlower = false;
+let openContextualBrowser: (value: boolean) => void;
 const changes = vi.fn();
 const refresh = vi.fn(async () => undefined);
 const returnToFlower = vi.fn(() => session.close());
@@ -47,7 +50,7 @@ function LiveTerminalFixture() {
   return null;
 }
 const save = vi.fn(async () => { setLoading(true); return snapshot; });
-const adapter = { runtime: { display_name: 'Test environment' }, computerManagement: { loadEnvironment: async () => ({ hostname: 'Test environment', platform: 'linux', managed: { state: 'ready' }, desktop: { state: 'ready' }, chrome: { installations: [], profiles: [] } }) }, loadSettings: async () => snapshot, canMutate: true, saveDefaultPermission: save, saveModelProfile: save, extensions: {
+const adapter = { runtime: { display_name: 'Test environment' }, computerManagement: { loadEnvironment: async () => ({ hostname: 'Test environment', platform: 'linux', managed: { state: 'ready' }, desktop: { state: 'ready' }, chrome: { installations: [], profiles: [] } }), loadExtensionStatus: vi.fn(async () => ({ installations: [], profiles: [] })), setupExtension: vi.fn(), openExtension: vi.fn() }, loadSettings: async () => snapshot, canMutate: true, saveDefaultPermission: save, saveModelProfile: save, extensions: {
   canInteract: () => true, canAdmin: () => true, plugins: agentPluginsFixture(),
   listSkills: async () => ({ skills: [], catalog_version: 1 }), listSkillSources: async () => ({ items: [] }), listMCP: async () => ({ servers: [] }),
 } };
@@ -78,15 +81,20 @@ vi.mock('../../services/localApi', async original => ({ ...await original<object
 } }));
 beforeEach(async () => { fromFlower = false; writeStoredLanguagePreference('en-US'); vi.spyOn(console, 'warn'); await page.viewport(1440, 1000); terminals.getLayout.mockResolvedValue(layout); terminals.stream.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))); });
 afterEach(() => { dispose?.(); localStorage.clear(); document.body.replaceChildren(); window.history.replaceState({}, '', '/'); vi.clearAllMocks(); vi.restoreAllMocks(); });
-function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage') {
+function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage', contextualBrowser = false) {
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => {
     session = createSettingsSession({ history: true });
     [loading, setLoading] = createSignal(false);
     [settingsError, setSettingsError] = createSignal<Error | null>(null);
     [admin, setAdmin] = createSignal(true);
+    const [registrations, setRegistrations] = createSignal<readonly SettingsPanelRegistration[]>([]);
+    const [browserOpen, setBrowserOpen] = createSignal(false); openContextualBrowser = setBrowserOpen;
+    const register = (entry: SettingsPanelRegistration) => { setRegistrations(items => [...items, entry]); return () => setRegistrations(items => items.filter(item => item !== entry)); };
     if (!session.target()) session.open({ section });
-    return <I18nProvider><FloeProvider><TerminalSettingsAttachmentsProvider><LiveTerminalFixture /><SettingsPanelContext.Provider value={{ ...session, register: () => () => {} }}><EnvSettingsDialog onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={[]} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
+    return <I18nProvider><FloeProvider><TerminalSettingsAttachmentsProvider><LiveTerminalFixture /><SettingsPanelContext.Provider value={{ ...session, register, supportsResourceHeader: true }}>
+      {contextualBrowser && <FlowerComputerConnections open={browserOpen()} onOpenChange={setBrowserOpen} threadID="context-thread" installationOnly adapter={adapter as never} copy={computerUseEnUS} />}
+      <EnvSettingsDialog onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
   }, host);
 }
 it('retries a failed generic settings read within the current domain category', async () => {
@@ -382,13 +390,91 @@ it.each([1440, 320])('returns from an exact resource using the header without sa
   await expect.poll(() => document.querySelector<HTMLButtonElement>('[data-settings-parent]')?.checkVisibility()).toBe(true);
   const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
   const back = header.querySelector<HTMLButtonElement>('[data-settings-parent]')!;
+  await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent, { timeout: 5000 }).toContain('Workspace terminal');
+  const path = header.querySelector<HTMLElement>('[data-settings-resource-path]')!;
+  expect(path.textContent).toContain('Workbench terminal 1');
+  expect(path.textContent).toContain('Workspace terminal');
+  expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   expect(back.getBoundingClientRect().right).toBeLessThan(header.getBoundingClientRect().right);
+  await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/terminal-${width}.png` });
+  await userEvent.click(back);
+  await expect.poll(() => session.target()).toEqual({ section: 'terminal', resource: terminalSettingsResource({ kind: 'widget', id: 'widget-a' }) });
   await userEvent.click(back);
   await expect.poll(() => session.target()).toEqual({ section: 'terminal' });
   expect(session.present()).toBe(true);
   expect(document.querySelector('[data-settings-parent]')).toBeNull();
   expect(terminals.configure).not.toHaveBeenCalled();
   expect(terminals.attach).not.toHaveBeenCalled();
+});
+
+it.each([1440, 320])('projects browser subpages into the header and retires hidden navigation at %ipx', async width => {
+  mount('browser'); await page.viewport(width, 900);
+  const panel = () => document.querySelector<HTMLElement>('[data-testid=settings-section-browser]')!;
+  await expect.poll(() => panel().querySelector('.flower-computer-capability-action')).not.toBeNull();
+  await userEvent.click(panel().querySelector<HTMLElement>('.flower-computer-capability-action')!);
+  const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
+  await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
+  expect(panel().querySelector('[data-computer-subpage-navigation]')).toBeNull();
+  expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/browser-${width}.png` });
+  session.open({ section: 'appearance' });
+  await expect.poll(() => header.querySelector('[data-settings-resource-path]')).toBeNull();
+  session.open({ section: 'browser' });
+  await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
+  session.open({ section: 'browser', resource: 'unavailable-owner' });
+  await expect.poll(() => header.querySelector('[data-settings-resource-path]')).toBeNull();
+  session.open({ section: 'browser' });
+  await expect.poll(() => header.querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
+  await userEvent.click(header.querySelector<HTMLElement>('[data-settings-parent]')!);
+  await expect.poll(() => panel().querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('overview');
+  expect(header.querySelector('[data-settings-resource-path]')).toBeNull();
+  expect(header.querySelector('[data-settings-parent]')).toBeNull();
+});
+
+it.each([1440, 320])('shows each browser setup ancestor and returns one level at %ipx', async width => {
+  mount('browser'); await page.viewport(width, 900);
+  const panel = () => document.querySelector<HTMLElement>('[data-testid=settings-section-browser]')!;
+  await expect.poll(() => panel().querySelectorAll<HTMLButtonElement>('.flower-computer-capability-action')[1]?.disabled).toBe(false);
+  await userEvent.click(panel().querySelectorAll<HTMLButtonElement>('.flower-computer-capability-action')[1]);
+  const setup = () => [...panel().querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === computerUseEnUS.setupChrome);
+  await expect.poll(setup).toBeDefined();
+  await userEvent.click(setup()!);
+  const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
+  const path = () => header.querySelector<HTMLElement>('[data-settings-resource-path]')!;
+  await expect.poll(() => path()?.textContent).toContain(computerUseEnUS.connectionTitle);
+  expect(path().textContent).toContain(computerUseEnUS.chromeTitle);
+  expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+  await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/browser-setup-${width}.png` });
+  await userEvent.click(header.querySelector<HTMLButtonElement>('[data-settings-parent]')!);
+  await expect.poll(() => panel().querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('chrome');
+  expect(path().textContent).not.toContain(computerUseEnUS.connectionTitle);
+  await userEvent.click(header.querySelector<HTMLButtonElement>('[data-settings-parent]')!);
+  await expect.poll(() => panel().querySelector('[data-flower-computer-panel]')?.getAttribute('data-flower-computer-panel')).toBe('overview');
+  expect(path()).toBeNull();
+  expect(adapter.computerManagement.setupExtension).not.toHaveBeenCalled();
+  expect(adapter.computerManagement.openExtension).not.toHaveBeenCalled();
+});
+
+it.each([1440, 320])('shows the path of a contextual browser owner without transferring its context at %ipx', async width => {
+  mount('appearance', true); await page.viewport(width, 900);
+  openContextualBrowser(true);
+  const header = () => document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
+  await expect.poll(() => header().querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
+  expect(session.target()).toEqual({ section: 'browser', resource: 'context-thread' });
+  expect(document.querySelectorAll('[role=dialog]')).toHaveLength(1);
+  expect(header().scrollWidth).toBeLessThanOrEqual(header().clientWidth);
+  session.open({ section: 'appearance' });
+  await expect.poll(() => header().querySelector('[data-settings-resource-path]')).toBeNull();
+  session.open({ section: 'browser', resource: 'context-thread' });
+  await expect.poll(() => header().querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
+  await userEvent.click(header().querySelector<HTMLElement>('[data-settings-parent]')!);
+  await expect.poll(() => session.target()).toEqual({ section: 'browser' });
+  expect(header().querySelector('[data-settings-resource-path]')).toBeNull();
+  session.open({ section: 'browser', resource: 'context-thread' });
+  await expect.poll(() => header().querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
+  session.close();
+  session.open({ section: 'appearance' });
+  await expect.poll(() => header().querySelector('[data-settings-resource-path]')).toBeNull();
 });
 
 it.each([1440, 320])('renders storage in the actual retained dialog with one category title at %ipx', async width => {

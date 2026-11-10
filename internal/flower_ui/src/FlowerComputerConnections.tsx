@@ -1,5 +1,6 @@
+import { SettingsResourceHeader, SettingsResourceHeaderContext } from '../../settings_ui/src/SettingsResourceHeader';
 import { HostedSettingsPanel, useSettingsPanelHost } from '../../settings_ui/src/SettingsPanelHost';
-import { createEffect, createMemo, createSignal, createUniqueId, For, on, onCleanup, Show } from 'solid-js';
+import { children, createEffect, createMemo, createSignal, createUniqueId, For, on, onCleanup, Show, useContext } from 'solid-js';
 import { Button, Dialog, StableText } from '@floegence/floe-webapp-core/ui';
 import { ChevronLeft, ChevronRight, Globe, Info, MonitorPointer, Plus, Refresh, Settings, Shield, Sparkles } from '@floegence/floe-webapp-core/icons';
 import type { FlowerManagedProfile, FlowerComputerAccess, FlowerComputerCapability, FlowerComputerEnvironment, FlowerComputerInventory, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
@@ -23,6 +24,7 @@ export function FlowerComputerConnections(props: {
   desktopRepairPending?: boolean;
 }) {
   const settingsHost = useSettingsPanelHost();
+  const headerHost = useContext(SettingsResourceHeaderContext);
   const embeddedPresentation = () => props.embedded || !!settingsHost;
   const capabilityID = createUniqueId();
   const [page, setPage] = createSignal<Page>('overview');
@@ -168,7 +170,15 @@ export function FlowerComputerConnections(props: {
   const rootPage = () => props.installationOnly ? 'managed' : props.desktopSetup ? 'diagnostics' : 'overview';
   const embeddedBack = () => embeddedPresentation() && !props.connectionOnly && page() !== rootPage();
   const back = () => go(page() === 'setup' ? 'chrome' : rootPage());
+  // IMPORTANT: A host must explicitly consume resource headers before its
+  // local navigation is removed. Hidden category roots never own a target path.
+  const hostedNavigation = () => settingsHost?.supportsResourceHeader === true && !props.embedded;
+  const navigationActive = () => props.open && (!settingsHost || settingsHost.present() && settingsHost.target()?.section === 'browser' && settingsHost.target()?.resource === (props.embedded ? undefined : props.threadID || undefined));
+  const returnToRoot = () => { if (!navigationActive()) return; if (hostedNavigation()) settingsHost!.open({ section: 'browser' }); else go(rootPage()); };
+  const returnToParent = () => { if (!navigationActive()) return; if (embeddedBack()) back(); else returnToRoot(); };
+  const headerPath = children(() => <div class="settings-resource-segments"><Show when={page() === 'setup'}><Button variant="ghost" size="sm" onClick={() => { if (navigationActive()) go('chrome'); }}>{props.copy.chromeTitle}</Button><ChevronRight class="size-3 shrink-0" aria-hidden="true" /></Show><span class="settings-resource-current" title={title()}>{title()}</span></div>);
   return <HostedSettingsPanel embedded={props.embedded} target={{ section: 'browser', resource: props.threadID || undefined }} open={props.open} onClose={() => props.onOpenChange(false)}
+    header={() => navigationActive() ? { path: headerPath(), actions: undefined, onBack: returnToParent, onRoot: returnToRoot } : undefined}
     fallback={body => (<Dialog open={props.open} onOpenChange={props.onOpenChange}
     title={<span class="flower-computer-title"><Show when={page() === 'chrome' || page() === 'setup' || props.connectionOnly} fallback={<Show when={page() === 'managed' || (page() === 'diagnostics' && diagnostic() === 'managed')} fallback={<MonitorPointer aria-hidden="true" />}><FlowerComputerBrandIcon kind="chromium" /></Show>}><FlowerComputerBrandIcon kind="chrome" /></Show>{title()}</span>}
     closeLabel={props.copy.close} class={props.connectionOnly ? 'flower-computer-dialog w-[min(36rem,94vw)] max-w-[36rem]' : 'flower-computer-dialog w-[min(42rem,94vw)] max-w-[42rem]'}
@@ -176,7 +186,8 @@ export function FlowerComputerConnections(props: {
     >
 {body}</Dialog>)}>
     <div class="flower-computer-content" data-presentation={embeddedPresentation() ? 'embedded' : 'standalone'}>
-    <Show when={embeddedBack()}><div class="flower-computer-subpage-navigation" data-computer-subpage-navigation>
+    <Show when={headerHost && !hostedNavigation()}><SettingsResourceHeader active={navigationActive() && embeddedBack()} onBack={returnToParent} onRoot={returnToRoot} path={headerPath()} /></Show>
+    <Show when={embeddedBack() && !headerHost && !hostedNavigation()}><div class="flower-computer-subpage-navigation" data-computer-subpage-navigation>
       <Button size="sm" variant="ghost" icon={ChevronLeft} onClick={back}>{props.copy.back}</Button><h3>{title()}</h3>
     </div></Show>
     <Show when={!props.connectionOnly} fallback={<Show when={management()?.loadExtensionStatus && management()?.setupExtension && management()?.openExtension && props.adapter.canMutate !== false} fallback={<p role="alert">{props.copy.setupRequired}</p>}>

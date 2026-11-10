@@ -123,15 +123,14 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
     ...installedItems().map(item => ({ value: pluginInstalledSettingsResource(item.pluginInstanceID!), label: item.displayName, disabled: !item.networkConnectors?.length, group: 'installed', groupLabel: i18n.t('settings.plugins.installed') })),
     ...(props.resource && !selectedDraft() && !installedItem() ? [{ value: props.resource, label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
     ...(draftData() ?? []).map(draft => ({ value: pluginAuthorSettingsResource({ draftID: draft.id, workspaceID: draft.workspace_id! }),
-      label: draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled'), disabled: draftAvailability()[draft.workspace_id!] !== undefined && !draftAvailability()[draft.workspace_id!]?.hasOptions, group: 'author-previews', groupLabel: i18n.t('settings.plugins.preview') }))]);
+      label: draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled'), disabled: draftAvailability()[draft.workspace_id!] !== undefined && !draftAvailability()[draft.workspace_id!]?.hasOptions, group: 'plugin-generation', groupLabel: i18n.t('settings.plugins.generation') }))]);
   // IMPORTANT: Settings owns connection configuration only. Plugin Center's
   // catalog, installation, updates and removal remain in its standalone modal.
   return <div class="redeven-settings-stack" data-plugin-settings>
-    <SettingsResourceHeader active={active()}><div class="settings-resource-header">
-      <Show when={props.resource}><div data-settings-resource-picker><Select section="plugins" class="w-full" ariaLabel={i18n.t('settings.plugins.target')}
+    <SettingsResourceHeader active={active()} path={<Show when={props.resource}><div data-settings-resource-picker><Select section="plugins" class="w-full" ariaLabel={i18n.t('settings.plugins.target')}
         value={resourceValue()} options={resourceOptions()}
         // IMPORTANT: Explicit reselection alone releases a pinned preview identity.
-        onOptionSelect={option => choose(option.value)} /></div></Show>
+        onOptionSelect={option => choose(option.value)} /></div></Show>}><div class="settings-resource-header">
       <Button size="icon" variant="ghost" icon={Refresh} aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} disabled={!authority() || drafts.loading || preview.loading} onClick={retry} />
     </div></SettingsResourceHeader>
     <Show when={drafts.error}><div role="alert" class="text-sm text-destructive">{i18n.t('uiCopy.plugin.creation.draftsLoadFailed')} <Button variant="ghost" onClick={retry}>{i18n.t('common.actions.retry')}</Button></div></Show>
@@ -139,7 +138,7 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
       <Show when={installedItems().length}><SettingsResourceList label={i18n.t('settings.plugins.installed')}>
         <For each={installedItems()}>{item => <SettingsResourceRow label={item.displayName} onClick={item.networkConnectors?.length ? () => choose(pluginInstalledSettingsResource(item.pluginInstanceID!)) : undefined}><PluginIcon item={item} size="card" /><span class="settings-resource-copy"><span class="settings-resource-name">{item.displayName}</span><Show when={!item.networkConnectors?.length}><span class="settings-resource-status">{i18n.t('settings.plugins.noOptions')}</span></Show></span></SettingsResourceRow>}</For>
       </SettingsResourceList></Show>
-      <Show when={draftData()?.length}><section class="space-y-2"><h3 class="text-xs font-medium text-muted-foreground">{i18n.t('settings.plugins.preview')}</h3><SettingsResourceList label={i18n.t('settings.plugins.preview')}>
+      <Show when={draftData()?.length}><section class="space-y-2"><h3 class="text-xs font-medium text-muted-foreground">{i18n.t('settings.plugins.generation')}</h3><SettingsResourceList label={i18n.t('settings.plugins.generation')}>
         <For each={draftData()}>{draft => <DraftRow draft={draft} />}</For>
       </SettingsResourceList></section></Show>
       <Show when={!props.installed?.loading && !drafts.loading && !drafts.error && !installedItems().length && !draftData()?.length}><p class="text-xs text-muted-foreground">{i18n.t('uiCopy.plugin.connections.empty')}</p></Show>
