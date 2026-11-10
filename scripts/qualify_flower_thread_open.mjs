@@ -395,17 +395,19 @@ try {
       };
       const fullWindow = await readHistory({ limit: 150 });
       const fullItems = fullWindow.current.items;
-      assert.equal(fullItems.length, 150, 'The fixture must contain a complete reading window.');
+      assert.ok(fullItems.length > 0 && fullItems.length <= 150, 'The canonical window must respect its public item bound.');
       const selection = { item_ids: fullItems.map(item => item.id) };
       const selectedWindow = await readHistory(selection);
-      assert.deepEqual(selectedWindow.current.items, fullItems, 'Selection must preserve every canonical item and its order.');
+      assert.deepEqual(selectedWindow.current.items.map(item => item.id), selection.item_ids, 'Selection must preserve every canonical identity and its order.');
+      // The byte budget may shorten previews differently for an explicit
+      // selection. Repeating that same selection must preserve exact contents.
+      const repeatedWindow = await readHistory(selection);
+      assert.deepEqual(repeatedWindow.current.items, selectedWindow.current.items, 'Repeated selection must preserve exact canonical contents.');
       selections.push({ bytes: Buffer.byteLength(JSON.stringify(selection)), items: selection.item_ids.length, source: 'explicit-http', exact: true });
       evidence.historySelections = selections;
-      // The same complete window can be below 8 KiB with short canonical IDs.
-      // Require the real 150-item reading window here; the product HTTP test
-      // TestServerFlowerHistoryAcceptsCompleteReadingSelection independently
-      // exercises long released-writer identities above the 8 KiB boundary.
-      assert.ok(selections.some(read => read.items === 150), 'Exercise a complete 150-item reading selection.');
+      // Real metadata can reach the 512 KiB byte bound before 150 items. The
+      // mandatory TestServerFlowerHistoryAcceptsCompleteReadingSelection
+      // independently qualifies all 150 identities above the 8 KiB request bound.
       assert.ok(new Set(evidence.historyScroll.map(step => step.ordinal)).size > 2, 'Historical windows must advance.');
       await page.screenshot({ path: output + '.history.png' });
       if (visualFrames) evidence.historyVisualGeometry = await page.evaluate(() => {

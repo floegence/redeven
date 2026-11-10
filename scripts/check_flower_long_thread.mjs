@@ -25,6 +25,9 @@ export function runGate({ fast = false, execute = spawnSync, exists = existsSync
   run([path.join(ui, 'node_modules/vitest/vitest.mjs'), 'run', '--root', root, '--config', path.join(ui, 'vite.config.ts'), '--environment=node', '--maxWorkers=2', ...fastTests.filter(file => !file.endsWith('.client.test.ts')).map(file => 'internal/flower_ui/src/' + file)]);
   run([path.join(root, 'desktop/node_modules/vitest/vitest.mjs'), 'run', '--config', 'vitest.client.config.mts', ...fastTests.filter(file => file.endsWith('.client.test.ts')).map(file => '../internal/flower_ui/src/' + file)], path.join(root, 'desktop'));
   if (fast) return;
+  const selection = execute('go', ['test', './internal/codeapp/appserver', '-run', '^TestServerFlowerHistoryAcceptsCompleteReadingSelection$', '-count=1'], { cwd: root, stdio: 'inherit', env: { ...process.env, GOWORK: 'off' }, timeout: 300000 });
+  if (selection.error) throw selection.error;
+  if (selection.status !== 0) throw new Error('Complete 150-item HTTP history selection failed');
   for (const file of browserTests) if (!exists(path.join(ui, 'src/ui', file))) throw new Error('Missing browser regression: ' + file);
   // Keep the fixed per-process deadline as the suite grows. Every browser
   // regression still runs once, before the unchanged sustained workload.
