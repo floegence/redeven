@@ -25,6 +25,7 @@
 .redeven-settings-category-parent { min-width: 0; max-width: 220px; padding-inline: 6px; color: var(--muted-foreground); }
 .redeven-settings-category-parent > span { overflow: hidden; text-overflow: ellipsis; }
 .redeven-settings-header-resource { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 360px; }
+.redeven-settings-header-resource:has([data-settings-resource-picker] ~ [data-settings-resource-picker]) { flex-basis: 560px; }
 .redeven-settings-header-resource [data-settings-resource-picker] { min-width: 0; width: 100%; }
 .redeven-settings-header > .redeven-settings-header-actions { display: flex; flex: none; align-items: center; }
 .settings-resource-segments { display: flex; align-items: center; min-width: 0; gap: 8px; flex: 1; }

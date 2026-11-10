@@ -394,6 +394,9 @@ it.each([1440, 320])('returns from an exact resource using the header without sa
   const path = header.querySelector<HTMLElement>('[data-settings-resource-path]')!;
   expect(path.textContent).toContain('Workbench terminal 1');
   expect(path.textContent).toContain('Workspace terminal');
+  for (const picker of path.querySelectorAll<HTMLElement>('[role=combobox]')) {
+    expect(picker.getBoundingClientRect().width).toBeGreaterThan(width >= 768 ? 220 : 150);
+  }
   expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
   expect(back.getBoundingClientRect().right).toBeLessThan(header.getBoundingClientRect().right);
   await page.screenshot({ path: `../../../../dist/settings-breadcrumbs/terminal-${width}.png` });
