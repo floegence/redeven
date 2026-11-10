@@ -32,6 +32,9 @@
   font-size: 0.8125rem;
 }
 [data-plugin-directory-card] { box-shadow: none; }
+[data-plugin-card-name], [data-plugin-card-description] { white-space: normal; overflow-wrap: anywhere; }
+[data-plugin-card-description] { min-height: 36px; }
+[data-plugin-card-metadata] > [data-market-adoption] { min-width: 0; }
 @media (pointer: coarse) {
   [data-plugin-center-card-actions] button,
   [data-plugin-center-card-actions] [role='button'] { min-width: 44px; min-height: 44px; }

@@ -885,7 +885,7 @@ describe('PluginCenterView', () => {
     expect(mount.querySelector('[data-plugin-center-item="catalog:database"]')).toBeNull();
   });
 
-  it('keeps header controls within narrow viewports by wrapping search onto its own row', () => {
+  it('groups search sorting and filtering in one responsive toolbar region', () => {
     const mount = document.createElement('div');
     document.body.append(mount);
     dispose = render(() => (
@@ -902,12 +902,9 @@ describe('PluginCenterView', () => {
     const search = mount.querySelector('[data-plugin-center-search]') as HTMLInputElement;
     const searchField = search.closest('label') as HTMLElement;
     const actions = searchField.parentElement as HTMLElement;
-    // Toolbar wraps on narrow viewports: actions container has flex-wrap and w-full
-    expect(actions.classList).toContain('flex-wrap');
-    expect(actions.classList).toContain('w-full');
-    // Search occupies a controlled second row on narrow screens.
-    expect(searchField.classList).toContain('order-last');
-    expect(searchField.classList).toContain('w-full');
+    expect(actions.hasAttribute('data-plugin-center-search-controls')).toBe(true);
+    expect(actions.querySelector('.plugin-center-sorting')).not.toBeNull();
+    expect(actions.querySelector('.plugin-center-compact-filter')).not.toBeNull();
     expect(searchField.classList).toContain('min-w-0');
   });
 

@@ -1406,7 +1406,8 @@ describe('plugin management browser geometry and interaction', () => {
     const card = host.querySelector<HTMLElement>('[data-plugin-center-item="instance:metrics"]')!.closest('[data-plugin-directory-card]')!;
     expect(getComputedStyle(card).minHeight).toBe('144px');
     expect(card.getBoundingClientRect().height).toBeGreaterThanOrEqual(144);
-    expect(card.getBoundingClientRect().height).toBeLessThan(176);
+    // Identity and a genuine two-line summary remain compact without clipping.
+    expect(card.getBoundingClientRect().height).toBeLessThan(192);
     host.querySelector<HTMLButtonElement>('[data-plugin-center-card-menu="instance:metrics"]')!.click();
     await settle();
 

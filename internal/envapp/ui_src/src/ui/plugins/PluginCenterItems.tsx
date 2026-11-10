@@ -118,7 +118,7 @@ function PluginDirectoryCard(props: Parameters<typeof PluginCenterItem>[0]): JSX
       role="article"
       data-plugin-directory-card={props.item.inventoryKey}
       class={cn(
-        'redeven-plugin-directory-card flex min-h-[144px] min-w-0 flex-col gap-2.5 p-3',
+        'redeven-plugin-directory-card flex min-h-[144px] min-w-0 flex-col gap-2 p-3',
         PLUGIN_ENTER_MOTION_CLASS,
         props.selected && 'bg-[var(--floe-state-selected)]',
       )}
@@ -133,19 +133,18 @@ function PluginDirectoryCard(props: Parameters<typeof PluginCenterItem>[0]): JSX
         aria-label={`${displayName()}: ${i18n.t('uiCopy.plugin.viewDetails')}`}
         onClick={(event) => props.onOpenDetails(event.currentTarget)}
       >
-        <span class="flex min-w-0 items-start gap-2.5 overflow-hidden">
+        <span data-plugin-card-identity class="flex w-full min-w-0 items-start gap-2.5">
           <PluginIcon item={props.item} size="card" />
-          <span class="min-w-0 flex-1 pt-0.5">
-            <span class="line-clamp-2 break-words text-[13px] font-medium leading-[18px]" title={displayName()} lang={presentation()?.resolved_locale} dir="auto">{displayName()}</span>
-            <span class="mt-1 flex flex-wrap gap-1">
-              <PluginSourceBadge item={props.item} />
-
+          <span class="min-w-0 flex-1">
+            <span class="flex min-w-0 items-start justify-between gap-2">
+              <span data-plugin-card-name class="line-clamp-2 min-w-0 break-words text-[13px] font-semibold leading-[18px]" title={displayName()} lang={presentation()?.resolved_locale} dir="auto">{displayName()}</span>
+              <PluginSourceBadge item={props.item} class="shrink-0" />
             </span>
-            <Show when={props.item.officialCatalog}><span class="block h-5"><MarketAdoption kind="plugin" value={props.item.officialCatalog?.adoption} /></span></Show>
+            <span class="mt-0.5 block truncate text-[11px] leading-4 text-muted-foreground" title={publisher()} lang={presentation()?.resolved_locale} dir="auto">{publisher()}</span>
           </span>
         </span>
         <Show when={(runtimeRecovery() && runtimeRecovery()?.state !== 'ready') || (summary()?.trim() && summary()?.trim() !== displayName().trim())}>
-        <span class="line-clamp-2 break-words text-xs leading-[18px] text-muted-foreground" lang={presentation()?.resolved_locale} dir="auto">
+        <span data-plugin-card-description class="line-clamp-2 w-full break-words text-xs leading-[18px] text-muted-foreground" lang={presentation()?.resolved_locale} dir="auto">
           <Show when={runtimeRecovery() && runtimeRecovery()?.state !== 'ready'} fallback={(
             <Show when={summary()?.trim() !== displayName().trim()}>{summary()}</Show>
           )}>
@@ -155,13 +154,13 @@ function PluginDirectoryCard(props: Parameters<typeof PluginCenterItem>[0]): JSX
           </Show>
         </span>
         </Show>
-        <span class="mt-auto flex w-full min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-          <span class="min-w-0 truncate" title={publisher()} lang={presentation()?.resolved_locale} dir="auto">{publisher()}</span>
+        <span data-plugin-card-metadata class="mt-auto flex min-h-5 w-full min-w-0 items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <Show when={props.item.officialCatalog && props.item.lifecycleState === 'not_installed'}><MarketAdoption kind="plugin" value={props.item.officialCatalog?.adoption} /></Show>
+          <Show when={props.item.lifecycleState !== 'not_installed'}><PluginStatusBadge item={props.item} class="max-w-[50%] truncate" /></Show>
+          <Show when={props.item.processStatus}><PluginProcessStatusBadge state={props.item.processStatus!.state} class="min-w-0 truncate" /></Show>
           <Show when={version()}>
-            {(value) => <><span aria-hidden="true">·</span><span class="max-w-[35%] shrink-0 truncate" title={`v${value()}`}>v{value()}</span></>}
+            {(value) => <span class="ml-auto max-w-[35%] shrink-0 truncate tabular-nums" title={`v${value()}`}>v{value()}</span>}
           </Show>
-          <Show when={props.item.lifecycleState !== 'not_installed'}><PluginStatusBadge item={props.item} class="ml-auto max-w-[50%] truncate" /></Show>
-          <Show when={props.item.processStatus}><PluginProcessStatusBadge state={props.item.processStatus!.state} class="max-w-[50%] truncate" /></Show>
         </span>
       </button>
       <div class="flex min-w-0 items-center gap-1.5" data-plugin-center-card-actions>

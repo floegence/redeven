@@ -6,7 +6,8 @@ import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
 import { PluginPlatformRequestError } from '@floegence/redevplugin-ui';
 import { FeedbackIndicator, type FeedbackIndicatorEntry, StableText, Button, Input, Tabs, Dropdown, type DropdownItem } from '@floegence/floe-webapp-core/ui';
 import './plugin-center-compact.css';
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createRenderEffect, createSignal, createUniqueId, onCleanup, type JSX } from 'solid-js';
+import { createStore, reconcile } from 'solid-js/store';
 import { cn, createUIFirstSelection } from '@floegence/floe-webapp-core';
 import { AlertTriangle, ArrowLeft, Check, Filter, History, CheckCircle, ChevronDown, Download, MoreHorizontal, Play, Refresh, RefreshIcon, Search, Shield, Wand, X } from '@floegence/floe-webapp-core/icons';
 
@@ -296,6 +297,10 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
     () => props.pluginOwnerScope,
   );
   const visibleItems = () => activeTab() === 'discover' ? orderedItems() : matchingItems();
+  // Preserve card nodes and keyboard focus while passive evidence replaces DTOs.
+  // This is a keyed rendering projection; inventory remains the sole authority.
+  const [directory, setDirectory] = createStore<{ items: { inventoryKey: string; item: () => PluginInventoryItem }[] }>({ items: [] });
+  createRenderEffect(() => setDirectory('items', reconcile(visibleItems().map(item => ({ inventoryKey: item.inventoryKey, item: () => item })), { key: 'inventoryKey' })));
   const loading = createMemo(() => props.loading || Boolean(props.preparing));
   const errorMessage = createMemo(() => {
     const error = props.error ?? commandError();
@@ -664,58 +669,68 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
             aria-busy={loading()}
             class="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(min(248px,100%),1fr))] items-start gap-2.5 overflow-y-auto p-3"
           >
-            <For each={visibleItems()}>
-              {(item, index) => (
-                <PluginCenterItem
-                  item={item}
-                  activityPinned={(props.activityPinnedInventoryKeys ?? []).includes(item.inventoryKey)}
-                  onSetActivityPin={props.onSetActivityPin ? (pinned) => props.onSetActivityPin?.(item.inventoryKey, pinned) : undefined}
-                  tab={activeTab()}
-                  selected={selectedItem()?.inventoryKey === item.inventoryKey}
-                  canManage={canManage()}
-                  canOpenSurfaces={canOpenSurfaces()}
-                  runtimeRecovery={item.pluginInstanceID ? props.runtimeRecoveryByInstanceID?.[item.pluginInstanceID] : undefined}
-                  onRetryRuntimeRecovery={item.pluginInstanceID ? () => props.onRetryRuntimeRecovery?.(item.pluginInstanceID) : undefined}
-                  managementDisabled={loading() || itemManagementPending(item)}
-                  commandPendingType={pendingCommandTypeForItem(item)}
-                  installOperation={installOperationForItem(item)}
-                  announceInstallStatus={selectedInventoryKey() !== item.inventoryKey}
-                  entranceDelayMs={Math.min(index() * 18, 126)}
-                  onOpenDetails={(target) => openDetails(item.inventoryKey, target)}
-                  onInstall={() => installItem(item)}
-                  onUpdate={() => requestUpdate(item)}
-                  onEnable={() => {
-                    if (!item.pluginInstanceID || item.managementRevision === undefined) return;
-                    void runCommand({
-                      type: 'enable',
-                      pluginInstanceID: item.pluginInstanceID,
-                      expectedManagementRevision: item.managementRevision,
-                    });
-                  }}
-                  onDisable={() => {
-                    if (!item.pluginInstanceID || item.managementRevision === undefined) return;
-                    void runCommand({
-                      type: 'disable',
-                      pluginInstanceID: item.pluginInstanceID,
-                      expectedManagementRevision: item.managementRevision,
-                    });
-                  }}
-                  onUninstall={() => {
-                    if (!item.pluginInstanceID) return;
-                    setSelectedInventoryKey(item.inventoryKey);
-                    // Narrow layouts replace the card with details. The
-                    // confirmation returns to that visible destination.
-                    detailHeadingRef?.focus({ preventScroll: true });
-                    setUninstallChoiceFor(item.pluginInstanceID);
-                  }}
-                  onOpenSurface={() => openItemSurface(item)}
-                  onRetryInstall={() => {
-                    const pluginInstanceID = item.pluginInstanceID ?? item.officialCatalog?.pluginInstanceID;
-                    if (pluginInstanceID) void props.onRetryInstall?.(pluginInstanceID);
-                  }}
-                  onReviewInstall={() => installItem(item)}
-                />
-              )}
+            <For each={directory.items}>
+              {(entry, index) => {
+                const item = () => entry.item();
+                const runtimeRecovery = () => {
+                  const id = item().pluginInstanceID;
+                  return id ? props.runtimeRecoveryByInstanceID?.[id] : undefined;
+                };
+                return (
+                  <PluginCenterItem
+                    item={item()}
+                    activityPinned={(props.activityPinnedInventoryKeys ?? []).includes(item().inventoryKey)}
+                    onSetActivityPin={props.onSetActivityPin ? (pinned) => props.onSetActivityPin?.(item().inventoryKey, pinned) : undefined}
+                    tab={activeTab()}
+                    selected={selectedItem()?.inventoryKey === item().inventoryKey}
+                    canManage={canManage()}
+                    canOpenSurfaces={canOpenSurfaces()}
+                    runtimeRecovery={runtimeRecovery()}
+                    onRetryRuntimeRecovery={item().pluginInstanceID ? () => props.onRetryRuntimeRecovery?.(item().pluginInstanceID) : undefined}
+                    managementDisabled={loading() || itemManagementPending(item())}
+                    commandPendingType={pendingCommandTypeForItem(item())}
+                    installOperation={installOperationForItem(item())}
+                    announceInstallStatus={selectedInventoryKey() !== item().inventoryKey}
+                    entranceDelayMs={Math.min(index() * 18, 126)}
+                    onOpenDetails={(target) => openDetails(item().inventoryKey, target)}
+                    onInstall={() => installItem(item())}
+                    onUpdate={() => requestUpdate(item())}
+                    onEnable={() => {
+                      const current = item();
+                      if (!current.pluginInstanceID || current.managementRevision === undefined) return;
+                      void runCommand({
+                        type: 'enable',
+                        pluginInstanceID: current.pluginInstanceID,
+                        expectedManagementRevision: current.managementRevision,
+                      });
+                    }}
+                    onDisable={() => {
+                      const current = item();
+                      if (!current.pluginInstanceID || current.managementRevision === undefined) return;
+                      void runCommand({
+                        type: 'disable',
+                        pluginInstanceID: current.pluginInstanceID,
+                        expectedManagementRevision: current.managementRevision,
+                      });
+                    }}
+                    onUninstall={() => {
+                      const current = item();
+                      if (!current.pluginInstanceID) return;
+                      setSelectedInventoryKey(current.inventoryKey);
+                      // Narrow layouts replace the card with details. The
+                      // confirmation returns to that visible destination.
+                      detailHeadingRef?.focus({ preventScroll: true });
+                      setUninstallChoiceFor(current.pluginInstanceID);
+                    }}
+                    onOpenSurface={() => openItemSurface(item())}
+                    onRetryInstall={() => {
+                      const pluginInstanceID = item().pluginInstanceID ?? item().officialCatalog?.pluginInstanceID;
+                      if (pluginInstanceID) void props.onRetryInstall?.(pluginInstanceID);
+                    }}
+                    onReviewInstall={() => installItem(item())}
+                  />
+                );
+              }}
             </For>
             <Show when={showAddCard()}>
               <PluginAddCard onCreate={props.onCreatePlugin} onMarket={() => { clearAllFilters(); selectTab('discover'); }} onInstall={() => openExternalDialog()} />
@@ -868,7 +883,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
 }
 
 function PluginCenterShell(props: {
- sorting?: JSX.Element;
+  sorting?: JSX.Element;
   showTitle?: boolean;
   idPrefix?: string;
   visible?: boolean;
@@ -992,7 +1007,8 @@ function PluginCenterShell(props: {
             </Show>
             <Show when={props.showTitle !== false}><h1 class="truncate text-[length:var(--floe-type-body)] font-medium">{i18n.t('uiCopy.plugin.centerTitle')}</h1></Show>
           </div></Show>
-          <label class="relative order-last block w-full min-w-0 basis-full sm:order-none sm:ml-auto sm:max-w-[480px] sm:flex-1 sm:basis-auto">
+          <div data-plugin-center-search-controls class="flex min-w-0 flex-1 items-center gap-2 sm:ml-auto">
+          <label class="relative block min-w-0 flex-1">
               <span class="sr-only">{i18n.t('uiCopy.plugin.searchPlaceholder')}</span>
               <Input
                 leftIcon={<Search class="h-3.5 w-3.5" />}
@@ -1011,6 +1027,7 @@ function PluginCenterShell(props: {
             triggerClass="plugin-center-filter-trigger" trigger={<><Filter class="h-4 w-4" /><Show when={activeFilterCount()}><span>{activeFilterCount()}</span></Show></>}
             items={[{ id: 'clear', label: i18n.t('uiCopy.plugin.clearFilters'), disabled: !props.filtersActive }, ...filterGroups.map(group => ({ id: group.id, label: i18n.t('uiCopy.plugin.filterSelection', { dimension: group.dimension, value: group.items.find(item => item.id === group.value)?.label ?? '' }), children: group.items.map(item => ({ ...item, id: `${group.id}:${item.id}`, icon: () => item.id === group.value ? <Check class="h-4 w-4" /> : <span class="h-4 w-4" /> })) }))]}
             onSelect={id => { if (id === 'clear') props.onClearFilters(); else { const [groupID, value] = id.split(':'); filterGroups.find(group => group.id === groupID)?.onSelect(value); } }} /></div>
+          </div>
           <div class="plugin-center-management ml-auto flex shrink-0 items-center gap-1.5">
             <Show when={props.canManage && props.onCreatePlugin}>
               <Button variant="default" size="sm" data-plugin-center-create-plugin aria-label={i18n.t('uiCopy.plugin.creationTitle')} title={i18n.t('uiCopy.plugin.creationTitle')} onClick={() => props.onCreatePlugin?.()}><Wand class="h-3.5 w-3.5" /><span>{i18n.t('uiCopy.plugin.creationTitle')}</span></Button>
@@ -1220,8 +1237,8 @@ export function PluginCenterDetails(props: {
                   <X class="h-4 w-4" />
                 </Button>
               </div>
-              <Show when={item().officialCatalog}><MarketAdoption kind="plugin" value={item().officialCatalog?.adoption} /></Show>
               <PluginIdentityHeader item={item()} description headingRef={(element) => { detailHeading = element; props.detailHeadingRef?.(element); }} headingId={props.headingId} />
+              <Show when={item().officialCatalog}><MarketAdoption kind="plugin" value={item().officialCatalog?.adoption} /></Show>
 
               <Show when={props.runtimeRecovery}>
                 {(recovery) => (

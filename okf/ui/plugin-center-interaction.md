@@ -18,6 +18,8 @@ Center owns catalog/install/update/remove; exact installed/preview configuration
 
 Use released controls/cards/Tags/fills, no resting contours/lift/custom shadows. Floe owns focus/busy/disabled/Tabs/modal sizing. Keep primary details/actions outside scroll and disclose evidence. Source tabs equal width with ellipsis/full names; mobile targets>=44px. Progress never moves cards; long locales/themes/reduced motion remain usable. Filters retain identity; refresh stays outside grid. Card/detail pin state uses only a filled accented icon, without resting background, border or shadow. Ghost-button hover, keyboard focus, pressed state and mobile hit areas remain intact.
 
+Directory cards group icon/name/source on one identity row with publisher beneath; a wrapping two-line summary precedes a fixed-height metadata lane and actions. Discovery shows adoption/version; installed items prioritize state/version with adoption available in details. Passive evidence reconciles cards by inventory identity, preserving their nodes, keyboard focus and position without replaying entrance motion. Below768px search, icon-only sorting and filters share one row; sorting exposes its current choice in the tooltip and menu checkmark. Below544px Add plugin is a quiet horizontal action. No loading copy creates extra layout rows.
+
 ## Creation and persistence
 Creation/history are addressable lazy content with shell chrome, awaiting authenticated readiness. Dedicated threads stay outside ordinary lists; Back traverses detail→history→Center. Resize stable container/iframe across modes; ordinary Flower stays retained/hidden. Navigation awaits close/persistence and respects cancel. One ordinary Send; no synthetic creation prompt. Refresh preserves embedded selection.
 

@@ -1,5 +1,5 @@
 import { Dropdown } from '@floegence/floe-webapp-core/ui';
-import { ChevronDown, Download } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronDown, ChevronsUpDown, Download } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from '../i18n';
 import type { AdoptionCount, MarketSort } from './adoption';
 
@@ -7,12 +7,15 @@ export function MarketSortControl(props: { value: MarketSort; onChange: (value: 
   const i18n = useI18n();
   return <Dropdown
     align="end"
-    items={(['popular', 'total', 'updated', 'name'] as const).map(id => ({ id, label: i18n.t(`marketStatistics.${id}`) }))}
+    items={(['popular', 'total', 'updated', 'name'] as const).map(id => ({ id, label: i18n.t(`marketStatistics.${id}`),
+      icon: () => id === props.value ? <Check class="size-4" /> : <span class="size-4" />,
+    }))}
     onSelect={id => props.onChange(id as MarketSort)}
     triggerAriaLabel={i18n.t('marketStatistics.sort')}
     triggerClass="shrink-0 rounded-md"
-    trigger={<span data-market-sort class="inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-xs font-medium">
-      {i18n.t(`marketStatistics.${props.value}`)}<ChevronDown class="size-3.5" />
+    trigger={<span data-market-sort title={i18n.t(`marketStatistics.${props.value}`)} class="inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-xs font-medium">
+      <ChevronsUpDown class="market-sort-icon hidden size-4" />
+      <span data-market-sort-label>{i18n.t(`marketStatistics.${props.value}`)}</span><ChevronDown class="market-sort-chevron size-3.5" />
     </span>}
   />;
 }
