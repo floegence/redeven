@@ -1,0 +1,62 @@
+.automation-starter-icon {
+  --automation-art-ink: var(--info);
+  --automation-art-accent: var(--success);
+  --automation-art-light: color-mix(in srgb, var(--automation-art-ink) 64%, var(--redeven-surface-highlight-source));
+  --automation-art-paper: color-mix(in srgb, var(--automation-art-ink) 6%, var(--redeven-surface-highlight-source));
+  --automation-art-surface: color-mix(in srgb, var(--automation-art-ink) 9%, var(--card));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--automation-art-surface), color-mix(in srgb, var(--automation-art-ink) 4%, var(--card)));
+}
+.automation-starter-icon[data-starter="news"] {
+  --automation-art-ink: var(--warning);
+}
+.automation-starter-icon[data-starter="inspection"] {
+  --automation-art-ink: var(--success);
+  --automation-art-accent: var(--info);
+}
+.automation-node-art {
+  --automation-node-ink: var(--info);
+}
+.automation-workspace .automation-kind-icon.automation-node-art {
+  color: var(--automation-node-ink);
+  background: color-mix(in srgb, var(--automation-node-ink) 7%, var(--card));
+  box-shadow: none;
+}
+.automation-node-art[data-kind="agent"] {
+  --automation-node-ink: var(--foreground);
+}
+.automation-node-art[data-kind="tool"],
+.automation-node-art[data-kind="condition"] {
+  --automation-node-ink: var(--warning);
+}
+.automation-node-art[data-kind="join"],
+.automation-node-art[data-kind="deliver"] {
+  --automation-node-ink: var(--success);
+}
+.automation-dock .automation-kind-icon.automation-node-art {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+}
+@media (forced-colors: active) {
+  .automation-starter-icon[data-starter] {
+    --automation-art-ink: ButtonText;
+    --automation-art-light: ButtonText;
+    --automation-art-accent: ButtonText;
+    --automation-art-paper: ButtonFace;
+    --automation-art-surface: ButtonFace;
+    forced-color-adjust: none;
+    background: ButtonFace;
+  }
+  .automation-workspace .automation-kind-icon.automation-node-art {
+    color: ButtonText;
+    background: ButtonFace;
+    forced-color-adjust: auto;
+  }
+}

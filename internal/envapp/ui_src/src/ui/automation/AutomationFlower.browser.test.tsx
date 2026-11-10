@@ -1,8 +1,8 @@
 import "../../index.css";
 import "../flower-feature.css";
 import { render } from "solid-js/web";
-import { expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, commands, userEvent } from "vitest/browser";
 import { FlowerSurface } from "../../../../../flower_ui/src";
 import type { FlowerSurfaceAdapter } from "../../../../../flower_ui/src/contracts/flowerSurfaceContracts";
 import { withModelDirectoryFixture } from "../../../../../flower_ui/testing/modelDirectoryFixture";
@@ -18,8 +18,17 @@ import EnvAutomationPage from "../pages/EnvAutomationPage";
 import { starterDefinition } from "./templates";
 import { automationText } from "./messages";
 
+beforeEach(() => {
+  const warn = vi.spyOn(console, "warn");
+  onTestFinished(() => {
+    const calls = warn.mock.calls;
+    warn.mockRestore();
+    expect(calls.filter(args => String(args[0]).includes("computations created outside"))).toEqual([]);
+  });
+});
 let runtime: FlowerSurfaceAdapter;
 let mounts = 0;
+const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank" }));
 vi.mock("../pages/EnvAIPage", () => ({
   EnvAIPage: (props: EnvAIPageProps) => {
     mounts++;
@@ -56,7 +65,7 @@ vi.mock("../services/sessionHTTP", () => ({
   fetchSessionHTTP: vi.fn(),
   fetchSessionJSON: async (path: string) => {
     const definition = starterDefinition(
-      "news",
+      fixture.starter,
       (key) => automationText("zh-CN", key),
       "provider/model",
       "/work",
@@ -180,6 +189,7 @@ it.each(["light", "dark"])(
       .getByRole("button", { name: "关闭", exact: true })
       .last()
       .click();
+    await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
     await page
       .getByRole("button", { name: "用 Flower 设计", exact: true })
       .click();
@@ -198,3 +208,87 @@ it.each(["light", "dark"])(
     );
   },
 );
+
+it.each([
+  { theme: "light", width: 1440, history: false, reduced: false },
+  { theme: "dark", width: 1440, history: false, reduced: false },
+  { theme: "light", width: 390, history: false, reduced: false },
+  { theme: "light", width: 1440, history: false, reduced: true },
+  { theme: "dark", width: 1440, history: true, reduced: false },
+])("opens an unconfigured workflow directly in Flower and keeps the composer through first submission ($theme, $width, history=$history, reduced=$reduced)", async ({ theme, width, history, reduced }) => {
+  fixture.starter = "blank";
+  const media = commands as unknown as { emulateMediaPreferences: (p: { reducedMotion: "reduce" | "no-preference" }) => Promise<void> };
+  await media.emulateMediaPreferences({ reducedMotion: reduced ? "reduce" : "no-preference" });
+  onTestFinished(() => media.emulateMediaPreferences({ reducedMotion: "no-preference" }));
+  await page.viewport(width, 900);
+  localStorage.setItem("redeven_ui_language_preference", "zh-CN");
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  const snapshot = thread({ thread_id: "news-design", messages: history ? [{ id: "history", role: "assistant", content: "Your previous workflow discussion is retained.", status: "complete", created_at_ms: 1 }] : [], turns: [] });
+  const base = adapter();
+  runtime = {
+    ...base,
+    loadSettings: async () => withModelDirectoryFixture(await base.loadSettings()),
+    loadModelDirectory: async () => withModelDirectoryFixture(await base.loadSettings()).model_directory!,
+    listThreads: async () => [snapshot],
+    loadThread: async () => liveBootstrap(snapshot),
+    connectLiveStream: async function* ({ signal }) {
+      yield { schema_version: 3, kind: "ready", baseline_complete: true, summaries: [snapshot] };
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
+    },
+  };
+  const host = document.createElement("div");
+  host.style.cssText = `width:${width}px;height:900px`;
+  document.body.append(host);
+  mounts = 0;
+  const dispose = render(() => <I18nProvider><EnvAutomationPage /></I18nProvider>, host);
+  onTestFinished(() => {
+    dispose(); host.remove(); localStorage.clear(); document.documentElement.classList.remove("dark"); fixture.starter = "news";
+  });
+  await page.getByRole("button", { name: /工作流程 工作目标/ }).click();
+  expect(document.querySelectorAll(".automation-node")).toHaveLength(0);
+  expect(document.querySelector(".automation-tabs")).toBeNull();
+  expect(page.getByRole("button", { name: "立即运行", exact: true }).query()).toBeNull();
+  if (history) {
+    await expect.element(page.getByText("Your previous workflow discussion is retained.")).toBeVisible();
+    await expect.poll(() => document.querySelector(".automation-flower-entry")?.hasAttribute("hidden")).toBe(true);
+    expect(document.querySelector(".automation-flower-window textarea")).not.toBeNull();
+    expect(mounts).toBe(1);
+    return;
+  }
+  await expect.element(page.getByRole("heading", { name: "你希望自动完成什么？", exact: true })).toBeVisible();
+  expect(document.querySelector(".automation-flower-history")).toBeNull();
+  const editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
+  expect(editor).not.toBeNull();
+  await userEvent.fill(editor, "每天早上八点研究人工智能新闻，输出一份 HTML 日报。");
+  await expect.poll(() => document.querySelector(".automation-flower-entry")?.getAttribute("data-floating-presence")).toBe("open");
+  expect(document.querySelector(".automation-flower-window")).toBeNull();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  const toolbar = document.querySelector<HTMLElement>(".automation-toolbar")!.getBoundingClientRect();
+  expect(toolbar.height).toBeLessThanOrEqual(60);
+  if (!reduced) await page.screenshot({ path: `__screenshots__/flower-initial-${theme}-${width}.png` });
+  await userEvent.click(editor);
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await expect.poll(() => vi.mocked(base.launchTurn).mock.calls.length).toBe(1);
+  expect(vi.mocked(base.launchTurn).mock.calls[0][0].thread_id).toBe("news-design");
+  await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
+  expect(mounts).toBe(1);
+  await userEvent.fill(editor, "请保留每条新闻的原始来源。");
+  await expect.poll(() => document.querySelector(".automation-flower-window")?.getAttribute("data-floating-presence")).toBe("open");
+  const window = document.querySelector<HTMLElement>(".automation-flower-window")!;
+  const close = page.getByRole("button", { name: "关闭", exact: true }).last().element() as HTMLButtonElement;
+  close.click();
+  expect(window.getAttribute("data-floating-presence")).toBe("exiting");
+  expect(window.closest("[role=dialog]")?.getAttribute("aria-hidden")).toBe("true");
+  expect(window.contains(editor)).toBe(true);
+  if (!reduced) expect(getComputedStyle(window).transitionDuration).not.toBe("0s");
+  const reopen = page.getByRole("button", { name: "用 Flower 设计", exact: true }).element() as HTMLButtonElement;
+  reopen.click();
+  await expect.poll(() => window.getAttribute("data-floating-presence")).toBe("open");
+  expect(document.querySelector(".automation-flower-window textarea")).toBe(editor);
+  close.click();
+  await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
+  await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+  await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
+  expect(editor.value).toBe("请保留每条新闻的原始来源。");
+  expect(mounts).toBe(1);
+});

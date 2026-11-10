@@ -271,6 +271,9 @@ var DefinitionSchema string
 // Drafts can be incomplete; graph identity, references and bounds remain strict.
 func (d Definition) checkDraft() error {
 	for _, issue := range d.Validate() {
+		if issue.Field == "nodes" && issue.Code == "bounds" && len(d.Nodes) == 0 {
+			continue
+		}
 		if issue.Code == "required" && issue.Field != "title" && issue.Field != "goal" && issue.Field != "id" {
 			continue
 		}

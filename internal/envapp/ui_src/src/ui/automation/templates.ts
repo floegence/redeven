@@ -59,16 +59,6 @@ export function starterDefinition(
     require_review: true,
   };
   if (kind === 'blank') {
-    base.nodes = [
-      {
-        id: 'task',
-        title: translateAutomation('kinds.agent'),
-        kind: 'agent',
-        depends_on: [],
-        instruction: '',
-        output_schema: { type: 'object' },
-      },
-    ];
     return base;
   }
   if (kind === 'news')

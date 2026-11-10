@@ -8,6 +8,8 @@ import {
   type Run,
 } from './api';
 import { automationMessages, automationText } from './messages';
+import { automationFlowerMessages } from './automationFlowerMessages';
+import { automationArtifactMessages } from './automationArtifactMessages';
 import { starterDefinition } from './templates';
 import { SUPPORTED_LOCALES } from '../i18n/localeMeta';
 const node = (id: string, depends_on: string[] = []): FlowNode => ({
@@ -78,11 +80,11 @@ describe('workflow projection', () => {
               : Object.entries(flatten(child, name));
           }),
         );
-      const base = flatten(automationMessages['en-US']);
-      const actual = flatten(automationMessages[locale]);
+      const base = flatten({ ...automationMessages['en-US'], flowerEntry: automationFlowerMessages['en-US'], delivery: automationArtifactMessages['en-US'] });
+      const actual = flatten({ ...automationMessages[locale], flowerEntry: automationFlowerMessages[locale], delivery: automationArtifactMessages[locale] });
       expect(Object.keys(actual).sort()).toEqual(Object.keys(base).sort());
       for (const [key, text] of Object.entries(base)) {
-        expect(automationText(locale, key).trim()).not.toBe('');
+        expect(actual[key].trim()).not.toBe('');
         expect(actual[key].match(/\{[A-Za-z0-9_]+\}/g) ?? []).toEqual(
           text.match(/\{[A-Za-z0-9_]+\}/g) ?? [],
         );

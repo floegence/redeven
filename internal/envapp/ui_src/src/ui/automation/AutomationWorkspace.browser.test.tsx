@@ -18,6 +18,7 @@ declare module "vitest/browser" {
   }
 }
 import { AutomationWorkspace } from "./AutomationWorkspace";
+import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import type { Workflow, Definition, Schedule, Run } from "./api";
 import axe from "axe-core";
 import { LocalApiError } from "../services/localApi";
@@ -52,7 +53,7 @@ vi.mock("../services/sessionHTTP", () => ({
     state.calls.push(path);
     if (path.endsWith("/options"))
       return {
-        models: [{ id: "provider/model", label: "Test model" }],
+        models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model" }],
         default_directory: "/work",
       };
     const definition: Definition = state.saved ?? {
@@ -152,6 +153,15 @@ vi.mock("../services/sessionHTTP", () => ({
     throw new Error(path);
   },
 }));
+function renderTestFlower(surface: AutomationFlowerSurfaceProps) {
+  state.flowerMounts++;
+  return surface.embeddedConversation.render({
+    conversation: <p>Research sources, verify findings, then prepare the report.</p>,
+    composer: <div class="automation-test-flower"><label>Message Flower<textarea rows={3} /></label></div>,
+    actionLayout: () => "chat", actions: () => [], actionOverlays: undefined,
+    threadID: () => surface.embeddedConversation.threadID ?? "", submit: async () => {}, canSubmit: () => true,
+  });
+}
 let dispose: undefined | (() => void), host: HTMLDivElement;
 afterEach(() => {
   dispose?.();
@@ -182,18 +192,7 @@ async function mount(width = 1200, canWrite = true, select = true) {
       <AutomationWorkspace
         canWrite={canWrite}
         storageKey="acceptance"
-        renderFlower={() => {
-          state.flowerMounts++;
-          return (
-            <div class="automation-test-flower">
-              <p>Research sources, verify findings, then prepare the report.</p>
-              <label>
-                Message Flower
-                <textarea rows={3} />
-              </label>
-            </div>
-          );
-        }}
+        renderFlower={renderTestFlower}
       />
     ),
     host,
@@ -384,6 +383,10 @@ it("disables every editor input for a read-only viewer", async () => {
   ))
     expect(control.matches(":disabled")).toBe(true);
   expect(state.saved).toBeUndefined();
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Model", exact: true })).toBeDisabled();
+  await expect.element(page.getByRole("textbox", { name: "Goal", exact: true })).toBeDisabled();
+  await expect.element(page.getByRole("textbox", { name: "Working directory", exact: true })).toBeDisabled();
 });
 it("pauses an existing schedule while retaining an unsaved draft", async () => {
   state.schedule = {
@@ -426,6 +429,53 @@ it("restricts plugin analysis to host model and directory review", async () => {
   await expect
     .element(page.getByRole("textbox", { name: "Instruction", exact: true }))
     .toBeDisabled();
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Goal", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Model", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Research model", exact: true }).click();
+  await page.getByRole("textbox", { name: "Working directory", exact: true }).fill("/review");
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await expect.element(page.getByRole("spinbutton", { name: "Concurrency", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.model).toBe("provider/research");
+  expect(state.saved?.working_directory).toBe("/review");
+  expect(state.saved?.goal).toBe("Evidence from every source");
+});
+it("retains settings in the workflow draft and saves only explicit edits", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("A concise report with original sources");
+  await page.getByRole("button", { name: "Model", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Research model", exact: true }).click();
+  await page.getByRole("textbox", { name: "Working directory", exact: true }).fill("/reports");
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await page.getByRole("spinbutton", { name: "Concurrency", exact: true }).fill("4");
+  await page.getByRole("spinbutton", { name: "Timeout (seconds)", exact: true }).fill("1200");
+  await userEvent.click(page.getByRole("checkbox", { name: "Allow partial results", exact: true }).element().closest("label")!);
+  await expect.element(page.getByRole("checkbox", { name: "Allow partial results", exact: true })).toBeChecked();
+  expect(state.saved).toBeUndefined();
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved).toMatchObject({ goal: "A concise report with original sources", model: "provider/research", working_directory: "/reports", max_concurrent: 4, timeout_seconds: 1200, allow_partial: true });
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue("A concise report with original sources");
+});
+it("saves a zero-step draft, undoes the final removal, and adds a first step manually", async () => {
+  await mount();
+  await page.getByRole("button", { name: "Remove step", exact: true }).click();
+  await page.getByRole("button", { name: "Report", exact: true }).click();
+  await page.getByRole("button", { name: "Remove step", exact: true }).click();
+  expect(host.querySelectorAll(".automation-node")).toHaveLength(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.nodes).toEqual([]);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(host.querySelectorAll(".automation-node")).toHaveLength(1);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await page.getByRole("button", { name: "Fixed tool", exact: true }).click();
+  await page.getByRole("textbox", { name: "Source URL", exact: true }).fill("https://example.test/news");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.nodes).toHaveLength(1);
+  expect(state.saved?.nodes[0].kind).toBe("tool");
 });
 it("keeps 500 parallel item identities inspectable with reachable controls", async () => {
   const definition: Definition = {
@@ -468,9 +518,8 @@ it("keeps 500 parallel item identities inspectable with reachable controls", asy
   };
   await mount();
   await page.getByRole("button", { name: /^Runs/ }).click();
-  await page
-    .getByRole("combobox", { name: "Runs", exact: true })
-    .selectOptions("large");
+  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
+  await page.getByRole("menuitem").first().click();
   await expect
     .poll(() => host.querySelectorAll(".automation-attempt").length)
     .toBe(500);
@@ -530,9 +579,8 @@ it("downloads retained reports through the environment session transport", async
   });
   await mount();
   await page.getByRole("button", { name: "Artifacts", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Runs", exact: true })
-    .selectOptions("large");
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Completed/ }).click();
   await page.getByText("Download HTML", { exact: true }).click();
   await expect
     .poll(() => state.downloads)
@@ -707,6 +755,23 @@ it("creates from a template and filters workflows without an empty-state prompt"
     1,
   );
 });
+it("keeps the Flower draft when switching from a blank start to manual canvas editing", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: /Blank workflow/ }).click();
+  await expect.element(page.getByRole("heading", { name: "What would you like to automate?", exact: true })).toBeVisible();
+  expect(state.saved?.nodes).toEqual([]);
+  const editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
+  await userEvent.fill(editor, "Retain my initial goal");
+  await page.getByRole("button", { name: "Fixed tool", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Source URL", exact: true })).toBeVisible();
+  await expect.poll(() => document.querySelector(".automation-flower-entry")?.hasAttribute("hidden")).toBe(true);
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Design with Flower", exact: true }).click();
+  await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
+  expect(editor.value).toBe("Retain my initial goal");
+  expect(state.flowerMounts).toBe(1);
+});
 it.each(["light", "dark"])(
   "captures the Chinese %s library, canvas and scheduling surfaces",
   async (theme) => {
@@ -786,15 +851,7 @@ it.each(["light", "dark"])(
           <AutomationWorkspace
             canWrite
             storageKey="visual-acceptance"
-            renderFlower={() => (
-              <div class="automation-test-flower">
-                <p>我会先收集新闻来源，并行核对原始材料，再生成日报。</p>
-                <label>
-                  消息
-                  <textarea rows={3} placeholder="继续完善这个流程…" />
-                </label>
-              </div>
-            )}
+            renderFlower={renderTestFlower}
           />
         </I18nProvider>
       ),
@@ -849,6 +906,10 @@ it.each(["light", "dark"])(
       .getByRole("button", { name: "关闭", exact: true })
       .last()
       .click();
+    await page.getByRole("button", { name: "流程设置", exact: true }).click();
+    await settleFloatingWindows();
+    await page.screenshot({ path: `__screenshots__/redesign-settings-${theme}.png` });
+    await page.getByRole("button", { name: "关闭", exact: true }).last().click();
     await page.getByRole("button", { name: "运行计划", exact: true }).click();
     await settleFloatingWindows();
     await page.screenshot({
@@ -887,9 +948,8 @@ it.each(["light", "dark"])(
       .last()
       .click();
     await page.getByRole("button", { name: /^运行记录/ }).click();
-    await page
-      .getByRole("combobox", { name: "运行记录", exact: true })
-      .selectOptions("large");
+    await page.getByRole("button", { name: "运行记录", exact: true }).last().click();
+    await page.getByRole("menuitem").first().click();
     await settleFloatingWindows();
     await page.screenshot({
       path: `__screenshots__/redesign-runs-${theme}.png`,
@@ -921,7 +981,7 @@ async function settleFloatingWindows() {
     .poll(() =>
       [...document.querySelectorAll("[data-floating-presence]")].every(
         (el) =>
-          el.getAttribute("data-floating-presence") === "open" ||
+          el.hasAttribute("hidden") || el.getAttribute("data-floating-presence") === "open" ||
           el.getAttribute("data-floating-presence") === "closed",
       ),
     )
@@ -1135,12 +1195,12 @@ it("changes the node type in its titlebar and manages dependency chips without a
   await page.getByRole("menuitem", { name: "Fixed tool", exact: true }).click();
   await expect
     .poll(() =>
-      document.querySelector('[data-node-id="render"] .lucide-wrench'),
+      document.querySelector('[data-node-id="render"] .automation-node-art[data-kind="tool"]'),
     )
     .not.toBeNull();
   await expect
     .poll(() =>
-      document.querySelector(".automation-node-type-trigger .lucide-wrench"),
+      document.querySelector('.automation-node-type-trigger .automation-node-art[data-kind="tool"]'),
     )
     .not.toBeNull();
   await page

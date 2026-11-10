@@ -32,6 +32,7 @@ import {
   Sun,
   Timer,
   Repeat2,
+  RefreshCw,
 } from "lucide-solid";
 import {
   Button,
@@ -52,7 +53,6 @@ import {
   request,
   descendants,
   latestAttempts,
-  reportDocument,
   base,
   type Workflow,
   type Definition,
@@ -66,6 +66,10 @@ import { fetchSessionHTTP } from "../services/sessionHTTP";
 import { LocalApiError, readApiJSONResponse } from "../services/localApi";
 import "./automation.css";
 import { starterDefinition, type Starter } from "./templates";
+import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
+import { AutomationArtifacts } from "./AutomationArtifacts";
+import { AutomationFlowerPanel, type AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
+import { AutomationStarterIcon } from "./AutomationStarterIcon";
 import { automationText } from "./messages";
 
 export type AutomationWorkspaceProps = {
@@ -73,12 +77,7 @@ export type AutomationWorkspaceProps = {
   storageKey: string;
   defaultDirectory?: string;
   selectDirectory?: (current: string, onSelect: (path: string) => void) => void;
-  renderFlower?: (
-    threadID: string,
-    workflowID: string,
-    onChanged: () => void,
-    visible: () => boolean,
-  ) => JSX.Element;
+  renderFlower?: (props: AutomationFlowerSurfaceProps) => JSX.Element;
 };
 const terminal = (state: string) =>
   ["completed", "failed", "partial", "canceled"].includes(state);
@@ -100,6 +99,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [filter, setFilter] = createSignal("all");
   const [inspector, setInspector] = createSignal<"node" | "workflow" | "">("");
   const [flowerOpen, setFlowerOpen] = createSignal(false);
+  const [initialComposer, setInitialComposer] = createSignal(false);
   const [boundary, setBoundary] = createSignal<HTMLDivElement>();
   let canvasControl: CanvasControl | undefined;
   const [baseRevision, setBaseRevision] = createSignal(0);
@@ -162,6 +162,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     }[]
   >([]);
   const canEdit = createMemo(() => props.canWrite && !flow()?.plugin);
+  const emptyDraft = createMemo(() => !draft()?.nodes.length && !flow()?.published_version);
   const node = createMemo(() =>
     draft()?.nodes.find((n) => n.id === selected()),
   );
@@ -293,6 +294,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       setConflict(true);
     }
     await refreshRuns(item.id);
+    if (sequence !== refreshSequence || disposed) return;
+    const nodes = draft()?.nodes ?? [];
+    const unconfigured = !item.published_version && (nodes.length === 0 ||
+      (nodes.length === 1 && nodes[0].kind === "agent" && !nodes[0].instruction?.trim()));
+    setInitialComposer(unconfigured);
+    if (unconfigured && props.canWrite && !item.plugin && props.renderFlower) await design();
   }
   createEffect(() => {
     const current = flow(),
@@ -503,6 +510,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   ) {
     if (!props.canWrite || flow()?.plugin) return;
     const id = `step_${crypto.randomUUID().slice(0, 8)}`;
+    if (initialComposer()) { setInitialComposer(false); setFlowerOpen(false); }
     edit((d) => d.nodes.push(newNode(kind, id, after)));
     canvasControl?.place(id, point);
     setSelected(id);
@@ -522,7 +530,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setInspector("node");
   }
   function remove(id = selected()) {
-    if (!props.canWrite || flow()?.plugin || (draft()?.nodes.length ?? 0) < 2)
+    if (!props.canWrite || flow()?.plugin || !draft()?.nodes.some((node) => node.id === id))
       return;
     edit((d) => {
       d.nodes = d.nodes
@@ -726,6 +734,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     await refreshRuns();
   }
   async function design() {
+    if (initialComposer()) setTab("canvas");
     if (thread()) {
       setFlowerOpen(true);
       return;
@@ -736,6 +745,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       `/workflows/${current.id}/designer`,
       {},
     );
+    if (disposed || flow()?.id !== current.id) return;
     setThread(result.thread_id);
     setFlowerOpen(true);
   }
@@ -835,17 +845,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     disabled={!props.canWrite || busy()}
                     onClick={() => void action(() => create(kind))}
                   >
-                    <NodeIcon
-                      kind={
-                        kind === "news"
-                          ? "render"
-                          : kind === "inspection"
-                            ? "parallel"
-                            : "agent"
-                      }
-                      size={22}
-                    />
-                    <span>
+                    <AutomationStarterIcon kind={kind} />
+                    <span class="automation-starter-copy">
                       <strong>{t(kind)}</strong>
                       <small>
                         {t(kind === "blank" ? "blankHint" : `${kind}Goal`)}
@@ -934,7 +935,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </section>
         }
       >
-        <header class="automation-toolbar">
+        <header class="automation-toolbar" classList={{ "automation-toolbar-empty": emptyDraft() }}>
           <Button
             variant="ghost"
             size="sm"
@@ -961,6 +962,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             }
             disabled={!props.canWrite || !!flow()?.plugin}
           />
+          <Show when={!emptyDraft() || history().length || future().length}>
           <Button
             variant="ghost"
             size="sm"
@@ -979,13 +981,14 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           >
             <Redo2 size={15} />
           </Button>
-          <span class="automation-version">
+          </Show>
+          <Show when={!emptyDraft() || dirty()}><span class="automation-version">
             {dirty()
               ? t("dirty")
               : flow()?.published_version
                 ? `${t("published")} · v${flow()?.published_version}`
                 : t("draft")}
-          </span>
+          </span></Show>
           <div class="automation-toolbar-actions">
             <Button
               variant="ghost"
@@ -998,7 +1001,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             >
               <SlidersHorizontal size={16} />
             </Button>
-            <Button
+            <Show when={!emptyDraft() || dirty()}><Button
               variant="ghost"
               size="sm"
               disabled={busy() || !props.canWrite || !dirty() || conflict()}
@@ -1009,7 +1012,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               }
             >
               {i18n.t("common.actions.save")}
-            </Button>
+            </Button></Show>
+            <Show when={!emptyDraft()}>
             <Button
               variant="ghost"
               size="sm"
@@ -1038,6 +1042,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               <Play size={15} />
               {t("run")}
             </Button>
+            </Show>
           </div>
         </header>
         <Show when={conflict()}>
@@ -1053,6 +1058,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Button>
           </div>
         </Show>
+        <Show when={!emptyDraft()}>
         <nav class="automation-tabs" aria-label={t("workflow")}>
           <For each={["canvas", "runs", "context", "artifacts"]}>
             {(value) => (
@@ -1092,6 +1098,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Button>
           </Show>
         </nav>
+        </Show>
         <div
           ref={setBoundary}
           class="automation-body"
@@ -1151,38 +1158,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 flowerDisabled={busy() || !props.canWrite || !!flow()?.plugin}
               />
             </div>
-            <Show when={tab() !== "canvas"}>
+            <Show when={tab() === "runs" || tab() === "context"}>
               <section class="automation-results">
-                <div class="automation-run-picker">
-                  <select
-                    aria-label={t("runs")}
-                    disabled={busy()}
-                    value={run()?.id ?? ""}
-                    onChange={(e) =>
-                      void action(() => selectRun(e.currentTarget.value))
-                    }
-                  >
-                    <option value="">{t("runs")}</option>
-                    <For each={runs()}>
-                      {(r) => (
-                        <option value={r.id}>
-                          {new Date(r.scheduled_at).toLocaleString(
-                            i18n.locale(),
-                          )}{" "}
-                          · {status(r.status)} · v{r.definition_version}
-                        </option>
-                      )}
-                    </For>
-                  </select>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("refresh")}
-                    onClick={() => void action(() => refreshRuns())}
-                  >
-                    {t("refresh")}
-                  </Button>
-                </div>
+                <header class="automation-run-picker">
+                  <h2>{t(tab())}</h2>
+                  <Show when={runs().length > 0}>
+                    <div class="automation-result-actions">
+                      <Dropdown triggerAriaLabel={t("runs")} disabled={busy()}
+                        triggerClass="automation-delivery-run-trigger" align="end"
+                        trigger={<><History size={14} /><span>{run() ? new Date(run()!.scheduled_at).toLocaleString(i18n.locale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : t("runs")}</span><ChevronDown size={13} /></>}
+                        items={runs().map((r) => ({ id: r.id, label: `${new Date(r.scheduled_at).toLocaleString(i18n.locale())} · ${status(r.status)} · v${r.definition_version}` }))}
+                        value={run()?.id} onSelect={(id) => void action(() => selectRun(id))} />
+                      <Button variant="ghost" size="icon" aria-label={t("refresh")} title={t("refresh")}
+                        onClick={() => void action(() => refreshRuns())}><RefreshCw size={15} /></Button>
+                    </div>
+                  </Show>
+                </header>
                 <Show
                   when={run()}
                   fallback={
@@ -1471,67 +1462,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           </Button>
                         </Show>
                       </Show>
-                      <Show when={tab() === "artifacts"}>
-                        <Show
-                          when={current().artifacts.length}
-                          fallback={
-                            <p class="automation-empty">{t("noArtifacts")}</p>
-                          }
-                        >
-                          <For each={current().artifacts}>
-                            {(a) => (
-                              <article
-                                class="automation-artifact"
-                                classList={{
-                                  "automation-invalidated": a.invalidated,
-                                }}
-                              >
-                                <header>
-                                  <FileText size={18} />
-                                  <Show when={a.invalidated}>
-                                    <span>{t("invalidated")}</span>
-                                  </Show>
-                                  <strong>
-                                    {
-                                      current().definition.nodes.find(
-                                        (n) => n.id === a.node_id,
-                                      )?.title
-                                    }
-                                  </strong>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    disabled={busy()}
-                                    onClick={() =>
-                                      void action(() =>
-                                        downloadArtifact(current().id, a.id),
-                                      )
-                                    }
-                                  >
-                                    {t("download")}
-                                  </Button>
-                                </header>
-                                <iframe
-                                  title={t("artifacts")}
-                                  sandbox=""
-                                  referrerPolicy="no-referrer"
-                                  srcdoc={reportDocument(a.content)}
-                                />
-                                <footer>
-                                  <code>SHA-256 {a.digest}</code>
-                                  <span>
-                                    {t("basis")} {a.context_revision}
-                                  </span>
-                                </footer>
-                              </article>
-                            )}
-                          </For>
-                        </Show>
-                      </Show>
+
                     </>
                   )}
                 </Show>
               </section>
+            </Show>
+            <Show when={tab() === "artifacts"}>
+              <AutomationArtifacts runs={runs()} run={run()} locale={i18n.locale()}
+                busy={busy()} canDesign={props.canWrite && !flow()?.plugin}
+                t={t} onSelectRun={(id) => void action(() => selectRun(id))}
+                onRefresh={() => void action(() => refreshRuns())}
+                onDesign={() => void action(design)}
+                onDownload={(runID, artifactID) => void action(() => downloadArtifact(runID, artifactID))} />
             </Show>
           </main>
           <Show when={inspector()}>
@@ -1577,7 +1520,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 x: Math.max(16, (boundary()?.clientWidth || 1200) - 424),
                 y: 16,
               }}
-              defaultSize={{ width: 392, height: 590 }}
+              defaultSize={{ width: 392, height: inspector() === "workflow" ? 460 : 590 }}
               minSize={{ width: 280, height: 280 }}
               compactBelow={560}
               viewportInsets={{ top: 12, right: 12, left: 12, bottom: 84 }}
@@ -2160,7 +2103,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           aria-label={t("remove")}
                           title={t("remove")}
                           disabled={
-                            !props.canWrite || draft()!.nodes.length < 2
+                            !props.canWrite
                           }
                           onClick={() => remove()}
                         >
@@ -2170,162 +2113,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     </fieldset>
                   </Show>
                   <Show when={inspector() === "workflow"}>
-                    <div class="automation-settings">
-                      <div class="automation-settings-heading">
-                        <h2>{draft()?.title}</h2>
-                      </div>
-                      <Field label={t("goal")}>
-                        <textarea
-                          class="automation-goal-editor"
-                          rows={4}
-                          value={draft()?.goal ?? ""}
-                          disabled={!!flow()?.plugin}
-                          onInput={(e) =>
-                            edit((d) => {
-                              d.goal = e.currentTarget.value;
-                            })
-                          }
-                        />
-                      </Field>
-                      <Field label={t("model")}>
-                        <select
-                          aria-label={t("model")}
-                          value={draft()?.model ?? ""}
-                          disabled={!props.canWrite}
-                          onChange={(e) =>
-                            edit((d) => {
-                              d.model = e.currentTarget.value;
-                            })
-                          }
-                        >
-                          <option value="">{t("model")}</option>
-                          <Show
-                            when={
-                              draft()?.model &&
-                              !options().models.some(
-                                (m) => m.id === draft()?.model,
-                              )
-                            }
-                          >
-                            <option value={draft()?.model}>
-                              {draft()?.model}
-                            </option>
-                          </Show>
-                          <For each={options().models}>
-                            {(m) => (
-                              <option value={m.id}>{m.label ?? m.id}</option>
-                            )}
-                          </For>
-                        </select>
-                      </Field>
-                      <Field label={t("directory")}>
-                        <input
-                          value={draft()?.working_directory ?? ""}
-                          disabled={!props.canWrite}
-                          onInput={(e) =>
-                            edit((d) => {
-                              d.working_directory = e.currentTarget.value;
-                            })
-                          }
-                        />
-                        <Show when={props.selectDirectory}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={!props.canWrite}
-                            onClick={() =>
-                              props.selectDirectory?.(
-                                draft()?.working_directory ?? "",
-                                (path) =>
-                                  edit((d) => {
-                                    d.working_directory = path;
-                                  }),
-                              )
-                            }
-                          >
-                            {t("directory")}
-                          </Button>
-                        </Show>
-                      </Field>
-                      <details class="automation-disclosure">
-                        <summary>{t("advanced")}</summary>{" "}
-                        <Field label={t("concurrency")}>
-                          <input
-                            type="number"
-                            min={1}
-                            max={16}
-                            disabled={!!flow()?.plugin}
-                            value={draft()?.max_concurrent ?? 2}
-                            onInput={(e) =>
-                              edit((d) => {
-                                d.max_concurrent =
-                                  e.currentTarget.valueAsNumber;
-                              })
-                            }
-                          />
-                        </Field>
-                        <Field label={t("timeout")}>
-                          <input
-                            type="number"
-                            min={1}
-                            max={86400}
-                            disabled={!!flow()?.plugin}
-                            value={draft()?.timeout_seconds ?? 1800}
-                            onInput={(e) =>
-                              edit((d) => {
-                                d.timeout_seconds =
-                                  e.currentTarget.valueAsNumber;
-                              })
-                            }
-                          />
-                        </Field>
-                        <label class="automation-check">
-                          <input
-                            type="checkbox"
-                            checked={draft()?.allow_partial}
-                            disabled={!!flow()?.plugin}
-                            onChange={(e) =>
-                              edit((d) => {
-                                d.allow_partial = e.currentTarget.checked;
-                              })
-                            }
-                          />
-                          {t("partial")}
-                        </label>
-                      </details>
-                    </div>
+                    <AutomationWorkflowSettings definition={draft()!} models={options().models}
+                      canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
+                      onEdit={edit} selectDirectory={props.selectDirectory}
+                      onFlower={() => { setInspector(""); void action(design); }} />
                   </Show>
                 </fieldset>
               </aside>
             </FloatingWindow>
           </Show>
-          <Show when={thread()}>
-            <FloatingWindow
-              open={flowerOpen()}
-              onOpenChange={setFlowerOpen}
-              boundary={boundary()}
-              title="Flower"
-              titleIcon={<FlowerIcon size={18} />}
-              defaultPosition={{ x: 16, y: 64 }}
-              defaultSize={{ width: 380, height: 520 }}
-              minSize={{ width: 300, height: 280 }}
-              compactBelow={560}
-              viewportInsets={{ top: 12, left: 12, right: 12, bottom: 84 }}
-              labels={{
-                close: t("close"),
-                maximize: t("expand"),
-                restore: t("restore"),
-              }}
-              class="automation-flower-window"
-              zIndex={25}
-            >
-              {props.renderFlower?.(
-                thread(),
-                flow()!.id,
-                () => void syncCurrent().catch(fail),
-                flowerOpen,
-              )}
-            </FloatingWindow>
+          <Show when={thread() && props.renderFlower}>
+            <AutomationFlowerPanel threadID={thread()} workflowID={flow()!.id}
+              open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
+              initialComposer={initialComposer()} locale={i18n.locale()} t={t}
+              onChanged={() => void syncCurrent().catch(fail)} renderSurface={props.renderFlower!} />
           </Show>
           <Show when={panel()}>
             <FloatingWindow

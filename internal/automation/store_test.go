@@ -303,6 +303,43 @@ func TestIncompleteDraftRemainsEditableButCannotPublish(t *testing.T) {
 	}
 }
 
+func TestBlankCanvasCanBeSavedAndResumedWithoutAuthorizingExecution(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "automation.sqlite")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Definition{Title: "Draft", Goal: "Design with Flower", Nodes: []Node{}, MaxConcurrent: 2, TimeoutSeconds: 60}
+	w, err := s.Create(t.Context(), testOwner, "blank", d)
+	if err != nil {
+		t.Fatal("blank draft rejected", err)
+	}
+	d.Goal = "Prepare a daily report"
+	w, err = s.Save(t.Context(), testOwner, w.ID, w.Revision, d)
+	if err != nil {
+		t.Fatal("blank draft edit rejected", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	w, err = s.Get(t.Context(), testOwner, w.ID)
+	if err != nil || len(w.Definition.Nodes) != 0 || w.Definition.Goal != d.Goal {
+		t.Fatal("blank draft was not retained", w, err)
+	}
+	if _, err = s.Publish(t.Context(), testOwner, w.ID, w.Revision, Grant{}); !errors.Is(err, ErrInvalid) {
+		t.Fatal("blank draft must fail definition validation before authorization", err)
+	}
+	d.Nodes = []Node{agent("research")}
+	if _, err = s.Save(t.Context(), testOwner, w.ID, w.Revision, d); err != nil {
+		t.Fatal("adding the first step failed", err)
+	}
+}
+
 func TestDuplicateContributionRemainsQueryableAfterCompletion(t *testing.T) {
 	s, e, r := fixture(t, []Node{agent("one")})
 	r = step(t, e, r.ID)

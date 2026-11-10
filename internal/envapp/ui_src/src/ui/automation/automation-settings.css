@@ -1,0 +1,209 @@
+.automation-workflow-settings {
+  min-width: 0;
+  color: var(--foreground);
+}
+.automation-workflow-settings-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 24px;
+}
+.automation-workflow-settings-header h2 {
+  flex: 1 1 120px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 17px;
+  font-weight: 560;
+  line-height: 1.45;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.automation-workflow-settings .automation-settings-flower {
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  padding-inline: 7px;
+}
+.automation-settings-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.automation-settings-goal > span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.automation-settings-goal textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  max-height: 240px;
+  margin: 0;
+  padding: 0 0 12px;
+  resize: vertical;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.automation-settings-properties {
+  margin-top: 16px;
+  padding: 8px 0;
+  border-block: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+.automation-settings-property {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 46px;
+  min-width: 0;
+}
+.automation-settings-property-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.automation-settings-property > :last-child {
+  min-width: 0;
+}
+.automation-settings-model {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: var(--foreground);
+  font-size: 12px;
+  text-align: right;
+  transition: background-color var(--floe-duration-fast) var(--floe-ease-out);
+}
+.automation-settings-model > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.automation-settings-model:hover:not(:disabled) {
+  background: var(--floe-state-hover);
+}
+.automation-settings-model > svg {
+  color: var(--muted-foreground);
+}
+.automation-settings-directory {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.automation-settings-directory input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+.automation-workflow-settings .automation-settings-browse {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  color: var(--muted-foreground);
+}
+.automation-settings-advanced {
+  margin-top: 4px;
+}
+.automation-settings-advanced > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  list-style: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 11px;
+}
+.automation-settings-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.automation-settings-advanced > summary > svg {
+  transform: rotate(-90deg);
+  transition: transform var(--floe-duration-fast) var(--floe-ease-out);
+}
+.automation-settings-advanced[open] > summary > svg {
+  transform: rotate(0);
+}
+.automation-settings-limits {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0 2px;
+}
+.automation-settings-limit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 34px;
+}
+.automation-settings-limit > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.automation-settings-limit input {
+  width: 86px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.automation-workflow-settings input:disabled,
+.automation-workflow-settings textarea:disabled,
+.automation-settings-model:disabled {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .automation-settings-model,
+  .automation-settings-advanced > summary > svg {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .automation-settings-model,
+  .automation-settings-directory input,
+  .automation-workflow-settings .automation-settings-browse {
+    min-height: 44px;
+  }
+  .automation-workflow-settings .automation-settings-browse {
+    min-width: 44px;
+  }
+}

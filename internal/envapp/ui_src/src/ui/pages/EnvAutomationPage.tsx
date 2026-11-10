@@ -2,7 +2,7 @@ import { DirectoryPicker } from '@floegence/floe-webapp-core/ui';
 import { useEnvFilesystemPicker } from '../services/filesystemPicker';
 import { useI18n } from '../i18n';
 import { automationText } from '../automation/messages';
-import { createSignal, onCleanup } from 'solid-js';
+import { createMemo, createSignal, onCleanup } from 'solid-js';
 import { createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src';
 import { EnvAIPage } from './EnvAIPage';
 import { useEnvContext } from './EnvContext';
@@ -20,36 +20,20 @@ export default function EnvAutomationPage() {
   onCleanup(() => {
     if (!env.flowerDraftCoordinator) drafts.dispose();
   });
+  const canWrite = createMemo(() => env.env()?.permissions?.can_write === true && env.env()?.permissions?.can_execute === true);
   return (
     <>
       <AutomationWorkspace
         selectDirectory={(path, accept) => setSelect({ path, accept })}
-        canWrite={
-          env.env()?.permissions?.can_write === true &&
-          env.env()?.permissions?.can_execute === true
-        }
+        canWrite={canWrite()}
         storageKey={env.flowerScopeKey?.() ?? env.env_id()}
-        renderFlower={(threadID, workflowID, onChanged, visible) => (
+        renderFlower={(surface) => (
           <EnvAIPage
             draftCoordinator={drafts}
             presentation="companion"
-            engaged={visible()}
-            transcriptVisible={visible()}
-            embeddedConversation={{
-              scope: `automation:${workflowID}`,
-              threadID,
-              htmlPreviews: false,
-              onAccepted: onChanged,
-              render: (parts) => (
-                <div class="flex min-h-0 flex-1 flex-col">
-                  <div class="min-h-0 flex-1 overflow-hidden">
-                    {parts.conversation}
-                  </div>
-                  {parts.composer}
-                  {parts.actionOverlays}
-                </div>
-              ),
-            }}
+            engaged={surface.engaged}
+            transcriptVisible={surface.transcriptVisible}
+            embeddedConversation={surface.embeddedConversation}
           />
         )}
       />

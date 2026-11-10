@@ -33,10 +33,14 @@ export function ActivityBarSettingsIcon(props: ActivityRailIconProps) {
 }
 
 export function ActivityBarAutomationIcon(props: ActivityRailIconProps) {
-  return <ActivityRailGlyph {...props} identity="automation"
-    shape={() => <path d="m13.5 2.75-9 11h6l-1 7.5 10-12h-6l1-6.5Z" />}
-    lines={() => <></>}
-  />;
+  return (
+    <ActivityRailGlyph
+      {...props}
+      identity="automation"
+      shape={() => <circle cx="12" cy="12" r="8.25" />}
+      detail={() => <path d="M12 7.25V12l3.25 2" fill="none" />}
+    />
+  );
 }
 
 /** Preserve the product's five-petal artwork inside Floe's navigation frame. */

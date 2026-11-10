@@ -1,0 +1,44 @@
+.automation-flower-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+}
+.automation-flower-layer > .flower-surface-embedded {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.automation-flower-entry {
+  position: absolute;
+  bottom: max(104px, calc(50% - 140px));
+  left: max(20px, calc((100% - 600px) / 2));
+  width: min(600px, calc(100% - 40px));
+  pointer-events: auto;
+  transform-origin: bottom center;
+}
+.automation-flower-entry[hidden] { display: none; }
+.automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-canvas-top-tools,
+.automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-view-tools { visibility: hidden; }
+.automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-dock { box-shadow: none; background: transparent; border-color: transparent; }
+.automation-flower-welcome { text-align: center; margin-bottom: 20px; }
+.automation-flower-welcome > span { display: inline-flex; margin-bottom: 12px; }
+.automation-flower-welcome h2 { margin: 0 0 8px; font-size: 22px; font-weight: 560; letter-spacing: -.035em; }
+.automation-flower-composer { min-width: 0; flex: none; }
+.automation-flower-composer .flower-chat-bottom-dock { padding: 0; border: 0; background: none; }
+.automation-flower-composer .flower-chat-bottom-dock-track { max-width: none; width: 100%; padding: 0; }
+.automation-flower-composer .flower-composer { background: var(--card); }
+.automation-flower-window [data-floe-floating-window-content] { display: flex; overflow: hidden; padding: 0; }
+.automation-flower-chat { display: flex; flex: 1; min-height: 0; min-width: 0; background: transparent; }
+.automation-flower-chat .flower-chat-main { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.automation-flower-conversation { flex: 1; min-height: 0; overflow: hidden; }
+.automation-flower-window .automation-flower-composer { padding: 0 12px 12px; }
+.automation-flower-window .flower-component-rail-resizer { display: none; }
+@media (max-width: 720px) {
+  .automation-flower-welcome h2 { font-size: 19px; }
+  .automation-flower-entry { bottom: max(100px, calc(50% - 120px)); }
+}

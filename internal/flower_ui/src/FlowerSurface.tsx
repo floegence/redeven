@@ -638,6 +638,8 @@ export type FlowerConversationParts = Readonly<{
   newConversation?: () => void;
   selectConversation?: (threadID: string) => void;
   conversationBusy?: Accessor<boolean>;
+  /** Canonical content, including pending interactions, for an embedding surface's empty state. */
+  hasConversationContent?: Accessor<boolean>;
   submit: (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope }>) => Promise<void>;
   canSubmit: (fallbackPrompt?: string) => boolean;
   /** Queue an independent message with only its explicit context, preserving the composer. */
@@ -15947,6 +15949,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         {embedded => embedded().render({ conversation: conversationPanel(), composer: composerPanel(), submit: submitChat, canSubmit: canSubmitConversation, submitMessage, canSubmitMessage, actionLayout: bottomActionMode, actions: conversationHeaderActions,
           actionOverlays: subagentDropdown(), get trailingActions() { return props.headerTrailingActions; },
           threadID: selectedThreadID, newConversation: startCompose, selectConversation: selectThread,
+          hasConversationContent: selectedThreadHasContent,
           conversationBusy: () => selectedThreadHasActiveTurnEvidence() || selectedActiveSubagentItems().length > 0 || Boolean(selectedThread()?.queued_turn_count || selectedThread()?.input_request || selectedThread()?.approval_pending) || visibleTransportOutbox().some(entry => entry.delivery !== 'failed' && !entry.terminalError) })}
       </Show>
       <FlowerWorkingDirPickerDialog

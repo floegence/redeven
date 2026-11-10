@@ -15,20 +15,16 @@ import {
 import {
   ArrowRight,
   Copy,
-  FileOutput,
-  FileText,
-  GitBranch,
   GripVertical,
-  Layers,
   Maximize2,
-  Merge,
   Minus,
   MoreHorizontal,
   Plus,
   SlidersHorizontal,
   Trash2,
-  Wrench,
 } from "lucide-solid";
+import { NodeIcon } from "./AutomationNodeIcon";
+export { NodeIcon } from "./AutomationNodeIcon";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { descendants, layoutNodes, type FlowNode } from "./api";
 import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
@@ -42,25 +38,6 @@ export const nodeKinds: FlowNode["kind"][] = [
   "render",
   "deliver",
 ];
-export function NodeIcon(props: { kind: FlowNode["kind"]; size?: number }) {
-  const icons = {
-    agent: FlowerIcon,
-    tool: Wrench,
-    parallel: Layers,
-    condition: GitBranch,
-    join: Merge,
-    render: FileText,
-    deliver: FileOutput,
-  };
-  return (
-    <span class="automation-kind-icon" data-kind={props.kind}>
-      {(() => {
-        const Icon = icons[props.kind];
-        return <Icon size={props.size ?? 16} />;
-      })()}
-    </span>
-  );
-}
 export function FlowThumbnail(props: { nodes: FlowNode[] }) {
   return (
     <div class="automation-thumbnail" aria-hidden="true">
@@ -607,7 +584,7 @@ export function AutomationCanvas(props: {
               }
               onClick={() => props.onAdd(kind, props.selected || undefined)}
             >
-              <NodeIcon kind={kind} size={19} />
+              <NodeIcon kind={kind} size={26} />
               <span class="automation-dock-tooltip">
                 {props.t(`kinds.${kind}`)}
               </span>
@@ -743,7 +720,7 @@ export function AutomationCanvas(props: {
               <Button
                 variant="ghost-destructive"
                 role="menuitem"
-                disabled={!props.canEdit || props.nodes.length < 2}
+                disabled={!props.canEdit}
                 onClick={() => {
                   props.onRemove(m().id!);
                   dismiss();
