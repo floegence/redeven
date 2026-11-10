@@ -21,6 +21,8 @@ Editing remains local until Send. For a running turn, Send means stop the exact 
 
 A clock action opens the previous version read-only. Use this version restores its input into the editor and still requires Send. Switching threads retains each independent draft; returning reads around the exact source item and reveals the inline editor, even when the latest reply is far below or outside the bounded historical window. Late responses update only their originating edit. A confirmed resend reveals the latest output only if navigation and reading intent have not changed while admission was pending. Read-only surfaces expose no edit capability.
 
+Eligibility observes only message membership, thread status and the latest user identity. Reading immutable roles must not subscribe to every retained assistant row; a 2,400-row regression bounds the dependency count while preserving new-user and identity changes.
+
 ## Canonical ownership and admission
 
 Consume the published Floret dependency in `go.mod` through optional `runtime.ThreadMessageEditor` (introduced in v7.111.3). The request identifies the thread, source item, exact complete expected input and an immutable request key. Floret validates eligibility, cancels if explicitly requested, and atomically appends the revision boundary, new turn marker and replacement user entry. Original journal bytes remain intact. Execution uses the normal provider pipeline with fresh TurnID/RunID and an explicit prompt-lineage boundary; superseded responses never leak into the new model context.

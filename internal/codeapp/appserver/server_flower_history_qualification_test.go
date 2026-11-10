@@ -80,6 +80,8 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 		case "detail":
 		case "history":
 			path += "/history"
+		case "history_page":
+			path += "/history-page"
 		case "history_item":
 			path += "/history-item"
 		case "history_body":

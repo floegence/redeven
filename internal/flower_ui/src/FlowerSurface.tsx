@@ -73,7 +73,7 @@ import { cn, useMobileLayout, createAdaptiveSidebar, createRetainedContent } fro
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
 import { createInputHistoryController, MarkdownMedia, type InputHistoryEntry, type MarkdownMediaProps } from '@floegence/floe-webapp-core/chat';
-import { flowerInputHistoryEntries } from './composer/flowerInputHistory';
+import { flowerInputHistoryEntries, flowerLatestUserMessageID } from './composer/flowerInputHistory';
 
 import { FlowerContextMenu } from './FlowerContextMenu';
 import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAction, type FlowerDirectoryMenuAvailability } from './FlowerDirectoryMenuItems';
@@ -1969,7 +1969,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [messageVersion, setMessageVersion] = createSignal<{ threadID: string; key: string; history: FlowerMessageEditHistory }>();
   let messageEditReadSequence = 0;
   const messageEditEligibility = createMemo(() => JSON.stringify([selectedThreadID(),
-    selectedThread()?.messages.filter(message => message.role === 'user').at(-1)?.id,
+    flowerLatestUserMessageID(selectedThread()?.messages ?? []),
     selectedThread()?.status, selectedThreadReadOnly(), messageEditRefresh()]));
   createEffect(on(messageEditEligibility, () => {
     const threadID = selectedThreadID();

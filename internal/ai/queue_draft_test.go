@@ -17,6 +17,10 @@ import (
 
 func TestQueuedDraftPreservesSnapshotsAndCopiesAttachmentsForOrdinarySend(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "take back", "", "", "")
 	if err != nil {
@@ -94,6 +98,10 @@ func TestQueuedDraftPreservesSnapshotsAndCopiesAttachmentsForOrdinarySend(t *tes
 
 func TestQueuedDraftRejectsChangedInputWithoutRemovingIt(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "changed queue", "", "", "")
 	if err != nil {
@@ -121,6 +129,10 @@ func TestQueuedDraftRejectsChangedInputWithoutRemovingIt(t *testing.T) {
 
 func TestQueuedDraftRestoresFileDirectoryAndThreadReferences(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "reference draft", "", "", "")
 	if err != nil {

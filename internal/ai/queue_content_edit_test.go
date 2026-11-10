@@ -20,6 +20,10 @@ import (
 
 func TestQueuedContentEditClaimsResourcesAndReplaysAfterDeletion(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "queue-content", "", "", "")
 	if err != nil {
@@ -122,6 +126,10 @@ func TestQueuedCurrentProjectsEditableSnapshotWithoutOpaqueResources(t *testing.
 
 func TestQueuedContentEditRemovesReferenceFactsAndPreservesRuntime(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	action := &ContextActionEnvelope{SchemaVersion: ContextActionSchemaVersion, ActionID: "assistant.ask.flower", Provider: "flower", Target: ContextActionTarget{TargetID: "current", Locality: "auto"}, Source: ContextActionSource{Surface: "git_browser"}, Context: []ContextActionContextItem{
 		{Kind: "text_snapshot", Title: "Old context", Content: "OLD_CONTEXT", Detail: "OLD_DETAIL"},
@@ -144,6 +152,10 @@ func TestQueuedContentEditRemovesReferenceFactsAndPreservesRuntime(t *testing.T)
 
 func TestQueuedContentEditEmptyReferencesReplay(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "queue-empty", "", "", "")
 	if err != nil {
@@ -164,6 +176,10 @@ func TestQueuedContentEditEmptyReferencesReplay(t *testing.T) {
 
 func TestQueuedContentEditConcurrentReplay(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "queue-concurrent", "", "", "")
 	if err != nil {
@@ -210,6 +226,10 @@ func (editor *failingQueuedEditor) EditQueued(context.Context, flruntime.EditQue
 
 func TestQueuedCanonicalReferencePreviewRequiresCurrentExactMembership(t *testing.T) {
 	svc := newRealtimeTestService(t, time.Millisecond)
+	// Populate the pending queue only after startup recovery has finished.
+	if err := svc.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	meta := testSendTurnMeta()
 	home := t.TempDir()
 	file := filepath.Join(home, "note.txt")

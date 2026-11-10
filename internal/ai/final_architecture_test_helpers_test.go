@@ -150,9 +150,15 @@ func newRealtimeTestServer(t *testing.T, delay time.Duration) *httptest.Server {
 
 func openRealtimeTestService(t *testing.T, stateDir string, baseURL string) *Service {
 	t.Helper()
+	return openRealtimeTestServiceWithActivation(t, stateDir, baseURL, false)
+}
+
+func openRealtimeTestServiceWithActivation(t *testing.T, stateDir string, baseURL string, deferred bool) *Service {
+	t.Helper()
 	cfg := &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Type: "openai", BaseURL: strings.TrimSuffix(baseURL, "/") + "/v1", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}}
 	svc, err := NewService(Options{
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: stateDir, AgentHomeDir: t.TempDir(), Shell: "bash", Config: cfg,
+		DeferExecution: deferred,
+		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: stateDir, AgentHomeDir: t.TempDir(), Shell: "bash", Config: cfg,
 		ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: 30 * time.Second, FirstOutputTimeout: 10 * time.Second, IdleTimeout: 10 * time.Second}, ToolApprovalTimeout: 5 * time.Second,
 		ResolveProviderAPIKey: func(providerID string) (string, bool, error) {
 			return "sk-test", strings.TrimSpace(providerID) == "openai", nil

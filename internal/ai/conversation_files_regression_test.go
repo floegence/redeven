@@ -278,9 +278,10 @@ func testConversationFilesMaterialize(t *testing.T, body string, longHistory boo
 }
 
 func TestConversationFilesForkRecoveryAfterRestartPreservesAdmittedEdits(t *testing.T) {
+	// This test owns the recovery sweep; defer the competing startup worker.
 	server := newRealtimeTestServer(t, time.Millisecond)
 	state := t.TempDir()
-	svc := openRealtimeTestService(t, state, server.URL)
+	svc := openRealtimeTestServiceWithActivation(t, state, server.URL, true)
 	defer func() { _ = svc.Close() }()
 	meta := testSendTurnMeta()
 	source, err := svc.CreateThread(t.Context(), meta, "Source", "", "", "")
@@ -317,7 +318,7 @@ func TestConversationFilesForkRecoveryAfterRestartPreservesAdmittedEdits(t *test
 	if err := svc.Close(); err != nil {
 		t.Fatal(err)
 	}
-	svc = openRealtimeTestService(t, state, server.URL)
+	svc = openRealtimeTestServiceWithActivation(t, state, server.URL, true)
 	if err := svc.sweepUnpublishedForkFiles(t.Context()); err != nil {
 		t.Fatal(err)
 	}
