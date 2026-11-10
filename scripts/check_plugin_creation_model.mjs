@@ -368,6 +368,9 @@ try {
   await page.screenshot({
     path: path.join(reportRoot, 'installed-application.png'),
   });
+  await installedWindow.getByRole('button', { name: 'Close', exact: true }).click();
+  await installedWindow.waitFor({ state: 'detached' });
+  report.assertions.push('Opening and closing the installed application uses its own floating window and preserves the authoring workspace');
   const localizedContext = await browser.newContext({
     viewport: { width: 1440, height: 900 }, locale: 'zh-CN', colorScheme: 'light',
   });
@@ -405,8 +408,6 @@ try {
     'Product review installs the current preview, survives reload and opens the formal application',
   );
   await phase('Formal application verified after reload');
-  await installedWindow.getByRole('button', { name: 'Close', exact: true }).click();
-  await installedWindow.waitFor({ state: 'detached' });
   await workspace.getByRole('button', { name: 'Back to creation history', exact: true }).click();
   await page.locator('[data-plugin-history-entry="' + report.draftID + '"]').click();
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
