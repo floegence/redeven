@@ -12300,6 +12300,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       <p class="flower-activity-empty-detail-hint">
                         {item().status === 'pending' || item().status === 'running' || item().status === 'waiting'
                           ? copy().chat.toolActivityDetailsPending
+                          : item().renderer === 'patch' && item().status === 'success'
+                          ? copy().chat.toolActivityEditDetailsUnavailable
                           : copy().chat.toolActivityNoAdditionalDetails}
                       </p>
                     </div>
@@ -12316,7 +12318,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     </div>
                   </Show>
                   <For each={['results', 'inputs'] as const}>{section => {
-                    const field = createMemo(() => fieldCollections().find(value => value.path === (section === 'inputs' ? '/payload/inputs' : '/payload/rows')));
+                    const field = createMemo(() => section === 'inputs' && historicalToolName(item().tool_name ?? '') === 'file_read_many'
+                      && fieldCollections().some(value => value.path === '/payload/rows') ? undefined
+                      : fieldCollections().find(value => value.path === (section === 'inputs' ? '/payload/inputs' : '/payload/rows')));
                     return <Show when={field()}>{selected => <ActivityFieldRows reader={activityFields}
                       threadID={timeline().thread_id ?? ''} itemID={messageID()} item={item()} field={selected()}
                       section={section} copy={copy().chat} revision={item().field_summary?.version}

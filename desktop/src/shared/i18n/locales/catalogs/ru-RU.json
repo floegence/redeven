@@ -580,6 +580,7 @@
       },
       "toolActivityDetailsPending": "Ожидание сведений об инструменте",
       "toolActivityNoAdditionalDetails": "Дополнительных сведений нет",
+      "toolActivityEditDetailsUnavailable": "Имена файлов и различия недоступны в этой сохранённой записи.",
       "toolActivityRunCommand": "Выполнить команду",
       "toolActivityReadCommandOutput": "Просмотреть вывод команды",
       "toolActivityWriteCommandInput": "Отправить ввод команде",

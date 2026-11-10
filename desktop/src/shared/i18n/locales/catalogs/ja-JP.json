@@ -573,6 +573,7 @@
       },
       "toolActivityDetailsPending": "ツールの詳細を待っています",
       "toolActivityNoAdditionalDetails": "追加の詳細はありません",
+      "toolActivityEditDetailsUnavailable": "この保存済み記録では、ファイル名と差分を確認できません。",
       "toolActivityRunCommand": "コマンドを実行",
       "toolActivityReadCommandOutput": "コマンド出力を表示",
       "toolActivityWriteCommandInput": "コマンドに入力を送信",

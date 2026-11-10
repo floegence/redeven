@@ -109,7 +109,7 @@ func TestStructuredToolsPreserveUsefulResults(t *testing.T) {
 	}{
 		{"file_search", map[string]any{"matches": []any{map[string]any{"path": "main.go", "line": 12, "text": "func main()"}}}, "func main()"},
 		{"path_find", map[string]any{"results": []any{map[string]any{"path": "main.go", "type": "file"}}}, "main.go"},
-		{"file_read_many", map[string]any{"files": []any{map[string]any{"path": "main.go", "result": map[string]any{"content": "package main"}}}}, "package main"},
+		{"file_read_many", map[string]any{"files": []any{map[string]any{"path": "main.go", "result": map[string]any{"content": "package main"}}}}, "main.go"},
 		{"skill_use", map[string]any{"name": "browser", "reason": "Inspect web pages", "content": "Observe before clicking"}, "Inspect web pages"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

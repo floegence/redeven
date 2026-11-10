@@ -5579,6 +5579,7 @@
       },
       "toolActivityDetailsPending": "도구 세부 정보를 기다리는 중",
       "toolActivityNoAdditionalDetails": "추가 세부 정보 없음",
+      "toolActivityEditDetailsUnavailable": "이 저장된 기록에서는 파일 이름과 변경 내용을 확인할 수 없습니다.",
       "toolActivityRunCommand": "명령 실행",
       "toolActivityReadCommandOutput": "명령 출력 보기",
       "toolActivityWriteCommandInput": "명령에 입력 보내기",

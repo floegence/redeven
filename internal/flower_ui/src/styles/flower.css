@@ -6176,6 +6176,132 @@ button.flower-composer-context-source:focus-visible,
   text-align: right;
 }
 
+.flower-activity-file-row {
+  grid-template-columns: minmax(0, 1fr) max-content 2.9375rem;
+  align-items: center;
+  column-gap: 0.625rem;
+  min-height: 2.25rem;
+  padding-block: 0.25rem;
+  border-top: 0;
+}
+
+.flower-activity-file-name-cell,
+.flower-activity-file-name-cell > [data-floe-popover],
+.flower-activity-file-name-cell [data-floe-popover-trigger] {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+}
+
+.flower-activity-file-name {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--flower-activity-tool-row-foreground-strong);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flower-activity-file-name:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.flower-activity-file-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.flower-activity-file-name-text {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.flower-activity-file-stem {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flower-activity-file-extension {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flower-activity-file-read-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  color: var(--flower-activity-tool-row-foreground);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.flower-activity-file-read-meta[data-error="true"],
+.flower-activity-file-identity-error {
+  color: var(--redeven-status-warning-foreground);
+}
+
+.flower-activity-file-read-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 1.75rem;
+}
+
+.flower-activity-file-identity {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.flower-activity-file-identity strong {
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.flower-activity-file-identity p {
+  margin: 0;
+}
+
+.flower-activity-file-identity-path,
+.flower-activity-file-identity-range {
+  color: var(--flower-activity-tool-row-foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .flower-activity-file-read-actions {
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .flower-activity-file-row:hover .flower-activity-file-read-actions,
+  .flower-activity-file-row:focus-within .flower-activity-file-read-actions {
+    opacity: 1;
+  }
+}
+
 .flower-activity-structured-row-text,
 .flower-activity-structured-row-markdown {
   color: var(--flower-activity-tool-row-foreground-strong);

@@ -141,7 +141,15 @@ func TestFileReadServiceProviderActivityAndRestart(t *testing.T) {
 					t.Fatal(err)
 				}
 				found := false
+				foundBatch := false
 				for _, item := range view.Items {
+					if item.Activity != nil && item.Activity.ToolID == "batch" {
+						foundBatch = true
+						payload := item.Activity.Presentation.Payload.(fltools.StructuredActivityPayload)
+						if len(payload.Rows) != 2 || payload.Rows[0].Title != "note.txt" || payload.Rows[0].Meta != "1–2" || payload.Rows[0].Content != "" || payload.Rows[0].Format != fltools.StructuredActivityRowFormatText || payload.Rows[1].Content == "" {
+							t.Fatalf("batch list lost after restart=%v: %+v", restart, payload)
+						}
+					}
 					if item.Activity == nil || item.Activity.ToolID != "page" {
 						continue
 					}
@@ -158,7 +166,7 @@ func TestFileReadServiceProviderActivityAndRestart(t *testing.T) {
 				if err != nil || !foundResult || !strings.Contains(canonical.Content, `"next_offset"`) {
 					t.Fatalf("canonical continuation lost: %+v %v", canonical, err)
 				}
-				if !found || requests.Load() != 5 {
+				if !found || !foundBatch || requests.Load() != 5 {
 					t.Fatal("Activity missing or restart dispatched provider")
 				}
 			}

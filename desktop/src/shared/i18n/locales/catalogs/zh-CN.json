@@ -573,6 +573,7 @@
       },
       "toolActivityDetailsPending": "正在等待工具详情",
       "toolActivityNoAdditionalDetails": "没有更多详情",
+      "toolActivityEditDetailsUnavailable": "这条历史记录中的文件名和差异详情不可用。",
       "toolActivityRunCommand": "运行命令",
       "toolActivityReadCommandOutput": "查看命令输出",
       "toolActivityWriteCommandInput": "向命令发送输入",

@@ -5,6 +5,7 @@ import type { FlowerActivityDetailBlock } from './flowerActivityPresentation';
 import type { FlowerActivityTargetRef } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
+import { FlowerActivityFileRow } from './FlowerActivityFileRow';
 
 export const FlowerActivityRows: Component<{
   continuous?: boolean;
@@ -34,7 +35,7 @@ export const FlowerActivityRows: Component<{
         }));
         const script = () => props.block.section === 'inputs' && row().format === 'code';
         const long = () => row().content.length > 1600 || row().content.split('\n').length > 8;
-        return (
+        return <Show when={row().fileRead} fallback={
           <div class="flower-activity-structured-row" data-format={row().format} data-script={script()} data-expanded={expanded()}>
             <Show when={row().title || row().meta}>
               <div class="flower-activity-structured-row-heading">
@@ -78,8 +79,11 @@ export const FlowerActivityRows: Component<{
               </button>
             </Show>
           </div>
-        );
+        }><FlowerActivityFileRow row={row()} copy={props.copy} renderTargetActions={props.renderTargetActions} /></Show>;
       }}
     </Index>
+    <Show when={props.block.rows.some(row => row.fileRead && row.truncated)}>
+      <p class="flower-activity-detail-notice">{props.copy.toolActivity.truncated}</p>
+    </Show>
   </section>
 );

@@ -48,6 +48,24 @@ describe('visible atomic activity values', () => {
     expect(api.loadActivityField.mock.calls.length).toBe(16);
     expect(api.loadActivityField.mock.calls.every(([, request]) => request.limit_bytes! <= 16384)).toBe(true);
   });
+  it('reads file metadata without requesting archived file contents', async () => {
+    const api = {
+      loadActivityValue: vi.fn(async () => ({ thread_id: 'thread', item_id: 'tool', turn_id: 'turn', run_id: 'run', path: '/payload/rows/0',
+        value: { format: 'code' },
+        text_fields: [
+          { path: '/payload/rows/0/title', kind: 'string' as const, bytes: 7, inline_text: 'main.go' },
+          { path: '/payload/rows/0/meta', kind: 'string' as const, bytes: 7, inline_text: '12–14' },
+          { path: '/payload/rows/0/content', kind: 'string' as const, source_id: 'frozen', run_id: 'run', bytes: 65536 },
+        ] })),
+      loadActivityField: vi.fn(),
+    };
+    const reader = createActivityFieldReader(api);
+    const row = await readActivityRowSnapshot(reader, 'thread', 'tool', '/payload/rows/0', new AbortController().signal, { omitCodeContent: true });
+    expect(row.value).toEqual({ format: 'code', title: 'main.go', meta: '12–14', content: '' });
+    expect(row.content).toBeUndefined();
+    expect(api.loadActivityField).not.toHaveBeenCalled();
+    reader.dispose();
+  });
   it('preserves complete oversized Markdown whitespace through bounded requests', async () => {
     const content = '\n'.repeat(70000) + '    preserved indentation\n';
     const title = ' '.repeat(40000) + 'Title';

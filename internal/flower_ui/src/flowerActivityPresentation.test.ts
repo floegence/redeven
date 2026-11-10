@@ -19,6 +19,33 @@ function item(overrides: Partial<FlowerActivityItem>): FlowerActivityItem {
   };
 }
 
+describe('batch file read details', () => {
+  it.each(['file_read_many', 'read_files'])('presents %s as files and observed ranges without archived code', toolName => {
+    const source = item({ tool_name: toolName, renderer: 'structured', payload: { rows_provided: true,
+      inputs: [{ title: 'paths', content: 'main.go\nmissing.txt', format: 'text' }],
+      rows: [
+        { title: 'main.go', meta: '12–14', content: 'package main', format: 'code', language: 'go', truncated: true, target: { kind: 'file', label: 'main.go', path: '/workspace/main.go' } },
+        { title: 'empty.txt', meta: '', content: '', format: 'text' },
+        { title: 'missing.txt', meta: '', content: 'File not found', format: 'text' },
+      ],
+    } });
+    const before = JSON.stringify(source);
+    const result = presentFlowerActivityItem(source);
+    expect(result.detailBlocks).toEqual([{ kind: 'structured_rows', section: 'results', rows: [
+      { title: 'main.go', meta: '12–14', content: '', format: 'text', language: undefined, truncated: false, fileRead: true, target: { kind: 'file', label: 'main.go', path: '/workspace/main.go' } },
+      { title: 'empty.txt', meta: '', content: '', format: 'text', fileRead: true },
+      { title: 'missing.txt', meta: '', content: 'File not found', format: 'text', fileRead: true },
+    ] }]);
+    expect(JSON.stringify(source)).toBe(before);
+  });
+
+  it('retains requested paths while a batch is waiting for results', () => {
+    const result = presentFlowerActivityItem(item({ tool_name: 'file_read_many', renderer: 'structured', status: 'running',
+      payload: { inputs: [{ title: 'paths', content: 'main.go\nREADME.md', format: 'text' }] } }));
+    expect(result.detailBlocks).toContainEqual(expect.objectContaining({ section: 'inputs', rows: [expect.objectContaining({ content: 'main.go\nREADME.md' })] }));
+  });
+});
+
 describe('subagent read boundaries', () => {
   it('uses localized web operation titles for accessible activity labels', () => {
     const webSearch = { ...DEFAULT_FLOWER_SURFACE_COPY.chat.webSearch, search: '搜索', openPage: '打开网页', findInPage: '在网页中查找' };

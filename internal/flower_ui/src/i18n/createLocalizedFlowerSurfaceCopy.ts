@@ -325,6 +325,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       },
       toolActivityDetailsPending: t(i18n, k('chat.toolActivityDetailsPending')),
       toolActivityNoAdditionalDetails: t(i18n, k('chat.toolActivityNoAdditionalDetails')),
+      toolActivityEditDetailsUnavailable: t(i18n, k('chat.toolActivityEditDetailsUnavailable')),
       toolActivityRunCommand: t(i18n, k('chat.toolActivityRunCommand')),
       toolActivityReadCommandOutput: t(i18n, k('chat.toolActivityReadCommandOutput')),
       toolActivityWriteCommandInput: t(i18n, k('chat.toolActivityWriteCommandInput')),

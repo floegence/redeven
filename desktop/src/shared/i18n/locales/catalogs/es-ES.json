@@ -573,6 +573,7 @@
       },
       "toolActivityDetailsPending": "Esperando los detalles de la herramienta",
       "toolActivityNoAdditionalDetails": "No hay más detalles",
+      "toolActivityEditDetailsUnavailable": "Los nombres de archivo y las diferencias no están disponibles en este registro guardado.",
       "toolActivityRunCommand": "Ejecutar comando",
       "toolActivityReadCommandOutput": "Ver salida del comando",
       "toolActivityWriteCommandInput": "Enviar entrada al comando",

@@ -5579,6 +5579,7 @@
       },
       "toolActivityDetailsPending": "Warten auf Tool-Details",
       "toolActivityNoAdditionalDetails": "Keine weiteren Details",
+      "toolActivityEditDetailsUnavailable": "Dateinamen und Unterschiede sind in diesem gespeicherten Eintrag nicht verfügbar.",
       "toolActivityRunCommand": "Befehl ausführen",
       "toolActivityReadCommandOutput": "Befehlsausgabe anzeigen",
       "toolActivityWriteCommandInput": "Eingabe an Befehl senden",

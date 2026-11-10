@@ -127,6 +127,7 @@ export const flowerSurfaceEnUS = {
     toolActivity: toolActivityEnUS,
     toolActivityDetailsPending: 'Waiting for tool details',
     toolActivityNoAdditionalDetails: 'No additional details',
+    toolActivityEditDetailsUnavailable: 'File names and diffs are unavailable in this saved record.',
     toolActivityRunCommand: 'Run command',
     toolActivityReadCommandOutput: 'View command output',
     toolActivityWriteCommandInput: 'Send input to command',

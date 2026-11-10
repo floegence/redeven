@@ -28,6 +28,7 @@ export type FlowerActivityStructuredRow = Readonly<{
   redacted?: boolean;
   invalid_utf8_replaced?: boolean;
   target?: FlowerActivityTargetRef;
+  fileRead?: boolean;
 }>;
 
 export type FlowerActivityTodoStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled';
@@ -1559,9 +1560,11 @@ function presentationForStructured(item: FlowerActivityItem, copy?: FlowerActivi
   } as Record<string, string>)[token] ?? '').filter(Boolean).join(' · ');
   const errorBlock = errorDetailBlockForItem(item, item.payload);
   const savedScreenshot = isSavedComputerScreenshot(item);
+  const fileList = item.tool_name === 'file_read_many';
   const rows = structuredRowsFromPayload(item.payload).filter(row => (!savedScreenshot || row.content.trim()) && (!errorBlock || row.title || row.meta || !repeatsItemError(item, row.content))).map(row =>
-    item.tool_name === 'skill_use' && row.format === 'markdown' ? { ...row, title: '', meta: '' } : computer ? { ...row, meta: rowMeta(row.meta) } : row);
-  const inputs = structuredRowsFromPayload(item.payload, 'inputs').map(row => ({
+    fileList ? { ...row, fileRead: true, ...(row.format === 'code' ? { content: '', format: 'text' as const, language: undefined, truncated: false } : {}) }
+      : item.tool_name === 'skill_use' && row.format === 'markdown' ? { ...row, title: '', meta: '' } : computer ? { ...row, meta: rowMeta(row.meta) } : row);
+  const inputs = (fileList && (rows.length > 0 || item.payload?.rows_provided === true) ? [] : structuredRowsFromPayload(item.payload, 'inputs')).map(row => ({
     ...row, title: TOOL_INPUT_LABELS[row.title] ? words[TOOL_INPUT_LABELS[row.title]] : row.title,
   }));
   const active = item.status === 'running' || item.status === 'pending' || item.status === 'waiting';

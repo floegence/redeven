@@ -5579,6 +5579,7 @@
       },
       "toolActivityDetailsPending": "正在等待工具詳細資訊",
       "toolActivityNoAdditionalDetails": "沒有更多詳細資訊",
+      "toolActivityEditDetailsUnavailable": "這筆歷史記錄中的檔案名稱與差異詳情無法取得。",
       "toolActivityRunCommand": "執行命令",
       "toolActivityReadCommandOutput": "查看命令輸出",
       "toolActivityWriteCommandInput": "向命令傳送輸入",

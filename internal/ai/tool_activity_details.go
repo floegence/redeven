@@ -189,13 +189,19 @@ func structuredToolResults(toolName string, data any, existing []fltools.Structu
 		for _, value := range toAnySlice(payload["files"]) {
 			file, _ := value.(map[string]any)
 			result, _ := file["result"].(map[string]any)
-			name := firstNonEmptyString(anyToString(result["display_name"]), displayNameForFilePath(anyToString(file["path"])))
-			content := anyToString(result["content"])
-			if failure := anyToString(file["error"]); failure != "" {
-				content = failure
+			name := firstNonEmptyString(anyToString(result["display_name"]), displayNameForFilePath(anyToString(file["path"])), displayNameForFilePath(anyToString(result["file_path"])))
+			failure := anyToString(file["error"])
+			meta := ""
+			if offset, count := readIntField(result, "line_offset"), readIntField(result, "line_count"); failure == "" && offset > 0 && count > 0 {
+				meta = fmt.Sprint(offset)
+				if count > 1 {
+					meta = fmt.Sprintf("%d–%d", offset, offset+count-1)
+				}
 			}
 			previousRows := len(rows)
-			add(name, "", content, fltools.StructuredActivityRowFormatCode, "text", readBoolField(result, "truncated"))
+			// Activity describes the observed read window. File contents and
+			// per-file continuation remain in the canonical model result.
+			add(name, meta, failure, fltools.StructuredActivityRowFormatText, "", false)
 			if len(withTargets) > 0 && withTargets[0] && anyToString(file["error"]) == "" && len(rows) > previousRows && payload["target_id"] == nil && payload["execution_location"] == nil {
 				rows[len(rows)-1].Target = fileActivityTarget(anyToString(result["file_path"]), "file")
 			}

@@ -339,6 +339,37 @@ func mergeHistoricalFileActivityTargets(activity *fltools.ActivityPresentation, 
 		if reflect.DeepEqual(before, plain) {
 			original.Rows = derived.Rows
 			activity.Payload = original
+		} else if name == "file_read_many" {
+			// Existing code rows require the same exact canonical-content proof
+			// before navigation can be enriched. Keep their saved text immutable.
+			value, err := normalizeJSONCompatibleToolPayload(data)
+			if err != nil {
+				return
+			}
+			payload, _ := value.(map[string]any)
+			files := toAnySlice(payload["files"])
+			if len(files) < len(plain) {
+				return
+			}
+			for i := range plain {
+				file, _ := files[i].(map[string]any)
+				result, _ := file["result"].(map[string]any)
+				content := anyToString(result["content"])
+				if failure := anyToString(file["error"]); failure != "" {
+					content = failure
+				}
+				plain[i] = toolDetailRow(firstNonEmptyString(anyToString(result["display_name"]), displayNameForFilePath(anyToString(file["path"]))), "", content, fltools.StructuredActivityRowFormatCode, "text", readBoolField(result, "truncated"))
+			}
+			if len(plain) > 0 && (readBoolField(payload, "truncated") || len(files) > structuredActivityRowLimit) {
+				plain[len(plain)-1].Truncated = true
+			}
+			if reflect.DeepEqual(before, plain) {
+				original.Rows = append([]fltools.StructuredActivityRow(nil), original.Rows...)
+				for i := range original.Rows {
+					original.Rows[i].Target = derived.Rows[i].Target
+				}
+				activity.Payload = original
+			}
 		}
 	case fltools.PatchActivityPayload:
 		derived := mapped.Payload.(fltools.PatchActivityPayload)

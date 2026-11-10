@@ -60,7 +60,8 @@ export function ActivityFieldRows(props: {
   };
   const load = async (index: number, signal: AbortSignal, revision: unknown): Promise<Row> => {
     const path = props.field.path + '/' + index;
-    const snapshot = props.renderValue ? undefined : await readActivityRowSnapshot(props.reader, props.threadID, props.itemID, path, signal);
+    const snapshot = props.renderValue ? undefined : await readActivityRowSnapshot(props.reader, props.threadID, props.itemID, path, signal,
+      { omitCodeContent: props.section === 'results' && historicalToolName(props.item.tool_name ?? '') === 'file_read_many' });
     const raw = props.renderValue
       ? await readActivityValue(props.reader, props.threadID, props.itemID, path, signal, { maximumBytes: 192 << 10, maximumNodes: 256 })
       : snapshot!.value;

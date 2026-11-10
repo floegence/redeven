@@ -17,13 +17,19 @@ export async function readActivityValue(reader: ReturnType<typeof createActivity
 // bound. Acquire their metadata and text sources together, then decode complete
 // fields in bounded wire chunks before parsing Markdown or highlighting code.
 // JSON escaping must not make an otherwise legal row unreadable.
-export async function readActivityRowSnapshot(reader: ReturnType<typeof createActivityFieldReader>, threadID: string, itemID: string, path: string, signal: AbortSignal): Promise<ActivityRowSnapshot> {
+export async function readActivityRowSnapshot(reader: ReturnType<typeof createActivityFieldReader>, threadID: string, itemID: string, path: string, signal: AbortSignal, options: { omitCodeContent?: boolean } = {}): Promise<ActivityRowSnapshot> {
   const snapshot = await reader.snapshot(threadID, itemID, path, signal, 16 << 10, 32,
     ['format', 'language', 'target', 'truncated'], ['title', 'meta', 'content']);
   const row = { ...(snapshot.value as Record<string, unknown>) };
   let deferredContent: FlowerActivityField | undefined;
   for (const field of snapshot.text_fields ?? []) {
     const name = field.path.slice(path.length + 1);
+    // Batch-file details use the same frozen row identity, without fetching
+    // archived source code that the product no longer displays.
+    if (options.omitCodeContent && row.format === 'code' && name === 'content') {
+      row.content = '';
+      continue;
+    }
     const maximum = name === 'content' ? 64 << 10 : 32000;
     if (name === 'content' && (field.bytes ?? 0) > maximum) {
       // Text and Markdown permit unbounded surrounding whitespace. Preserve
