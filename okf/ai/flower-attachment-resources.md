@@ -3,7 +3,7 @@ type: AI Resource Contract
 title: Flower attachment resources
 tags: [ai, flower, attachments, storage, security]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Active UTF-8 uses text/plain; pasted long text requires strict UTF-8. Queue/admi
 Capabilities affect presentation only. Supported modalities receive native content; otherwise the owning user message/tool result receives a factual manifest: name, media_type, size_bytes, locator, content_included:false, content_trust:untrusted. It adds no system message, tool-selection instruction or generic failure advice. Tool definitions own access guidance; manifest implies neither extraction, tool availability nor parser installation. The model chooses tools or explains its limitation. Switching models never rejects retained attachments/images; verify canonical descriptors/digest before the same manifest fallback, preserving native rendering for capable models.
 
 ## Reads and copies
-Historical reads revalidate membership and bytes. Upload/image lookup uses current-path public Floret windows (50 items, 128-byte previews), one authorized subscription and page/stable-leaf correlation; no full hydration or retention-inventory authorization. Resolved handles prove ownership/metadata only. Hash during materialization; provider/text/image consumers verify their exact snapshots and downloads verify before returning paths. Avoid prehash plus reread. Bound size/cancellation; corrupt bytes never publish a copy.
+Historical reads revalidate membership and bytes. Upload/image lookup uses the published Floret ItemPage reader (50 items, 128-byte previews), retaining the first leaf as AncestorLeafID on subsequent pages. Normal appends preserve membership; path replacement fails. Reads create no live subscription and never hydrate complete history or authorize through retention inventory. Resolved handles prove ownership/metadata only. Hash during materialization; provider/text/image consumers verify their exact snapshots and downloads verify before returning paths. Avoid prehash plus reread. Bound size/cancellation; corrupt bytes never publish a copy.
 
 Floret v7.51.1 exposes user and confirmed tool descriptors canonically. Retention distinguishes tool media from uploads; never parse image refs as upload rows.
 
@@ -46,3 +46,4 @@ Redeven does not inspect or migrate Floret storage, persist message ordering, ex
 - `redeven:internal/ai/threadstore/uploads.go` - Source.
 
 - [No-native/no-tools provider preparation and historical manifest tests](../../internal/ai/attachment_manifest_test.go).
+- [Attachment page authority](../../internal/ai/floret_attachment_authority_test.go) and [real append during historical materialization](../../internal/ai/conversation_files_regression_test.go) cover continuation, path rejection, cancellation and exact bytes.

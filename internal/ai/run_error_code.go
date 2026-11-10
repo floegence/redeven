@@ -42,6 +42,7 @@ const (
 	runErrorCodeContextFixedOverhead        = "context_fixed_overhead"
 	runErrorCodeContextCompactionLimit      = "context_compaction_limit"
 	runErrorCodeFloretEngineFailed          = "floret_engine_failed"
+	runErrorCodeFloretContextPrefixDrift    = "floret_context_prefix_drift"
 	runErrorCodeRepeatedTools               = "floret_repeated_tool_calls"
 	runErrorCodeNoProgress                  = "floret_no_progress"
 	runErrorCodeDuplicateCallID             = "floret_duplicate_tool_call_id"
@@ -125,6 +126,8 @@ func userFacingRunError(code string, fallback string) string {
 		return "Tool authorization could not be verified. Check permissions and retry."
 	case runErrorCodeFloretEngineFailed:
 		return "Flower could not finish this turn because the orchestration engine failed."
+	case runErrorCodeFloretContextPrefixDrift:
+		return "Flower could not restore the conversation context. Saved results are preserved. Retry to continue."
 	case runErrorCodeFloretControlContract:
 		return "Flower could not generate a valid question. The reply so far has been preserved. Retry to continue."
 	case runErrorCodeFloretAdmissionBlocked:
@@ -323,6 +326,8 @@ func projectFloretTurnFailure(failure *flruntime.ThreadTurnFailure, fallbackCode
 		return runErrorCodeAuthorization, userFacingRunError(runErrorCodeAuthorization, "")
 	case flruntime.ThreadTurnFailureEngineContract:
 		return runErrorCodeFloretEngineFailed, userFacingRunError(runErrorCodeFloretEngineFailed, "")
+	case flruntime.ThreadTurnFailureContextPrefixDrift:
+		return runErrorCodeFloretContextPrefixDrift, userFacingRunError(runErrorCodeFloretContextPrefixDrift, "")
 	case flruntime.ThreadTurnFailureLegacyUnclassified:
 		return projectRunFailure(message, fallbackCode)
 	default:

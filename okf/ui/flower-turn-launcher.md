@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ One immutable transport outbox captures ordinary submitted text and resources be
 
 ## Submission
 Core commands reject missing, duplicate, invalid or conflicting IDs; only the legacy RPC adapter may fill a missing one. [Goals](../ai/flower-goals.md) share the outbox. Empty-thread creation retains text/reference/attachment authority; first Send binds staged resources to the authorized canonical thread. Unknown effect outcomes are terminal with safe explanation and no replay action.
+
+Canonical context-prefix drift maps to `floret_context_prefix_drift`, with localized context-restoration guidance and explicit Retry after canonical confirmation. Saved results remain visible. Floret owns retry history and completed host-work admission; the product neither repairs history nor replays tools. Browser recovery tests cover the specific message, user action and uncertain retry timeout.
 
 ### Immediate send feedback
 The immutable transport outbox owns submitted text, references and attachment

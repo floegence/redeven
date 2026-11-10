@@ -692,6 +692,7 @@
       "subagentWaitAfterHandling": "子スレッドに対応してから続行",
       "subagentWaitAvailable": "既存の結果で続行",
       "runErrorFloretEngineFailed": "Flower は、オーケストレーション エンジンが失敗したため、このターンを終了できませんでした。",
+      "runErrorFloretContextPrefixDrift": "Flower は会話のコンテキストを復元できませんでした。保存済みの結果は保持されています。再試行して続けてください。",
       "runErrorFloretControlContractFailed": "Flower は有効な質問を生成できませんでした。生成済みの回答は保存されています。再試行して続けてください。",
       "runErrorFloretAuthorityConsistencyFailed": "確定済みのツール結果を検証できなかったため、Flower はこのターンを完了できませんでした。ツールは再実行されません。新しいメッセージを送信して続行してください。",
       "runErrorFloretEffectOutcomeUnknown": "一部の操作は完了している可能性がありますが、結果を確認できません。このターンは再試行できません。「状態を確認して続行」で Flower が現状と既存の成果物を確認してから、新しいターンで続行します。",

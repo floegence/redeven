@@ -14,6 +14,7 @@ const session = await createDesktopTestSession(import.meta.url, {
 });
 await session.run(async () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const browserNodePaths = [path.join(root, '../internal/envapp/ui_src/node_modules')];
   execFileSync(path.join(root, '../scripts/check_desktop_electron_test_runtime.sh'), [], { stdio: 'inherit' });
   const configPath = process.argv[2];
   const fixture = JSON.parse(await readFile(configPath, 'utf8'));
@@ -23,7 +24,7 @@ await session.run(async () => {
   const runner = path.join(output, 'runner.cjs');
   if (process.env.REDEVEN_PLUGIN_WEB_QUALIFICATION === '1') {
     await buildPluginWebQualification(output);
-    await build({ entryPoints: [path.join(root, '../internal/envapp/ui_src/src/test/pluginWebBrowser.fixture.ts')], outfile: path.join(output, 'plugin-web.js'), bundle: true, platform: 'browser', format: 'iife', globalName: 'PluginWebAcceptance' });
+    await build({ entryPoints: [path.join(root, '../internal/envapp/ui_src/src/test/pluginWebBrowser.fixture.ts')], outfile: path.join(output, 'plugin-web.js'), bundle: true, platform: 'browser', format: 'iife', globalName: 'PluginWebAcceptance', nodePaths: browserNodePaths });
   }
   await build({
     entryPoints: [path.join(root, 'scripts/fixtures/gateway-runtime-browser.ts')],
@@ -32,6 +33,7 @@ await session.run(async () => {
     platform: 'browser',
     format: 'iife',
     globalName: 'GatewayAcceptance',
+    nodePaths: browserNodePaths,
   });
   await buildDesktopMain({entryPoint: 'scripts/fixtures/gateway-access-electron.ts', outfile: runner, report: false});
   await session.evidence(path.join(output, 'report.json'));

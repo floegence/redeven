@@ -51,6 +51,13 @@ func (timeoutNetError) Temporary() bool { return true }
 
 var _ net.Error = timeoutNetError{}
 
+func TestContextPrefixDriftHasSpecificSafePresentation(t *testing.T) {
+	code, message := projectFloretTurnFailure(&flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureContextPrefixDrift, Message: "PRIVATE history source"}, runErrorCodeFloretEngineFailed)
+	if code != "floret_context_prefix_drift" || !strings.Contains(message, "context") || strings.Contains(message, "PRIVATE") {
+		t.Fatalf("code=%s message=%s", code, message)
+	}
+}
+
 func TestClassifyRunFailureCodeProviderErrors(t *testing.T) {
 	t.Parallel()
 

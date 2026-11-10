@@ -29,12 +29,15 @@ const managementStatus = (await fetch('/api/local/runtime')).status;
 const resources = await describePluginResources();
 const notes = pluginKV<{ revision: number }>('notes');
 const before = await notes.read('visits');
+const initialList = await notes.list();
+const initialListMatches = before ? initialList.entries.some(entry => entry.key === 'visits') : initialList.entries.length === 0;
 const revision = (before?.value.revision ?? 0) + 1;
 const saved = await notes.put('visits', { revision }, { expectedETag: before?.etag ?? '' });
 let kvConflict = false;
 try { await notes.put('visits', { revision: 999 }, { expectedETag: before?.etag ?? '' }); }
 catch (error) { kvConflict = error instanceof PluginResourceError && error.code === 'CONFLICT' && error.mutationOutcome === 'not_committed'; }
 const current = await notes.read('visits');
+const currentList = await notes.list();
 const watch = notes.watch('visits');
 const snapshot = await watch.next();
 await watch.return?.();
@@ -54,6 +57,7 @@ const payload = new Uint8Array(262177);
 for (let index = 0; index < payload.length; index++) payload[index] = index % 251;
 const files = pluginFiles('files');
 const written = await files.writeFrom('roundtrip.bin', new Blob([payload]));
+const fileList = await files.list();
 const reader = (await files.readable('roundtrip.bin')).getReader();
 let received = 0;
 let fileEqual = true;
@@ -72,6 +76,7 @@ window.parent.postMessage({
   origin: location.origin, count, workerValue, parentDenied, managementStatus,
   pixel: [...drawing.getImageData(0, 0, 1, 1).data],
   resources: { revision, kvConflict, settingsConflict,
+    lists: initialListMatches && currentList.entries.some(entry => entry.key === 'visits') && fileList.entries.some(entry => entry.path === 'roundtrip.bin'),
     kv: current?.value.revision === revision && current.etag === saved.etag,
     snapshot: !snapshot.done && snapshot.value.value?.revision === revision,
     settings: changedSettings.values.compact !== originalSettings.values.compact && changedSettings.values_revision > originalSettings.values_revision,

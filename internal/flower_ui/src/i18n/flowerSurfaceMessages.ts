@@ -331,6 +331,7 @@ export const flowerSurfaceEnUS = {
     subagentWaitAfterHandling: "Continue after handling the child thread",
     subagentWaitAvailable: "Continue using available results",
     runErrorFloretEngineFailed: 'Flower could not finish this turn because the orchestration engine failed.',
+    runErrorFloretContextPrefixDrift: 'Flower could not restore the conversation context. Saved results are preserved. Retry to continue.',
     runErrorFloretControlContractFailed: 'Flower could not generate a valid question. The reply so far has been preserved. Retry to continue.',
     runErrorFloretAuthorityConsistencyFailed: 'Flower could not finish this turn because the committed tool result could not be verified. The tool was not run again; start a new reply to continue.',
     runErrorFloretEffectOutcomeUnknown: 'Some operations may have completed, but their results could not be confirmed. This turn cannot be retried. Use Inspect and continue to let Flower check current state and existing artifacts before continuing in a new turn.',

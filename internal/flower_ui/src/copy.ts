@@ -704,6 +704,7 @@ export type FlowerSurfaceCopy = Readonly<{
       storageFailed: string;
       authorizationFailed: string;
       floretEngineFailed: string;
+      floretContextPrefixDrift: string;
       floretControlContractFailed: string;
       floretAuthorityConsistencyFailed: string;
       modelContextUnavailable: string;
@@ -1237,6 +1238,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       storageFailed: "Conversation storage failed. Check available disk space and storage access before retrying.",
       authorizationFailed: "Tool authorization could not be verified. Check permissions and retry.",
       floretEngineFailed: 'Flower could not finish this turn because the orchestration engine failed.',
+      floretContextPrefixDrift: 'Flower could not restore the conversation context. Saved results are preserved. Retry to continue.',
       floretControlContractFailed: 'Flower could not generate a valid question. The reply so far has been preserved. Retry to continue.',
       floretAuthorityConsistencyFailed: 'Flower could not finish this turn because the committed tool result could not be verified. The tool was not run again; start a new reply to continue.',
       modelContextUnavailable: 'Could not load the current context. Resolve the issue shown in the error details, then retry.',

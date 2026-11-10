@@ -3135,6 +3135,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       case 'floret_tool_dispatch_failed': return copy().chat.runErrors.toolDispatchFailed;
       case 'floret_storage_failed': return copy().chat.runErrors.storageFailed;
       case 'floret_authorization_failed': return copy().chat.runErrors.authorizationFailed;
+      case 'floret_context_prefix_drift':
+        return copy().chat.runErrors.floretContextPrefixDrift;
       case 'floret_engine_failed':
         return copy().chat.runErrors.floretEngineFailed;
       case 'floret_control_contract_failed':
@@ -8974,7 +8976,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       finally { setRetryingThreads(previous => { const next = new Set(previous); next.delete(threadID); return next; }); }
     };
     const runtimeFailure = code.startsWith('floret_') && code !== 'floret_effect_outcome_unknown';
-    const retryableRuntimeFailure = ['floret_engine_failed', 'floret_control_contract_failed', 'floret_repeated_tool_calls', 'floret_no_progress', 'floret_duplicate_tool_call_id', 'floret_stop_hook_loop', 'floret_tool_dispatch_failed', 'floret_storage_failed', 'floret_authorization_failed'].includes(code);
+    const retryableRuntimeFailure = ['floret_engine_failed', 'floret_context_prefix_drift', 'floret_control_contract_failed', 'floret_repeated_tool_calls', 'floret_no_progress', 'floret_duplicate_tool_call_id', 'floret_stop_hook_loop', 'floret_tool_dispatch_failed', 'floret_storage_failed', 'floret_authorization_failed'].includes(code);
     const providerFailure = code.startsWith('provider_') || code.startsWith('chatgpt_');
     const diagnostics = () => (contextFailure || providerFailure || runtimeFailure || code === 'model_context_unavailable') && trimString(error?.detail) ? (
       <details class="flower-error-details">

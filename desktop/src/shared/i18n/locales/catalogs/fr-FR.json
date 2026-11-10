@@ -692,6 +692,7 @@
       "subagentWaitAfterHandling": "Poursuivre après avoir traité la conversation enfant",
       "subagentWaitAvailable": "Poursuivre avec les résultats disponibles",
       "runErrorFloretEngineFailed": "Flower n'a pas pu terminer ce tour en raison d'une panne du moteur d'orchestration.",
+      "runErrorFloretContextPrefixDrift": "Flower n’a pas pu restaurer le contexte de la conversation. Les résultats enregistrés sont conservés. Réessayez pour continuer.",
       "runErrorFloretControlContractFailed": "Flower n’a pas pu générer une question valide. La réponse déjà rédigée a été conservée. Réessayez pour continuer.",
       "runErrorFloretAuthorityConsistencyFailed": "Flower n'a pas pu terminer ce tour, car le résultat d'outil validé n'a pas pu être vérifié. L'outil n'a pas été réexécuté ; envoyez un nouveau message pour continuer.",
       "runErrorFloretEffectOutcomeUnknown": "Certaines opérations ont peut-être abouti, mais leurs résultats ne sont pas confirmés. Ce tour ne peut pas être relancé. Utilisez « Vérifier et continuer » pour que Flower examine la situation et les résultats existants avant de poursuivre dans un nouveau tour.",

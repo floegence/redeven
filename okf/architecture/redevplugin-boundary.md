@@ -3,7 +3,7 @@ type: Architecture Boundary
 title: ReDevPlugin host integration boundary
 tags: [architecture, dependencies, plugins, release]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -38,6 +38,8 @@ Admission/execution resolve cwd from current owner-bound SourceScope, never reta
 Platform author locks are atomically close-on-exec: child terminals/services must not retain them after Runtime shutdown. Never delete state or bypass locks to recover. desktop/scripts/check-plugin-author-restart.mjs verifies a real restart with a surviving terminal child and the same draft. Preview refresh preserves selected actions/JSON drafts and single-flight work; unknown effects require review. Project-relative tools resolve from project cwd through published CLI.
 
 Released direct Surface KV/SQLite/files/settings need no Worker forwarding. Dedicated-origin binary/WebSocket handlers require exact handshakes; Host checks session ceilings/scope/grants/quotas/revocation. Product only mounts/presents. Conflict/unknown cannot replay; coalesced watches are not logs. Private-file migration remains upstream and separate from author/control schemas; snapshots/recovery stay opaque. Trusted parent query/event/cancel binds exact current gateway/plugin scope through authenticated handlers; malformed/stale/plugin-origin calls cannot widen to management. Read-only ceilings precede process effects; compiled SQL excludes host paths and bounds values/complexity/concurrency.
+
+Storage-list response validation belongs to the released SDK. Broker usage includes identity metadata alongside numeric counters; malformed counters remain errors. Never convert INVALID_RESPONSE into an empty inventory or confirmed write. Immutable plugin packages retain their bundled SDK until explicitly rebuilt. Product Web qualification lists empty and populated stores, writes records and discovers them through independent and reopened surfaces.
 
 Author preview history uses released immutable artifacts and exact package hashes. ReDevPlugin 3.25.1 qualifies lower- and same-version local builds; retained package selection restores its platform-owned data generation. Redeven owns follow-latest/pinned-history presentation and close/review deferral. External installation keeps independent release-version rules and exact-byte inspection.
 

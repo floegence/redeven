@@ -537,6 +537,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         storageFailed: t(i18n, k('chat.runErrorStorageFailed')),
         authorizationFailed: t(i18n, k('chat.runErrorAuthorizationFailed')),
         floretEngineFailed: t(i18n, k('chat.runErrorFloretEngineFailed')),
+        floretContextPrefixDrift: t(i18n, k('chat.runErrorFloretContextPrefixDrift')),
         floretControlContractFailed: t(i18n, k('chat.runErrorFloretControlContractFailed')),
         floretAuthorityConsistencyFailed: t(i18n, k('chat.runErrorFloretAuthorityConsistencyFailed')),
         modelContextUnavailable: t(i18n, k('chat.runErrorModelContextUnavailable')),

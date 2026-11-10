@@ -123,8 +123,20 @@ func TestConversationFilesDeletedCleanupContinuesPastOneBrokenDirectory(t *testi
 type countingAttachmentViews struct {
 	flruntime.ThreadService
 	flruntime.ThreadWindowSource
-	views         atomic.Int64
-	subscriptions atomic.Int64
+	flruntime.ThreadItemPageReader
+	views          atomic.Int64
+	subscriptions  atomic.Int64
+	pages          atomic.Int64
+	afterFirstPage func()
+}
+
+func (r *countingAttachmentViews) ItemPage(ctx context.Context, scope threadquery.Scope, in flruntime.ThreadItemPageInput) (flruntime.ThreadItemPage, error) {
+	n := r.pages.Add(1)
+	page, err := r.ThreadItemPageReader.ItemPage(ctx, scope, in)
+	if err == nil && n == 1 && r.afterFirstPage != nil {
+		r.afterFirstPage()
+	}
+	return page, err
 }
 
 func (r *countingAttachmentViews) SubscribeWindowUpdates(ctx context.Context, scope threadquery.Scope) (*flruntime.ThreadUpdateSubscription, error) {
@@ -220,7 +232,14 @@ func testConversationFilesMaterialize(t *testing.T, body string, longHistory boo
 		}
 		t.Logf("history_items=%d original_bytes=%d", len(view.Items), len(body))
 	}
-	counted := &countingAttachmentViews{ThreadService: svc.threadRuntime, ThreadWindowSource: svc.threadRuntime.(flruntime.ThreadWindowSource)}
+	counted := &countingAttachmentViews{ThreadService: svc.threadRuntime, ThreadWindowSource: svc.threadRuntime.(flruntime.ThreadWindowSource), ThreadItemPageReader: svc.threadRuntime.(flruntime.ThreadItemPageReader)}
+	if longHistory {
+		counted.afterFirstPage = func() {
+			if _, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "append-during-attachment-lookup", Input: RunInput{Text: "Append a new reply while the historical attachment is being read."}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	reader := &Service{threadRuntime: counted, threadsDB: svc.threadsDB, uploadsDir: svc.uploadsDir}
 	r := &run{id: "review-run", threadID: thread.ThreadID, endpointID: meta.EndpointID, userPublicID: meta.UserPublicID, channelID: meta.ChannelID, stateDir: svc.stateDir}
 	r.expectFloretRuntimeEventIdentity(r.id, r.threadID, sent.TurnID, true)
@@ -237,12 +256,12 @@ func testConversationFilesMaterialize(t *testing.T, body string, longHistory boo
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("production_tool_duration=%s allocated_bytes=%d full_views=%d canonical_scans=%d", elapsed, after.TotalAlloc-before.TotalAlloc, counted.views.Load(), counted.subscriptions.Load())
+	t.Logf("production_tool_duration=%s allocated_bytes=%d full_views=%d canonical_pages=%d", elapsed, after.TotalAlloc-before.TotalAlloc, counted.views.Load(), counted.pages.Load())
 	if got := counted.views.Load(); got != 0 {
 		t.Fatalf("materialization reads complete history %d times", got)
 	}
-	if got := counted.subscriptions.Load(); got != 1 {
-		t.Fatalf("duplicate canonical scan: %d", got)
+	if counted.subscriptions.Load() != 0 || counted.pages.Load() < 1 {
+		t.Fatalf("lookup must use demand-only pages: subscriptions=%d pages=%d", counted.subscriptions.Load(), counted.pages.Load())
 	}
 	copied, err := os.ReadFile(result["file_path"].(string))
 	if err != nil || string(copied) != body {

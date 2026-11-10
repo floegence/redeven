@@ -40,6 +40,7 @@ export async function verifyPluginWebApplication(packageBase64: string, center: 
         require(value.parentDenied && value.managementStatus === 404, 'Plugin reached parent or management authority');
         require(value.count === 1 && value.workerValue === 2 && JSON.stringify(value.pixel) === '[255,0,0,255]', 'Native module, DOM, Worker or Canvas failed');
         require(value.resources?.revision === expectedRevision && value.resources.kv && value.resources.kvConflict && value.resources.snapshot, 'Private KV persistence, conditional write or snapshot failed');
+        require(value.resources.lists, 'Private storage lists failed before write, after write or after reopening');
         require(value.resources.settings && value.resources.settingsConflict && value.resources.database, 'Private settings revision or SQL transaction failed');
         require(value.resources.files && value.resources.limits, 'Binary private-file roundtrip or published resource limits failed');
         return event.origin;

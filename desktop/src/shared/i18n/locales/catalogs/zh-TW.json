@@ -692,6 +692,7 @@
       "subagentWaitAfterHandling": "處理子執行緒後繼續",
       "subagentWaitAvailable": "使用已有結果繼續",
       "runErrorFloretEngineFailed": "編排引擎失敗，Flower 未能完成本輪回覆。",
+      "runErrorFloretContextPrefixDrift": "Flower 無法還原對話脈絡。已儲存的結果仍然保留，請重試以繼續。",
       "runErrorFloretControlContractFailed": "Flower 未能產生有效的提問。已產生的回覆已保留，請重試以繼續。",
       "runErrorFloretAuthorityConsistencyFailed": "已提交的工具結果無法完成一致性驗證，Flower 未能完成本輪回覆。工具不會重複執行；請傳送新訊息繼續。",
       "runErrorFloretEffectOutcomeUnknown": "部分操作可能已完成，但結果無法確認。本輪無法重試。選擇「檢查狀態並繼續」，讓 Flower 先檢查現況和既有產物，再開始新一輪繼續任務。",

@@ -333,6 +333,14 @@ it('does not offer retry for an unknown effect outcome', async () => {
    expect(retryThread).not.toHaveBeenCalled();
 });
 
+it('explains context restoration failure and waits for explicit retry', async () => {
+  const { surface, retryThread } = await mount({ code: 'floret_context_prefix_drift' });
+  expect(surface.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.floretContextPrefixDrift);
+  expect(retryThread).not.toHaveBeenCalled();
+  await userEvent.click(page.getByRole('button', { name: copy.chat.retryReply, exact: true }));
+  await waitFor(() => retryThread.mock.calls.length === 1 && !surface.querySelector('.flower-error-card'));
+});
+
 
 it('releases failed canonical preflight and refuses a newly unknown effect', async () => {
   const { surface, retryThread, loadThread } = await mount({ code: 'floret_engine_failed' });
@@ -347,7 +355,7 @@ it('releases failed canonical preflight and refuses a newly unknown effect', asy
    expect(retryThread).not.toHaveBeenCalled();
 });
 
-it.each(['floret_engine_failed', 'provider_stream_interrupted', 'provider_request_failed', 'floret_tool_argument_correction_exhausted'])('releases a timed out %s retry, ignores its late result, and confirms canonical state before recovery', async (code) => {
+it.each(['floret_engine_failed', 'floret_context_prefix_drift', 'provider_stream_interrupted', 'provider_request_failed', 'floret_tool_argument_correction_exhausted'])('releases a timed out %s retry, ignores its late result, and confirms canonical state before recovery', async (code) => {
   const { surface, retryThread, loadThread, setFocusThreadRequest } = await mount({ code });
   const pending = deferred<void>();
   retryThread.mockImplementationOnce(() => pending.promise);

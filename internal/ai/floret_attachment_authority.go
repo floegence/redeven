@@ -85,49 +85,34 @@ func (service *Service) retainCanonicalUploadForOwner(ctx context.Context, owner
 	}})
 }
 
-// Authorization reads bounded active-path windows. Queue, restored inputs and
-// retention inventories never establish admitted attachment membership.
+// Authorization reads bounded canonical pages. The first leaf remains an
+// ancestor while tools append results; branch replacement still fails closed.
+// Queue, restored inputs and retention inventories never establish membership.
 func (s *Service) findCanonicalAttachment(ctx context.Context, scope threadquery.Scope, threadID, exactTurnID string, matches func(flruntime.MessageAttachment) bool) (flruntime.MessageAttachment, string, error) {
-	source, ok := s.threadRuntime.(flruntime.ThreadWindowSource)
+	source, ok := s.threadRuntime.(flruntime.ThreadItemPageReader)
 	if !ok {
-		return flruntime.MessageAttachment{}, "", errors.New("published Floret window contract is unavailable")
+		return flruntime.MessageAttachment{}, "", errors.New("published Floret canonical page contract is unavailable")
 	}
-	sub, err := source.SubscribeWindowUpdates(ctx, scope)
-	if err != nil {
-		return flruntime.MessageAttachment{}, "", err
-	}
-	defer sub.Close()
 	before, leaf := "", ""
 	for {
-		requestID := "attachment:" + before
-		if err := sub.SetWindow(ctx, scope, flruntime.ThreadWindowInput{ThreadID: identity.ThreadID(threadID), RequestID: requestID, AnchorID: before, Direction: flruntime.ThreadWindowBefore, Limit: 50, PreviewBytes: 128, ActivityFields: true}); err != nil {
+		page, err := source.ItemPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: identity.ThreadID(threadID), AncestorLeafID: leaf, AnchorID: before, Direction: flruntime.ThreadWindowBefore, Limit: 50, PreviewBytes: 128})
+		if err != nil {
 			return flruntime.MessageAttachment{}, "", err
 		}
-		var window *flruntime.ThreadWindowSnapshot
-		for window == nil {
-			update, err := sub.Next(ctx)
-			if err != nil {
-				return flruntime.MessageAttachment{}, "", err
-			}
-			if update.Window != nil && update.Window.Value != nil && update.Window.Value.RequestID == requestID {
-				window = update.Window.Value
-			}
+		if leaf == "" {
+			leaf = page.LeafID
 		}
-		if leaf != "" && window.LeafID != leaf {
-			return flruntime.MessageAttachment{}, "", errors.New("conversation changed during attachment lookup")
-		}
-		leaf = window.LeafID
-		attachment, turn, err := findCanonicalThreadAttachment(flruntime.ThreadView{Items: window.Items}, exactTurnID, matches)
+		attachment, turn, err := findCanonicalThreadAttachment(flruntime.ThreadView{Items: page.Items}, exactTurnID, matches)
 		if err == nil {
 			return attachment, turn, nil
 		}
-		if !window.HasBefore {
+		if !page.HasBefore {
 			return flruntime.MessageAttachment{}, "", sql.ErrNoRows
 		}
-		if window.FirstItemID == "" || window.FirstItemID == before {
-			return flruntime.MessageAttachment{}, "", errors.New("attachment history window did not advance")
+		if page.FirstItemID == "" || page.FirstItemID == before {
+			return flruntime.MessageAttachment{}, "", errors.New("attachment history page did not advance")
 		}
-		before = window.FirstItemID
+		before = page.FirstItemID
 	}
 }
 
