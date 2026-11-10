@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 it.each(['none', 'connection', 'permission'] as const)('projects %s options from the exact author platform', async mode => {
   const installed = structuredClone(record);
-  if (mode === 'connection') installed.manifest.network_access = { connectors: [{ connector_id: 'api', transport: 'http', configurable: true }] };
+  if (mode === 'connection') installed.manifest.network_access = { connectors: [{ connector_id: 'api', transport: 'http', scope: 'environment', configurable: true }] };
   api.catalog.mockResolvedValue({ plugins: [installed] });
   api.requirements.mockResolvedValue({ ...requirements, required_permissions: mode === 'permission' ? ['metrics.read'] : [] });
   const controller = new AbortController();
