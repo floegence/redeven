@@ -24,3 +24,4 @@ export function flowerInputHistoryEntries(messages: readonly FlowerChatMessage[]
       ? [{ id: message.id, text: message.content }] : [];
   });
 }
+

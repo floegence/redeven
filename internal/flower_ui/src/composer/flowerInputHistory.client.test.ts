@@ -1,5 +1,5 @@
 import { createComputed, createRoot, getListener } from 'solid-js';
-import { createStore } from 'solid-js/store';
+import { $RAW, createStore } from 'solid-js/store';
 import { expect, it } from 'vitest';
 import type { FlowerChatMessage } from '../contracts/flowerSurfaceContracts';
 import { flowerInputHistoryEntries, flowerLatestUserMessageID } from './flowerInputHistory';
@@ -50,5 +50,43 @@ it('subscribes to canonical user content without observing streaming assistant f
     expect(result).toEqual([{ id: 'user', text: 'Hydrated user message' }]);
     set('messages', 0, 'status', 'sending');
     expect(result).toEqual([]);
+  } finally { dispose(); }
+}));
+
+it('opens only the selected user owner among 2400 retained reactive rows', () => {
+  const rows: FlowerChatMessage[] = Array.from({ length: 2400 }, (_, index) => ({
+    id: 'message-' + index, turn_id: 'turn', role: index === 0 ? 'user' : 'assistant', content: 'Retained', status: 'complete', created_at_ms: index,
+  }));
+  let reads = 0;
+  const messages = new Proxy(rows.map(value => new Proxy(value, { get(target, key, receiver) {
+    if (key === $RAW) return target;
+    reads++;
+    return Reflect.get(target, key, receiver);
+  } })), { get(target, key, receiver) {
+    if (key === $RAW) return rows;
+    if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+    return Reflect.get(target, key, receiver);
+  } });
+  expect(flowerLatestUserMessageID(messages)).toBe('message-0');
+  expect(reads).toBe(2);
+});
+
+it('tracks latest user eligibility through membership without observing mutable message content', () => createRoot(dispose => {
+  try {
+    const user: FlowerChatMessage = { id: 'user', role: 'user', content: 'Original', status: 'complete', created_at_ms: 1 };
+    const assistant: FlowerChatMessage = { id: 'assistant', role: 'assistant', content: '', status: 'streaming', created_at_ms: 2 };
+    const [state, set] = createStore({ messages: [user, assistant] as { -readonly [K in keyof FlowerChatMessage]: FlowerChatMessage[K] }[] });
+    let runs = 0, latest: string | undefined;
+    createComputed(() => { runs++; latest = flowerLatestUserMessageID(state.messages); });
+    expect(latest).toBe('user');
+    for (let i = 0; i < 100; i++) set('messages', 1, 'content', 'output '.repeat(i));
+    set('messages', 0, 'content', 'Hydrated input');
+    expect(runs).toBe(1);
+    set('messages', [user, assistant, { ...user, id: 'next' }]);
+    expect(latest).toBe('next');
+    set('messages', [assistant]);
+    expect(latest).toBeUndefined();
+    set('messages', []);
+    expect(latest).toBeUndefined();
   } finally { dispose(); }
 }));
