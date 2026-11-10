@@ -278,67 +278,94 @@ func testConversationFilesMaterialize(t *testing.T, body string, longHistory boo
 }
 
 func TestConversationFilesForkRecoveryAfterRestartPreservesAdmittedEdits(t *testing.T) {
-	// This test owns the recovery sweep; defer the competing startup worker.
-	server := newRealtimeTestServer(t, time.Millisecond)
-	state := t.TempDir()
-	svc := openRealtimeTestServiceWithActivation(t, state, server.URL, true)
-	defer func() { _ = svc.Close() }()
-	meta := testSendTurnMeta()
-	source, err := svc.CreateThread(t.Context(), meta, "Source", "", "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	space, err := prepareTaskFiles(state, source.ThreadID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(space.Scratch, "keep.txt"), []byte("source"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	admitted, err := svc.ForkThreadWithOptions(t.Context(), meta, source.ThreadID, ForkThreadRequest{ClientRequestID: "admitted"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	edited := filepath.Join(state, "task-files", admitted.ThreadID, "scratch", "keep.txt")
-	if err := os.WriteFile(edited, []byte("edited"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	unpublished, err := svc.threadRuntime.Fork(t.Context(), flruntime.ForkThreadInput{SourceThreadID: identity.ThreadID(source.ThreadID), RequestKey: "interrupted"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := inheritForkTaskFiles(t.Context(), state, source.ThreadID, unpublished.ThreadID.String(), "interrupted", ""); err != nil {
-		t.Fatal(err)
-	}
-	base, stage, _, err := stageForkTaskFiles(t.Context(), state, source.ThreadID, "partial", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	base.Close() // Simulate a process exit before deferred cleanup can run.
-	if err := svc.Close(); err != nil {
-		t.Fatal(err)
-	}
-	svc = openRealtimeTestServiceWithActivation(t, state, server.URL, true)
-	if err := svc.sweepUnpublishedForkFiles(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{unpublished.ThreadID.String(), stage} {
-		if _, err := os.Stat(filepath.Join(state, "task-files", name)); !os.IsNotExist(err) {
-			t.Fatalf("interrupted files survived restart: %s %v", name, err)
-		}
-	}
-	if body, err := os.ReadFile(edited); err != nil || string(body) != "edited" {
-		t.Fatalf("admitted copy changed: %q %v", body, err)
-	}
-	replay, err := svc.ForkThreadWithOptions(t.Context(), meta, source.ThreadID, ForkThreadRequest{ClientRequestID: "interrupted"})
-	if err != nil || replay.ThreadID != unpublished.ThreadID.String() {
-		t.Fatalf("retry lost canonical identity: %+v %v", replay, err)
-	}
-	if err := svc.sweepUnpublishedForkFiles(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if body, err := os.ReadFile(filepath.Join(state, "task-files", replay.ThreadID, "scratch", "keep.txt")); err != nil || string(body) != "source" {
-		t.Fatalf("retry lost copy: %q %v", body, err)
+	for _, mode := range []string{"explicit", "startup"} {
+		t.Run(mode, func(t *testing.T) {
+			server := newRealtimeTestServer(t, time.Millisecond)
+			state := t.TempDir()
+			// Prepare interrupted publication without racing the startup sweeper.
+			svc := openRealtimeTestServiceWithActivation(t, state, server.URL, true)
+			defer func() { _ = svc.Close() }()
+			meta := testSendTurnMeta()
+			source, err := svc.CreateThread(t.Context(), meta, "Source", "", "", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			space, err := prepareTaskFiles(state, source.ThreadID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(space.Scratch, "keep.txt"), []byte("source"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			admitted, err := svc.ForkThreadWithOptions(t.Context(), meta, source.ThreadID, ForkThreadRequest{ClientRequestID: "admitted"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := filepath.Join(state, "task-files", admitted.ThreadID, "scratch", "keep.txt")
+			if err := os.WriteFile(edited, []byte("edited"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			unpublished, err := svc.threadRuntime.Fork(t.Context(), flruntime.ForkThreadInput{SourceThreadID: identity.ThreadID(source.ThreadID), RequestKey: "interrupted"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := inheritForkTaskFiles(t.Context(), state, source.ThreadID, unpublished.ThreadID.String(), "interrupted", ""); err != nil {
+				t.Fatal(err)
+			}
+			base, stage, _, err := stageForkTaskFiles(t.Context(), state, source.ThreadID, "partial", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			base.Close() // Simulate a process exit before deferred cleanup can run.
+			if err := svc.Close(); err != nil {
+				t.Fatal(err)
+			}
+			svc = openRealtimeTestServiceWithActivation(t, state, server.URL, mode == "explicit")
+			if mode == "explicit" {
+				if err := svc.sweepUnpublishedForkFiles(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				// Startup recovery is asynchronous. Observe its result without starting
+				// a competing scan, which correctly skips the startup worker's file gates.
+				deadline := time.NewTimer(5 * time.Second)
+				defer deadline.Stop()
+				tick := time.NewTicker(time.Millisecond)
+				defer tick.Stop()
+				for {
+					_, targetErr := os.Stat(filepath.Join(state, "task-files", unpublished.ThreadID.String()))
+					_, stageErr := os.Stat(filepath.Join(state, "task-files", stage))
+					if errors.Is(targetErr, os.ErrNotExist) && errors.Is(stageErr, os.ErrNotExist) {
+						break
+					}
+					select {
+					case <-deadline.C:
+						t.Fatalf("startup recovery did not release interrupted copies: target=%v stage=%v", targetErr, stageErr)
+					case <-t.Context().Done():
+						t.Fatal(t.Context().Err())
+					case <-tick.C:
+					}
+				}
+			}
+			for _, name := range []string{unpublished.ThreadID.String(), stage} {
+				if _, err := os.Stat(filepath.Join(state, "task-files", name)); !os.IsNotExist(err) {
+					t.Fatalf("interrupted files survived restart: %s %v", name, err)
+				}
+			}
+			if body, err := os.ReadFile(edited); err != nil || string(body) != "edited" {
+				t.Fatalf("admitted copy changed: %q %v", body, err)
+			}
+			replay, err := svc.ForkThreadWithOptions(t.Context(), meta, source.ThreadID, ForkThreadRequest{ClientRequestID: "interrupted"})
+			if err != nil || replay.ThreadID != unpublished.ThreadID.String() {
+				t.Fatalf("retry lost canonical identity: %+v %v", replay, err)
+			}
+			if err := svc.sweepUnpublishedForkFiles(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if body, err := os.ReadFile(filepath.Join(state, "task-files", replay.ThreadID, "scratch", "keep.txt")); err != nil || string(body) != "source" {
+				t.Fatalf("retry lost copy: %q %v", body, err)
+			}
+		})
 	}
 }
 
