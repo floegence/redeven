@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/floegence/redeven/internal/flowerwork"
 )
 
 func (r *run) ensureSkillManager() *skillManager {
@@ -21,14 +23,6 @@ func (r *run) ensureSkillManager() *skillManager {
 	return r.skillManager
 }
 
-func (r *run) listSkills() []SkillMeta {
-	mgr := r.ensureSkillManager()
-	if mgr == nil {
-		return nil
-	}
-	return r.scopedSkills(mgr.List(r.skillPermissionType()))
-}
-
 func (r *run) activateSkill(ctx context.Context, name string) (SkillActivation, bool, error) {
 	if r == nil {
 		return SkillActivation{}, false, errors.New("nil run")
@@ -41,12 +35,18 @@ func (r *run) activateSkill(ctx context.Context, name string) (SkillActivation, 
 	if !ok || snapshot.PermissionType == "" {
 		return SkillActivation{}, false, errors.New("skill activation authorization snapshot is unavailable")
 	}
-	if strings.TrimSpace(name) == pluginAuthoringSkillName && !r.hasPluginDraft() {
-		return SkillActivation{}, false, errors.New("plugin authoring skill is available only in a plugin creation conversation")
+	work, err := r.resolveFlowerWork(ctx)
+	if err != nil {
+		return SkillActivation{}, false, err
 	}
-	if strings.TrimSpace(name) == tessivenSkillName && !r.hasTessivenThread() {
-		return SkillActivation{}, false, errors.New("Tessiven skill is available only in a Tessiven conversation")
+	var profile flowerwork.Profile
+	if work != nil {
+		profile = work.Profile
 	}
+	if !profile.AllowsSkill(strings.TrimSpace(name), flowerWorkProfiles) {
+		return SkillActivation{}, false, errors.New("skill is unavailable in the current Flower work profile")
+	}
+
 	activation, alreadyActive, err := mgr.Activate(ctx, name, permissionTypeString(snapshot.PermissionType), false)
 	if err != nil {
 		r.recordRunDiagnostic("skill.activate.error", RealtimeStreamKindLifecycle, map[string]any{"name": strings.TrimSpace(name), "error": err.Error()})

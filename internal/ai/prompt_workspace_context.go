@@ -247,7 +247,11 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 		}
 		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
 	}
-	skills := buildSkillCatalogPrompt(r.scopedSkills(catalog))
+	work, err := r.resolveFlowerWork(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
+	}
+	skills := buildSkillCatalogPrompt(scopedFlowerSkills(catalog, work))
 	if skills == "" {
 		skills = "No skills are available for the current permission policy."
 	}
@@ -257,12 +261,8 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 		{Key: "repository_rules", Title: "Repository rule sources", Text: strings.Join(renderPromptRepoRuleLines(workspace.RepoRules, nil), "\n")},
 		{Key: "skills", Title: "Available skills", Text: skills},
 	}}
-	work, err := r.resolveFlowerWork(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
-	}
 	if work != nil {
-		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "work_binding", Title: "Current work", Text: fmt.Sprintf("Kind: %s\nWork: %s\nRevision: %s\nProfile: %s\n%s", work.Binding.Kind, work.Binding.ID, work.Binding.Revision, work.Profile.ID, work.Profile.Guidance)})
+		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "work_binding", Title: "Current work", Text: fmt.Sprintf("Kind: %s\nWork: %s\nRevision: %s\nProfile: %s\n%s", work.Binding.Kind, work.Binding.ID, work.Binding.Revision, work.Profile.ID, work.Profile.Guidance+"\n"+work.Profile.ResultContract.Guidance())})
 		for _, section := range work.Context {
 			snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: section.Key, Title: section.Title, Text: section.Text})
 		}

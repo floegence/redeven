@@ -18,6 +18,8 @@ Connected environments and Runtime details follow [scoped operations](../ai/tess
 ### Layout and routing
 Canvas and thumbnails share Floe direction/layers/visibility. Saved positions order within rank, never override it. Isolated positioned nodes contribute actual bounds for fit.
 
+Initial library, event subscription and deep-link reads wait for the existing Environment HTTP lifecycle binding. Binding readiness derives from that owner, never a second connection or a queued mutation. Rebinding does not replay a consumed canvas/version request or reset a user's later selection.
+
 ### Connection scopes
 Default overview has one directed connector per root endpoint pair; internal relationships remain in canonical overview without group self-loops. Overview/thumbnails always paint root scope, even during focused-host detail.
 
@@ -52,6 +54,8 @@ The shared mapper passes only visible presentation.groupLayouts to Floe; no seco
 
 ### Product verification
 A rendered component or dev-server HTTP 200 is not connected Env acceptance. Both hosts must send a turn, display canonical streaming and exercise the compact reply menu using owned browser/Runtime fixtures.
+
+`scripts/check_tessiven_model.mjs` explicitly qualifies a fresh actual Runtime and real provider through the Local UI composer: create, exact second-turn edit, immutable history, deep-link reload, narrow/dark views, full process restart and same-thread continuation. `TestE2E_TessivenRealProviderCreateEditRestart` separately records canonical context use and tool receipts. Neither claims native Desktop process management; isolated real managed-service lifecycle and authority/unknown-effect tests cover their own boundary. Qualification credentials are temporary and source profiles remain byte-identical.
 
 # Evidence
 

@@ -39,6 +39,10 @@ Fixed HTTP reads use the existing host transport, no ambient headers, no redirec
 
 flowerwork resolves one owner-bound thread profile: plugin authoring, Tessiven design, workflow design/execution or plugin analysis. Profiles supply guidance, tools, skills, result contracts and context references. Product stores retain lifecycle; Floret retains history, without a parallel ledger. Ordinary chats expose no owner-specific tools.
 
+One profile catalog drives tool scoping, model-visible skill discovery and explicit skill activation. A new declared capability needs no business-name branch in these selectors. Owner adapters still validate live domain ownership; declarations never grant permission. Resolve work once when collecting a model-context snapshot and fail closed on an unavailable or conflicting owner.
+
+Typed result contracts declare kind, requirement, submission tool and domain guidance in canonical model context. Interactive discussion may finish without an artifact; existing Tessiven and ReDevPlugin owners validate their own versions/packages. Automated node results are required: the existing publication boundary validates the submitted candidate against the pinned node schema after canonical completion. Missing/invalid results fail; failed or unknown canonical turns never publish a candidate as successful. No extra turn lifecycle or artifact database is introduced.
+
 Design reads/saves drafts without enabling execution. Workflow controls own run threads, rejecting ordinary chat mutation/fork/retry/queue/goal/subagent/computer/upload takeover. Tools recheck permissions and the original grant. Unattended Floret disables user input; optional Goal and all built-ins obey the exact final allowlist.
 
 Installed plugins use published agent.work through the platform bridge. Retain its exact binding; revalidate instance/fingerprint/revisions/permissions/expiry before continuation. Plugin owner fields/new bindings cannot renew authority. Each request creates visible host review and permits at most one run after user model/directory selection and authorization. Analysis uses provided materials without arbitrary tool grants; author preview cannot borrow installed-host authority.
@@ -57,6 +61,7 @@ Independent canvas: DAG/inspector, undo/redo, recovery/CAS review, keyboard/zoom
 
 - internal/automation: definition/context/grant/engine/migration tests. internal/codeapp/automation_migration_test.go covers real startup/restart from schemas 1/2, retained drafts/publications/grants and byte-identical unsupported-state rejection.
 - internal/flowerwork, internal/ai/automation*: profiles, canonical isolation and real-provider qualification.
+- internal/ai/flower_work_test.go and internal/automation/engine_test.go: declaration conformance, ordinary-chat isolation, required results and canonical publication failures.
 - internal/codeapp/automation*: authority, fixed tools and scoped scheduled reports.
 - internal/redevpluginintegration/agent_work*: installed-host review/revocation.
 - internal/envapp/ui_src/src/ui/automation: canvas/API/browser acceptance.

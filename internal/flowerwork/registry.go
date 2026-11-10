@@ -4,6 +4,7 @@ package flowerwork
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -24,12 +25,12 @@ type Binding struct {
 	Scope    string `json:"scope"`
 }
 type Profile struct {
-	ID             string   `json:"id"`
-	Guidance       string   `json:"guidance"`
-	ToolNames      []string `json:"tool_names,omitempty"`
-	ToolPrefixes   []string `json:"tool_prefixes"`
-	Skills         []string `json:"skills"`
-	ResultContract string   `json:"result_contract"`
+	ID             string         `json:"id"`
+	Guidance       string         `json:"guidance"`
+	ToolNames      []string       `json:"tool_names,omitempty"`
+	ToolPrefixes   []string       `json:"tool_prefixes"`
+	Skills         []string       `json:"skills"`
+	ResultContract ResultContract `json:"result_contract"`
 }
 type Context struct {
 	Key   string
@@ -107,4 +108,51 @@ func (p Profile) AllowsTool(name string) bool {
 		}
 	}
 	return false
+}
+
+// ResultContract describes the product handoff without introducing another
+// execution lifecycle. The domain owner calls Validate only at its existing
+// publication boundary; interactive discussion never requires an artifact.
+type ResultContract struct {
+	Kind           string `json:"kind"`
+	Required       bool   `json:"required"`
+	SubmissionTool string `json:"submission_tool,omitempty"`
+	Description    string `json:"description"`
+}
+
+var ErrResultRequired = errors.New("Flower work result is required")
+
+func (c ResultContract) Validate(result json.RawMessage, validate func(json.RawMessage) error) error {
+	if len(result) == 0 {
+		if c.Required {
+			return ErrResultRequired
+		}
+		return nil
+	}
+	if validate != nil {
+		return validate(result)
+	}
+	return nil
+}
+
+func (c ResultContract) Guidance() string {
+	requirement := "Artifacts are required only when the user requests a deliverable; discussion may finish without one."
+	if c.Required {
+		requirement = "A structured result is required before this work can succeed."
+	}
+	submission := ""
+	if c.SubmissionTool != "" {
+		submission = " Submit with " + c.SubmissionTool + "."
+	}
+	return fmt.Sprintf("Result contract: %s. %s%s %s", c.Kind, requirement, submission, c.Description)
+}
+
+// Skill visibility uses the same profile declarations as explicit activation.
+// Common skills remain available subject to their normal permission policy.
+func (p Profile) AllowsSkill(name string, profiles []Profile) bool {
+	scoped := false
+	for _, profile := range profiles {
+		scoped = scoped || slices.Contains(profile.Skills, name)
+	}
+	return !scoped || slices.Contains(p.Skills, name)
 }

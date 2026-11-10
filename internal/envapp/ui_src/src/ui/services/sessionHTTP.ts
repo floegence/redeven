@@ -1,6 +1,6 @@
 import type { ProxyRequestInit } from '@floegence/flowersec-core/proxy';
 import { readApiJSONResponse } from './localApi';
-import { createSignal } from 'solid-js';
+import { createSignal, untrack } from 'solid-js';
 import { createDirectoryFavoritesClient, type DirectoryFavoritesSnapshot } from '../../../../../flower_ui/src/filePicker/directoryFavorites';
 const [directoryFavorites, setDirectoryFavorites] = createSignal<ReturnType<typeof createDirectoryFavoritesClient>>();
 export function envDirectoryFavorites(errorMessage: () => string) { return directoryFavorites()?.view(errorMessage); }
@@ -12,7 +12,8 @@ import type { AcquisitionConnectionLifecycle, FetchServerSentEventsOptions, Serv
 function sessionOwned<T extends RequestInit>(init: T): T & ProxyRequestInit { return { ...init, sessionBound: true }; }
 
 type SessionHTTP = Pick<AcquisitionConnectionLifecycle, 'fetch' | 'events'>;
-let current: SessionHTTP | undefined;
+const [current, setCurrent] = createSignal<SessionHTTP>();
+export const sessionHTTPReady = () => current() !== undefined;
 
 export function bindSessionHTTP(transport: SessionHTTP): () => void {
   directoryFavorites()?.dispose();
@@ -23,7 +24,7 @@ export function bindSessionHTTP(transport: SessionHTTP): () => void {
     return (await readApiJSONResponse<DirectoryFavoritesSnapshot>(response)).data;
   });
   setDirectoryFavorites(favorites);
-  current = transport;
+  setCurrent(transport);
   // Desktop uses this exact environment lifecycle for both local and E2EE requests.
   const entranceRequests = new Map<string, AbortController>();
   const releaseEntrance = typeof window === 'undefined' ? undefined : window.redevenDesktopShell?.onManagedEntranceRequest?.(async request => {
@@ -45,13 +46,14 @@ export function bindSessionHTTP(transport: SessionHTTP): () => void {
     releaseEntrance?.();
     for (const controller of entranceRequests.values()) controller.abort();
     entranceRequests.clear();
-    if (current === transport) current = undefined;
+    if (current() === transport) setCurrent(undefined);
   };
 }
 
 function sessionHTTP(): SessionHTTP {
-  if (!current) throw Object.assign(new Error('Env session HTTP is unavailable'), { code: 'transport' });
-  return current;
+  const transport = untrack(current);
+  if (!transport) throw Object.assign(new Error('Env session HTTP is unavailable'), { code: 'transport' });
+  return transport;
 }
 
 export async function fetchSessionHTTP(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

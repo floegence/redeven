@@ -10,7 +10,7 @@ import { createTessivenTransport } from '../../../../../tessiven_ui/src/transpor
 import { TESSIVEN_API } from '../../../../../tessiven_ui/src/types';
 import { useEnvContext } from './EnvContext';
 import { useI18n } from '../i18n';
-import { fetchSessionJSON, readSessionEvents } from '../services/sessionHTTP';
+import { fetchSessionJSON, readSessionEvents, sessionHTTPReady } from '../services/sessionHTTP';
 import {
   openWebServiceRoute,
   resolveWebServiceOpenRoute,
@@ -58,6 +58,7 @@ export default function EnvTessivenPage(props: {
       standalone={props.standalone}
       t={(key, values) => t()(key, values)}
       transport={transport}
+      ready={sessionHTTPReady()}
       canWrite={env.env()?.permissions?.can_write === true}
       openRequest={props.openRequest ?? request}
       renderFlower={surface => <EnvAIPage draftCoordinator={drafts} presentation="companion"

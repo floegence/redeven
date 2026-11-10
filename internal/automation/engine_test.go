@@ -472,3 +472,41 @@ func TestNewRequirementBetweenAdmissionsRechecksDependencies(t *testing.T) {
 		t.Fatal("dependent work admitted against invalidated inputs", len(x.starts), r.Attempts)
 	}
 }
+
+func TestNodeResultContractPublishesOnlyCanonicalValidatedSuccess(t *testing.T) {
+	for _, tc := range []struct {
+		name, outcome, result, want string
+		submitted                   bool
+	}{
+		{name: "missing", outcome: "completed", want: "result_not_submitted"},
+		{name: "invalid", outcome: "completed", result: `{"wrong":true}`, want: "invalid_result"},
+		{name: "failed after submission", outcome: "failed", result: `{"ok":true}`, submitted: true, want: "failed"},
+		{name: "unknown after submission", outcome: "unknown", result: `{"ok":true}`, submitted: true, want: "execution_outcome_unknown"},
+		{name: "valid", outcome: "completed", result: `{"ok":true}`, submitted: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store, e, r := fixture(t, []Node{agent("inspect")})
+			r = step(t, e, r.ID)
+			a := r.Attempts[0]
+			status := ExecutionStatus{Terminal: true, Outcome: tc.outcome}
+			if tc.submitted {
+				if _, err := store.SubmitResult(t.Context(), testOwner, r.ID, a.ID, json.RawMessage(tc.result)); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				status.Result = json.RawMessage(tc.result)
+			}
+			e.Executor.(*testExecutor).states[a.ID] = status
+			r = step(t, e, r.ID)
+			if r.Attempts[0].Error != tc.want {
+				t.Fatalf("attempt=%+v", r.Attempts[0])
+			}
+			if (len(r.Contributions) == 1) != (tc.want == "") {
+				t.Fatalf("premature result publication: %+v", r.Contributions)
+			}
+			if tc.want == "" && r.Status != "completed" {
+				t.Fatalf("status=%s", r.Status)
+			}
+		})
+	}
+}

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/floegence/redeven/internal/flowerwork"
 )
 
 // Executor is an adapter to existing invocation authority. Started requests are
@@ -27,6 +29,10 @@ type ToolFailure struct {
 	Cause             error
 	ConfirmedReadOnly bool
 }
+
+// NodeResultContract is shared by Flower's model-facing profile and the
+// existing domain publication boundary below.
+var NodeResultContract = flowerwork.ResultContract{Kind: "node-result", Required: true, SubmissionTool: "automation_submit_result", Description: "The result must satisfy the assigned node's JSON Schema. Submission remains a candidate until canonical success and current requirements are verified."}
 
 func (e *ToolFailure) Error() string { return e.Cause.Error() }
 func (e *ToolFailure) Unwrap() error { return e.Cause }
@@ -229,16 +235,22 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 				if status.Outcome == "unknown" {
 					item.State = "unknown"
 					item.Error = "execution_outcome_unknown"
-				} else if status.Outcome == "completed" && len(item.Result) > 0 {
+				} else if status.Outcome == "completed" {
+					node, _ := findNode(*current, item.NodeID)
+					if err := NodeResultContract.Validate(item.Result, func(value json.RawMessage) error { return ValidateOutput(node.OutputSchema, value) }); err != nil {
+						item.State = "failed"
+						item.Error = "invalid_result"
+						if errors.Is(err, flowerwork.ErrResultRequired) {
+							item.Error = "result_not_submitted"
+						}
+						return nil
+					}
 					item.State = "completed"
 					current.ContextRevision++
 					current.Contributions = append(current.Contributions, Contribution{ID: stableID("result_", item.ID), Kind: "result", NodeID: item.NodeID, AttemptID: item.ID, Data: item.Result, Basis: item.ContextRevision, Revision: current.ContextRevision, CreatedAt: item.FinishedAt})
 				} else {
 					item.State = "failed"
 					item.Error = status.Outcome
-					if status.Outcome == "completed" {
-						item.Error = "result_not_submitted"
-					}
 				}
 			}
 			return nil

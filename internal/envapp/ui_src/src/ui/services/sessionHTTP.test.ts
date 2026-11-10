@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {bindSessionHTTP} from './sessionHTTP';
+import {bindSessionHTTP, sessionHTTPReady} from './sessionHTTP';
 import type {ManagedEntrancePreparationRequest} from '../../../../../../desktop/src/shared/desktopShellWebServiceWindowIPC';
 
 afterEach(()=>vi.unstubAllGlobals());
@@ -34,10 +34,12 @@ describe('Desktop entrance preparation over the existing environment lifecycle',
 
 describe('directory favorite authenticated lifetime', () => {
  it('retires old views and responses when the connection binding changes', async () => {
+  expect(sessionHTTPReady()).toBe(false);
   const {envDirectoryFavorites}=await import('./sessionHTTP');
   let finish!:(response:Response)=>void;
   const oldFetch=vi.fn(()=>new Promise<Response>(resolve=>{finish=resolve;}));
   const releaseOld=bindSessionHTTP({fetch:oldFetch,events:async function*(){}});
+  expect(sessionHTTPReady()).toBe(true);
   const oldView=envDirectoryFavorites(()=> 'Failed')!;
   const pending=oldView.onRefresh!();
   const fetch=vi.fn(async()=>new Response(JSON.stringify({ok:true,data:{paths:['/new-account'],revision:1}})));
@@ -50,7 +52,9 @@ describe('directory favorite authenticated lifetime', () => {
   expect(view.paths).toEqual(['/new-account']);
   await expect(oldView.onSetFavorite!('/old-account',true)).rejects.toMatchObject({name:'AbortError'});
   releaseOld();expect(envDirectoryFavorites(()=> 'Failed')?.paths).toEqual(['/new-account']);
+  expect(sessionHTTPReady()).toBe(true);
   releaseNew();expect(envDirectoryFavorites(()=> 'Failed')).toBeUndefined();
+  expect(sessionHTTPReady()).toBe(false);
  });
 });
 

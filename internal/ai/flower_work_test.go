@@ -1,0 +1,69 @@
+package ai
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/floegence/redeven/internal/flowerwork"
+)
+
+func TestFlowerWorkProfileConformance(t *testing.T) {
+	catalog := []SkillMeta{{Name: "ordinary"}, {Name: pluginAuthoringSkillName}, {Name: tessivenSkillName}}
+	profiles := append([]flowerwork.Profile{{ID: "ordinary"}}, flowerWorkProfiles...)
+	for _, profile := range profiles {
+		t.Run(profile.ID, func(t *testing.T) {
+			var work *flowerwork.Resolved
+			if profile.ID != "ordinary" {
+				work = &flowerwork.Resolved{Profile: profile}
+			}
+			available := scopedFlowerSkills(catalog, work)
+			for _, skill := range catalog {
+				want := skill.Name == "ordinary" || slices.Contains(profile.Skills, skill.Name)
+				got := slices.ContainsFunc(available, func(value SkillMeta) bool { return value.Name == skill.Name })
+				if got != want || profile.AllowsSkill(skill.Name, flowerWorkProfiles) != want {
+					t.Fatalf("skill %s: catalog=%t activation=%t want=%t", skill.Name, got, profile.AllowsSkill(skill.Name, flowerWorkProfiles), want)
+				}
+			}
+			for _, def := range builtInToolDefinitions() {
+				owned := def.Namespace == "builtin.tessiven" || def.Namespace == "builtin.automation" || def.Namespace == "builtin.plugin_author"
+				want := !owned || work != nil && profile.AllowsTool(def.Name)
+				if got := flowerWorkToolAllowed(work, def.Name); got != want {
+					t.Fatalf("tool %s=%t want=%t", def.Name, got, want)
+				}
+			}
+			if work == nil {
+				return
+			}
+			contract := profile.ResultContract
+			required := profile.ID == "automation.execute" || profile.ID == "plugin.analyze"
+			if contract.Required != required || contract.Kind == "" || contract.Description == "" {
+				t.Fatalf("incomplete result contract: %+v", contract)
+			}
+			if contract.SubmissionTool != "" && !profile.AllowsTool(contract.SubmissionTool) {
+				t.Fatal("result submission tool is outside profile")
+			}
+			guidance := contract.Guidance()
+			if !strings.Contains(guidance, contract.Kind) || !strings.Contains(guidance, contract.Description) {
+				t.Fatal("result contract absent from guidance")
+			}
+		})
+	}
+}
+
+func TestFlowerWorkProfileDeclarationScopesNewCapabilities(t *testing.T) {
+	// The shared selectors need no name/prefix branch for another registered mode.
+	original := flowerWorkProfiles
+	flowerWorkProfiles = append(slices.Clone(original), flowerwork.Profile{ID: "fixture.review", ToolNames: []string{"fixture_inspect"}, Skills: []string{"fixture-review"}})
+	defer func() { flowerWorkProfiles = original }()
+	profile := flowerWorkProfile("fixture.review")
+	for _, work := range []*flowerwork.Resolved{nil, {Profile: flowerWorkProfile("tessiven.design")}, {Profile: profile}} {
+		allowed := work != nil && work.Profile.ID == profile.ID
+		if flowerWorkToolAllowed(work, "fixture_inspect") != allowed {
+			t.Fatal("new profile tool scope")
+		}
+		if got := scopedFlowerSkills([]SkillMeta{{Name: "fixture-review"}}, work); (len(got) == 1) != allowed {
+			t.Fatal("new profile skill scope")
+		}
+	}
+}

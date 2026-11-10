@@ -54,20 +54,4 @@ func (r *run) execPluginAuthorTool(ctx context.Context, meta *session.Meta, name
 	return r.host.pluginCreation.AuthorOperation(ctx, meta, r.host.authorityThreadID, operation, args)
 }
 
-func (r *run) hasPluginDraft() bool {
-	work, err := r.resolveFlowerWork(context.Background())
-	return err == nil && work != nil && work.Profile.ID == "plugin.author"
-}
-
 const pluginAuthoringSkillName = "redeven-plugin-authoring"
-
-func (r *run) scopedSkills(catalog []SkillMeta) []SkillMeta {
-	pluginAuthoring, tessivenThread := r.hasPluginDraft(), r.hasTessivenThread()
-	out := make([]SkillMeta, 0, len(catalog))
-	for _, skill := range catalog {
-		if (skill.Name != pluginAuthoringSkillName || pluginAuthoring) && (skill.Name != tessivenSkillName || tessivenThread) {
-			out = append(out, skill)
-		}
-	}
-	return out
-}

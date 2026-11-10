@@ -2,6 +2,7 @@ package flowerwork
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -53,5 +54,35 @@ func TestProfileExposesOnlyDeclaredToolSurface(t *testing.T) {
 	author := Profile{ToolPrefixes: []string{"plugin_author_"}}
 	if !author.AllowsTool("plugin_author_build") || author.AllowsTool("tessiven_save_canvas") {
 		t.Fatal("namespace crossover")
+	}
+}
+
+func TestResultContractPreservesDiscussionAndDomainValidation(t *testing.T) {
+	discussion := ResultContract{Kind: "artifact"}
+	if err := discussion.Validate(nil, func(json.RawMessage) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	required := ResultContract{Kind: "node-result", Required: true}
+	if err := required.Validate(nil, nil); !errors.Is(err, ErrResultRequired) {
+		t.Fatalf("missing result: %v", err)
+	}
+	invalid := errors.New("invalid domain result")
+	calls := 0
+	if err := required.Validate([]byte(`{}`), func(json.RawMessage) error { calls++; return invalid }); !errors.Is(err, invalid) || calls != 1 {
+		t.Fatalf("domain validator: calls=%d err=%v", calls, err)
+	}
+}
+
+func TestBindingRejectsWrongKindAndThread(t *testing.T) {
+	for _, binding := range []Binding{{Kind: "other", ThreadID: "thread"}, {Kind: "work", ThreadID: "other"}} {
+		r := New()
+		if err := r.Register("work", AdapterFunc(func(context.Context, *session.Meta, string) (*Resolved, error) {
+			return &Resolved{Binding: binding}, nil
+		})); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Resolve(t.Context(), &session.Meta{}, "thread"); !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("wrong ownership: %v", err)
+		}
 	}
 }

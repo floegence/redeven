@@ -186,7 +186,7 @@ func TestAutomationCanonicalExecutionPublishesResultAndSharedContext(t *testing.
 	mu.Lock()
 	text := captured
 	mu.Unlock()
-	if !strings.Contains(text, "Shared workflow context") || !strings.Contains(text, d.Goal) {
+	if !strings.Contains(text, "Shared workflow context") || !strings.Contains(text, d.Goal) || !strings.Contains(text, "Result contract: node-result") || !strings.Contains(text, "A structured result is required") {
 		t.Fatal("shared brief missing at model boundary")
 	}
 	current, err := svc.threadRuntime.View(ctx, identity.ThreadID(run.Attempts[0].ThreadID))

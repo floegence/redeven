@@ -8,7 +8,6 @@ import {
   createSignal,
   on,
   onCleanup,
-  onMount,
   untrack,
 } from 'solid-js';
 import { Button, Dialog, Dropdown } from '@floegence/floe-webapp-core/ui';
@@ -52,6 +51,7 @@ type Library = { canvases: Canvas[]; next_cursor?: string };
 export function TessivenPage(props: {
   registerPageContext?: (read: () => Readonly<Record<string, unknown>>) => void;
   transport: TessivenTransport;
+  ready?: boolean;
   t: TessivenText;
   locale?: string;
   visible?: boolean;
@@ -366,7 +366,11 @@ export function TessivenPage(props: {
       () => setStreamError(true),
     );
   }
-  onMount(connect);
+  createEffect(() => {
+    if (props.ready === false) return;
+    untrack(connect);
+    onCleanup(() => { unsubscribe?.(); unsubscribe = undefined; });
+  });
   onCleanup(() => {
     disposed = true;
     libraryGeneration++;
@@ -374,14 +378,18 @@ export function TessivenPage(props: {
     unsubscribe?.();
   });
   createEffect(() => {
+    if (props.ready === false) return;
     query();
     archived();
     const timer = setTimeout(() => void loadLibrary(), 150);
     onCleanup(() => clearTimeout(timer));
   });
+  let openedRequest: typeof props.openRequest;
   createEffect(() => {
     const target = props.openRequest;
-    if (target) untrack(() => void openCanvas(target.canvasID, target.version));
+    if (props.ready === false || !target || (target.canvasID === openedRequest?.canvasID && target.version === openedRequest.version && target.nonce === openedRequest.nonce)) return;
+    openedRequest = { ...target };
+    untrack(() => void openCanvas(target.canvasID, target.version));
   });
   function back() {
     viewGeneration++;

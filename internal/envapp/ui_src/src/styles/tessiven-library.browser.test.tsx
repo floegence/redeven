@@ -2,6 +2,7 @@ import '../index.css';
 import '../ui/flower-feature.css';
 import { CanvasFlowerTestSurface, canvasFlowerAdapter } from './tessiven-flower.test-support';
 import { render } from 'solid-js/web';
+import { createSignal } from 'solid-js';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -55,6 +56,37 @@ function createHost() {
   host.style.cssText = 'width:1100px;height:700px';
   document.body.append(host);
 }
+
+it('waits for the host transport before opening a deep link and retains the selected version on reconnect', async () => {
+  createHost();
+  const [ready, setReady] = createSignal(false);
+  const request = vi.fn(async (_method: string, path: string) => {
+    if (!ready()) throw new Error('Env session HTTP is unavailable');
+    if (path.startsWith('/canvases?')) return { canvases: [canvas] };
+    if (path.endsWith('/flower-threads')) return { threads: [] };
+    if (path === '/canvases/commerce') return canvas;
+    return version(Number(path.split('/').at(-1)) || 2);
+  });
+  const subscribe = vi.fn(() => () => {});
+  dispose = render(() => <TessivenPage t={tessivenText('en-US')} canWrite ready={ready()}
+    transport={{ request, subscribe } as unknown as TessivenTransport}
+    openRequest={{ canvasID: 'commerce', version: 1, nonce: 1 }}
+    renderFlower={() => <div />} onOpenService={() => {}} />, host);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  expect(request).not.toHaveBeenCalled();
+  expect(subscribe).not.toHaveBeenCalled();
+  setReady(true);
+  await expect.element(page.getByRole('heading', { name: 'Commerce', exact: true })).toBeVisible();
+  expect(host.textContent).not.toContain('Env session HTTP is unavailable');
+  await page.getByRole('button', { name: 'Open latest version', exact: true }).click();
+  await expect.poll(() => host.querySelector('.tessiven-version-link')?.textContent).toContain('2');
+  setReady(false);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  setReady(true);
+  await expect.poll(() => subscribe.mock.calls.length).toBe(2);
+  expect(host.querySelector('.tessiven-version-link')?.textContent).toContain('2');
+  expect(request.mock.calls.filter(([, path]) => path === '/canvases/commerce/versions/1')).toHaveLength(1);
+});
 
 it('marks the standalone canvas toolbar as the native titlebar drag surface', async () => {
   createHost();

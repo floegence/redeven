@@ -745,8 +745,7 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 		return err
 	}
 	for _, def := range builtInToolDefinitions() {
-		workScoped := strings.HasPrefix(def.Name, "automation_") || strings.HasPrefix(def.Name, "tessiven_") || strings.HasPrefix(def.Name, "plugin_author_")
-		if workScoped && (work == nil || !work.Profile.AllowsTool(def.Name)) {
+		if !flowerWorkToolAllowed(work, def.Name) {
 			continue
 		}
 		if def.Name == "subagent_report" && (r == nil || r.subagentDepth == 0) {

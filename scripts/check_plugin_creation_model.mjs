@@ -137,6 +137,25 @@ const openProduct = async (ready, draftID) => {
     }
   });
 };
+const threadDetail = async () => {
+  const response = await page.request.get(new URL('/_redeven_proxy/api/ai/threads/' + encodeURIComponent(report.threadID), page.url()).href);
+  assert.equal(response.ok(), true);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  return body.data;
+};
+const completedTurn = async (priorTurn = '') => {
+  let detail;
+  await expect.poll(async () => {
+    detail = await threadDetail();
+    return detail.current.turn_id && detail.current.turn_id !== priorTurn && detail.current.activity === 'idle' && detail.current.last_outcome;
+  }, { timeout: 900000, intervals: [500, 1000] }).toBe('completed');
+  (report.turns ??= []).push(detail);
+  assert.equal(detail.current.failure ?? null, null);
+  assert.ok(detail.thread.model_context?.used_at, 'canonical context use receipt');
+  assert.match(JSON.stringify(detail.thread.model_context), /plugin.author/);
+  return detail.current.turn_id;
+};
 try {
   const ready = await startProduct();
   await phase('Product runtime ready');
@@ -184,6 +203,7 @@ try {
   // A successful first artifact can appear while Flower is still running its
   // checks. Review its completed result before exercising the retained preview.
   await expect(workspace.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 900000 });
+  const firstTurn = await completedTurn();
   await expect(workspace.getByRole('button', { name: 'Preview versions', exact: true })).toBeEnabled();
   const initialBuildLabel = await workspace.locator('.plugin-creation-version-label').innerText();
   assert.match(initialBuildLabel, /^Build [1-9][0-9]*$/);
@@ -261,6 +281,7 @@ try {
   await expect(workspace.locator('.plugin-creation-flower-composer textarea')).toHaveValue(ordinaryDraft);
   await frame.getByText('Focus session ready', { exact: true }).waitFor({ timeout: 900000 });
   await expect(workspace.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 900000 });
+  const secondTurn = await completedTurn(firstTurn);
   await expect(workspace.locator('.plugin-creation-version-label')).not.toHaveText(initialBuildLabel);
   await phase('Canvas comment produced an automatically displayed revision');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -311,6 +332,17 @@ try {
   await expect(workspace).toHaveAttribute('data-thread-id', report.threadID);
   await frame.getByText('Focus session ready', { exact: true }).waitFor({ timeout: 60000 });
   await expect(workspace.locator('[data-plugin-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
+  await phase('Continuing authoring after full process restart');
+  await workspace.locator('.plugin-creation-flower-composer textarea').fill('Continue this same plugin draft. Read redeven-plugin-authoring and plugin_author_get_status, inspect the current source, and change only its package version to 0.1.2. Preserve the exact Focus session ready heading, Begin focus, Pause, Reset, timer behavior, identity and layout. Run the real tests and plugin_author_build. Do not install or grant permissions. Report the successful artifact.');
+  await workspace.getByRole('button', { name: 'Send', exact: true }).click();
+  await completedTurn(secondTurn);
+  await workspace.getByRole('button', { name: 'Update preview', exact: true }).click();
+  await expect(workspace.locator('.plugin-creation-version')).toContainText('0.1.2');
+  await expect(frame.getByText('Focus session ready', { exact: true })).toBeVisible();
+  await workspace.getByRole('button', { name: 'Install in this environment', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm installation', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Open', exact: true }).waitFor({ timeout: 30000 });
+  report.assertions.push('The same canonical thread authors and builds a new version after full process restart, then updates preview and installation through explicit review');
   await workspace.getByRole('button', { name: 'Open', exact: true }).click();
   report.assertions.push('A complete product process restart restores the durable draft, canonical thread, revision and installation');
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);

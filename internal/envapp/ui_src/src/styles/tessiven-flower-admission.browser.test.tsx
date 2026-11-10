@@ -190,7 +190,8 @@ it('preserves a rejected send for explicit restoration with its canvas reference
   await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
   await expect.poll(() => document.querySelector('[data-flower-transport-delivery="failed"]')).not.toBeNull();
   await expect.element(editor()).toHaveValue('');
-  expect(document.querySelector('[data-flower-transport-delivery="failed"]')?.textContent).toContain('Keep this draft');
+  const recovery = document.querySelector('[data-flower-transport-delivery="failed"]');
+  expect(recovery?.closest('[data-flower-message-role="user"]')?.textContent).toContain('Keep this draft');
   await editor().fill('New draft');
   await expect.element(page.getByRole('button', { name: 'Restore to empty editor', exact: true })).toBeDisabled();
   await editor().fill('');

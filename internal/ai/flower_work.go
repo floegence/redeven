@@ -11,6 +11,47 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+// These declarations are the single catalog of work-scoped tools, skills and
+// handoffs. Domain adapters below resolve only live ownership and context.
+var flowerWorkProfiles = []flowerwork.Profile{
+	{ID: "plugin.author", ToolPrefixes: []string{"plugin_author_"}, Skills: []string{pluginAuthoringSkillName}, ResultContract: flowerwork.ResultContract{Kind: "author-artifact", SubmissionTool: "plugin_author_build", Description: "ReDevPlugin validates and retains immutable packages. Preview, installation review and grants are separate."}, Guidance: "This is a dedicated plugin creation conversation. Read the redeven-plugin-authoring skill and plugin_author_get_status before editing. Discuss requirements or implement as requested. Use the managed source directory and plugin_author_build; the workspace shows retained artifacts and handles preview and installation review."},
+	{ID: "tessiven.design", ToolPrefixes: []string{"tessiven_"}, Skills: []string{tessivenSkillName}, ResultContract: flowerwork.ResultContract{Kind: "canvas-version", Description: "Tessiven validates immutable canvas versions. Read the current version before saving or applying exact edits."}},
+	{ID: "automation.design", ToolNames: []string{"automation_read_definition", "automation_save_definition"}, ResultContract: flowerwork.ResultContract{Kind: "workflow-definition", SubmissionTool: "automation_save_definition", Description: "Automation validates revision-bound drafts. Saving never enables scheduling or grants execution."}, Guidance: "Design this workflow using automation_read_definition and automation_save_definition. Preserve the user's current revision. Creating a draft never enables a schedule or grants permission. Nodes share a versioned workflow context."},
+	{ID: "automation.execute", ToolNames: []string{"automation_read_context", "automation_contribute", "automation_submit_result"}, ResultContract: automation.NodeResultContract, Guidance: "Execute only the assigned node. Read shared context as needed, contribute supported findings and submit the structured result with automation_submit_result. Do not modify the workflow or start other runs."},
+	{ID: "plugin.analyze", ToolNames: []string{"automation_read_context", "automation_contribute", "automation_submit_result"}, ResultContract: automation.NodeResultContract, Guidance: "Analyze only the assigned plugin work using its provided materials. Read shared context as needed, contribute supported findings and submit the structured result with automation_submit_result. Do not modify the workflow or start other runs."},
+}
+
+func flowerWorkProfile(id string) flowerwork.Profile {
+	for _, profile := range flowerWorkProfiles {
+		if profile.ID == id {
+			return profile
+		}
+	}
+	panic("unregistered Flower work profile: " + id)
+}
+
+func flowerWorkToolAllowed(work *flowerwork.Resolved, name string) bool {
+	scoped := false
+	for _, profile := range flowerWorkProfiles {
+		scoped = scoped || profile.AllowsTool(name)
+	}
+	return !scoped || work != nil && work.Profile.AllowsTool(name)
+}
+
+func scopedFlowerSkills(catalog []SkillMeta, work *flowerwork.Resolved) []SkillMeta {
+	var profile flowerwork.Profile
+	if work != nil {
+		profile = work.Profile
+	}
+	out := make([]SkillMeta, 0, len(catalog))
+	for _, skill := range catalog {
+		if profile.AllowsSkill(skill.Name, flowerWorkProfiles) {
+			out = append(out, skill)
+		}
+	}
+	return out
+}
+
 func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, error) {
 	if r == nil {
 		return nil, nil
@@ -34,7 +75,7 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 		if d.Lifecycle != "active" {
 			return nil, nil
 		}
-		return &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "plugin", ID: d.ID, ThreadID: thread, Revision: fmt.Sprint(d.Revision), Title: d.Title, Scope: d.WorkspaceID}, Profile: flowerwork.Profile{ID: "plugin.author", ToolPrefixes: []string{"plugin_author_"}, Skills: []string{pluginAuthoringSkillName}, ResultContract: "author-artifact", Guidance: "This is a dedicated plugin creation conversation. Read the redeven-plugin-authoring skill and plugin_author_get_status before editing. Discuss requirements or implement as requested. Use the managed source directory and plugin_author_build; the workspace shows retained artifacts and handles preview and installation review. Preview, installation and grants remain separate."}}, nil
+		return &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "plugin", ID: d.ID, ThreadID: thread, Revision: fmt.Sprint(d.Revision), Title: d.Title, Scope: d.WorkspaceID}, Profile: flowerWorkProfile("plugin.author")}, nil
 	}))
 	_ = registry.Register("tessiven", flowerwork.AdapterFunc(func(ctx context.Context, meta *session.Meta, thread string) (*flowerwork.Resolved, error) {
 		if r.host.tessivenCanvasID == "" {
@@ -44,7 +85,9 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 		if err != nil {
 			return nil, err
 		}
-		return &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "tessiven", ID: r.host.tessivenCanvasID, ThreadID: thread, Scope: r.host.tessivenCanvasID}, Profile: flowerwork.Profile{ID: "tessiven.design", ToolPrefixes: []string{"tessiven_"}, Skills: []string{tessivenSkillName}, ResultContract: "canvas-version", Guidance: string(body)}}, nil
+		profile := flowerWorkProfile("tessiven.design")
+		profile.Guidance = string(body)
+		return &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "tessiven", ID: r.host.tessivenCanvasID, ThreadID: thread, Scope: r.host.tessivenCanvasID}, Profile: profile}, nil
 	}))
 	_ = registry.Register("automation", flowerwork.AdapterFunc(func(ctx context.Context, meta *session.Meta, thread string) (*flowerwork.Resolved, error) {
 		if r.host.automation == nil {
@@ -61,7 +104,7 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 		if err != nil {
 			return nil, err
 		}
-		result := &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "automation", ID: w.ID, ThreadID: thread, Revision: fmt.Sprint(w.Revision), Title: w.Definition.Title, Scope: b.RunID}, Profile: flowerwork.Profile{ID: "automation.design", ToolNames: []string{"automation_read_definition", "automation_save_definition"}, ResultContract: "workflow-definition", Guidance: "Design this workflow using automation_read_definition and automation_save_definition. Preserve the user's current revision. Creating a draft never enables a schedule or grants permission. Nodes share a versioned workflow context."}}
+		result := &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "automation", ID: w.ID, ThreadID: thread, Revision: fmt.Sprint(w.Revision), Title: w.Definition.Title, Scope: b.RunID}, Profile: flowerWorkProfile("automation.design")}
 		if b.RunID != "" {
 			run, err := r.host.automation.Run(ctx, owner, b.RunID)
 			if err != nil {
@@ -80,13 +123,10 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 			if w.Plugin != nil {
 				result.Binding.Kind = "automation"
 				result.Binding.Title = w.Definition.Title
-				result.Profile.ID = "plugin.analyze"
+				result.Profile = flowerWorkProfile("plugin.analyze")
 			} else {
-				result.Profile.ID = "automation.execute"
+				result.Profile = flowerWorkProfile("automation.execute")
 			}
-			result.Profile.ToolNames = []string{"automation_read_context", "automation_contribute", "automation_submit_result"}
-			result.Profile.ResultContract = "node-result"
-			result.Profile.Guidance = "Execute only the assigned node. Read shared context as needed, contribute supported findings and submit the structured result with automation_submit_result. Do not modify the workflow or start other runs."
 			result.Context = []flowerwork.Context{{Key: "workflow_context", Title: "Shared workflow context", Text: brief}}
 		}
 		return result, nil
