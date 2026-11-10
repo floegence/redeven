@@ -26,6 +26,9 @@ it('bounds edit eligibility subscriptions across 2400 retained assistant message
     set('messages', [...state.messages, { id: 'next-user', turn_id: 'next', role: 'user', content: 'Next prompt', status: 'complete', created_at_ms: 3 }]);
     expect(latest).toBe('next-user');
     expect(sources).toBeLessThanOrEqual(4);
+    set('messages', state.messages.filter(message => message.role !== 'user'));
+    expect(latest).toBeUndefined();
+    expect(sources).toBeLessThanOrEqual(4);
     set('messages', []);
     expect(latest).toBeUndefined();
   } finally { dispose(); }

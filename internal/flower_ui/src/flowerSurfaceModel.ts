@@ -3,7 +3,6 @@ import type {
   FlowerThreadSnapshot,
 } from './contracts/flowerSurfaceContracts';
 import { flowerThreadDisplayTitle } from './flowerThreadTitle';
-
 export function trimString(value: string | null | undefined): string {
   return String(value ?? '').trim();
 }
