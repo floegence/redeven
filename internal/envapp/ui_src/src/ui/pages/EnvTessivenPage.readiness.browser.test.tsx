@@ -30,6 +30,7 @@ it('opens a deep link only after authenticated Environment access is ready', asy
   });
   const events = vi.fn(async function* (_input, options) {
     await new Promise<void>(resolve => options?.signal?.addEventListener('abort', () => resolve(), { once: true }));
+    yield* [];
   });
   release = bindSessionHTTP({ fetch, events });
   const host = document.createElement('div'); host.style.cssText = 'height:700px;width:1100px'; document.body.append(host);
