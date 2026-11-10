@@ -488,6 +488,10 @@ export function ManagedServiceSettingsDrawer(props: {
     setPlan(null);
     setAcceptedRisks({});
   };
+  // IMPORTANT: The published CodeEditor is read-only by default. Script editing
+  // must explicitly follow the same confirmed authority as configuration apply.
+  const canEditScripts = createMemo(() => props.open && props.canManage && readConfirmed() && !applying() && draft()?.template_source !== "builtin");
+
   const updateDraft = (
     mutate: (value: SettingsView) => void,
     runtime = true,
@@ -1684,7 +1688,7 @@ export function ManagedServiceSettingsDrawer(props: {
                   keyed
                 >
                   {(host) => (
-                    <section class="flex h-full min-h-[32rem] max-w-5xl flex-col">
+                    <section class="flex max-w-5xl flex-col">
                       <header>
                         <Show when={!embedded()}><h3 class="text-sm font-semibold">{settingText("section.lifecycle")}</h3></Show>
                         <p class="mt-1 text-xs text-muted-foreground">
@@ -1696,7 +1700,10 @@ export function ManagedServiceSettingsDrawer(props: {
                       <Tabs class="managed-settings-tabs mt-4" ariaLabel={settingText('section.lifecycle')} size="sm" activeId={scriptName()}
                         items={(['install_script', 'start_script', 'stop_script', 'uninstall_script'] as const).map(name => ({ id: name, label: settingText(name) }))}
                         onChange={name => setScriptName(name as keyof HostSettings)} features={{ indicator: { mode: 'slider' }, containerBorder: false }} />
-                      <div class="mt-3 min-h-[22rem] flex-1 overflow-hidden rounded-md border">
+                      {/* IMPORTANT: The published editor measures its host. A
+                          minimum height cannot resolve its percentage height
+                          inside the content-sized settings scroll owner. */}
+                      <div class="managed-settings-script-editor mt-3 overflow-hidden rounded-md border">
                         <Show
                           when={resolved().template_source !== "builtin"}
                           fallback={
@@ -1709,9 +1716,10 @@ export function ManagedServiceSettingsDrawer(props: {
                             fallback={
                               <Textarea
                                 class="h-full min-h-[22rem] font-mono text-xs"
+                                disabled={!canEditScripts()}
                                 value={host[scriptName()] ?? ""}
                                 onInput={(event) =>
-                                  updateDraft((value) => {
+                                  canEditScripts() && updateDraft((value) => {
                                     if (value.runtime.host)
                                       value.runtime.host[scriptName()] =
                                         event.currentTarget.value;
@@ -1732,6 +1740,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                 language="shell"
                                 value={host[scriptName()] ?? ""}
                                 options={{
+                                  readOnly: !canEditScripts(),
                                   wordWrap: "on",
                                   minimap: { enabled: false },
                                   lineNumbers: "on",
@@ -1742,7 +1751,7 @@ export function ManagedServiceSettingsDrawer(props: {
                                   >
                                 }
                                 onChange={(value: string) =>
-                                  updateDraft((next) => {
+                                  canEditScripts() && updateDraft((next) => {
                                     if (next.runtime.host)
                                       next.runtime.host[scriptName()] = value;
                                   })

@@ -18,3 +18,10 @@ assert.match(read('internal/ai/service.go'), /CheckSkillsPlacement\(opts.StateDi
 assert.doesNotMatch(read('internal/managedwebservice/builtin_templates.go'), /dataLocation = filepath.Join/);
 assert.match(read('internal/config/config.go'), /IMPORTANT: Config is one atomic identity\/recovery transaction/);
 console.log('Storage ownership contract passed.');
+
+// IMPORTANT: Protect completed accounting while retaining read-only boundaries.
+const inventory = read('internal/storagecontract/inventory.go');
+assert.doesNotMatch(inventory, /budget\s*:?=|WithTimeout/);
+assert.match(inventory, /ReadDir\(128\)/);
+assert.match(inventory, /ctx\.Err\(\)/);
+assert.match(read('internal/codeapp/appserver/storage_inventory.go'), /storageScanMu\.TryLock\(\)/);

@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { I18nProvider } from '../../i18n';
 import { writeStoredLanguagePreference } from '../../i18n/storage';
+import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../../i18n/storageKey';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { StorageSettings } from './StorageSettings';
 import type { StorageEntry } from './storageOverview';
@@ -12,7 +13,7 @@ const request = vi.hoisted(() => vi.fn());
 vi.mock('../../services/localApi', () => ({ fetchLocalApiJSON: request }));
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
-afterEach(() => { dispose?.(); host?.remove(); request.mockReset(); localStorage.removeItem('storage-design-theme'); document.documentElement.classList.remove('dark'); });
+afterEach(() => { dispose?.(); host?.remove(); request.mockReset(); localStorage.removeItem('storage-design-theme'); localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY); document.documentElement.classList.remove('dark'); });
 const entry = (id: string, bytes = 3456789, extra: Partial<StorageEntry> = {}): StorageEntry => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes, complete: true, present: true, ...extra });
 function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'de-DE' = 'en-US', dark = false) {
   writeStoredLanguagePreference(locale);
@@ -30,7 +31,9 @@ it('loads immediately, orders observed sizes and opens the exact owner without e
   await expect.element(page.getByRole('button', { name: 'Manage Application plugins' })).toBeVisible();
   expect(request).toHaveBeenCalledOnce();
   expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Application plugins');
-  expect(host.textContent).toContain('lower bound');
+  expect(host.textContent).not.toContain('lower bound');
+  expect(host.textContent).not.toContain('≥');
+  expect(host.querySelector('.storage-usage-list li .storage-usage-size')?.textContent).toBe('Unavailable');
   expect(host.querySelector('.storage-usage-list')?.textContent).toContain('Unavailable');
   expect(host.querySelector('details[open]')).toBeNull();
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);

@@ -54,6 +54,8 @@ vi.mock('../../services/hostApplicationsApi', async original => ({ ...await orig
 vi.mock('../../services/remoteDesktopApi', async original => ({ ...await original<object>(), getRemoteDesktopStatus: async () => desktopStatus, setRemoteDesktopUnattended: api.mutations, createRemoteDesktop: api.mutations }));
 vi.mock('../../plugins/pluginCreationApi', async original => ({ ...await original<object>(), listPluginDrafts: async () => [{ id: 'draft-a', workspace_id: 'author-a', title: 'Workspace companion', lifecycle: 'active' }] }));
 
+vi.mock('../../plugins/pluginSettingsAvailability', async original => ({ ...await original<object>(), loadAuthorSettingsAvailability: async () => ({ pluginInstanceID: 'preview-a', hasOptions: false }) }));
+
 const retention = { effective: { max_lines: 1000, max_bytes: 1048576 }, defaults: { max_lines: 1000, max_bytes: 1048576 }, overrides: null };
 const terminalLayout = { seq: 1, revision: 1, updated_at_unix_ms: 1, widgets: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', x: 0, y: 0, width: 600, height: 400, z_index: 1, created_at_unix_ms: 1 }], widget_states: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', revision: 1, updated_at_unix_ms: 1, state: { kind: 'terminal', session_ids: ['session-a'], font_size: 14, font_family_id: 'jetbrains' } }], sticky_notes: [], annotations: [], background_layers: [] };
 const containerConfiguration: ContainerServiceConfiguration = { service_id: 'docker-a', sources: [
@@ -90,7 +92,7 @@ const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => 
 const genericRefreshOwners = new Set<EnvSettingsSection>(['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'config', 'logging', 'debug_console']);
 type Locale = 'en-US' | 'zh-CN' | 'de-DE';
 
-async function mount(width: number, locale: Locale = 'en-US', dark = false) {
+async function mount(width: number, locale: Locale = 'en-US', dark = false, hostService = false) {
   await (commands as unknown as { installContainerServiceIconRoutes: () => Promise<void> }).installContainerServiceIconRoutes();
   await page.viewport(width, 1000);
   localStorage.clear(); writeStoredLanguagePreference(locale);
@@ -117,7 +119,7 @@ async function mount(width: number, locale: Locale = 'en-US', dark = false) {
       if (url.endsWith('/forwards')) return { forwards: [] };
       if (url.endsWith('/managed-web-services/catalog')) return { templates: [] };
       if (url.endsWith('/managed-web-services')) return { services: [managedService, secondaryService] };
-      if (url.endsWith('/design-service/settings')) return serviceConfiguration;
+      if (url.endsWith('/design-service/settings')) return hostService ? { ...serviceConfiguration, deployment: 'host', runtime: { host: { install_script: '#!/bin/sh\necho install', start_script: 'echo start', stop_script: 'echo stop', uninstall_script: 'echo uninstall' } } } : serviceConfiguration;
       if (url.endsWith('/design-worker/settings')) return secondaryConfiguration;
       return fixture.request(url, init);
     });
@@ -613,4 +615,26 @@ it.each([320, 1024])('uses one icon list and header-owned resource navigation at
     await page.screenshot({ path: `../../../../dist/settings-resources/detail-${width}-${section}.png` });
     expect(panel?.querySelector('[data-settings-resource-toolbar]')).toBeNull();
   }
+});
+
+it.each([320, 1440])('embeds a usable lifecycle editor in the full settings dialog at %ipx', async width => {
+  const warnings = vi.spyOn(console, 'warn');
+  await mount(width, 'en-US', false, true);
+  const panel = await openCategory('services');
+  await page.getByRole('tab', { name: 'Lifecycle', exact: true }).click();
+  await expect.poll(() => panel.querySelector('.monaco-editor .view-line'), { timeout: 15000 }).not.toBeNull();
+  const editor = panel.querySelector<HTMLElement>('.floe-code-editor')!;
+  expect(editor.getBoundingClientRect().height).toBeGreaterThanOrEqual(300);
+  const surface = document.querySelector<HTMLElement>('[role=dialog]')!;
+  expect(surface.scrollWidth).toBeLessThanOrEqual(surface.clientWidth + 1);
+  await userEvent.click(editor.querySelector<HTMLElement>('.view-line')!);
+  await userEvent.keyboard('{End}'); await userEvent.keyboard(' edited');
+  await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
+  await page.screenshot({ path: `../../../../dist/settings-completeness/lifecycle-dialog-${width}.png` });
+  session.open({ section: 'storage' });
+  session.open({ section: 'services', resource: 'design-service' });
+  await expect.element(page.getByTestId('settings-section-services')).toBeVisible();
+  await expect.poll(() => panel.querySelector('.floe-code-editor')).toBe(editor);
+  await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
+  expect(warnings.mock.calls.filter(([message]) => String(message).includes('computations created outside'))).toEqual([]);
 });

@@ -20,6 +20,7 @@
 .managed-settings-field > textarea { resize: vertical; min-height: 76px; }
 .managed-settings-content input, .managed-settings-content select, .managed-settings-content textarea { max-width: 100%; min-width: 0; }
 .managed-settings-tabs [role="tablist"] { background: transparent; }
+.managed-settings-script-editor { height: clamp(22rem, 50dvh, 36rem); min-width: 0; flex: none; }
 .managed-settings-parameter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 258px); align-items: center; gap: 12px; padding: 12px; }
 .managed-settings-entry { display: grid; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--floe-radius-group); }
 .managed-settings-entry--environment { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; }

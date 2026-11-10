@@ -62,11 +62,10 @@ export function StorageSettings(props: { canAdmin: boolean; active: boolean; sco
   const ordered = createMemo(() => orderStorageEntries(entries() ?? []));
   const observed = createMemo(() => ordered().filter(entry => entry.present || !entry.complete));
   const absent = createMemo(() => ordered().filter(entry => !entry.present && entry.complete));
-  const max = createMemo(() => Math.max(1, ...observed().map(entry => entry.bytes)));
-  const partial = createMemo(() => ordered().some(entry => !entry.complete));
+  const max = createMemo(() => Math.max(1, ...observed().filter(entry => entry.complete).map(entry => entry.bytes)));
   const label = (group: 'owners' | 'kinds' | 'backups', key: string) => i18n.t(`storage.${group}.${key}` as Parameters<typeof i18n.t>[0]);
-  const size = (entry: StorageEntry) => !entry.present ? i18n.t(entry.complete ? 'storage.absent' : 'storage.unavailable')
-    : `${entry.complete ? '' : '≥ '}${formatStorageBytes(entry.bytes, i18n.locale())}`;
+  const size = (entry: StorageEntry) => !entry.complete ? i18n.t('storage.unavailable')
+    : !entry.present ? i18n.t('storage.absent') : formatStorageBytes(entry.bytes, i18n.locale());
   const manage = (entry: StorageEntry) => {
     const destination = storageDestination(entry);
     if (allowed() && destination) props.onManage(destination);
@@ -75,7 +74,7 @@ export function StorageSettings(props: { canAdmin: boolean; active: boolean; sco
     <span class="storage-usage-icon"><Dynamic component={ownerIcon(row.entry.id)} /></span>
     <span class="storage-usage-name">{label('owners', row.entry.id)}</span>
     <span class="storage-usage-measure"><span class="storage-usage-size">{size(row.entry)}</span>
-      <Show when={row.entry.present && row.entry.bytes > 0}><span class="storage-usage-track" aria-hidden="true"><span style={{ width: `${row.entry.bytes / max() * 100}%` }} /></span></Show>
+      <Show when={row.entry.complete && row.entry.present && row.entry.bytes > 0}><span class="storage-usage-track" aria-hidden="true"><span style={{ width: `${row.entry.bytes / max() * 100}%` }} /></span></Show>
     </span>
     <span class="storage-usage-action"><Show when={storageDestination(row.entry)}><ChevronRight aria-hidden="true" /></Show></span>
   </>;
@@ -93,9 +92,9 @@ export function StorageSettings(props: { canAdmin: boolean; active: boolean; sco
       <Show when={loading() && !entries()}><p role="status" class="storage-overview-note">{i18n.t('storage.loading')}</p></Show>
       <Show when={failed()}><p role="alert" class="text-xs text-destructive">{i18n.t('storage.failed')}</p></Show>
       <Show when={entries()}>
-        {/* IMPORTANT: Bars compare observed locations, never disk capacity. No
-            global total, completeness or backup-success claim follows from a scan. */}
-        <Show when={partial()}><p class="storage-overview-note">{i18n.t('storage.partial')}</p></Show>
+        {/* IMPORTANT: Only completed location measurements produce numbers and
+            bars. Failed reads stay unavailable; never expose a partial prefix
+            or insert a changing summary paragraph above the stable list. */}
         <SettingsList class="storage-usage-group"><ul class="storage-usage-list"><For each={observed()}>{entry => <UsageRow entry={entry} />}</For></ul></SettingsList>
         <Show when={absent().length}><details class="storage-overview-details"><summary>{i18n.t('storage.absent')} <span>{absent().length}</span></summary><ul class="storage-usage-list"><For each={absent()}>{entry => <UsageRow entry={entry} />}</For></ul></details></Show>
         <details class="storage-overview-details"><summary>{i18n.t('storage.locations')}</summary>

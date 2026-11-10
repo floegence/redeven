@@ -1,9 +1,7 @@
 package appserver
 
 import (
-	"context"
 	"net/http"
-	"time"
 
 	"github.com/floegence/redeven/internal/storagecontract"
 )
@@ -17,7 +15,17 @@ func (g *Server) handleStorageInventory(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Storage is unavailable"})
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-	defer cancel()
-	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"entries": storagecontract.Inventory(ctx, g.stateDir)}})
+	// IMPORTANT: One cancellable scan at a time bounds filesystem pressure.
+	// Never return an arbitrary time/entry-limited prefix as storage statistics.
+	if !g.storageScanMu.TryLock() {
+		writeJSON(w, http.StatusTooManyRequests, apiResp{OK: false, Error: "Storage inspection is already running"})
+		return
+	}
+	defer g.storageScanMu.Unlock()
+	entries := storagecontract.Inventory(r.Context(), g.stateDir)
+	if r.Context().Err() != nil {
+		writeJSON(w, http.StatusRequestTimeout, apiResp{OK: false, Error: "Storage inspection canceled"})
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"entries": entries}})
 }

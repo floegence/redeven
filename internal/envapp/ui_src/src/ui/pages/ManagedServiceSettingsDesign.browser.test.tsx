@@ -12,6 +12,43 @@ vi.mock('../services/filesystemPicker', () => ({ useEnvFilesystemPicker: () => (
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); });
 
+it.each([1280, 390])('lays out the real lifecycle editor inside embedded settings at %ipx', async width => {
+  await page.viewport(width, 900);
+  api.request.mockResolvedValue({ service_id: 'host-editor', name: 'Host editor', access_mode: 'unified_proxy',
+    deployment: 'host', template_source: 'custom', observed_state: 'stopped', configuration_revision: 1,
+    configuration_sha256: 'fixture', parameters: {}, parameter_definitions: [],
+    runtime: { host: { install_script: '#!/bin/sh\necho install', start_script: 'echo start', stop_script: 'echo stop', uninstall_script: 'echo uninstall' } } });
+  const [canManage, setCanManage] = createSignal(true);
+  const host = document.createElement('div'); host.style.padding = '20px'; document.body.append(host);
+  dispose = render(() => <FloeProvider><ManagedServiceSettingsDrawer embedded open serviceID="host-editor" serviceName="Host editor"
+    canManage={canManage()} onOpenChange={() => {}} onChanged={() => {}} onRequestStop={() => {}} onDuplicateTemplate={() => {}}
+    onApply={async () => {}} /></FloeProvider>, host);
+  await page.getByRole('tab', { name: 'Lifecycle', exact: true }).click();
+  await expect.poll(() => host.querySelector('.monaco-editor .view-lines'), { timeout: 15000 }).not.toBeNull();
+  const editor = host.querySelector<HTMLElement>('.floe-code-editor')!;
+  expect(editor.getBoundingClientRect().height).toBeGreaterThanOrEqual(300);
+  expect(editor.querySelector('.monaco-editor')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(300);
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  await page.getByRole('tab', { name: 'Install', exact: true }).click();
+  await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo install');
+  await page.getByRole('tab', { name: 'Start', exact: true }).click();
+  await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start');
+  await userEvent.click(editor.querySelector<HTMLElement>('.view-line')!);
+  await userEvent.keyboard('{End}');
+  await userEvent.keyboard(' edited');
+  await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
+  await page.getByRole('tab', { name: 'Stop', exact: true }).click();
+  await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo stop');
+  await page.getByRole('tab', { name: 'Start', exact: true }).click();
+  await expect.poll(() => editor.textContent?.replaceAll('\u00a0', ' ')).toContain('echo start edited');
+  await page.screenshot({ path: `../../../dist/settings-completeness/lifecycle-${width}.png` });
+  setCanManage(false);
+  await userEvent.click(editor.querySelector<HTMLElement>('.view-line')!);
+  await userEvent.keyboard('{End}'); await userEvent.keyboard(' denied');
+  expect(editor.textContent?.replaceAll('\u00a0', ' ')).not.toContain('denied');
+  await expect.element(page.getByRole('button', { name: 'Review changes', exact: true })).toBeDisabled();
+});
+
 it.each([1280, 390])('keeps service sections readable with reachable actions at %ipx', async width => {
   await page.viewport(width, 900);
   api.request.mockResolvedValue({ service_id: 'design-service', name: 'Development API', access_mode: 'unified_proxy',

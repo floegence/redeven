@@ -9,7 +9,8 @@ import (
 	"strings"
 )
 
-// IMPORTANT: This is a bounded, non-authoritative size observation. It never
+// IMPORTANT: Complete each location without an entry or time cutoff. Bound
+// memory with directory batches and honor cancellation throughout. It never
 // opens databases, follows symlinks, changes permissions or grants deletion.
 // Cleanup belongs to each live owner, never a generic RemoveAll endpoint.
 type Entry struct {
@@ -57,8 +58,6 @@ func Entries(stateDir string) []Entry {
 
 func Inventory(ctx context.Context, stateDir string) []Entry {
 	entries := Entries(stateDir)
-	// One shared budget prevents a large environment from multiplying work by owner.
-	budget := 20000
 	root, err := os.OpenRoot(stateDir)
 	if err != nil {
 		return entries
@@ -69,12 +68,15 @@ func Inventory(ctx context.Context, stateDir string) []Entry {
 		if err != nil {
 			continue
 		}
-		measure(ctx, root, filepath.ToSlash(relative), &entries[i], &budget)
+		if ctx.Err() != nil {
+			break
+		}
+		measure(ctx, root, filepath.ToSlash(relative), &entries[i])
 	}
 	return entries
 }
 
-func measure(ctx context.Context, root *os.Root, relative string, entry *Entry, budget *int) {
+func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) {
 	cursor := ""
 	for _, part := range strings.Split(relative, "/") {
 		cursor = filepath.Join(cursor, part)
@@ -102,21 +104,17 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry, 
 	entry.Complete = true
 	var walk func(string, os.FileInfo)
 	walk = func(name string, info os.FileInfo) {
-		if ctx.Err() != nil || *budget <= 0 {
+		if ctx.Err() != nil {
 			entry.Complete = false
 			return
 		}
-		*budget--
-		if info.Mode()&os.ModeSymlink != 0 {
-			entry.Complete = false
-			return
-		}
-		if info.Mode().IsRegular() {
+		// Count a nested link's own bytes, never the target. Dependency links
+		// are ordinary directory entries and do not make a full scan partial.
+		if info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
 			entry.Bytes += info.Size()
 			return
 		}
 		if !info.IsDir() {
-			entry.Complete = false
 			return
 		}
 		directory, err := root.Open(name)
@@ -131,13 +129,13 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry, 
 			return
 		}
 		for {
-			if ctx.Err() != nil || *budget <= 0 {
+			if ctx.Err() != nil {
 				entry.Complete = false
 				return
 			}
 			children, err := directory.ReadDir(128)
 			for _, child := range children {
-				if ctx.Err() != nil || *budget <= 0 {
+				if ctx.Err() != nil {
 					entry.Complete = false
 					return
 				}
@@ -145,7 +143,6 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry, 
 				childInfo, statErr := root.Lstat(childPath)
 				if statErr != nil {
 					entry.Complete = false
-					*budget--
 					continue
 				}
 				walk(childPath, childInfo)
@@ -160,4 +157,9 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry, 
 		}
 	}
 	walk(relative, info)
+	// An unreadable or changing location is unavailable, never a displayed
+	// lower-bound number that could be mistaken for completed accounting.
+	if !entry.Complete {
+		entry.Bytes = 0
+	}
 }

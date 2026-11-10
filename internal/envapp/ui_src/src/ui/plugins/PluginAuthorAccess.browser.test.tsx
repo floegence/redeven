@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { FloeConfigProvider } from '@floegence/floe-webapp-core';
 import { I18nProvider } from '../i18n';
+import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
 import type { PluginInventoryItem } from './pluginTypes';
 import { PluginAuthorAccess } from './PluginAuthorAccess';
 
@@ -23,12 +24,14 @@ const item: PluginInventoryItem = {
 let dispose: (() => void) | undefined;
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'en-US');
   vi.spyOn(console, 'warn');
   api.loadInventoryProjection.mockResolvedValue({ items: [item] });
   api.listConnections.mockResolvedValue({ connections: [{ connector_id: 'api', revision: 0, scope: 'environment', status: 'unconfigured' }] });
 });
 afterEach(() => {
   dispose?.(); dispose = undefined; document.body.replaceChildren();
+  localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY);
   const ownerWarnings = vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('computations created outside'));
   vi.restoreAllMocks();
   expect(ownerWarnings).toHaveLength(0);
@@ -150,4 +153,12 @@ it.each(['authority', 'management'] as const)('invalidates connection review acr
   expect(api.approveConnection).not.toHaveBeenCalled();
   await page.getByRole('button', { name: 'Review connection', exact: true }).click();
   expect(api.reviewConnection).toHaveBeenLastCalledWith(expect.objectContaining({ plugin_instance_id: 'preview', destination: 'https://draft.example/', expected_revision: 0 }), expect.anything());
+});
+
+it('explains a direct preview target without configuration instead of rendering a blank detail', async () => {
+  api.loadInventoryProjection.mockResolvedValue({ items: [{ ...item, networkConnectors: [], authorization: undefined }] });
+  mount(true);
+  await expect.element(page.getByRole('status')).toHaveTextContent('No configuration options');
+  expect([...document.querySelectorAll<HTMLElement>('[data-plugin-connections]')].some(node => node.checkVisibility())).toBe(false);
+  expect(api.listConnections).not.toHaveBeenCalled(); expect(api.execute).not.toHaveBeenCalled();
 });

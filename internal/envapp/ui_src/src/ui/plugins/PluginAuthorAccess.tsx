@@ -6,6 +6,7 @@ import { PluginConnectionsDialog } from './PluginConnectionsDialog';
 import { createPluginLifecycleAPI } from './pluginApi';
 import { createAuthorPlatformClient } from './pluginAuthorApi';
 import type { PluginInventoryItem, PluginLifecycleCommand } from './pluginTypes';
+import { hasAuthorSettingsOptions } from './pluginSettingsAvailability';
 
 type Props = {
   workspaceID: string;
@@ -119,6 +120,9 @@ export function PluginAuthorAccess(props: Props): JSX.Element {
       <Show when={item()}>
         {(value) => (
           <>
+            <Show when={props.embeddedConnections && !loading() && !failed() && !hasAuthorSettingsOptions(value())}>
+              <p role="status" class="text-xs text-muted-foreground">{i18n.t('settings.plugins.noOptions')}</p>
+            </Show>
             <Show when={permissionAdmission()} keyed>{_admission => <PluginPermissionInventory
               visible={props.visible}
               item={value()}

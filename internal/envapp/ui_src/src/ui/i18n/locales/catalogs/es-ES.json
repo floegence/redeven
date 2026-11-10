@@ -457,7 +457,9 @@
       "installed": "Plugins instalados",
       "preview": "Vista previa de autor",
       "previewEmpty": "No hay vistas previas de plugins disponibles",
-      "target": "Configuración del plugin"
+      "target": "Configuración del plugin",
+      "noOptions": "Sin opciones de configuración",
+      "unavailable": "Configuración no disponible"
     }
   },
   "flower": {
@@ -8363,7 +8365,6 @@
     "failed": "No se pudo inspeccionar el almacenamiento. Inténtalo de nuevo.",
     "absent": "Sin crear",
     "unavailable": "No disponible",
-    "partial": "Medición parcial; el tamaño es un límite inferior.",
     "flower": "Diagnóstico de Flower",
     "tooling": "Paquetes del editor",
     "cleanup": "Limpia los datos desde la función correspondiente. Las copias de conversaciones no incluyen ajustes de extensiones ni archivos de trabajo.",

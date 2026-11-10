@@ -6,7 +6,7 @@ import { PluginSettingsPanel } from './PluginSettingsPanel';
 import { pluginAuthorSettingsResource } from './pluginSettingsTarget';
 import type { PluginAuthorAccess } from './PluginAuthorAccess';
 type Editor = Parameters<typeof PluginAuthorAccess>[0];
-const state = vi.hoisted(() => ({ list: vi.fn(), identity: vi.fn(), open: vi.fn(), changed: vi.fn(), error: vi.fn(),
+const state = vi.hoisted(() => ({ availability: vi.fn(), list: vi.fn(), identity: vi.fn(), open: vi.fn(), changed: vi.fn(), error: vi.fn(),
   ready: () => true, interact: (): boolean => true, generation: () => 0, manage: () => true, present: () => true, resource: () => undefined as string | undefined, editors: [] as Editor[] }));
 vi.mock('@floegence/floe-webapp-core/ui', () => ({
   Button: (props: any) => <button aria-label={props['aria-label']} disabled={props.disabled} onClick={props.onClick}>{props.children}</button>,
@@ -19,6 +19,7 @@ vi.mock('../pages/settings/EnvSettingsPageContext', () => ({ useEnvSettingsPage:
 vi.mock('../../../../../settings_ui/src/SettingsPanelHost', () => ({ useSettingsPanelHost: () => ({ present: () => state.present(), target: () => ({ section: 'plugins', resource: state.resource() }) }) }));
 vi.mock('../primitives/UIFirstKeepAlivePanel', () => ({ UIFirstKeepAlivePanel: (props: any) => <div hidden={!props.active}>{props.render()}</div> }));
 vi.mock('./pluginCreationApi', () => ({ listPluginDrafts: state.list }));
+vi.mock('./pluginSettingsAvailability', () => ({ loadAuthorSettingsAvailability: state.availability }));
 vi.mock('./pluginAuthorApi', () => ({ authorPreviewIdentity: state.identity }));
 vi.mock('./PluginAuthorAccess', () => ({ PluginAuthorAccess: (props: Editor) => { state.editors.push(props); return <div data-editor><input aria-label="connection draft" /><output>{props.workspaceID}/{props.pluginInstanceID}</output></div>; } }));
 const draft = { id: 'draft-a', workspace_id: 'author-a', title: 'Draft A', lifecycle: 'active' };
@@ -28,7 +29,7 @@ const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(
 let dispose: (() => void) | undefined, host: HTMLDivElement;
 let setResource: (value: string | undefined) => void, setReady: (value: boolean) => void, setGeneration: (value: number) => void, setPresent: (value: boolean) => void;
 beforeEach(() => {
-  vi.resetAllMocks(); state.editors = [];
+  vi.resetAllMocks(); state.availability.mockImplementation(async (id: string) => ({ pluginInstanceID: `preview-${id.slice(-1)}`, hasOptions: true })); state.editors = [];
   state.list.mockResolvedValue([draft, second]); state.identity.mockImplementation(async (id: string) => ({ preview: { plugin_instance_id: `preview-${id.slice(-1)}` } }));
   state.manage = () => true; state.interact = () => true;
 });
@@ -50,8 +51,9 @@ it('groups catalog resources without a duplicate selector', async () => {
 it('discovers author previews from the catalog without opening a workspace', async () => {
   await mount();
   expect(state.identity).not.toHaveBeenCalled(); expect(state.editors).toHaveLength(0);
+  expect(state.availability).toHaveBeenCalledWith('author-a', expect.any(AbortSignal));
   host.querySelector<HTMLButtonElement>('button[aria-label="Draft A"]')!.click();
-  expect(state.open).toHaveBeenCalledWith('plugins', { resource: pluginAuthorSettingsResource({ draftID: draft.id, workspaceID: draft.workspace_id }) });
+  expect(state.open).toHaveBeenCalledWith('plugins', { resource: exact() });
 });
 it('loads only the exact author identity and renders its embedded editor', async () => {
   await mount(exact()); expect(shown()).toHaveLength(1); expect(state.identity).toHaveBeenCalledWith('author-a');
@@ -109,4 +111,28 @@ it('does not replace author authority while unrelated agent settings reload', as
   await mount(exact()); const editor = shown()[0]; const reads = state.identity.mock.calls.length;
   setInteract(false); await settle(); expect(shown()[0]).toBe(editor); expect(state.editors[0].authorityKey).toBe(1); expect(state.editors[0].canManage).toBe(true);
   setInteract(true); await settle(); expect(shown()[0]).toBe(editor); expect(state.identity.mock.calls.length).toBe(reads);
+});
+
+it.each([false, null])('keeps previews without configuration on the index: %s', async result => {
+  state.availability.mockResolvedValue(result === null ? null : { pluginInstanceID: 'preview-a', hasOptions: false });
+  await mount();
+  expect(host.querySelector('button[aria-label="Draft A"]')).toBeNull();
+  expect(host.textContent).toContain(result === null ? 'settings.plugins.previewEmpty' : 'settings.plugins.noOptions');
+  expect(state.open).not.toHaveBeenCalled(); expect(state.editors).toHaveLength(0);
+});
+it('distinguishes an unavailable metadata read from a plugin with no configuration', async () => {
+  state.availability.mockRejectedValue(new Error('unavailable'));
+  await mount();
+  expect(host.textContent).toContain('settings.plugins.unavailable');
+  expect(host.textContent).not.toContain('settings.plugins.noOptions');
+  expect(host.querySelector('button[aria-label="Draft A"]')).toBeNull();
+});
+it('rejects late discovery after authority loss and cancels its read', async () => {
+  let resolve!: (value: unknown) => void;
+  state.availability.mockImplementation(() => new Promise(done => { resolve = done; }));
+  await mount(); const signal = state.availability.mock.calls[0][1] as AbortSignal;
+  setReady(false); resolve({ pluginInstanceID: 'preview-a', hasOptions: true }); await settle();
+  expect(signal.aborted).toBe(true);
+  expect(host.querySelector('button[aria-label="Draft A"]')).toBeNull();
+  expect(state.open).not.toHaveBeenCalled();
 });

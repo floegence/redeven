@@ -3,11 +3,11 @@ type: Storage Contract
 title: Product storage placement and lifecycle
 tags: [storage, desktop, plugins, skills, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
-Redeven allocates feature roots; published upstream owners retain opaque formats. Storage inspection reports bounded observations, never deletion authority or backup success. Environment data, Desktop profiles and external projects have separate ownership; relocation requires an explicit offline operation with verified recovery state.
+Redeven allocates feature roots; published upstream owners retain opaque formats. Storage inspection completes each named location before publishing its measured bytes, never granting deletion authority or claiming backup success. Environment data, Desktop profiles and external projects have separate ownership; relocation requires an explicit offline operation with verified recovery state.
 
 # Contract
 
@@ -25,7 +25,7 @@ Automation allocates apps/automation. Redeven owns workflows.sqlite definitions,
 
 Template catalog entries have no instance ID and publish no invented data path. Existing service inspection exposes actual binding-derived resource identity. New Host allocations retain instances/<service-id>/{install,data,logs}; old resource locations remain their owner's concern.
 
-The administrator-only no-store storage endpoint inspects named Environment locations with one 20,000-entry/two-second budget, without database reads or symlink traversal outside a pinned root. Missing, unavailable and partial observations remain distinct. No global total or completeness claim is made. Settings loads the overview on authorized presentation, sorts measured locations by bytes, and shows relative usage bars, not disk-capacity percentages. One rounded group aligns owner icons, labels, observed sizes and fixed navigation actions; missing locations and path details are collapsed. Partial and unavailable observations remain explicit; no global total is inferred. It preserves last successful rows on refresh failure and aborts/fences replies when hidden or on scope/access loss. Owner links open the corresponding feature; opaque caches and coordination stores without a management surface have no invented cleanup action. Plugin Center stays independent. Flower diagnostics is a separate diagnostic category. Retired snapshot locations do not link to an obsolete restore surface. No generic recursive deletion API exists.
+The administrator-only no-store storage endpoint completes named Environment locations without arbitrary entry/time cutoffs. One cancellable scan per server bounds concurrent filesystem pressure; directory entries are read in batches. It never opens databases or traverses symlinks; nested links count only their own bytes, while symlinked owner roots/ancestors remain unavailable. Real read errors suppress that location’s partial bytes; canceled requests publish no inventory. Complete means a finished traversal, not a transactional snapshot of live files or physical disk allocation. Missing and unavailable locations remain distinct; no global total is inferred. Settings loads the overview on authorized presentation, sorts measured locations by bytes, and shows relative usage bars, not disk-capacity percentages. One rounded group aligns owner icons, labels, observed sizes and fixed navigation actions; missing locations and path details are collapsed. Only completed measurements have numeric sizes and usage bars; unavailable locations have an inline status, with no partial-statistics paragraph that shifts the overview. It preserves last successful rows on refresh failure and aborts/fences replies when hidden or on scope/access loss. Owner links open the corresponding feature; opaque caches and coordination stores without a management surface have no invented cleanup action. Plugin Center stays independent. Flower diagnostics is a separate diagnostic category. Retired snapshot locations do not link to an obsolete restore surface. No generic recursive deletion API exists.
 
 # Pre-release relocation
 

@@ -12,17 +12,19 @@ import { pluginAuthorSettingsResource, pluginInstalledSettingsResource } from '.
 import type { PluginSettingsOwner } from './PluginSettingsPanel';
 import type { PluginInventoryItem } from './pluginTypes';
 
-const state = vi.hoisted(() => ({ list: vi.fn(), identity: vi.fn(), open: vi.fn(), changed: vi.fn(), error: vi.fn(),
+const state = vi.hoisted(() => ({ icon: vi.fn(), availability: vi.fn(), list: vi.fn(), identity: vi.fn(), open: vi.fn(), changed: vi.fn(), error: vi.fn(),
   connections: vi.fn(), mutate: vi.fn(), resource: () => undefined as string | undefined, ready: (): boolean => true, generation: (): number => 0 }));
 vi.mock('../pages/EnvContext', () => ({ useEnvContext: () => ({ resourceCacheAccess: () => ({ phase: state.ready() ? 'ready' : 'denied', generation: state.generation() }), openSettings: state.open, bumpSettingsSeq: state.changed }) }));
 vi.mock('../pages/settings/EnvSettingsPageContext', () => ({ useEnvSettingsPage: () => ({ canAdmin: () => true, notify: { error: state.error } }) }));
 vi.mock('../../../../../settings_ui/src/SettingsPanelHost', () => ({ useSettingsPanelHost: () => ({ present: () => true, target: () => ({ section: 'plugins', resource: state.resource() }) }) }));
+vi.mock('./pluginIconLoader', () => ({ acquireCachedPluginIcon: () => undefined, loadPluginIcon: state.icon }));
 vi.mock('./pluginCreationApi', () => ({ listPluginDrafts: state.list }));
+vi.mock('./pluginSettingsAvailability', () => ({ loadAuthorSettingsAvailability: state.availability }));
 vi.mock('./pluginAuthorApi', () => ({ authorPreviewIdentity: state.identity }));
 vi.mock('./PluginAuthorAccess', () => ({ PluginAuthorAccess: (props: { workspaceID: string; pluginInstanceID: string }) => <div data-preview-editor={props.pluginInstanceID}><input aria-label="Connection draft" /><output>{props.workspaceID}</output></div> }));
 let dispose: (() => void) | undefined;
 beforeEach(() => {
-  vi.resetAllMocks();
+  vi.resetAllMocks(); state.availability.mockImplementation(async (id: string) => ({ pluginInstanceID: `preview-${id.slice(-1)}`, hasOptions: true }));
   state.ready = () => true; state.generation = () => 0;
   vi.spyOn(console, 'warn');
   localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'en-US');
@@ -152,4 +154,29 @@ it('preserves installed drafts and their CAS revision across temporary authority
   await review.click();
   await expect.poll(() => state.mutate.mock.calls.length).toBe(1);
   expect(state.mutate).toHaveBeenCalledWith(expect.objectContaining({ plugin_instance_id: 'metrics-instance', connector_id: 'workspace-api', destination: 'https://unsaved.example.com', expected_revision: 1 }), expect.anything());
+});
+
+it.each([390, 1100])('shows the plugin icon and keeps no-option plugins on the index at %ipx', async width => {
+  const iconURL = '/_redeven_proxy/api/plugins/drafts/draft-a/icon?revision=3';
+  state.list.mockResolvedValue([{ id: 'draft-a', workspace_id: 'author-a', title: 'Workspace companion', lifecycle: 'active', icon_url: iconURL }]);
+  state.icon.mockResolvedValue({ url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="8" fill="#4b70ef"/><path d="M9 11h14v10H9z" fill="white"/></svg>'), release: vi.fn() });
+  state.availability.mockResolvedValue({ pluginInstanceID: 'preview-a', hasOptions: false });
+  const item: PluginInventoryItem = { inventoryKey: 'instance:empty', pluginID: 'example.empty', pluginInstanceID: 'empty', displayName: 'Local tools', description: '', iconFallback: 'generic', category: 'utilities', publisher: 'Workspace', searchKeywords: [], lifecycleState: 'enabled', sourceKind: 'community', pinned: false, managementRevision: 1, networkConnectors: [] };
+  const owner: PluginSettingsOwner = { items: [item], ownerScope: {}, loading: false, canManage: true, refresh: async () => undefined, api: { listConnections: state.connections, reviewConnection: state.mutate, approveConnection: state.mutate, cancelConnectionReview: state.mutate, revokeConnection: state.mutate } };
+  await mount(width, owner);
+  await expect.poll(() => document.querySelectorAll('[data-settings-resource-static]')).toHaveLength(2);
+  await expect.poll(() => document.querySelector<HTMLImageElement>('[data-plugin-settings] img')?.naturalWidth).toBe(32);
+  expect(state.icon).toHaveBeenCalledWith(iconURL, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-settings-resource-static]')];
+  for (const row of rows) {
+    expect(row.textContent).toContain('No configuration options');
+    expect(row.querySelector('button')).toBeNull();
+    expect(row.querySelector('.settings-resource-identity + svg')).toBeNull();
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  }
+  expect(state.open).not.toHaveBeenCalled(); expect(state.connections).not.toHaveBeenCalled();
+  await page.screenshot({ path: `../../../dist/settings-completeness/plugin-list-${width}.png` });
+  state.open('plugins', { resource: pluginInstalledSettingsResource('empty') });
+  await expect.element(page.getByRole('status')).toHaveTextContent('No configuration options');
+  expect(state.connections).not.toHaveBeenCalled();
 });

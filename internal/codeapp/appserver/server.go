@@ -249,6 +249,7 @@ type Server struct {
 	hostAccessMu        sync.RWMutex
 	log                 *slog.Logger
 	lifecycleMu         sync.Mutex
+	storageScanMu       sync.Mutex
 
 	backend            Backend
 	pf                 PortForwardBackend

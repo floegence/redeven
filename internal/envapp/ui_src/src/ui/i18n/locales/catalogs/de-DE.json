@@ -457,7 +457,9 @@
       "installed": "Installierte Plugins",
       "preview": "Autorenvorschau",
       "previewEmpty": "Keine Plugin-Vorschau verfügbar",
-      "target": "Plugin-Konfiguration"
+      "target": "Plugin-Konfiguration",
+      "noOptions": "Keine Einstellungen verfügbar",
+      "unavailable": "Einstellungen nicht verfügbar"
     }
   },
   "flower": {
@@ -8363,7 +8365,6 @@
     "failed": "Speicher konnte nicht geprüft werden. Bitte erneut versuchen.",
     "absent": "Nicht erstellt",
     "unavailable": "Nicht verfügbar",
-    "partial": "Unvollständige Messung; die Größe ist eine Untergrenze.",
     "flower": "Flower-Diagnose",
     "tooling": "Editorpakete",
     "cleanup": "Bereinigung erfolgt in der zuständigen Funktion. Gesprächssicherungen enthalten weder Erweiterungseinstellungen noch Arbeitsdateien.",

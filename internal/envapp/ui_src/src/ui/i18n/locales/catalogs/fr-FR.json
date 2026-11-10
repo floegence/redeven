@@ -457,7 +457,9 @@
       "installed": "Plugins installés",
       "preview": "Aperçu de création",
       "previewEmpty": "Aucun aperçu de plugin disponible",
-      "target": "Configuration du plugin"
+      "target": "Configuration du plugin",
+      "noOptions": "Aucune option de configuration",
+      "unavailable": "Configuration indisponible"
     }
   },
   "flower": {
@@ -8363,7 +8365,6 @@
     "failed": "Impossible d’inspecter le stockage. Réessayez.",
     "absent": "Non créé",
     "unavailable": "Indisponible",
-    "partial": "Mesure partielle ; la taille est une limite inférieure.",
     "flower": "Diagnostic Flower",
     "tooling": "Paquets de l’éditeur",
     "cleanup": "Le nettoyage se fait dans la fonction concernée. Les sauvegardes des conversations excluent les réglages des extensions et les fichiers de travail.",

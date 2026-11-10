@@ -457,7 +457,9 @@
       "installed": "已安装插件",
       "preview": "作者预览",
       "previewEmpty": "暂无插件预览",
-      "target": "插件配置"
+      "target": "插件配置",
+      "noOptions": "未提供配置项",
+      "unavailable": "暂时无法读取配置"
     }
   },
   "flower": {
@@ -8359,7 +8361,6 @@
     "failed": "无法检查存储，请重试刷新。",
     "absent": "尚未创建",
     "unavailable": "不可用",
-    "partial": "统计未完成，显示的是容量下限。",
     "flower": "Flower 诊断",
     "tooling": "编辑器安装包",
     "cleanup": "请在所属功能中清理数据。会话备份不包含扩展配置及任务工作文件。",

@@ -9,6 +9,8 @@
 .settings-resource-identity .service-template-identity { align-items: center; width: 100%; }
 .settings-resource-identity .service-template-identity__icon { width: 32px; height: 32px; border-radius: var(--floe-radius-md); }
 .settings-resource-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--floe-type-control); }
+.settings-resource-copy { display: grid; min-width: 0; gap: 3px; }
+.settings-resource-status { font-size: var(--floe-type-supporting); color: var(--muted-foreground); overflow-wrap: anywhere; }
 .settings-resource-header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .settings-resource-header > [data-settings-resource-picker] { width: 240px; max-width: 100%; min-width: 0; }
 .settings-resource-header > button { flex: none; }

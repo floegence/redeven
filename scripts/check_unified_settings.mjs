@@ -154,3 +154,20 @@ assert.doesNotMatch(read('internal/codeapp/appserver/server.go'), /api\/ai\/main
 assert.doesNotMatch(read('internal/ai/storage_snapshot.go'), /func captureFlowerSnapshot|func ListFlowerSnapshots/);
 assert.doesNotMatch(read('internal/ai/storage_restore.go'), /func RestoreFlowerSnapshot/);
 assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/pages/settings/AIReadinessSettingsSection.tsx'), /FlowerStorageSettings/);
+
+// IMPORTANT: Complete values and visible controls are product contracts. Do not
+// restore misleading partial numbers, collapsed editors or empty plugin routes.
+const storageOverview = read('internal/envapp/ui_src/src/ui/pages/settings/StorageSettings.tsx');
+assert.doesNotMatch(storageOverview, /storage\.partial|≥/);
+assert.match(storageOverview, /!entry\.complete \? i18n\.t\('storage.unavailable'\)/);
+assert.match(read('internal/envapp/ui_src/src/ui/pages/managed-service-settings.css'), /\.managed-settings-script-editor\s*\{[^}]*height:\s*clamp\(/);
+const pluginSettings = read('internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx');
+assert.match(pluginSettings, /iconURL: row\.draft\.icon_url/);
+assert.doesNotMatch(pluginSettings, /item=\{\{\}\}/);
+assert.match(pluginSettings, /loadAuthorSettingsAvailability/);
+assert.match(pluginSettings, /settings\.plugins\.noOptions/);
+const availability = read('internal/envapp/ui_src/src/ui/plugins/pluginSettingsAvailability.ts');
+assert.doesNotMatch(availability, /resumeWorkspace|applyPreview|installPlugin/);
+assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/SettingsResources.tsx'), /data-settings-resource-static/);
+
+assert.match(read('internal/envapp/ui_src/src/ui/pages/ManagedServiceSettingsDrawer.tsx'), /readOnly: !canEditScripts\(\)/);

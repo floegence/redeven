@@ -457,7 +457,9 @@
       "installed": "已安裝外掛",
       "preview": "作者預覽",
       "previewEmpty": "目前沒有外掛預覽",
-      "target": "外掛設定"
+      "target": "外掛設定",
+      "noOptions": "未提供設定項目",
+      "unavailable": "暫時無法讀取設定"
     }
   },
   "flower": {
@@ -8359,7 +8361,6 @@
     "failed": "無法檢查儲存空間，請重試重新整理。",
     "absent": "尚未建立",
     "unavailable": "無法使用",
-    "partial": "統計尚未完成，顯示的是容量下限。",
     "flower": "Flower 診斷",
     "tooling": "編輯器安裝套件",
     "cleanup": "請在所屬功能中清理資料。對話備份不包含擴充功能設定與任務工作檔案。",

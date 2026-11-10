@@ -10,7 +10,8 @@ import { useEnvSettingsPage } from '../pages/settings/EnvSettingsPageContext';
 import { SettingsResourceHeader, SettingsResourceList, SettingsResourceRow } from '../pages/settings/SettingsResources';
 import { createEnvResourceCollection } from '../services/envResourceCache';
 import { PluginAuthorAccess } from './PluginAuthorAccess';
-import { listPluginDrafts } from './pluginCreationApi';
+import { listPluginDrafts, type PluginDraft } from './pluginCreationApi';
+import { loadAuthorSettingsAvailability, type AuthorSettingsAvailability } from './pluginSettingsAvailability';
 import { authorPreviewIdentity } from './pluginAuthorApi';
 import { parsePluginSettingsResource, parseInstalledPluginSettingsResource, pluginAuthorSettingsResource, pluginInstalledSettingsResource, type PluginAuthorSettingsTarget } from './pluginSettingsTarget';
 import { PluginConnectionsDialog, type PluginConnectionsAPI } from './PluginConnectionsDialog';
@@ -33,14 +34,42 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
   // changes. A transport session is only write admission, never draft ownership;
   // reconnects must preserve each exact instance's draft and original CAS revision.
   const installedOwnerScope = {};
-  const installedItems = createMemo(() => props.installed?.items.filter(item => item.pluginInstanceID && item.networkConnectors?.length) ?? []);
+  const installedItems = createMemo(() => props.installed?.items.filter(item => item.pluginInstanceID) ?? []);
   const installedItem = () => installedItems().find(item => item.pluginInstanceID === installedID());
   const [visitedInstalled, setVisitedInstalled] = createSignal<readonly PluginInventoryItem[]>([]);
-  createEffect(() => { const item = installedItem(); if (item) setVisitedInstalled(previous => previous.some(entry => entry.pluginInstanceID === item.pluginInstanceID) ? previous : [...previous, item]); });
+  createEffect(() => { const item = installedItem(); if (item?.networkConnectors?.length) setVisitedInstalled(previous => previous.some(entry => entry.pluginInstanceID === item.pluginInstanceID) ? previous : [...previous, item]); });
   const [refresh, setRefresh] = createSignal(0);
   // IMPORTANT: The author APIs own their data. Generic agent-settings loading
   // cannot revoke their authority or replace retained connection drafts.
   const authority = () => resources.ready() ? resources.access().generation + 1 : false;
+  const [draftAvailability, setDraftAvailability] = createSignal<Readonly<Record<string, AuthorSettingsAvailability | null>>>({});
+  createEffect(() => { authority(); setDraftAvailability({}); });
+  const DraftRow = (row: { draft: PluginDraft }) => {
+    let request: AbortController | undefined;
+    let live = true;
+    const [availability] = createResource(() => active() && authority() ? `${authority()}:${refresh()}` : false, async () => {
+      request?.abort();
+      const current = new AbortController(); request = current;
+      const generation = authority();
+      const result = await loadAuthorSettingsAvailability(row.draft.workspace_id!, current.signal);
+      if (!live || current.signal.aborted || !active() || generation !== authority()) throw new DOMException('Settings authority changed', 'AbortError');
+      setDraftAvailability(previous => ({ ...previous, [row.draft.workspace_id!]: result }));
+      return result;
+    });
+    createEffect(() => { if (!active() || !authority()) request?.abort(); });
+    onCleanup(() => { live = false; request?.abort(); });
+    const data = () => availability.error ? undefined : availability();
+    const configurable = () => active() && !!authority() && !availability.loading && data()?.hasOptions;
+    const name = () => row.draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled');
+    const status = () => availability.loading ? i18n.t('common.status.loading') : availability.error ? i18n.t('settings.plugins.unavailable')
+      : data() === null ? i18n.t('settings.plugins.previewEmpty') : !data()?.hasOptions ? i18n.t('settings.plugins.noOptions') : '';
+    return <SettingsResourceRow label={name()} onClick={configurable() ? () => {
+      if (configurable()) choose(pluginAuthorSettingsResource({ draftID: row.draft.id, workspaceID: row.draft.workspace_id!, pluginInstanceID: data()!.pluginInstanceID }));
+    } : undefined}>
+      <PluginIcon item={{ iconURL: row.draft.icon_url }} size="card" />
+      <span class="settings-resource-copy"><span class="settings-resource-name">{name()}</span><Show when={status()}><span class="settings-resource-status" role="status">{status()}</span></Show></span>
+    </SettingsResourceRow>;
+  };
   const [drafts] = createResource(() => active() && authority() ? `${authority()}:${refresh()}` : false, async () => {
     const generation = resources.access().generation;
     const result = await listPluginDrafts();
@@ -79,6 +108,10 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
   // resume a workspace, or silently retarget after an artifact replacement.
   const choose = (value: string) => {
     if (!active()) return;
+    const installed = parseInstalledPluginSettingsResource(value);
+    if (installed && !installedItems().find(item => item.pluginInstanceID === installed)?.networkConnectors?.length) return;
+    const author = parsePluginSettingsResource(value);
+    if (author && draftAvailability()[author.workspaceID] !== undefined && !draftAvailability()[author.workspaceID]?.hasOptions) return;
     setResolvedSelections(previous => { const next = { ...previous }; delete next[value]; return next; });
     env.openSettings('plugins', value ? { resource: value } : undefined);
   };
@@ -87,10 +120,10 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
   // option/value state under this panel's owner so those reads allocate no roots.
   const resourceValue = createMemo(() => selectedDraft() ? pluginAuthorSettingsResource({ draftID: selectedDraft()!.id, workspaceID: selectedDraft()!.workspace_id! }) : props.resource ?? '');
   const resourceOptions = createMemo(() => [{ value: '', label: i18n.t('settings.plugins.target') },
-    ...installedItems().map(item => ({ value: pluginInstalledSettingsResource(item.pluginInstanceID!), label: item.displayName, group: 'installed', groupLabel: i18n.t('settings.plugins.installed') })),
+    ...installedItems().map(item => ({ value: pluginInstalledSettingsResource(item.pluginInstanceID!), label: item.displayName, disabled: !item.networkConnectors?.length, group: 'installed', groupLabel: i18n.t('settings.plugins.installed') })),
     ...(props.resource && !selectedDraft() && !installedItem() ? [{ value: props.resource, label: i18n.t('settings.targetUnavailable'), disabled: true }] : []),
     ...(draftData() ?? []).map(draft => ({ value: pluginAuthorSettingsResource({ draftID: draft.id, workspaceID: draft.workspace_id! }),
-      label: draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled'), group: 'author-previews', groupLabel: i18n.t('settings.plugins.preview') }))]);
+      label: draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled'), disabled: draftAvailability()[draft.workspace_id!] !== undefined && !draftAvailability()[draft.workspace_id!]?.hasOptions, group: 'author-previews', groupLabel: i18n.t('settings.plugins.preview') }))]);
   // IMPORTANT: Settings owns connection configuration only. Plugin Center's
   // catalog, installation, updates and removal remain in its standalone modal.
   return <div class="redeven-settings-stack" data-plugin-settings>
@@ -104,17 +137,18 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
     <Show when={drafts.error}><div role="alert" class="text-sm text-destructive">{i18n.t('uiCopy.plugin.creation.draftsLoadFailed')} <Button variant="ghost" onClick={retry}>{i18n.t('common.actions.retry')}</Button></div></Show>
     <Show when={!props.resource}>
       <Show when={installedItems().length}><SettingsResourceList label={i18n.t('settings.plugins.installed')}>
-        <For each={installedItems()}>{item => <SettingsResourceRow label={item.displayName} onClick={() => choose(pluginInstalledSettingsResource(item.pluginInstanceID!))}><PluginIcon item={item} size="card" /><span class="settings-resource-name">{item.displayName}</span></SettingsResourceRow>}</For>
+        <For each={installedItems()}>{item => <SettingsResourceRow label={item.displayName} onClick={item.networkConnectors?.length ? () => choose(pluginInstalledSettingsResource(item.pluginInstanceID!)) : undefined}><PluginIcon item={item} size="card" /><span class="settings-resource-copy"><span class="settings-resource-name">{item.displayName}</span><Show when={!item.networkConnectors?.length}><span class="settings-resource-status">{i18n.t('settings.plugins.noOptions')}</span></Show></span></SettingsResourceRow>}</For>
       </SettingsResourceList></Show>
       <Show when={draftData()?.length}><section class="space-y-2"><h3 class="text-xs font-medium text-muted-foreground">{i18n.t('settings.plugins.preview')}</h3><SettingsResourceList label={i18n.t('settings.plugins.preview')}>
-        <For each={draftData()}>{draft => <SettingsResourceRow label={draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled')} onClick={() => choose(pluginAuthorSettingsResource({ draftID: draft.id, workspaceID: draft.workspace_id! }))}><PluginIcon item={{}} size="card" /><span class="settings-resource-name">{draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled')}</span></SettingsResourceRow>}</For>
+        <For each={draftData()}>{draft => <DraftRow draft={draft} />}</For>
       </SettingsResourceList></section></Show>
       <Show when={!props.installed?.loading && !drafts.loading && !drafts.error && !installedItems().length && !draftData()?.length}><p class="text-xs text-muted-foreground">{i18n.t('uiCopy.plugin.connections.empty')}</p></Show>
     </Show>
     <Show when={installedID() && !props.installed?.loading && !installedItem()}><p role="alert">{i18n.t('settings.targetUnavailable')}</p></Show>
+    <Show when={installedItem() && !installedItem()?.networkConnectors?.length}><p role="status" class="text-xs text-muted-foreground">{i18n.t('settings.plugins.noOptions')}</p></Show>
     <Show when={props.installed}>{owner => <For each={visitedInstalled()}>{captured => {
       const item = () => installedItems().find(entry => entry.pluginInstanceID === captured.pluginInstanceID);
-      const current = createMemo(() => authority() && !!item() && !!owner().ownerScope);
+      const current = createMemo(() => authority() && !!item()?.networkConnectors?.length && !!owner().ownerScope);
       const visible = createMemo(() => active() && installedID() === captured.pluginInstanceID && !!current());
       const admittedAuthority = createMemo(() => current() ? authority() : false);
       const canManage = createMemo(() => !!current() && owner().canManage);
