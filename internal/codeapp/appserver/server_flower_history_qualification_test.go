@@ -35,6 +35,29 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 	if err != nil || json.Unmarshal(marker, &owner) != nil || owner.Purpose != "thread-open-qualification" {
 		t.Fatal("isolated copy ownership required")
 	}
+	synthetic := os.Getenv("REDEVEN_THREAD_OPEN_SYNTHETIC") == "1"
+	if synthetic {
+		var manifest struct {
+			ThreadID string `json:"thread_id"`
+			Items    int    `json:"items"`
+			Tools    int    `json:"tools"`
+		}
+		raw, err := os.ReadFile(filepath.Join(state, "ai", "manifest.json"))
+		if err != nil || json.Unmarshal(raw, &manifest) != nil || manifest.ThreadID != id || manifest.Items < 10000 || manifest.Tools < 10000 {
+			t.Fatal("published dense fixture required")
+		}
+		settings, err := threadstore.Open(filepath.Join(state, "ai", "threads.sqlite"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = settings.CreateThreadSettings(t.Context(), threadstore.ThreadSettings{ThreadID: id, EndpointID: "switch-endpoint", NamespacePublicID: "switch-namespace", ModelID: "openai/gpt-5.2", PermissionType: "full_access", WorkingDir: state})
+		if closeErr := settings.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service, err := ai.NewService(ai.Options{StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", Config: appserverTestAIConfig(), Logger: logger, DeferExecution: true})
 	if err != nil {
@@ -50,7 +73,15 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 	if err != nil || thread == nil {
 		t.Fatalf("missing target settings: %v", err)
 	}
-	meta := session.Meta{EndpointID: thread.EndpointID, NamespacePublicID: thread.NamespacePublicID, UserPublicID: "isolated-history-reader", CanRead: true}
+	meta := session.Meta{EndpointID: thread.EndpointID, NamespacePublicID: thread.NamespacePublicID, UserPublicID: "isolated-history-reader", CanRead: true, CanWrite: true, CanExecute: true}
+	controlID := ""
+	if synthetic {
+		control, err := service.CreateThread(t.Context(), &meta, "Short switch control", "", "", state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		controlID = control.ThreadID
+	}
 	server, origin := newAIReadinessTestServer(t, newStaticAIServiceProvider(service), meta)
 	defer server.Close()
 	done := make(chan struct{})
@@ -78,6 +109,8 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 		case "list":
 			path = "/_redeven_proxy/api/ai/threads"
 		case "detail":
+		case "message_edit":
+			path += "/message-edit"
 		case "history":
 			path += "/history"
 		case "history_page":
@@ -131,7 +164,7 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 	mux.Handle("/", http.FileServer(http.Dir(dist)))
 	httpServer := httptest.NewServer(mux)
 	defer httpServer.Close()
-	info, _ := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id, "boundary": "product-http"})
+	info, _ := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id, "boundary": "product-http", "control": controlID, "synthetic": synthetic})
 	if err := os.WriteFile(filepath.Join(state, "fixture.json"), info, 0600); err != nil {
 		t.Fatal(err)
 	}

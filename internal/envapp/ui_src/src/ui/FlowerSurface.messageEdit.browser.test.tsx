@@ -521,3 +521,28 @@ describe('Flower latest message editing', () => {
  });
 
 });
+
+
+describe('Flower edit read navigation ownership', () => {
+ it('cancels superseded eligibility and never waits for it to reveal the destination', async () => {
+  await page.viewport(900, 800);
+  const other = thread({ thread_id: 'other', title: 'Other conversation', model_id: 'openai/gpt-5.2' });
+  const reads: Array<{ id: string; signal?: AbortSignal; resolve: (draft: FlowerMessageEditDraft) => void }> = [];
+  const surface = renderSurfaceWithAdapter({ ...adapter(true), loadSettings: async () => withModelDirectoryFixture(await adapter(true).loadSettings()),
+   listThreads: async () => [initial, other], loadThread: async id => id === initial.thread_id ? view() : liveBootstrap(other, 2),
+   prepareMessageEdit: (id: string, signal?: AbortSignal) => new Promise(resolve => reads.push({ id, signal, resolve })), editLastMessage: async () => {},
+  });
+  surface.style.height = '760px';
+  await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="edit-message"] .flower-thread-card-select-button')!.click();
+  await vi.waitFor(() => expect(reads.some(read => read.id === 'edit-message'), 'eligibility requested').toBe(true));
+  await vi.waitFor(() => expect(surface.querySelector('[data-flower-message-id="user:old"]'), 'source row revealed').not.toBeNull());
+  const active = reads.filter(read => read.id === 'edit-message').at(-1)!;
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="other"] .flower-thread-card-select-button')!.click();
+  await vi.waitFor(() => expect(surface.querySelector('[data-thread-id="other"]')?.getAttribute('data-flower-thread-active'), 'destination active').toBe('true'));
+  expect(active.signal?.aborted).toBe(true);
+  active.resolve(draft);
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(surface.querySelector('[data-flower-message-edit="user:old"]')).toBeNull();
+ });
+});

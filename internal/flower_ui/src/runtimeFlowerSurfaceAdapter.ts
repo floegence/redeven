@@ -151,9 +151,9 @@ export type FlowerRuntimeTransport = Readonly<{
   deleteQueuedTurn?(threadID: string, queueID: string): Promise<unknown>;
   prepareQueuedTurnDraft?(threadID: string, queueID: string, input: FlowerQueuedDraftInput): Promise<FlowerQueuedDraft>;
   takeBackQueuedTurn?(threadID: string, queueID: string, fingerprint: string): Promise<FlowerRuntimeCurrentView>;
-  prepareMessageEdit?(threadID: string): Promise<FlowerMessageEditDraft>;
+  prepareMessageEdit?(threadID: string, signal?: AbortSignal): Promise<FlowerMessageEditDraft>;
   editLastMessage?(threadID: string, input: FlowerMessageEditInput): Promise<unknown>;
-  loadMessageEditHistory?(threadID: string, revisionKey: string): Promise<FlowerMessageEditHistory>;
+  loadMessageEditHistory?(threadID: string, revisionKey: string, signal?: AbortSignal): Promise<FlowerMessageEditHistory>;
   editQueuedTurn?(threadID: string, queueID: string, input: FlowerQueuedTurnEditInput): Promise<unknown>;
   sendQueuedTurnNow?(threadID: string, queueID: string): Promise<unknown>;
   forkThread(threadID: string, input: FlowerForkThreadInput): Promise<LoadThreadResponse>;
@@ -668,14 +668,14 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       },
     } : {}),
     ...(options.transport.prepareMessageEdit && options.transport.editLastMessage ? {
-      prepareMessageEdit: (threadID: string) => options.transport.prepareMessageEdit!(trim(threadID)),
+      prepareMessageEdit: (threadID: string, signal?: AbortSignal) => options.transport.prepareMessageEdit!(trim(threadID), signal),
       editLastMessage: async (threadID: string, input: FlowerMessageEditInput) => {
         if (options.canMutate === false || options.signal?.aborted) throw flowerTurnAdmissionError('rejected', new DOMException('Flower is unavailable.', 'NotAllowedError'));
         try { await options.transport.editLastMessage!(trim(threadID), input); }
         catch (error) { const failure = error as { status?: number; failureKind?: string };
           throw flowerTurnAdmissionError((failure.status ?? 0) >= 400 && (failure.status ?? 0) < 500 ? 'rejected' : 'unknown', error); }
       },
-      ...(options.transport.loadMessageEditHistory ? { loadMessageEditHistory: (threadID: string, key: string) => options.transport.loadMessageEditHistory!(trim(threadID), key) } : {}),
+      ...(options.transport.loadMessageEditHistory ? { loadMessageEditHistory: (threadID: string, key: string, signal?: AbortSignal) => options.transport.loadMessageEditHistory!(trim(threadID), key, signal) } : {}),
     } : {}),
     ...(options.transport.editQueuedTurn ? {
       editQueuedTurn: async (threadID: string, queueID: string, input: FlowerQueuedTurnEditInput) => {

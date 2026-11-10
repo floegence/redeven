@@ -27,6 +27,7 @@ node --test scripts/dev_desktop_build_proxy.test.mjs
 node --test scripts/desktop_access_signing.test.mjs
 node --test scripts/computer_webtop_cleanup.test.mjs scripts/computer_webtop_acceptance.test.mjs scripts/qualification_response_stream.test.mjs
 node --test scripts/interaction_continuity_policy.test.mjs
+node --test scripts/flower_thread_switch_contract.test.mjs
 node --test scripts/check_staged_viewer_assets.test.mjs
 node --test scripts/check_floeterm_dependency_consistency.test.mjs
 node --test scripts/desktop_package_policy.test.mjs scripts/stage_computer_package.test.mjs

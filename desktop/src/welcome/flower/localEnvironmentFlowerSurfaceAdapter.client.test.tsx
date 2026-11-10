@@ -2094,3 +2094,18 @@ it('transports message revisions through the actual Desktop route allowlist',asy
  expect(calls[2]).toMatchObject({method:'POST',path:'/_redeven_proxy/api/ai/threads/thread-1/message-edit',staging_scope_id:'staging_thread-1',staging_capability:'secret_thread-1',body:{storage_generation:'generation',item_id:'user:old',stop_active:true,content:{text:'new',retained_attachment_ids:['image'],retained_reference_ids:['ref'],attachments:[{attachment_id:'added-image'}]}}});
  expect(JSON.stringify(calls[2].body)).not.toContain('secret');
 });
+
+
+it.each(['draft', 'history'])('cancels message-edit %s through Desktop read ownership', async kind => {
+ const bridge = bridgeFor(() => new Promise(() => {}));
+ const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge);
+ const controller = new AbortController();
+ const pending = kind === 'draft' ? adapter.prepareMessageEdit!('thread-1', controller.signal)
+  : adapter.loadMessageEditHistory!('thread-1', 'revision', controller.signal);
+ const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+ await vi.waitFor(() => expect(bridge.requestRuntimeFlower).toHaveBeenCalled());
+ const request = vi.mocked(bridge.requestRuntimeFlower).mock.calls[0]![0];
+ expect(request.read_id).toEqual(expect.any(String));
+ controller.abort(); await rejected;
+ expect(bridge.cancelRuntimeFlowerRead).toHaveBeenCalledWith(request.read_id);
+});

@@ -50,6 +50,10 @@ const adapter = createRuntimeFlowerSurfaceAdapter({
     loadActivityField: (threadID, input, signal) => api('activity_field', threadID, input, signal),
     loadActivityStructure: (threadID, input, signal) => api('activity_structure', threadID, input, signal),
     readParentEvents: (threadID, query, signal) => api('parent_events', threadID, query, signal),
+    ...(new URLSearchParams(location.search).has('edit-reads') ? {
+      prepareMessageEdit: (threadID: string, signal?: AbortSignal) => api('message_edit', threadID, undefined, signal),
+      editLastMessage: unavailable,
+    } : {}),
     forkThread: unavailable,
 
     loadSubagentDetail: (parentID, childID, input, signal) => api('subagent_detail', childID, input ? { ...input, parent: parentID } : undefined, signal),

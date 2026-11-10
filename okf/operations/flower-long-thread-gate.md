@@ -3,7 +3,7 @@ type: Validation Contract
 title: Flower explicit long-thread qualification
 tags: [flower, performance, correctness, gates]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -30,6 +30,31 @@ The sustained fixture uses real Service, published Floret and fake providers to 
 Export canonical terminal outcome/failure before waiting for UI completion; both canonical and observed completion must succeed. Through real history/disclosure controls, compare every generated prose/reasoning item and exact code blocks with canonical content/full Markdown. Reveal parents before children in reading mode, opening only each item's owning sequence; never force hidden clicks or disclosure state. Preserve drafts/focus/selection through drag. Synthetic floating output does not qualify terminal emulation. Responsive timing with a failed terminal fails.
 
 Allow preparation, ten-minute output and complete inspection within the supervised fixture lifetime. A 1,200-row regression forbids geometry reads for preserved/appended baselines and verifies exact interior-gap height after removal. Actual folding protects focus/selection/inspection. Consume published Floret linear active-path reads and same-read reuse without reconstructing journals or extending completion deadlines. Floret v7.111.3 avoids whole-turn admission scans when its bounded canonical query finds no pending parent receipt; actual admission keeps atomic authority and tool-settlement checks. Its cold active windows also publish preparing/interaction facts without activating deferred execution.
+
+## Opening and switching
+
+`node scripts/check_flower_thread_switch.mjs` is a required stage of the full
+long-thread gate. It uses the exact published Floret writer from the module cache
+to produce 109,600 canonical items, then opens the product HTTP boundary and the
+production Flower bundle in supervised visible Electron. The host creates only
+its own settings and an empty short control; it never writes Floret records.
+
+Measure one cold renderer opening and at least 20 trusted sidebar switches to
+three stable interactive frames. Fixed limits are cold <=1,500 ms, warm P95
+<=500 ms and concurrent exact canonical edit lookup P95 <=500 ms. Run edit reads
+concurrently so eligibility cannot invisibly serialize history again. Verify
+rapid A/B navigation, final selection and independent draft retention. Browser
+regressions separately require transport abortion of superseded eligibility and
+retain the inline edit/previous-version/unknown-command contracts. Missing
+samples, HTTP/renderer errors, wrong state or supervised cleanup failure fail.
+The gate exposes no threshold or fixture-size overrides. Formal synthetic runs
+require clean committed source; `--fixture`, `--threads` and `--output` support
+explicit read-only incident qualification and retain source cleanliness.
+
+The ordinary quick source gate checks the acceptance policy; timing remains in
+the explicit product gate, outside the main push gate. Run it whenever changing
+navigation, edit reads, Floret or their transports. It complements the sustained
+600-second streaming workload and does not replace it.
 
 ## History
 Published Floret v7.106.1 supplies bounded transaction-local reads, validated ancestry locators and physical body batching. Preserve two-stage navigation, exact membership, budgets and scroll ownership; no new database layout/cache.

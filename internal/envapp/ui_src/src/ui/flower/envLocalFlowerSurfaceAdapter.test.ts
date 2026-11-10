@@ -2610,7 +2610,9 @@ it('transports frozen message edits and immutable history through scoped HTTP',a
  const draft={storage_generation:'generation',item_id:'user:old',turn_id:'old',input_fingerprint:'a'.repeat(64),prompt:'old',references:[],reference_ids:[],attachments:[]};
  fetchMock.mockImplementation(async (_url:string,init?:RequestInit)=>jsonResponse(init?.method==='POST'?{accepted:true}:draft));
  const adapter=createEnvLocalFlowerSurfaceAdapter({envPublicID:'env',envLabel:'Environment',rpc:{ai:{}} as never});
- expect(await adapter.prepareMessageEdit!('thread/one')).toEqual(draft);
+ const controller = new AbortController();
+ expect(await adapter.prepareMessageEdit!('thread/one', controller.signal)).toEqual(draft);
+ expect(fetchMock.mock.calls[0][1]?.signal).toBe(controller.signal);
  await adapter.loadMessageEditHistory!('thread/one','edit-message:key');
  await adapter.editLastMessage!('thread/one',{client_request_id:'key',storage_generation:'generation',item_id:'user:old',stop_active:true,restore_revision_key:'edit-message:previous',expected_input_fingerprint:draft.input_fingerprint,prompt:'new',retained_attachment_ids:['old-image'],retained_reference_ids:['ref'],attachment_ids:['new-image'],staging_scope:stagingScope('thread/one')});
  expect(fetchMock.mock.calls[0][0]).toBe('/_redeven_proxy/api/ai/threads/thread%2Fone/message-edit');

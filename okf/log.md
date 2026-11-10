@@ -1,6 +1,7 @@
 # Redeven OKF Update Log
 
 - 2026-11-10: Preserve Flower reading position through inline edit opening/cancellation and composer measurement; qualify native mouse, touch, keyboard and resource-rich inputs frame by frame.
+- 2026-11-10: Bound latest-input reads through published Floret, cancel superseded edit reads, and require cold opening/warm switching alongside concurrent edit lookup in long-thread acceptance.
 
 - 2026-11-09: Bind Flower Stop actions to displayed execution identities and stable request keys; keep existing UI and upstream-owned interruption history.
 

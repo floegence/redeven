@@ -1968,17 +1968,33 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
   const [messageVersion, setMessageVersion] = createSignal<{ threadID: string; key: string; history: FlowerMessageEditHistory }>();
   let messageEditReadSequence = 0;
+  let messageEditSelectionController = new AbortController();
+  createEffect(on(activeThreadID, () => {
+    messageEditSelectionController.abort();
+    messageEditSelectionController = new AbortController();
+    setMessageVersionLoading(false);
+    onCleanup(() => messageEditSelectionController.abort());
+  }));
   const messageEditEligibility = createMemo(() => JSON.stringify([selectedThreadID(),
     flowerLatestUserMessageID(selectedThread()?.messages ?? []),
-    selectedThread()?.status, selectedThreadReadOnly(), messageEditRefresh()]));
+    selectedThread()?.status, selectedThreadReadOnly(), messageEditRefresh(), selectedThreadLoading(), selectedThreadTailPreparing(), pendingThreadSelection()]));
   createEffect(on(messageEditEligibility, () => {
     const threadID = selectedThreadID();
     const sequence = ++messageEditReadSequence;
     setEditableMessage(undefined);
-    if (!threadID || !props.adapter.prepareMessageEdit || selectedThreadReadOnly()) return;
-    void props.adapter.prepareMessageEdit(threadID).then(draft => {
-      if (!surfaceDisposed && sequence === messageEditReadSequence) setEditableMessage(draft);
-    }).catch(() => { /* Eligibility is canonical; an unavailable target has no edit action. */ });
+    if (!threadID || !props.adapter.prepareMessageEdit || selectedThreadReadOnly() || selectedThreadLoading() || selectedThreadTailPreparing() || pendingThreadSelection()
+      || !flowerLatestUserMessageID(selectedThread()?.messages ?? [])) return;
+    const controller = new AbortController();
+    // Reveal the authoritative history first. An optional row action must not
+    // compete with navigation, and offscreen inputs need no complete draft read.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        void withFlowerReadDeadline(signal => props.adapter.prepareMessageEdit!(threadID, signal), copy().chat.syncTimeout, controller.signal).then(draft => {
+          if (!controller.signal.aborted && !surfaceDisposed && sequence === messageEditReadSequence) setEditableMessage(draft);
+        }).catch(() => { /* Canonical rejection exposes no edit action. */ });
+      });
+    });
+    onCleanup(() => { cancelAnimationFrame(frame); controller.abort(); });
   }));
   const putMessageEdit = (edit: MessageEditSession) => setMessageEdits(previous => new Map(previous).set(edit.threadID, edit));
   const closeMessageEdit = (accepted = false, target = currentMessageEdit()) => {
@@ -2030,12 +2046,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const openMessageVersion = async (key: string) => {
     const threadID = selectedThreadID();
     if (!props.adapter.loadMessageEditHistory || messageVersionLoading()) return;
+    const selection = messageEditSelectionController;
     setMessageVersionLoading(true);
     try {
-      const history = await withFlowerRequestDeadline(() => props.adapter.loadMessageEditHistory!(threadID, key), copy().chat.syncTimeout);
-      if (!surfaceDisposed && selectedThreadID() === threadID) setMessageVersion({ threadID, key, history });
-    } catch (error) { if (selectedThreadID() === threadID) notifyThreadActionError(getErrorMessage(error)); }
-    finally { setMessageVersionLoading(false); }
+      const history = await withFlowerReadDeadline(signal => props.adapter.loadMessageEditHistory!(threadID, key, signal), copy().chat.syncTimeout, selection.signal);
+      if (!selection.signal.aborted && !surfaceDisposed && selectedThreadID() === threadID) setMessageVersion({ threadID, key, history });
+    } catch (error) { if (!selection.signal.aborted && selectedThreadID() === threadID) notifyThreadActionError(getErrorMessage(error)); }
+    finally { if (selection === messageEditSelectionController) setMessageVersionLoading(false); }
   };
   const submitMessageEdit = async () => {
     let edit = currentMessageEdit();

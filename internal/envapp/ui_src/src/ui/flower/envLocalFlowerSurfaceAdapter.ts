@@ -704,8 +704,8 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/queue/${encodeURIComponent(queueID)}/take-back`,
         { method: 'POST', body: JSON.stringify({ expected_input_fingerprint: fingerprint }) },
       ),
-      prepareMessageEdit: (threadID) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit`, { method: 'GET' }),
-      loadMessageEditHistory: (threadID, key) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit?revision_request_key=${encodeURIComponent(key)}`, { method: 'GET' }),
+      prepareMessageEdit: (threadID, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit`, { method: 'GET', signal }),
+      loadMessageEditHistory: (threadID, key, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit?revision_request_key=${encodeURIComponent(key)}`, { method: 'GET', signal }),
       editLastMessage: async (threadID, input) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/message-edit`, {
         method: 'POST', body: JSON.stringify({ ...buildFlowerQueuedEditHTTPBody(input), item_id: input.item_id, stop_active: input.stop_active,
           restore_revision_key: input.restore_revision_key, storage_generation: input.storage_generation }),
