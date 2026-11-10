@@ -53,6 +53,13 @@ export function createFlowerComposerAutosizeController(
     const minimumContentBox = minLines * lineHeight;
     const maximumScrollBox = maxLines * lineHeight + padding;
 
+    const container = element.parentElement;
+    const previousMinimum = container?.style.minHeight ?? '';
+    // Measuring scrollHeight requires a collapsed textarea. Hold the entry's
+    // current extent so this synchronous probe cannot enlarge the transcript
+    // viewport and make the browser clamp its reading position. The final
+    // measured height still grows or shrinks normally.
+    if (container) container.style.minHeight = `${container.getBoundingClientRect().height}px`;
     element.style.height = '0px';
     element.style.overflowY = 'hidden';
     const naturalScrollHeight = Math.max(element.scrollHeight, minimumContentBox + padding);
@@ -66,6 +73,7 @@ export function createFlowerComposerAutosizeController(
     element.style.overflowY = scrollable ? 'auto' : 'hidden';
     if (scrollable) element.setAttribute('data-flower-composer-scrollable', 'true');
     else element.removeAttribute('data-flower-composer-scrollable');
+    if (container) container.style.minHeight = previousMinimum;
   };
   const schedule = () => {
     if (disposed || suspended || frame) return;

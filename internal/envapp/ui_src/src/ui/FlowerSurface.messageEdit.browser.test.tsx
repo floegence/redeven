@@ -44,6 +44,71 @@ async function open(surface: HTMLElement) {
 function send(surface: HTMLElement) { surface.querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
 
 describe('Flower latest message editing', () => {
+ it.each([
+  { width: 900, input: 'mouse', resources: false },
+  { width: 390, input: 'mouse', resources: false },
+  { width: 390, input: 'touch', resources: false },
+  { width: 900, input: 'keyboard', resources: false },
+  { width: 390, input: 'keyboard', resources: true },
+ ] as const)('keeps content above the editor fixed at $width px with $input and resources=$resources', async ({ width, input, resources }) => {
+  if (input === 'touch') {
+   const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+   await touch.emulateTouchInput(true);
+   onTestFinished(() => touch.emulateTouchInput(false));
+  }
+  const current = { ...view().current!, items: [
+   { id: 'user:earlier', turn_id: 'earlier', run_id: 'earlier-run', ordinal: 1, kind: 'user' as const, text: 'Explain this project' },
+   { id: 'answer:earlier', turn_id: 'earlier', run_id: 'earlier-run', ordinal: 2, kind: 'assistant' as const, text: Array.from({ length: 18 }, (_, i) => `Earlier paragraph ${i + 1}: Keep this reading position stable.`).join('\n\n') },
+   { ...view().current!.items![0]!, ordinal: 3 },
+   { id: 'answer:old', turn_id: 'old', run_id: 'old-run', ordinal: 4, kind: 'assistant' as const, text: 'A short reply below the editable input.' },
+  ] };
+  const prepared = resources ? { ...draft, prompt: 'Complete canonical input\n'.repeat(30), attachments: [{ attachment_id: 'file', thread_id: 'edit-message', turn_id: 'old', name: 'notes.txt', mime_type: 'text/plain', size_bytes: 4 }] } : draft;
+  const { surface } = await mount({ prepareMessageEdit: async () => prepared, loadThread: async () => ({ current, thread: applyFlowerRuntimeCurrentView(initial, current) }) });
+  await page.viewport(width, 800);
+  setText(surface, 'Keep my ordinary draft.\n'.repeat(8));
+  const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  for (let i = 0; i < 12; i++) await frame();
+  const viewport = surface.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const row = surface.querySelector<HTMLElement>('[data-flower-message-id="user:old"]')!;
+  const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+  await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: 10000, preserveScroll: true });
+  for (let i = 0; i < 4; i++) await frame();
+  const above = [...surface.querySelectorAll<HTMLElement>('[data-flower-message-id="answer:earlier"] p')].at(-1)!;
+  expect(viewport.scrollTop).toBeGreaterThan(0);
+  expect(above.getBoundingClientRect().bottom).toBeGreaterThan(viewport.getBoundingClientRect().top);
+  const initialPosition = { above: above.getBoundingClientRect().top, row: row.getBoundingClientRect().top };
+  let maximumDrift = 0;
+  for (let cycle = 0; cycle < 2; cycle++) {
+   for (const opening of [true, false]) {
+    const samples: { above: number; row: number; scroll: number; viewport: number }[] = [];
+    const sample = () => samples.push({ above: above.getBoundingClientRect().top - initialPosition.above, row: row.getBoundingClientRect().top - initialPosition.row, scroll: viewport.scrollTop, viewport: viewport.clientHeight });
+    const collecting = (async () => { for (let i = 0; i < 18; i++) { await frame(); sample(); } })();
+    const selector = opening ? '[data-flower-message-edit="user:old"]' : '[data-flower-message-edit-cancel]';
+    if (input === 'keyboard') {
+     if (opening) row.querySelector<HTMLButtonElement>(selector)!.focus({ preventScroll: true });
+     await userEvent.keyboard(opening ? '[Enter]' : '[Escape]');
+    } else {
+     const bounds = row.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+     expect(bounds.top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+     expect(bounds.bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom);
+     await (commands as unknown as { clickVisibleControl: (selector: string, input: 'mouse' | 'touch') => Promise<void> }).clickVisibleControl(selector, input);
+    }
+    await collecting;
+    maximumDrift = Math.max(maximumDrift, ...samples.flatMap(value => [Math.abs(value.above), Math.abs(value.row)]));
+    expect(samples, JSON.stringify({ width, input, resources, cycle, opening, samples })).toSatisfy((values: typeof samples) => values.every(value => Math.abs(value.above) <= 1 && Math.abs(value.row) <= 1));
+    if (opening) {
+     expect(row.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe(prepared.prompt);
+     expect(row.textContent).toContain('Captured context');
+     if (resources) expect(row.textContent).toContain('notes.txt');
+    }
+    if (cycle === 0 && input === 'mouse') await page.screenshot({ element: surface, path: `__screenshots__/flower-edit-stable-${width}-${opening ? 'open' : 'cancel'}.png` });
+    expect(document.activeElement).toBe(row.querySelector(opening ? 'textarea' : '[data-flower-message-edit]'));
+   }
+  }
+  expect(surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')?.value).toBe('Keep my ordinary draft.\n'.repeat(8));
+  console.info('Flower edit stability', JSON.stringify({ width, input, resources, frames: 72, maximumDrift }));
+ });
+
  it.each([900, 390])('opens the complete prepared input immediately at %ipx without another network read', async width => {
   const complete = { ...draft, prompt: 'Complete canonical input\n'.repeat(30), attachments: [{ attachment_id: 'file', thread_id: 'edit-message', turn_id: 'old', name: 'notes.txt', mime_type: 'text/plain', size_bytes: 4 }] };
   const prepare = vi.fn(async () => complete);

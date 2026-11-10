@@ -44,6 +44,8 @@ TARGET_OBSERVATION_UNAVAILABLE keeps canonical error/completed actions, but visi
 ## Viewport/input
 One controller owns position; layout/focus/motion/growth cannot resume paused reading. [Explicit sends](flower-turn-launcher.md#immediate-send-feedback) enter the latest window and restore follow; subsequent user reading or navigation supersedes that intent. Runtime status alone never restores follow. [Sequence geometry](flower-tool-sequences.md#geometry-and-input) owns native nested scroll/inert controls; [SubAgents](flower-subagent-detail.md#task-presentation) owns child viewport.
 
+[Inline message editing](flower-message-editing.md#interaction) admits reading intent before its clicked control is replaced. Gesture release retains that intent and the existing layout pass corrects changed viewport extents before paint. Composer measurement preserves its entry extent during zero-height probing so the browser cannot clamp an otherwise stable reading position.
+
 Prose continuously approaches actual bottom; chunks retarget without restart. One line settles≈160ms with fractional positions/no overshoot. Share one geometry frame; motion-only frames reuse measurements and skip history scans until settled scroll. No idle polling/delayed output. Native input/selection pauses immediately; clearing selection does not resume. Initial positioning/navigation/resize/shrink are immediate. Explicit latest arrives220ms; automatic folds follow real content without trailing space/competing scroll. Exclude paused insertion room from latest distance. Reduced motion skips; hide/rebind/dispose cancels.
 
 ## Thinking and motion

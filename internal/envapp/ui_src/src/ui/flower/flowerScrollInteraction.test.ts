@@ -62,6 +62,33 @@ function touchMove(target: Element, clientY: number) {
 }
 
 describe('Flower viewport input ownership', () => {
+  it.each(['mouse', 'touch'])('retains an activated reading position after a %s control replaces itself', async input => {
+    const { controller, viewport, title, frame, grow } = harness();
+    title.removeAttribute('data-flower-disclosure-trigger');
+    const paragraph = document.createElement('p');
+    viewport.append(paragraph);
+    let contentTop = 420;
+    vi.spyOn(paragraph, 'getBoundingClientRect').mockImplementation(() => ({ top: contentTop - viewport.scrollTop, height: 20 } as DOMRect));
+    controller.scrollToBottom();
+    pointer(title, 'pointerdown', input);
+    pointer(title, 'pointerup', input);
+    controller.activateReading(paragraph);
+    title.remove();
+    contentTop += 30;
+    await Promise.resolve();
+    expect(paragraph.getBoundingClientRect().top).toBe(20);
+    frame(); frame(); grow();
+    expect(controller.followingLatest()).toBe(false);
+    expect(controller.latestPointerBlocked()).toBe(false);
+    expect(paragraph.getBoundingClientRect().top).toBe(20);
+    // The retained anchor continues to absorb asynchronous content changes.
+    contentTop += 50; controller.flushLayout();
+    expect(paragraph.getBoundingClientRect().top).toBe(20);
+    controller.scrollToBottom();
+    expect(controller.followingLatest()).toBe(true);
+    expect(viewport.scrollTop).toBe(520);
+  });
+
   it.each(['before-layout', 'after-layout'])('retains downward input and momentum during an offscreen range contraction (%s)', order => {
     const { controller, viewport, frame } = harness();
     Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 2000 });

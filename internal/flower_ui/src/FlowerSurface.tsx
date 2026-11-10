@@ -1983,6 +1983,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const putMessageEdit = (edit: MessageEditSession) => setMessageEdits(previous => new Map(previous).set(edit.threadID, edit));
   const closeMessageEdit = (accepted = false, target = currentMessageEdit()) => {
     if (!target || !accepted && target.state !== 'editing') return;
+    if (!accepted && selectedThreadID() === target.threadID) {
+      const row = surfaceRef?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.target.item_id)}"]`);
+      if (row) transcriptScroll.activateReading(row);
+    }
     const controller = attachmentControllerFor(target.sessionKey);
     if (accepted) controller.consumeReady(controller.snapshot().items.map(item => item.local_id));
     else if (target.state !== 'unknown') for (const item of controller.snapshot().items) controller.remove(item.local_id);
@@ -2016,8 +2020,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         mode: 'ordinary', goal_command: undefined, page_context_captured: true, omit_embedded_context: true }));
       attachmentControllerFor(sessionKey).hydrateDraft(attachments);
       const row = surfaceRef?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.item_id)}"]`);
-      transcriptScroll.stopFollowing();
-      if (row) transcriptScroll.preserveLayoutAnchor(row);
+      if (row) transcriptScroll.activateReading(row);
       putMessageEdit({ threadID, sessionKey, target, source: draft, row: retainedRow, rowIndex, restoreKey, state: 'editing' });
       setMessageVersion(undefined); composerHistory.reset(); returnToChat();
       queueMicrotask(() => { if (selectedThreadID() !== threadID) return; focusComposerIfConnected();

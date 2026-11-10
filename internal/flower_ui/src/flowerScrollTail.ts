@@ -12,6 +12,7 @@ export type FlowerScrollTailController = Readonly<{
   followingLatest: Accessor<boolean>;
   viewport: () => HTMLDivElement | undefined;
   preserveLayoutAnchor: (title?: HTMLElement) => void;
+  activateReading: (title: HTMLElement) => void;
   beginAutomaticFold: (moving?: () => boolean) => void;
   restoreReadingAnchor: (title: HTMLElement, screenTop: number) => void;
   transferReadingAnchor: (previous: HTMLElement, next: HTMLElement, screenTop: number) => void;
@@ -637,6 +638,14 @@ export function createFlowerScrollTailController(
     if (current) current.activated = true;
     beginAnchor(title, true);
   };
+  const preserveLayoutAnchor = (title?: HTMLElement) => {
+    if (!node || title && !node.contains(title) || followingLatest()) return;
+    // Preserve the earliest uncorrected screen position across concurrent
+    // body, event and page completions; a later caller must not bless a jump.
+    if (restoreConnectedAnchor()) return;
+    const visible = visibleReadingTarget() ?? title;
+    if (visible) { anchor = readingAnchor(visible); scheduleLayout(); }
+  };
   const finishDisclosure = (title: HTMLElement) => {
     title = outerReadingTarget(title);
     if (anchor?.title !== title || !anchor.activated) return;
@@ -804,13 +813,19 @@ export function createFlowerScrollTailController(
       cancelScheduledScroll();
       scheduleLayout();
     },
-    preserveLayoutAnchor: (title) => {
-      if (!node || title && !node.contains(title) || followingLatest()) return;
-      // Preserve the earliest uncorrected screen position across concurrent
-      // body, event and page completions; a later caller must not bless a jump.
-      if (restoreConnectedAnchor()) return;
-      const visible = visibleReadingTarget() ?? title;
-      if (visible) { anchor = readingAnchor(visible); scheduleLayout(); }
+    preserveLayoutAnchor,
+    activateReading: (title) => {
+      if (!node?.contains(title)) return;
+      clearHistoryWheel();
+      const current = gesture();
+      if (current) current.activated = true;
+      stopFollowing();
+      endUserScroll();
+      preserveLayoutAnchor(title);
+      // An activated control may replace itself and resize the viewport.
+      // Keep its reading intent through native click release, and correct
+      // range clamping after synchronous rendering but before the next frame.
+      queueMicrotask(() => { if (anchor) flushLayout(false); });
     },
     restoreReadingAnchor: (title, screenTop) => {
       if (!node?.contains(title) || followingLatest()) return;

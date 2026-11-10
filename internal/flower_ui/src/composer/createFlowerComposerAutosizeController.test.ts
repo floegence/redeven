@@ -45,6 +45,23 @@ afterEach(() => {
 });
 
 describe('createFlowerComposerAutosizeController', () => {
+  it('retains the entry extent during measurement and releases it for the final height', () => {
+    const harness = createHarness();
+    const entry = document.createElement('div');
+    entry.style.minHeight = '12px';
+    document.body.append(entry); entry.append(harness.textarea);
+    vi.spyOn(entry, 'getBoundingClientRect').mockReturnValue({ height: 110 } as DOMRect);
+    Object.defineProperty(harness.textarea, 'scrollHeight', { get: () => {
+      expect(harness.textarea.style.height).toBe('0px');
+      expect(entry.style.minHeight).toBe('110px');
+      return 28;
+    } });
+    harness.flush();
+    expect(entry.style.minHeight).toBe('12px');
+    expect(harness.textarea.style.height).toBe('30px');
+    harness.controller.dispose();
+  });
+
   it('releases font observers even when font loading never settles', () => {
     const fonts = new EventTarget();
     const added = vi.spyOn(fonts, 'addEventListener');
