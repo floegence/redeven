@@ -360,6 +360,8 @@ try {
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
   const installedWindow = page.locator('[data-redeven-plugin-activity-window]').filter({ visible: true });
   const installedFrame = installedWindow.frameLocator('iframe');
+  const installedInstanceID = await installedWindow.locator('[data-plugin-surface-host]').getAttribute('data-plugin-instance-id');
+  assert.ok(installedInstanceID, 'installed surface has its own durable instance');
   await installedFrame.getByRole('button', { name: 'Begin focus', exact: true }).waitFor();
   await installedFrame.getByText('25:00', { exact: true }).waitFor();
   await installedFrame.getByText('Focus session ready', { exact: true }).waitFor();
@@ -413,7 +415,7 @@ try {
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
   await expect(workspace).toHaveAttribute('data-thread-id', report.threadID);
   await workspace.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByText('Delete project', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete project', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project', exact: true }).click();
   await workspace.waitFor({ state: 'detached' });
   await page.locator('[data-plugin-draft-library]').getByRole('button', { name: 'Back to Plugin Center', exact: true }).click();
@@ -441,11 +443,11 @@ try {
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   report.assertions.push('Installed plugin pin persists across reload and uses only a filled icon, without a resting button enclosure');
   await installedCard.getByRole('button', { name: 'Open', exact: true }).click();
-  const reopenedFrame = page.frameLocator('iframe').last();
-  await reopenedFrame.getByRole('button', { name: 'Begin focus', exact: true }).click();
-  await reopenedFrame.getByText('24:59', { exact: true }).waitFor({ timeout: 5000 });
-  await reopenedFrame.getByRole('button', { name: 'Pause', exact: true }).click();
-  await reopenedFrame.getByRole('button', { name: 'Reset', exact: true }).click();
+  const retainedFrame = page.locator(`[data-plugin-surface-host][data-plugin-instance-id="${installedInstanceID}"]`).frameLocator('iframe');
+  await retainedFrame.getByRole('button', { name: 'Begin focus', exact: true }).click();
+  await retainedFrame.getByText('24:59', { exact: true }).waitFor({ timeout: 5000 });
+  await retainedFrame.getByRole('button', { name: 'Pause', exact: true }).click();
+  await retainedFrame.getByRole('button', { name: 'Reset', exact: true }).click();
   report.assertions.push('Deleting the dedicated draft preserves the installed application and its executable surface');
   await phase('Draft deletion preserves the formal application');
   assert.deepEqual(errors, []);

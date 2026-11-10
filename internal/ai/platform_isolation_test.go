@@ -154,6 +154,11 @@ func TestExplicitModelThreadOperationsStayIndependentOfPlatform(t *testing.T) {
 				})
 			})
 			t.Cleanup(cleanup)
+			// Transport connection precedes the first observed model catalog.
+			// This test starts after Desktop has offered these selectable models.
+			if _, err := source.ListModels(t.Context()); err != nil {
+				t.Fatalf("prepare desktop model catalog: %v", err)
+			}
 			svc.desktopModelSource = source
 			for _, models := range [][]string{{"local/first", "local/second"}, desktopIDs} {
 				ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
