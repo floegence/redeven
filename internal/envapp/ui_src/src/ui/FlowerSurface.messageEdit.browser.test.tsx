@@ -5,7 +5,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'solid-js/web';
 import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
 import { FlowerSurface, createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src';
-import type { FlowerLiveStreamEnvelope, FlowerMessageEditDraft, FlowerMessageEditInput, FlowerSurfaceAdapter, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerLiveStreamEnvelope, FlowerMessageEditDraft, FlowerMessageEditInput, FlowerSurfaceAdapter, FlowerThreadView, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { adapter, thread, liveBootstrap, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.media.test-support';
@@ -32,8 +32,11 @@ async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false) 
  await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"]'));
  return { surface, stop };
 }
+function composerScope(surface: HTMLElement): HTMLElement {
+ return surface.querySelector<HTMLElement>('[data-flower-message-editing]') ?? surface.querySelector<HTMLElement>('.flower-chat-bottom-dock') ?? surface;
+}
 function setText(surface: HTMLElement, value: string) {
- const textarea = surface.querySelector('.flower-composer textarea') as HTMLTextAreaElement;
+ const textarea = composerScope(surface).querySelector('textarea') as HTMLTextAreaElement;
  textarea.focus(); textarea.value = value; textarea.setSelectionRange(value.length, value.length); textarea.dispatchEvent(new InputEvent('input', { bubbles: true })); return textarea;
 }
 async function open(surface: HTMLElement) {
@@ -41,9 +44,212 @@ async function open(surface: HTMLElement) {
  await waitFor(() => !!surface.querySelector('[data-flower-message-editing]'));
  await waitFor(() => surface.querySelector<HTMLTextAreaElement>('[data-flower-message-id="user:old"] textarea')?.value === draft.prompt);
 }
-function send(surface: HTMLElement) { surface.querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
+function send(surface: HTMLElement) { composerScope(surface).querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
 
 describe('Flower latest message editing', () => {
+ it.each([900, 390])('keeps both inputs independent and sends the ordinary draft at %ipx', async width => {
+  const launch = vi.fn(async (input: FlowerTurnLaunchInput) => ({ client_request_id: input.client_request_id, thread_id: initial.thread_id }));
+  const edit = vi.fn(async () => {});
+  const { surface } = await mount({ launchTurn: launch, editLastMessage: edit, resolveStorageGeneration: async () => 'generation' });
+  await page.viewport(width, 800);
+  const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
+  const ordinary = setText(dock, 'Ordinary next message');
+  ordinary.setSelectionRange(2, 7);
+  await open(surface);
+  const inline = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  const revision = setText(inline, 'My revision');
+  expect(dock.querySelector('textarea')).toBe(ordinary);
+  expect([ordinary.selectionStart, ordinary.selectionEnd]).toEqual([2, 7]);
+  setText(dock, 'An independent next message');
+  expect(revision.value).toBe('My revision');
+  expect(inline.querySelector('textarea')).toBe(revision);
+  ordinary.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(inline.isConnected).toBe(true);
+  ordinary.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await waitFor(() => launch.mock.calls.length === 1);
+  expect(launch.mock.calls[0]![0]).toMatchObject({ thread_id: initial.thread_id, prompt: 'An independent next message' });
+  expect(edit).not.toHaveBeenCalled();
+  expect(revision.value).toBe('My revision');
+  expect(revision.isConnected).toBe(true);
+  inline.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.click();
+  expect(dock.querySelector('textarea')).toBe(ordinary);
+ });
+
+ it('keeps the bottom draft editable while an unknown edit retries its frozen request', async () => {
+  let settle!: () => void;
+  const edit = vi.fn(async (_thread: string, _input: FlowerMessageEditInput) => {})
+   .mockRejectedValueOnce(flowerTurnAdmissionError('unknown', new Error('Lost acknowledgement')))
+   .mockImplementationOnce(() => new Promise<void>(resolve => { settle = resolve; }));
+  const launch = vi.fn(async (input: FlowerTurnLaunchInput) => ({ client_request_id: input.client_request_id, thread_id: initial.thread_id }));
+  const { surface } = await mount({ editLastMessage: edit, launchTurn: launch, resolveStorageGeneration: async () => 'generation' });
+  const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
+  const ordinary = setText(dock, 'First ordinary draft');
+  await open(surface); setText(surface, 'Exact correction'); send(surface);
+  await waitFor(() => surface.textContent!.includes('Submission could not be confirmed'));
+  expect(ordinary.disabled || ordinary.readOnly).toBe(false);
+  setText(dock, 'Send while edit is unknown'); send(dock);
+  await waitFor(() => launch.mock.calls.length === 1);
+  expect(launch.mock.calls[0]![0].prompt).toBe('Send while edit is unknown');
+  expect(edit).toHaveBeenCalledTimes(1);
+  const inline = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  const frozenField = inline.querySelector('textarea');
+  send(inline); await waitFor(() => edit.mock.calls.length === 2);
+  expect(surface.querySelector('[data-flower-message-editing] textarea')).toBe(frozenField);
+  expect(edit.mock.calls[1]).toEqual(edit.mock.calls[0]);
+  expect(inline.querySelector<HTMLTextAreaElement>('textarea')!.readOnly).toBe(true);
+  setText(dock, 'Typed during retry'); ordinary.setSelectionRange(3, 8);
+  settle(); await waitFor(() => !surface.querySelector('[data-flower-message-editing]'));
+  expect(dock.querySelector('textarea')).toBe(ordinary);
+  expect(ordinary.value).toBe('Typed during retry');
+  expect([ordinary.selectionStart, ordinary.selectionEnd]).toEqual([3, 8]);
+ });
+
+ it('keeps file references and newly uploaded attachments with their own input', async () => {
+  const capability = { model_id: 'openai/gpt-5.2', revision: 'dual', enabled: true, supports_long_text: true, max_attachments: 10, max_file_size_bytes: 1000000, max_total_size_bytes: 2000000, routes: { 'text/plain': 'tool_read' as const } };
+  const edit = vi.fn(async (_thread: string, _input: FlowerMessageEditInput) => {});
+  const preview = vi.fn<NonNullable<FlowerSurfaceAdapter['loadStagedAttachmentPreview']>>(async () => new Blob(['Preview'], { type: 'text/plain' }));
+  const scopes = vi.fn(async (targetID?: string) => ({ staging_scope_id: crypto.randomUUID(), target_id: targetID!, capability: 'secret', expires_at_unix_ms: Date.now() + 60000 }));
+  const { surface } = await mount({ editLastMessage: edit, loadAttachmentCapability: async () => capability, createAttachmentStagingScope: scopes,
+   uploadAttachment: async ({ file }) => ({ attachment_id: file.name, name: file.name, mime_type: file.type, size_bytes: file.size, digest_sha256: 'b'.repeat(64), locator: 'staged', source: 'file' as const, capability_revision: capability.revision }),
+   loadStagedAttachmentPreview: preview,
+   listWorkingDirectoryEntries: async () => [{ name: 'main.ts', path: '/workspace/main.ts', isDirectory: false, modifiedAt: 2 }, { name: 'src', path: '/workspace/src', isDirectory: true, modifiedAt: 1 }],
+  });
+  const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
+  setText(dock, 'Ordinary draft'); await open(surface);
+  const inline = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  for (const [scope, text, name] of [[dock, 'Next @main', 'ordinary.txt'], [inline, 'Edit @src', 'edit.txt']] as const) {
+   setText(scope, text);
+   await waitFor(() => !!document.querySelector('.flower-composer-reference-option'));
+   await userEvent.keyboard('[Enter]');
+   await waitFor(() => scope.querySelectorAll('.flower-composer-reference-chip').length === (scope === dock ? 1 : 2));
+   const picker = scope.querySelector<HTMLInputElement>('input[type="file"]')!;
+   Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['test'], name, { type: 'text/plain' })] });
+   picker.dispatchEvent(new Event('change', { bubbles: true }));
+   await waitFor(() => !!scope.querySelector('[data-attachment-status="staged_ready"]'));
+   scope.querySelector<HTMLButtonElement>('.flower-attachment-preview-trigger')!.click();
+   await waitFor(() => preview.mock.calls.length === (scope === dock ? 1 : 2));
+   expect(preview.mock.calls.at(-1)).toEqual([expect.objectContaining({ attachment_id: name }), await scopes.mock.results[scope === dock ? 0 : 1]!.value, expect.any(AbortSignal)]);
+   document.querySelector<HTMLButtonElement>('.flower-attachment-preview-window [aria-label="Close"]')!.click();
+  }
+  expect(dock.textContent).toContain('main.ts'); expect(dock.textContent).not.toContain('Captured context'); expect(dock.textContent).not.toContain('edit.txt');
+  expect(inline.textContent).toContain('src'); expect(inline.textContent).not.toContain('ordinary.txt');
+  setText(dock, 'Preserve bottom resources');
+  setText(inline, 'Replace with edit resources'); send(inline);
+  await waitFor(() => edit.mock.calls.length === 1);
+  expect(edit.mock.calls[0]![1]).toMatchObject({ prompt: 'Replace with edit resources', attachment_ids: ['edit.txt'], retained_reference_ids: ['ref-old'], context_action: { context: [{ kind: 'file_path', path: '/workspace/src', is_directory: true }] }, staging_scope: { staging_scope_id: (await scopes.mock.results[1]!.value).staging_scope_id } });
+  await waitFor(() => !inline.isConnected);
+  expect(dock.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Preserve bottom resources');
+  expect(dock.textContent).toContain('ordinary.txt'); expect(dock.textContent).toContain('main.ts');
+ });
+
+ it('adds sidebar thread references to the last focused input', async () => {
+  const other = thread({ thread_id: 'other', title: 'Related conversation', model_id: 'openai/gpt-5.2' });
+  const { surface } = await mount({ listThreads: async () => [initial, other] });
+  await page.viewport(1280, 800);
+  const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
+  setText(dock, 'Ordinary draft'); await open(surface);
+  const inline = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  const field = setText(inline, 'Revision with context');
+  const reference = async () => {
+   await userEvent.click(surface.querySelector<HTMLButtonElement>('[data-thread-id="other"] .flower-thread-card-menu-button')!);
+   await waitFor(() => !!document.querySelector('[role="menuitem"]'));
+   const action = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.includes('Reference'))!;
+   expect(action.getAttribute('aria-disabled')).not.toBe('true');
+   await userEvent.click(action);
+  };
+  await reference();
+  await waitFor(() => !!inline.querySelector('[data-reference-kind="thread"]'));
+  expect(dock.querySelector('[data-reference-kind="thread"]')).toBeNull();
+  expect(field.value).toBe('Revision with context');
+  await waitFor(() => document.activeElement === field);
+  const ordinary = setText(dock, 'Ordinary with its own context');
+  await reference();
+  await waitFor(() => !!dock.querySelector('[data-reference-kind="thread"]'));
+  expect(inline.querySelectorAll('[data-reference-kind="thread"]')).toHaveLength(1);
+  await waitFor(() => document.activeElement === ordinary);
+  inline.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.click();
+  expect(dock.querySelector('[data-reference-kind="thread"]')).not.toBeNull();
+ });
+
+ it.each(['file', 'paste', 'drop'] as const)('retries an inline %s upload in its original scope without touching the bottom draft', async source => {
+  const capability = { model_id: 'openai/gpt-5.2', revision: 'retry', enabled: true, supports_long_text: true, max_attachments: 10, max_file_size_bytes: 1000000, max_total_size_bytes: 2000000, routes: { 'text/plain': 'tool_read' as const } };
+  const scopes = vi.fn(async (targetID?: string) => ({ staging_scope_id: 'edit-retry', target_id: targetID!, capability: 'secret', expires_at_unix_ms: Date.now() + 60000 }));
+  const upload = vi.fn<NonNullable<FlowerSurfaceAdapter['uploadAttachment']>>(async input => ({ attachment_id: 'retry.txt', name: input.file.name, mime_type: input.file.type, size_bytes: input.file.size, digest_sha256: 'b'.repeat(64), locator: 'staged', source: input.source, capability_revision: capability.revision }))
+   .mockRejectedValueOnce(new Error('Upload interrupted'));
+  const { surface } = await mount({ loadAttachmentCapability: async () => capability, createAttachmentStagingScope: scopes, uploadAttachment: upload });
+  const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
+  const ordinary = setText(dock, 'My other draft'); await open(surface);
+  const inline = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  const field = setText(inline, 'Edit draft');
+  const picker = inline.querySelector<HTMLInputElement>('input[type="file"]')!;
+  picker.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(scopes).not.toHaveBeenCalled();
+  const transfer = new DataTransfer(); transfer.items.add(new File(['data'], 'retry.txt', { type: 'text/plain' }));
+  if (source === 'file') { Object.defineProperty(picker, 'files', { configurable: true, value: transfer.files }); picker.dispatchEvent(new Event('change', { bubbles: true })); }
+  else if (source === 'paste') field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  else inline.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }));
+  await waitFor(() => !!inline.querySelector('[data-attachment-status="upload_error"]'));
+  inline.querySelector<HTMLButtonElement>('[data-attachment-status="upload_error"] [aria-label="Retry upload"]')!.click();
+  await waitFor(() => !!inline.querySelector('[data-attachment-status="staged_ready"]'));
+  expect(upload).toHaveBeenCalledTimes(2); expect(scopes).toHaveBeenCalledTimes(1);
+  expect(upload.mock.calls[1]![0].staging_scope).toEqual(upload.mock.calls[0]![0].staging_scope);
+  expect(upload.mock.calls[1]![0].source).toBe(source);
+  expect(dock.querySelector('.flower-attachment-item')).toBeNull(); expect(ordinary.value).toBe('My other draft');
+ });
+
+ it('does not move focus back after an inline file picker returns to another input', async () => {
+  const capability = { model_id: 'openai/gpt-5.2', revision: 'picker', enabled: true, supports_long_text: true, max_attachments: 10, max_file_size_bytes: 1000000, max_total_size_bytes: 2000000, routes: { 'text/plain': 'tool_read' as const } };
+  const { surface } = await mount({ loadAttachmentCapability: async () => capability,
+   uploadAttachment: async ({ file }) => ({ attachment_id: file.name, name: file.name, mime_type: file.type, size_bytes: file.size, digest_sha256: 'b'.repeat(64), locator: 'staged', source: 'file' as const, capability_revision: capability.revision }),
+  });
+  await open(surface);
+  const inline = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  const picker = inline.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const openPicker = vi.spyOn(picker, 'click').mockImplementation(() => {});
+  onTestFinished(() => openPicker.mockRestore());
+  const trigger = inline.querySelector<HTMLButtonElement>('.flower-composer-attachment-button')!;
+  trigger.focus(); trigger.click(); expect(openPicker).toHaveBeenCalledOnce();
+  const ordinary = setText(surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!, 'Continue typing here');
+  ordinary.setSelectionRange(1, 6);
+  Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['data'], 'edit-only.txt', { type: 'text/plain' })] });
+  picker.dispatchEvent(new Event('change', { bubbles: true }));
+  await waitFor(() => !!inline.querySelector('[data-attachment-status="staged_ready"]'));
+  expect(document.activeElement).toBe(ordinary);
+  expect([ordinary.selectionStart, ordinary.selectionEnd]).toEqual([1, 6]);
+  expect(surface.querySelector('.flower-chat-bottom-dock .flower-attachment-item')).toBeNull();
+ });
+
+ it('keeps asynchronous long-paste conversion and restore scoped to the inline input', async () => {
+  const payload = 'Long captured text.\n'.repeat(3000);
+  const capability = { model_id: 'openai/gpt-5.2', revision: 'long-paste', enabled: true, supports_long_text: true, max_attachments: 10, max_file_size_bytes: 1000000, max_total_size_bytes: 2000000, routes: { 'text/plain': 'tool_read' as const } };
+  let finish!: () => void;
+  const upload = vi.fn<NonNullable<FlowerSurfaceAdapter['uploadAttachment']>>(async input => {
+   await new Promise<void>(resolve => { finish = resolve; });
+   return { attachment_id: 'pasted', name: input.file.name, mime_type: input.file.type, size_bytes: input.file.size, digest_sha256: 'a'.repeat(64), locator: 'staged', source: input.source, capability_revision: capability.revision };
+  });
+  const { surface } = await mount({ loadAttachmentCapability: async () => capability, uploadAttachment: upload });
+  const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
+  const ordinary = setText(dock, 'Keep the next draft');
+  await open(surface);
+  const inline = surface.querySelector<HTMLElement>('[data-flower-message-editing]')!;
+  const field = setText(inline, 'Edit prefix: ');
+  const data = new DataTransfer(); data.setData('text/plain', payload);
+  field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
+  await waitFor(() => upload.mock.calls.length === 1);
+  expect(field.value).toBe('Edit prefix: ' + payload);
+  expect(inline.querySelector<HTMLButtonElement>('.flower-composer-submit')!.disabled).toBe(true);
+  setText(dock, 'Typing while the edit uploads'); ordinary.setSelectionRange(2, 5);
+  finish(); await waitFor(() => field.value === 'Edit prefix: ');
+  expect(dock.querySelector('.flower-attachment-item')).toBeNull();
+  expect(document.activeElement).toBe(ordinary);
+  expect([ordinary.selectionStart, ordinary.selectionEnd]).toEqual([2, 5]);
+  const restore = inline.querySelector<HTMLButtonElement>('[aria-label="Restore to editor"]')!;
+  expect(restore).not.toBeNull(); restore.click();
+  await waitFor(() => field.value === 'Edit prefix: ' + payload);
+  expect(inline.querySelector('.flower-attachment-item')).toBeNull();
+  expect(ordinary.value).toBe('Typing while the edit uploads');
+ });
+
  it.each([
   { width: 900, input: 'mouse', resources: false },
   { width: 390, input: 'mouse', resources: false },
@@ -76,12 +282,14 @@ describe('Flower latest message editing', () => {
   const above = [...surface.querySelectorAll<HTMLElement>('[data-flower-message-id="answer:earlier"] p')].at(-1)!;
   expect(viewport.scrollTop).toBeGreaterThan(0);
   expect(above.getBoundingClientRect().bottom).toBeGreaterThan(viewport.getBoundingClientRect().top);
-  const initialPosition = { above: above.getBoundingClientRect().top, row: row.getBoundingClientRect().top };
+  const ordinary = surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')!;
+  const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
+  const initialPosition = { above: above.getBoundingClientRect().top, row: row.getBoundingClientRect().top, dock: dock.getBoundingClientRect().top, dockHeight: dock.getBoundingClientRect().height, viewport: viewport.clientHeight };
   let maximumDrift = 0;
   for (let cycle = 0; cycle < 2; cycle++) {
    for (const opening of [true, false]) {
-    const samples: { above: number; row: number; scroll: number; viewport: number }[] = [];
-    const sample = () => samples.push({ above: above.getBoundingClientRect().top - initialPosition.above, row: row.getBoundingClientRect().top - initialPosition.row, scroll: viewport.scrollTop, viewport: viewport.clientHeight });
+    const samples: { above: number; row: number; scroll: number; viewport: number; dock: number; dockHeight: number }[] = [];
+    const sample = () => samples.push({ above: above.getBoundingClientRect().top - initialPosition.above, row: row.getBoundingClientRect().top - initialPosition.row, scroll: viewport.scrollTop, viewport: viewport.clientHeight, dock: dock.getBoundingClientRect().top - initialPosition.dock, dockHeight: dock.getBoundingClientRect().height - initialPosition.dockHeight });
     const collecting = (async () => { for (let i = 0; i < 18; i++) { await frame(); sample(); } })();
     const selector = opening ? '[data-flower-message-edit="user:old"]' : '[data-flower-message-edit-cancel]';
     if (input === 'keyboard') {
@@ -95,7 +303,9 @@ describe('Flower latest message editing', () => {
     }
     await collecting;
     maximumDrift = Math.max(maximumDrift, ...samples.flatMap(value => [Math.abs(value.above), Math.abs(value.row)]));
-    expect(samples, JSON.stringify({ width, input, resources, cycle, opening, samples })).toSatisfy((values: typeof samples) => values.every(value => Math.abs(value.above) <= 1 && Math.abs(value.row) <= 1));
+    expect(samples, JSON.stringify({ width, input, resources, cycle, opening, samples })).toSatisfy((values: typeof samples) => values.every(value => Math.abs(value.above) <= 1 && Math.abs(value.row) <= 1 && Math.abs(value.dock) <= 1 && Math.abs(value.dockHeight) <= 1 && value.viewport === initialPosition.viewport));
+    expect(dock.querySelector('textarea')).toBe(ordinary);
+    expect(ordinary.value).toBe('Keep my ordinary draft.\n'.repeat(8));
     if (opening) {
      expect(row.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe(prepared.prompt);
      expect(row.textContent).toContain('Captured context');
@@ -222,12 +432,14 @@ describe('Flower latest message editing', () => {
 
  it('opens without stopping, preserves the ordinary draft and cancels with Escape', async () => {
   const { surface, stop } = await mount({}, true);
-  setText(surface, 'Unsent next message'); await open(surface);
+  const ordinary = setText(surface, 'Unsent next message'); await open(surface);
   expect(stop).not.toHaveBeenCalled();
   const row = surface.querySelector('[data-flower-message-id="user:old"]')!;
   expect(row.querySelector('textarea')).not.toBeNull();
   expect(row.querySelector('textarea')!.value).toBe('Original input');
-  expect(surface.querySelector('.flower-chat-bottom-dock textarea')).toBeNull();
+  expect(surface.querySelector('.flower-chat-bottom-dock textarea')).toBe(ordinary);
+  expect(ordinary.value).toBe('Unsent next message');
+  expect(ordinary.disabled || ordinary.readOnly).toBe(false);
   expect(document.activeElement).toBe(row.querySelector('textarea'));
   expect(surface.querySelector('[data-flower-message-editing]')!.querySelector('h1,h2,h3,.flower-message-edit-notice')).toBeNull();
   expect(surface.textContent).toContain('Captured context');
@@ -313,7 +525,7 @@ describe('Flower latest message editing', () => {
   const edit=vi.fn(async(_thread:string,_input:FlowerMessageEditInput)=>{});
   const {surface}=await mount({loadAttachmentCapability:async()=>capability,createAttachmentStagingScope:scope,uploadAttachment:upload,editLastMessage:edit});
   await open(surface);
-  const picker=surface.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const picker=composerScope(surface).querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(picker,'files',{configurable:true,value:[new File(['test'],'notes.txt',{type:'text/plain'})]});picker.dispatchEvent(new Event('change',{bubbles:true}));
   await waitFor(()=>!!surface.querySelector('[data-attachment-status="staged_ready"]'));send(surface);
   await waitFor(()=>edit.mock.calls.length===1);
@@ -331,10 +543,10 @@ describe('Flower latest message editing', () => {
    deleteStagedAttachment: remove, releaseAttachmentStagingScope: release, editLastMessage: edit,
   });
   const add = async (name: string) => {
-   const picker = surface.querySelector<HTMLInputElement>('input[type="file"]')!;
+   const picker = composerScope(surface).querySelector<HTMLInputElement>('input[type="file"]')!;
    Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['test'], name, { type: 'text/plain' })] });
    picker.dispatchEvent(new Event('change', { bubbles: true }));
-   await waitFor(() => !!surface.querySelector('[data-attachment-status="staged_ready"]'));
+   await waitFor(() => [...composerScope(surface).querySelectorAll('[data-attachment-status="staged_ready"]')].some(item => item.textContent?.includes(name)));
   };
   setText(surface, 'Next draft'); await add('ordinary.txt'); await open(surface); await add('edit.txt');
   surface.querySelector<HTMLButtonElement>('[data-flower-message-edit-cancel]')!.click();
@@ -430,12 +642,13 @@ describe('Flower latest message editing', () => {
   expect(row.textContent).toContain('Captured context'); expect(row.querySelector('.flower-attachment-item')).not.toBeNull();
  });
 
- it('adds file and directory references at the source row and retains complete captured context', async () => {
+ it.each([900, 390])('adds file and directory references at the source row at %ipx', async width => {
   const edit = vi.fn(async (_thread: string, _input: FlowerMessageEditInput) => {});
   const { surface } = await mount({ editLastMessage: edit,
    getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace', defaultRootId: 'workspace', roots: [{ id: 'workspace', label: 'Workspace', pathAbs: '/workspace', kind: 'workspace', permissions: { read: true, write: true } }] }),
    listWorkingDirectoryEntries: async () => [{ name: 'main.ts', path: '/workspace/main.ts', isDirectory: false, modifiedAt: 2 }, { name: 'src', path: '/workspace/src', isDirectory: true, modifiedAt: 1 }],
   });
+  await page.viewport(width, 800);
   await open(surface);
   const row = surface.querySelector<HTMLElement>('[data-flower-message-id="user:old"]')!;
   for (const name of ['main', 'src']) {

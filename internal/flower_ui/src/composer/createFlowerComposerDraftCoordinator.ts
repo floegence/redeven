@@ -8,7 +8,23 @@ import type {
   FlowerStagedAttachment,
   FlowerQueuedTurnAttachment,
 } from '../contracts/flowerSurfaceContracts';
-import type { FlowerAttachmentController } from '../attachments/createFlowerAttachmentController';
+import type { FlowerAttachmentController, FlowerAttachmentItem } from '../attachments/createFlowerAttachmentController';
+
+export function flowerComposerDraftAttachments(
+  items: readonly FlowerAttachmentItem[],
+): readonly FlowerComposerDraftAttachment[] {
+  return items.map((item) => ({
+    local_id: item.local_id,
+    source: item.source,
+    name: item.name,
+    mime_type: item.mime_type,
+    size_bytes: item.size_bytes,
+    upload_request_id: item.request_id,
+    attempt_state: item.status,
+    ...(item.staged ? { staged: item.staged } : {}),
+    ...(item.admitted ? { admitted: item.admitted } : {}),
+  }));
+}
 
 export type FlowerComposerDraftMode =
   | 'ordinary'

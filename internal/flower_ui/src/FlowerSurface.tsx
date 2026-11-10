@@ -1,3 +1,4 @@
+import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory } from './contracts/flowerSurfaceContracts';
 import { historicalToolName } from './historicalToolName';
 import { computerObservationInterruption } from './computerActivityOutcome';
@@ -268,7 +269,7 @@ import { flowerThreadActivityRevision } from './flowerThreadListRefresh';
 import { FlowerReasoningControl } from './ReasoningControl';
 import {
   type FlowerComposerDraftCoordinator,
-  type FlowerComposerDraftAttachment,
+  flowerComposerDraftAttachments,
   type FlowerComposerDraftReference,
   type FlowerComposerDraftSession,
   type FlowerComposerDraftSnapshot,
@@ -478,21 +479,6 @@ const FLOWER_SURFACE_LAYER = {
   attachmentPreview: 164,
 } as const;
 
-function flowerComposerDraftAttachments(
-  items: readonly FlowerAttachmentItem[],
-): readonly FlowerComposerDraftAttachment[] {
-  return items.map((item) => ({
-    local_id: item.local_id,
-    source: item.source,
-    name: item.name,
-    mime_type: item.mime_type,
-    size_bytes: item.size_bytes,
-    upload_request_id: item.request_id,
-    attempt_state: item.status,
-    ...(item.staged ? { staged: item.staged } : {}),
-    ...(item.admitted ? { admitted: item.admitted } : {}),
-  }));
-}
 function sameFlowerInputDrafts(left: Record<string, FlowerInputDraft>, right: Record<string, FlowerInputDraft>): boolean {
   const leftKeys = Object.keys(left);
   const rightKeys = Object.keys(right);
@@ -1963,7 +1949,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     restoreKey?: string; command?: FlowerMessageEditInput; state: 'editing' | 'submitting' | 'unknown'; error?: string }>;
   const [messageEdits, setMessageEdits] = createSignal<ReadonlyMap<string, MessageEditSession>>(new Map());
   const currentMessageEdit = createMemo(() => messageEdits().get(selectedThreadID()));
-  const messageEditFrozen = () => Boolean(currentMessageEdit() && currentMessageEdit()!.state !== 'editing');
+  let messageEditInput: HTMLTextAreaElement | undefined;
+  const [referenceEditSessionKey, setReferenceEditSessionKey] = createSignal<string>();
+  const referenceMessageEdit = createMemo(() => currentMessageEdit()?.sessionKey === referenceEditSessionKey() ? currentMessageEdit() : undefined);
   const [editableMessage, setEditableMessage] = createSignal<FlowerMessageEditDraft>();
   const [messageVersionLoading, setMessageVersionLoading] = createSignal(false);
   const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
@@ -2004,6 +1992,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const row = surfaceRef?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.target.item_id)}"]`);
       if (row) transcriptScroll.activateReading(row);
     }
+    const focusOwner = document.activeElement;
+    const editOwnedFocus = focusOwner instanceof Element && focusOwner.closest('[data-flower-message-editing]')?.getAttribute('data-flower-message-editing') === target.target.item_id;
     const controller = attachmentControllerFor(target.sessionKey);
     if (accepted) controller.consumeReady(controller.snapshot().items.map(item => item.local_id));
     else if (target.state !== 'unknown') for (const item of controller.snapshot().items) controller.remove(item.local_id);
@@ -2013,8 +2003,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setMessageEdits(previous => { const next = new Map(previous); next.delete(target.threadID); return next; });
     if (selectedThreadID() === target.threadID) queueMicrotask(() => {
       if (surfaceDisposed || selectedThreadID() !== target.threadID) return;
-      if (accepted) focusComposerIfConnected();
-      else surfaceRef?.querySelector<HTMLButtonElement>(`[data-flower-message-edit="${CSS.escape(target.target.item_id)}"]`)?.focus({ preventScroll: true });
+      if (accepted) {
+        if ((editOwnedFocus || focusOwner === document.body) && (document.activeElement === focusOwner || document.activeElement === document.body)) focusComposerIfConnected();
+      } else surfaceRef?.querySelector<HTMLButtonElement>(`[data-flower-message-edit="${CSS.escape(target.target.item_id)}"]`)?.focus({ preventScroll: true });
     });
   };
   const openMessageEdit = (source?: FlowerMessageEditDraft, restoreKey?: string) => {
@@ -2040,8 +2031,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (row) transcriptScroll.activateReading(row);
       putMessageEdit({ threadID, sessionKey, target, source: draft, row: retainedRow, rowIndex, restoreKey, state: 'editing' });
       setMessageVersion(undefined); composerHistory.reset(); returnToChat();
-      queueMicrotask(() => { if (selectedThreadID() !== threadID) return; focusComposerIfConnected();
-        if (composerRef instanceof HTMLTextAreaElement) composerRef.setSelectionRange(composerRef.value.length, composerRef.value.length); });
+      queueMicrotask(() => { if (selectedThreadID() !== threadID || !messageEditInput?.isConnected) return;
+        messageEditInput.focus({ preventScroll: true });
+        messageEditInput.setSelectionRange(messageEditInput.value.length, messageEditInput.value.length); });
     } catch (error) { if (selectedThreadID() === threadID) notifyComposerError(getErrorMessage(error)); }
   };
   const openMessageVersion = async (key: string) => {
@@ -2057,7 +2049,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const submitMessageEdit = async () => {
     let edit = currentMessageEdit();
-    if (!edit || !props.adapter.editLastMessage || edit.state === 'submitting' || selectedThreadReadOnly()) return;
+    if (!edit || !props.adapter.editLastMessage || edit.state === 'submitting' || selectedThreadReadOnly() || pendingThreadSelection()) return;
     const adapter = props.adapter;
     if (!edit.command) {
       const draft = draftSessionFor(edit.sessionKey).snapshot().value;
@@ -2100,9 +2092,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         error: unknown ? copy().chat.messageEditUnknown : getErrorMessage(error) });
     }
   };
-  const currentComposerSessionKey = createMemo(() => currentMessageEdit()?.sessionKey || trimString(selectedThreadID()) || pendingDraftKey());
+  const currentComposerSessionKey = createMemo(() => trimString(selectedThreadID()) || pendingDraftKey());
   const bottomActionMode = createMemo<'chat' | 'input_request' | 'approval'>(() => {
-    if (currentMessageEdit() || reactiveDraftSnapshotFor(currentComposerSessionKey()).value.goal_command) return 'chat';
+    if (reactiveDraftSnapshotFor(currentComposerSessionKey()).value.goal_command) return 'chat';
     if (selectedInputRequest()) return 'input_request';
     if (selectedComposerApprovalActions().length > 0) return 'approval';
     return 'chat';
@@ -2384,6 +2376,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       session: draftSessionFor(sessionKey),
       controller: attachmentControllerFor(sessionKey),
     };
+  };
+  const retryComposerAttachment = (operation: ComposerDraftOperation, localID: string,
+    isCurrent = () => composerDraftOperationCurrent(operation)) => {
+    const modelID = selectedComposerModelID();
+    void ensureAttachmentStagingScope(operation.sessionKey).then(async () => {
+      if (!isCurrent() || selectedComposerModelID() !== modelID
+        || draftSubmissionActive(operation.session.snapshot().value)) return;
+      if (!operation.controller.snapshot().capability && props.adapter.loadAttachmentCapability) {
+        const capability = await props.adapter.loadAttachmentCapability(modelID);
+        if (!isCurrent() || selectedComposerModelID() !== modelID) return;
+        if (capability.model_id !== modelID) throw new Error('Attachment capability model identity changed.');
+        operation.controller.setCapability(capability);
+      }
+      if (!isCurrent() || selectedComposerModelID() !== modelID
+        || draftSubmissionActive(operation.session.snapshot().value)) return;
+      operation.controller.retry(localID);
+    }).catch(() => {
+      if (!isCurrent() || selectedComposerModelID() !== modelID
+        || draftSubmissionActive(operation.session.snapshot().value)) return;
+      operation.controller.markStagingUnavailable();
+      notifyComposerError(attachmentCopy().errorUploadFailed);
+    });
   };
   const capturePageContext = (sessionKey = currentComposerSessionKey(), mode: 'initial' | 'refresh' = 'initial') => {
     if (selectedThreadID() || props.embeddedConversation || !isPendingDraftKey(sessionKey)) return;
@@ -3667,7 +3681,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   createEffect(() => {
     currentComposerSessionKey();
-    if (initialConversationPending() || currentMessageEdit()) return;
+    if (initialConversationPending()) return;
     scheduleComposerControlMeasure();
     const resizeObserver = typeof ResizeObserver === 'undefined'
       ? null
@@ -7120,7 +7134,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const submitChat = async (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope }>) => {
     if (pendingThreadSelection()) return;
-    if (currentMessageEdit()) { await submitMessageEdit(); return; }
     if (composerTakingBackQueuedTurn()) return;
     composerHistory.reset();
     const draftText = composerRef?.value ?? currentComposerSessionDraft().chatDraft;
@@ -8363,12 +8376,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (shouldSubmitOnEnterKeydown(event)) { event.preventDefault(); executeComposerCommand(); return; }
       return;
     }
-    if (currentMessageEdit() && event.key === 'Escape' && !composerReferenceMenuVisible()) { event.preventDefault(); closeMessageEdit(); return; }
-    if (messageEditFrozen()) { if (event.key === 'Enter') { event.preventDefault(); if (currentMessageEdit()?.state === 'unknown') void submitMessageEdit(); } return; }
-    if (!currentMessageEdit() && (event.key === ' ' || event.key === 'Tab') && composerTextValue().trim() === '/goal') {
+    if ((event.key === ' ' || event.key === 'Tab') && composerTextValue().trim() === '/goal') {
       event.preventDefault(); updateComposerText(''); enterGoalCommand(); return;
     }
-    if (messageEditFrozen() || composerTakingBackQueuedTurn() || composerReferenceMutationActive()) {
+    if (composerTakingBackQueuedTurn() || composerReferenceMutationActive()) {
       if (event.key === 'Enter') event.preventDefault();
       return;
     }
@@ -9246,11 +9257,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     const waitingQuestion = activeInputQuestion();
-    if (!currentMessageEdit() && selectedInputRequest() && waitingQuestion) {
+    if (selectedInputRequest() && waitingQuestion) {
       updateInputText(waitingQuestion, value);
       return;
     }
-    if (value && !currentMessageEdit()) capturePageContext();
+    if (value) capturePageContext();
     updateComposerSessionText(currentComposerSessionKey(), value);
   };
 
@@ -9269,8 +9280,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
   const composerAttachmentEditingAllowed = createMemo(() => (
     !composerTakingBackQueuedTurn()
-    && !messageEditFrozen()
-    && (Boolean(currentMessageEdit()) || !selectedComposerApprovalDisplayAction() && !selectedInputRequest())
+    && (!selectedComposerApprovalDisplayAction() && !selectedInputRequest())
     && !selectedThreadDetailPending()
     && !selectedThreadReadOnly()
     && !surfaceWarmupActive()
@@ -9453,13 +9463,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const handleComposerTextInput = (event: InputEvent & { currentTarget: HTMLTextAreaElement }) => {
     composerHistory.reset();
-    if (messageEditFrozen() || composerTakingBackQueuedTurn() || composerReferenceMutationActive()) {
+    if (composerTakingBackQueuedTurn() || composerReferenceMutationActive()) {
       event.currentTarget.value = composerTextValue();
       return;
     }
     requestCompanionForEditing();
     const value = event.currentTarget.value;
-    if (!currentMessageEdit() && !goalCommand() && /^\/goal\s/.test(value)) {
+    if (!goalCommand() && /^\/goal\s/.test(value)) {
       updateComposerText('');
       enterGoalCommand(value.slice(6));
       // A paste may produce the same canonical value as the prior empty draft.
@@ -9529,7 +9539,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       notifyComposerError(attachmentCopy().restoreFailed);
     }
   };
-  const previewStagedAttachment = async (item: FlowerAttachmentItem) => {
+  const previewStagedAttachment = async (item: FlowerAttachmentItem, scope = currentAttachmentSnapshot().staging_scope) => {
     if (item.admitted?.url) { openMessageAttachmentPreview({ id: item.local_id, name: item.name, mimeType: item.mime_type, url: item.admitted.url }); return; }
     if (!item.staged && item.preview_url) {
       setAttachmentPreview({
@@ -9545,7 +9555,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (!item.staged) return;
-    const scope = currentAttachmentSnapshot().staging_scope;
     if (!scope) return;
     if (props.adapter.loadStagedAttachmentPreview) {
       const attachment = item.staged;
@@ -9591,11 +9600,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!nextQuestion || nextQuestion.id === activeInputQuestion()?.id) return;
     updateCurrentComposerSessionDraft((draft) => ({ ...draft, activeInputQuestionID: nextQuestion.id }));
   };
-  const activeInputQuestionIsSecret = createMemo(() => !currentMessageEdit() && !goalCommand() && !!selectedInputRequest() && !!activeInputQuestion()?.is_secret);
+  const activeInputQuestionIsSecret = createMemo(() => !goalCommand() && !!selectedInputRequest() && !!activeInputQuestion()?.is_secret);
 
   const composerTextValue = createMemo(() => {
     if (goalCommand()) return goalCommand()!.text;
-    if (currentMessageEdit() || !selectedInputRequest()) {
+    if (!selectedInputRequest()) {
       return currentComposerSessionDraft().chatDraft;
     }
     const question = activeInputQuestion();
@@ -9615,16 +9624,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ]);
   const composerTextareaDisabled = createMemo(() => {
     if (selectedThreadReadOnly()) return true;
-    if (currentMessageEdit() || goalCommand()) return false;
+    if (goalCommand()) return false;
     if (!selectedInputRequest()) return false;
     return !activeInputQuestion() || !activeInputQuestionUsesTextEditor();
   });
   const composerReferences = createMemo(() => currentComposerSessionDraft().references);
   const composerHasReferences = createMemo(() => composerReferences().length > 0);
   const composerHasExplicitReferences = createMemo(() => composerReferences().some(reference => reference.kind !== 'page_context'));
-  const [composerSnapshotPreviewID, setComposerSnapshotPreviewID] = createSignal('');
-  const composerSnapshotPreview = createMemo(() => composerReferences().find((reference): reference is Extract<FlowerComposerDraftReference, { kind: 'page_context' | 'thread' | 'snapshot' }> => reference.local_id === composerSnapshotPreviewID() && (reference.kind === 'page_context' || reference.kind === 'thread' || reference.kind === 'snapshot')));
-  createEffect(() => { if (composerSnapshotPreviewID() && !composerSnapshotPreview()) setComposerSnapshotPreviewID(''); });
+  const [composerSnapshotPreviewID, setComposerSnapshotPreviewID] = createSignal<{ sessionKey: string; localID: string }>();
+  const composerSnapshotPreview = createMemo(() => {
+    const target = composerSnapshotPreviewID();
+    return target ? reactiveDraftSnapshotFor(target.sessionKey).value.references.find((reference): reference is Extract<FlowerComposerDraftReference, { kind: 'page_context' | 'thread' | 'snapshot' }> => reference.local_id === target.localID && (reference.kind === 'page_context' || reference.kind === 'thread' || reference.kind === 'snapshot')) : undefined;
+  });
+  createEffect(() => { if (composerSnapshotPreviewID() && !composerSnapshotPreview()) setComposerSnapshotPreviewID(undefined); });
+  createEffect(on(selectedThreadID, () => setComposerSnapshotPreviewID(undefined), { defer: true }));
 
   type CompanionEntry = Readonly<{
     kind: 'pending' | 'status' | 'editor' | 'inspect';
@@ -9738,7 +9751,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     retainKeyedItems(previous, flowerInputHistoryEntries(selectedThread()?.messages ?? []), (entry) => entry.id)
   ));
   const composerHistoryEnabled = createMemo(() => (
-    !currentMessageEdit() && Boolean(selectedThreadID())
+    Boolean(selectedThreadID())
     && Boolean(selectedThread())
     && !selectedThreadDetailPending()
     && !threadLoadError()
@@ -9783,7 +9796,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
 
   const composerPlaceholder = createMemo(() => {
-    if (currentMessageEdit()) return copy().chat.messageEditTitle;
     if (goalCommand()) return copy().chat.goalEmpty;
     if (selectedThreadReadOnly()) return selectedThreadReadOnlyDisplay();
     if (surfaceWarmupActive() && !selectedInputRequest()) return copy().chat.warmupComposerPlaceholder;
@@ -9797,7 +9809,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
 
   const composerTextareaReadOnly = createMemo(() => (
-    messageEditFrozen() || composerTakingBackQueuedTurn() || composerReferenceMutationCount() > 0
+    composerTakingBackQueuedTurn() || composerReferenceMutationCount() > 0
   ));
 
   const handleComposerBlankClick = (event: MouseEvent & { currentTarget: HTMLDivElement }) => {
@@ -9831,14 +9843,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const labels = copy().chat.threadReference;
     if (pendingThreadSelection()) return labels.frozen;
     if (selectedThreadReadOnly()) return labels.readOnly;
-    if (!currentMessageEdit() && selectedComposerApprovalDisplayAction()) return labels.approval;
-    if (!currentMessageEdit() && selectedInputRequest()) return labels.input;
+    const edit = referenceMessageEdit();
+    if (edit) return edit.state !== 'editing' || !settingsReady() ? labels.frozen : '';
+    if (selectedComposerApprovalDisplayAction()) return labels.approval;
+    if (selectedInputRequest()) return labels.input;
     if (!composerReferenceRemovalAllowed() || draftSubmissionActive(currentComposerDraftOperation().session.snapshot().value)) return labels.frozen;
     return '';
   });
   const addThreadReference = (item: FlowerThreadListItem) => {
     if (threadReferenceDisabledReason()) return;
-    const operation = currentComposerDraftOperation();
+    const edit = referenceMessageEdit();
+    const operation = edit ? { sessionKey: edit.sessionKey, session: draftSessionFor(edit.sessionKey) } : currentComposerDraftOperation();
     const reference: FlowerComposerDraftReference = {
       local_id: createComposerReferenceLocalID(), kind: 'thread', label: item.title || copy().chat.titleFallback,
       thread: { runtime_id: props.adapter.runtime.runtime_id, thread_id: item.thread_id, title: item.title,
@@ -9854,7 +9869,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setComposerReferenceAnnouncement(existing ? copy().chat.composerReferenceExists(reference.label) : copy().chat.composerReferenceAdded(reference.label));
     setThreadNavigationOpen(false);
     returnToChat();
-    focusComposerAt(composerSelection().start, true);
+    if (edit) requestAnimationFrame(() => {
+      if (currentMessageEdit()?.sessionKey === edit.sessionKey && messageEditInput?.isConnected) messageEditInput.focus({ preventScroll: true });
+    });
+    else focusComposerAt(composerSelection().start, true);
   };
   let snapshotPreviewOpener: HTMLElement | null = null;
   const [referenceOpenBusy, setReferenceOpenBusy] = createSignal(false);
@@ -9873,7 +9891,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     referenceReadController = undefined;
     referencePreviewGeneration++;
     const restore = snapshotPreviewOpener;
-    setComposerSnapshotPreviewID(''); setContextSnapshotPreview(null);
+    setComposerSnapshotPreviewID(undefined); setContextSnapshotPreview(null);
     setReferenceOpenBusy(false); setReferenceOpenError('');
     queueMicrotask(() => { if (restore?.isConnected) restore.focus({ preventScroll: true }); });
   };
@@ -9972,7 +9990,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       && state.status !== 'idle'
       && hasStableContent
       && composerReferenceMutationCount() === 0
-      && (Boolean(currentMessageEdit()) || !selectedInputRequest() && !selectedComposerApprovalDisplayAction()),
+      && (!selectedInputRequest() && !selectedComposerApprovalDisplayAction()),
     );
   });
   const composerReferenceActiveCandidate = createMemo(() => {
@@ -10275,7 +10293,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   createEffect(() => props.embeddedConversation?.onDraftPresence?.(composerChatDraftHasRawText() || composerHasAttachments() || composerHasExplicitReferences()));
   const composerSlashCommand = createMemo(() => {
-    if (currentMessageEdit()) return { kind: 'none' as const };
     if (goalCommand()) return { kind: 'intent' as const, command: '/goal' as const, operation: 'set' as const, text: goalCommand()!.text };
     if (composerHistoryBrowsing()) return { kind: 'none' as const };
     const parsed = parseFlowerSlashCommand(composerTextValue().trim());
@@ -10303,7 +10320,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return command.kind === 'intent' || command.kind === 'suggest';
   });
   const composerPrimaryActionIsStop = createMemo(() => (
-    !currentMessageEdit() && !goalCommand() && (longTextPreparing()
+    !goalCommand() && (longTextPreparing()
     || (Boolean(selectedThreadID()) && selectedThreadCanStop() && !composerTextOverLimit() && !composerChatDraftText() && !composerHasAttachments() && !composerHasReferences()))
   ));
   type ComposerPrimaryAction = 'send' | 'stop' | 'compact' | 'goal' | 'cancel_long_text';
@@ -10317,11 +10334,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       : 'send'
   ));
   const composerPrimaryActionIcon = createMemo(() => composerPrimaryActionIsStop() ? FlowerStopIcon : composerPrimaryActionIsCommand() ? Clock : ArrowUp);
-  const composerPrimaryActionLabel = createMemo(() => currentMessageEdit() ? currentMessageEdit()!.state === 'unknown' ? copy().chat.messageEditRetry : selectedThreadCanStop() ? copy().chat.messageEditStopSend : copy().chat.messageEditSend : composerPrimaryActionIsStop() ? selectedThreadStopLabel() : composerSendPreparing() ? copy().chat.preparingSend : selectedComposerPendingSend() ? copy().chat.pendingSending : composerPrimaryActionIsCommand() ? (goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext) : copy().chat.send);
+  const composerPrimaryActionLabel = createMemo(() => composerPrimaryActionIsStop() ? selectedThreadStopLabel() : composerSendPreparing() ? copy().chat.preparingSend : selectedComposerPendingSend() ? copy().chat.pendingSending : composerPrimaryActionIsCommand() ? (goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext) : copy().chat.send);
   const composerPrimaryActionDisabled = createMemo(() => {
-    if (currentMessageEdit()) return currentMessageEdit()!.state === 'submitting' || selectedThreadReadOnly() || !settingsReady()
-      || currentMessageEdit()!.state !== 'unknown' && (composerHasSubmissionBlockingAttachments() || composerTextOverLimit()
-        || !composerChatDraftText() && !composerHasReadyAttachments() && !composerHasExplicitReferences());
     if (goalCommand()) return !settingsReady() || !goalCommand()!.text.trim() || goalPending() || !props.adapter.manageGoal || props.adapter.canMutate === false || selectedThreadReadOnly();
     if (composerTakingBackQueuedTurn()) return true;
     if (composerReferenceMutationCount() > 0) return true;
@@ -10357,7 +10371,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || composerSlashCommand().kind !== 'none') return false;
     return !composerPrimaryActionDisabled() || Boolean(fallbackPrompt?.trim() && selectedThreadID());
   };
-  const composerPrimaryActionLoading = createMemo(() => currentMessageEdit()?.state === 'submitting' || selectedThreadStopPending() || (!composerPrimaryActionIsStop() && (composerSendPreparing() || Boolean(selectedComposerPendingSend()))));
+  const composerPrimaryActionLoading = createMemo(() => selectedThreadStopPending() || (!composerPrimaryActionIsStop() && (composerSendPreparing() || Boolean(selectedComposerPendingSend()))));
 
   let capturedComposerPrimaryAction: ComposerPrimaryAction | undefined;
   const captureComposerPrimaryAction = () => {
@@ -13089,7 +13103,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 </div>
               }</Show>
             </div>
-            )}>{composerInputSurface(true)}</Show>
+            )}>{(() => {
+              const edit = untrack(currentMessageEdit)!;
+              return <FlowerMessageEditor session={draftSessionFor(edit.sessionKey)} controller={attachmentControllerFor(edit.sessionKey)}
+                itemID={edit.target.item_id} state={currentMessageEdit()?.state ?? 'submitting'} error={currentMessageEdit()?.error}
+                copy={copy()} adapter={props.adapter} workingDirectory={displayedWorkingDirectory()} reducedMotion={reducedMotionPreferred()}
+                capability={currentAttachmentSnapshot().capability} readOnly={selectedThreadReadOnly() || !settingsReady() || Boolean(pendingThreadSelection())} canStop={selectedThreadCanStop()}
+                inputRef={input => { messageEditInput = input; }} onFocus={() => setReferenceEditSessionKey(edit.sessionKey)} onCancel={() => closeMessageEdit()} onSubmit={() => void submitMessageEdit()}
+                ensureStaging={() => ensureAttachmentStagingScope(edit.sessionKey)}
+                onAttachFiles={(files, source, localID) => queueComposerAttachmentIntent(edit.sessionKey,
+                  localID ? { kind: 'reselect', localID, file: files[0]! } : { kind: 'add', files, source })}
+                onRetryAttachment={localID => retryComposerAttachment({ sessionKey: edit.sessionKey, session: draftSessionFor(edit.sessionKey), controller: attachmentControllerFor(edit.sessionKey) }, localID,
+                  () => !surfaceDisposed && currentMessageEdit()?.sessionKey === edit.sessionKey && currentMessageEdit()?.state === 'editing' && !selectedThreadReadOnly())}
+                onPreviewAttachment={item => void previewStagedAttachment(item, attachmentControllerFor(edit.sessionKey).snapshot().staging_scope)}
+                loadAdmittedPreview={loadMessageAttachmentBlob}
+                onPreviewReference={reference => { captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID({ sessionKey: edit.sessionKey, localID: reference.local_id }); }}
+                notifyError={notifyComposerError} />;
+            })()}</Show>
           </Show>
         </div>
         </Show>
@@ -14469,7 +14499,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           value={composerTextValue()}
           disabled={composerTextareaDisabled()}
           readOnly={composerTextareaReadOnly()}
-          aria-label={currentMessageEdit() ? copy().chat.messageEditTitle : copy().chat.placeholder}
+          aria-label={copy().chat.placeholder}
           data-flower-input-custom-answer={selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
           aria-autocomplete={composerReferenceEditingAllowed() || composerCommandMenuVisible() ? 'list' : undefined}
           aria-haspopup="listbox"
@@ -14659,24 +14689,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   );
 
-  // One active input owner, shared by the bottom dock and the original message row.
-  const composerInputSurface = (inline: boolean) => (
+  // Keep the ordinary input mounted; inline revisions own a separate editor instance.
+  const composerInputSurface = () => (
               <div
                 data-floe-input-surface={!companionCollapsed() && (bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) ? '' : undefined}
                 data-floe-surface={companionCollapsed() ? 'flat' : 'inset'}
                 class={cn(
                   'flower-composer p-3',
-                  inline && 'flower-message-editor',
                   bottomActionMode() !== 'chat' && 'flower-decision-surface',
                 )}
                 aria-busy={composerReferenceMutationCount() > 0 ? 'true' : undefined}
                 data-flower-bottom-mode={bottomActionMode()}
-                data-flower-message-editing={inline ? currentMessageEdit()?.target.item_id : undefined}
-                data-flower-reduced-motion={inline && reducedMotionPreferred() ? 'true' : undefined}
                 data-flower-companion-compact={companionCompactComposer() ? 'true' : undefined}
                 data-flower-attachment-drag={attachmentDragActive() ? 'true' : undefined}
                 data-flower-text-entry={(bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) && !composerTextareaDisabled() ? 'true' : undefined}
                 ref={composerSurfaceRef}
+                onFocusIn={() => setReferenceEditSessionKey(undefined)}
                 onClick={handleComposerBlankClick}
                 onDragEnter={(event) => {
                   if (!event.dataTransfer?.types.includes('Files')) return;
@@ -14802,7 +14830,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {props.companionSummary?.accessibleText}
                   </span>
                 </Show>
-                <Show when={!inline && bottomActionMode() === 'chat'}>{props.embeddedConversation?.composerContext}</Show>
+                <Show when={bottomActionMode() === 'chat'}>{props.embeddedConversation?.composerContext}</Show>
                 <div
                   class="flower-composer-content"
                   aria-hidden={companionActionVisible() || companionSummaryVisible() ? 'true' : undefined}
@@ -14895,7 +14923,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     </div></Show>
                   </Match>
                   <Match when={bottomActionMode() === 'chat'}>
-                <Show when={currentMessageEdit()?.error}>{error => <p class="flower-message-edit-error" role="alert">{error()}</p>}</Show>
                 <input
                   ref={attachmentPickerRef}
                   class="flower-visually-hidden"
@@ -14966,7 +14993,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             <span class="flower-composer-reference-chip-label">{reference.label}</span>
                           </>}>
                             <button type="button" class="flower-composer-reference-chip-preview" title={reference.label}
-                              onClick={() => { captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID(reference.local_id); }}>
+                              onClick={() => { captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID({ sessionKey: currentComposerSessionKey(), localID: reference.local_id }); }}>
                               <FlowerContextIcon tone={reference.kind === 'snapshot' ? reference.snapshot.kind === 'text' ? 'snapshot' : reference.snapshot.kind : reference.kind === 'thread' ? 'thread' : 'page_context'} name={reference.label} />
                               <span class="flower-composer-reference-chip-label">{reference.label}</span>
                             </button>
@@ -14996,28 +15023,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     loadAdmittedPreview={loadMessageAttachmentBlob}
                     copy={attachmentCopy()}
                     disabled={!composerAttachmentEditingAllowed()}
-                    onRetry={(localID) => {
-                      const operation = currentComposerDraftOperation();
-                      const modelID = selectedComposerModelID();
-                      void ensureAttachmentStagingScope(operation.sessionKey).then(async () => {
-                        if (!composerDraftOperationCurrent(operation) || selectedComposerModelID() !== modelID
-                          || draftSubmissionActive(operation.session.snapshot().value)) return;
-                        if (!operation.controller.snapshot().capability && props.adapter.loadAttachmentCapability) {
-                          const capability = await props.adapter.loadAttachmentCapability(modelID);
-                          if (!composerDraftOperationCurrent(operation) || selectedComposerModelID() !== modelID) return;
-                          if (capability.model_id !== modelID) throw new Error('Attachment capability model identity changed.');
-                          operation.controller.setCapability(capability);
-                        }
-                        if (!composerDraftOperationCurrent(operation) || selectedComposerModelID() !== modelID
-                          || draftSubmissionActive(operation.session.snapshot().value)) return;
-                        operation.controller.retry(localID);
-                      }).catch(() => {
-                        if (!composerDraftOperationCurrent(operation) || selectedComposerModelID() !== modelID
-                          || draftSubmissionActive(operation.session.snapshot().value)) return;
-                        operation.controller.markStagingUnavailable();
-                        notifyComposerError(attachmentCopy().errorUploadFailed);
-                      });
-                    }}
+                    onRetry={localID => retryComposerAttachment(currentComposerDraftOperation(), localID)}
                     onReselect={reselectAttachment}
                     onCancel={(localID) => currentAttachmentController().cancel(localID)}
                     onRemove={(localID) => { if (composerAttachmentEditingAllowed()) currentAttachmentController().remove(localID); }}
@@ -15056,13 +15062,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       >
                         <Plus aria-hidden="true" />
                       </button>
-                      <Show when={!inline}>{composerControls()}</Show>
+                      {composerControls()}
                     </div>
                     <div class="flower-composer-actions">
-                      <Show when={currentMessageEdit()}>{edit => <Button variant="ghost" size="icon" icon={X}
-                        class="rounded-full" data-flower-message-edit-cancel aria-label={copy().threadList.cancel} title={copy().threadList.cancel}
-                        disabled={edit().state !== 'editing'} onClick={() => closeMessageEdit()} />}</Show>
-                  <Show when={!inline}>
                   {composerMoreButton()}
                 {composerMorePanel()}
                       <Show when={selectedContextUsage() ?? (selectedThread()?.model_context ? {} : undefined)}>
@@ -15074,8 +15076,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           />
                         )}
                       </Show>
-                  </Show>
-                      <Show when={!currentMessageEdit() && selectedThreadCanStop() && !composerPrimaryActionIsStop()}>
+                      <Show when={selectedThreadCanStop() && !composerPrimaryActionIsStop()}>
                         <Button
                           variant="secondary"
                           icon={FlowerStopIcon}
@@ -15184,8 +15185,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 </Show>
                 {queuedTurnsDock()}
               </Show>
-              <Show when={!currentMessageEdit()}>{composerNotices()}</Show>
-              <Show when={!currentMessageEdit()}>{composerInputSurface(false)}</Show>
+              {composerNotices()}
+              {composerInputSurface()}
             </div>
           </div>
         </div>

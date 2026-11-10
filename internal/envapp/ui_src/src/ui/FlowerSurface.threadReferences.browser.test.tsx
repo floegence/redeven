@@ -152,7 +152,9 @@ describe('Flower thread references', () => {
     await userEvent.fill(editor, 'Keep on failure'); await userEvent.keyboard('{Enter}');
     await waitFor(() => vi.mocked(source.launchTurn).mock.calls.length === 1);
     await expect.poll(() => editor.value).toBe('');
-    await expect.poll(() => surface.querySelector('[data-flower-transport-delivery="failed"]')?.textContent).toContain('Keep on failure');
+    const pendingID = vi.mocked(source.launchTurn).mock.calls[0]![0].client_request_id;
+    await expect.poll(() => surface.querySelector(`[data-flower-pending-message="${pendingID}"]`)?.textContent).toContain('Keep on failure');
+    expect(surface.querySelector(`[data-flower-pending-message="${pendingID}"] [data-flower-transport-delivery="failed"]`)).not.toBeNull();
     expect(vi.mocked(source.launchTurn).mock.calls[0]![0].context_action).toBeTruthy();
     expect(uploadAttachment).toHaveBeenCalledTimes(1);
     await userEvent.click(surface.querySelector<HTMLButtonElement>('[data-flower-transport-delivery="failed"] [aria-label="Retry send"]')!);
