@@ -140,6 +140,12 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	if !ok {
 		t.Fatal("live process missing")
 	}
+	proc.mu.Lock()
+	cacheBytes := proc.retainedBytes
+	proc.mu.Unlock()
+	if cacheBytes > terminalProcessTailCapBytes || peak > initial.HeapAlloc+256<<20 {
+		t.Fatalf("unbounded capture memory: cache=%d peak=%d baseline=%d", cacheBytes, peak, initial.HeapAlloc)
+	}
 	overview, omitted, e := proc.readOverview(ctx)
 	if e != nil || !omitted || len(overview) > modelToolPreviewBytes || !strings.Contains(overview, start) || !strings.Contains(overview, end) || !strings.Contains(overview, "middle omitted") {
 		t.Fatalf("overview mismatch: bytes=%d omitted=%v error=%v", len(overview), omitted, e)
@@ -182,6 +188,26 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	sealed, e := readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), work.WorkID, 0, 8000)
 	if e != nil || sealed.Retention == nil || sealed.Retention.SHA256 != wantHash || !sealed.Retention.Complete || !strings.HasPrefix(sealed.Output, start) {
 		t.Fatalf("restart: %+v %v", sealed, e)
+	}
+	sealedHash := sha256.New()
+	var sealedBytes, sealedAfter int64
+	for {
+		page, err := readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), work.WorkID, sealedAfter, terminalProcessUIReadBytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.FirstSeq != sealedAfter+1 || page.LastSeq <= sealedAfter || len(page.Output) > terminalProcessUIReadBytes {
+			t.Fatal("sealed pagination lost continuity")
+		}
+		sealedHash.Write([]byte(page.Output))
+		sealedBytes += int64(len(page.Output))
+		sealedAfter = page.LastSeq
+		if !page.HasMore {
+			break
+		}
+	}
+	if sealedBytes != int64(size) || hex.EncodeToString(sealedHash.Sum(nil)) != wantHash {
+		t.Fatal("sealed source differs from captured source")
 	}
 	fork, e := svc.threadRuntime.Fork(ctx, flruntime.ForkThreadInput{SourceThreadID: identity.ThreadID(thread.ThreadID), RequestKey: "retention-fork"})
 	if e != nil {
@@ -260,6 +286,10 @@ func TestTerminalOutputQuotaKeepsObservedAndCapturedWatermarksSeparate(t *testin
 	p.appendOutput([]byte(strings.Repeat("x", 12000)))
 	if observed != 12000 || p.capturedSeq != 1 || p.lastSeq != 3 || p.outputReadWouldWaitLocked(1) || p.Snapshot().Retention.Complete {
 		t.Fatal("quota mixed observation and retained watermarks")
+	}
+	preview := p.Snapshot()
+	if len(preview.Output) != 4000 || preview.FirstSeq != 1 || preview.LastSeq != 1 || preview.LatestSeq != 1 {
+		t.Fatalf("preview advanced across unavailable source: bytes=%d sequences=%d..%d latest=%d", len(preview.Output), preview.FirstSeq, preview.LastSeq, preview.LatestSeq)
 	}
 }
 

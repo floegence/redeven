@@ -910,6 +910,11 @@ func (p *terminalProcess) appendOutputLocked(chunk []byte) {
 			size = end
 		}
 		data := append([]byte(nil), chunk[:size]...)
+		retained := data
+		sequence := p.lastSeq + 1
+		if p.captureOutput != nil {
+			retained = nil
+		}
 		// Persist sanitized UTF-8 before the bounded live cache can discard it.
 		// A failed append may have committed; never blindly resend or resume it.
 		if p.captureOutput != nil && p.captureReason == "" {
@@ -923,12 +928,16 @@ func (p *terminalProcess) appendOutputLocked(chunk []byte) {
 				p.outputRetention = retention
 				if retention.RetainedBytes > before {
 					p.capturedSeq++
+					sequence = p.capturedSeq
+					retained = data[:int(retention.RetainedBytes-before)]
 				}
 			}
 		}
 		p.lastSeq++
-		p.outputChunks = append(p.outputChunks, terminalProcessOutputChunk{seq: p.lastSeq, data: data})
-		p.retainedBytes += len(data)
+		if len(retained) > 0 {
+			p.outputChunks = append(p.outputChunks, terminalProcessOutputChunk{seq: sequence, data: retained})
+			p.retainedBytes += len(retained)
+		}
 		chunk = chunk[size:]
 	}
 	for p.retainedBytes > terminalProcessTailCapBytes && len(p.outputChunks) > 0 {
@@ -978,7 +987,11 @@ func (p *terminalProcess) snapshotLocked(maxBytes int64) terminalProcessSnapshot
 	if len(selected) > 0 {
 		firstSeq = selected[0].seq
 	}
-	return p.snapshotWithOutputLocked(output, firstSeq, p.lastSeq, p.lastSeq, false, truncated)
+	latest := p.lastSeq
+	if p.captureOutput != nil {
+		latest = p.capturedSeq
+	}
+	return p.snapshotWithOutputLocked(output, firstSeq, latest, latest, false, truncated)
 }
 
 func (p *terminalProcess) readAfterLocked(afterSeq int64, maxBytes int64) terminalProcessSnapshot {
