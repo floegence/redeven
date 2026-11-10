@@ -4,7 +4,7 @@ title: Floret thread runtime integration
 tags: [ai, floret, threads, runtime]
 quality_exception: Typed Floret ThreadService lifecycle and restart contract covering canonical journal ownership, idempotent effects, and migration safety.
 lifecycle: contract
-reviewed_at: "2026-11-02"
+reviewed_at: "2026-11-09"
 ---
 # Summary
 
@@ -16,6 +16,9 @@ Floret v7 ThreadService alone owns active/canonical lifecycle. Canonical records
 Canonical records deduplicate; drafts and execution tokens stay transient.
 
 Optional ThreadGoalController and WithAgentGoals provide [canonical Goals](flower-goals.md).
+Canonical records deduplicate; drafts and execution tokens stay transient.
+
+Published Floret v7.109.1 permits validated late host-work settlement from an earlier turn between the current turn's canonical entries. Settlement retains its original execution identity; ordinary foreign entries, missing same-turn members and invalid ancestry still fail closed. Memory, SQLite and runtime restart regressions cover overlap. No schema migration or product-side journal repair is required; historical failure outcomes remain unchanged.
 
 Redeven-specific authorization, DTO mapping, live projection, and adapter ownership are specified in [Floret Redeven adapter and projection](floret-redeven-adapter-and-projection.md).
 

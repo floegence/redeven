@@ -7219,7 +7219,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Typed Floret ThreadService lifecycle and restart contract covering canonical journal ownership, idempotent effects, and migration safety.",
-        "reviewed_at": "2026-11-02",
+        "reviewed_at": "2026-11-09",
         "tags": [
           "ai",
           "floret",
@@ -7229,15 +7229,15 @@
         "title": "Floret thread runtime integration",
         "type": "AI Runtime Contract"
       },
-      "body_length": 3416,
+      "body_length": 3945,
       "summary": "Floret v7 ThreadService alone owns active/canonical lifecycle. Canonical records deduplicate; drafts and execution tokens stay transient. Redeven authorizes endpoints/resources/provider-tool effects. Send/Respond/Cancel/Retry/CompactContext return typed state before continuation. Floret owns one-time historical source preparation during upgrade.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Typed runtime\nCanonical records deduplicate; drafts and execution tokens stay transient.\n\nOptional ThreadGoalController and WithAgentGoals provide [canonical Goals](flower-goals.md).\n\nRedeven-specific authorization, DTO mapping, live projection, and adapter ownership are specified in [Floret Redeven adapter and projection](floret-redeven-adapter-and-projection.md).\n\n## Automatic display preparation\n\nRedeven publishes service readiness without a global display-preparation sweep and observes public per-thread readiness; it never scans or migrates Floret-owned records. Prepared restarts reuse canonical readiness anchors. Hidden Activity field indexes are prepared only on explicit detail reads. New threads and independently ready conversations remain available while other\nthreads prepare; a failed preparation is reported without rewriting history.\n\n## Identical consecutive tool calls\n\nPublished Floret v7.98.0 owns one sequence of individual calls, including\nprovider-hosted tools. Only the same tool and all identical arguments count;\ndescriptions remain significant. JSON object order and formatting are normalized\nwithout losing numeric precision, string contents, array order or value types.\nA different call or hosted invocation resets the sequence. Alternating batches\nare not consecutive identical calls. Call IDs, streaming fragments and transport\nretries add no calls. Completed bounded waits and changed polling tokens retain\ntheir upstream exemptions; Redeven does not exclude description fields.\n\nAt the configured limit, Floret rejects before authorization/execution and\npersists a paired, explicit non-execution result. The model receives one decision\nto adjust or summarize; continuing unchanged stops the turn. Admitted child\nevents reset the sequence at the next request boundary. Confirmed sibling\nresults and completed reports survive failure, restart and explicit Retry.\nNo product polling heuristic, automatic replay or child restart is added.",
-          "char_count": 1976
+          "body": "## Typed runtime\nCanonical records deduplicate; drafts and execution tokens stay transient.\n\nOptional ThreadGoalController and WithAgentGoals provide [canonical Goals](flower-goals.md).\nCanonical records deduplicate; drafts and execution tokens stay transient.\n\nPublished Floret v7.109.1 permits validated late host-work settlement from an earlier turn between the current turn's canonical entries. Settlement retains its original execution identity; ordinary foreign entries, missing same-turn members and invalid ancestry still fail closed. Memory, SQLite and runtime restart regressions cover overlap. No schema migration or product-side journal repair is required; historical failure outcomes remain unchanged.\n\nRedeven-specific authorization, DTO mapping, live projection, and adapter ownership are specified in [Floret Redeven adapter and projection](floret-redeven-adapter-and-projection.md).\n\n## Automatic display preparation\n\nRedeven publishes service readiness without a global display-preparation sweep and observes public per-thread readiness; it never scans or migrates Floret-owned records. Prepared restarts reuse canonical readiness anchors. Hidden Activity field indexes are prepared only on explicit detail reads. New threads and independently ready conversations remain available while other\nthreads prepare; a failed preparation is reported without rewriting history.\n\n## Identical consecutive tool calls\n\nPublished Floret v7.98.0 owns one sequence of individual calls, including\nprovider-hosted tools. Only the same tool and all identical arguments count;\ndescriptions remain significant. JSON object order and formatting are normalized\nwithout losing numeric precision, string contents, array order or value types.\nA different call or hosted invocation resets the sequence. Alternating batches\nare not consecutive identical calls. Call IDs, streaming fragments and transport\nretries add no calls. Completed bounded waits and changed polling tokens retain\ntheir upstream exemptions; Redeven does not exclude description fields.\n\nAt the configured limit, Floret rejects before authorization/execution and\npersists a paired, explicit non-execution result. The model receives one decision\nto adjust or summarize; continuing unchanged stops the turn. Admitted child\nevents reset the sequence at the next request boundary. Confirmed sibling\nresults and completed reports survive failure, restart and explicit Retry.\nNo product polling heuristic, automatic replay or child restart is added.",
+          "char_count": 2505
         },
         {
           "id": "boundaries",
@@ -24925,5 +24925,5 @@
       ]
     }
   ],
-  "source_sha256": "df12ce28d8e46aef5611c937d775007a9ee5ebfb770b64e1910b249d9c1c7e3c"
+  "source_sha256": "774f210cbb2cca6dd27ef0ef231f73caa0487010be3de24be692593e9499a8ae"
 }
