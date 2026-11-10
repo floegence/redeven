@@ -251,15 +251,15 @@ export function createFlowerScrollTailController(
     for (const fallback of anchor.fallbacks ?? []) fallback.top -= delta;
   };
   const acceptNativeReadingScroll = () => {
-    if (!node) return;
-    const delta = node.scrollTop - knownScrollTop;
+    if (!node || !userScroll || !anchor?.reading) return;
+    const scrollTop = node.scrollTop;
+    const delta = scrollTop - knownScrollTop;
     // Scroll and before-paint layout may arrive in either order. Consume native
     // movement before either updates the baseline, even when offscreen content
     // changes the scroll range. Tail-follow admission remains a separate check.
-    if (userScroll && delta && anchor?.reading
-      && (userScroll.direction === 0 || Math.sign(delta) === Math.sign(userScroll.direction))) {
+    if (delta && (userScroll.direction === 0 || Math.sign(delta) === Math.sign(userScroll.direction))) {
       advanceReadingAnchor(delta);
-      knownScrollTop = node.scrollTop;
+      knownScrollTop = scrollTop;
       userScroll.moved = true;
     }
   };

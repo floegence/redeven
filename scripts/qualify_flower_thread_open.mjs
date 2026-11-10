@@ -11,6 +11,7 @@ assert.ok(fixtureArgument && outputArgument, 'Provide --fixture and --output. Th
 const fixture = path.resolve(fixtureArgument), output = path.resolve(outputArgument);
 const maximumInteractiveMs = argument('max-interactive-ms');
 const historyScrollSteps = Number(argument('history-scroll-steps') ?? 0);
+const historyScrollPixels = Number(argument('history-scroll-pixels') ?? 900);
 const stabilitySeconds = Number(argument('stability-seconds') ?? 0);
 assert.ok(stabilitySeconds === 0 || Number.isInteger(stabilitySeconds) && stabilitySeconds >= 1800 && stabilitySeconds <= 3600,
   'Explicit stability qualification runs for 1800–3600 seconds.');
@@ -18,12 +19,13 @@ const visualFrames = process.argv.includes('--visual-frames');
 assert.ok(!visualFrames || !process.argv.includes('--profile') && !process.argv.includes('--trace') && maximumInteractiveMs === undefined,
   'Visual frame capture runs separately from performance qualification.');
 assert.ok(Number.isInteger(historyScrollSteps) && historyScrollSteps >= 0 && historyScrollSteps <= 500, 'Use 0–500 --history-scroll-steps.');
+assert.ok(Number.isInteger(historyScrollPixels) && historyScrollPixels > 0 && historyScrollPixels <= 900, 'Use 1–900 --history-scroll-pixels.');
 if (maximumInteractiveMs !== undefined) assert.ok(Number.isFinite(Number(maximumInteractiveMs)) && Number(maximumInteractiveMs) > 0, 'Provide a positive --max-interactive-ms.');
 const info = JSON.parse(await readFile(fixture, 'utf8'));
 const require = createRequire(path.join(root, 'internal/envapp/ui_src/package.json'));
 const desktop = createRequire(path.join(root, 'desktop/package.json'));
 const { _electron: electron } = require('playwright');
-const evidence = { fixture: info, measurementMode: visualFrames ? 'visual' : 'timing', requests: [], errors: [], opening: undefined, stability: [] };
+const evidence = { fixture: info, measurementMode: visualFrames ? 'visual' : 'timing', historyScrollPixels, requests: [], errors: [], opening: undefined, stability: [] };
 await mkdir(path.dirname(output), { recursive: true });
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 180000 + historyScrollSteps * 1600 + stabilitySeconds * 1000 });
 try {
@@ -348,7 +350,7 @@ try {
           // Use the transcript gutter so an informational tooltip cannot hold
           // Playwright's hit-test while the native wheel gesture is pending.
           await page.mouse.move(box.x + 16, box.y + box.height / 2);
-          await page.mouse.wheel(0, direction * 900);
+          await page.mouse.wheel(0, direction * historyScrollPixels);
           await page.waitForTimeout(700);
           if (await viewport.locator('.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]').count()) {
             await Promise.all(pending);

@@ -11,7 +11,7 @@ import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import { FlowerToolSequenceContext, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
-import { createFlowerSequenceTokens, projectFlowerToolSequences, type FlowerToolSequence, type FlowerToolSequenceProjection } from './flowerToolSequences';
+import { createFlowerSequenceTokens, createFlowerSequenceTurns, projectFlowerToolSequences, type FlowerToolSequence, type FlowerToolSequenceProjection } from './flowerToolSequences';
 import { createFlowerActivityDisclosureMotion, type FlowerActivityDisclosurePresentation } from './activityDisclosure';
 import { createFlowerToolSequenceLayout } from './flowerToolSequenceLayout';
 import { projectFlowerTurnProcess, projectFlowerHistorySections, type FlowerHistorySection, type FlowerTurnProcessProjection } from './flowerTurnPresentation';
@@ -252,10 +252,11 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     return new Map([...previous].filter(([, owner]) => owner.motionKey !== motionKey));
   });
   const sequenceTokens = createFlowerSequenceTokens(() => props.entries);
+  const sequenceTurns = createFlowerSequenceTurns(() => props.thread?.turns ?? []);
   let previousSequences: { threadID?: string; value: FlowerToolSequenceProjection } | undefined;
   const sequences = createMemo(() => {
     const previous = previousSequences?.threadID === props.thread?.thread_id ? previousSequences?.value : undefined;
-    const next = projectFlowerToolSequences(props.entries, props.thread?.thread_id, props.thread?.turns ?? [], previous, props.readingBreaks, {
+    const next = projectFlowerToolSequences(props.entries, props.thread?.thread_id, sequenceTurns(), previous, props.readingBreaks, {
       hasBefore: props.thread?.history_window?.has_before ?? false,
       hasAfter: props.thread?.history_window?.has_after ?? false,
       missingEvents: props.missingEvents,

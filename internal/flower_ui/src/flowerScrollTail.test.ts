@@ -728,3 +728,16 @@ it.each(['scroll-first', 'layout-first'])('consumes native reading movement once
     expect(raf.pending()).toBe(0);
   } finally { controller.dispose(); }
 });
+
+
+it('samples the native offset once before an unchanged tail layout', () => {
+  const { controller } = createController();
+  const metrics = createViewport();
+  controller.bind(metrics.viewport);
+  controller.flushLayout();
+  let reads = 0;
+  Object.defineProperty(metrics.viewport, 'scrollTop', { get: () => { reads++; return metrics.scrollTop(); }, set: metrics.setScrollTop });
+  controller.flushLayout();
+  expect(reads).toBe(1);
+  controller.dispose();
+});

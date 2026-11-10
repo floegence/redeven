@@ -1,7 +1,7 @@
 import { createComputed, createMemo, createRoot, createSignal, getListener } from 'solid-js';
 import { expect, it } from 'vitest';
 import { createStore } from 'solid-js/store';
-import { createFlowerSequenceTokens, projectFlowerToolSequences } from './flowerToolSequences';
+import { createFlowerSequenceTokens, createFlowerSequenceTurns, projectFlowerToolSequences } from './flowerToolSequences';
 import type { FlowerTimelineEntry, FlowerRenderableMessageBlock } from './flowerTimelineProjection';
 
 it('keeps ordered projection subscriptions bounded as retained entries grow', () => createRoot(dispose => {
@@ -96,5 +96,27 @@ it('classifies retained rows once and follows live, body, preview and replacemen
     const afterRemoval = historicalReads;
     setLive('text', 'Disposed');
     expect(historicalReads).toBe(afterRemoval);
+  } finally { dispose(); }
+}));
+
+
+it('publishes sequence turns only when identity or settlement changes', () => createRoot(dispose => {
+  try {
+    const turn = { turn_id: 'turn', run_id: 'run', started_at: '2026-01-01', elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0, final_item_ids: [], intermediate_item_ids: [], final_boundary_complete: false };
+    const [turns, setTurns] = createSignal<readonly import('./contracts/flowerSurfaceContracts').FlowerRuntimeTurn[]>([turn]);
+    const facts = createFlowerSequenceTurns(turns);
+    let publications = 0;
+    createComputed(() => { facts(); publications++; });
+    for (let i = 0; i < 600; i++) setTurns([{ ...turn, intermediate_item_ids: ['part-' + i] }]);
+    expect(publications).toBe(1);
+    setTurns([{ ...turn, outcome: 'completed', ended_at: '2026-01-02' }]);
+    expect(publications).toBe(2);
+    setTurns([{ ...turn, run_id: 'retry' }]);
+    expect(publications).toBe(3);
+    setTurns([turn, turn]);
+    expect(publications).toBe(4);
+    expect(facts()).toHaveLength(2);
+    setTurns([]);
+    expect(publications).toBe(5);
   } finally { dispose(); }
 }));

@@ -63,8 +63,22 @@ export type FlowerToolSequenceProjection = Readonly<{
   headerKeys: ReadonlySet<string>;
 }>;
 
-function uniqueTurnsByID(turns: readonly FlowerRuntimeTurn[]): ReadonlyMap<string, FlowerRuntimeTurn> {
-  const byID = new Map<string, FlowerRuntimeTurn>();
+type SequenceTurn = Pick<FlowerRuntimeTurn, 'turn_id' | 'run_id' | 'outcome' | 'ended_at'>;
+
+// Tool grouping consumes identity and settlement, not growing prose membership.
+// Keep that dependency narrow so an intermediate-item update does not revisit
+// every retained group before the actual new timeline entry arrives.
+export function createFlowerSequenceTurns(turns: Accessor<readonly FlowerRuntimeTurn[]>) {
+  return createMemo<readonly SequenceTurn[]>(() => readPresentationValue(turns()).map(turn => ({
+    turn_id: turn.turn_id, run_id: turn.run_id, outcome: turn.outcome, ended_at: turn.ended_at,
+  })), [], { equals: (before, after) => before.length === after.length && after.every((turn, index) => {
+    const prior = before[index];
+    return prior.turn_id === turn.turn_id && prior.run_id === turn.run_id && prior.outcome === turn.outcome && prior.ended_at === turn.ended_at;
+  }) });
+}
+
+function uniqueTurnsByID(turns: readonly SequenceTurn[]): ReadonlyMap<string, SequenceTurn> {
+  const byID = new Map<string, SequenceTurn>();
   const ambiguous = new Set<string>();
   for (const turn of turns) {
     if (!turn.turn_id || !turn.run_id || ambiguous.has(turn.turn_id)) continue;
@@ -149,7 +163,7 @@ function messageSequenceTokens(entry: MessageEntry,
 export function projectFlowerToolSequences(
   entries: readonly FlowerTimelineEntry[],
   threadID?: string,
-  turns: readonly FlowerRuntimeTurn[] = [],
+  turns: readonly SequenceTurn[] = [],
   previous?: FlowerToolSequenceProjection,
   breakBefore: ReadonlySet<string> = new Set(),
   coverage: Readonly<{ hasBefore: boolean; hasAfter: boolean; missingEvents?: readonly Readonly<{ after: number; before: number }>[];
