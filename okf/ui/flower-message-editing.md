@@ -53,9 +53,11 @@ The comparison uses pinned source snapshots, not a claim about the latest binari
 - OpenCode v2.0.32 `843a6c514e606b436a7fe713422ace0a93ad3d61`, `packages/core/src/session.ts`: separates revert stage, clear and commit. Flower uses one atomic revision admission instead of adding an independently durable staged-revert lifecycle.
 - DeepSeek Harness `ce7073d51254c26cd63b22a60835b8f948deb447`, `packages/client/ui-chat/src/client/apply.ts`: branches at an explicit sequence and opens the child session. Flower retains immutable historical provenance but keeps latest-message editing in the existing thread; explicit Fork remains a separate user action.
 
-Non-goals: editing arbitrary older messages, undoing real tool side effects, branch trees in the composer, automatically replaying failed tools, or changing Goal/queue semantics. These would require independent product decisions.
-
 # Boundaries
+
+Floret alone owns immutable revision admission and conversation history. Redeven owns authorized transport, resources and local edit presentation; it never rewrites canonical records or replays uncertain effects.
+
+Non-goals: editing arbitrary older messages, undoing real tool side effects, branch trees in the composer, automatically replaying failed tools, or changing Goal/queue semantics. These would require independent product decisions.
 
 Opening, inspecting or cancelling an edit is read-only. Only explicit Send stops the exact source execution and submits an immutable replacement. Floret owns conversation history; Redeven never rewrites canonical records or silently resubmits stale edits.
 

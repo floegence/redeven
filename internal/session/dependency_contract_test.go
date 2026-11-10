@@ -1155,6 +1155,59 @@ func TestFloretContextPolicyUsesOnlyHostSelectableModelLimits(t *testing.T) {
 	}
 }
 
+func usesLegacyFloretThreadMessage(path string, source []byte) (bool, error) {
+	parsed, err := parser.ParseFile(token.NewFileSet(), path, source, 0)
+	if err != nil {
+		return false, err
+	}
+	aliases := map[string]bool{}
+	for _, spec := range parsed.Imports {
+		name, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return false, err
+		}
+		if name == "github.com/floegence/floret/v7/runtime" {
+			alias := "runtime"
+			if spec.Name != nil {
+				alias = spec.Name.Name
+			}
+			aliases[alias] = true
+		}
+	}
+	found := false
+	ast.Inspect(parsed, func(node ast.Node) bool {
+		selector, ok := node.(*ast.SelectorExpr)
+		if ok && selector.Sel.Name == "ThreadMessage" {
+			ident, ok := selector.X.(*ast.Ident)
+			found = found || ok && aliases[ident.Name]
+		}
+		if ident, ok := node.(*ast.Ident); ok && aliases["."] && ident.Name == "ThreadMessage" {
+			found = true
+		}
+		return !found
+	})
+	return found, nil
+}
+
+func TestLegacyTranscriptCheckUsesExactImportedSymbols(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		want   bool
+	}{
+		{`package p; import flruntime "github.com/floegence/floret/v7/runtime"; var _ flruntime.ThreadMessage`, true},
+		{`package p; import other "github.com/floegence/floret/v7/runtime"; var _ other.ThreadMessage`, true},
+		{`package p; import . "github.com/floegence/floret/v7/runtime"; var _ ThreadMessage`, true},
+		{`package p; import flruntime "github.com/floegence/floret/v7/runtime"; var _ flruntime.ThreadMessageEditor`, false},
+		{`package p; import flruntime "example.com/product"; var _ flruntime.ThreadMessage`, false},
+		{`package p; var _ = "flruntime.ThreadMessage"`, false},
+	} {
+		got, err := usesLegacyFloretThreadMessage("fixture.go", []byte(tc.source))
+		if err != nil || got != tc.want {
+			t.Fatalf("legacy detection=%t, %v; want %t for %s", got, err, tc.want, tc.source)
+		}
+	}
+}
+
 func TestFloretLegacyThreadTranscriptAPIsAreNotUsedInProduction(t *testing.T) {
 	t.Parallel()
 
@@ -1173,22 +1226,14 @@ func TestFloretLegacyThreadTranscriptAPIsAreNotUsedInProduction(t *testing.T) {
 		if readErr != nil {
 			return readErr
 		}
-		file, parseErr := parser.ParseFile(token.NewFileSet(), path, data, 0)
+		legacy, parseErr := usesLegacyFloretThreadMessage(path, data)
 		if parseErr != nil {
 			return parseErr
 		}
-		ast.Inspect(file, func(node ast.Node) bool {
-			selector, ok := node.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			qualifier, ok := selector.X.(*ast.Ident)
-			if ok && qualifier.Name == "flruntime" && selector.Sel.Name == "ThreadMessage" {
-				rel, _ := filepath.Rel(root, path)
-				t.Errorf("%s must not use the retired Floret ThreadMessage transcript API", rel)
-			}
-			return true
-		})
+		if legacy {
+			rel, _ := filepath.Rel(root, path)
+			t.Fatalf("%s must not use the Floret ThreadMessage transcript API", rel)
+		}
 		return nil
 	})
 	if err != nil {
