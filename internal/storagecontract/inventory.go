@@ -27,7 +27,7 @@ func Entries(stateDir string) []Entry {
 		{"configuration", "config.json", "identity", "environment"},
 		{"credentials", "secrets.json", "identity", "environment"},
 		{"flower", "ai", "persistent", "environment"},
-		{"plugins", PluginRelative, "persistent", "environment"},
+		{"plugins", "apps/plugins", "persistent", "environment"},
 		{"skills", SkillsRelative, "persistent", "environment"},
 		{"computer", "computer", "mixed", "environment"},
 		{"task_files", "task-files", "working", "environment"},

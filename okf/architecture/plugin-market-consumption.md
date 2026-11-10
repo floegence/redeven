@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin market consumption
 tags: [architecture, plugins, market, release]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-09"
 ---
 # Summary
 
@@ -24,6 +24,18 @@ Redeven consumes one complete public market representation. Official and communi
 
 Market and package requests use the product network adapter, current environment/system proxy policy, and OS DNS/VPN routing. Startup stays cache-only. Singleflight, bounded backoff, jitter, cancellation, and generation reconciliation avoid request storms. Network failures cannot remove installed state or block ordinary Runtime startup. The service closes only transports it owns.
 
+## Adoption statistics
+
+The existing Worker/D1 serves `GET /v1/adoptions` separately from immutable catalog generations and accepts bounded `POST /v1/adoptions` receipts. No new GitHub repository is needed. The UI labels successful installations/deployments, not asset downloads or people. Popularity means new adopting environments over the last 30 days; cumulative adoption is the total since the displayed coverage start. Missing evidence remains unknown, never invented zero or backfilled history. Counts are self-reported, not a fraud-proof unique-user metric; resetting environment state can count again.
+
+One environment contributes once per stable plugin/template ID after a confirmed successful initial installation. Preview, package download, failures, cancellation, updates, reinstall and personal-template copies do not inflate counts. Names never identify an item. Local-only/author-preview plugins do not acquire marketplace provenance.
+
+Redeven lazily opens its own outbox in background work, so analytics storage failure cannot block startup. The outbox has a persistent random secret and item-scoped HMAC event IDs. Receipts contain only event ID, kind, stable item ID and first-success time; no environment/user ID, hostname, path, token or cross-item identifier is sent. Accepted/excluded rows remain for reinstall deduplication. Immutable retries, bounded batches, deadlines and backoff survive restart. Discovery-lag 404s defer without dropping evidence or starving other items; only a structured pre-coverage response excludes historical receipts. The market deduplicates exact replays, rejects changed reuse, validates published identities and uses short-lived salted network rate-limit buckets without retaining raw addresses.
+
+The plugin adapter reads released ReDevPlugin retained audit evidence in the background, filtering committed, failure-free external-package `install` with verified GitHub provenance and journal completion time. It never inspects platform SQL or lets analytics delivery affect installation results. Audit retention bounds recovery after prolonged local collector failure; this is coverage-limited evidence, not an exactly-once census. Service-template success evidence is transactional and retained independently of uninstall. Reporters are Runtime-owned, independent of component visibility.
+
+Cached catalogs retain last-good statistics when optional collection fails. Plugin inventory refresh compares adoption evidence independently of immutable catalog generation, including passive background updates. Sorting offers popular, total, updated and name across official/community items; explicit filters remain. Passive updates preserve existing row positions; changing environment authority resets the ranking snapshot. Fixed-height statistics and existing controls avoid new loading text or geometry shifts. Tooltips expose sample time, coverage, recent count and metric meaning.
+
 # Boundaries
 
 Market owns discovery; Redeven owns presentation and authenticated scheduling. [Lifecycle](redevplugin-package-lifecycle.md) defines platform authority and distinguishes platform/runtime signatures from unsigned plugins.
@@ -32,3 +44,7 @@ Market owns discovery; Redeven owns presentation and authenticated scheduling. [
 
 - `redeven:internal/pluginmarket/service.go` - Source.
 - `redeven:internal/envapp/ui_src/src/ui/plugins/pluginApi.ts` - Unified lifecycle client.
+
+- `internal/marketstats/store_test.go`: item-scoped identity, durable deduplication, immutable delivery, restart, malformed acknowledgements and fail-closed schema drift.
+- `internal/redevpluginintegration/adoptions_test.go`, `live_release_e2e_test.go`: authoritative initial-install filtering and published real-plugin installation/restart reporting.
+- `internal/envapp/ui_src/src/ui/market/`: cross-source ordering and stable responsive presentation tests.

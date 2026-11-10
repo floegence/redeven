@@ -8416,5 +8416,17 @@
   },
   "automation": {
     "title": "Automações"
+  },
+  "marketStatistics": {
+    "sort": "Ordenar",
+    "popular": "Populares · 30 dias",
+    "total": "Adoção acumulada",
+    "updated": "Atualizados recentemente",
+    "name": "Nome",
+    "installs": "{count} instalações",
+    "deployments": "{count} implantações",
+    "unknown": "Ainda sem estatísticas",
+    "unknownDetail": "Nenhuma adoção informada. O uso anterior não está incluído.",
+    "detail": "{total} ambientes · {recent} nos últimos 30 dias. Coleta desde {since}; atualização {sampled}. Dados informados pelos clientes, não uma contagem de pessoas."
   }
 }

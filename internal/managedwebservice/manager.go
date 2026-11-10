@@ -23,6 +23,7 @@ import (
 	"github.com/floegence/redeven/internal/containerengine"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/logsafe"
+	"github.com/floegence/redeven/internal/marketstats"
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
 	"github.com/floegence/redeven/internal/templatemarket"
 )
@@ -39,6 +40,7 @@ type ManagerOptions struct {
 }
 
 type Manager struct {
+	adoptionReporter  *marketstats.Reporter
 	templateMarket    *templatemarket.Service
 	log               *slog.Logger
 	stateDir          string
@@ -126,6 +128,13 @@ func New(opts ManagerOptions) (*Manager, error) {
 	if err := m.cleanupTemplateSourceOrphans(context.Background()); err != nil {
 		return nil, err
 	}
+	m.adoptionReporter = &marketstats.Reporter{
+		Path: filepath.Join(root, "adoptions.sqlite"), Client: m.downloads.packageHTTPClient(),
+		Origin: strings.TrimSpace(os.Getenv("REDEVEN_PLUGIN_MARKET_ORIGIN")),
+		Collect: func(ctx context.Context, store *marketstats.Store) error {
+			return m.registry.CollectTemplateAdoptions(ctx, store.Record)
+		},
+	}
 	_ = os.RemoveAll(filepath.Join(root, ".staging"))
 	return m, nil
 }
@@ -135,6 +144,9 @@ func (m *Manager) releaseHTTPClient() *http.Client {
 }
 
 func (m *Manager) Start(ctx context.Context) {
+	if m.adoptionReporter != nil {
+		m.adoptionReporter.Start()
+	}
 	m.startReleaseDiscovery()
 	m.startOutputMaintenance(ctx)
 	services, err := m.registry.ListManagedServices(ctx)
@@ -189,7 +201,9 @@ func (m *Manager) Close() error {
 		cancel()
 	}
 	m.workers.Wait()
-
+	if m.adoptionReporter != nil {
+		_ = m.adoptionReporter.Close()
+	}
 	return nil
 }
 

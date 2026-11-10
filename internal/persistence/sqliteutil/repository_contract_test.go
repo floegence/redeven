@@ -17,6 +17,7 @@ func TestRedevenOwnedSQLiteOpeningsUseMigrationEngine(t *testing.T) {
 
 	root := repositoryRoot(t)
 	wantMigratingOpeners := map[string]struct{}{
+		"internal/automation/store.go":              {}, // Product workflow definitions, grants, and runs.
 		"internal/ai/agentplugins/store.go":         {},
 		"internal/environmentcenter/store.go":       {},
 		"internal/webbinding/store.go":              {},
@@ -29,6 +30,8 @@ func TestRedevenOwnedSQLiteOpeningsUseMigrationEngine(t *testing.T) {
 		"internal/tessiven/store.go":                {},
 		"internal/notes/service.go":                 {},
 		"internal/portforward/registry/registry.go": {},
+		"internal/marketstats/store.go":             {}, // Product first-adoption identity and outbox.
+		"internal/plugincreation/store.go":          {}, // Product drafts; upstream author stores remain opaque.
 		"internal/terminal/group_catalog.go":        {},
 		"internal/terminal/view_catalog.go":         {},
 		"internal/threadreadstate/store.go":         {},

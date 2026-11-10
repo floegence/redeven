@@ -19,10 +19,12 @@ import (
 	"time"
 
 	template "github.com/floegence/redeven-service-templates/template"
+	"github.com/floegence/redeven/internal/marketstats"
 	"golang.org/x/sync/singleflight"
 )
 
 type Item struct {
+	Adoption *marketstats.Count `json:"adoption,omitempty"`
 	template.MarketTemplate
 	Classification string `json:"classification"`
 	Status         string `json:"status"`
@@ -43,6 +45,9 @@ type Service struct {
 }
 
 func Validate(item Item) error {
+	if item.Adoption != nil && !item.Adoption.Valid() {
+		return errors.New("invalid adoption evidence")
+	}
 	e := template.SourceExpectation{RepositoryID: item.Source.RepositoryID, CommitSHA: item.Source.CommitSHA, SHA256: item.SHA256}
 	if e.Validate() != nil || item.TemplateID != template.SourceIdentity(item.Source.RepositoryID, item.DocumentTemplateID) || item.Revision < 1 || item.Source.Ref == "" || !regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`).MatchString(item.Source.Repository) {
 		return errors.New("invalid template identity")
@@ -198,6 +203,21 @@ func (s *Service) refresh(ctx context.Context) (Snapshot, error) {
 	if previous.CheckedAt > 0 && out.Generation < previous.Generation {
 		return out, errors.New("template generation regressed")
 	}
+	ids := make([]string, 0, len(out.Items))
+	for _, item := range out.Items {
+		ids = append(ids, item.TemplateID)
+	}
+	stats, statsErr := marketstats.Fetch(ctx, &client, origin, "template", ids)
+	if statsErr != nil {
+		stats = make(map[string]*marketstats.Count, len(previous.Items))
+		for _, old := range previous.Items {
+			stats[old.TemplateID] = old.Adoption
+		}
+	}
+	for index := range out.Items {
+		out.Items[index].Adoption = stats[out.Items[index].TemplateID]
+	}
+
 	out.CheckedAt = time.Now().UnixMilli()
 	raw, err := json.Marshal(out)
 	if err != nil {

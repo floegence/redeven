@@ -276,7 +276,7 @@ func TestServiceRefreshUsesCatalogInstallPreviewWithoutLatestRequest(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(requestedPaths, []string{"/v1/catalog"}) {
+	if !slices.Equal(requestedPaths, []string{"/v1/catalog", "/v1/adoptions"}) {
 		t.Fatalf("requested paths = %v", requestedPaths)
 	}
 	if len(snapshot.Plugins) != 1 || snapshot.Plugins[0].Release == nil || snapshot.Plugins[0].Release.Version != "4.0.0" {

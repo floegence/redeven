@@ -6,6 +6,18 @@ import { enUSActivityChrome } from './activityChrome';
 import { enUSDebugConsole } from './debugConsole';
 
 export const enUS = defineDictionary({
+  marketStatistics: {
+    sort: 'Sort',
+    popular: 'Popular · 30 days',
+    total: 'Total adoption',
+    updated: 'Recently updated',
+    name: 'Name',
+    installs: '{count} installations',
+    deployments: '{count} deployments',
+    unknown: 'No statistics yet',
+    unknownDetail: 'No reported adoption yet. Historical usage is not included.',
+    detail: '{total} adopting environments · {recent} in the last 30 days. Collected since {since}; updated {sampled}. Self-reported, not a count of people.',
+  },
  automation: {"title": "Automations"},
   storage: {
     usage: "Space usage",

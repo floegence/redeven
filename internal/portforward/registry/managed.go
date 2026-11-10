@@ -1144,6 +1144,9 @@ func (r *Registry) FinalizeManagedOperation(ctx context.Context, op ManagedOpera
 			return ErrManagedServiceNotFound
 		}
 	}
+	if err := recordTemplateAdoption(tx, op); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

@@ -659,6 +659,18 @@ describe('plugin lifecycle client integration', () => {
     await expect(lifecycle.installExternalPackage(exampleInspection())).rejects.toBeInstanceOf(ExternalPackageInspectionTerminalError);
   });
 
+  it('observes statistics changes independently of immutable catalog generation', async () => {
+    const { mocks } = createClientHarness();
+    const next = structuredClone(OFFICIAL_PLUGIN_MARKET_SNAPSHOT);
+    next.plugins[0].adoption = { total: 12, recent: 3, started_at: 1, sampled_at: 2 };
+    const load = vi.fn().mockResolvedValueOnce(OFFICIAL_PLUGIN_MARKET_SNAPSHOT).mockResolvedValue(next);
+    const lifecycle = createPluginLifecycleAPI(mocks as unknown as PluginPlatformClient, undefined, load);
+    await lifecycle.loadCachedMarketCatalog();
+    expect(await lifecycle.loadCachedMarketCatalog()).toMatchObject({ generation: next.generation, changed: true });
+    expect((await lifecycle.loadInventoryProjection()).items[0].officialCatalog?.adoption?.total).toBe(12);
+    expect(await lifecycle.loadCachedMarketCatalog()).toMatchObject({ generation: next.generation, changed: false });
+  });
+
   it('queries an admitted receipt after inspection expiry without resubmitting', async () => {
     const { lifecycle, mocks } = createClientHarness();
     const inspection = exampleInspection();

@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/floegence/redeven/internal/persistence/sqliteutil"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/floegence/redeven/internal/persistence/sqliteutil"
 )
 
 func TestTemplateSourcesMigrationPreservesV4AndRollsBack(t *testing.T) {
@@ -31,8 +32,8 @@ func TestTemplateSourcesMigrationPreservesV4AndRollsBack(t *testing.T) {
 			}
 			db.Close()
 			spec := registrySchemaSpec()
-			if spec.CurrentVersion != 8 {
-				t.Fatal("source and entrance migrations must append versions 5 through 8")
+			if spec.CurrentVersion != 9 {
+				t.Fatal("source and entrance migrations must append versions 5 through 9")
 			}
 			if rollback {
 				spec.Migrations[3].Apply = func(tx *sql.Tx) error {

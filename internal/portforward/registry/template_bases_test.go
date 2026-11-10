@@ -66,7 +66,7 @@ func TestPersonalTemplateBaseMigrationIsAtomic(t *testing.T) {
 			defer migrated.Close()
 			var version int
 			migrated.QueryRow(`PRAGMA user_version`).Scan(&version)
-			want := 8
+			want := registryCurrentSchemaVersion
 			if rollback {
 				want = 7
 			}

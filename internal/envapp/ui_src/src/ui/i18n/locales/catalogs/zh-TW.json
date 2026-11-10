@@ -8412,5 +8412,17 @@
   },
   "automation": {
     "title": "自動化"
+  },
+  "marketStatistics": {
+    "sort": "排序",
+    "popular": "熱門 · 近30天",
+    "total": "累計採用",
+    "updated": "最近更新",
+    "name": "名稱",
+    "installs": "{count} 次安裝",
+    "deployments": "{count} 次部署",
+    "unknown": "尚無統計",
+    "unknownDetail": "尚無採用紀錄，不包含歷史使用量。",
+    "detail": "{total} 個環境採用 · 近30天新增 {recent} 個。自 {since} 開始統計，更新於 {sampled}。資料由用戶端回報，不代表使用者人數。"
   }
 }

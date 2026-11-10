@@ -13,7 +13,7 @@ Redeven allocates feature roots; published upstream owners retain opaque formats
 
 `StateRoot` resolves from explicit input, `REDEVEN_STATE_ROOT`, then `~/.redeven`; `StateDir` is its `local-environment` child. Desktop credentials/preferences remain in Electron userData, environment registrations in StateRoot/catalog, independent Gateway and Center in their explicitly selected roots. An Environment backup is not a Desktop profile or external-project backup.
 
-ReDevPlugin receives only `StateDir/apps/plugins/platform`, including its control/data/assets, host adapters and author workspaces. Host migrations, SQL and recovery remain upstream. Retired root-level plugin files block plugin admission unchanged. Product draft records remain in apps/plugin-creation; market snapshots in apps/plugins. Flower Agent Plugins remain separately owned under ai/agent-plugins.
+ReDevPlugin receives only `StateDir/apps/plugins/platform`, including its control/data/assets, host adapters and author workspaces. Host migrations, SQL and recovery remain upstream. Retired root-level plugin files block plugin admission unchanged. Product draft records remain in apps/plugin-creation; market snapshots and the product-owned `market-adoptions/` outbox in apps/plugins, outside the opaque platform root. Flower Agent Plugins remain separately owned under ai/agent-plugins.
 
 Managed skills use `apps/skills/{packages,state.json,sources.json}` in the selected Environment. Explicit `.agents/skills` remains shared user content. Managed ancestors and metadata reject symlinks/non-directory placement. Disabled/source decisions follow managed files; retired metadata blocks Flower admission. No silent HOME-based fallback imports another Environment's managed skills.
 

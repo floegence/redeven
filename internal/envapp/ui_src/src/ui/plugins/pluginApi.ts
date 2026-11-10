@@ -51,6 +51,7 @@ export function createPluginLifecycleAPI(
   let catalog: readonly OfficialPluginCatalogItem[] = catalogSeed ?? [];
   let marketUnavailable = false;
   let marketGeneration: number | undefined;
+  let adoptionEvidence = '';
   const listInstalledPlugins = async (options: PluginRequestOptions = {}): Promise<ReDevPluginRecord[]> => {
     const result = await client.catalog(options);
     return result.plugins;
@@ -61,7 +62,14 @@ export function createPluginLifecycleAPI(
     if (marketGeneration !== undefined && snapshot.generation < marketGeneration) {
       return { generation: marketGeneration, changed: false, stale: marketUnavailable };
     }
-    const changed = marketGeneration !== snapshot.generation;
+    // Statistics are passive evidence and intentionally do not change the
+    // immutable package catalog generation. Compare their closed fields too.
+    const nextAdoptionEvidence = JSON.stringify(snapshot.plugins.map(plugin => [
+      plugin.plugin_id, plugin.adoption?.total, plugin.adoption?.recent,
+      plugin.adoption?.started_at, plugin.adoption?.sampled_at,
+    ]));
+    const changed = marketGeneration !== snapshot.generation || adoptionEvidence !== nextAdoptionEvidence;
+    adoptionEvidence = nextAdoptionEvidence;
     catalog = nextCatalog;
     marketGeneration = snapshot.generation;
     marketUnavailable = false;

@@ -1,3 +1,4 @@
+import { createMarketOrder, type MarketSort } from '../market/adoption';
 import { SettingsSelect as Select } from './settings/SettingsSelect';
 import { SettingsResourceHeader, SettingsResourceList, SettingsResourceRow } from './settings/SettingsResources';
 import {createServiceTemplateMarket} from './serviceTemplateMarket';
@@ -2385,6 +2386,8 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   const [templateDrawerView, setTemplateDrawerView] = createSignal<TemplateDrawerView>('catalog');
   const [templateCategory, setTemplateCategory] = createSignal<ServiceTemplateCategory>('all');
   const [templateSearch, setTemplateSearch] = createSignal('');
+  const [templateSort, setTemplateSort] = createSignal<MarketSort>('popular');
+  const [templateSortRevision, setTemplateSortRevision] = createSignal(0);
   const [templateCollection, setTemplateCollection] = createSignal<ServiceTemplateCollection>('discover');
   const market = createServiceTemplateMarket(() => templateDrawerOpen() && templateCollection() !== 'library', () => JSON.stringify([managedResource.identity(), ctx.resourceCacheAccess?.().generation]), canManageManagedService);
   const marketItems = market.items, marketLoading = market.loading, marketStale = market.stale, marketError = market.error;
@@ -2924,7 +2927,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
       const installedService = installedServiceForTemplate(item.template_id);
       const openUnavailableReason = templateOpenUnavailableReason(installedService);
       return {
-        id: item.template_id, name: locale?.name ?? item.document_template_id, description: locale?.description ?? '',
+        id: item.template_id, adoption:item.adoption, updatedAt:item.updated_at, name: locale?.name ?? item.document_template_id, description: locale?.description ?? '',
         source: 'git', classification: item.classification, marketplace: true, kind: item.deployment as ServiceTemplateKind,
         icon: item.icon?.media_type === 'image/svg+xml' ? {...item.icon, media_type: 'image/svg+xml'} : undefined,
         deploymentLabel: managedDeploymentLabel(item.deployment as ManagedDeployment, i18n), revision: item.revision,
@@ -2946,9 +2949,15 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     },
     { host: 0, container: 0, compose: 0 },
   ));
-  const filteredTemplates = createMemo(() => templatePresentations().filter(template =>
+  const matchingTemplates = createMemo(() => templatePresentations().filter(template =>
     (templateCategory() === 'all' || template.kind === templateCategory()) && matchesServiceTemplate(template, templateSearch()),
   ));
+  const rankedTemplates = createMarketOrder(
+    matchingTemplates, item => item, templateSort,
+    () => `${i18n.locale()}:${templateCollection()}:${templateSearch()}:${templateCategory()}:${templateSortRevision()}`,
+    () => JSON.stringify([managedResource.identity(), ctx.resourceCacheAccess?.().generation]),
+  );
+  const filteredTemplates = () => templateCollection() === 'library' ? matchingTemplates() : rankedTemplates();
   const selectedTemplatePresentation = createMemo(() => {
     const template = selectedTemplate();
     return template ? templatePresentation(template) : null;
@@ -4265,9 +4274,10 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
             <ServiceTemplateCatalog
               toolbar={<ServiceTemplateNavigation collection={templateCollection()} onChange={setTemplateCollection}
                 refreshing={marketLoading()} stale={marketStale()} error={marketError()}
-                canRefresh={canManageManagedService()} onRefresh={() => void market.refresh()} />}
+                canRefresh={canManageManagedService()} onRefresh={() => void market.refresh().finally(() => setTemplateSortRevision(v => v + 1))} />}
               category={templateCategory()}
               query={templateSearch()}
+              sort={templateSort()} onSortChange={templateCollection() === 'library' ? undefined : setTemplateSort}
               hostCount={templateCounts().host}
               containerCount={templateCounts().container}
               composeCount={templateCounts().compose}

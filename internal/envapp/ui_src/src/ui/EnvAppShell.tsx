@@ -1672,7 +1672,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const requestedOwner = pluginInventorySource();
     const synchronize = async () => {
       if (!requestedOwner || pluginInventorySource() !== requestedOwner) return;
-      if (!forceInventory && pluginMarketInventoryOwner === requestedOwner && result.generation <= pluginMarketInventoryGeneration) return;
+      if (!forceInventory && pluginMarketInventoryOwner === requestedOwner
+        && (result.generation < pluginMarketInventoryGeneration
+          || (result.generation === pluginMarketInventoryGeneration && !result.changed && !pluginInventoryError()))) return;
       const projection = await refetchPluginInventory();
       if (projection && pluginInventorySource() === requestedOwner) {
         pluginMarketInventoryOwner = requestedOwner;

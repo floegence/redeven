@@ -1,3 +1,4 @@
+import type { AdoptionCount } from '../market/adoption';
 export type PluginLifecycleState =
   | 'not_installed'
   | 'installed'
@@ -88,6 +89,8 @@ export type PluginMarketSnapshot = {
   stale: boolean;
   source: 'remote' | 'cache';
   plugins: Array<{
+    adoption?: AdoptionCount;
+    updated_at?: string;
     plugin_id: string;
     publisher_id: string;
     source_kind: 'official' | 'community';
@@ -170,6 +173,8 @@ export type OfficialPluginPermission = {
 };
 
 export type OfficialPluginCatalogItem = {
+  adoption?: AdoptionCount;
+  updatedAt?: string;
   pluginID: string;
   publisherID: string;
   sourceKind: 'official' | 'community';

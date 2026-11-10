@@ -17,7 +17,7 @@ import (
 
 const (
 	registrySchemaKind           = "portforward_registry_v2"
-	registryCurrentSchemaVersion = 8
+	registryCurrentSchemaVersion = 9
 )
 
 func registrySchemaSpec() sqliteutil.Spec {
@@ -36,8 +36,9 @@ func registrySchemaSpec() sqliteutil.Spec {
 			{FromVersion: 5, ToVersion: 6, Apply: migrateRegistryV5ToV6},
 			{FromVersion: 6, ToVersion: 7, Apply: migrateRegistryV6ToV7},
 			{FromVersion: 7, ToVersion: 8, Apply: migrateRegistryV7ToV8},
+			{FromVersion: 8, ToVersion: 9, Apply: migrateRegistryV8ToV9},
 		},
-		Verify: func(tx *sql.Tx) error { return verifyRegistryVersion(tx, 8) },
+		Verify: func(tx *sql.Tx) error { return verifyRegistryVersion(tx, 9) },
 	}
 }
 
@@ -83,7 +84,10 @@ func initializeCurrentRegistry(tx *sql.Tx) error {
 	if err := applyTemplateVersionsSchema(tx); err != nil {
 		return err
 	}
-	return applyTemplateBasesSchema(tx)
+	if err := applyTemplateBasesSchema(tx); err != nil {
+		return err
+	}
+	return applyAdoptionsSchema(tx)
 }
 
 func initializeRegistryV1(tx *sql.Tx) error {
@@ -265,6 +269,11 @@ func verifyRegistryShape(tx *sql.Tx, version int) error {
 			return err
 		}
 	}
+	if version >= 9 {
+		if err := applyAdoptionsSchema(expected); err != nil {
+			return err
+		}
+	}
 	read := func(source *sql.Tx) ([]string, error) {
 		rows, err := source.Query(`SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name <> '__redeven_db_meta' ORDER BY type, name`)
 		if err != nil {
@@ -326,6 +335,10 @@ func verifyRegistryVersion(tx *sql.Tx, version int) error {
 		wantTables = append(wantTables, "managed_web_service_template_bases")
 		slices.Sort(wantTables)
 	}
+	if version >= 9 {
+		wantTables = append(wantTables, "managed_web_service_adoptions")
+		slices.Sort(wantTables)
+	}
 	if !slices.Equal(tables, wantTables) {
 		return fmt.Errorf("port forward registry v2 table mismatch: got %v, want %v", tables, wantTables)
 	}
@@ -354,6 +367,9 @@ func verifyRegistryVersion(tx *sql.Tx, version int) error {
 	}
 	if version >= 8 {
 		wantColumns["managed_web_service_template_bases"] = []string{"template_id", "source_template_id", "sha256"}
+	}
+	if version >= 9 {
+		wantColumns["managed_web_service_adoptions"] = []string{"template_id", "occurred_at"}
 	}
 	for table, want := range wantColumns {
 		got, err := sqliteutil.TableColumnNamesTx(tx, table)

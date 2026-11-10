@@ -4,6 +4,7 @@
   [data-plugin-center-toolbar-primary] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 4px 12px; }
   [data-plugin-center-toolbar-primary] > div:first-child { min-width: 0; }
   [data-plugin-center-toolbar-primary] > label { grid-column: 1 / -1; grid-row: 2; order: 0; width: auto; max-width: none; margin: 0 52px 0 0; }
+  .plugin-center-sorting { grid-column: 1 / -1; grid-row: 3; }
   [data-plugin-center-search] { height: 44px; font-size: var(--floe-type-control); }
   .plugin-center-management { grid-column: 2; grid-row: 1; gap: 2px; }
   .plugin-center-management button, .plugin-center-management [role="button"] { min-width: 44px; height: 44px; }

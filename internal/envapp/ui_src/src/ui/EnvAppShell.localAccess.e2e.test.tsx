@@ -2610,6 +2610,41 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
+  it('projects changed adoption evidence without a new catalog generation or reopening Plugin Center', async () => {
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    pluginLifecycleMocks.loadCachedMarketCatalog
+      .mockResolvedValueOnce({ generation: 13, changed: true, stale: false })
+      .mockResolvedValueOnce({ generation: 13, changed: true, stale: false });
+    pluginLifecycleMocks.loadInventoryProjection
+      .mockResolvedValueOnce({ items: [], marketUnavailable: false })
+      .mockResolvedValueOnce(examplePluginProjection('enabled'));
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    try {
+      await flushUntil(() => pluginLifecycleMocks.connectPluginMarketEventStream.mock.calls.length === 1, 40);
+      await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
+
+      pluginLifecycleMocks.emitMarketEvent({
+        seq: 2,
+        state: 'ready',
+        generation: 13,
+        stale: false,
+        checked_at: '2026-09-03T01:00:00Z',
+      });
+
+      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
+        (tile: any) => tile.kind === 'plugin' && tile.item?.pluginID === examplePluginCatalog.pluginID,
+      ), 40);
+      expect(pluginLifecycleMocks.loadInventoryProjection).toHaveBeenCalledTimes(2);
+      expect(pluginLifecycleMocks.refreshMarketCatalog).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  }, 10000);
+
   it('serializes stream updates and an explicit inventory refresh without suppressing either result', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -5444,14 +5479,13 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
 
       const notesButton = host.querySelector('button[aria-label="Notes overlay"]');
-      const appearanceButton = host.querySelector('button[aria-label="Settings"]') as HTMLButtonElement | null;
 
       expect(notesButton).toBeTruthy();
       expect(notesButton?.getAttribute('data-tooltip')).toBe('Notes overlay (⌘.)');
       expect(host.querySelector('button[aria-label="Command palette"]')).toBeNull();
       expect(host.querySelector('[data-envapp-theme-trigger]')).toBeNull();
       expect(host.querySelector('button[aria-label="Change appearance"]')).toBeNull();
-      expect(appearanceButton).toBeNull();
+      expect(host.querySelector('button[aria-label="Settings"]')).toBeNull();
     } finally {
       dispose();
     }
@@ -5494,7 +5528,6 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
 
       const notesButton = host.querySelector('button[aria-label="Notes overlay"]') as HTMLButtonElement | null;
-      const appearanceButton = host.querySelector('button[aria-label="Settings"]');
       expect(host.querySelector('button[aria-label="Command palette"]')).toBeNull();
       expect(notesButton).toBeTruthy();
       expect(notesButton?.getAttribute('data-tooltip')).toBeNull();
@@ -5506,7 +5539,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
       expect(host.querySelector('[data-envapp-theme-trigger]')).toBeNull();
       expect(host.querySelector('button[aria-label="Change appearance"]')).toBeNull();
-      expect(appearanceButton).toBeNull();
+      expect(host.querySelector('button[aria-label="Settings"]')).toBeNull();
     } finally {
       dispose();
     }

@@ -169,6 +169,8 @@ function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCa
     const defaultLocale = presentation.locales.find((locale) => locale.locale === presentation.default_locale);
     if (!defaultLocale) return [];
     return [{
+      adoption: plugin.adoption,
+      updatedAt: plugin.updated_at,
       pluginID: plugin.plugin_id,
       publisherID: plugin.publisher_id,
       sourceKind: plugin.source_kind,

@@ -1,3 +1,4 @@
+import { MarketAdoption } from '../market/MarketAdoption';
 import { createFlowerContextTarget } from '../flower/FlowerContextSource';
 import { StableText, Button, Card, Dropdown, type DropdownItem } from '@floegence/floe-webapp-core/ui';
 import { Show, type JSX } from 'solid-js';
@@ -138,7 +139,9 @@ function PluginDirectoryCard(props: Parameters<typeof PluginCenterItem>[0]): JSX
             <span class="line-clamp-2 break-words text-[13px] font-medium leading-[18px]" title={displayName()} lang={presentation()?.resolved_locale} dir="auto">{displayName()}</span>
             <span class="mt-1 flex flex-wrap gap-1">
               <PluginSourceBadge item={props.item} />
+
             </span>
+            <Show when={props.item.officialCatalog}><span class="block h-5"><MarketAdoption kind="plugin" value={props.item.officialCatalog?.adoption} /></span></Show>
           </span>
         </span>
         <Show when={(runtimeRecovery() && runtimeRecovery()?.state !== 'ready') || (summary()?.trim() && summary()?.trim() !== displayName().trim())}>

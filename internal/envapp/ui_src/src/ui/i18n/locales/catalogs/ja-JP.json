@@ -8412,5 +8412,17 @@
   },
   "automation": {
     "title": "自動化"
+  },
+  "marketStatistics": {
+    "sort": "並べ替え",
+    "popular": "人気 · 過去30日",
+    "total": "累計導入数",
+    "updated": "最近の更新",
+    "name": "名前",
+    "installs": "{count} 件のインストール",
+    "deployments": "{count} 件のデプロイ",
+    "unknown": "統計はまだありません",
+    "unknownDetail": "導入の報告はまだありません。過去の使用状況は含まれません。",
+    "detail": "導入環境数 {total} · 過去30日 {recent}。集計開始 {since}、更新 {sampled}。クライアントからの報告値であり、利用人数ではありません。"
   }
 }

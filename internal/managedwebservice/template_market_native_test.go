@@ -6,14 +6,17 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	templatecontract "github.com/floegence/redeven-service-templates/template"
+	"github.com/floegence/redeven/internal/marketstats"
 )
 
 // This opt-in product acceptance uses task-owned processes, workspaces and
@@ -41,7 +44,38 @@ func runTemplateNativeLifecycle(t *testing.T, personal bool) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { os.RemoveAll(root) })
+			var receipts []marketstats.Event
+			var receiptMu sync.Mutex
+			collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var receipt marketstats.Event
+				if err := json.NewDecoder(r.Body).Decode(&receipt); err != nil {
+					t.Error(err)
+					w.WriteHeader(400)
+					return
+				}
+				receiptMu.Lock()
+				receipts = append(receipts, receipt)
+				receiptMu.Unlock()
+				json.NewEncoder(w).Encode(map[string]bool{"accepted": true})
+			}))
+			t.Cleanup(collector.Close)
+			t.Setenv("REDEVEN_PLUGIN_MARKET_ORIGIN", collector.URL)
 			m := openDockerManagementTest(t, root, false)
+			verifyReceipt := func(id string) {
+				t.Helper()
+				if err := m.adoptionReporter.Flush(ctx); err != nil {
+					t.Fatal(err)
+				}
+				receiptMu.Lock()
+				defer receiptMu.Unlock()
+				want := 1
+				if personal {
+					want = 0
+				}
+				if len(receipts) != want || (!personal && (receipts[0].ItemID != id || receipts[0].Kind != "template")) {
+					t.Fatalf("native receipt mismatch: %+v", receipts)
+				}
+			}
 			image := "busybox:1.36.1@" + os.Getenv("REDEVEN_TEMPLATE_MARKET_IMAGE_DIGEST")
 			spec := TemplateSpec{SchemaVersion: 6, Kind: kind, Endpoint: WebEndpointSpec{Scheme: "http", ContainerPort: 8080, StartupTimeout: 15}}
 			switch kind {
@@ -129,6 +163,15 @@ func runTemplateNativeLifecycle(t *testing.T, personal bool) {
 				dockerLifecycleOperation(t, cleanupCtx, m, op)
 			})
 			dockerLifecycleOperation(t, ctx, m, &created.Operation)
+			adopted := map[string]int64{}
+			if err := m.registry.CollectTemplateAdoptions(ctx, func(_ context.Context, _ string, id string, at int64) error { adopted[id] = at; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			if (!personal && (len(adopted) != 1 || adopted[req.TemplateID] <= 0)) || (personal && len(adopted) != 0) {
+				t.Fatalf("native adoption mismatch: %+v", adopted)
+			}
+
+			verifyReceipt(req.TemplateID)
 			service := dockerLifecycleService(t, ctx, m, id)
 			t.Logf("owned service=%s kind=%s port=%d state=%s", id, kind, service.RuntimePort, root)
 			if kind != DeploymentHost {
@@ -213,6 +256,7 @@ func runTemplateNativeLifecycle(t *testing.T, personal bool) {
 			if response.StatusCode != http.StatusOK {
 				t.Fatalf("open status=%d", response.StatusCode)
 			}
+			verifyReceipt(req.TemplateID)
 			if personal {
 				if dir := os.Getenv("REDEVEN_PERSONAL_TEMPLATE_EVIDENCE"); dir != "" {
 					input, _ := json.Marshal(map[string]any{"url": fmt.Sprintf("http://127.0.0.1:%d/", service.RuntimePort), "screenshot": filepath.Join(dir, string(kind)+"-app.png")})

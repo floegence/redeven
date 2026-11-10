@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/floegence/redeven/internal/marketstats"
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	pluginmanifest "github.com/floegence/redevplugin/v3/pkg/manifest"
 	"github.com/floegence/redevplugin/v3/pkg/pluginidentity"
@@ -51,6 +52,7 @@ type LatestPointer struct {
 }
 
 type PluginSummary struct {
+	UpdatedAt    string              `json:"updated_at,omitempty"`
 	PluginID     string              `json:"plugin_id"`
 	PublisherID  string              `json:"publisher_id"`
 	SourceKind   string              `json:"source_kind"`
@@ -231,6 +233,8 @@ type PluginDetailResponse struct {
 }
 
 type CatalogPlugin struct {
+	Adoption     *marketstats.Count  `json:"adoption,omitempty"`
+	UpdatedAt    string              `json:"updated_at,omitempty"`
 	PluginID     string              `json:"plugin_id"`
 	PublisherID  string              `json:"publisher_id"`
 	SourceKind   string              `json:"source_kind"`
@@ -277,8 +281,11 @@ func validateSnapshot(snapshot Snapshot) error {
 	}
 	seen := make(map[string]struct{}, len(snapshot.Plugins))
 	for _, plugin := range snapshot.Plugins {
+		if plugin.Adoption != nil && !plugin.Adoption.Valid() {
+			return invalid("invalid adoption evidence")
+		}
 		if err := validatePluginSummary(PluginSummary{
-			PluginID: plugin.PluginID, PublisherID: plugin.PublisherID, SourceKind: plugin.SourceKind, Presentation: plugin.Presentation,
+			UpdatedAt: plugin.UpdatedAt, PluginID: plugin.PluginID, PublisherID: plugin.PublisherID, SourceKind: plugin.SourceKind, Presentation: plugin.Presentation,
 			Categories: plugin.Categories, Channels: plugin.Channels, Latest: plugin.Latest,
 		}); err != nil {
 			return err
@@ -300,6 +307,11 @@ func validateSnapshot(snapshot Snapshot) error {
 }
 
 func validatePluginSummary(plugin PluginSummary) error {
+	if plugin.UpdatedAt != "" {
+		if _, err := time.Parse(time.RFC3339Nano, plugin.UpdatedAt); err != nil {
+			return invalid("catalog update time is invalid")
+		}
+	}
 	if plugin.SourceKind != "official" && plugin.SourceKind != "community" {
 		return invalid("catalog source kind is invalid")
 	}

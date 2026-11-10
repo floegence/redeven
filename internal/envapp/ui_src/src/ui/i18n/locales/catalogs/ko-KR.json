@@ -8412,5 +8412,17 @@
   },
   "automation": {
     "title": "자동화"
+  },
+  "marketStatistics": {
+    "sort": "정렬",
+    "popular": "인기 · 최근 30일",
+    "total": "누적 도입",
+    "updated": "최근 업데이트",
+    "name": "이름",
+    "installs": "설치 {count}회",
+    "deployments": "배포 {count}회",
+    "unknown": "통계 없음",
+    "unknownDetail": "아직 도입 기록이 없습니다. 이전 사용량은 포함하지 않습니다.",
+    "detail": "도입 환경 {total}개 · 최근 30일 {recent}개. {since}부터 집계, {sampled} 업데이트. 클라이언트 보고 수치이며 사용자 수가 아닙니다."
   }
 }

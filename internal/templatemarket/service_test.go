@@ -146,3 +146,31 @@ func TestInvalidIdentityCannotEnterCache(t *testing.T) {
 		t.Fatal("invalid cache was used")
 	}
 }
+
+func TestAdoptionEvidenceIsOptionalAndRetainedAcrossRestart(t *testing.T) {
+	item := marketItem("adoption")
+	unavailable := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/adoptions" {
+			if unavailable {
+				w.WriteHeader(503)
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{"item_id": item.TemplateID, "total": 12, "recent": 3}}, "meta": map[string]any{"started_at": 1, "sampled_at": time.Now().UnixMilli(), "window_days": 30}})
+			return
+		}
+		json.NewEncoder(w).Encode(catalogPage([]Item{item}, 1, nil))
+	}))
+	defer server.Close()
+	s := Service{Origin: server.URL, Path: filepath.Join(t.TempDir(), "catalog.json")}
+	got, err := s.Refresh(t.Context())
+	if err != nil || got.Items[0].Adoption == nil || got.Items[0].Adoption.Total != 12 {
+		t.Fatal(got, err)
+	}
+	unavailable = true
+	restarted := Service{Origin: server.URL, Path: s.Path}
+	got, err = restarted.Refresh(t.Context())
+	if err != nil || got.Items[0].Adoption == nil || got.Items[0].Adoption.Total != 12 {
+		t.Fatal("optional failure discarded saved counts", got, err)
+	}
+}

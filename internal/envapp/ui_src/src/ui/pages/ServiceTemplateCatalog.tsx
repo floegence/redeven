@@ -1,3 +1,5 @@
+import { MarketAdoption, MarketSortControl } from '../market/MarketAdoption';
+import type { AdoptionCount, MarketSort } from '../market/adoption';
 import type { Spec, TemplateParameter, HostTemplateSpec, ContainerTemplateSpec, ContainerMountSpec } from '@floegence/redeven-service-templates';
 import { For, Show, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
@@ -75,6 +77,8 @@ export type HostLifecyclePlan = Readonly<{
 
 export type ServiceTemplatePresentation = Readonly<{
   id: string;
+  adoption?: AdoptionCount;
+  updatedAt?: string;
   name: string;
   description: string;
   source: 'builtin' | 'custom' | 'git';
@@ -363,6 +367,8 @@ export type ServiceTemplateCatalogProps = Readonly<{
   toolbar?: JSX.Element;
   category: ServiceTemplateCategory;
   query: string;
+  sort?: MarketSort;
+  onSortChange?: (sort: MarketSort) => void;
   hostCount: number;
   containerCount: number;
   composeCount?: number;
@@ -489,6 +495,7 @@ export function ServiceTemplateIdentity(props: {
           </Show>
         </div>
         }>{props.metadata}</Show>
+        <Show when={props.template.marketplace}><div class="flex h-5 min-w-0"><MarketAdoption kind="template" value={props.template.adoption} /></div></Show>
       </div>
     </div>
   );
@@ -813,8 +820,6 @@ export function ServiceTemplateCatalog(props: ServiceTemplateCatalogProps): JSX.
   const selectTemplate = (id: string) => props.selection ? props.selection.onChange(id) : setRequestedTemplateID(id);
   const builtInTemplates = createMemo(() => props.templates.filter((template) => template.source === 'builtin'));
   const gitTemplates = createMemo(() => props.templates.filter((template) => template.source === 'git' && !template.classification));
-  const officialTemplates = createMemo(() => props.templates.filter(template => template.classification === 'official'));
-  const communityTemplates = createMemo(() => props.templates.filter(template => template.classification === 'community'));
   const customTemplates = createMemo(() => props.templates.filter((template) => template.source === 'custom'));
   const selectedTemplate = createMemo(() => {
     const requestedID = props.selection ? props.selection.templateID : requestedTemplateID();
@@ -859,6 +864,7 @@ export function ServiceTemplateCatalog(props: ServiceTemplateCatalogProps): JSX.
               aria-label={i18n.t('webServices.managed.searchTemplates')}
             />
           </div>
+          <Show when={props.onSortChange}><MarketSortControl value={props.sort ?? "popular"} onChange={value => props.onSortChange?.(value)} /></Show>
           <Show when={props.onImport}><Button size="md" variant="outline" class="shrink-0" disabled={!props.canManage} onClick={() => props.onImport?.()}>{i18n.t('webServices.sources.import')}</Button></Show>
           <Dropdown
             align="end"
@@ -932,9 +938,7 @@ export function ServiceTemplateCatalog(props: ServiceTemplateCatalogProps): JSX.
                         onSelect={selectTemplate}
                         onKeyDown={moveRowSelection}
                       />
-                      <For each={[{title: i18n.t('webServices.market.official'), templates: officialTemplates()}, {title: i18n.t('webServices.market.community'), templates: communityTemplates()}]}>{group =>
-                        <TemplateGroup title={group.title} description="" templates={group.templates} selectedTemplateID={selectedTemplate()?.id} onSelect={selectTemplate} onKeyDown={moveRowSelection} />
-                      }</For>
+                      <TemplateGroup title={i18n.t('webServices.market.discover')} description="" templates={props.templates.filter(template => Boolean(template.classification))} selectedTemplateID={selectedTemplate()?.id} onSelect={selectTemplate} onKeyDown={moveRowSelection} />
                       <TemplateGroup
                         title={i18n.t('webServices.sources.groupTitle')}
                         description={i18n.t('webServices.sources.groupDescription')}

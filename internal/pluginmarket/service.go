@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/floegence/redeven/internal/hostnetwork"
+	"github.com/floegence/redeven/internal/marketstats"
 	"github.com/floegence/redevplugin/v3/pkg/pluginidentity"
 )
 
@@ -115,6 +116,21 @@ func (service *Service) Refresh(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, invalid("catalog generation moved backwards")
 	}
 	service.mu.RUnlock()
+	ids := make([]string, 0, len(snapshot.Plugins))
+	for _, p := range snapshot.Plugins {
+		ids = append(ids, p.PluginID)
+	}
+	stats, statsErr := marketstats.Fetch(ctx, service.httpClient, service.origin.String(), "plugin", ids)
+	if statsErr != nil && last != nil {
+		stats = make(map[string]*marketstats.Count, len(last.Plugins))
+		for _, old := range last.Plugins {
+			stats[old.PluginID] = old.Adoption
+		}
+	}
+	for index := range snapshot.Plugins {
+		snapshot.Plugins[index].Adoption = stats[snapshot.Plugins[index].PluginID]
+	}
+
 	if err := service.writeCache(snapshot); err != nil {
 		return Snapshot{}, fmt.Errorf("persist plugin market cache: %w", err)
 	}
@@ -256,7 +272,7 @@ func (service *Service) refresh(ctx context.Context) (Snapshot, error) {
 			}
 			seen[summary.PluginID] = struct{}{}
 			plugin := CatalogPlugin{
-				PluginID: summary.PluginID, PublisherID: summary.PublisherID, SourceKind: summary.SourceKind, Presentation: cloneCompactPresentation(summary.Presentation),
+				UpdatedAt: summary.UpdatedAt, PluginID: summary.PluginID, PublisherID: summary.PublisherID, SourceKind: summary.SourceKind, Presentation: cloneCompactPresentation(summary.Presentation),
 				Categories: slices.Clone(summary.Categories), Channels: slices.Clone(summary.Channels), Latest: summary.Latest,
 			}
 			if summary.Latest.AvailabilityStatus == "visible" {
@@ -395,6 +411,10 @@ func cloneSnapshot(snapshot Snapshot) Snapshot {
 	result.Plugins = make([]CatalogPlugin, len(snapshot.Plugins))
 	for index, plugin := range snapshot.Plugins {
 		result.Plugins[index] = plugin
+		if plugin.Adoption != nil {
+			copy := *plugin.Adoption
+			result.Plugins[index].Adoption = &copy
+		}
 		result.Plugins[index].Categories = slices.Clone(plugin.Categories)
 		result.Plugins[index].Channels = slices.Clone(plugin.Channels)
 		result.Plugins[index].Presentation = cloneCompactPresentation(plugin.Presentation)

@@ -7,7 +7,7 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-The market discovers passive evidence. Deployment requires exact originals acquired through Desktop or Runtime. Discovery never grants deployment authority. Pinned source review verifies the exact selected files; unavailable or changed sources remain explicit, and no second template format or registry is introduced.
+The market discovers passive template evidence and reports first successful adoption by stable identity. Redeven acquires exact originals through Desktop or Runtime; explicit deployment remains the execution boundary. Pinned source review verifies the selected files and exposes unavailable or changed sources. Browsing and statistics never grant execution authority or alter installed services; no second template format or registry is introduced.
 
 # Contract
 
@@ -30,7 +30,12 @@ Use published taxonomy All types/Host/Container/Docker Compose; semantic categor
 
 Search combines whitespace terms and Unicode width/case over displayed/all-localized names/descriptions, document/repository/path/default release. Source/type facets compose; counts apply source/search before type. Empty results reset to complete discovery. Refresh, including successful empty, preserves query/category/requested identity; environment fences replies. Stale/error feedback uses fixed refresh tooltip/live description under [continuity](../ui/page-loading-continuity.md), no new row. Save/import opens cleared My templates.
 
-Separate navigation, search/actions and facets. Wrap names/categories, clamp descriptions to two lines; list/detail scroll leaves Deploy reachable. Remote details show evidence; configuration follows acquisition. Floe keyboard controls and Official/Community grouping preserve ownership. Cover four official entries without bundled duplicates, search/facets, create/import, review/admission fences, locales and 320–1440px; Runtime covers legacy lifecycle/capabilities.
+Separate navigation, search/actions and facets. Wrap names/categories, clamp descriptions to two lines; list/detail scroll leaves Deploy reachable. Remote details show evidence; configuration follows acquisition. Floe keyboard controls, Official/Community badges and source filters preserve ownership across one ranked discovery list. Cover four official entries without bundled duplicates, search/facets, create/import, review/admission fences, locales and 320–1440px; Runtime covers legacy lifecycle/capabilities.
+
+## Adoption and ranking
+Registry schema 9 appends retained first-success evidence through the contiguous atomic migration lineage. Successful original-source install/retry_install records adoption in the terminal-operation transaction. Failure, cancellation, interruption, updates and personal copies do not count; uninstall retains evidence. The Runtime-owned reporter collects it into the product outbox independently of views, following [market statistics](plugin-market-consumption.md#adoption-statistics).
+
+Sort discovery by 30-day popularity, cumulative adoption, update time or name across both classifications. Passive statistics update numbers while preserving existing row positions; explicit sort/filter/refresh or an environment-authority change rebuilds ranking. Personal-library order is unchanged. Fixed-height statistics rows and tooltips show coverage/sample times without loading-text insertion or layout shifts.
 
 # Boundaries
 
@@ -43,3 +48,5 @@ Upstream owns acquisition/parsing/compatibility/byte checks; product owns UI/aut
 - November 9: older native/mock tests missed anonymous Desktop REST403/quota-zero; exact archive worked. Download success is not install/open proof. `desktop/scripts/check-template-source-acquisition.mjs` uses real sandboxed Electron preload/IPC/SDK without token/mock, saves four production snapshots and cleans up. Absolute evidence path becomes `REDEVEN_OFFICIAL_TEMPLATE_DESKTOP_SNAPSHOTS` input to independent Runtime byte/lifecycle verification, not unpinned API discovery.
 - `desktop/scripts/check-template-deployment.mjs` needs owned bundle/evidence. `REDEVEN_TEMPLATE_DEPLOYMENT_KIND` selects DeepSeek Host/Container: real Welcome/Environment, anonymous acquire/form/deploy/open, onboarding, UI workspace creation, host mount/reload and uninstall. Pinned community image lacks xdg-user-dir: automatic initial workspace fails, manual works; no credentialed model qualification. Compose uses explicit pinned `REDEVEN_TEMPLATE_MARKET_IMAGE` in a separately authored template. Assert progress, one submit, running/open and cleanup under `scripts/desktop_test_session.mjs`.
 - Earlier v0.8.2 official/native and container happy paths missed unavailable-source silent closure. UI tests `EnvPortForwardsPage`, `templateSourceAcquisition`, `serviceTemplateMarket`, `GitTemplateImport`, `ServiceTemplateCatalog`, `WebServicesPage` now cover automatic preparation, retry/prerequisites/expiry, token/isolation/pinned transfer, exact admission, search/facets and localized desktop/narrow geometry. Fixtures do not replace native qualification.
+
+- `internal/marketstats/store_test.go`, `internal/managedwebservice/adoptions_test.go`, `internal/portforward/registry/adoptions_test.go`, and `src/ui/market/MarketAdoption.browser.test.tsx`: durable deduplication/retry, atomic migration, all deployment kinds and fixed geometry. Native template acceptance also verifies exact one-time original receipts and personal-copy exclusion.

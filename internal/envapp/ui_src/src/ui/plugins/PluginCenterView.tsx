@@ -1,3 +1,5 @@
+import { createMarketOrder, type MarketSort } from '../market/adoption';
+import { MarketSortControl, MarketAdoption } from '../market/MarketAdoption';
 import { createFlowerContextTarget, registerFlowerPageReader } from '../flower/FlowerContextSource';
 import { PluginBackgroundStatus } from './PluginBackgroundStatus';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
@@ -215,6 +217,8 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
     closeDetails();
   };
 
+  const [marketSort, setMarketSort] = createSignal<MarketSort>('popular');
+  const [sortRevision, setSortRevision] = createSignal(0);
   const projection = createMemo(() => props.projection);
   const model = createMemo(() => buildPluginCenterModel(projection(), activeTab()));
   const allItems = createMemo(() => projection().items);
@@ -274,12 +278,24 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
         return [];
     }
   });
-  const visibleItems = createMemo(() => filterItems(tabItems(), {
+  const matchingItems = createMemo(() => filterItems(tabItems(), {
     query: query(),
     category: category(),
     source: sourceFilter(),
     lifecycle: lifecycleFilter(),
   }, i18n, i18n.locale()));
+  const orderedItems = createMarketOrder(
+    matchingItems,
+    item => ({
+      id: item.inventoryKey,
+      name: (item.officialCatalog && resolvePluginPresentation(item.officialCatalog, i18n.locale())?.plugin_name) || item.displayName,
+      adoption: item.officialCatalog?.adoption, updatedAt: item.officialCatalog?.updatedAt,
+    }),
+    marketSort,
+    () => `${i18n.locale()}:${activeTab()}:${query()}:${category()}:${sourceFilter()}:${lifecycleFilter()}:${sortRevision()}`,
+    () => props.pluginOwnerScope,
+  );
+  const visibleItems = () => activeTab() === 'discover' ? orderedItems() : matchingItems();
   const loading = createMemo(() => props.loading || Boolean(props.preparing));
   const errorMessage = createMemo(() => {
     const error = props.error ?? commandError();
@@ -560,6 +576,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
       discoverCount={model().discover.length}
       updatesCount={model().updates.length}
       onQueryInput={updateQuery}
+      sorting={<Show when={activeTab()==='discover'}><MarketSortControl value={marketSort()} onChange={setMarketSort} /></Show>}
       searchRef={(element) => { pluginCenterSearchRef = element; }}
       category={category()}
       onCategorySelect={(next) => {
@@ -572,7 +589,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
       onLifecycleFilter={(next) => { setLifecycleFilter(next); clearDetailSelection(); }}
       filtersActive={filtersActive()}
       onClearFilters={clearAllFilters}
-      onRefresh={() => void refreshInventory()}
+      onRefresh={() => void refreshInventory().finally(() => setSortRevision(v => v + 1))}
       onTabSelect={selectTab}
       canManage={canManage()}
       focusRequest={props.selectedInventoryKey ? undefined : props.focusRequest}
@@ -851,6 +868,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
 }
 
 function PluginCenterShell(props: {
+ sorting?: JSX.Element;
   showTitle?: boolean;
   idPrefix?: string;
   visible?: boolean;
@@ -988,6 +1006,7 @@ function PluginCenterShell(props: {
                 class="h-11 sm:h-8"
               />
           </label>
+          <div class="plugin-center-sorting">{props.sorting}</div>
           <div class="plugin-center-compact-filter"><Dropdown align="end" triggerAriaLabel={i18n.t('uiCopy.plugin.filterPlugins')}
             triggerClass="plugin-center-filter-trigger" trigger={<><Filter class="h-4 w-4" /><Show when={activeFilterCount()}><span>{activeFilterCount()}</span></Show></>}
             items={[{ id: 'clear', label: i18n.t('uiCopy.plugin.clearFilters'), disabled: !props.filtersActive }, ...filterGroups.map(group => ({ id: group.id, label: i18n.t('uiCopy.plugin.filterSelection', { dimension: group.dimension, value: group.items.find(item => item.id === group.value)?.label ?? '' }), children: group.items.map(item => ({ ...item, id: `${group.id}:${item.id}`, icon: () => item.id === group.value ? <Check class="h-4 w-4" /> : <span class="h-4 w-4" /> })) }))]}
@@ -1201,6 +1220,7 @@ export function PluginCenterDetails(props: {
                   <X class="h-4 w-4" />
                 </Button>
               </div>
+              <Show when={item().officialCatalog}><MarketAdoption kind="plugin" value={item().officialCatalog?.adoption} /></Show>
               <PluginIdentityHeader item={item()} description headingRef={(element) => { detailHeading = element; props.detailHeadingRef?.(element); }} headingId={props.headingId} />
 
               <Show when={props.runtimeRecovery}>

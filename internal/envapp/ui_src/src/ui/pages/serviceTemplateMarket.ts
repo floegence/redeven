@@ -1,8 +1,11 @@
+import type { AdoptionCount } from '../market/adoption';
 import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
 import type { MarketTemplate } from '@floegence/redeven-service-templates';
 import { fetchLocalApiJSON } from '../services/localApi';
 
 export type MarketItem = MarketTemplate & {
+  adoption?: AdoptionCount;
+  updated_at?: string;
   classification: 'official' | 'community';
   status: 'available' | 'unavailable';
 };
