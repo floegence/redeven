@@ -139,9 +139,13 @@ const openProduct = async (ready, draftID) => {
 };
 const threadDetail = async () => {
   const response = await page.request.get(new URL('/_redeven_proxy/api/ai/threads/' + encodeURIComponent(report.threadID), page.url()).href);
-  assert.equal(response.ok(), true);
-  const body = await response.json();
-  assert.equal(body.ok, true);
+  const text = await response.text();
+  if (!response.ok()) {
+    report.threadReadFailure = { phase: report.phase, status: response.status(), body: text };
+  }
+  assert.equal(response.ok(), true, `Thread detail HTTP ${response.status()}: ${text}`);
+  const body = JSON.parse(text);
+  assert.equal(body.ok, true, `Thread detail rejected: ${text}`);
   return body.data;
 };
 const completedTurn = async (priorTurn = '') => {
