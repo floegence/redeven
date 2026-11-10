@@ -105,7 +105,8 @@ function mount(overrides: Partial<FlowerSurfaceAdapter> = {}, savedThread = '') 
 
 const editor = () => page.getByRole('textbox');
 async function select(serviceID = 'orders') {
-  await expect.poll(() => host.querySelector(`.tessiven-service[data-service-id="${serviceID}"]`)).not.toBeNull();
+  // A cold graph worker must finish layout before selection is available.
+  await expect.poll(() => host.querySelector(`.tessiven-service[data-service-id="${serviceID}"]`), { timeout: 10000 }).not.toBeNull();
   host.querySelector<HTMLElement>(`.tessiven-service[data-service-id="${serviceID}"]`)!.click();
   await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
   await expect.element(editor()).toBeVisible();
