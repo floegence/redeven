@@ -1,10 +1,13 @@
 [data-plugin-center-view] { container: plugin-center / inline-size; }
 .plugin-center-compact-filter { display: none; }
-@container plugin-center (width < 768px) {
+.plugin-center-sorting { flex-shrink: 0; }
+.plugin-center-sort-control { display: flex; }
+.plugin-center-sort-control[hidden] { display: flex; visibility: hidden; pointer-events: none; }
+.plugin-center-sorting [data-market-sort] { min-height: 32px; height: 32px; white-space: nowrap; }
+@container plugin-center (width < 1024px) {
   [data-plugin-center-toolbar-primary] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding: 4px 12px 8px; }
   [data-plugin-center-toolbar-primary] > div:first-child { min-width: 0; }
   [data-plugin-center-search-controls] { grid-column: 1 / -1; grid-row: 2; gap: 4px; margin: 0; }
-  .plugin-center-sorting { flex-shrink: 0; }
   .plugin-center-sorting [data-market-sort] { width: 44px; height: 44px; justify-content: center; border: 0; padding: 0; }
   .plugin-center-sorting [data-market-sort-label], .plugin-center-sorting .market-sort-chevron { display: none; }
   .plugin-center-sorting .market-sort-icon { display: block; }

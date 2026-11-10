@@ -38,7 +38,7 @@ const validCatalogResponse = `{
         {"locale": "zh-CN", "name": "指标", "publisher_name": "Redeven 官方", "summary": "收集并展示服务指标。", "keywords": ["指标", "监控"]}
       ]
     },
-    "categories": ["monitoring"],
+    "categories": ["infrastructure"],
     "channels": ["stable"],
     "latest": {"channel": "stable", "version": "4.0.0", "availability_status": "visible"}
   }],
@@ -95,7 +95,7 @@ const validDetailResponse = `{
       },
       "locales": [{"locale": "en-US", "name": "Metrics", "publisher_name": "Redeven Official", "summary": "Collect and display service metrics.", "description": ["Display endpoint metrics."], "highlights": ["Compare metric history."], "keywords": ["metrics"]}]
     },
-    "categories": ["monitoring"],
+    "categories": ["infrastructure"],
     "channels": ["stable"],
     "repository": {"provider": "github", "repository_id": 1289352675, "owner": "floegence", "name": "redeven-official-plugins", "url": "https://github.com/floegence/redeven-official-plugins"},
     "status": "active",
@@ -194,7 +194,7 @@ func TestMarketAcceptsCommunityWithoutClientNegotiation(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog.Data[0].SourceKind = "community"
-	catalog.Data[0].Categories = []string{}
+	catalog.Data[0].Categories = []string{"other"}
 	if err := validatePluginSummary(catalog.Data[0]); err != nil {
 		t.Fatal(err)
 	}
@@ -362,6 +362,34 @@ func TestServiceDetailReturnsMarketGeneration(t *testing.T) {
 	}
 	if detail.Presentation.Icon == nil || detail.Presentation.Icon.SHA256 != "949adb221cd3e990ebe350947cc17d1b415d6175f99df98aeb5c47d70fb3cce1" {
 		t.Fatalf("detail icon = %#v", detail.Presentation.Icon)
+	}
+}
+
+func TestServiceDetailCategoryContract(t *testing.T) {
+	for _, categories := range [][]string{{"utilities"}, {"other"}, {}, {"weather"}, {"data", "utilities"}} {
+		raw, err := json.Marshal(categories)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := strings.Replace(validDetailResponse, `"categories": ["infrastructure"]`, `"categories": `+string(raw), 1)
+		service, err := NewService(ServiceOptions{
+			Origin: "https://plugins.redeven.com", CachePath: filepath.Join(t.TempDir(), "market.json"),
+			HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return response(http.StatusOK, body, nil), nil
+			})},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = service.Close() })
+		detail, _, err := service.Detail(context.Background(), "github.repo.1289352675.metrics")
+		valid := len(categories) == 1 && (categories[0] == "utilities" || categories[0] == "other")
+		if valid && (err != nil || !slices.Equal(detail.Categories, categories)) {
+			t.Fatalf("category %v: detail=%+v err=%v", categories, detail, err)
+		}
+		if !valid && !errors.Is(err, ErrInvalidResponse) {
+			t.Fatalf("accepted detail categories %v: %v", categories, err)
+		}
 	}
 }
 
@@ -713,5 +741,24 @@ func TestRepositoryIdentityMismatchPreservesValidatedCache(t *testing.T) {
 	t.Cleanup(func() { _ = restarted.Close() })
 	if _, ok := restarted.CachedSnapshot(); ok {
 		t.Fatal("accepted foreign repository identity from disk after restart")
+	}
+}
+
+func TestMarketCategoryContract(t *testing.T) {
+	var catalog CatalogResponse
+	if err := json.Unmarshal([]byte(validCatalogResponse), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	for _, category := range []string{"development", "infrastructure", "utilities", "data", "collaboration", "productivity", "other"} {
+		catalog.Data[0].Categories = []string{category}
+		if err := validatePluginSummary(catalog.Data[0]); err != nil {
+			t.Fatalf("%s: %v", category, err)
+		}
+	}
+	for _, categories := range [][]string{{}, {"weather"}, {"Data"}, {""}, {"data", "utilities"}} {
+		catalog.Data[0].Categories = categories
+		if err := validatePluginSummary(catalog.Data[0]); err == nil {
+			t.Fatalf("accepted %v", categories)
+		}
 	}
 }

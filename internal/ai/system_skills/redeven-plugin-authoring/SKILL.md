@@ -228,6 +228,14 @@ in `.redevplugin/index.json`; neither author input declares `plugin_id`,
 `publisher_id`, or a numeric repository ID. Local initialization, builds and
 preview work offline once dependencies are installed and need no Git repository.
 
+Set `presentation.category` in the source manifest to one predefined primary
+category: `development`, `infrastructure`, `utilities`, `data`, `collaboration`,
+`productivity`, or `other`. Choose the category that describes the application;
+use `other` when none fits. Omission means `other`; empty, null, translated or
+invented identifiers are invalid. Keep category in the package manifest, not the
+repository index. Rebuild after changes so preview, installed inventory and
+market discovery read the same author metadata.
+
 For GitHub publication, run `redevplugin build <project-root> --release`.
 The released CLI resolves Git origin, or an explicit
 `--repository https://github.com/owner/repo`, and generates

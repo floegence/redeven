@@ -59,6 +59,9 @@ func TestPluginAuthoringSkillUsesPublishedPlatformInModelAndBrowseContent(t *tes
 		"before the first runnable milestone build",
 		"ui/assets/plugin-icon.svg",
 		"presentation.icon.path",
+		"presentation.category",
+		"predefined primary",
+		"invented identifiers are invalid",
 		"The SVG source, derived PNG and manifest reference are required deliverables",
 		"Missing or invalid icon assets block completion",
 	} {

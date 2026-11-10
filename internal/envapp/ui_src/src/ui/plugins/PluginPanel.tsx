@@ -1,3 +1,4 @@
+import { pluginCategories } from '@floegence/redevplugin-contracts';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { cn } from '@floegence/floe-webapp-core';
@@ -24,15 +25,7 @@ import type { PluginPinPlacement } from './pluginDockPins';
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const CATEGORY_FILTER_THRESHOLD = 6;
 const PANEL_CLOSE_DURATION_MS = 150;
-const CATEGORY_IDS: readonly PluginPresentationCategory[] = [
-  'development',
-  'infrastructure',
-  'utilities',
-  'data',
-  'collaboration',
-  'productivity',
-  'other',
-];
+const CATEGORY_IDS = pluginCategories;
 
 type PluginPanelMotionState = 'entering' | 'open' | 'closing';
 

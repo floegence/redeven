@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin market consumption
 tags: [architecture, plugins, market, release]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -19,6 +19,10 @@ Redeven consumes one complete public market representation. Official and communi
 - Inspection matches publisher/plugin/version, package/security/contract hashes and repository/release/asset identities. Both classifications share review and commit.
 - Repository selection displays the returned short slug and submits the exact generated plugin ID. It never parses labels into identity; verified package presentation becomes authoritative during review.
 - Installed presentation and permission requirements come from the installed package and Host-verified contracts. Newer market metadata cannot replace installed declarations or authorization facts.
+
+## Author categories
+
+ReDevPlugin 3.26.0 owns `presentation.category` and the fixed primary-category vocabulary: development, infrastructure, utilities, data, collaboration, productivity and other. Omission means other; invalid explicit values fail validation. Source compilation, package inspection and installed manifests preserve the author value without name/keyword inference. The market derives one category from verified inspection and rejects mismatched ingest evidence. Redeven uses the published category type/list/resolver in Center and Applications filters. Installed entries use their installed manifest category even when a newer market release changes category; discovery uses the current verified market category. Classification is independent of official/community provenance and grants no authority.
 
 ## Network behavior
 

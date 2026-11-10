@@ -1,11 +1,17 @@
+import { createEffect, createSignal } from 'solid-js';
 import { Dropdown } from '@floegence/floe-webapp-core/ui';
 import { Check, ChevronDown, ChevronsUpDown, Download } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from '../i18n';
 import type { AdoptionCount, MarketSort } from './adoption';
 
-export function MarketSortControl(props: { value: MarketSort; onChange: (value: MarketSort) => void }) {
+export function MarketSortControl(props: { value: MarketSort; onChange: (value: MarketSort) => void; active?: boolean }) {
   const i18n = useI18n();
+  const [open, setOpen] = createSignal(false);
+  createEffect(() => { if (props.active === false) setOpen(false); });
   return <Dropdown
+    open={open() && props.active !== false}
+    onOpenChange={setOpen}
+    disabled={props.active === false}
     align="end"
     items={(['popular', 'total', 'updated', 'name'] as const).map(id => ({ id, label: i18n.t(`marketStatistics.${id}`),
       icon: () => id === props.value ? <Check class="size-4" /> : <span class="size-4" />,

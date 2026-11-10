@@ -4,6 +4,16 @@ import { officialPluginCatalog, resolvePluginPresentation } from './officialPlug
 import { OFFICIAL_PLUGIN_CATALOG_SEED, OFFICIAL_PLUGIN_MARKET_SNAPSHOT } from './officialPluginCatalog.test-fixture';
 
 describe('official plugin catalog contracts', () => {
+  it.each(['development', 'infrastructure', 'utilities', 'data', 'collaboration', 'productivity', 'other'])(
+    'preserves the verified %s category for official and community plugins', category => {
+      for (const source of ['official', 'community'] as const) {
+        const snapshot = structuredClone(OFFICIAL_PLUGIN_MARKET_SNAPSHOT);
+        snapshot.plugins[0]!.categories = [category];
+        snapshot.plugins[0]!.source_kind = source;
+        expect(officialPluginCatalog(snapshot)[0]?.category).toBe(category);
+      }
+    },
+  );
   it('uses verified market icon metadata and cached declaration permissions', () => {
     expect(OFFICIAL_PLUGIN_CATALOG_SEED[0]).toMatchObject({ iconFallback: 'generic' });
     expect(OFFICIAL_PLUGIN_CATALOG_SEED[0]?.iconURL).toContain('/_redeven_proxy/api/plugins/market/plugins/github.repo.1289352675.metrics/icon');
@@ -36,7 +46,7 @@ describe('official plugin catalog contracts', () => {
 
   it('projects utility plugins and network access without mislabeling method effects', () => {
     const weather = structuredClone(OFFICIAL_PLUGIN_MARKET_SNAPSHOT);
-    weather.plugins[0]!.categories = ['utilities', 'weather'];
+    weather.plugins[0]!.categories = ['utilities'];
     const preview = weather.plugins[0]!.latest.install_preview!;
     weather.plugins[0]!.latest.install_preview = {
       ...preview,

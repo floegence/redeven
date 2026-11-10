@@ -1,3 +1,4 @@
+import { resolvePluginCategory } from '@floegence/redevplugin-contracts';
 import compareSemVer from 'semver/functions/compare.js';
 import validSemVer from 'semver/functions/valid.js';
 
@@ -151,7 +152,7 @@ function projectCatalogItem(
     description: installedLocale?.summary ?? installed.plugin_id,
     iconURL: installedIconURL,
     iconFallback: catalogItem.iconFallback,
-    category: catalogItem.category,
+    category: resolvePluginCategory(installed.manifest.presentation.category),
     searchKeywords: installedLocale?.keywords ?? [],
     publisher: installedPublisher || installed.publisher_id,
     version: installed.version,
@@ -224,7 +225,7 @@ function projectInstalledItem(
     description: installed.plugin_id,
     iconURL: installedPluginIconURL(installed),
     iconFallback: 'generic',
-    category: 'other',
+    category: resolvePluginCategory(installed.manifest.presentation.category),
     searchKeywords: [],
     publisher,
     version: installed.version,

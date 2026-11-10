@@ -306,6 +306,10 @@ func validateSnapshot(snapshot Snapshot) error {
 	return nil
 }
 
+func validCategories(categories []string) bool {
+	return len(categories) == 1 && pluginmanifest.PluginCategory(categories[0]).Valid()
+}
+
 func validatePluginSummary(plugin PluginSummary) error {
 	if plugin.UpdatedAt != "" {
 		if _, err := time.Parse(time.RFC3339Nano, plugin.UpdatedAt); err != nil {
@@ -321,6 +325,9 @@ func validatePluginSummary(plugin PluginSummary) error {
 	}
 	if plugin.Latest.AvailabilityStatus != "visible" && plugin.Latest.AvailabilityStatus != "disabled" && plugin.Latest.AvailabilityStatus != "revoked" {
 		return invalid("catalog availability is invalid")
+	}
+	if !validCategories(plugin.Categories) {
+		return invalid("catalog category must be a predefined primary category")
 	}
 	for _, values := range [][]string{plugin.Categories, plugin.Channels} {
 		for index, value := range values {

@@ -95,7 +95,7 @@ export const OFFICIAL_PLUGIN_MARKET_SNAPSHOT: PluginMarketSnapshot = {
         },
       ],
     },
-    categories: ['observability', 'development'],
+    categories: ['development'],
     channels: ['stable'],
     latest: {
       channel: 'stable',

@@ -1,3 +1,4 @@
+import { pluginCategories } from '@floegence/redevplugin-contracts';
 import { createMarketOrder, type MarketSort } from '../market/adoption';
 import { MarketSortControl, MarketAdoption } from '../market/MarketAdoption';
 import { createFlowerContextTarget, registerFlowerPageReader } from '../flower/FlowerContextSource';
@@ -581,7 +582,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
       discoverCount={model().discover.length}
       updatesCount={model().updates.length}
       onQueryInput={updateQuery}
-      sorting={<Show when={activeTab()==='discover'}><MarketSortControl value={marketSort()} onChange={setMarketSort} /></Show>}
+      sorting={<div hidden={activeTab() !== 'discover'} class="plugin-center-sort-control"><MarketSortControl value={marketSort()} onChange={setMarketSort} active={activeTab() === 'discover'} /></div>}
       searchRef={(element) => { pluginCenterSearchRef = element; }}
       category={category()}
       onCategorySelect={(next) => {
@@ -959,13 +960,7 @@ function PluginCenterShell(props: {
   const filterGroups = [
 { id: 'category' as const, get dimension() { return i18n.t('uiCopy.plugin.categories'); }, get value() { return props.category; }, onSelect: (value: string) => props.onCategorySelect(value as PluginPresentationCategory | 'all'), get items() { return [
                 { id: 'all', label: i18n.t('uiCopy.plugin.categoryAll') },
-                { id: 'development', label: i18n.t('uiCopy.plugin.categoryDevelopment') },
-                { id: 'infrastructure', label: i18n.t('uiCopy.plugin.categoryInfrastructure') },
-                { id: 'utilities', label: i18n.t('uiCopy.plugin.categoryUtilities') },
-                { id: 'data', label: i18n.t('uiCopy.plugin.categoryData') },
-                { id: 'collaboration', label: i18n.t('uiCopy.plugin.categoryCollaboration') },
-                { id: 'productivity', label: i18n.t('uiCopy.plugin.categoryProductivity') },
-                { id: 'other', label: i18n.t('uiCopy.plugin.categoryOther') },
+                ...pluginCategories.map(id => ({ id, label: centerCategoryLabel(id, i18n) })),
               ]; } },
 { id: 'source' as const, get dimension() { return i18n.t('uiCopy.plugin.external.source'); }, get value() { return props.sourceFilter; }, onSelect: (value: string) => props.onSourceFilter(value as PluginSourceFilter), get items() { return [
                 { id: 'all', label: i18n.t('uiCopy.plugin.categoryAll') },

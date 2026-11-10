@@ -94,6 +94,20 @@ function installedRecord(overrides: Partial<ReDevPluginRecord> = {}): ReDevPlugi
 }
 
 describe('plugin inventory projection', () => {
+  it('keeps an uncategorized installed package in other without inferring from its market listing', () => {
+    const record = installedRecord();
+    const officialCatalog = [{ ...examplePlugin, displayName: 'Weather', category: 'utilities' as const }];
+    expect(projectPluginInventory({ officialCatalog, installedPlugins: [record] }).items[0]?.category).toBe('other');
+  });
+  it.each(['development', 'infrastructure', 'utilities', 'data', 'collaboration', 'productivity', 'other'] as const)(
+    'uses the installed package category %s even when the market has changed', category => {
+      const record = installedRecord();
+      Object.assign(record.manifest.presentation, { category });
+      for (const officialCatalog of [[], [{ ...examplePlugin, category: 'other' as const }]]) {
+        expect(projectPluginInventory({ officialCatalog, installedPlugins: [record] }).items[0]?.category).toBe(category);
+      }
+    },
+  );
   it('does not label method-only grants as necessary to open an independent surface', () => {
     const record = installedRecord();
     record.manifest.surfaces[0].required_methods = [];

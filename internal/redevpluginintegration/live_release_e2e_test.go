@@ -98,9 +98,14 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var preview *pluginmarket.InstallPreview
+	var expectedCategory string
 	for _, item := range snapshot.Plugins {
 		if item.PluginID == pluginID {
 			preview = item.Latest.InstallPreview
+			if len(item.Categories) != 1 {
+				t.Fatalf("expected one published category: %v", item.Categories)
+			}
+			expectedCategory = item.Categories[0]
 		}
 	}
 	if preview == nil {
@@ -156,6 +161,9 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 	if err := json.Unmarshal(inspectedResponse.Body.Bytes(), &inspected); err != nil || !inspected.OK {
 		t.Fatalf("inspection decode: %v", err)
 	}
+	if string(inspected.Data.Presentation.Category.Effective()) != expectedCategory {
+		t.Fatalf("inspection category differs from market: %s != %s", inspected.Data.Presentation.Category, expectedCategory)
+	}
 	startBody, err := json.Marshal(map[string]any{"request_id": "00000000-0000-4000-8000-000000000001", "inspection_id": inspected.Data.InspectionID, "expected_package_sha256": inspected.Data.InspectedHashes.PackageSHA256})
 	if err != nil {
 		t.Fatal(err)
@@ -200,6 +208,9 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 			var catalog struct {
 				Data struct {
 					Plugins []struct {
+						Presentation struct {
+							Category string `json:"category"`
+						} `json:"presentation"`
 						PluginInstanceID string                               `json:"plugin_instance_id"`
 						PluginID         string                               `json:"plugin_id"`
 						PublisherID      string                               `json:"publisher_id"`
@@ -213,6 +224,9 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 				t.Fatalf("installed inventory: %s", catalogResponse.Body.String())
 			}
 			record := catalog.Data.Plugins[0]
+			if record.Presentation.Category != expectedCategory {
+				t.Fatalf("installed category = %s, want %s", record.Presentation.Category, expectedCategory)
+			}
 			if record.PluginInstanceID != current.Data.Execution.PluginInstanceID || record.PackageHash != inspected.Data.InspectedHashes.PackageSHA256 || record.EnableState != "enabled" {
 				t.Fatalf("installed identity: %+v", record)
 			}
@@ -245,6 +259,9 @@ func TestLiveOfficialMarketReleaseInstallCompletes(t *testing.T) {
 				t.Fatalf("restarted inventory: %s", restartedCatalog.Body.String())
 			}
 			persisted := catalog.Data.Plugins[0]
+			if persisted.Presentation.Category != expectedCategory {
+				t.Fatalf("category lost after restart: %s", persisted.Presentation.Category)
+			}
 			if persisted.PluginInstanceID != record.PluginInstanceID || persisted.PluginID != record.PluginID ||
 				persisted.PublisherID != record.PublisherID || persisted.PackageHash != record.PackageHash ||
 				persisted.SourceProvenance.Kind != "github_repository" ||

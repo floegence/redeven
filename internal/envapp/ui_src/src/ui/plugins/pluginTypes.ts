@@ -37,14 +37,8 @@ export type PluginProcessStatus = Readonly<{
   code?: string;
 }>;
 
-export type PluginPresentationCategory =
-  | 'development'
-  | 'infrastructure'
-  | 'utilities'
-  | 'data'
-  | 'collaboration'
-  | 'productivity'
-  | 'other';
+export type { PluginCategory as PluginPresentationCategory } from '@floegence/redevplugin-contracts';
+import type { PluginCategory as PluginPresentationCategory } from '@floegence/redevplugin-contracts';
 
 export type PluginPermissionGroup =
   | 'read'

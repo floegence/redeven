@@ -1,3 +1,4 @@
+import { resolvePluginCategory } from '@floegence/redevplugin-contracts';
 import type {
   OfficialPluginCatalogItem,
   OfficialPluginPermission,
@@ -5,7 +6,6 @@ import type {
   PluginMarketSnapshot,
   PluginAuthorPresentation,
   PluginMarketDetail,
-  PluginPresentationCategory,
 } from './pluginTypes';
 import { resolvePresentation, validateGitHubPluginIdentity } from '@floegence/redevplugin-contracts';
 
@@ -185,7 +185,7 @@ function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCa
       rolloutState: marketRolloutState(plugin.latest.availability_status),
       iconURL: validatedMarketIcon(presentation.icon, plugin.plugin_id),
       iconFallback: 'generic' as const,
-      category: marketCategory(plugin.categories),
+      category: resolvePluginCategory(plugin.categories[0]),
       searchKeywords: [...new Set(presentation.locales.flatMap((locale) => locale.keywords))],
       permissions: normalizedPermissions(installPreview),
       installPreview,
@@ -208,11 +208,4 @@ function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCa
 function marketRolloutState(status: 'visible' | 'disabled' | 'revoked'): OfficialPluginCatalogItem['rolloutState'] {
   if (status === 'visible') return 'stable';
   return status;
-}
-
-function marketCategory(categories: readonly string[]): PluginPresentationCategory {
-  if (categories.includes('development')) return 'development';
-  if (categories.includes('containers') || categories.includes('infrastructure')) return 'infrastructure';
-  if (categories.includes('utilities') || categories.includes('weather')) return 'utilities';
-  return 'other';
 }

@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -12,13 +12,15 @@ Redeven owns retained Center navigation/search/filter/selection/scroll; Floe own
 # Contract
 
 ## Management
+
+The primary toolbar uses equal 32px desktop control heights and 44px compact targets. The discovery sort occupies one stable slot across Discover, Installed and Updates; inactive sorting is invisible and cannot receive focus. Switching committed tabs, changing category filters, refreshing counts and localized labels must preserve toolbar height and content origin. Never insert loading text into the toolbar flow. Browser acceptance waits for the committed panel, not only the optimistic tab highlight.
 Applications uses Floe's bounded viewport portal above retained windows, anchored to the original trigger; Workbench retains local Dock material. Launching never remounts/reparents documents. Center is a lazy retained Applications page, not new Activity item/modal/drawer. It fills existing content/chrome; mode changes resize the same page. Back returns to prior surface; shell navigation leaves; Escape closes narrow details/nested dialogs. Preserve search/filter/selection/scroll through history/navigation.
 
 Center owns catalog/install/update/remove; exact installed/preview configuration opens global Settings then returns. Lock/recovery hides retained pages for unlock; covered content remains mounted/inert, yielding Flower/plugin windows. Open leaves only after exact placement succeeds. Settings gates input/portals through exit; global confirmations sit outside transformed/inert Workbench ancestors.
 
 Use released controls/cards/Tags/fills, no resting contours/lift/custom shadows. Floe owns focus/busy/disabled/Tabs/modal sizing. Keep primary details/actions outside scroll and disclose evidence. Source tabs equal width with ellipsis/full names; mobile targets>=44px. Progress never moves cards; long locales/themes/reduced motion remain usable. Filters retain identity; refresh stays outside grid. Card/detail pin state uses only a filled accented icon, without resting background, border or shadow. Ghost-button hover, keyboard focus, pressed state and mobile hit areas remain intact.
 
-Directory cards group icon/name/source on one identity row with publisher beneath; a wrapping two-line summary precedes a fixed-height metadata lane and actions. Discovery shows adoption/version; installed items prioritize state/version with adoption available in details. Passive evidence reconciles cards by inventory identity, preserving their nodes, keyboard focus and position without replaying entrance motion. Below768px search, icon-only sorting and filters share one row; sorting exposes its current choice in the tooltip and menu checkmark. Below544px Add plugin is a quiet horizontal action. No loading copy creates extra layout rows.
+Directory cards group icon/name/source on one identity row with publisher beneath; a wrapping two-line summary precedes a fixed-height metadata lane and actions. Discovery shows adoption/version; installed items prioritize state/version with adoption available in details. Passive evidence reconciles cards by inventory identity, preserving their nodes, keyboard focus and position without replaying entrance motion. Below1024px search, icon-only sorting and filters share one row; sorting exposes its current choice in the tooltip and menu checkmark. Below544px Add plugin is a quiet horizontal action. No loading copy creates extra layout rows.
 
 ## Creation and persistence
 Creation/history are addressable lazy content with shell chrome, awaiting authenticated readiness. Dedicated threads stay outside ordinary lists; Back traverses detail→history→Center. Resize stable container/iframe across modes; ordinary Flower stays retained/hidden. Navigation awaits close/persistence and respects cancel. One ordinary Send; no synthetic creation prompt. Refresh preserves embedded selection.

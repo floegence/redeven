@@ -189,6 +189,9 @@ func (service *Service) Detail(ctx context.Context, pluginID string) (PluginDeta
 	if !validateFullPresentation(response.Data.Presentation, pluginID) {
 		return PluginDetail{}, -1, invalid("plugin detail presentation is invalid")
 	}
+	if !validCategories(response.Data.Categories) {
+		return PluginDetail{}, -1, invalid("plugin detail category must be a predefined primary category")
+	}
 	return response.Data, response.Meta.Generation, nil
 }
 

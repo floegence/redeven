@@ -37,7 +37,7 @@ it('groups identity on two lines and keeps compact sorting beside search', async
   host.style.cssText = 'height:100vh;width:100%;min-width:0';
   document.body.append(host);
   dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items: [item(123456)] }}
-    loading={false} canManagePlugins canOpenPluginSurfaces onRefresh={() => {}} onCommand={() => {}} />
+    loading={false} canManagePlugins canOpenPluginSurfaces onClose={() => {}} onCreatePlugin={() => {}} onOpenDrafts={() => {}} onRefresh={() => {}} onCommand={() => {}} />
   </I18nProvider></FloeConfigProvider>, host);
   const card = host.querySelector<HTMLElement>('[data-plugin-directory-card]')!;
   const name = [...card.querySelectorAll<HTMLElement>('[title]')].find(element => element.title === 'Metrics')!;
@@ -75,6 +75,8 @@ for (const fixture of [
   { width: 390, theme: 'dark', locale: 'zh-CN' },
   { width: 768, theme: 'light', locale: 'de-DE' },
   { width: 1440, theme: 'dark', locale: 'en-US' },
+  { width: 1024, theme: 'light', locale: 'zh-TW' },
+  { width: 1024, theme: 'dark', locale: 'de-DE' },
 ]) it(`keeps a composed marketplace at ${fixture.width}px in ${fixture.locale}`, async () => {
   localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, fixture.locale);
   document.documentElement.classList.add(fixture.theme);
@@ -83,8 +85,9 @@ for (const fixture of [
   host.style.cssText = 'height:100vh;width:100%;min-width:0';
   document.body.append(host);
   const [items, setItems] = createSignal([item()]);
+  const [loading, setLoading] = createSignal(false);
   dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items: items() }}
-    loading={false} canManagePlugins canOpenPluginSurfaces onRefresh={() => {}} onCommand={() => {}} />
+    loading={loading()} canManagePlugins canOpenPluginSurfaces onClose={() => {}} onCreatePlugin={() => {}} onOpenDrafts={() => {}} onRefresh={() => {}} onCommand={() => {}} />
   </I18nProvider></FloeConfigProvider>, host);
   await expect.poll(() => host.querySelector('[data-plugin-directory-card]')).not.toBeNull();
   await Promise.all(host.getAnimations({ subtree: true }).map(animation => animation.finished));
@@ -104,12 +107,42 @@ for (const fixture of [
   const list = host.querySelector<HTMLElement>('[data-plugin-center-list]')!;
   expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
   expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  const geometry = () => [
+    '[data-plugin-center-toolbar-primary]', '[data-plugin-center-toolbar-secondary]',
+    '[data-plugin-center-shell]', '[data-plugin-center-search]',
+  ].map(selector => {
+    const rect = host.querySelector(selector)!.getBoundingClientRect();
+    return { top: rect.top, height: rect.height };
+  });
+  expect(host.querySelector('[data-plugin-center-search]')!.getBoundingClientRect().width).toBeGreaterThanOrEqual(180);
+  const initialGeometry = geometry();
+  setLoading(true);
+  await expect.poll(() => host.querySelector('[data-plugin-center-refresh]')!.getAttribute('aria-busy')).toBe('true');
+  expect(geometry()).toEqual(initialGeometry);
+  setLoading(false);
+  const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const sortingTrigger = host.querySelector('[data-market-sort]')!.closest<HTMLElement>('[role=button], button')!;
+  sortingTrigger.click();
+  await expect.poll(() => document.querySelector('[role=menu]')).not.toBeNull();
+  for (const index of [1, 2, 0, 2, 1, 0]) {
+    tabs[index]!.click();
+    await expect.poll(() => tabs[index]!.getAttribute('aria-selected')).toBe('true');
+    await expect.poll(() => host.querySelector('[data-plugin-center-shell]')!.getAttribute('aria-labelledby')).toBe(tabs[index]!.id);
+    expect(geometry()).toEqual(initialGeometry);
+    await expect.poll(() => document.querySelector('[role=menu]')).toBeNull();
+    expect(getComputedStyle(host.querySelector('[data-market-sort]')!).visibility).toBe(index === 0 ? 'visible' : 'hidden');
+    if (index !== 0) {
+      sortingTrigger.focus();
+      expect(document.activeElement).not.toBe(sortingTrigger);
+    }
+  }
+  card = host.querySelector<HTMLElement>('[data-plugin-directory-card]')!;
   const identity = card.querySelector<HTMLElement>('[data-plugin-card-identity]')!;
   const description = card.querySelector<HTMLElement>('[data-plugin-card-description]')!;
   const metrics = card.querySelector<HTMLElement>('[data-plugin-card-metadata]')!;
   expect(identity.getBoundingClientRect().bottom).toBeLessThanOrEqual(description.getBoundingClientRect().top);
   expect(description.getBoundingClientRect().bottom).toBeLessThanOrEqual(metrics.getBoundingClientRect().top);
-  expect(metrics.getBoundingClientRect().bottom).toBeLessThanOrEqual(refreshedPrimary.getBoundingClientRect().top);
+  expect(metrics.getBoundingClientRect().bottom).toBeLessThanOrEqual(card.querySelector('[data-plugin-center-install]')!.getBoundingClientRect().top);
   if (fixture.width < 544) {
     const add = host.querySelector<HTMLElement>('.plugin-center-add-trigger')!;
     expect(add.getBoundingClientRect().height).toBeLessThanOrEqual(80);
@@ -117,4 +150,37 @@ for (const fixture of [
   }
   await expect.poll(() => getComputedStyle(host.querySelector('[data-plugin-center-view]')!).opacity).toBe('1');
   await page.screenshot({ path: `__screenshots__/marketplace-refined-${fixture.width}-${fixture.theme}-${fixture.locale}.png` });
+});
+
+for (const width of [390, 768, 1440]) it(`filters author categories without moving content at ${width}px`, async () => {
+  await page.viewport(width, 850);
+  const host = document.createElement('div');
+  host.style.cssText = 'height:100vh;width:100%;min-width:0';
+  document.body.append(host);
+  const first = { ...item(), inventoryKey: 'catalog:data', pluginID: 'data', displayName: 'Data plugin', category: 'data' as const,
+    officialCatalog: { ...catalog, pluginID: 'data', displayName: 'Data plugin', presentation: undefined } };
+  const second = { ...item(), inventoryKey: 'catalog:productivity', pluginID: 'productivity', displayName: 'Productivity plugin', category: 'productivity' as const,
+    sourceKind: 'community' as const, officialCatalog: { ...catalog, sourceKind: 'community' as const, pluginID: 'productivity', displayName: 'Productivity plugin', presentation: undefined } };
+  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items: [first, second] }}
+    loading={false} canManagePlugins canOpenPluginSurfaces onClose={() => {}} onCreatePlugin={() => {}} onOpenDrafts={() => {}} onRefresh={() => {}} onCommand={() => {}} />
+  </I18nProvider></FloeConfigProvider>, host);
+  await Promise.all(host.getAnimations({ subtree: true }).map(animation => animation.finished));
+  const contentTop = host.querySelector('[data-plugin-center-shell]')!.getBoundingClientRect().top;
+  if (width < 1024) {
+    await page.getByRole('button', { name: 'Filter plugins', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Plugin categories: All', exact: true }).click();
+  } else {
+    (host.querySelector('[data-plugin-center-filter="category"]') as HTMLElement).click();
+  }
+  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  await expect.poll(() => host.querySelectorAll('[data-plugin-directory-card]').length).toBe(1);
+  expect(host.querySelector('[data-plugin-directory-card]')!.textContent).toContain('Data plugin');
+  expect(host.querySelector('[data-plugin-center-shell]')!.getBoundingClientRect().top).toBe(contentTop);
+  if (width < 1024) {
+    await page.getByRole('button', { name: 'Filter plugins', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Clear filters', exact: true }).click();
+  } else {
+    (host.querySelector('[data-plugin-center-clear-filters]') as HTMLButtonElement).click();
+  }
+  await expect.poll(() => host.querySelectorAll('[data-plugin-directory-card]').length).toBe(2);
 });
