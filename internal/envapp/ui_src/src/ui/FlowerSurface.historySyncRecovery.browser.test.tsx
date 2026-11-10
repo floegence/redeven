@@ -223,3 +223,36 @@ describe('Flower detail history recovery', () => {
     expect(root.querySelector('main')).toBeNull();
   });
 });
+
+it('keeps the visible transcript and draft atomic while reporting a rejected turn reference', async () => {
+  const fixture = await mount();
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-message-id="latest"]')));
+    const message = fixture.root.querySelector('[data-flower-message-id="latest"]');
+    const composer = fixture.root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+    composer.value = 'Keep my draft during a view failure';
+    composer.dispatchEvent(new Event('input', { bubbles: true }));
+    composer.focus(); composer.setSelectionRange(5, 13);
+    const request = fixture.history.mock.calls[0][1];
+    fixture.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'sync-history', reading_revision: request.reading_revision,
+      update: { thread_id: 'sync-history', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
+        facts: { activity: 'idle', last_outcome: 'completed', queue_count: 0 }, items: [{ kind: 'remove', item_id: 'earlier' }],
+        turns: { value: [{ turn_id: 'turn', run_id: 'run', started_at: '2026-10-26T00:00:00Z', ended_at: '2026-10-26T00:01:00Z',
+          outcome: 'completed', elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000, final_item_ids: ['latest'],
+          intermediate_item_ids: ['earlier'], final_boundary_complete: true }] },
+      },
+    });
+    await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-sync-state="failed"]')));
+    expect(fixture.root.querySelector('[data-flower-message-id="latest"]')).toBe(message);
+    expect(fixture.root.querySelector('[data-flower-message-id="earlier"]')).not.toBeNull();
+    expect(composer.value).toBe('Keep my draft during a view failure');
+    expect(document.activeElement).toBe(composer);
+    expect([composer.selectionStart, composer.selectionEnd]).toEqual([5, 13]);
+    const diagnostic = report.mock.calls.find(call => call[0] === 'Flower live synchronization stopped.')?.[1];
+    expect(diagnostic).toMatchObject({ contract_field: 'intermediate_item_ids', contract_reason: 'missing_item', reference_item_id: 'earlier',
+      thread_id: 'sync-history', base_version: 7, view_version: 8, reading_revision: request.reading_revision, changes_remove: 1,
+      runtime_observedVersion: 7, candidate_items: 2 });
+    expect(fixture.full).not.toHaveBeenCalled();
+  } finally { report.mockRestore(); disposeRenderedSurface(fixture.root); }
+});

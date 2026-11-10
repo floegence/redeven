@@ -304,6 +304,7 @@ import {
   type FlowerCompanionThreadListItem,
 } from './flowerCompanionPresence';
 import { createFilesystemPickerDirectory, formatFilesystemPickerError, mapFilesystemPickerContext, mapFilesystemPickerEntries } from './filePicker/filesystemPicker';
+import { captureFlowerLiveFailure, flowerSyncFailureDiagnostic } from './flowerSyncDiagnostics';
 import { applyFlowerRuntimeContext, applyFlowerRuntimeCurrentView, FlowerTurnPresentationError } from './runtimeCurrentView';
 import { threadNeedsFileActivityTargets } from './fileActivityTargets';
 import { mapFlowerActivityItem, mapFlowerGoal } from './flowerLiveMapper';
@@ -3925,7 +3926,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         settings_state: acceptance.settingsState,
       } : {}),
       error: getErrorMessage(error),
-      ...(error instanceof FlowerTurnPresentationError ? { error_code: error.code, contract_field: error.field, contract_reason: error.reason } : {}),
+      ...(error instanceof FlowerTurnPresentationError ? { error_code: error.code } : {}),
+      ...flowerSyncFailureDiagnostic(error),
     });
   };
 
@@ -6076,7 +6078,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const frames = createFlowerLiveFrameQueue({
       batch,
       apply: (envelope, epoch) => {
-        if (epoch === liveTransport.connectionEpoch()) applyFlowerLiveStreamEnvelope(envelope);
+        if (epoch === liveTransport.connectionEpoch()) {
+          try { applyFlowerLiveStreamEnvelope(envelope); } catch (error) { throw captureFlowerLiveFailure(error, envelope, epoch); }
+        }
       },
       onError: (error, epoch) => liveTransport.fail(error, epoch),
       connectionEpoch: liveTransport.connectionEpoch,
@@ -6119,7 +6123,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           error_name: typeof failure?.name === 'string' ? failure.name.slice(0, 80) : 'Error',
           error_code: typeof failure?.code === 'string' ? failure.code.slice(0, 80) : 'unclassified',
           http_status: Number(failure?.status) || 0,
-          ...(error instanceof FlowerTurnPresentationError ? { contract_field: error.field, contract_reason: error.reason } : {}),
+          ...flowerSyncFailureDiagnostic(error),
         });
       },
     });

@@ -182,6 +182,41 @@ func (r flowerHistoryNoFullView) View(ctx context.Context, threadID identity.Thr
 	panic("history must not call full View")
 }
 
+// Assert the serialized product boundary, not only native Floret snapshots.
+func assertFlowerHistoryTurnMembership(t *testing.T, page *FlowerThreadDetail) {
+	t.Helper()
+	raw, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire struct {
+		Current flowerPublicCurrent `json:"current"`
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	current := wire.Current
+	if len(current.Items) != len(page.Current.Items) {
+		t.Fatal("wire lost window membership")
+	}
+	items := make(map[string]flowerPublicItem, len(current.Items))
+	for _, item := range current.Items {
+		items[item.ID] = item
+	}
+	for _, turn := range current.Turns {
+		for _, ids := range [][]string{turn.IntermediateItemIDs, turn.FinalItemIDs} {
+			var ordinal uint64
+			for _, id := range ids {
+				item, ok := items[id]
+				if !ok || item.Kind != flruntime.ThreadItemAssistant || item.TurnID != turn.TurnID || item.Ordinal < ordinal {
+					t.Fatalf("invalid serialized turn membership: turn=%s item=%s present=%t", turn.TurnID, id, ok)
+				}
+				ordinal = item.Ordinal
+			}
+		}
+	}
+}
+
 func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 	svc := newSendTurnTestServiceWithActivation(t, true)
 	runtime := svc.threadRuntime
@@ -309,6 +344,7 @@ func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 				t.Fatalf("folded %s lost protected endpoint %s", mode, id)
 			}
 		}
+		assertFlowerHistoryTurnMembership(t, page)
 		encoded, e := json.Marshal(page)
 		if e != nil || len(page.Current.Items) > 150 || len(encoded) > 600<<10 {
 			t.Fatal("unbounded folded history", len(encoded), e)
@@ -356,6 +392,7 @@ func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
+		assertFlowerHistoryTurnMembership(t, page)
 		encoded, e := json.Marshal(page)
 		if e != nil {
 			t.Fatal(e)

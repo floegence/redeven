@@ -557,13 +557,19 @@ export function projectFlowerRuntimeComponents(
   return applyFlowerRuntimeContext(projected, context);
 }
 
-/** Safe contract diagnostics never include conversation content or identities. */
+/** Contract failures retain only structural identities and counts, never content. */
 export class FlowerTurnPresentationError extends Error {
   readonly code = 'flower_turn_presentation_error';
   constructor(readonly field: 'turn' | 'kind' | 'final_item_ids' | 'intermediate_item_ids',
-    readonly reason: 'invalid' | 'unsupported_value' | 'missing_item' | 'duplicate_item' | 'wrong_kind' | 'empty_content' | 'execution_mismatch' | 'out_of_order') {
+    readonly reason: 'invalid' | 'unsupported_value' | 'missing_item' | 'duplicate_item' | 'wrong_kind' | 'empty_content' | 'execution_mismatch' | 'out_of_order',
+    readonly reference?: Readonly<{ threadID: string; turnID: string; runID: string; itemID?: string; viewVersion: number; observedCount: number }>) {
     super('Flower contract error: invalid canonical turn presentation.');
     this.name = 'FlowerTurnPresentationError';
+    if (reference) {
+      const id = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9:_-]{1,160}$/.test(value) ? value : '';
+      this.reference = Object.freeze({ threadID: id(reference.threadID), turnID: id(reference.turnID), runID: id(reference.runID),
+        itemID: id(reference.itemID) || undefined, viewVersion: reference.viewVersion, observedCount: reference.observedCount });
+    }
   }
 }
 
@@ -588,7 +594,9 @@ export function validateFlowerRuntimeTurns(current: FlowerRuntimeCurrentView) {
     items.set(item.id, item);
   }
   return (current.turns ?? []).map((turn) => {
-    const failure = (field: FlowerTurnPresentationError['field'] = 'turn', reason: FlowerTurnPresentationError['reason'] = 'invalid') => { throw new FlowerTurnPresentationError(field, reason); };
+    const failure = (field: FlowerTurnPresentationError['field'] = 'turn', reason: FlowerTurnPresentationError['reason'] = 'invalid', itemID?: string) => {
+      throw new FlowerTurnPresentationError(field, reason, { threadID: current.thread_id, turnID: turn.turn_id, runID: turn.run_id, itemID, viewVersion: current.view_version, observedCount: items.size });
+    };
     if (!trim(turn.turn_id) || !trim(turn.run_id) || seen.has(turn.turn_id)) failure();
     seen.add(turn.turn_id);
     const start = Date.parse(turn.started_at);
@@ -608,12 +616,12 @@ export function validateFlowerRuntimeTurns(current: FlowerRuntimeCurrentView) {
     let ordinal = 0;
     for (const id of turn.final_item_ids) {
       const item = items.get(id);
-      if (!trim(id) || !item) failure('final_item_ids', 'missing_item');
-      if (refs.has(id) || duplicateItems.has(id)) failure('final_item_ids', 'duplicate_item');
-      if (item!.kind !== 'assistant' || item!.live) failure('final_item_ids', 'wrong_kind');
-      if (!hasCanonicalText(item!)) failure('final_item_ids', 'empty_content');
-      if (item!.turn_id !== turn.turn_id || item!.run_id !== turn.run_id) failure('final_item_ids', 'execution_mismatch');
-      if (item!.ordinal < ordinal) failure('final_item_ids', 'out_of_order');
+      if (!trim(id) || !item) failure('final_item_ids', 'missing_item', id);
+      if (refs.has(id) || duplicateItems.has(id)) failure('final_item_ids', 'duplicate_item', id);
+      if (item!.kind !== 'assistant' || item!.live) failure('final_item_ids', 'wrong_kind', id);
+      if (!hasCanonicalText(item!)) failure('final_item_ids', 'empty_content', id);
+      if (item!.turn_id !== turn.turn_id || item!.run_id !== turn.run_id) failure('final_item_ids', 'execution_mismatch', id);
+      if (item!.ordinal < ordinal) failure('final_item_ids', 'out_of_order', id);
       refs.add(id); ordinal = item!.ordinal;
     }
     if (turn.intermediate_item_ids !== undefined && !Array.isArray(turn.intermediate_item_ids)) failure();
@@ -621,12 +629,12 @@ export function validateFlowerRuntimeTurns(current: FlowerRuntimeCurrentView) {
     let intermediateOrdinal = 0;
     for (const id of turn.intermediate_item_ids ?? []) {
       const item = items.get(id);
-      if (!trim(id) || !item) failure('intermediate_item_ids', 'missing_item');
-      if (intermediates.has(id) || refs.has(id) || duplicateItems.has(id)) failure('intermediate_item_ids', 'duplicate_item');
-      if (item!.kind !== 'assistant') failure('intermediate_item_ids', 'wrong_kind');
-      if (!hasCanonicalText(item!)) failure('intermediate_item_ids', 'empty_content');
-      if (item!.turn_id !== turn.turn_id || !trim(item!.run_id)) failure('intermediate_item_ids', 'execution_mismatch');
-      if (item!.ordinal < intermediateOrdinal) failure('intermediate_item_ids', 'out_of_order');
+      if (!trim(id) || !item) failure('intermediate_item_ids', 'missing_item', id);
+      if (intermediates.has(id) || refs.has(id) || duplicateItems.has(id)) failure('intermediate_item_ids', 'duplicate_item', id);
+      if (item!.kind !== 'assistant') failure('intermediate_item_ids', 'wrong_kind', id);
+      if (!hasCanonicalText(item!)) failure('intermediate_item_ids', 'empty_content', id);
+      if (item!.turn_id !== turn.turn_id || !trim(item!.run_id)) failure('intermediate_item_ids', 'execution_mismatch', id);
+      if (item!.ordinal < intermediateOrdinal) failure('intermediate_item_ids', 'out_of_order', id);
       intermediates.add(id); intermediateOrdinal = item!.ordinal;
     }
     return { ...turn, final_item_ids: [...turn.final_item_ids], ...(turn.intermediate_item_ids ? { intermediate_item_ids: [...turn.intermediate_item_ids] } : {}) };

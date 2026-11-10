@@ -3,7 +3,7 @@ import { createStore, type SetStoreFunction } from 'solid-js/store';
 import type { FlowerChatMessage, FlowerHistoryPage, FlowerHistoryBodyChunk, FlowerHistoryWindow, FlowerRuntimeTurn, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerRuntimeUpdate, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import { FlowerLiveSyncError } from './flowerLiveWire';
 import { readPresentationValue, retainEqualValue, retainKeyedItems } from './presentationIdentity';
-import { projectFlowerRuntimeComponents, runtimeMessages, validateFlowerRuntimeTurns } from './runtimeCurrentView';
+import { FlowerTurnPresentationError, projectFlowerRuntimeComponents, runtimeMessages, validateFlowerRuntimeTurns } from './runtimeCurrentView';
 import { retainThinkingTiming } from './thinkingTiming';
 import { createMessageTextSource } from './messageTextSource';
 import { historyItemConfirmsPrefix, historyItemNeedsObservation, historyWindowForItems } from './historyWindowRetention';
@@ -200,6 +200,18 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
   };
   let components: FlowerRuntimeCurrentView = { ...current, items: undefined };
   let observedTurns = initial.turns;
+  const validateTurns = (incoming: FlowerRuntimeCurrentView, baseVersion = acceptedVersion) => {
+    try { return validateFlowerRuntimeTurns(incoming); } catch (error) {
+      if (error instanceof FlowerTurnPresentationError) {
+        const id = error.reference?.itemID;
+        Object.assign(error, { flowerRuntimeDiagnostic: Object.freeze({ operation: 'turns', baseVersion,
+          observedVersion: acceptedVersion, observedCount: items.size, archivedCount: archive.size,
+          ...(id ? { present: items.has(id), archivedPresent: archive.has(id) } : {}),
+        }) });
+      }
+      throw error;
+    }
+  };
   const messages = new Map<string, MessageRecord>();
   let messageStructureChanged = false;
   let messageOwnersChanged = false;
@@ -330,7 +342,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         nextItems.set(item.id, before);
       }
       for (const [id, record] of items) if (!nextItems.has(id) && historyItemNeedsObservation(record.item, components.turns ?? [])) return false;
-      const nextTurns = validateFlowerRuntimeTurns(incoming);
+      const nextTurns = validateTurns(incoming);
       const oldWindow = readPresentationValue(thread).history_window;
       if (!oldWindow) return false;
       const first = items.get(oldWindow.first_item_id ?? '') ?? archive.get(oldWindow.first_item_id ?? '');
@@ -609,7 +621,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
       let turns = observedTurns;
       const turnsChanged = Boolean(update.turns) || structure || (update.items ?? []).some(change => change.kind === 'replace');
       if (turnsChanged) {
-        turns = retainKeyedItems(observedTurns, validateFlowerRuntimeTurns({ ...next, items: nextOrder.map(id => read(id)!.item) }), turn => turn.turn_id);
+        turns = retainKeyedItems(observedTurns, validateTurns({ ...next, items: nextOrder.map(id => read(id)!.item) }, update.base_version), turn => turn.turn_id);
       }
       const projectionView = update.interactions ? { ...next, items: [...items.keys()].flatMap(id => {
         const record = read(id);
