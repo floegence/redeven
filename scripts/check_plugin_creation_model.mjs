@@ -156,6 +156,12 @@ const completedTurn = async (priorTurn = '') => {
   assert.match(JSON.stringify(detail.thread.model_context), /plugin.author/);
   return detail.current.turn_id;
 };
+const nextPreviewVersion = async workspace => {
+  const text = await workspace.locator('.plugin-creation-version').innerText();
+  const version = text.match(/(?:^|\s)v?(\d+)\.(\d+)\.(\d+)(?=\s|$)/);
+  assert.ok(version, 'preview exposes the actual stable package version');
+  return `${version[1]}.${version[2]}.${Number(version[3]) + 1}`;
+};
 try {
   const ready = await startProduct();
   await phase('Product runtime ready');
@@ -266,6 +272,7 @@ try {
   await expect(page.locator('html')).toHaveClass(/light/);
   await expect.poll(() => frame.locator('html').evaluate(element => getComputedStyle(element).colorScheme)).toBe('light');
   await phase('Generating a revision from a real canvas comment');
+  const revisionVersion = await nextPreviewVersion(workspace);
   const ordinaryDraft = 'Keep this unrelated unfinished idea in the composer';
   await workspace.locator('.plugin-creation-flower-composer textarea').fill(ordinaryDraft);
   await frame.getByRole('button', { name: 'Start', exact: true }).click({ button: 'right' });
@@ -333,14 +340,15 @@ try {
   await frame.getByText('Focus session ready', { exact: true }).waitFor({ timeout: 60000 });
   await expect(workspace.locator('[data-plugin-surface-host]')).toHaveAttribute('data-surface-instance-id', /.+/, { timeout: 30000 });
   await phase('Continuing authoring after full process restart');
-  await workspace.locator('.plugin-creation-flower-composer textarea').fill('Continue this same plugin draft. Read redeven-plugin-authoring and plugin_author_get_status, inspect the current source, and change only its package version to 0.1.2. Preserve the exact Focus session ready heading, Begin focus, Pause, Reset, timer behavior, identity and layout. Run the real tests and plugin_author_build. Do not install or grant permissions. Report the successful artifact.');
+  const restartedVersion = await nextPreviewVersion(workspace);
+  await workspace.locator('.plugin-creation-flower-composer textarea').fill(`Continue this same plugin draft. Read redeven-plugin-authoring and plugin_author_get_status, inspect the current source, and change only its package version to ${restartedVersion}. Preserve the exact Focus session ready heading, Begin focus, Pause, Reset, timer behavior, identity and layout. Run the real tests and plugin_author_build. Do not install or grant permissions. Report the successful artifact.`);
   await workspace.getByRole('button', { name: 'Send', exact: true }).click();
   await completedTurn(secondTurn);
   await workspace.getByRole('button', { name: 'Update preview', exact: true }).click();
-  await expect(workspace.locator('.plugin-creation-version')).toContainText('0.1.2');
+  await expect(workspace.locator('.plugin-creation-version')).toContainText(restartedVersion);
   await expect(frame.getByText('Focus session ready', { exact: true })).toBeVisible();
-  await workspace.getByRole('button', { name: 'Install in this environment', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm installation', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Update', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Update plugin', exact: true }).click();
   await workspace.getByRole('button', { name: 'Open', exact: true }).waitFor({ timeout: 30000 });
   report.assertions.push('The same canonical thread authors and builds a new version after full process restart, then updates preview and installation through explicit review');
   await workspace.getByRole('button', { name: 'Open', exact: true }).click();

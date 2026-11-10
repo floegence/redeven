@@ -950,10 +950,6 @@ func TestFlowerWorkspaceReadyKeepsDetailOnTheExplicitReadBoundary(t *testing.T) 
 	if result.Activity != flruntime.ThreadActivityActive {
 		t.Fatalf("Send view activity=%q", result.Activity)
 	}
-	// Let the service runtime pump consume the original publication before the
-	// observer connects. The subscription must recover current state itself.
-	time.Sleep(100 * time.Millisecond)
-
 	subscription, err := svc.SubscribeFlowerLiveStream(ctx, meta, FlowerLiveStreamRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -986,10 +982,42 @@ func TestFlowerWorkspaceReadyKeepsDetailOnTheExplicitReadBoundary(t *testing.T) 
 		t.Fatalf("authoritative current=%#v", detail.Current)
 	}
 	svc.mu.Lock()
-	pending := len(subscription.subscriber.initial) + len(subscription.subscriber.queue)
+	var payloads [][]byte
+	for _, batch := range append(subscription.subscriber.initial, subscription.subscriber.queue...) {
+		payloads = append(payloads, append([]byte(nil), batch.data...))
+	}
 	svc.mu.Unlock()
-	if pending != 0 {
-		t.Fatalf("workspace initialization materialized %d unsolicited detail batches", pending)
+	// The runtime may publish request progress concurrently. Workspace viewers
+	// receive facts-only updates, while transcript/context detail stays opt-in.
+	for _, payload := range payloads {
+		var batch map[string]json.RawMessage
+		if err := json.Unmarshal(payload, &batch); err != nil {
+			t.Fatal(err)
+		}
+		if string(batch["kind"]) == `"summary.batch"` {
+			continue
+		}
+		if string(batch["kind"]) != `"thread.batch"` || string(batch["facts_only"]) != "true" {
+			t.Fatalf("unsolicited workspace detail: %s", payload)
+		}
+		for key := range batch {
+			switch key {
+			case "facts_only", "schema_version", "kind", "thread_id", "update":
+			default:
+				t.Fatalf("workspace batch exposed %s: %s", key, payload)
+			}
+		}
+		var update map[string]json.RawMessage
+		if err := json.Unmarshal(batch["update"], &update); err != nil {
+			t.Fatal(err)
+		}
+		for key := range update {
+			switch key {
+			case "thread_id", "turn_id", "run_id", "base_version", "view_version", "facts":
+			default:
+				t.Fatalf("workspace update exposed %s: %s", key, payload)
+			}
+		}
 	}
 
 }

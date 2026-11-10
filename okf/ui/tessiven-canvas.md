@@ -3,7 +3,7 @@ type: UI Contract
 title: Tessiven canvas navigation, relationships and Flower reading
 tags: [ui, tessiven, graph]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-09"
 ---
 # Summary
 
@@ -18,7 +18,7 @@ Connected environments and Runtime details follow [scoped operations](../ai/tess
 ### Layout and routing
 Canvas and thumbnails share Floe direction/layers/visibility. Saved positions order within rank, never override it. Isolated positioned nodes contribute actual bounds for fit.
 
-Initial library, event subscription and deep-link reads wait for the existing Environment HTTP lifecycle binding. Binding readiness derives from that owner, never a second connection or a queued mutation. Rebinding does not replay a consumed canvas/version request or reset a user's later selection.
+Initial library, event subscription and deep-link reads wait for the existing Environment authenticated resource-access owner to become ready; a bound HTTP lifecycle alone is not connected authority. No second connection or queued mutation is introduced. Reconnecting does not replay a consumed canvas/version request or reset a user's later selection.
 
 ### Connection scopes
 Default overview has one directed connector per root endpoint pair; internal relationships remain in canonical overview without group self-loops. Overview/thumbnails always paint root scope, even during focused-host detail.
