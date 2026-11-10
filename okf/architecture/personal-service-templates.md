@@ -7,7 +7,7 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-Personal service templates combine an independently editable product definition with verified immutable upstream files. They preserve source provenance without mutating the source library or existing instances. Copies retain verified source provenance while keeping their own identity and editable definition.
+Personal service templates combine an independently editable product definition with verified immutable upstream files. They preserve source provenance without mutating the source library or existing instances. Copies retain verified source provenance while keeping their own identity and editable definition. Copies receive independent identities and workspaces, exclude application data and secrets, and retain verified source files across library changes.
 
 # Contract
 
@@ -19,7 +19,7 @@ Interactive-desktop copies retain the exact audited runtime definition and capab
 
 # Boundaries
 
-Personal definitions remain independent of source libraries and existing instances. Copying preserves verified immutable files and provenance, never instance secrets or application data; published upstream formats and runtime policies remain authoritative.
+Personal definitions remain independent of source libraries and existing instances. Copying preserves verified immutable files and provenance, never instance secrets or application data; published upstream formats and runtime policies remain authoritative. Redeven owns personal definitions, source references and copy interactions. Published upstream formats and readers own template interpretation and runtime capability validation. Copies never confer new privileged capabilities or duplicate instances, secrets or application data.
 
 # Evidence
 

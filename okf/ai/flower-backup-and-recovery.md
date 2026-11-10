@@ -7,7 +7,7 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Ordinary startup and migrations do not create full Flower backups. Settings exposes runtime status and diagnostics, not obsolete snapshot browsing or restore controls. Cleanup retires only verified unprotected automatic snapshots; unknown records and live conversations remain untouched.
+Ordinary startup and migrations do not create full Flower backups. Settings exposes runtime status and diagnostics, not obsolete snapshot browsing or restore controls. Cleanup retires only verified unprotected automatic snapshots; unknown records and live conversations remain untouched. Existing replacement journals settle before another generation opens. Cleanup preserves protected, unknown and damaged snapshots and never targets live conversation stores.
 
 # Contract
 
@@ -23,7 +23,7 @@ The diagnostic settings category retains actual runtime status, safe retry/stop,
 
 # Boundaries
 
-Cleanup is limited to verified, unprotected automatic snapshots. It does not target live conversations, uploads, read state, extension configuration or opaque upstream stores. Diagnostics do not certify a recoverable backup.
+Cleanup is limited to verified, unprotected automatic snapshots. It does not target live conversations, uploads, read state, extension configuration or opaque upstream stores. Diagnostics do not certify a recoverable backup. Redeven owns replacement settlement, snapshot cleanup and sanitized diagnostics. Floret owns its opaque conversation records and domain migrations; cleanup cannot inspect or repair them. Only verified unprotected automatic snapshots are eligible for retirement.
 
 # Evidence
 

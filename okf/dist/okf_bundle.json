@@ -115,7 +115,7 @@
               "marketplace",
               "templates"
             ],
-            "summary": "The market discovers passive template evidence and reports first successful adoption by stable identity. Redeven acquires exact originals through Desktop or Runtime; explicit deployment remains the execution boundary. Pinned source review verifies the selected files and exposes unavailable or changed sources. Browsing and statistics never grant execution authority or alter installed services; no second template format or registry is introduced.",
+            "summary": "The market discovers passive template evidence and reports first successful adoption by stable identity. Redeven acquires exact originals through Desktop or Runtime; explicit deployment remains the execution boundary. Pinned source review verifies immutable selected files and authorization, exposing unavailable or changed sources. Catalog refresh preserves the last verified generation on failure. Browsing and statistics never grant execution authority or alter installed services; no second template format or registry is introduced.",
             "section_count": 3
           },
           {
@@ -129,7 +129,7 @@
               "persistence",
               "templates"
             ],
-            "summary": "Personal service templates combine an independently editable product definition with verified immutable upstream files. They preserve source provenance without mutating the source library or existing instances. Copies retain verified source provenance while keeping their own identity and editable definition.",
+            "summary": "Personal service templates combine an independently editable product definition with verified immutable upstream files. They preserve source provenance without mutating the source library or existing instances. Copies retain verified source provenance while keeping their own identity and editable definition. Copies receive independent identities and workspaces, exclude application data and secrets, and retain verified source files across library changes.",
             "section_count": 3
           },
           {
@@ -842,7 +842,7 @@
               "operations",
               "reconciliation"
             ],
-            "summary": "Container operations bind exact engine/endpoint/resource. Public terminal taxonomy distinguishes storage, registry availability, rate limit, missing and denied; UI maps known codes to localized guidance with durable timeline. Uncertain admission retains its exact request identity without replay.",
+            "summary": "Container operations bind exact engine/endpoint/resource. Public terminal taxonomy distinguishes storage, registry availability, rate limit, missing and denied; UI maps known codes to localized guidance with durable timeline. Uncertain admission retains its exact request identity without replay. Exact operation identity survives reconnect; closing a view never cancels admitted work.",
             "section_count": 3
           },
           {
@@ -936,7 +936,7 @@
               "local-ui",
               "security"
             ],
-            "summary": "Runtime owns public listeners, saved HTTPS identity and admission; Desktop presents explicit next-start settings. Signing failure retains only addresses covered by the prior valid leaf, reports certificate_refresh_failed and retries recovery. Startup cannot create identity or fall back to HTTP.",
+            "summary": "Runtime owns public listeners, saved HTTPS identity and admission; Desktop presents explicit next-start settings. Signing failure retains only addresses covered by the prior valid leaf, reports certificate_refresh_failed and retries recovery. Startup cannot create identity or fall back to HTTP. Listener changes apply on the next Runtime start under the saved exposure policy.",
             "section_count": 3
           },
           {
@@ -1027,7 +1027,7 @@
               "retention",
               "storage"
             ],
-            "summary": "Launcher owns source-bound Desktop/Runtime/Gateway bundles and checkout-stable profile; shared build tooling owns dependency preparation. Reuse requires matching source, dependencies, tools, target and settings together with intact outputs. Stale or drifted inputs require rebuilding before launch.",
+            "summary": "Launcher owns source-bound Desktop/Runtime/Gateway bundles and checkout-stable profile; shared build tooling owns dependency preparation. Reuse requires matching source, dependencies, tools, target and settings together with intact outputs. Stale or drifted inputs require rebuilding before launch. Reuse requires matching source, tools, dependencies and intact outputs. Drift triggers a rebuild; published packages remain authoritative and local sibling source links are prohibited.",
             "section_count": 3
           },
           {
@@ -1082,7 +1082,7 @@
               "environment",
               "welcome"
             ],
-            "summary": "Welcome projects registration owners into stable Environment cards. Title/description/search/refresh/create lead; categories carry counts, cards Runtime/window state. Snapshot errors appear only when present, without empty reserved rows. Current runtime health takes precedence over stale window reports.",
+            "summary": "Welcome projects registration owners into stable Environment cards. Title/description/search/refresh/create lead; categories carry counts, cards Runtime/window state. Snapshot errors appear only when present, without empty reserved rows. Current runtime health takes precedence over stale window reports. Registration identity owns edits and removal independently of current visual placement.",
             "section_count": 3
           },
           {
@@ -1110,7 +1110,7 @@
               "navigation",
               "welcome"
             ],
-            "summary": "Welcome navigation is local and immediate, independent of IPC/Runtime preparation. Each popup has one published Floe presence owner. Closing immediately revokes input/accessibility, freezes placement and retains DOM through exit. Async health updates cannot replace the user-selected destination.",
+            "summary": "Welcome navigation is local and immediate, independent of IPC/Runtime preparation. Each popup has one published Floe presence owner. Closing immediately revokes input/accessibility, freezes placement and retains DOM through exit. Async health updates cannot replace the user-selected destination. Reopening restores the same panel and its retained drafts and selection.",
             "section_count": 3
           },
           {
@@ -1382,7 +1382,7 @@
               "desktop",
               "local-ui"
             ],
-            "summary": "Code App owns Browser Editor runtime. Local UI `/cs/\u003cid\u003e/` and remote `cs-*` hosts open codespaces; Desktop/Env App use workspace-engine APIs to prepare/update versions. Setup is single-flight, and exact operation identities fence late progress, cancellation and transferred chunks.",
+            "summary": "Code App owns Browser Editor runtime. Local UI `/cs/\u003cid\u003e/` and remote `cs-*` hosts open codespaces; Desktop/Env App use workspace-engine APIs to prepare/update versions. Setup is single-flight, and exact operation identities fence late progress, cancellation and transferred chunks. Shell retains preparation and cancellation across page changes. Accepted operation identities fence stale progress and prevent duplicate setup.",
             "section_count": 3
           }
         ]
@@ -1490,7 +1490,7 @@
               "ui",
               "workbench"
             ],
-            "summary": "Initial loads occupy final geometry. Refresh retains successful same-resource content, including empty results, with stable item DOM/focus/expansion/scroll. Pagination feedback stays at the end. Resource identity fences late responses, while actionable failures preserve usable drafts and controls.",
+            "summary": "Initial loads occupy final geometry. Refresh retains successful same-resource content, including empty results, with stable item DOM/focus/expansion/scroll. Pagination feedback stays at the end. Resource identity fences late responses, while actionable failures preserve usable drafts and controls. Resource identity fences stale responses, so late work cannot replace the content or interaction state of a newer selection.",
             "section_count": 3
           },
           {
@@ -1517,7 +1517,7 @@
               "tessiven",
               "ui"
             ],
-            "summary": "Published Floe owns graph layout/routing/paint; Tessiven supplies canonical topology and details. Browser popup and native opening failures remain visible; never silently choose another route. Read-only document inspection preserves exact saved bytes and never changes canvas versions or navigation authority.",
+            "summary": "Published Floe owns graph layout/routing/paint; Tessiven supplies canonical topology and details. Browser popup and native opening failures remain visible; never silently choose another route. Read-only document inspection preserves exact saved bytes and never changes canvas versions or navigation authority. Product adapters preserve node identity and current selection while the published renderer owns geometry and interaction mechanics.",
             "section_count": 3
           },
           {
@@ -1530,7 +1530,7 @@
               "settings",
               "ui"
             ],
-            "summary": "Env owns destinations/drafts/adapters; Floe owns layout/navigation/modal presence/focus. Retain work surfaces and usable narrow controls. One global dialog retains the work surface and exact resource selection. Opening settings does not start a runtime, and resource Back actions preserve unsaved drafts.",
+            "summary": "Env owns destinations/drafts/adapters; Floe owns layout/navigation/modal presence/focus. Retain work surfaces and usable narrow controls. One global dialog retains the work surface and exact resource selection. Opening settings does not start a runtime, and resource Back actions preserve unsaved drafts. Opening and switching categories preserves the active workbench. Pending edits belong to their environment and resource identity; stale responses cannot overwrite a newer selection.",
             "section_count": 3
           },
           {
@@ -1784,7 +1784,7 @@
               "ui",
               "workbench"
             ],
-            "summary": "Redeven owns retained Center navigation/search/filter/selection/scroll; Floe owns dialogs/presence/input. Authoring starts with centered composer and quiet canvas. Existing search, selection and preview state survive navigation. Installing and configuring a plugin keep distinct owners and explicit resource identity.",
+            "summary": "Redeven owns retained Center navigation/search/filter/selection/scroll; Floe owns dialogs/presence/input. Authoring starts with centered composer and quiet canvas. Existing search, selection and preview state survive navigation. Installing and configuring a plugin keep distinct owners and explicit resource identity. Building a candidate retains the current preview and drafts. Explicit application changes the frame; discovery and navigation do not authorize plugin execution.",
             "section_count": 3
           },
           {
@@ -1828,7 +1828,7 @@
               "references",
               "ui"
             ],
-            "summary": "Connection-local file/directory/page/thread chips retain ordered IDs/labels in memory until explicit Send. [Tool runtime](../ai/ai-tool-runtime.md#runtime) owns one-pass canonical MessageReference/context admission. Only explicit user actions admit references; changing pages adds no hidden context.",
+            "summary": "Connection-local file/directory/page/thread chips retain ordered IDs/labels in memory until explicit Send. [Tool runtime](../ai/ai-tool-runtime.md#runtime) owns one-pass canonical MessageReference/context admission. Only explicit user actions admit references; changing pages adds no hidden context. Submitted references retain their order and identity through canonical history; presentation chips do not confer authorization.",
             "section_count": 3
           },
           {
@@ -1947,7 +1947,7 @@
               "turns",
               "ui"
             ],
-            "summary": "Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, intermediate/final IDs and complete-final boundary. Typed structure alone permits folding; prompts/summaries/time heuristics do not. Historical error details open only on demand in an accessible dialog without changing timeline geometry.",
+            "summary": "Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, intermediate/final IDs and complete-final boundary. Typed structure alone permits folding; prompts/summaries/time heuristics do not. Historical error details open only on demand in an accessible dialog without changing timeline geometry. Disclosure preserves canonical intermediate content and stable reading state as the active turn grows.",
             "section_count": 3
           },
           {
@@ -2513,7 +2513,7 @@
               "recovery",
               "storage"
             ],
-            "summary": "Ordinary startup and migrations do not create full Flower backups. Settings exposes runtime status and diagnostics, not obsolete snapshot browsing or restore controls. Cleanup retires only verified unprotected automatic snapshots; unknown records and live conversations remain untouched.",
+            "summary": "Ordinary startup and migrations do not create full Flower backups. Settings exposes runtime status and diagnostics, not obsolete snapshot browsing or restore controls. Cleanup retires only verified unprotected automatic snapshots; unknown records and live conversations remain untouched. Existing replacement journals settle before another generation opens. Cleanup preserves protected, unknown and damaged snapshots and never targets live conversation stores.",
             "section_count": 3
           },
           {
@@ -2556,7 +2556,7 @@
               "permissions",
               "tools"
             ],
-            "summary": "Redeven owns visibility/policy/prompts/approval UI; Floret owns invocation and neutral tools. Retired Todo remains readable but unavailable; [Goals](flower-goals.md) retains its own owner. File inspection shares current scope across modes. Typed validation precedes dispatch and never authorizes replay.",
+            "summary": "Redeven owns visibility/policy/prompts/approval UI; Floret owns invocation and neutral tools. Retired Todo remains readable but unavailable; [Goals](flower-goals.md) retains its own owner. File inspection shares current scope across modes. Typed validation precedes dispatch and never authorizes replay. Authorization and business failures remain distinct from schema correction and cannot imply safe replay.",
             "section_count": 3
           },
           {
@@ -2994,7 +2994,7 @@
               "context",
               "models"
             ],
-            "summary": "Floret owns confirmed usage, pressure, bounded compaction and canonical installation. Redeven projects independent token/byte/image evidence; exact image counts/decoded bytes retain preparation/response stage and never occupy another unit's fields. Failed compaction never installs a partial checkpoint.",
+            "summary": "Floret owns confirmed usage, pressure, bounded compaction and canonical installation. Redeven projects independent token/byte/image evidence; exact image counts/decoded bytes retain preparation/response stage and never occupy another unit's fields. Failed compaction never installs a partial checkpoint. Hosts present these facts without reconstructing canonical model history.",
             "section_count": 3
           },
           {
@@ -3064,7 +3064,7 @@
               "permissions",
               "subagent_manage"
             ],
-            "summary": "Floret owns canonical child threads, reports and parent events. Its flat provider schema requires spawn(task_name,task_description,message), send_input(target,message), close(target) and wait(ids); status/inspect deduplicate target then ids. Admission and settled child outcomes remain distinct.",
+            "summary": "Floret owns canonical child threads, reports and parent events. Its flat provider schema requires spawn(task_name,task_description,message), send_input(target,message), close(target) and wait(ids); status/inspect deduplicate target then ids. Admission and settled child outcomes remain distinct. Redeven projects those facts without introducing another child lifecycle or replay authority.",
             "section_count": 3
           },
           {
@@ -3092,7 +3092,7 @@
               "flower",
               "plugins"
             ],
-            "summary": "Flower authors through released ReDevPlugin CLI/SDK and version-matched guidance. Plugin Center owns authoring conversations; ordinary Flower keeps its tools/navigation. Canonical streaming, approvals and dispatch stay shared. Preview publication uses verified build reports and retains the existing frame on failure.",
+            "summary": "Flower authors through released ReDevPlugin CLI/SDK and version-matched guidance. Plugin Center owns authoring conversations; ordinary Flower keeps its tools/navigation. Canonical streaming, approvals and dispatch stay shared. Preview publication uses verified build reports and retains the existing frame on failure. Published tooling owns candidate validation and development lifecycle; applying a candidate preserves only explicitly saved application state.",
             "section_count": 3
           },
           {
@@ -3216,7 +3216,7 @@
               "runtime",
               "security"
             ],
-            "summary": "Release produces CGO-free macOS/Linux amd64/arm64 self-contained installers, renders bootstrap from exact binary digests and signs SHA256SUMS. Receiver needs shell/HTTPS downloader/SHA256, not Go/Cosign/Python/OpenSSL/package manager. Verification failures never execute an untrusted payload.",
+            "summary": "Release produces CGO-free macOS/Linux amd64/arm64 self-contained installers, renders bootstrap from exact binary digests and signs SHA256SUMS. Receiver needs shell/HTTPS downloader/SHA256, not Go/Cosign/Python/OpenSSL/package manager. Verification failures never execute an untrusted payload. Verification failure prevents Runtime execution and cannot be bypassed by cached artifacts.",
             "section_count": 3
           },
           {
@@ -3463,7 +3463,7 @@
               "performance",
               "validation"
             ],
-            "summary": "Floe Native Apps owns picture capture/codec; Redeven forwards/qualifies display choices. Measure actual pixels/bytes and retain failed budgets; these workloads certify no video/WAN/physical-display/universal parity. Qualification records workload, source dimensions and observed budgets.",
+            "summary": "Floe Native Apps owns picture capture/codec; Redeven forwards/qualifies display choices. Measure actual pixels/bytes and retain failed budgets; these workloads certify no video/WAN/physical-display/universal parity. Qualification records workload, source dimensions and observed budgets. Report host, browser, workload and transport boundaries with every comparison.",
             "section_count": 3
           },
           {
@@ -7504,8 +7504,8 @@
         "title": "Flower storage recovery and retired backups",
         "type": "Recovery Contract"
       },
-      "body_length": 2056,
-      "summary": "Ordinary startup and migrations do not create full Flower backups. Settings exposes runtime status and diagnostics, not obsolete snapshot browsing or restore controls. Cleanup retires only verified unprotected automatic snapshots; unknown records and live conversations remain untouched.",
+      "body_length": 2491,
+      "summary": "Ordinary startup and migrations do not create full Flower backups. Settings exposes runtime status and diagnostics, not obsolete snapshot browsing or restore controls. Cleanup retires only verified unprotected automatic snapshots; unknown records and live conversations remain untouched. Existing replacement journals settle before another generation opens. Cleanup preserves protected, unknown and damaged snapshots and never targets live conversation stores.",
       "sections": [
         {
           "id": "contract",
@@ -7518,8 +7518,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Cleanup is limited to verified, unprotected automatic snapshots. It does not target live conversations, uploads, read state, extension configuration or opaque upstream stores. Diagnostics do not certify a recoverable backup.",
-          "char_count": 224
+          "body": "Cleanup is limited to verified, unprotected automatic snapshots. It does not target live conversations, uploads, read state, extension configuration or opaque upstream stores. Diagnostics do not certify a recoverable backup. Redeven owns replacement settlement, snapshot cleanup and sanitized diagnostics. Floret owns its opaque conversation records and domain migrations; cleanup cannot inspect or repair them. Only verified unprotected automatic snapshots are eligible for retirement.",
+          "char_count": 486
         },
         {
           "id": "evidence",
@@ -7834,8 +7834,8 @@
         "title": "Flower plugin generation",
         "type": "AI Product Contract"
       },
-      "body_length": 9008,
-      "summary": "Flower authors through released ReDevPlugin CLI/SDK and version-matched guidance. Plugin Center owns authoring conversations; ordinary Flower keeps its tools/navigation. Canonical streaming, approvals and dispatch stay shared. Preview publication uses verified build reports and retains the existing frame on failure.",
+      "body_length": 9151,
+      "summary": "Flower authors through released ReDevPlugin CLI/SDK and version-matched guidance. Plugin Center owns authoring conversations; ordinary Flower keeps its tools/navigation. Canonical streaming, approvals and dispatch stay shared. Preview publication uses verified build reports and retains the existing frame on failure. Published tooling owns candidate validation and development lifecycle; applying a candidate preserves only explicitly saved application state.",
       "sections": [
         {
           "id": "contract",
@@ -8691,8 +8691,8 @@
         "title": "Context usage, measurement and compaction",
         "type": "AI Runtime Contract"
       },
-      "body_length": 4364,
-      "summary": "Floret owns confirmed usage, pressure, bounded compaction and canonical installation. Redeven projects independent token/byte/image evidence; exact image counts/decoded bytes retain preparation/response stage and never occupy another unit's fields. Failed compaction never installs a partial checkpoint.",
+      "body_length": 4438,
+      "summary": "Floret owns confirmed usage, pressure, bounded compaction and canonical installation. Redeven projects independent token/byte/image evidence; exact image counts/decoded bytes retain preparation/response stage and never occupy another unit's fields. Failed compaction never installs a partial checkpoint. Hosts present these facts without reconstructing canonical model history.",
       "sections": [
         {
           "id": "contract",
@@ -9709,8 +9709,8 @@
         "title": "Flower child runtime and parent event boundary",
         "type": "AI Tool Contract"
       },
-      "body_length": 4087,
-      "summary": "Floret owns canonical child threads, reports and parent events. Its flat provider schema requires spawn(task_name,task_description,message), send_input(target,message), close(target) and wait(ids); status/inspect deduplicate target then ids. Admission and settled child outcomes remain distinct.",
+      "body_length": 4181,
+      "summary": "Floret owns canonical child threads, reports and parent events. Its flat provider schema requires spawn(task_name,task_description,message), send_input(target,message), close(target) and wait(ids); status/inspect deduplicate target then ids. Admission and settled child outcomes remain distinct. Redeven projects those facts without introducing another child lifecycle or replay authority.",
       "sections": [
         {
           "id": "contract",
@@ -9940,8 +9940,8 @@
         "title": "AI tool permissions and dispatch",
         "type": "AI Tool Contract"
       },
-      "body_length": 7397,
-      "summary": "Redeven owns visibility/policy/prompts/approval UI; Floret owns invocation and neutral tools. Retired Todo remains readable but unavailable; [Goals](flower-goals.md) retains its own owner. File inspection shares current scope across modes. Typed validation precedes dispatch and never authorizes replay.",
+      "body_length": 7502,
+      "summary": "Redeven owns visibility/policy/prompts/approval UI; Floret owns invocation and neutral tools. Retired Todo remains readable but unavailable; [Goals](flower-goals.md) retains its own owner. File inspection shares current scope across modes. Typed validation precedes dispatch and never authorizes replay. Authorization and business failures remain distinct from schema correction and cannot imply safe replay.",
       "sections": [
         {
           "id": "contract",
@@ -10349,8 +10349,8 @@
         "title": "Container execution and operation observation",
         "type": "Architecture Contract"
       },
-      "body_length": 3906,
-      "summary": "Container operations bind exact engine/endpoint/resource. Public terminal taxonomy distinguishes storage, registry availability, rate limit, missing and denied; UI maps known codes to localized guidance with durable timeline. Uncertain admission retains its exact request identity without replay.",
+      "body_length": 3995,
+      "summary": "Container operations bind exact engine/endpoint/resource. Public terminal taxonomy distinguishes storage, registry availability, rate limit, missing and denied; UI maps known codes to localized guidance with durable timeline. Uncertain admission retains its exact request identity without replay. Exact operation identity survives reconnect; closing a view never cancels admitted work.",
       "sections": [
         {
           "id": "contract",
@@ -12459,8 +12459,8 @@
         "title": "Personal service templates and pinned source derivation",
         "type": "Runtime Contract"
       },
-      "body_length": 3703,
-      "summary": "Personal service templates combine an independently editable product definition with verified immutable upstream files. They preserve source provenance without mutating the source library or existing instances. Copies retain verified source provenance while keeping their own identity and editable definition.",
+      "body_length": 4131,
+      "summary": "Personal service templates combine an independently editable product definition with verified immutable upstream files. They preserve source provenance without mutating the source library or existing instances. Copies retain verified source provenance while keeping their own identity and editable definition. Copies receive independent identities and workspaces, exclude application data and secrets, and retain verified source files across library changes.",
       "sections": [
         {
           "id": "contract",
@@ -12473,8 +12473,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Personal definitions remain independent of source libraries and existing instances. Copying preserves verified immutable files and provenance, never instance secrets or application data; published upstream formats and runtime policies remain authoritative.",
-          "char_count": 256
+          "body": "Personal definitions remain independent of source libraries and existing instances. Copying preserves verified immutable files and provenance, never instance secrets or application data; published upstream formats and runtime policies remain authoritative. Redeven owns personal definitions, source references and copy interactions. Published upstream formats and readers own template interpretation and runtime capability validation. Copies never confer new privileged capabilities or duplicate instances, secrets or application data.",
+          "char_count": 535
         },
         {
           "id": "evidence",
@@ -14611,8 +14611,8 @@
         "title": "Service template marketplace discovery and acquisition",
         "type": "Runtime Contract"
       },
-      "body_length": 9340,
-      "summary": "The market discovers passive template evidence and reports first successful adoption by stable identity. Redeven acquires exact originals through Desktop or Runtime; explicit deployment remains the execution boundary. Pinned source review verifies the selected files and exposes unavailable or changed sources. Browsing and statistics never grant execution authority or alter installed services; no second template format or registry is introduced.",
+      "body_length": 9429,
+      "summary": "The market discovers passive template evidence and reports first successful adoption by stable identity. Redeven acquires exact originals through Desktop or Runtime; explicit deployment remains the execution boundary. Pinned source review verifies immutable selected files and authorization, exposing unavailable or changed sources. Catalog refresh preserves the last verified generation on failure. Browsing and statistics never grant execution authority or alter installed services; no second template format or registry is introduced.",
       "sections": [
         {
           "id": "contract",
@@ -15112,8 +15112,8 @@
         "title": "Browser Editor runtime",
         "type": "Runtime Contract"
       },
-      "body_length": 1219,
-      "summary": "Code App owns Browser Editor runtime. Local UI `/cs/\u003cid\u003e/` and remote `cs-*` hosts open codespaces; Desktop/Env App use workspace-engine APIs to prepare/update versions. Setup is single-flight, and exact operation identities fence late progress, cancellation and transferred chunks.",
+      "body_length": 1363,
+      "summary": "Code App owns Browser Editor runtime. Local UI `/cs/\u003cid\u003e/` and remote `cs-*` hosts open codespaces; Desktop/Env App use workspace-engine APIs to prepare/update versions. Setup is single-flight, and exact operation identities fence late progress, cancellation and transferred chunks. Shell retains preparation and cancellation across page changes. Accepted operation identities fence stale progress and prevent duplicate setup.",
       "sections": [
         {
           "id": "contract",
@@ -15400,8 +15400,8 @@
         "title": "Desktop development sessions and bundles",
         "type": "Development Contract"
       },
-      "body_length": 7047,
-      "summary": "Launcher owns source-bound Desktop/Runtime/Gateway bundles and checkout-stable profile; shared build tooling owns dependency preparation. Reuse requires matching source, dependencies, tools, target and settings together with intact outputs. Stale or drifted inputs require rebuilding before launch.",
+      "body_length": 7232,
+      "summary": "Launcher owns source-bound Desktop/Runtime/Gateway bundles and checkout-stable profile; shared build tooling owns dependency preparation. Reuse requires matching source, dependencies, tools, target and settings together with intact outputs. Stale or drifted inputs require rebuilding before launch. Reuse requires matching source, tools, dependencies and intact outputs. Drift triggers a rebuild; published packages remain authoritative and local sibling source links are prohibited.",
       "sections": [
         {
           "id": "contract",
@@ -15580,8 +15580,8 @@
         "title": "Environment library, registrations and card presentation",
         "type": "Desktop Contract"
       },
-      "body_length": 4115,
-      "summary": "Welcome projects registration owners into stable Environment cards. Title/description/search/refresh/create lead; categories carry counts, cards Runtime/window state. Snapshot errors appear only when present, without empty reserved rows. Current runtime health takes precedence over stale window reports.",
+      "body_length": 4203,
+      "summary": "Welcome projects registration owners into stable Environment cards. Title/description/search/refresh/create lead; categories carry counts, cards Runtime/window state. Snapshot errors appear only when present, without empty reserved rows. Current runtime health takes precedence over stale window reports. Registration identity owns edits and removal independently of current visual placement.",
       "sections": [
         {
           "id": "contract",
@@ -16456,8 +16456,8 @@
         "title": "Desktop Welcome navigation",
         "type": "UI Contract"
       },
-      "body_length": 4060,
-      "summary": "Welcome navigation is local and immediate, independent of IPC/Runtime preparation. Each popup has one published Floe presence owner. Closing immediately revokes input/accessibility, freezes placement and retains DOM through exit. Async health updates cannot replace the user-selected destination.",
+      "body_length": 4133,
+      "summary": "Welcome navigation is local and immediate, independent of IPC/Runtime preparation. Each popup has one published Floe presence owner. Closing immediately revokes input/accessibility, freezes placement and retains DOM through exit. Async health updates cannot replace the user-selected destination. Reopening restores the same panel and its retained drafts and selection.",
       "sections": [
         {
           "id": "contract",
@@ -17829,8 +17829,8 @@
         "title": "Host application picture performance",
         "type": "Validation Guide"
       },
-      "body_length": 2279,
-      "summary": "Floe Native Apps owns picture capture/codec; Redeven forwards/qualifies display choices. Measure actual pixels/bytes and retain failed budgets; these workloads certify no video/WAN/physical-display/universal parity. Qualification records workload, source dimensions and observed budgets.",
+      "body_length": 2358,
+      "summary": "Floe Native Apps owns picture capture/codec; Redeven forwards/qualifies display choices. Measure actual pixels/bytes and retain failed budgets; these workloads certify no video/WAN/physical-display/universal parity. Qualification records workload, source dimensions and observed budgets. Report host, browser, workload and transport boundaries with every comparison.",
       "sections": [
         {
           "id": "contract",
@@ -19030,8 +19030,8 @@
         "title": "Self-contained installer distribution",
         "type": "Release Contract"
       },
-      "body_length": 4246,
-      "summary": "Release produces CGO-free macOS/Linux amd64/arm64 self-contained installers, renders bootstrap from exact binary digests and signs SHA256SUMS. Receiver needs shell/HTTPS downloader/SHA256, not Go/Cosign/Python/OpenSSL/package manager. Verification failures never execute an untrusted payload.",
+      "body_length": 4338,
+      "summary": "Release produces CGO-free macOS/Linux amd64/arm64 self-contained installers, renders bootstrap from exact binary digests and signs SHA256SUMS. Receiver needs shell/HTTPS downloader/SHA256, not Go/Cosign/Python/OpenSSL/package manager. Verification failures never execute an untrusted payload. Verification failure prevents Runtime execution and cannot be bypassed by cached artifacts.",
       "sections": [
         {
           "id": "contract",
@@ -19185,8 +19185,8 @@
         "title": "Local UI exposure, HTTPS identity and explicit certificate changes",
         "type": "Security Contract"
       },
-      "body_length": 3728,
-      "summary": "Runtime owns public listeners, saved HTTPS identity and admission; Desktop presents explicit next-start settings. Signing failure retains only addresses covered by the prior valid leaf, reports certificate_refresh_failed and retries recovery. Startup cannot create identity or fall back to HTTP.",
+      "body_length": 3810,
+      "summary": "Runtime owns public listeners, saved HTTPS identity and admission; Desktop presents explicit next-start settings. Signing failure retains only addresses covered by the prior valid leaf, reports certificate_refresh_failed and retries recovery. Startup cannot create identity or fall back to HTTP. Listener changes apply on the next Runtime start under the saved exposure policy.",
       "sections": [
         {
           "id": "contract",
@@ -21236,8 +21236,8 @@
         "title": "Flower references, origin context and canonical admission",
         "type": "UI Contract"
       },
-      "body_length": 7077,
-      "summary": "Connection-local file/directory/page/thread chips retain ordered IDs/labels in memory until explicit Send. [Tool runtime](../ai/ai-tool-runtime.md#runtime) owns one-pass canonical MessageReference/context admission. Only explicit user actions admit references; changing pages adds no hidden context.",
+      "body_length": 7205,
+      "summary": "Connection-local file/directory/page/thread chips retain ordered IDs/labels in memory until explicit Send. [Tool runtime](../ai/ai-tool-runtime.md#runtime) owns one-pass canonical MessageReference/context admission. Only explicit user actions admit references; changing pages adds no hidden context. Submitted references retain their order and identity through canonical history; presentation chips do not confer authorization.",
       "sections": [
         {
           "id": "contract",
@@ -23355,8 +23355,8 @@
         "title": "Flower turn status and process disclosure",
         "type": "UI Contract"
       },
-      "body_length": 5866,
-      "summary": "Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, intermediate/final IDs and complete-final boundary. Typed structure alone permits folding; prompts/summaries/time heuristics do not. Historical error details open only on demand in an accessible dialog without changing timeline geometry.",
+      "body_length": 5969,
+      "summary": "Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, intermediate/final IDs and complete-final boundary. Typed structure alone permits folding; prompts/summaries/time heuristics do not. Historical error details open only on demand in an accessible dialog without changing timeline geometry. Disclosure preserves canonical intermediate content and stable reading state as the active turn grows.",
       "sections": [
         {
           "id": "contract",
@@ -23834,8 +23834,8 @@
         "title": "Page loading, asynchronous feedback and document recovery",
         "type": "UI Contract"
       },
-      "body_length": 4197,
-      "summary": "Initial loads occupy final geometry. Refresh retains successful same-resource content, including empty results, with stable item DOM/focus/expansion/scroll. Pagination feedback stays at the end. Resource identity fences late responses, while actionable failures preserve usable drafts and controls.",
+      "body_length": 4322,
+      "summary": "Initial loads occupy final geometry. Refresh retains successful same-resource content, including empty results, with stable item DOM/focus/expansion/scroll. Pagination feedback stays at the end. Resource identity fences late responses, while actionable failures preserve usable drafts and controls. Resource identity fences stale responses, so late work cannot replace the content or interaction state of a newer selection.",
       "sections": [
         {
           "id": "contract",
@@ -24012,8 +24012,8 @@
         "title": "Plugin Center interaction",
         "type": "UI Contract"
       },
-      "body_length": 11275,
-      "summary": "Redeven owns retained Center navigation/search/filter/selection/scroll; Floe owns dialogs/presence/input. Authoring starts with centered composer and quiet canvas. Existing search, selection and preview state survive navigation. Installing and configuring a plugin keep distinct owners and explicit resource identity.",
+      "body_length": 11436,
+      "summary": "Redeven owns retained Center navigation/search/filter/selection/scroll; Floe owns dialogs/presence/input. Authoring starts with centered composer and quiet canvas. Existing search, selection and preview state survive navigation. Installing and configuring a plugin keep distinct owners and explicit resource identity. Building a candidate retains the current preview and drafts. Explicit application changes the frame; discovery and navigation do not authorize plugin execution.",
       "sections": [
         {
           "id": "contract",
@@ -24235,8 +24235,8 @@
         "title": "Runtime settings",
         "type": "UI Contract"
       },
-      "body_length": 9314,
-      "summary": "Env owns destinations/drafts/adapters; Floe owns layout/navigation/modal presence/focus. Retain work surfaces and usable narrow controls. One global dialog retains the work surface and exact resource selection. Opening settings does not start a runtime, and resource Back actions preserve unsaved drafts.",
+      "body_length": 9496,
+      "summary": "Env owns destinations/drafts/adapters; Floe owns layout/navigation/modal presence/focus. Retain work surfaces and usable narrow controls. One global dialog retains the work surface and exact resource selection. Opening settings does not start a runtime, and resource Back actions preserve unsaved drafts. Opening and switching categories preserves the active workbench. Pending edits belong to their environment and resource identity; stale responses cannot overwrite a newer selection.",
       "sections": [
         {
           "id": "contract",
@@ -24566,8 +24566,8 @@
         "title": "Tessiven canvas navigation, relationships and Flower reading",
         "type": "UI Contract"
       },
-      "body_length": 4578,
-      "summary": "Published Floe owns graph layout/routing/paint; Tessiven supplies canonical topology and details. Browser popup and native opening failures remain visible; never silently choose another route. Read-only document inspection preserves exact saved bytes and never changes canvas versions or navigation authority.",
+      "body_length": 4710,
+      "summary": "Published Floe owns graph layout/routing/paint; Tessiven supplies canonical topology and details. Browser popup and native opening failures remain visible; never silently choose another route. Read-only document inspection preserves exact saved bytes and never changes canvas versions or navigation authority. Product adapters preserve node identity and current selection while the published renderer owns geometry and interaction mechanics.",
       "sections": [
         {
           "id": "contract",
@@ -24925,5 +24925,5 @@
       ]
     }
   ],
-  "source_sha256": "0249843b613cf6c1a8df70873ea5b756703d2a4291b7df4298f03e7892cb5422"
+  "source_sha256": "bd7debe0c97b981f89ae5e02a04b91850e6216b3f674442ac9fa364fc51fc36b"
 }

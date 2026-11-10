@@ -7,7 +7,7 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-The market discovers passive template evidence and reports first successful adoption by stable identity. Redeven acquires exact originals through Desktop or Runtime; explicit deployment remains the execution boundary. Pinned source review verifies the selected files and exposes unavailable or changed sources. Browsing and statistics never grant execution authority or alter installed services; no second template format or registry is introduced.
+The market discovers passive template evidence and reports first successful adoption by stable identity. Redeven acquires exact originals through Desktop or Runtime; explicit deployment remains the execution boundary. Pinned source review verifies immutable selected files and authorization, exposing unavailable or changed sources. Catalog refresh preserves the last verified generation on failure. Browsing and statistics never grant execution authority or alter installed services; no second template format or registry is introduced.
 
 # Contract
 

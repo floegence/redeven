@@ -7,7 +7,7 @@ reviewed_at: "2026-11-10"
 ---
 # Summary
 
-Env owns destinations/drafts/adapters; Floe owns layout/navigation/modal presence/focus. Retain work surfaces and usable narrow controls. One global dialog retains the work surface and exact resource selection. Opening settings does not start a runtime, and resource Back actions preserve unsaved drafts.
+Env owns destinations/drafts/adapters; Floe owns layout/navigation/modal presence/focus. Retain work surfaces and usable narrow controls. One global dialog retains the work surface and exact resource selection. Opening settings does not start a runtime, and resource Back actions preserve unsaved drafts. Opening and switching categories preserves the active workbench. Pending edits belong to their environment and resource identity; stale responses cannot overwrite a newer selection.
 
 # Contract
 
