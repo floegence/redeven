@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
+	"github.com/floegence/redevplugin/v3/pkg/agentwork"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
+	"github.com/floegence/redevplugin/v3/pkg/capabilitycontract"
 )
 
 // PluginWork retains an exact platform-issued binding, never a plugin-provided
@@ -17,6 +20,43 @@ type PluginWork struct {
 	WorkID      string                      `json:"work_id"`
 	RequestID   string                      `json:"request_id"`
 	PayloadHash string                      `json:"-"`
+}
+
+var pluginResultSchema = sync.OnceValues(func() (map[string]any, error) {
+	contract, err := agentwork.Contract()
+	if err != nil {
+		return nil, err
+	}
+	for _, method := range contract.Contract.Methods {
+		if method.Name == "agent.work.get" {
+			properties, _ := method.ResponseSchema["properties"].(map[string]any)
+			if schema, ok := properties["result_json"].(map[string]any); ok {
+				return schema, nil
+			}
+		}
+	}
+	return nil, errors.New("published agent.work result_json schema is unavailable")
+})
+
+// ValidatePluginResult checks the published response contract against the JSON
+// representation retained by the store. RawMessage persistence compacts and
+// escapes JSON; validating only the input can admit an undeliverable result.
+func ValidatePluginResult(data json.RawMessage) error {
+	if !json.Valid(data) {
+		return ErrInvalid
+	}
+	schema, err := pluginResultSchema()
+	if err != nil {
+		return err
+	}
+	retained, err := json.Marshal(data)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if err := capabilitycontract.ValidateValue(schema, string(retained)); err != nil {
+		return fmt.Errorf("%w: result must satisfy published agent.work result_json schema %s after storage encoding: %v", ErrInvalid, jsonText(schema), err)
+	}
+	return nil
 }
 
 func PluginRequestKey(b capability.ExecutionBinding, work, request string) string {

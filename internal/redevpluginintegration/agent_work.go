@@ -2,7 +2,6 @@ package redevpluginintegration
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"github.com/floegence/redeven/internal/automation"
@@ -98,11 +97,17 @@ func (a *agentWorkAdapter) Invoke(ctx context.Context, req capability.Invocation
 		if state == "completed" {
 			for i := len(run.Attempts) - 1; i >= 0; i-- {
 				attempt := run.Attempts[i]
-				if !attempt.Invalidated && attempt.State == "completed" && json.Valid(attempt.Result) && len(attempt.Result) <= 64000 {
+				if !attempt.Invalidated && attempt.State == "completed" {
+					if err := automation.ValidatePluginResult(attempt.Result); err != nil {
+						return capability.Result{}, workError("WORK_UNAVAILABLE")
+					}
 					result["result_json"] = string(attempt.Result)
 					result["result_valid"] = true
 					break
 				}
+			}
+			if result["result_valid"] != true {
+				return capability.Result{}, workError("WORK_UNAVAILABLE")
 			}
 		}
 	}

@@ -96,11 +96,24 @@ func findNode(r Run, id string) (Node, bool) {
 	}
 	return Node{}, false
 }
+func (w Workflow) validateNodeResult(node Node, data json.RawMessage) error {
+	if err := ValidateOutput(node.OutputSchema, data); err != nil {
+		return err
+	}
+	if w.Plugin != nil {
+		return ValidatePluginResult(data)
+	}
+	return nil
+}
 func (s *Store) SubmitResult(ctx context.Context, o Owner, id, attempt string, data json.RawMessage) (Run, error) {
 	if !json.Valid(data) || len(data) > 65536 {
 		return Run{}, ErrInvalid
 	}
 	return s.UpdateRun(ctx, o, id, func(r *Run) error {
+		w, err := s.Get(ctx, o, r.WorkflowID)
+		if err != nil {
+			return err
+		}
 		for i := range r.Attempts {
 			a := &r.Attempts[i]
 			if a.ID != attempt {
@@ -110,7 +123,7 @@ func (s *Store) SubmitResult(ctx context.Context, o Owner, id, attempt string, d
 			if !ok {
 				return ErrNotFound
 			}
-			if err := ValidateOutput(node.OutputSchema, data); err != nil {
+			if err := w.validateNodeResult(node, data); err != nil {
 				return err
 			}
 			if len(a.Result) > 0 {
@@ -137,6 +150,10 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 
 	r, err := e.Store.Run(ctx, o, id)
 	if err != nil || terminal(r.Status) {
+		return err
+	}
+	w, err := e.Store.Get(ctx, o, r.WorkflowID)
+	if err != nil {
 		return err
 	}
 	authorized := e.Executor.Authorize(ctx, o, r) == nil
@@ -237,7 +254,9 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 					item.Error = "execution_outcome_unknown"
 				} else if status.Outcome == "completed" {
 					node, _ := findNode(*current, item.NodeID)
-					if err := NodeResultContract.Validate(item.Result, func(value json.RawMessage) error { return ValidateOutput(node.OutputSchema, value) }); err != nil {
+					if err := NodeResultContract.Validate(item.Result, func(value json.RawMessage) error {
+						return w.validateNodeResult(node, value)
+					}); err != nil {
 						item.State = "failed"
 						item.Error = "invalid_result"
 						if errors.Is(err, flowerwork.ErrResultRequired) {

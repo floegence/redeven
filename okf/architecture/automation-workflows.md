@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Scheduled workflows and shared Flower work
 tags: [automation, flower, scheduling, context, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -47,6 +47,8 @@ Design reads/saves drafts without enabling execution. Workflow controls own run 
 
 Installed plugins use published agent.work through the platform bridge. Retain its exact binding; revalidate instance/fingerprint/revisions/permissions/expiry before continuation. Plugin owner fields/new bindings cannot renew authority. Each request creates visible host review and permits at most one run after user model/directory selection and authorization. Analysis uses provided materials without arbitrary tool grants; author preview cannot borrow installed-host authority.
 
+Plugin analysis results must also fit the published agent.work response schema. Submission and canonical publication validate the stored JSON representation, including persistence escaping, through the upstream validator; maxLength counts Unicode characters, not UTF-8 bytes. Rejected submissions retain no candidate and return schema feedback for correction. Ordinary workflow submission keeps its 65,536-byte limit. Reads deliver valid retained results intact; a completed historical run with an undeliverable or missing result returns WORK_UNAVAILABLE without rewriting history or replaying work.
+
 ## Persistence and lifecycle
 
 Redeven owns/process-locks StateDir/apps/automation/workflows.sqlite. Atomic verified migration precedes readiness: 1→2 retains versioned grants; 2→3 recovers draft/publication revision from definitions, keeping changed drafts unpublished. Unsupported state stays unchanged. Published scheduling migrates opaque schedules.sqlite; Floret storage stays opaque.
@@ -63,5 +65,5 @@ Independent canvas: DAG/inspector, undo/redo, recovery/CAS review, keyboard/zoom
 - internal/flowerwork, internal/ai/automation*: profiles, canonical isolation and real-provider qualification.
 - internal/ai/flower_work_test.go and internal/automation/engine_test.go: declaration conformance, ordinary-chat isolation, required results and canonical publication failures.
 - internal/codeapp/automation*: authority, fixed tools and scoped scheduled reports.
-- internal/redevpluginintegration/agent_work*: installed-host review/revocation.
+- internal/automation/plugin_result_test.go and internal/redevpluginintegration/agent_work*: submission/publication limits, persisted encoding, installed-host result delivery, model-visible correction, retained history and review/revocation. Bridge qualification uses a local scripted provider with real Floret and the installed host.
 - internal/envapp/ui_src/src/ui/automation: canvas/API/browser acceptance.

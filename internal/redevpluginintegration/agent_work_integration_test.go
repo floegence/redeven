@@ -32,6 +32,25 @@ import (
 )
 
 func TestInstalledAgentWorkCapabilityRequiresHostReviewAndRevalidatesRevocation(t *testing.T) {
+	testInstalledAgentWorkResult(t, `{"healthy":false}`, "")
+}
+
+func TestInstalledAgentWorkResultDelivery(t *testing.T) {
+	for _, tc := range []struct {
+		name, result, rejected string
+	}{
+		{name: "ascii boundary", result: `{"text":"` + strings.Repeat("a", 63989) + `"}`},
+		{name: "unicode above old byte cutoff", result: `{"text":"` + strings.Repeat("界", 21841) + `"}`},
+		{name: "emoji above old byte cutoff", result: `{"text":"` + strings.Repeat("🌻", 16381) + `"}`},
+		{name: "escaped result boundary", result: `{"text":"` + strings.Repeat(`\u754c`, 10664) + `aaaaa"}`},
+		{name: "correct oversized candidate", result: `{"healthy":false}`, rejected: `{"text":"` + strings.Repeat("a", 63990) + `"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) { testInstalledAgentWorkResult(t, tc.result, tc.rejected) })
+	}
+}
+
+func testInstalledAgentWorkResult(t *testing.T, resultJSON, rejectedJSON string) {
+	t.Helper()
 	root := t.TempDir()
 	store, err := automation.Open(filepath.Join(root, "workflows.sqlite"))
 	if err != nil {
@@ -202,14 +221,26 @@ func TestInstalledAgentWorkCapabilityRequiresHostReviewAndRevalidatesRevocation(
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", raw)
 			w.(http.Flusher).Flush()
 		}
-		if count <= 2 {
+		lastSubmission := int32(2)
+		if rejectedJSON != "" {
+			lastSubmission = 3
+		}
+		if count <= lastSubmission {
 			name, args := "automation_read_context", `{"after_revision":0,"limit":50}`
-			if count == 2 {
+			if count >= 2 {
 				input, _ := json.Marshal(body["input"])
 				if !strings.Contains(string(input), "healthy") {
 					t.Error("provided material missing from canonical tool response")
 				}
-				name, args = "automation_submit_result", `{"result_json":"{\"healthy\":false}"}`
+				if count == 3 && !strings.Contains(string(input), "published agent.work result_json") {
+					t.Error("result validation feedback missing at model boundary")
+				}
+				candidate := resultJSON
+				if count == 2 && rejectedJSON != "" {
+					candidate = rejectedJSON
+				}
+				payload, _ := json.Marshal(map[string]any{"result_json": candidate})
+				name, args = "automation_submit_result", string(payload)
 			}
 			item := map[string]any{"type": "function_call", "id": fmt.Sprint(count), "call_id": fmt.Sprint(count), "name": name, "arguments": args}
 			emit(map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item})
@@ -256,8 +287,12 @@ func TestInstalledAgentWorkCapabilityRequiresHostReviewAndRevalidatesRevocation(
 		t.Fatal("canonical plugin analysis did not complete", run.Status, run.Attempts)
 	}
 	got, err := call("agent.work.get", map[string]any{"work_id": "inspection", "request_id": "original"})
-	if err != nil || got.Data.(map[string]any)["result_json"] != `{"healthy":false}` {
-		t.Fatal("structured result missing", got, err)
+	if err != nil {
+		t.Fatal("read structured result", err)
+	}
+	data = got.Data.(map[string]any)
+	if data["result_json"] != resultJSON || data["result_valid"] != true || data["state"] != "completed" {
+		t.Fatalf("structured result missing or changed: state=%v valid=%v want_bytes=%d", data["state"], data["result_valid"], len(resultJSON))
 	}
 	r = current()
 	_, err = integration.host.RevokePermission(ctx, host.RevokePermissionRequest{PluginInstanceID: r.PluginInstanceID, PermissionID: "agent.work.execute", ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch})
