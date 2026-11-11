@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { Button, Checkbox, Dialog } from "@floegence/floe-webapp-core/ui";
 import { Play } from "lucide-solid";
 import { AutomationChoice } from "./AutomationChoice";
@@ -21,6 +21,8 @@ export function AutomationRunInput(props: {
 }) {
   const [entry, setEntry] = createSignal("");
   const [input, setInput] = createSignal<Record<string, unknown>>({});
+  const [structured, setStructured] = createSignal<Record<string, string>>({});
+  const [invalid, setInvalid] = createSignal<Record<string, boolean>>({});
   const schema = createMemo(
     () =>
       (props.definition?.input_schema ?? {}) as {
@@ -30,19 +32,29 @@ export function AutomationRunInput(props: {
   );
   const entries = () =>
     props.definition?.nodes.filter((node) => node.kind === "trigger") ?? [];
-  createEffect(() => {
-    if (!props.open) return;
-    setEntry(entries()[0]?.id ?? "");
-    setInput(
-      Object.fromEntries(
-        Object.entries(schema().properties ?? {})
-          .filter(([, property]) => property.default !== undefined)
-          .map(([key, property]) => [key, property.default]),
-      ),
+  createEffect(on(() => props.open, open => {
+    if (open) setEntry(entries()[0]?.id ?? "");
+  }));
+  createEffect(on(() => [props.open, entry()] as const, ([open, selected]) => {
+    if (!open) return;
+    const defaults = Object.fromEntries(
+      Object.entries(schema().properties ?? {})
+        .filter(([, property]) => property.default !== undefined || property.type === "boolean")
+        .map(([key, property]) => [key, property.default !== undefined ? property.default : false]),
     );
-  });
+    const triggerInput = entries().find(node => node.id === selected)?.trigger?.input;
+    const values = { ...defaults, ...triggerInput };
+    setInput(values);
+    setInvalid({});
+    setStructured(Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value, null, 2)])));
+  }));
   const change = (key: string, value: unknown) =>
-    setInput((current) => ({ ...current, [key]: value }));
+    setInput((current) => {
+      const next = { ...current };
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+      return next;
+    });
   return (
     <Dialog
       open={props.open}
@@ -113,11 +125,16 @@ export function AutomationRunInput(props: {
                         disabled={props.busy}
                         rows={4}
                         required={schema().required?.includes(key)}
+                        value={structured()[key] ?? ""}
                         onInput={(event) => {
+                          const raw = event.currentTarget.value;
+                          setStructured(current => ({ ...current, [key]: raw }));
                           try {
-                            change(key, JSON.parse(event.currentTarget.value));
+                            change(key, raw.trim() ? JSON.parse(raw) : undefined);
+                            setInvalid(current => ({ ...current, [key]: false }));
                             event.currentTarget.setCustomValidity("");
                           } catch {
+                            setInvalid(current => ({ ...current, [key]: true }));
                             event.currentTarget.setCustomValidity(
                               props.t("flow.invalidJSON"),
                             );
@@ -138,15 +155,16 @@ export function AutomationRunInput(props: {
                       disabled={props.busy}
                       required={schema().required?.includes(key)}
                       value={String(input()[key] ?? "")}
-                      onInput={(event) =>
+                      onInput={(event) => {
+                        setInvalid(current => ({ ...current, [key]: event.currentTarget.validity.badInput }));
                         change(
                           key,
                           property.type === "number" ||
                             property.type === "integer"
-                            ? event.currentTarget.valueAsNumber
+                            ? event.currentTarget.value === "" ? undefined : event.currentTarget.valueAsNumber
                             : event.currentTarget.value,
-                        )
-                      }
+                        );
+                      }}
                     />
                   </Show>
                 </label>
@@ -176,8 +194,10 @@ export function AutomationRunInput(props: {
                   )
                     throw new Error("object required");
                   setInput(value as Record<string, unknown>);
+                  setInvalid({});
                   event.currentTarget.setCustomValidity("");
                 } catch {
+                  setInvalid({ input: true });
                   event.currentTarget.setCustomValidity(
                     props.t("flow.invalidJSON"),
                   );
@@ -196,7 +216,7 @@ export function AutomationRunInput(props: {
           >
             {props.t("close")}
           </Button>
-          <Button type="submit" disabled={props.busy}>
+          <Button type="submit" disabled={props.busy || Object.values(invalid()).some(Boolean) || schema().required?.some(key => input()[key] === undefined)}>
             <Play size={14} />
             {props.t("run")}
           </Button>

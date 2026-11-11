@@ -1,11 +1,14 @@
 package automation
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/google/jsonschema-go/jsonschema"
 )
 
 func groupCapacity(r Run, n Node) bool {
@@ -35,9 +38,14 @@ func conditionMatch(r Run, c *Condition) bool {
 		return false
 	}
 	values := latestAttempts(r, c.NodeID)
+	if len(values) != 1 {
+		return false
+	}
 	var source any
-	if len(values) == 1 {
-		_ = json.Unmarshal(values[0].Result, &source)
+	decoder := json.NewDecoder(bytes.NewReader(values[0].Result))
+	decoder.UseNumber()
+	if decoder.Decode(&source) != nil {
+		return false
 	}
 	for _, part := range strings.Split(c.Field, ".") {
 		m, ok := source.(map[string]any)
@@ -51,8 +59,12 @@ func conditionMatch(r Run, c *Condition) bool {
 		}
 	}
 	var expected any
-	_ = json.Unmarshal(c.Equals, &expected)
-	return jsonText(source) == jsonText(expected)
+	decoder = json.NewDecoder(bytes.NewReader(c.Equals))
+	decoder.UseNumber()
+	if decoder.Decode(&expected) != nil {
+		return false
+	}
+	return jsonschema.Equal(source, expected)
 }
 func childID(a Attempt, item string, iteration int, id string) string {
 	return stableID("step_", a.ID, item, fmt.Sprint(iteration), id)
@@ -270,9 +282,15 @@ func (s *Store) ResumeWait(ctx context.Context, o Owner, id, attempt, event stri
 				return ErrInvalid
 			}
 			if a.State == "completed" {
-				var retained any
-				_ = json.Unmarshal(a.Result, &retained)
-				if jsonText(retained) != jsonText(map[string]any{"event": event, "input": data}) {
+				var retained struct {
+					Event string          `json:"event"`
+					Input json.RawMessage `json:"input"`
+				}
+				if json.Unmarshal(a.Result, &retained) != nil || retained.Event != event {
+					return ErrConflict
+				}
+				input, err := normalizeRunInput(retained.Input)
+				if err != nil || !bytes.Equal(input, data) {
 					return ErrConflict
 				}
 				return nil

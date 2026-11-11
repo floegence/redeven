@@ -132,6 +132,44 @@ func TestFlowWaitResumeAndEmptyParallel(t *testing.T) {
 	}
 }
 
+func TestFlowConditionPreservesExactNumbers(t *testing.T) {
+	r := Run{Attempts: []Attempt{{NodeID: "source", State: "completed", Result: json.RawMessage(`{"value":{"id":9007199254740993,"nested":[9007199254740993]}}`)}}}
+	for _, tc := range []struct {
+		name, field, expected string
+		match                 bool
+	}{
+		{"same integer", "value.id", `9007199254740993`, true},
+		{"same decimal value", "value.id", `9007199254740993.0`, true},
+		{"different integer", "value.id", `9007199254740992`, false},
+		{"same object", "value", `{"nested":[9007199254740993],"id":9007199254740993}`, true},
+		{"different nested integer", "value", `{"id":9007199254740993,"nested":[9007199254740992]}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := conditionMatch(r, &Condition{NodeID: "source", Field: tc.field, Equals: json.RawMessage(tc.expected)}); got != tc.match {
+				t.Fatalf("condition match = %v, want %v", got, tc.match)
+			}
+		})
+	}
+}
+
+func TestFlowWaitResumePreservesExactInputIdentity(t *testing.T) {
+	wait := Node{ID: "ready", Title: "Ready", Kind: "wait", Wait: &Wait{Mode: "event", Event: "received"}}
+	s, e, r := flowFixture(t, []Node{wait})
+	r = step(t, e, r.ID)
+	a := latestAttempts(r, "ready")[0]
+	first, err := s.ResumeWait(t.Context(), testOwner, r.ID, a.ID, "received", json.RawMessage(`{"id":9007199254740993,"ok":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeated, err := s.ResumeWait(t.Context(), testOwner, r.ID, a.ID, "received", json.RawMessage(`{"ok":true,"id":9007199254740993}`))
+	if err != nil || repeated.Revision != first.Revision {
+		t.Fatal("identical event must be idempotent", repeated.Revision, first.Revision, err)
+	}
+	if _, err := s.ResumeWait(t.Context(), testOwner, r.ID, a.ID, "received", json.RawMessage(`{"ok":true,"id":9007199254740992}`)); err != ErrConflict {
+		t.Fatal("different event must conflict", err)
+	}
+}
+
 func TestFlowTriggerQueueDedupePauseAndCapacity(t *testing.T) {
 	trigger := Node{ID: "event", Title: "On event", Kind: "trigger", Trigger: &Trigger{Mode: "event", Overlap: "queue", Capacity: 1, QueueLimit: 1}}
 	s, e, first := flowFixture(t, []Node{trigger, task("work", "event")})

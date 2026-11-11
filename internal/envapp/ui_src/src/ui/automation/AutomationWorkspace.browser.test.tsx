@@ -21,6 +21,7 @@ declare module "vitest/browser" {
 }
 import { AutomationWorkspace } from "./AutomationWorkspace";
 import { AutomationRunFiles } from "./AutomationRunFiles";
+import { AutomationRunInput } from "./AutomationRunInput";
 import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import type { Workflow, Definition, Schedule, Run } from "./api";
 import axe from "axe-core";
@@ -1481,6 +1482,33 @@ it("collects typed manual input and previews actual run files", async () => {
   await expect.element(page.getByText("report.html", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "report.html", exact: true }).click();
   expect(state.previews).toEqual(["/runs/flow/large/outputs/report.html"]);
+});
+
+it("preserves run input drafts and makes defaults and cleared optional fields match the submitted input", async () => {
+  const initial = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), input_schema: { type: "object", properties: {
+    topic: { type: "string", title: "Topic", default: "Default topic" },
+    targets: { type: "array", title: "Targets", default: ["one"] },
+    limit: { type: "integer", title: "Limit", default: 5 },
+    dry_run: { type: "boolean", title: "Dry run" },
+  }, required: ["topic", "dry_run"] } };
+  initial.nodes[0].trigger!.input = { topic: "Trigger topic" };
+  const [definition, setDefinition] = createSignal<Definition>(initial);
+  let submitted: unknown;
+  host = document.createElement("div"); document.body.append(host);
+  dispose = render(() => <AutomationRunInput open busy={false} definition={definition()} t={key => automationText("en-US", key)} onClose={() => {}} onRun={(entry, input) => { submitted = { entry, input }; }} />, host);
+  await expect.element(page.getByRole("textbox", { name: "Topic", exact: true })).toHaveValue("Trigger topic");
+  await expect.element(page.getByRole("textbox", { name: "Targets", exact: true })).toHaveValue('[\n  "one"\n]');
+  await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Edited topic");
+  await page.getByRole("textbox", { name: "Targets", exact: true }).fill("[unfinished");
+  setDefinition(value => structuredClone(value));
+  await expect.element(page.getByRole("textbox", { name: "Targets", exact: true })).toHaveValue("[unfinished");
+  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Targets", exact: true }).fill("");
+  await page.getByRole("spinbutton", { name: "Limit", exact: true }).fill("");
+  setDefinition(value => structuredClone(value));
+  await expect.element(page.getByRole("textbox", { name: "Topic", exact: true })).toHaveValue("Edited topic");
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  expect(submitted).toEqual({ entry: "start", input: { topic: "Edited topic", dry_run: false } });
 });
 
 
