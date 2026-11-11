@@ -500,78 +500,57 @@
 .tessiven-welcome-content {
   margin: auto;
   text-align: center;
-  width: min(560px, 100%);
+  width: min(640px, 100%);
   min-width: 0;
 }
 .tessiven-welcome-mark {
-  margin: 0 auto 20px;
-  width: 48px;
-  height: 48px;
+  margin: 0 auto 16px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
 }
 .tessiven-welcome-mark > svg {
   width: 28px;
   height: 28px;
 }
 .tessiven-canvas-welcome h2 {
-  margin: 0 0 10px;
-  font-size: 19px;
+  margin: 0;
+  font-size: 22px;
   line-height: 1.5;
   font-weight: 580;
   letter-spacing: -0.5px;
 }
-.tessiven-canvas-welcome p {
-  margin: 0 auto;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1.8;
-}
 .tessiven-prompt-examples {
   display: flex;
-  flex-direction: column;
-  margin-top: 20px;
-  text-align: left;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
 }
 .tessiven-prompt-examples button {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  background: transparent;
-  border: 0;
-  padding: 12px;
-  border-radius: 8px;
+  max-width: 100%;
+  color: var(--muted-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 7px 12px;
+  border-radius: 999px;
   font-size: 12px;
-  line-height: 1.75;
+  line-height: 1.5;
   white-space: normal;
-  text-align: left;
+  text-align: center;
 }
 .tessiven-prompt-examples button:hover,
 .tessiven-prompt-examples button:focus-visible {
-  background: var(--card);
+  color: var(--foreground);
+  background: var(--muted);
 }
 .tessiven-prompt-examples button:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .tessiven-prompt-text {
-  flex: 1;
-  min-width: 0;
   overflow-wrap: anywhere;
-}
-.tessiven-prompt-quote {
-  color: var(--muted-foreground);
-  font: 24px/1 Georgia, serif;
-}
-.tessiven-prompt-examples svg {
-  width: 14px;
-  height: 14px;
-  align-self: center;
-  flex: none;
-  color: var(--muted-foreground);
 }
 
 .tessiven-notice,

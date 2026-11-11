@@ -204,14 +204,13 @@
   "exampleNotice": "示範節點與服務，未連線至真實環境。",
   "exampleDescription": "了解商城服務、執行階段節點與外部相依項目如何組織。",
   "canvasDescription": "與 Flower 一起整理業務關係。",
-  "emptyCanvasTitle": "從一句描述開始",
+  "emptyCanvasTitle": "你想整理什麼系統？",
   "promptExamples": "提示詞範例",
-  "promptExamplesHint": "試試這些提示詞，點選填入後可編輯再傳送。",
   "usePrompt": "填入輸入框",
   "emptyCanvasPlaceholder": "描述你想整理的系統…",
-  "commercePrompt": "畫一張電商系統範例圖，包含商城、訂單、付款、庫存與資料庫，標明相依關係並儲存至這張畫布。",
-  "saasPrompt": "設計一個 SaaS 應用程式的參考架構，包含 Web 前端、API、背景工作、PostgreSQL 與 Redis，標明相依關係並儲存至這張畫布。",
-  "connectedServicesPrompt": "檢查已連線且可讀取的環境，只將有依據的服務與關係儲存至這張畫布；若沒有可用環境，先說明如何連線。",
+  "commercePrompt": "畫一張電商範例圖",
+  "saasPrompt": "設計 SaaS 參考架構",
+  "connectedServicesPrompt": "整理已連線的服務",
   "emptyCanvasDescription": "告訴 Flower 你想了解什麼，它會在這裡整理服務分布與呼叫關係。",
   "flowerEntry": "想了解或調整什麼？",
   "flowerEntryDescription": "告訴 Flower，會自動帶入目前的畫布",
@@ -299,5 +298,7 @@
   "previousRelationPage": "上一頁",
   "nextRelationPage": "下一頁",
   "locateRelationSource": "定位來源端點",
-  "locateRelationTarget": "定位目標端點"
+  "locateRelationTarget": "定位目標端點",
+  "referenceDirectory": "引用目錄",
+  "addDirectoryReference": "加入引用"
 }

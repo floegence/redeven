@@ -9907,6 +9907,33 @@ button.flower-attachment-preview-trigger:disabled {
   height: 1.25rem;
 }
 
+.flower-composer-directory-reference {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.flower-composer-directory-reference > svg { width: 14px; height: 14px; flex: none; }
+.flower-composer-directory-reference:hover,
+.flower-composer-directory-reference:focus-visible {
+  color: var(--foreground);
+  background: var(--muted);
+}
+.flower-composer-directory-reference:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.flower-composer-directory-reference:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 767px), (pointer: coarse) {
+  .flower-composer-directory-reference { min-height: 44px; }
+}
+
 .flower-attachment-item .flower-attachment-remove {
   opacity: 0;
   pointer-events: none;

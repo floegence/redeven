@@ -204,14 +204,13 @@
   "exampleNotice": "Fiktive Dienste und Knoten. Keine aktiven Verbindungen.",
   "exampleDescription": "Entdecken Sie einen Shop mit Laufzeitknoten und externen Abhängigkeiten.",
   "canvasDescription": "Eine mit Flower gestaltete Arbeitsfläche.",
-  "emptyCanvasTitle": "Mit einer Beschreibung beginnen",
+  "emptyCanvasTitle": "Welches System möchten Sie darstellen?",
   "promptExamples": "Beispielprompts",
-  "promptExamplesHint": "Klicken Sie auf ein Beispiel, bearbeiten Sie es im Eingabefeld und senden Sie es ab.",
   "usePrompt": "In das Eingabefeld übernehmen",
   "emptyCanvasPlaceholder": "Beschreiben Sie das System, das Sie darstellen möchten…",
-  "commercePrompt": "Zeichne eine beispielhafte E-Commerce-Architektur mit Shop, Bestellungen, Zahlungen, Lager und Datenbank. Zeige Abhängigkeiten und speichere sie auf dieser Arbeitsfläche.",
-  "saasPrompt": "Entwirf eine SaaS-Referenzarchitektur mit Web-App, API, Hintergrundaufgaben, PostgreSQL und Redis. Zeige Abhängigkeiten und speichere sie auf dieser Arbeitsfläche.",
-  "connectedServicesPrompt": "Prüfe verbundene, lesbare Umgebungen und speichere nur belegte Dienste und Beziehungen auf dieser Arbeitsfläche. Ist keine verfügbar, erkläre, wie ich eine verbinde.",
+  "commercePrompt": "E-Commerce-Beispiel zeichnen",
+  "saasPrompt": "SaaS-Referenzarchitektur entwerfen",
+  "connectedServicesPrompt": "Verbundene Dienste erfassen",
   "emptyCanvasDescription": "Sagen Sie Flower, was Sie verstehen möchten. Dienste und ihre Verbindungen werden hier dargestellt.",
   "flowerEntry": "Was möchten Sie ändern?",
   "flowerEntryDescription": "Flower fragen · Diese Arbeitsfläche wird einbezogen",
@@ -299,5 +298,7 @@
   "previousRelationPage": "Vorherige Seite",
   "nextRelationPage": "Nächste Seite",
   "locateRelationSource": "Quelle anzeigen",
-  "locateRelationTarget": "Ziel anzeigen"
+  "locateRelationTarget": "Ziel anzeigen",
+  "referenceDirectory": "Ordner referenzieren",
+  "addDirectoryReference": "Referenz hinzufügen"
 }

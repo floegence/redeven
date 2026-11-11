@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-11"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Connection-local file/directory/page/thread chips retain ordered IDs/labels in m
 
 ## Reference drafts
 Launcher/Tessiven chips wrap/scroll inside bounded input. @ discovery requires whitespace boundary/collapsed caret, immutable thread cwd or new-thread directory, and bounded global matching for slashless queries. Root failures offer Retry; inaccessible descendants skip within limits. Focus changes color without geometry/shadow shifts and preserves candidate/action focus.
+
+Embedded conversations may expose an explicit directory-reference entry with localized labels. Flower uses the published directory picker and the current host's path context/listing/favorites. Confirmation appends a deduplicated directory reference to the same canonical draft without replacing text, changing cwd/preferences or executing a turn. Cancellation and invalid paths do not add references. Draft session, filesystem scope, engagement and editing availability fence the picker lifetime; a stale selection cannot attach to another canvas or conversation. The existing file_path context mapper owns final submission and runtime authorization.
 
 Queue previews bind ThreadID/QueueID/ReferenceID and reauthorize on submission. Outbox retains launch context only through confirmation/terminal cleanup; later reads use authorized canonical references, never another mapping.
 

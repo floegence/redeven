@@ -204,14 +204,13 @@
   "exampleNotice": "架空のノードとサービスです。実際の環境には接続していません。",
   "exampleDescription": "ストアのサービス、ランタイムノード、外部依存関係の構成例です。",
   "canvasDescription": "Flower と一緒に整理する業務キャンバスです。",
-  "emptyCanvasTitle": "ひと言の説明から始める",
+  "emptyCanvasTitle": "どのシステムを図にしますか？",
   "promptExamples": "プロンプトの例",
-  "promptExamplesHint": "例をクリックして入力欄に挿入し、編集してから送信できます。",
   "usePrompt": "入力欄に挿入",
   "emptyCanvasPlaceholder": "図にしたいシステムを説明してください…",
-  "commercePrompt": "ストア、注文、決済、在庫、データベースを含む EC システムの構成例を描いてください。依存関係を示し、このキャンバスに保存してください。",
-  "saasPrompt": "Web アプリ、API、バックグラウンドジョブ、PostgreSQL、Redis を含む SaaS の参考構成を設計してください。依存関係を示し、このキャンバスに保存してください。",
-  "connectedServicesPrompt": "接続済みで読み取り可能な環境を調べ、根拠のあるサービスと関係だけをこのキャンバスに保存してください。利用可能な環境がなければ、接続方法を説明してください。",
+  "commercePrompt": "EC システムの構成例を描く",
+  "saasPrompt": "SaaS の参考構成を設計する",
+  "connectedServicesPrompt": "接続済みサービスを整理する",
   "emptyCanvasDescription": "知りたいことを Flower に伝えると、サービスの配置や関係がここに描かれます。",
   "flowerEntry": "何を調べ、変更しますか？",
   "flowerEntryDescription": "Flower に伝える · このキャンバスを含めます",
@@ -299,5 +298,7 @@
   "previousRelationPage": "前のページ",
   "nextRelationPage": "次のページ",
   "locateRelationSource": "送信元を表示",
-  "locateRelationTarget": "宛先を表示"
+  "locateRelationTarget": "宛先を表示",
+  "referenceDirectory": "フォルダーを参照",
+  "addDirectoryReference": "参照を追加"
 }

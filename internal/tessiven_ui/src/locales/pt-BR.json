@@ -204,14 +204,13 @@
   "exampleNotice": "Serviços e nós ilustrativos. Sem conexões reais.",
   "exampleDescription": "Explore uma loja, seu nó de execução e suas dependências externas.",
   "canvasDescription": "Um quadro de negócio construído com o Flower.",
-  "emptyCanvasTitle": "Comece com uma descrição",
+  "emptyCanvasTitle": "Qual sistema você quer mapear?",
   "promptExamples": "Exemplos de prompts",
-  "promptExamplesHint": "Clique em um exemplo para preencher o campo, editar e enviar.",
   "usePrompt": "Inserir no campo de texto",
   "emptyCanvasPlaceholder": "Descreva o sistema que você quer mapear…",
-  "commercePrompt": "Desenhe uma arquitetura de exemplo de e-commerce com loja, pedidos, pagamentos, estoque e banco de dados. Mostre as dependências e salve neste quadro.",
-  "saasPrompt": "Projete uma arquitetura SaaS de referência com aplicativo web, API, tarefas em segundo plano, PostgreSQL e Redis. Mostre as dependências e salve neste quadro.",
-  "connectedServicesPrompt": "Inspecione os ambientes conectados com acesso de leitura e salve neste quadro apenas serviços e relações com evidências. Se nenhum estiver disponível, explique como conectar um.",
+  "commercePrompt": "Desenhe um exemplo de e-commerce",
+  "saasPrompt": "Projete uma arquitetura SaaS de referência",
+  "connectedServicesPrompt": "Mapeie os serviços conectados",
   "emptyCanvasDescription": "Diga ao Flower o que deseja entender. Ele organizará seus serviços e conexões aqui.",
   "flowerEntry": "O que você gostaria de mudar?",
   "flowerEntryDescription": "Conte ao Flower · Este quadro será incluído",
@@ -299,5 +298,7 @@
   "previousRelationPage": "Página anterior",
   "nextRelationPage": "Próxima página",
   "locateRelationSource": "Localizar origem",
-  "locateRelationTarget": "Localizar destino"
+  "locateRelationTarget": "Localizar destino",
+  "referenceDirectory": "Referenciar pasta",
+  "addDirectoryReference": "Adicionar referência"
 }

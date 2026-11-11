@@ -11,6 +11,9 @@ import { TessivenIcon } from '../../../../tessiven_ui/src/TessivenIcon';
 import { TessivenPage } from '../../../../tessiven_ui/src/TessivenPage';
 import { TessivenResourceDialog } from '../../../../tessiven_ui/src/TessivenResourceDialog';
 import { tessivenText } from '../../../../tessiven_ui/src/i18n';
+import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
+import { createI18nHelpers } from '../ui/i18n/createI18n';
+import { loadEnvAppDictionary, type EnvAppTranslationKey } from '../ui/i18n/locales';
 import type {
   Canvas,
   Version,
@@ -24,6 +27,7 @@ afterEach(() => {
   host?.remove();
   vi.unstubAllGlobals();
   document.documentElement.removeAttribute('style');
+  document.documentElement.removeAttribute('data-floe-shell-theme');
   document.documentElement.classList.remove('dark', 'light');
 });
 
@@ -115,10 +119,15 @@ it('marks the standalone canvas toolbar as the native titlebar drag surface', as
   expect(toolbar?.classList.contains('tessiven-toolbar--standalone')).toBe(true);
 });
 
-it.each(['en-US', 'zh-CN', 'zh-TW'])('keeps %s prompt examples readable above the editable composer', async (locale) => {
+it.each(['en-US', 'zh-CN', 'zh-TW'] as const)('keeps %s prompt examples readable above the editable composer', async (locale) => {
   await page.viewport(1200, 800);
   createHost();
   const t = tessivenText(locale);
+  const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
+  const copy = createLocalizedFlowerSurfaceCopy({ locale,
+    t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params),
+  });
   const request = vi.fn(async (_method: string, path: string) => {
     if (path.startsWith('/canvases?')) return { canvases: [canvas] };
     if (path.endsWith('/flower-threads')) return { threads: [] };
@@ -126,12 +135,18 @@ it.each(['en-US', 'zh-CN', 'zh-TW'])('keeps %s prompt examples readable above th
     return version(2);
   });
   const launchTurn = vi.fn(canvasFlowerAdapter().launchTurn);
-  const adapter = { ...canvasFlowerAdapter(), launchTurn };
+  const adapter = { ...canvasFlowerAdapter(), launchTurn,
+    getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: '/home/alice', homePathAbs: '/home/alice', defaultRootId: 'home', roots: [
+      { id: 'home', label: 'Home', pathAbs: '/home/alice', kind: 'home', permissions: { read: true, write: true } },
+      { id: 'root', label: 'Computer', pathAbs: '/', kind: 'computer', permissions: { read: true, write: true } },
+    ] }),
+    listWorkingDirectoryEntries: async () => [{ name: 'commerce', path: '/home/alice/commerce', isDirectory: true }, { name: 'analytics', path: '/home/alice/analytics', isDirectory: true }],
+  };
   dispose = render(() => <FloeProvider config={{ storage: { enabled: false } }}>
     <TessivenPage t={t} canWrite locale={locale}
       transport={{ request, subscribe: () => () => {} } as unknown as TessivenTransport}
       openRequest={{ canvasID: canvas.id, nonce: 1 }}
-      renderFlower={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} />}
+      renderFlower={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} copy={copy} />}
       onOpenService={() => {}} />
   </FloeProvider>, host);
   await expect.element(page.getByRole('group', { name: t('promptExamples'), exact: true })).toBeVisible();
@@ -145,11 +160,26 @@ it.each(['en-US', 'zh-CN', 'zh-TW'])('keeps %s prompt examples readable above th
     welcome.scrollTop = 0;
     await expect.poll(() => welcome.getBoundingClientRect().bottom).toBeLessThan(composer.getBoundingClientRect().top);
     expect(welcome.scrollWidth).toBeLessThanOrEqual(welcome.clientWidth);
+    await expect.element(page.getByRole('button', { name: t('referenceDirectory'), exact: true })).toBeEnabled();
+    expect(composer.scrollWidth).toBeLessThanOrEqual(composer.clientWidth);
     for (const preset of builtInShellThemePresets.filter(preset => ['porcelain-light', 'porcelain-dark'].includes(preset.name))) {
+      document.documentElement.removeAttribute('style');
+      document.documentElement.setAttribute('data-floe-shell-theme', preset.name);
       document.documentElement.classList.toggle('dark', preset.mode === 'dark');
       for (const [name, value] of Object.entries(preset.semanticTokens ?? {}))
         if (value) document.documentElement.style.setProperty(name, value);
+      await document.fonts.ready;
+      await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
       if (height !== 420) await page.screenshot({ element: host, path: `__screenshots__/tessiven-prompt-examples-${locale}-${width}-${preset.mode}.png` });
+    }
+    if (locale === 'zh-CN' && height !== 420) {
+      await page.getByRole('button', { name: t('referenceDirectory'), exact: true }).click();
+      const picker = page.getByRole('dialog', { name: t('referenceDirectory'), exact: true });
+      await expect.element(picker).toBeVisible();
+      await expect.element(page.getByRole('button', { name: t('addDirectoryReference'), exact: true })).toBeEnabled();
+      await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+      await page.screenshot({ path: `__screenshots__/tessiven-directory-picker-${width}.png` });
+      await page.getByRole('button', { name: copy.filesystemPicker.cancel, exact: true }).click();
     }
     for (const key of ['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']) {
       const prompt = page.getByRole('button', { name: t(key), exact: true });

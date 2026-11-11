@@ -204,14 +204,13 @@
   "exampleNotice": "Services et nœuds fictifs. Aucune connexion réelle.",
   "exampleDescription": "Découvrez une boutique, son nœud d’exécution et ses dépendances externes.",
   "canvasDescription": "Un canevas métier construit avec Flower.",
-  "emptyCanvasTitle": "Commencez par une description",
+  "emptyCanvasTitle": "Quel système souhaitez-vous représenter ?",
   "promptExamples": "Exemples de prompts",
-  "promptExamplesHint": "Cliquez sur un exemple pour l’insérer, le modifier puis l’envoyer.",
   "usePrompt": "Insérer dans le champ de saisie",
   "emptyCanvasPlaceholder": "Décrivez le système à représenter…",
-  "commercePrompt": "Dessine un exemple d’architecture e-commerce avec boutique, commandes, paiements, stocks et base de données. Montre les dépendances et enregistre-le dans ce canevas.",
-  "saasPrompt": "Conçois une architecture SaaS de référence avec application web, API, tâches de fond, PostgreSQL et Redis. Montre les dépendances et enregistre-la dans ce canevas.",
-  "connectedServicesPrompt": "Examine les environnements connectés et lisibles, puis enregistre uniquement les services et relations étayés dans ce canevas. Si aucun n’est disponible, explique comment en connecter un.",
+  "commercePrompt": "Dessine un exemple e-commerce",
+  "saasPrompt": "Conçois une architecture SaaS de référence",
+  "connectedServicesPrompt": "Représente les services connectés",
   "emptyCanvasDescription": "Dites à Flower ce que vous souhaitez comprendre. Il représentera ici vos services et leurs relations.",
   "flowerEntry": "Que souhaitez-vous modifier ?",
   "flowerEntryDescription": "Dites-le à Flower · Ce canevas sera inclus",
@@ -299,5 +298,7 @@
   "previousRelationPage": "Page précédente",
   "nextRelationPage": "Page suivante",
   "locateRelationSource": "Localiser la source",
-  "locateRelationTarget": "Localiser la cible"
+  "locateRelationTarget": "Localiser la cible",
+  "referenceDirectory": "Référencer un dossier",
+  "addDirectoryReference": "Ajouter la référence"
 }

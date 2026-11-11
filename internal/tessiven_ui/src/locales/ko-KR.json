@@ -204,14 +204,13 @@
   "exampleNotice": "설명을 위한 노드와 서비스이며 실제 환경에 연결되지 않았습니다.",
   "exampleDescription": "쇼핑몰 서비스, 런타임 노드, 외부 의존성의 구성을 살펴보세요.",
   "canvasDescription": "Flower와 함께 정리하는 비즈니스 캔버스입니다.",
-  "emptyCanvasTitle": "한 문장으로 시작하세요",
+  "emptyCanvasTitle": "어떤 시스템을 정리할까요?",
   "promptExamples": "프롬프트 예시",
-  "promptExamplesHint": "예시를 클릭해 입력한 뒤, 수정하고 전송하세요.",
   "usePrompt": "입력란에 넣기",
   "emptyCanvasPlaceholder": "정리하고 싶은 시스템을 설명해 주세요…",
-  "commercePrompt": "쇼핑몰, 주문, 결제, 재고, 데이터베이스를 포함한 전자상거래 시스템 예시를 그려 주세요. 의존 관계를 표시하고 이 캔버스에 저장해 주세요.",
-  "saasPrompt": "웹 앱, API, 백그라운드 작업, PostgreSQL, Redis를 포함한 SaaS 참조 아키텍처를 설계해 주세요. 의존 관계를 표시하고 이 캔버스에 저장해 주세요.",
-  "connectedServicesPrompt": "연결되어 있고 읽을 수 있는 환경을 확인하고, 근거가 있는 서비스와 관계만 이 캔버스에 저장해 주세요. 사용 가능한 환경이 없으면 연결 방법을 설명해 주세요.",
+  "commercePrompt": "전자상거래 예시 그리기",
+  "saasPrompt": "SaaS 참조 아키텍처 설계",
+  "connectedServicesPrompt": "연결된 서비스 정리",
   "emptyCanvasDescription": "알고 싶은 내용을 Flower에 알려 주세요. 서비스 배치와 연결 관계를 여기에 정리합니다.",
   "flowerEntry": "무엇을 알아보거나 바꿀까요?",
   "flowerEntryDescription": "Flower에 알려 주세요 · 현재 캔버스 포함",
@@ -299,5 +298,7 @@
   "previousRelationPage": "이전 페이지",
   "nextRelationPage": "다음 페이지",
   "locateRelationSource": "출발점 찾기",
-  "locateRelationTarget": "도착점 찾기"
+  "locateRelationTarget": "도착점 찾기",
+  "referenceDirectory": "폴더 참조",
+  "addDirectoryReference": "참조 추가"
 }

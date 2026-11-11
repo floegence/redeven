@@ -2,6 +2,7 @@ import { onCleanup } from 'solid-js';
 import { FlowerSurface, createFlowerComposerDraftCoordinator, type FlowerSurfaceAdapter } from '../../../../flower_ui/src';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
 import type { CanvasFlowerSurfaceProps } from '../../../../tessiven_ui/src/TessivenFlowerPanel';
+import type { FlowerSurfaceCopy } from '../../../../flower_ui/src/copy';
 import { adapter, liveBootstrap, thread } from '../ui/FlowerSurface.media.test-support';
 
 export function canvasFlowerAdapter(): FlowerSurfaceAdapter {
@@ -20,10 +21,10 @@ export function canvasFlowerAdapter(): FlowerSurfaceAdapter {
   return { ...base, loadSettings: async () => withModelDirectoryFixture(await base.loadSettings()),
     loadModelDirectory: async () => withModelDirectoryFixture(await base.loadSettings()).model_directory! };
 }
-export function CanvasFlowerTestSurface(props: CanvasFlowerSurfaceProps & { adapter: FlowerSurfaceAdapter }) {
+export function CanvasFlowerTestSurface(props: CanvasFlowerSurfaceProps & { adapter: FlowerSurfaceAdapter; copy?: FlowerSurfaceCopy }) {
   const drafts = createFlowerComposerDraftCoordinator();
   onCleanup(() => drafts.dispose());
-  return <FlowerSurface adapter={props.adapter} draftCoordinator={drafts} presentation="companion"
+  return <FlowerSurface adapter={props.adapter} copy={props.copy} draftCoordinator={drafts} presentation="companion"
     engaged={props.engaged} transcriptVisible={props.transcriptVisible} embeddedConversation={props.embeddedConversation}
     notify={() => {}} />;
 }

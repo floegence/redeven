@@ -146,6 +146,7 @@ export function TessivenFlowerPanel(props: {
       return (receipt: { thread_id: string }) => accept?.(request, receipt.thread_id);
     },
     get placeholder() { return initialComposer() ? props.t('emptyCanvasPlaceholder') : ''; },
+    get directoryReferencePicker() { return { label: props.t('referenceDirectory'), confirmText: props.t('addDirectoryReference') }; },
     composerContext: <Show when={props.request.selection.object_refs.length > 0}>
       <FlowerComposerContextReferences label={props.t('flowerReference')}>
         <For each={props.request.selection.object_refs}>{objectRef => (

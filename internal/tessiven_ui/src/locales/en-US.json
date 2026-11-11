@@ -204,14 +204,13 @@
   "exampleNotice": "Illustrative services and nodes. No live connections.",
   "exampleDescription": "Explore a storefront, its runtime node, and shared dependencies.",
   "canvasDescription": "A business canvas, shaped with Flower.",
-  "emptyCanvasTitle": "Start with a description",
+  "emptyCanvasTitle": "What system would you like to map?",
   "promptExamples": "Prompt examples",
-  "promptExamplesHint": "Try a prompt below. Click to fill the composer, then edit and send.",
   "usePrompt": "Use this prompt",
   "emptyCanvasPlaceholder": "Describe the system you want to map…",
-  "commercePrompt": "Draw an example e-commerce architecture with a storefront, orders, payments, inventory, and a database. Show dependencies and save it to this canvas.",
-  "saasPrompt": "Design a reference SaaS architecture with a web app, API, background jobs, PostgreSQL, and Redis. Show dependencies and save it to this canvas.",
-  "connectedServicesPrompt": "Inspect connected, readable environments and save only evidenced services and relationships to this canvas. If none are available, explain how to connect one.",
+  "commercePrompt": "Draw an e-commerce example",
+  "saasPrompt": "Design a SaaS architecture",
+  "connectedServicesPrompt": "Map connected services",
   "emptyCanvasDescription": "Tell Flower what you want to understand. It will map your services and their connections here.",
   "flowerEntry": "What would you like to change?",
   "flowerEntryDescription": "Describe it to Flower · This canvas is included",
@@ -299,5 +298,7 @@
   "previousRelationPage": "Previous page",
   "nextRelationPage": "Next page",
   "locateRelationSource": "Locate source",
-  "locateRelationTarget": "Locate target"
+  "locateRelationTarget": "Locate target",
+  "referenceDirectory": "Reference directory",
+  "addDirectoryReference": "Add reference"
 }

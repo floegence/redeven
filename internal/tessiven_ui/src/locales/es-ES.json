@@ -204,14 +204,13 @@
   "exampleNotice": "Servicios y nodos ilustrativos. Sin conexiones reales.",
   "exampleDescription": "Explora una tienda, su nodo de ejecución y sus dependencias externas.",
   "canvasDescription": "Un lienzo de negocio creado con Flower.",
-  "emptyCanvasTitle": "Empieza con una descripción",
+  "emptyCanvasTitle": "¿Qué sistema quieres representar?",
   "promptExamples": "Ejemplos de prompts",
-  "promptExamplesHint": "Haz clic en un ejemplo para insertarlo, editarlo y enviarlo.",
   "usePrompt": "Insertar en el cuadro de texto",
   "emptyCanvasPlaceholder": "Describe el sistema que quieres representar…",
-  "commercePrompt": "Dibuja una arquitectura de comercio electrónico de ejemplo con tienda, pedidos, pagos, inventario y base de datos. Muestra las dependencias y guárdala en este lienzo.",
-  "saasPrompt": "Diseña una arquitectura SaaS de referencia con aplicación web, API, tareas en segundo plano, PostgreSQL y Redis. Muestra las dependencias y guárdala en este lienzo.",
-  "connectedServicesPrompt": "Examina los entornos conectados que se puedan leer y guarda en este lienzo solo servicios y relaciones con evidencias. Si no hay ninguno disponible, explica cómo conectar uno.",
+  "commercePrompt": "Dibuja un ejemplo de e-commerce",
+  "saasPrompt": "Diseña una arquitectura SaaS de referencia",
+  "connectedServicesPrompt": "Mapea los servicios conectados",
   "emptyCanvasDescription": "Cuéntale a Flower qué quieres entender. Representará aquí tus servicios y sus conexiones.",
   "flowerEntry": "¿Qué te gustaría cambiar?",
   "flowerEntryDescription": "Díselo a Flower · Se incluirá este lienzo",
@@ -299,5 +298,7 @@
   "previousRelationPage": "Página anterior",
   "nextRelationPage": "Página siguiente",
   "locateRelationSource": "Localizar origen",
-  "locateRelationTarget": "Localizar destino"
+  "locateRelationTarget": "Localizar destino",
+  "referenceDirectory": "Referenciar carpeta",
+  "addDirectoryReference": "Añadir referencia"
 }

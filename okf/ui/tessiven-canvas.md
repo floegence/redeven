@@ -3,7 +3,7 @@ type: UI Contract
 title: Tessiven canvas navigation, relationships and Flower reading
 tags: [ui, tessiven, graph]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-11"
 ---
 # Summary
 
@@ -15,7 +15,9 @@ Published Floe owns graph layout/routing/paint; Tessiven supplies canonical topo
 Connected environments and Runtime details follow [scoped operations](../ai/tessiven-runtime-operations.md#runtime-operations). Distinct infrastructure responsibilities have distinct icons; repeated instances retain the same icon.
 
 ### Empty canvas prompts
-The empty canvas presents full, quoted prompt examples with one shared instruction to insert, edit and send. Each example inserts exactly its visible text into the same focused Flower composer; it neither navigates nor submits. Reference architecture examples are explicitly illustrative and require no repository or connected environment. Real-service discovery is limited to connected, readable environments and evidenced services/relationships; unavailable environments lead to connection guidance, not invented topology. No starter assumes the conversation directory contains a project. The example list scrolls independently and reserves the measured initial composer's height as drafts grow.
+The empty canvas presents one heading and compact sentence examples without explanatory paragraphs or per-example icons. Each example inserts exactly its visible text into the same focused Flower composer; it neither navigates nor submits. Architecture examples require no repository or connected environment; connected-service prompts use existing authorized discovery contracts. No starter assumes the conversation directory contains a project. Examples wrap and scroll within the space above the measured initial composer.
+
+The composer exposes Reference directory in both fresh and existing canvas conversations. Flower owns its published directory picker, canonical draft references and submission. An explicitly confirmed absolute directory becomes a removable reference; selection preserves draft text and working directory, deduplicates by normalized path, and never sends. Cancel and failed navigation add nothing. Canvas/session, filesystem scope and interaction changes close a stale picker rather than attaching to a replacement target.
 
 ## Navigation and rendering
 ### Layout and routing
@@ -62,6 +64,6 @@ A rendered component or dev-server HTTP 200 is not connected Env acceptance. Bot
 
 # Evidence
 
-internal/envapp/ui_src/src/styles/tessiven-library.browser.test.tsx verifies exact prompt insertion, keyboard focus, explicit edited submission, immutable canvas context, and English/Simplified Chinese/Traditional Chinese layouts at desktop, narrow and short sizes.
+internal/envapp/ui_src/src/styles/tessiven-library.browser.test.tsx verifies exact prompt insertion, keyboard focus, explicit edited submission, immutable canvas context, and English/Simplified Chinese/Traditional Chinese layouts at desktop, narrow and short sizes. tessiven-directory-reference.browser.test.tsx covers picker confirmation/cancellation, reference removal/deduplication, unchanged working directory, submitted path context and canvas switching.
 
 internal/envapp/ui_src/src/styles/tessiven-document.browser.test.tsx covers syntax/themes/wrap/read-only/find/copy/export. desktop/src/shared/desktopShellServiceCanvasWindowIPC.ts and desktop/src/main/main.ts own identity-only native request/ACK; native acceptance covers open/repeat/close/reopen and invalid rejection.

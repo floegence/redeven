@@ -1,5 +1,4 @@
 import type { JSX } from 'solid-js';
-import { CornerDownLeft } from 'lucide-solid';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import {
   For,
@@ -687,14 +686,11 @@ export function TessivenPage(props: {
                         <TessivenIcon kind="tessiven" />
                       </div>
                       <h2>{props.t('emptyCanvasTitle')}</h2>
-                      <p>{props.t('promptExamplesHint')}</p>
                       <div class="tessiven-prompt-examples" role="group" aria-label={props.t('promptExamples')}>
                         <For each={['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']}>
                           {(key) => (
                             <button type="button" title={props.t('usePrompt')} onClick={() => ask(props.t(key))}>
-                              <span class="tessiven-prompt-quote" aria-hidden="true">“</span>
                               <span class="tessiven-prompt-text">{props.t(key)}</span>
-                              <CornerDownLeft aria-hidden="true" />
                             </button>
                           )}
                         </For>

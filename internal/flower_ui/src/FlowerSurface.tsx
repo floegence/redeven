@@ -607,6 +607,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   placeholder?: string;
   emptyContent?: JSX.Element;
   composerContext?: JSX.Element;
+  /** Opt into an explicit directory-reference picker owned by the canonical draft. */
+  directoryReferencePicker?: Readonly<{ label: string; confirmText: string }>;
   /** Render HTML source links and code when the host already owns its live canvas. */
   htmlPreviews?: boolean;
   onSubmit?: () => void;
@@ -9941,6 +9943,44 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && Boolean(displayedWorkingDirectory())
     && composerReferenceIndex !== null
   ));
+  const [directoryReferenceRequest, setDirectoryReferenceRequest] = createSignal<{
+    operation: ComposerDraftOperation;
+    filesystemScope: string;
+  }>();
+  const canPickDirectoryReference = createMemo(() => (
+    Boolean(props.embeddedConversation?.directoryReferencePicker)
+    && workingDirectoryPickerAvailable()
+    && composerReferenceRemovalAllowed()
+    && !goalCommand() && !pendingThreadSelection()
+    && composerReferenceMutationCount() === 0
+  ));
+  createEffect(() => {
+    const request = directoryReferenceRequest();
+    if (request && (!canPickDirectoryReference() || props.engaged === false
+      || !composerDraftOperationCurrent(request.operation) || request.filesystemScope !== filesystemScopeKey())) {
+      setDirectoryReferenceRequest(undefined);
+    }
+  });
+  const addDirectoryReference = (selectedPath: string) => {
+    const request = directoryReferenceRequest();
+    const path = normalizeAbsolutePath(selectedPath);
+    if (!request || !path || !canPickDirectoryReference()
+      || !composerDraftOperationCurrent(request.operation) || request.filesystemScope !== filesystemScopeKey()
+      || draftSubmissionActive(request.operation.session.snapshot().value)) return;
+    const reference: FlowerComposerDraftReference = {
+      local_id: createComposerReferenceLocalID(), kind: 'directory', path,
+      label: basenameFromAbsolutePath(path, path),
+    };
+    const identity = flowerDraftReferenceIdentity(reference);
+    const existing = request.operation.session.snapshot().value.references.some(item => flowerDraftReferenceIdentity(item) === identity);
+    const result = request.operation.session.mutate(value => ({ ...value,
+      references: existing ? value.references : [...value.references, reference],
+    }));
+    updateComposerSessionDraft(request.operation.sessionKey, draft => ({ ...draft, references: result.snapshot.value.references }));
+    setComposerReferenceAnnouncement(existing ? copy().chat.composerReferenceExists(path) : copy().chat.composerReferenceAdded(path));
+    setDirectoryReferenceRequest(undefined);
+    focusComposerAt(composerSelection().start);
+  };
   const composerReferenceToken = createMemo<FlowerComposerReferenceToken | undefined>(() => {
     if (!composerReferenceEditingAllowed() || isComposing() || composerHistoryBrowsing()) return undefined;
     const selection = composerSelection();
@@ -15066,6 +15106,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       >
                         <Plus aria-hidden="true" />
                       </button>
+                      <Show when={props.embeddedConversation?.directoryReferencePicker}>
+                        {picker => <button type="button" class="flower-composer-directory-reference"
+                          title={picker().label} aria-label={picker().label} aria-haspopup="dialog"
+                          disabled={!canPickDirectoryReference()}
+                          onClick={() => {
+                            if (canPickDirectoryReference()) setDirectoryReferenceRequest({
+                              operation: currentComposerDraftOperation(), filesystemScope: filesystemScopeKey(),
+                            });
+                          }}>
+                          <Folder aria-hidden="true" /><span>{picker().label}</span>
+                        </button>}
+                      </Show>
                       {composerControls()}
                     </div>
                     <div class="flower-composer-actions">
@@ -15951,6 +16003,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           threadID: selectedThreadID, newConversation: startCompose, selectConversation: selectThread,
           hasConversationContent: selectedThreadHasContent,
           conversationBusy: () => selectedThreadHasActiveTurnEvidence() || selectedActiveSubagentItems().length > 0 || Boolean(selectedThread()?.queued_turn_count || selectedThread()?.input_request || selectedThread()?.approval_pending) || visibleTransportOutbox().some(entry => entry.delivery !== 'failed' && !entry.terminalError) })}
+      </Show>
+      <Show when={props.embeddedConversation?.directoryReferencePicker}>
+        {picker => <FlowerWorkingDirPickerDialog
+          open={Boolean(directoryReferenceRequest())}
+          onOpenChange={open => { if (!open) setDirectoryReferenceRequest(undefined); }}
+          scopeKey={filesystemScopeKey()}
+          scrollViewportProps={props.filesystemScrollViewportProps}
+          initialPath={displayedWorkingDirectory() || undefined}
+          directoryFavorites={props.adapter.directoryFavorites?.(() => copy().filesystemPicker.favoritesLoadFailed)}
+          loadPathContext={async () => mapFilesystemPickerContext(await props.adapter.getWorkingDirectoryPathContext!(), () => copy().filesystemPicker)}
+          loadDirectory={async (path, options) => mapFilesystemPickerEntries(await props.adapter.listWorkingDirectoryEntries!({ path, showHidden: options.showHidden }))}
+          copy={copy().filesystemPicker}
+          formatError={error => formatFilesystemPickerError(error, copy().filesystemPicker)}
+          title={picker().label}
+          confirmText={picker().confirmText}
+          onSelect={addDirectoryReference}
+        />}
       </Show>
       <FlowerWorkingDirPickerDialog
         open={workingDirectoryPickerOpen() && canPickWorkingDirectory()}
