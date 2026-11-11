@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import { Check, Clock, Layers, MoreHorizontal, Plus } from '@floegence/floe-webapp-core/icons';
 import { Dropdown, FloatingWindow } from '@floegence/floe-webapp-core/ui';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../flower_ui/src/FlowerSurface';
@@ -26,6 +26,7 @@ export function TessivenFlowerPanel(props: {
   request: CanvasFlowerRequest;
   visible: boolean;
   initialComposer?: boolean;
+  onInitialComposerHeight?: (height: number) => void;
   t: TessivenText;
   renderSurface: (props: CanvasFlowerSurfaceProps) => JSX.Element;
   conversations?: readonly { thread_id: string; title: string }[];
@@ -51,6 +52,15 @@ export function TessivenFlowerPanel(props: {
     if (nonce && !initialComposer()) setRepliesOpen(true);
   }));
   const contextAction = createMemo(() => tessivenFlowerIntent(props.request.selection, props.t).context_action);
+  const measureInitialComposer = (element: HTMLDivElement) => {
+    if (!props.onInitialComposerHeight) return;
+    const observer = new ResizeObserver(() => props.onInitialComposerHeight?.(element.offsetHeight));
+    observer.observe(element);
+    onCleanup(() => {
+      observer.disconnect();
+      props.onInitialComposerHeight?.(0);
+    });
+  };
   const renderConversation = (parts: FlowerConversationParts) => {
     let menuAnchor: HTMLSpanElement | undefined;
     const [switching, setSwitching] = createSignal(false);
@@ -118,7 +128,7 @@ export function TessivenFlowerPanel(props: {
           </FloatingWindow>
         </Show>
         <Show when={initialComposer()}>
-          <div class="tessiven-flower-composer tessiven-flower-composer--initial">{parts.composer}</div>
+          <div ref={measureInitialComposer} class="tessiven-flower-composer tessiven-flower-composer--initial">{parts.composer}</div>
         </Show>
       </>
     );
@@ -135,7 +145,7 @@ export function TessivenFlowerPanel(props: {
       const accept = props.onAccepted;
       return (receipt: { thread_id: string }) => accept?.(request, receipt.thread_id);
     },
-    placeholder: '',
+    get placeholder() { return initialComposer() ? props.t('emptyCanvasPlaceholder') : ''; },
     composerContext: <Show when={props.request.selection.object_refs.length > 0}>
       <FlowerComposerContextReferences label={props.t('flowerReference')}>
         <For each={props.request.selection.object_refs}>{objectRef => (

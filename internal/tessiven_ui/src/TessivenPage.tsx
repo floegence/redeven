@@ -1,4 +1,5 @@
 import type { JSX } from 'solid-js';
+import { CornerDownLeft } from 'lucide-solid';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import {
   For,
@@ -87,6 +88,7 @@ export function TessivenPage(props: {
   const [loading, setLoading] = createSignal(true);
   const [openingCanvas, setOpeningCanvas] = createSignal(false);
   const [streamError, setStreamError] = createSignal(false);
+  const [initialComposerHeight, setInitialComposerHeight] = createSignal(120);
   props.registerPageContext?.(() => ({ canvas_id: canvas()?.id, version: version()?.number, query: query(), archived: archived() }));
   let libraryGeneration = 0,
     viewGeneration = 0,
@@ -659,7 +661,7 @@ export function TessivenPage(props: {
           <Show
             when={!canvas()}
             fallback={
-              <div class="tessiven-workspace">
+              <div class="tessiven-workspace" style={{ '--tessiven-initial-composer-height': `${initialComposerHeight()}px` }}>
                 <Show when={version()} keyed>
                   {(current) => (
                     <TessivenGraph
@@ -680,20 +682,23 @@ export function TessivenPage(props: {
                 </Show>
                 <Show when={emptyCanvas()}>
                   <div class="tessiven-canvas-welcome">
-                    <div class="tessiven-welcome-mark">
-                      <TessivenIcon kind="tessiven" />
-                    </div>
-                    <h2>{props.t('emptyCanvasTitle')}</h2>
-
-                    <div class="tessiven-suggestions">
-                      <button onClick={() => ask(props.t('mapPrompt'))}>
-                        <TessivenIcon kind="node" />
-                        <span>{props.t('mapSuggestion')}</span>
-                      </button>
-                      <button onClick={() => ask(props.t('codePrompt'))}>
-                        <FileCode />
-                        <span>{props.t('codeSuggestion')}</span>
-                      </button>
+                    <div class="tessiven-welcome-content">
+                      <div class="tessiven-welcome-mark">
+                        <TessivenIcon kind="tessiven" />
+                      </div>
+                      <h2>{props.t('emptyCanvasTitle')}</h2>
+                      <p>{props.t('promptExamplesHint')}</p>
+                      <div class="tessiven-prompt-examples" role="group" aria-label={props.t('promptExamples')}>
+                        <For each={['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']}>
+                          {(key) => (
+                            <button type="button" title={props.t('usePrompt')} onClick={() => ask(props.t(key))}>
+                              <span class="tessiven-prompt-quote" aria-hidden="true">“</span>
+                              <span class="tessiven-prompt-text">{props.t(key)}</span>
+                              <CornerDownLeft aria-hidden="true" />
+                            </button>
+                          )}
+                        </For>
+                      </div>
                     </div>
                   </div>
                 </Show>
@@ -753,6 +758,7 @@ export function TessivenPage(props: {
           <TessivenFlowerPanel
             request={flowerRequest()!}
             initialComposer={emptyCanvas() && !flowerRequest()!.flower_thread_id}
+            onInitialComposerHeight={setInitialComposerHeight}
             onRemoveReference={removeFlowerReference}
             visible={props.visible !== false && !!canvas()}
             t={props.t}

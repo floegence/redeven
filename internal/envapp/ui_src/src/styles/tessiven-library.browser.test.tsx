@@ -4,7 +4,7 @@ import { CanvasFlowerTestSurface, canvasFlowerAdapter } from './tessiven-flower.
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { FloeProvider } from '@floegence/floe-webapp-core';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { TessivenIcon } from '../../../../tessiven_ui/src/TessivenIcon';
@@ -115,6 +115,57 @@ it('marks the standalone canvas toolbar as the native titlebar drag surface', as
   expect(toolbar?.classList.contains('tessiven-toolbar--standalone')).toBe(true);
 });
 
+it.each(['en-US', 'zh-CN', 'zh-TW'])('keeps %s prompt examples readable above the editable composer', async (locale) => {
+  await page.viewport(1200, 800);
+  createHost();
+  const t = tessivenText(locale);
+  const request = vi.fn(async (_method: string, path: string) => {
+    if (path.startsWith('/canvases?')) return { canvases: [canvas] };
+    if (path.endsWith('/flower-threads')) return { threads: [] };
+    if (path === '/canvases/commerce') return canvas;
+    return version(2);
+  });
+  const launchTurn = vi.fn(canvasFlowerAdapter().launchTurn);
+  const adapter = { ...canvasFlowerAdapter(), launchTurn };
+  dispose = render(() => <FloeProvider config={{ storage: { enabled: false } }}>
+    <TessivenPage t={t} canWrite locale={locale}
+      transport={{ request, subscribe: () => () => {} } as unknown as TessivenTransport}
+      openRequest={{ canvasID: canvas.id, nonce: 1 }}
+      renderFlower={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} />}
+      onOpenService={() => {}} />
+  </FloeProvider>, host);
+  await expect.element(page.getByRole('group', { name: t('promptExamples'), exact: true })).toBeVisible();
+  await expect.element(page.getByRole('textbox')).toHaveAttribute('placeholder', t('emptyCanvasPlaceholder'));
+  const welcome = host.querySelector<HTMLElement>('.tessiven-canvas-welcome')!;
+  const composer = host.querySelector<HTMLElement>('.tessiven-flower-composer--initial')!;
+  for (const [width, height] of [[1100, 700], [390, 760], [390, 420]]) {
+    await page.viewport(width, height);
+    host.style.cssText = `width:${width}px;height:${height}px`;
+    await page.getByRole('textbox').fill('');
+    welcome.scrollTop = 0;
+    await expect.poll(() => welcome.getBoundingClientRect().bottom).toBeLessThan(composer.getBoundingClientRect().top);
+    expect(welcome.scrollWidth).toBeLessThanOrEqual(welcome.clientWidth);
+    for (const preset of builtInShellThemePresets.filter(preset => ['porcelain-light', 'porcelain-dark'].includes(preset.name))) {
+      document.documentElement.classList.toggle('dark', preset.mode === 'dark');
+      for (const [name, value] of Object.entries(preset.semanticTokens ?? {}))
+        if (value) document.documentElement.style.setProperty(name, value);
+      if (height !== 420) await page.screenshot({ element: host, path: `__screenshots__/tessiven-prompt-examples-${locale}-${width}-${preset.mode}.png` });
+    }
+    for (const key of ['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']) {
+      const prompt = page.getByRole('button', { name: t(key), exact: true });
+      await prompt.click();
+      await expect.element(page.getByRole('textbox')).toHaveValue(t(key));
+      await expect.element(page.getByRole('textbox')).toHaveFocus();
+      await expect.poll(() => welcome.getBoundingClientRect().bottom).toBeLessThan(composer.getBoundingClientRect().top);
+      expect(welcome.scrollWidth).toBeLessThanOrEqual(welcome.clientWidth);
+      const button = prompt.element() as HTMLButtonElement;
+      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    }
+    expect(launchTurn).not.toHaveBeenCalled();
+    expect(request.mock.calls.every(([method]) => method === 'GET')).toBe(true);
+  }
+});
+
 it('creates immediately, delegates edits to Flower, and follows current versions without changing history', async () => {
   let readPage = (): Readonly<Record<string, unknown>> => ({});
   await page.viewport(1200, 800);
@@ -206,17 +257,27 @@ it('creates immediately, delegates edits to Flower, and follows current versions
   expect(
     request.mock.calls.filter(([method]) => method === 'POST'),
   ).toHaveLength(1);
-  await page
-    .getByRole('button', { name: 'Map connected services', exact: true })
-    .click();
-  await expect
-    .element(page.getByRole('textbox'))
-    .toHaveValue(tessivenText('en-US')('mapPrompt'));
+  const examples = page.getByRole('group', { name: 'Prompt examples', exact: true });
+  await expect.element(examples).toBeVisible();
+  const prompts = [...host.querySelectorAll<HTMLButtonElement>('.tessiven-prompt-examples button')];
+  expect(prompts).toHaveLength(3);
+  for (const prompt of prompts) {
+    const text = prompt.querySelector('.tessiven-prompt-text')!.textContent!;
+    prompt.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('textbox')).toHaveValue(text);
+    await expect.element(page.getByRole('textbox')).toHaveFocus();
+    expect(ask).not.toHaveBeenCalled();
+    expect(request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1);
+  }
+  const editedPrompt = 'Draw a reference architecture with a web app and an API.';
+  await page.getByRole('textbox').fill(editedPrompt);
   expect(ask).not.toHaveBeenCalled();
   await page
     .getByRole('button', { name: 'Send', exact: true })
     .click();
   await expect.poll(() => ask.mock.calls.length).toBe(1);
+  expect(ask.mock.calls[0]![0].prompt).toBe(editedPrompt);
   expect(ask.mock.calls.at(-1)?.[0].context_action).toMatchObject({
     context: [
       {

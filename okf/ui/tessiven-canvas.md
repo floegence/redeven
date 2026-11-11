@@ -3,7 +3,7 @@ type: UI Contract
 title: Tessiven canvas navigation, relationships and Flower reading
 tags: [ui, tessiven, graph]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -13,6 +13,9 @@ Published Floe owns graph layout/routing/paint; Tessiven supplies canonical topo
 
 ## Canvas surfaces
 Connected environments and Runtime details follow [scoped operations](../ai/tessiven-runtime-operations.md#runtime-operations). Distinct infrastructure responsibilities have distinct icons; repeated instances retain the same icon.
+
+### Empty canvas prompts
+The empty canvas presents full, quoted prompt examples with one shared instruction to insert, edit and send. Each example inserts exactly its visible text into the same focused Flower composer; it neither navigates nor submits. Reference architecture examples are explicitly illustrative and require no repository or connected environment. Real-service discovery is limited to connected, readable environments and evidenced services/relationships; unavailable environments lead to connection guidance, not invented topology. No starter assumes the conversation directory contains a project. The example list scrolls independently and reserves the measured initial composer's height as drafts grow.
 
 ## Navigation and rendering
 ### Layout and routing
@@ -58,5 +61,7 @@ A rendered component or dev-server HTTP 200 is not connected Env acceptance. Bot
 `scripts/check_tessiven_model.mjs` explicitly qualifies a fresh actual Runtime and real provider through the Local UI composer: create, exact second-turn edit, immutable history, deep-link reload, narrow/dark views, full process restart and same-thread continuation. `TestE2E_TessivenRealProviderCreateEditRestart` separately records canonical context use and tool receipts. Neither claims native Desktop process management; isolated real managed-service lifecycle and authority/unknown-effect tests cover their own boundary. Qualification credentials are temporary and source profiles remain byte-identical.
 
 # Evidence
+
+internal/envapp/ui_src/src/styles/tessiven-library.browser.test.tsx verifies exact prompt insertion, keyboard focus, explicit edited submission, immutable canvas context, and English/Simplified Chinese/Traditional Chinese layouts at desktop, narrow and short sizes.
 
 internal/envapp/ui_src/src/styles/tessiven-document.browser.test.tsx covers syntax/themes/wrap/read-only/find/copy/export. desktop/src/shared/desktopShellServiceCanvasWindowIPC.ts and desktop/src/main/main.ts own identity-only native request/ACK; native acceptance covers open/repeat/close/reopen and invalid rejection.

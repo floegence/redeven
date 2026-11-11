@@ -490,12 +490,18 @@
 }
 .tessiven-canvas-welcome {
   position: absolute;
-  left: 50%;
-  top: 44%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  width: min(440px, calc(100% - 32px));
+  inset: 24px 16px calc(var(--tessiven-initial-composer-height, 120px) + 42px);
+  display: flex;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px;
   color: var(--foreground);
+}
+.tessiven-welcome-content {
+  margin: auto;
+  text-align: center;
+  width: min(560px, 100%);
+  min-width: 0;
 }
 .tessiven-welcome-mark {
   margin: 0 auto 20px;
@@ -520,39 +526,52 @@
 }
 .tessiven-canvas-welcome p {
   margin: 0 auto;
-  max-width: 360px;
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1.8;
 }
-.tessiven-suggestions {
+.tessiven-prompt-examples {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 24px auto 0;
-  max-width: 300px;
-}
-.tessiven-suggestions button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  padding: 10px 12px;
-  border-radius: 8px;
-  font-size: 12px;
-}
-.tessiven-suggestions button:hover {
-  background: var(--muted);
-}
-.tessiven-suggestions span {
-  flex: 1;
+  margin-top: 20px;
   text-align: left;
 }
-.tessiven-suggestions svg {
-  width: 17px;
-  height: 17px;
+.tessiven-prompt-examples button {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.75;
+  white-space: normal;
+  text-align: left;
+}
+.tessiven-prompt-examples button:hover,
+.tessiven-prompt-examples button:focus-visible {
+  background: var(--card);
+}
+.tessiven-prompt-examples button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.tessiven-prompt-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tessiven-prompt-quote {
+  color: var(--muted-foreground);
+  font: 24px/1 Georgia, serif;
+}
+.tessiven-prompt-examples svg {
+  width: 14px;
+  height: 14px;
+  align-self: center;
   flex: none;
+  color: var(--muted-foreground);
 }
 
 .tessiven-notice,
