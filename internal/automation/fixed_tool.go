@@ -1,8 +1,13 @@
 package automation
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 )
 
@@ -44,4 +49,44 @@ func (s *Store) BindFixedInvocation(ctx context.Context, o Owner, id, attempt, n
 		return ErrNotFound
 	})
 	return err
+}
+
+// RetainFixedToolResult keeps full canonical output in the run workspace. It is
+// a copy of observed evidence, never permission to replay the tool invocation.
+func (s *Store) RetainFixedToolResult(r Run, a Attempt, data json.RawMessage) (string, error) {
+	if a.FixedInvocation == nil || !identityPattern.MatchString(a.ID) || !json.Valid(data) {
+		return "", ErrInvalid
+	}
+	root, err := workspaceRoot(r)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	name := filepath.Join("shared", a.ID+"-tool-result.json")
+	if existing, err := root.ReadFile(name); err == nil {
+		if !bytes.Equal(existing, data) {
+			return "", ErrConflict
+		}
+		return filepath.ToSlash(name), nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	temporary := name + "." + rand.Text() + ".tmp"
+	defer root.Remove(temporary)
+	file, err := root.OpenFile(temporary, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return "", err
+	}
+	_, err = file.Write(data)
+	if err == nil {
+		err = file.Sync()
+	}
+	err = errors.Join(err, file.Close())
+	if err != nil {
+		return "", err
+	}
+	if err := root.Rename(temporary, name); err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(name), nil
 }

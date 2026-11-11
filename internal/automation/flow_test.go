@@ -464,3 +464,26 @@ func TestFlowBlockResultDoesNotDuplicateChildEvidence(t *testing.T) {
 		t.Fatal("original child results lost", seen)
 	}
 }
+
+func TestFixedToolResultFileRetainsLargeCanonicalEvidence(t *testing.T) {
+	store, engine, run := flowFixture(t, []Node{task("work")})
+	run = step(t, engine, run.ID)
+	attempt := run.Attempts[0]
+	attempt.FixedInvocation = &FixedInvocation{TurnID: "turn", RunID: "run", CallID: "call"}
+	data, _ := json.Marshal(map[string]string{"output": strings.Repeat("x", 200000)})
+	name, err := store.RetainFixedToolResult(run, attempt, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := store.RetainFixedToolResult(run, attempt, data)
+	if err != nil || name != again {
+		t.Fatal("receipt recovery changed identity", err)
+	}
+	got, err := os.ReadFile(filepath.Join(run.Directory, name))
+	if err != nil || string(got) != string(data) {
+		t.Fatal("receipt truncated", err)
+	}
+	if _, err := store.RetainFixedToolResult(run, attempt, json.RawMessage(`{}`)); err != ErrConflict {
+		t.Fatal("changed receipt accepted", err)
+	}
+}

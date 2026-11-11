@@ -121,7 +121,7 @@ func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r a
 			status.Outcome = "unknown"
 		}
 	}
-	if status.Terminal && status.Outcome == "completed" && r.Definition.Format == automation.FlowFormat {
+	if status.Terminal && r.Definition.Format == automation.FlowFormat {
 		node, _ := r.Node(a.NodeID)
 		if node.Tool != "" {
 			latest, readErr := s.automation.Run(ctx, o, r.ID)
@@ -150,12 +150,18 @@ func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r a
 			} else if result.Status != "success" {
 				status.Outcome = "fixed_tool_failed"
 			} else {
-				raw, _ := json.Marshal(result)
-				if len(raw) > 65536 {
-					status.Outcome = "fixed_tool_result_too_large"
-				} else {
-					status.Result = raw
+				raw, err := json.Marshal(result)
+				if err != nil {
+					return automation.ExecutionStatus{}, err
 				}
+				path, err := s.automation.RetainFixedToolResult(latest, a, raw)
+				if err != nil {
+					return automation.ExecutionStatus{}, err
+				}
+				// The fixed task is the exact tool effect. A later model-response
+				// failure cannot erase its confirmed success or make it replayable.
+				status.Outcome = "completed"
+				status.Result, _ = json.Marshal(map[string]any{"tool_name": node.Tool, "status": "success", "result_file": path, "turn_outcome": string(*current.LastOutcome)})
 			}
 		}
 	}

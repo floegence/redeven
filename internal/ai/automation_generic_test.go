@@ -23,10 +23,13 @@ func TestAutomationGenericFixedToolUsesCanonicalEffectAndRunFiles(t *testing.T) 
 		if changed {
 			name = "changed_arguments_denied"
 		}
-		t.Run(name, func(t *testing.T) { testAutomationFixedToolBoundary(t, changed) })
+		t.Run(name, func(t *testing.T) { testAutomationFixedToolBoundary(t, changed, false) })
 	}
 }
-func testAutomationFixedToolBoundary(t *testing.T, changed bool) {
+func TestAutomationFixedToolRetainsCommittedResultAfterModelFailure(t *testing.T) {
+	testAutomationFixedToolBoundary(t, false, true)
+}
+func testAutomationFixedToolBoundary(t *testing.T, changed, failedTail bool) {
 	var mu sync.Mutex
 	calls := 0
 	captured := ""
@@ -43,6 +46,10 @@ func testAutomationFixedToolBoundary(t *testing.T, changed bool) {
 		n := calls
 		captured += string(raw)
 		mu.Unlock()
+		if failedTail && n > 1 {
+			http.Error(w, `{"error":{"message":"fixture terminal response rejected","type":"invalid_request_error"}}`, http.StatusBadRequest)
+			return
+		}
 		switch n {
 		case 1:
 			actual := args
@@ -129,12 +136,17 @@ func testAutomationFixedToolBoundary(t *testing.T, changed bool) {
 		t.Fatal("run file missing", string(data), err)
 	}
 	var result struct {
-		ToolName  string `json:"tool_name"`
-		Status    string `json:"status"`
-		Arguments string `json:"arguments"`
+		ToolName   string `json:"tool_name"`
+		Status     string `json:"status"`
+		Arguments  string `json:"arguments"`
+		ResultFile string `json:"result_file"`
 	}
 	if json.Unmarshal(attempt.Result, &result) != nil || result.ToolName != "file_write" || result.Status != "success" {
 		t.Fatal("model claim replaced canonical effect receipt", string(attempt.Result))
+	}
+	retained, err := os.ReadFile(filepath.Join(current.Directory, result.ResultFile))
+	if err != nil || !strings.Contains(string(retained), "retained intermediate evidence") {
+		t.Fatal("complete canonical receipt not retained", err)
 	}
 	mu.Lock()
 	requestText := captured
