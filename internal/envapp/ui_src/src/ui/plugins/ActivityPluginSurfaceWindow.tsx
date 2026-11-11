@@ -16,6 +16,7 @@ import { useEnvAppFloatingWindowStack } from '../context/EnvAppFloatingWindowSta
 
 export type ActivityPluginSurfaceWindowProps = {
   instanceID: string;
+  returnFocus?: HTMLElement | null;
   target: PluginSurfaceLaunchTarget;
   resolveSurface?: PluginSurfaceResolver;
   refreshInventory?: () => Promise<boolean>;
@@ -60,7 +61,7 @@ export function ActivityPluginSurfaceWindow(props: ActivityPluginSurfaceWindowPr
   let disposed = false;
   let recoveryLayer: HTMLDivElement | undefined;
   let recoveryButton: HTMLButtonElement | undefined;
-  const restoreFocus = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+  const restoreFocus = props.returnFocus !== undefined ? props.returnFocus : typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
     ? document.activeElement
     : null;
   const restoreOriginFocus = () => queueMicrotask(() => {

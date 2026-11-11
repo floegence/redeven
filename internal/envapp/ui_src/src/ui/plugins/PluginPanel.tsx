@@ -36,6 +36,8 @@ type PluginPanelMotionState = 'entering' | 'open' | 'closing';
 export type PluginPanelProps = {
   id?: string;
   open: boolean;
+  /** Pointer preview must not take focus from the current work surface. */
+  hoverOpened?: boolean;
   mobile?: boolean;
   /** Shell owns the mobile navigation surface, focus, and content isolation. */
   contentOnly?: boolean;
@@ -93,6 +95,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
     return tile?.kind === 'plugin' ? tile.item : undefined;
   });
   let panelRef: HTMLDivElement | undefined;
+  const [positionedLayer, setPositionedLayer] = createSignal<HTMLDivElement>();
   let pinMenuRef: HTMLDivElement | null = null;
   let searchRef: HTMLInputElement | undefined;
   let gridRef: HTMLUListElement | undefined;
@@ -160,20 +163,22 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
   }));
   const visible = () => props.open || mounted();
   const dismiss = () => {
-    restoreFocusAfterClose = true;
+    restoreFocusAfterClose = !props.hoverOpened || Boolean(panelRef?.contains(document.activeElement));
     props.onClose();
     if (props.mobile) props.trigger?.focus({ preventScroll: true });
   };
 
   createEffect(() => {
     if (!props.open || props.mobile) return;
+    const hoverOpened = props.hoverOpened;
+    const layer = positionedLayer();
     restoreFocusAfterClose = false;
     focusRestoreTarget = props.trigger
       ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || pinMenu() || addMenu()) return;
       if (event.key === 'Escape') {
-        if (!panelRef?.contains(event.target as Node) && event.target !== document && event.target !== props.trigger) return;
+        if (!props.hoverOpened && !panelRef?.contains(event.target as Node) && event.target !== document && event.target !== props.trigger) return;
         event.preventDefault();
         if (query()) {
           setQuery('');
@@ -214,14 +219,51 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown, true);
+    let hoverCloseTimer: ReturnType<typeof setTimeout> | undefined;
+    const keepHoverOpen = () => {
+      clearTimeout(hoverCloseTimer);
+      hoverCloseTimer = undefined;
+    };
+    const hoverBoundary = (event: PointerEvent) => {
+      if (!props.hoverOpened || event.pointerType !== 'mouse') return;
+      const target = event.target as Node;
+      if (event.buttons || panelRef?.contains(target) || props.trigger?.contains(target)
+        || pinMenu() || addMenu() || panelRef?.contains(document.activeElement)) {
+        keepHoverOpen();
+      } else if (hoverCloseTimer === undefined) {
+        // Allow crossing the anchor gap and entering a nested action menu.
+        hoverCloseTimer = setTimeout(() => {
+          hoverCloseTimer = undefined;
+          if (!pinMenu() && !addMenu() && !panelRef?.contains(document.activeElement)) props.onClose();
+        }, 300);
+      }
+    };
+    document.addEventListener('pointermove', hoverBoundary, true);
     let focusCancelled = false;
+    const focusWhenReady = () => {
+      if (focusCancelled || hoverOpened || !searchRef?.isConnected || !layer
+        || searchRef.closest('[inert]') || getComputedStyle(layer).visibility === 'hidden') return;
+      // The anchored owner decides readiness; never race its inert geometry phase.
+      if (!panelRef?.contains(document.activeElement)) searchRef.focus({ preventScroll: true });
+      focusObserver.disconnect();
+    };
+    const focusObserver = new MutationObserver(focusWhenReady);
+    if (!hoverOpened && layer) {
+      focusObserver.observe(layer, { attributes: true, attributeFilter: ['inert', 'style'] });
+      // A reopened panel can reuse its positioned layer while its own exit
+      // isolation is still being removed in this reactive update.
+      if (panelRef && panelRef !== layer) focusObserver.observe(panelRef, { attributes: true, attributeFilter: ['inert'] });
+    }
     queueMicrotask(() => {
-      if (!focusCancelled) searchRef?.focus({ preventScroll: true });
+      focusWhenReady();
     });
     onCleanup(() => {
       focusCancelled = true;
+      focusObserver.disconnect();
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('pointermove', hoverBoundary, true);
+      keepHoverOpen();
       if (restoreFocusAfterClose && focusRestoreTarget?.isConnected) {
         focusRestoreTarget.focus({ preventScroll: true });
       }
@@ -504,6 +546,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
             estimatedSize={{ width: 320, height: 380 }}
             surfaceRef={(element) => {
               panelRef = element;
+              setPositionedLayer(element);
               element.style.setProperty('--redeven-plugin-panel-origin-y', '100%');
               element.style.setProperty('--redeven-plugin-panel-enter-y', '10px');
             }}
@@ -527,6 +570,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
       <Show when={visible() && !isWorkbenchPopup() && !props.mobile}>
         <>
           <SurfaceAnchoredLayer
+            layerRef={setPositionedLayer}
             anchor={props.trigger ?? undefined}
             portalScope="viewport"
             placement="right"

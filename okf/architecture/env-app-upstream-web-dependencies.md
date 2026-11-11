@@ -4,11 +4,11 @@ title: Env App upstream web dependencies
 tags: [architecture, dependencies, protocol, ui]
 quality_exception: Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-11"
 ---
 # Summary
 
-Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.16, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
+Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.17, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
 
 # Contract
 
@@ -25,6 +25,8 @@ initial CSS budget, including Desktop development builds.
 Floe owns strict target-based context-source capture, retained reading selection, compact contributed menu icons and composable PromptCard toolbar actions. Secondary-pointer menus, including Monaco Shadow DOM actions, preserve prompt drafts. Monaco reads its model selection before contributing contextual actions. Redeven supplies semantic readers and screenshot authorization. Boot forwards the declared response-header allowlist; Redeven declares its attachment staging capability header without changing protocol validation.
 
 Floe owns logical-edge anchored-panel alignment and surface clamping; Flower opts into start alignment for a stable model picker.
+
+Activity items and Workbench Dock actions expose their mounted button reference through Floe. Redeven binds plugin hover/keyboard preview to that public lifecycle and owns click navigation; it never discovers triggers through Dock DOM internals.
 
 Floe owns loading icons, intrinsic localized label space, persistent feedback and resolved inline-media viewports; see [layout stability](../ui/page-loading-continuity.md#asynchronous-layout).
 

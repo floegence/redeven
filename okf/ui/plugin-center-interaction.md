@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-11"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Redeven owns retained Center navigation/search/filter/selection/scroll; Floe own
 The primary toolbar uses equal 32px desktop control heights and 44px compact targets. The discovery sort occupies one stable slot across Discover, Installed and Updates; inactive sorting is invisible and cannot receive focus. Switching committed tabs, changing category filters, refreshing counts and localized labels must preserve toolbar height and content origin. Never insert loading text into the toolbar flow. Browser acceptance waits for the committed panel, not only the optimistic tab highlight.
 Applications uses Floe's bounded viewport portal above retained windows, anchored to the original trigger; Workbench retains local Dock material. Launching never remounts/reparents documents. Center is a lazy retained Applications page, not new Activity item/modal/drawer. It fills existing content/chrome; mode changes resize the same page. Back returns to prior surface; shell navigation leaves; Escape closes narrow details/nested dialogs. Preserve search/filter/selection/scroll through history/navigation.
 
+The Activity and Workbench plugin buttons separate preview from navigation. Mouse hover opens Applications without taking focus or changing the page; a short departure grace permits crossing the anchor gap, and focused controls/nested menus retain the panel. Click or Enter returns to the last plugin destination, defaulting to Center; clicking the current destination is idempotent. Arrow Down opens the keyboard launcher after positioning. Touch uses the plugin tab for navigation and More → Plugins for Applications; panel actions wait for mobile presence to finish before handing over navigation/focus. Floe supplies native button references and anchored geometry; Redeven owns these product actions.
+
 Center owns catalog/install/update/remove; exact installed/preview configuration opens global Settings then returns. Lock/recovery hides retained pages for unlock; covered content remains mounted/inert, yielding Flower/plugin windows. Open never leaves Center: card, detail and Launcher opens while Center is current use a Center-owned window in Activity and Workbench. Success, failure, repeated opens, delayed completion and startup/mode restoration cannot dismiss Center. Only explicit Back or destination navigation leaves it. Settings gates input/portals through exit; global confirmations sit outside transformed/inert Workbench ancestors.
 
 Use released controls/cards/Tags/fills, no resting contours/lift/custom shadows. Floe owns focus/busy/disabled/Tabs/modal sizing. Keep primary details/actions outside scroll and disclose evidence. Source tabs equal width with ellipsis/full names; mobile targets>=44px. Progress never moves cards; long locales/themes/reduced motion remain usable. Filters retain identity; refresh stays outside grid. Card/detail pin state uses only a filled accented icon, without resting background, border or shadow. Ghost-button hover, keyboard focus, pressed state and mobile hit areas remain intact.
@@ -26,6 +28,8 @@ Directory cards group icon/name/source on one identity row with publisher beneat
 Creation/history are addressable lazy content with shell chrome, awaiting authenticated readiness. Dedicated threads stay outside ordinary lists; Back traverses detail→history→Center. Resize stable container/iframe across modes; ordinary Flower stays retained/hidden. Navigation awaits close/persistence and respects cancel. One ordinary Send; no synthetic creation prompt. Refresh preserves embedded selection.
 
 Settings, the Applications panel and the independent environment launcher preserve creation/history; opening them never invokes creation's leave review. All Settings entry paths follow the [retained overlay contract](runtime-settings.md). Actual built-in or pinned-plugin navigation owns save/close review, including mobile sidebar changes: pending or canceled review retains the page and sidebar state.
+
+One local plugin navigation record stores Center, history, new creation or the exact draft ID, plus whether that destination is current. Leaving preserves the remembered destination; accepted navigation updates it, while canceled navigation does not. Startup restores the current plugin page; an explicit draft URL or restored restart draft takes precedence. The existing environment/renderer-source storage key isolates records and survives Desktop loopback-port changes. This record contains location only, never draft content, plugin execution or authorization; existing creation persistence and readiness own those facts. Standalone service/document windows do not restore the plugin page. Missing or unavailable drafts remain at their exact identity with the existing error/back controls.
 
 Opening the empty creation page presents the introduction over Floe's 200ms base duration and ease-out; the composer follows by 40ms, finishing within 240ms. A single 4–6px settle and opacity reveal leave the canvas, toolbar and layout stationary. Input stays interactive throughout; no remount, focus transfer, blur, scale, or persistent transformed ancestor. Visible entry owns the animation, including delayed Flower readiness; ordinary typing/save/metadata updates cannot replay it. Hidden or started workspaces cancel it. Reduced motion presents the complete resting layout immediately.
 
@@ -61,6 +65,8 @@ Details discovers retained data read-only, even while enabled. Date/instance suf
 Delete awaits preview close/revocation then platform removal. Canceled close preserves drafts; rejected delete restores fresh preview only while active. Retire SDK before routes. Management grants no execution. Global placement covers confirmations/Settings, not ordinary widget menus.
 
 # Evidence
+
+November11 acceptance with published Floe0.101.17 covers native Activity and Workbench Dock hover/keyboard/click entry, retained destinations across navigation and remount, explicit draft precedence, canceled navigation, saved draft identity, Settings retention and mobile window focus return. Shell, panel, creation and Settings browser fixtures pass together; production build, TypeScript, lint and dependency contracts also pass. This qualifies navigation without issuing real model or plugin execution requests.
 
 November9 isolated production Desktop verified placements, Settings return, search, Back/Escape, history and narrow details, not model/plugin execution. Browser fixtures cover geometry/authority/preview/comments; IndexedDB/outbox tests cover drafts/lost receipts. scripts/check_plugin_creation_model.mjs qualifies actual generation/apply/install/restart/delete. Admission-only runtime continuity certifies Files/Terminal/composer only. Retained-data fixtures cover exact commits, unknown outcomes, authority, locales and focus.
 

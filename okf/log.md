@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+- 2026-11-11: Separate plugin hover preview from remembered page navigation,
+  consume published Floe Dock trigger references, and preserve focus through
+  mobile window isolation and delayed page entry.
+
 - 2026-11-10: Adopt the published Floret November catalog review, qualify Terra
   Responses tools and current provider reasoning at the wire and HTTP directory
   boundaries, and retain user selections through inventory refresh.

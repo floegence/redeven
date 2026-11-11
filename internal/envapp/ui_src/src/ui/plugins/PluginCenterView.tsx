@@ -966,9 +966,11 @@ function PluginCenterShell(props: {
     const request = props.focusRequest ?? 0;
     if (props.visible === false || request <= handledFocusRequest) return;
     handledFocusRequest = request;
+    const origin = document.activeElement;
     // Focus after the retained page has applied its visible geometry.
+    // A newer user interaction (for example reopening the launcher) owns focus.
     const frame = requestAnimationFrame(() => {
-      if (props.visible !== false) searchRef?.focus({ preventScroll: true });
+      if (props.visible !== false && document.activeElement === origin) searchRef?.focus({ preventScroll: true });
     });
     onCleanup(() => cancelAnimationFrame(frame));
   });

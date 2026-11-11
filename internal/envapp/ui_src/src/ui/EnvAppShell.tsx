@@ -120,6 +120,7 @@ import { createPluginInventoryRefresh } from './plugins/pluginInventoryRefresh';
 import { startPluginAutomaticUpdates } from './plugins/pluginAutomaticUpdates';
 import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
 import { PluginPanel } from './plugins/PluginPanel';
+import { createPluginPageNavigation } from './plugins/pluginPageNavigation';
 import {
   hasPluginPlacementPin,
   loadPluginPlacementPins,
@@ -377,6 +378,7 @@ type PluginWindowOwner = Readonly<{ kind: 'center' } | { kind: 'creation'; id: s
 
 type ActivityPluginWindow = Readonly<{
   owner?: PluginWindowOwner;
+  returnFocus: HTMLElement | null;
   instanceID: string;
   targetKey: string;
   target: Accessor<PluginSurfaceLaunchTarget>;
@@ -385,6 +387,7 @@ type ActivityPluginWindow = Readonly<{
 
 type PluginPanelState = Readonly<{
   open: boolean;
+  hover?: boolean;
   placement: 'activity' | 'workbench';
   trigger: HTMLButtonElement | null;
 }>;
@@ -558,6 +561,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const standaloneTessiven = props.standaloneTessiven === true;
   const standaloneFilePreview = props.standaloneFilePreview === true;
   const standalone = standaloneTessiven || standaloneFilePreview;
+  const pluginNavigation = createPluginPageNavigation(navigation.key);
+  const pluginStartup = pluginNavigation.read();
+  const explicitPluginDraft = new URL(window.location.href).searchParams.get('plugin_draft');
+  const restorePluginPage = !standalone && !initialTessivenSurface && pluginStartup.active && !explicitPluginDraft;
+  const initialPluginDraft = explicitPluginDraft || (restorePluginPage && pluginStartup.destination.kind === 'creation' ? pluginStartup.destination.draftID : null);
   const initialSurface = initialTessivenSurface ? ENV_TESSIVEN_ACTIVITY_ID : activityTargetID(navigation.initial);
   const initialRegularSurface = isEnvSurfaceId(initialSurface) ? initialSurface : ENV_DEFAULT_SURFACE_ID;
   if (layout.sidebarActiveTab() !== initialSurface) layout.setSidebarActiveTab(initialSurface, { openSidebar: false });
@@ -624,6 +632,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         setPluginCreationURL(url.href);
         setPluginCreationProjectID(restartWorkspace.pluginDraftID);
         setPluginCreationOpen(true);
+        setPluginCenterOpen(false);
+        pluginNavigation.visit({ kind: 'creation', draftID: restartWorkspace.pluginDraftID });
       }
       if (!await restartBridge.restored(restored.ticket)) throw new Error('The restart state belongs to an expired Env App session.');
     }
@@ -1332,6 +1342,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     setPluginPanelState((current) => {
       const next = { ...current, ...update, ...(layout.isMobile() ? { open: false } : {}) };
       return next.open === current.open
+        && next.hover === current.hover
         && next.placement === current.placement
         && next.trigger === current.trigger
         ? current
@@ -1341,6 +1352,29 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const pluginsPanelOpen = () => layout.isMobile() ? mobileNavigationPage() === 'plugins' : pluginPanelState().open;
   const pluginsPanelTrigger = () => pluginPanelState().trigger;
   const pluginsPanelPlacement = () => pluginPanelState().placement;
+  const pluginEntryBindings = new Map<string, () => void>();
+  const bindPluginEntry = (placement: 'activity' | 'workbench', button: HTMLButtonElement | null) => {
+    pluginEntryBindings.get(placement)?.();
+    pluginEntryBindings.delete(placement);
+    if (!button) return;
+    if (placement === 'activity') updatePluginPanel({ trigger: button });
+    const enter = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.buttons || layout.isMobile() || settingsSession.present()) return;
+      updatePluginPanel({ open: true, hover: true, trigger: button, placement });
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      updatePluginPanel({ open: true, hover: false, trigger: button, placement });
+    };
+    button.addEventListener('pointerenter', enter);
+    button.addEventListener('keydown', key);
+    pluginEntryBindings.set(placement, () => {
+      button.removeEventListener('pointerenter', enter);
+      button.removeEventListener('keydown', key);
+    });
+  };
+  onCleanup(() => pluginEntryBindings.forEach(dispose => dispose()));
   const [externalDockDragController, setExternalDockDragController] = createSignal<WorkbenchExternalDockDragController | null>(null);
   const pluginDockPinsKey = createMemo(() => pluginDockPinsStorageKey(String(envId() ?? 'default')));
   const [pluginPlacementPins, setPluginPlacementPins] = createSignal<PluginPlacementPins>({
@@ -1406,36 +1440,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         ).catch(reportPluginNavigationFailure),
       } : undefined,
     })));
-  const workbenchDockActions = createMemo<readonly WorkbenchDockAction[]>(() => {
-    const actions: WorkbenchDockAction[] = [];
-    if (isLocalMode()) {
-      actions.push({
-        id: ENV_TESSIVEN_ACTIVITY_ID,
-        dockPlacement: 'after-components',
-        label: i18n.t('shell.tessivenLabel'),
-        icon: TessivenWorkbenchIcon,
-        active: false,
-        onActivate: () => openTessivenWindow(),
-      });
-    }
-    actions.push({
-      id: 'plugins',
-      dockPlacement: 'after-components',
-      label: i18n.t('uiCopy.plugin.panelTitle'),
-      icon: PluginsWorkbenchIcon,
-      active: pluginsPanelOpen() && pluginsPanelPlacement() === 'workbench',
-      onActivate: (trigger) => {
-        const nextOpen = !(pluginsPanelOpen() && pluginsPanelPlacement() === 'workbench');
-        updatePluginPanel({ open: nextOpen, trigger, placement: 'workbench' });
-      },
-    });
-    return actions;
-  });
   const [pluginCenterSelectedInventoryKey, setPluginCenterSelectedInventoryKey] = createSignal<string | undefined>();
   const [pluginCenterFocusRequest, setPluginCenterFocusRequest] = createSignal(0);
   const [pluginCenterEntryRequest, setPluginCenterEntryRequest] = createSignal<{ id: number; action: 'market' | 'install' }>();
-  const [pluginCenterOpen, setPluginCenterOpen] = createSignal(false);
-  const [pluginCenterVisited, setPluginCenterVisited] = createSignal(false);
+  const [pluginCenterOpen, setPluginCenterOpen] = createSignal(restorePluginPage && pluginStartup.destination.kind === 'center');
+  const [pluginCenterVisited, setPluginCenterVisited] = createSignal(pluginCenterOpen());
   const [activityPluginWindows, setActivityPluginWindows] = createSignal<readonly ActivityPluginWindow[]>([]);
   const [activityPluginFocusRequests, setActivityPluginFocusRequests] = createSignal<Readonly<Record<string, number>>>({});
   const activityPluginCloseRequests = new Map<string, () => Promise<void>>();
@@ -1985,7 +1994,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     })
   ));
 
-  const initialPluginDraft = new URL(window.location.href).searchParams.get('plugin_draft');
+  if (initialPluginDraft && !standalone) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('plugin_draft', initialPluginDraft);
+    window.history.replaceState(window.history.state, '', url);
+    pluginNavigation.visit({ kind: 'creation', draftID: initialPluginDraft });
+  }
   const [pluginCreationOpen, setPluginCreationOpen] = createSignal(Boolean(initialPluginDraft));
   const pluginPageOpen = () => pluginCenterOpen() || pluginCreationOpen();
   const workbenchPluginFocusBlocked = () => settingsSession.present() || pluginPageOpen();
@@ -2005,6 +2019,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     setPluginCreationURL(url.href);
     if (!replace) setPluginCreationProjectID(id || 'new');
     setPluginCreationOpen(Boolean(id));
+    if (id) pluginNavigation.visit({ kind: 'creation', draftID: id }); else pluginNavigation.leave();
   };
   const syncPluginCreationNavigation = () => {
     pluginHistoryTarget = { url: window.location.href, state: window.history.state };
@@ -2016,7 +2031,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       setPluginCreationURL(url);
       setPluginCreationProjectID(id || 'new');
       setPluginCreationOpen(Boolean(id));
-      if (id) closePluginCenter();
+      if (id) {
+        setPluginCenterOpen(false);
+        pluginNavigation.visit({ kind: 'creation', draftID: id });
+      } else if (!pluginCenterOpen()) pluginNavigation.leave();
     };
     if (!pluginCreationOpen() || !pluginCreationNavigate
       || new URL(pluginHistoryTarget.url).searchParams.get('plugin_draft') === new URL(pluginCreationURL()).searchParams.get('plugin_draft')) {
@@ -2099,10 +2117,44 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       settingsSession.close();
       setPluginCenterVisited(true);
       setPluginCenterOpen(true);
+      pluginNavigation.visit({ kind: 'center' });
     };
     if (pluginCreationOpen()) leavePluginCreation(enter); else enter();
   };
-  const closePluginCenter = () => setPluginCenterOpen(false);
+  const closePluginCenter = () => {
+    if (pluginCenterOpen()) pluginNavigation.leave();
+    setPluginCenterOpen(false);
+  };
+  const openPlugins = () => {
+    updatePluginPanel({ open: false });
+    if (pluginPageOpen()) return;
+    const destination = pluginNavigation.read().destination;
+    if (destination.kind === 'creation') openPluginDraft(destination.draftID);
+    else void openPluginCenter().catch(reportPluginNavigationFailure);
+  };
+  const workbenchDockActions = createMemo<readonly WorkbenchDockAction[]>(() => {
+    const actions: WorkbenchDockAction[] = [];
+    if (isLocalMode()) {
+      actions.push({
+        id: ENV_TESSIVEN_ACTIVITY_ID,
+        dockPlacement: 'after-components',
+        label: i18n.t('shell.tessivenLabel'),
+        icon: TessivenWorkbenchIcon,
+        active: false,
+        onActivate: () => openTessivenWindow(),
+      });
+    }
+    actions.push({
+      id: 'plugins',
+      dockPlacement: 'after-components',
+      label: i18n.t('uiCopy.plugin.panelTitle'),
+      icon: PluginsWorkbenchIcon,
+      active: pluginPageOpen(),
+      buttonRef: button => bindPluginEntry('workbench', button),
+      onActivate: () => openPlugins(),
+    });
+    return actions;
+  });
   const backFromPluginCenter = () => {
     closePluginCenter();
     queueMicrotask(() => {
@@ -2224,6 +2276,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     target: PluginSurfaceLaunchTarget,
     options: PluginSurfaceOpenOptions,
     mode: EnvViewMode,
+    returnFocus: HTMLElement | null,
   ) => {
     const windowOwner = options.windowOwner;
     const creationIsCurrent = () => windowOwner?.kind !== 'creation' || windowOwner.id === pluginCreationOwner();
@@ -2273,7 +2326,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       existingWindow.setTarget(currentTarget);
     } else {
       const [target, setTarget] = createSignal(currentTarget);
-      setActivityPluginWindows(windows => [...windows, { instanceID, targetKey, target, setTarget, owner: windowOwner }]);
+      setActivityPluginWindows(windows => [...windows, { instanceID, targetKey, target, setTarget, owner: windowOwner, returnFocus }]);
     }
     // Placement cannot dismiss its owning page or a subsequently opened modal.
     // Settings retains isolation through exit; the window waits for visibility.
@@ -2296,12 +2349,14 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     options: PluginSurfaceOpenOptions = {},
   ): Promise<void> => {
     const mode = viewMode();
+    // Capture before admission makes the mobile page inert and drops its focus.
+    const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // Capture the page owner before queueing. Completion never navigates away
     // from Center, creation, or a destination chosen while placement was pending.
     const creationID = pluginCreationOwner();
     const placement: PluginSurfaceOpenOptions = { ...options, windowOwner: options.windowOwner
       ?? (creationID ? { kind: 'creation', id: creationID } : pluginCenterOpen() ? { kind: 'center' } : undefined) };
-    return serializePluginPlacementOperation(() => performOpenPluginSurface(target, placement, mode));
+    return serializePluginPlacementOperation(() => performOpenPluginSurface(target, placement, mode, returnFocus));
   };
   const performOpenPinnedActivityPlugin = async (
     inventoryKey: string, restoredTarget?: PluginSurfaceLaunchTarget, stillCurrent: () => boolean = () => true,
@@ -4684,17 +4739,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       icon: ActivityBarPluginsIcon,
       label: i18n.t('uiCopy.plugin.panelTitle'),
       collapseBehavior: 'preserve',
-      buttonRef: (trigger) => updatePluginPanel({ trigger }),
+      buttonRef: trigger => bindPluginEntry('activity', trigger),
       ariaExpanded: pluginsPanelOpen,
       ariaControls: 'redeven-plugin-switcher',
       ariaHasPopup: 'dialog',
-      onClick: () => {
-        if (layout.isMobile()) pluginsPanelTrigger()?.focus({ preventScroll: true });
-        updatePluginPanel({
-          open: !(pluginsPanelOpen() && pluginsPanelPlacement() === 'activity'),
-          placement: 'activity',
-        });
-      },
+      onClick: () => openPlugins(),
     };
 
     if (canUseFlower()) {
@@ -4787,7 +4836,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       return { ...item, onClick: () => {
         if (pluginCreationOpen()) leavePluginCreation(activate); else activate();
       } };
-    }).map(item => !layout.isMobile() || item.id === 'plugins' ? item : {
+    }).map(item => !layout.isMobile() ? item : {
       ...item, onClick: () => {
         const activate = () => item.onClick?.();
         if (mobileNavigationPage() !== 'closed' || afterMobileNavigationClose) runAfterMobileNavigation(activate);
@@ -5377,26 +5426,31 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const renderActivityPageLoading = (page: string) => <EnvPageLoading page={page} environment={envId()} />;
 
   const [mobilePluginContentHost, setMobilePluginContentHost] = createSignal<HTMLElement | null>(null);
+  const activateFromPluginPanel = (action: () => unknown) => {
+    if (layout.isMobile() && (mobileNavigationPage() !== 'closed' || afterMobileNavigationClose)) runAfterMobileNavigation(action);
+    else return action();
+  };
   const renderPluginPanel = () => (
       <PluginPanel
         id="redeven-plugin-switcher"
         open={pluginsPanelOpen()}
+        hoverOpened={pluginPanelState().hover}
         mobile={layout.isMobile()}
         mobileContentHost={mobilePluginContentHost()}
         trigger={pluginsPanelTrigger()}
         placement={pluginsPanelPlacement()}
         model={pluginPanelModel()}
         canManagePlugins={protocol.status() === 'connected' && (!isLocalMode() || pluginSessionReady()) && canAdmin()}
-        onCreatePlugin={() => openPluginCreation()}
-        onOpenDrafts={() => openPluginDraft('library')}
-        onOpenMarketplace={() => void openPluginCenter(undefined, 'market').catch(reportPluginNavigationFailure)}
-        onInstallPlugin={() => void openPluginCenter(undefined, 'install').catch(reportPluginNavigationFailure)}
+        onCreatePlugin={() => activateFromPluginPanel(() => openPluginCreation())}
+        onOpenDrafts={() => activateFromPluginPanel(() => openPluginDraft('library'))}
+        onOpenMarketplace={() => activateFromPluginPanel(() => openPluginCenter(undefined, 'market').catch(reportPluginNavigationFailure))}
+        onInstallPlugin={() => activateFromPluginPanel(() => openPluginCenter(undefined, 'install').catch(reportPluginNavigationFailure))}
         onClose={() => updatePluginPanel({ open: false })}
-        onOpenCenter={() => void openPluginCenter().catch(reportPluginNavigationFailure)}
-        onOpenPluginDetails={(inventoryKey) => void openPluginCenter(inventoryKey).catch(reportPluginNavigationFailure)}
-        onOpenPluginSurface={(target) => openPluginSurface({
+        onOpenCenter={() => activateFromPluginPanel(() => openPluginCenter().catch(reportPluginNavigationFailure))}
+        onOpenPluginDetails={(inventoryKey) => activateFromPluginPanel(() => openPluginCenter(inventoryKey).catch(reportPluginNavigationFailure))}
+        onOpenPluginSurface={(target) => activateFromPluginPanel(() => openPluginSurface({
           ...target,
-        }).catch(reportPluginNavigationFailure)}
+        }).catch(reportPluginNavigationFailure))}
         onDropPlugin={(target, placement) => void openPluginSurface(target, { workbenchPlacement: placement }).catch(reportPluginNavigationFailure)}
         externalDockDragController={externalDockDragController()}
         pinnedInventoryKeys={pluginsPanelPlacement() === 'workbench'
@@ -5421,6 +5475,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         onNotes={() => runAfterMobileNavigation(toggleNotesOverlay)}
         onDashboard={() => runAfterMobileNavigation(() => { void openDashboard(); })}
         onSettings={() => runAfterMobileNavigation(() => openSettings('appearance'))}
+        onPlugins={() => updatePluginPanel({ open: true, hover: false, trigger: mobileMoreTrigger, placement: 'activity' })}
         manager={downloadManager} /></Suspense>
     </Show>
   </>;
@@ -5713,6 +5768,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             resolveSurface={resolvePluginSurface}
             refreshInventory={refreshPluginSurfaceInventory}
             instanceID={window.instanceID}
+            returnFocus={window.returnFocus}
             target={window.target()}
             coordinator={pluginSurfaceCoordinator}
             confirmationQueue={pluginConfirmationQueue}

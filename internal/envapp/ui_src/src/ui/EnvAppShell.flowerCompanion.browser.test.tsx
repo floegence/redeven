@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { CommandProvider, ComponentRegistryProvider, useComponentRegistry, FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
 import { Dialog, FloatingWindow } from '@floegence/floe-webapp-core/ui';
+import { WorkbenchSurface, createDefaultWorkbenchState } from '@floegence/floe-webapp-core/workbench';
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
 import { FlowerTurnLauncherWindow as SharedFlowerTurnLauncherWindow } from '../../../../flower_ui/src/FlowerTurnLauncherWindow';
 import type { DocumentAssetRecoveryReason } from '@floegence/floe-webapp-core/app';
@@ -24,9 +25,10 @@ let testDesktopBridge = false;
 let testRealFlowerLauncher = false;
 let testRealFlowerPreview = false;
 let testRealPluginCenter = false;
+let testRealPluginDock = false;
 let RealEnvFlowerLauncher: typeof import('./widgets/FlowerTurnLauncherWindow').FlowerTurnLauncherWindow;
 let registeredCommands: Array<{ id: string; execute: () => void }> = [];
-let pluginCreationNavigationFixture: { open: (instanceID: string) => Promise<void>; navigate?: (commit: () => unknown) => Promise<boolean> } | undefined;
+let pluginCreationNavigationFixture: { open: (instanceID: string) => Promise<void>; saved?: (id: string) => void; navigate?: (commit: () => unknown) => Promise<boolean> } | undefined;
 let pluginCreationInventory: any | undefined;
 let pluginHistoryFixture: readonly import('./plugins/pluginCreationApi').PluginDraft[] | undefined;
 let pluginCreationSessionReady: (() => void) | undefined;
@@ -64,6 +66,7 @@ vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
   return { PluginCreationWorkspace: (props: Parameters<typeof actual.PluginCreationWorkspace>[0]) => {
     if (!pluginCreationNavigationFixture) return <actual.PluginCreationWorkspace {...props} />;
     pluginCreationNavigationFixture.open = async instanceID => { await props.onOpenInstalled?.(instanceID); };
+    pluginCreationNavigationFixture.saved = props.onSaved;
     props.onNavigationReady?.(
       pluginCreationNavigationFixture.navigate ?? (async commit => { await commit(); return true; }),
     );
@@ -634,15 +637,22 @@ vi.mock('./TopBarBrandButton', () => ({
 }));
 
 vi.mock('./workbench/EnvWorkbenchPage', () => ({
-  EnvWorkbenchPage: () => {
+  EnvWorkbenchPage: (props: any) => {
     const env = useContext(EnvContextMock);
     const filePreview = useContext(FilePreviewContextMock);
     const fileBrowser = useContext(FileBrowserSurfaceContextMock);
     const [flowerHost, setFlowerHost] = createSignal<HTMLElement | null>(null);
+    const [workbenchState, setWorkbenchState] = createSignal(createDefaultWorkbenchState([]));
     createEffect(() => env.setFlowerWorkbenchHost?.(flowerHost(), true));
     onCleanup(() => env.setFlowerWorkbenchHost?.(flowerHost(), false));
     return (
       <div>
+        <Show when={testRealPluginDock}>
+          <div style={{ position: 'relative', height: '600px', width: '100%' }}>
+            <WorkbenchSurface widgetDefinitions={[]} state={workbenchState} setState={setWorkbenchState}
+              enableKeyboard={false} dockActions={props.dockActions} />
+          </div>
+        </Show>
         <div
           ref={setFlowerHost}
           data-testid="workbench-flower-host"
@@ -1092,7 +1102,10 @@ vi.mock('./security/localTransportSecurity', () => ({
 vi.mock('./services/uiStorage', async (importOriginal) => ({
   ...await importOriginal<typeof import('./services/uiStorage')>(),
   readRendererScopedUIStorageJSON: vi.fn((_key: string, fallback: unknown) => fallback),
-  readUIStorageJSON: vi.fn(() => null),
+  readUIStorageJSON: vi.fn((key: string, fallback: unknown) => {
+    try { return JSON.parse(uiStorageItems.get(key) ?? 'null') ?? fallback; } catch { return fallback; }
+  }),
+  writeUIStorageJSON: vi.fn((key: string, value: unknown) => { uiStorageItems.set(key, JSON.stringify(value)); }),
   readUIStorageItem: vi.fn((key: string) => (
     uiStorageItems.get(key)
     ?? (key === 'redeven_envapp_desktop_view_mode' ? desktopViewMode : null)
@@ -1122,6 +1135,18 @@ async function flushAsync(): Promise<void> {
   await Promise.resolve();
   await new Promise((resolve) => setTimeout(resolve, 0));
   await settleFrames(2);
+}
+
+async function openPluginPanel(trigger: Element) {
+  if (trigger.closest('[data-floe-shell-slot="mobile-tab-bar"]')) {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect.poll(() => document.querySelector('[data-mobile-tool="plugins"]')).not.toBeNull();
+    await page.elementLocator(document.querySelector('[data-mobile-tool="plugins"]')!).click();
+    return;
+  }
+  await expect.poll(() => trigger.closest('[inert]')).toBeNull();
+  (trigger as HTMLElement).focus();
+  await userEvent.keyboard('{ArrowDown}');
 }
 
 type MountedShell = Readonly<{
@@ -1273,6 +1298,7 @@ beforeEach(() => {
   testRealFlowerLauncher = false;
   testRealFlowerPreview = false;
   testRealPluginCenter = false;
+  testRealPluginDock = false;
   pluginDocumentFixture = false;
   pluginCreationNavigationFixture = undefined;
   pluginCreationInventory = undefined;
@@ -1335,6 +1361,101 @@ beforeEach(() => {
 });
 
 describe('EnvAppShell Activity Flower browser integration', () => {
+  it('previews plugins on hover without moving focus, crosses the panel gap and navigates only on click', async () => {
+    await page.viewport(1280, 800);
+    testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
+    pluginCreationInventory = { items: [] };
+    const fixture = await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    const trigger = () => document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] [aria-controls="redeven-plugin-switcher"]')!;
+    fixture.input.focus();
+    const focused = document.activeElement;
+    await page.elementLocator(trigger()).hover();
+    await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
+    expect(document.activeElement).toBe(focused);
+    expect(document.querySelector('[data-redeven-plugin-center-page]')).toBeNull();
+    const panel = document.querySelector<HTMLElement>('[data-plugin-panel-motion-kind="activity-popover"]')!;
+    await page.elementLocator(panel.querySelector('input')!).hover();
+    await new Promise(resolve => setTimeout(resolve, 350));
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    await page.getByRole('tab', { name: 'Workbench', exact: true }).hover();
+    await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('false');
+    await page.elementLocator(trigger()).hover();
+    await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('true');
+    await page.elementLocator(trigger()).click();
+    await expect.poll(() => document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    const center = document.querySelector('[data-redeven-plugin-center-page]');
+    await page.elementLocator(trigger()).click();
+    expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+    await openPluginPanel(trigger());
+    await expect.poll(() => document.activeElement?.closest('[data-plugin-panel-motion-kind]')).not.toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => trigger().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('binds hover, keyboard preview and page entry to the published Workbench Dock trigger', async () => {
+    testRealPluginDock = true; testRealPluginCenter = true; testRealFlowerLauncher = true; testRealFlowerPreview = true;
+    pluginCreationInventory = { items: [] };
+    await page.viewport(1280, 800);
+    await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+    const trigger = () => document.querySelector<HTMLButtonElement>('[data-workbench-dock-action="plugins"]')!;
+    await expect.poll(() => trigger()).not.toBeNull();
+    await page.elementLocator(trigger()).hover();
+    await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
+    expect(document.querySelector('[data-redeven-plugin-center-page]')).toBeNull();
+    await page.getByRole('tab', { name: 'Workbench', exact: true }).hover();
+    await expect.poll(() => document.querySelector('[data-plugin-panel-motion-kind="workbench-popover"][role="dialog"]')).toBeNull();
+    await openPluginPanel(trigger());
+    await expect.poll(() => document.activeElement?.closest('[data-plugin-panel-motion-kind]')).not.toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.elementLocator(trigger())).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')?.dataset.pageVisible).toBe('true');
+    registeredCommands.find(command => command.id === 'redeven.env.goToFiles')!.execute();
+    await flushAsync();
+    await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+    await page.elementLocator(trigger()).hover();
+    await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
+    await page.elementLocator(trigger()).click();
+    await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')?.dataset.pageVisible).toBe('true');
+  });
+
+  it('uses mobile tap for the retained plugin page and More for the touch launcher', async () => {
+    testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
+    pluginCreationInventory = { items: [] };
+    await page.viewport(390, 800);
+    await mountProductionMobileShell(); pluginCreationSessionReady?.(); await flushAsync();
+    await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
+    await expect.poll(() => document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect.poll(() => document.querySelector('[data-mobile-tool="plugins"]')).not.toBeNull();
+    await page.elementLocator(document.querySelector('[data-mobile-tool="plugins"]')!).click();
+    await expect.element(page.elementLocator(document.querySelector('.mobile-plugin-content-host')!).getByRole('button', { name: 'Creation history', exact: true })).toBeVisible();
+    expect(document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
+  });
+
+  it('remembers the saved project identity without replacing the open new-project workspace', async () => {
+    pluginCreationNavigationFixture = { open: async () => {} };
+    await page.viewport(1280, 800);
+    await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    window.history.pushState({}, '', '/?plugin_draft=new');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await expect.poll(() => pluginCreationNavigationFixture?.saved).toBeTypeOf('function');
+    const workspace = document.querySelector('[data-plugin-creation-navigation-fixture]');
+    pluginCreationNavigationFixture.saved!('draft-saved');
+    await flushAsync();
+    expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
+    expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-saved');
+    registeredCommands.find(command => command.id === 'redeven.env.goToFiles')!.execute();
+    await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).toBeNull();
+    const trigger = document.querySelector<HTMLButtonElement>('[data-floe-shell-slot="activity-bar"] [aria-controls="redeven-plugin-switcher"]')!;
+    await page.elementLocator(trigger).click();
+    await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-saved');
+    const remembered = [...uiStorageItems.entries()].find(([key]) => key.endsWith('-activity-navigation-plugins'));
+    expect(JSON.parse(remembered![1])).toEqual({ version: 1, active: true, destination: { kind: 'creation', draftID: 'draft-saved' } });
+  });
+
   it('fills every built-in Activity icon from real navigation state and keeps environment switching momentary', async () => {
     testDesktopBridge = true;
     await page.viewport(1280, 800);
@@ -1371,11 +1492,11 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(button('connections').getAttribute('aria-pressed')).toBe('true');
     await page.getByRole('button', { name: 'Close settings', exact: true }).click();
     const plugins = button('launchpad');
-    await userEvent.click(plugins);
+    await openPluginPanel(plugins);
     await vi.waitFor(() => expect(plugins.getAttribute('aria-expanded')).toBe('true'));
     expect(glyph('launchpad').getAttribute('data-floe-rail-active')).toBe('true');
     expect(plugins.getAttribute('aria-pressed')).toBe('false');
-    await userEvent.click(plugins);
+    await userEvent.keyboard('{Escape}');
     await vi.waitFor(() => expect(plugins.getAttribute('aria-expanded')).toBe('false'));
     expect(glyph('launchpad').getAttribute('data-floe-rail-active')).toBe('false');
     await userEvent.click(button('switch'));
@@ -2289,7 +2410,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       const flower = document.querySelector('#redeven-activity-flower-product');
       fixture.input.value = 'Retain my ordinary draft';
       const enter = async () => {
-        await page.elementLocator(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!).click();
+        await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
         await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
         await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
         await expect.element(page.elementLocator(document.querySelector('[data-plugin-center-search]')!)).toBeVisible();
@@ -2346,7 +2467,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     if (mode === 'mobile') await mountProductionMobileShell(); else await mountShell();
     pluginCreationSessionReady?.();
     await flushAsync();
-    await page.elementLocator(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!).click();
+    await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
     await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
     const center = document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')!;
@@ -2406,7 +2527,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const initial = window.location.href;
     const launcher = () => page.elementLocator(document.querySelector(width < 720 ? '.mobile-plugin-content-host' : '#redeven-plugin-switcher')!);
     const openPanel = async () => {
-      await page.elementLocator(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!).click();
+      await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
       await expect.element(launcher().getByRole('button', { name: 'Add plugin', exact: true })).toBeVisible();
     };
     const choose = async (name: string) => {
@@ -2611,7 +2732,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await mountShell();
     pluginCreationSessionReady?.();
     await flushAsync();
-    await userEvent.click(document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] button[aria-label=Plugins]')!);
+    await openPluginPanel(document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] button[aria-label=Plugins]')!);
     await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
     const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);
@@ -2664,7 +2785,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationSessionReady?.();
     await flushAsync();
     if (destination === 'pinned-plugin') {
-      await page.elementLocator(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!).click();
+      await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
       await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
       await expect.poll(() => document.querySelector('[data-plugin-quick-pin]')).not.toBeNull();
       await page.elementLocator(document.querySelector('[data-plugin-quick-pin]')!).click();
@@ -2684,6 +2805,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     finish();
     await expect.poll(() => Boolean(document.querySelector('[data-redeven-plugin-creation-page]'))).toBe(outcome === 'canceled');
     expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe(outcome === 'canceled' ? 'draft-1' : null);
+    const remembered = [...uiStorageItems.entries()].find(([key]) => key.endsWith('-activity-navigation-plugins'));
+    expect(remembered).toBeDefined();
+    expect(JSON.parse(remembered![1])).toEqual({ version: 1, active: outcome === 'canceled', destination: { kind: 'creation', draftID: 'draft-1' } });
     if (mobile && outcome === 'canceled') expect(rail.querySelector('[aria-expanded="true"]')).toBeNull();
   });
 
