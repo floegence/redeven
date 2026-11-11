@@ -399,10 +399,8 @@
   line-height: 1.7;
   resize: vertical;
 }
-.automation-control-editor .automation-disclosure[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.automation-control-editor .automation-disclosure[open] > :not(summary) {
+  margin-top: 16px;
 }
 @media (max-width: 560px) {
   .automation-file-row {

@@ -1429,6 +1429,7 @@ it.each(["light", "dark"])("edits a generic workflow with nested steps, referenc
   await page.getByRole("button", { name: "Add reference", exact: true }).click();
   await page.getByRole("textbox", { name: "Label", exact: true }).fill("Editorial direction");
   await page.getByRole("textbox", { name: "Content or location", exact: true }).fill("Prioritize primary sources and clearly state uncertainty.");
+  await settleFloatingWindows();
   await page.screenshot({ path: `__screenshots__/generic-reference-${theme}.png` });
   await page.getByRole("dialog", { name: "References", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => document.querySelectorAll(".automation-node-references").length).toBe(1);
@@ -1462,6 +1463,7 @@ it.each([1440, 390])("edits daily trigger settings without a second schedule sur
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[0].trigger).toMatchObject({ cadence: { kind: "daily", hour: 9, minute: 30, timezone: "America/New_York" }, overlap: "allow", capacity: 3, max_runs: 20 });
   await page.getByRole("button", { name: "Scheduled", exact: true }).click();
+  await settleFloatingWindows();
   await page.screenshot({ path: `__screenshots__/generic-trigger-${width}.png` });
   expect((await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(v => v.id)).toEqual([]);
 });
@@ -1500,8 +1502,13 @@ it("preserves run input drafts and makes defaults and cleared optional fields ma
   await expect.element(page.getByRole("textbox", { name: "Targets", exact: true })).toHaveValue('[\n  "one"\n]');
   await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Edited topic");
   await page.getByRole("textbox", { name: "Targets", exact: true }).fill("[unfinished");
+  const targetInput = page.getByRole("textbox", { name: "Targets", exact: true }).element() as HTMLTextAreaElement;
+  targetInput.setSelectionRange(2, 5);
   setDefinition(value => structuredClone(value));
   await expect.element(page.getByRole("textbox", { name: "Targets", exact: true })).toHaveValue("[unfinished");
+  expect(page.getByRole("textbox", { name: "Targets", exact: true }).element()).toBe(targetInput);
+  expect(document.activeElement).toBe(targetInput);
+  expect([targetInput.selectionStart, targetInput.selectionEnd]).toEqual([2, 5]);
   await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
   await page.getByRole("textbox", { name: "Targets", exact: true }).fill("");
   await page.getByRole("spinbutton", { name: "Limit", exact: true }).fill("");

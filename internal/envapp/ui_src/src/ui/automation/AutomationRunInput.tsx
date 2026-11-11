@@ -30,9 +30,9 @@ export function AutomationRunInput(props: {
   const [rawInput, setRawInput] = createSignal("{}");
   const [structured, setStructured] = createSignal<Record<string, string>>({});
   const [invalid, setInvalid] = createSignal<Record<string, boolean>>({});
+  const schemaJSON = createMemo(() => JSON.stringify(props.definition?.input_schema ?? {}));
   const schema = createMemo(
-    () =>
-      (props.definition?.input_schema ?? {}) as {
+    () => JSON.parse(schemaJSON()) as {
         properties?: Record<string, Property>;
         required?: string[];
       },

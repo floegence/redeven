@@ -1,10 +1,11 @@
 import { For, Show, createSignal } from "solid-js";
-import { Button, Dialog, Dropdown } from "@floegence/floe-webapp-core/ui";
-import { FileText, Folder, Link2, Plus, ChevronDown } from "lucide-solid";
+import { Button, Dialog } from "@floegence/floe-webapp-core/ui";
+import { FileText, Folder, Link2, Plus } from "lucide-solid";
 import {
   FlowerComposerContextReference,
   FlowerComposerContextReferences,
 } from "../../../../../flower_ui/src/composer/FlowerComposerContextReferences";
+import { AutomationChoice } from "./AutomationChoice";
 import { useI18n } from "../i18n";
 import { referenceFromText, type FlowReference } from "./api";
 
@@ -123,21 +124,15 @@ export function AutomationReferences(props: {
         title={props.t("flow.references")}
       >
         <div class="automation-reference-editor">
-          <Dropdown
-            triggerAriaLabel={props.t("kind")}
-            trigger={
-              <>
-                {icon(editing()?.kind ?? "text")}
-                <span>{props.t(`flow.${editing()?.kind ?? "text"}`)}</span>
-                <ChevronDown size={13} />
-              </>
-            }
+          <AutomationChoice
+            label={props.t("kind")}
+            value={editing()?.kind ?? "text"}
             items={["text", "file", "directory", "url"].map((kind) => ({
               id: kind,
               label: props.t(`flow.${kind}`),
             }))}
             disabled={props.disabled}
-            onSelect={(kind) =>
+            onChange={(kind) =>
               update({
                 kind: kind as FlowReference["kind"],
                 mode: kind === "directory" ? "latest" : "fixed",
@@ -163,20 +158,15 @@ export function AutomationReferences(props: {
             />
           </label>
           <Show when={editing()?.kind === "file"}>
-            <Dropdown
-              triggerAriaLabel={props.t("flow.fixed")}
-              trigger={
-                <>
-                  {props.t(`flow.${editing()?.mode ?? "fixed"}`)}
-                  <ChevronDown size={13} />
-                </>
-              }
+            <AutomationChoice
+              label={props.t("flow.fixed")}
+              value={editing()?.mode ?? "fixed"}
               items={["fixed", "latest"].map((mode) => ({
                 id: mode,
                 label: props.t(`flow.${mode}`),
               }))}
               disabled={props.disabled}
-              onSelect={(mode) =>
+              onChange={(mode) =>
                 update({ mode: mode as FlowReference["mode"] })
               }
             />
