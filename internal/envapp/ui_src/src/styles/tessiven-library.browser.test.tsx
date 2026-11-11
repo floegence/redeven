@@ -181,15 +181,21 @@ it.each(['en-US', 'zh-CN', 'zh-TW'] as const)('keeps %s prompt examples readable
       await page.screenshot({ path: `__screenshots__/tessiven-directory-picker-${width}.png` });
       await page.getByRole('button', { name: copy.filesystemPicker.cancel, exact: true }).click();
     }
-    for (const key of ['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']) {
-      const prompt = page.getByRole('button', { name: t(key), exact: true });
+    for (const key of ['commerce', 'saas', 'connectedServices']) {
+      const prompt = page.getByRole('button', { name: t(`${key}Suggestion`), exact: true });
       await prompt.click();
-      await expect.element(page.getByRole('textbox')).toHaveValue(t(key));
+      await expect.element(page.getByRole('textbox')).toHaveValue(t(`${key}Prompt`));
+      expect(t(`${key}Prompt`)).toContain('Tessiven');
+      expect(t(`${key}Prompt`)).not.toBe(t(`${key}Suggestion`));
       await expect.element(page.getByRole('textbox')).toHaveFocus();
-      await expect.poll(() => welcome.getBoundingClientRect().bottom).toBeLessThan(composer.getBoundingClientRect().top);
+      await expect.poll(() => welcome.getBoundingClientRect().bottom < composer.getBoundingClientRect().top).toBe(true);
       expect(welcome.scrollWidth).toBeLessThanOrEqual(welcome.clientWidth);
       const button = prompt.element() as HTMLButtonElement;
       expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+      if (locale === 'zh-CN' && key === 'commerce' && height !== 420) {
+        await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+        await page.screenshot({ path: `__screenshots__/tessiven-expanded-prompt-${width}.png` });
+      }
     }
     expect(launchTurn).not.toHaveBeenCalled();
     expect(request.mock.calls.every(([method]) => method === 'GET')).toBe(true);
@@ -297,11 +303,12 @@ it('creates immediately, delegates edits to Flower, and follows current versions
   await expect.element(examples).toBeVisible();
   const prompts = [...host.querySelectorAll<HTMLButtonElement>('.tessiven-prompt-examples button')];
   expect(prompts).toHaveLength(3);
-  for (const prompt of prompts) {
-    const text = prompt.querySelector('.tessiven-prompt-text')!.textContent!;
+  const t = tessivenText('en-US');
+  for (const key of ['commerce', 'saas', 'connectedServices']) {
+    const prompt = page.getByRole('button', { name: t(`${key}Suggestion`), exact: true }).element() as HTMLButtonElement;
     prompt.focus();
     await userEvent.keyboard('{Enter}');
-    await expect.element(page.getByRole('textbox')).toHaveValue(text);
+    await expect.element(page.getByRole('textbox')).toHaveValue(t(`${key}Prompt`));
     await expect.element(page.getByRole('textbox')).toHaveFocus();
     expect(ask).not.toHaveBeenCalled();
     expect(request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1);

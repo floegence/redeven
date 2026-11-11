@@ -738,9 +738,9 @@ export function TessivenPage(props: {
               <div class="tessiven-welcome-mark"><TessivenIcon kind="tessiven" /></div>
               <h2>{props.t('emptyCanvasTitle')}</h2>
               <div class="tessiven-prompt-examples" role="group" aria-label={props.t('promptExamples')}>
-                <For each={['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']}>
-                  {key => <button type="button" title={props.t('usePrompt')} onClick={() => ask(props.t(key))}>
-                    <span class="tessiven-prompt-text">{props.t(key)}</span>
+                <For each={['commerce', 'saas', 'connectedServices']}>
+                  {key => <button type="button" title={props.t('usePrompt')} onClick={() => ask(props.t(`${key}Prompt`))}>
+                    <span class="tessiven-prompt-text">{props.t(`${key}Suggestion`)}</span>
                   </button>}
                 </For>
               </div>
