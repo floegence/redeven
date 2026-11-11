@@ -20,10 +20,12 @@ export default function EnvAutomationPage() {
   onCleanup(() => {
     if (!env.flowerDraftCoordinator) drafts.dispose();
   });
-  const canWrite = createMemo(() => env.env()?.permissions?.can_write === true && env.env()?.permissions?.can_execute === true);
+  const ready = createMemo(() => env.resourceCacheAccess?.().phase === 'ready');
+  const canWrite = createMemo(() => ready() && env.env()?.permissions?.can_write === true && env.env()?.permissions?.can_execute === true);
   return (
     <>
       <AutomationWorkspace
+        ready={ready()}
         selectDirectory={(path, accept) => setSelect({ path, accept })}
         canWrite={canWrite()}
         storageKey={env.flowerScopeKey?.() ?? env.env_id()}

@@ -45,7 +45,7 @@ export function AutomationArtifacts(props: AutomationArtifactsProps) {
       ?? run.artifacts[0];
   });
   const artifactTitle = (artifact: Artifact) =>
-    props.run?.definition.nodes.find((node) => node.id === artifact.node_id)?.title || props.t("kinds.render");
+    props.run?.definition.nodes.find((node) => node.id === artifact.node_id)?.title || props.t("artifacts");
   const date = (value: string) => new Date(value).toLocaleString(props.locale, {
     month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
   });

@@ -56,6 +56,7 @@ vi.mock("../pages/EnvContext", () => ({
   useEnvContext: () => ({
     env: () => ({ permissions: { can_write: true, can_execute: true } }),
     env_id: () => "automation-flower-acceptance",
+    resourceCacheAccess: () => ({ phase: "ready", generation: 1 }),
   }),
 }));
 vi.mock("../services/filesystemPicker", () => ({

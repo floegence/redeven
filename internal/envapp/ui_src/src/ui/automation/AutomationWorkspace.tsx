@@ -4,8 +4,8 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  on,
   onCleanup,
-  onMount,
   type JSX,
 } from "solid-js";
 import {
@@ -69,6 +69,7 @@ import { fetchSessionHTTP } from "../services/sessionHTTP";
 import { LocalApiError, readApiJSONResponse } from "../services/localApi";
 import "./automation.css";
 import "./automation-surfaces.css";
+import "../pages/resource-header.css";
 import { AutomationChoice } from "./AutomationChoice";
 import { AutomationRevisionReview } from "./AutomationRevisionReview";
 import { automationSurfaceMessages } from "./automationSurfaceMessages";
@@ -80,6 +81,7 @@ import { AutomationStarterIcon } from "./AutomationStarterIcon";
 import { automationText } from "./messages";
 
 export type AutomationWorkspaceProps = {
+  ready?: boolean;
   canWrite: boolean;
   storageKey: string;
   defaultDirectory?: string;
@@ -96,6 +98,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [flows, setFlows] = createSignal<Workflow[]>([]),
     [flow, setFlow] = createSignal<Workflow>(),
     [draft, setDraft] = createSignal<Definition>();
+  const ready = () => props.ready !== false;
+  const [libraryLoaded, setLibraryLoaded] = createSignal(false),
+    [libraryLoading, setLibraryLoading] = createSignal(true),
+    [libraryError, setLibraryError] = createSignal(""),
+    [libraryRefresh, setLibraryRefresh] = createSignal(0);
   const [options, setOptions] = createSignal<{
     models: { id: string; label?: string }[];
     default_directory: string;
@@ -212,7 +219,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const fail = (e: unknown) =>
     setError(e instanceof Error ? e.message : t("loadError"));
   const action = async (fn: () => Promise<void>) => {
-    if (busy()) return;
+    if (busy() || !ready()) return;
     setBusy(true);
     setError("");
     try {
@@ -230,23 +237,24 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       if (!disposed) setBusy(false);
     }
   };
-  async function refreshList() {
-    const items = await request<Workflow[]>("/workflows");
-    if (!disposed) setFlows(items);
+  async function refreshList(signal?: AbortSignal) {
+    const items = await request<Workflow[]>("/workflows", undefined, signal);
+    if (!disposed && !signal?.aborted) setFlows(items);
   }
-  async function refreshRuns(id = flow()?.id) {
-    if (!id) return;
-    const list = await request<RunSummary[]>(`/workflows/${id}/runs`);
-    if (flow()?.id !== id || disposed) return;
+  async function refreshRuns(id = flow()?.id, signal?: AbortSignal) {
+    if (!id || !ready()) return;
+    const list = await request<RunSummary[]>(`/workflows/${id}/runs`, undefined, signal);
+    if (flow()?.id !== id || disposed || signal?.aborted) return;
     setRuns(list);
     const active = run();
     if (
       active &&
       list.find((r) => r.id === active.id)?.revision !== active.revision
     ) {
-      const updated = await request<Run>(`/runs/${active.id}`);
+      const updated = await request<Run>(`/runs/${active.id}`, undefined, signal);
       if (
         !disposed &&
+        !signal?.aborted &&
         flow()?.id === id &&
         run()?.id === active.id &&
         updated.revision >= (run()?.revision ?? 0)
@@ -452,11 +460,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setPanel("");
     setError("");
   }
-  async function syncCurrent() {
+  async function syncCurrent(signal?: AbortSignal) {
     const id = flow()?.id;
-    if (!id) return;
-    const latest = await request<Workflow>(`/workflows/${id}`);
-    if (disposed || flow()?.id !== id) return;
+    if (!id || !ready()) return;
+    const latest = await request<Workflow>(`/workflows/${id}`, undefined, signal);
+    if (disposed || flow()?.id !== id || signal?.aborted) return;
     if (latest.revision === flow()?.revision) return;
     if (dirty()) {
       setConflict(true);
@@ -465,7 +473,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setFlow(latest);
     setBaseRevision(latest.revision);
     setDraft(clone(latest.definition));
-    await refreshList();
+    await refreshList(signal);
   }
   async function create(starter: Starter = "blank") {
     const d = starterDefinition(
@@ -797,22 +805,33 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       "pending"
     );
   };
-  onMount(() => {
-    void request<{
-      models: { id: string; label?: string }[];
-      default_directory: string;
-    }>("/options")
-      .then(setOptions)
-      .catch(fail);
-    void refreshList().catch(fail);
+  createEffect(on([ready, libraryRefresh], ([connected]) => {
+    if (!connected) return;
+    const controller = new AbortController(), signal = controller.signal;
+    setLibraryLoading(true);
+    setLibraryError("");
+    void Promise.all([
+      request<ReturnType<typeof options>>("/options", undefined, signal),
+      request<Workflow[]>("/workflows", undefined, signal),
+    ]).then(([configuration, items]) => {
+      if (signal.aborted) return;
+      setOptions(configuration);
+      setFlows(items);
+      setLibraryLoaded(true);
+    }).catch((error: unknown) => {
+      if (!signal.aborted) setLibraryError(error instanceof Error ? error.message : t("loadError"));
+    }).finally(() => {
+      if (!signal.aborted) setLibraryLoading(false);
+    });
+    const report = (error: unknown) => { if (!signal.aborted) fail(error); };
     const timer = setInterval(() => {
       if (flow() && !document.hidden) {
-        void refreshRuns().catch(fail);
-        if (flowerOpen()) void syncCurrent().catch(fail);
+        void refreshRuns(flow()?.id, signal).catch(report);
+        if (flowerOpen()) void syncCurrent(signal).catch(report);
       }
     }, 2500);
-    onCleanup(() => clearInterval(timer));
-  });
+    onCleanup(() => { controller.abort(); clearInterval(timer); });
+  }));
   onCleanup(() => {
     disposed = true;
     refreshSequence++;
@@ -828,18 +847,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       <Show
         when={flow()}
         fallback={
-          <section class="automation-library">
-            <header class="automation-library-header">
-              <div>
-                <span class="automation-eyebrow">
-                  <CalendarDays size={15} />
-                  {t("libraryEyebrow")}
-                </span>
-                <h1>{t("title")}</h1>
-                <p>{t("libraryIntro")}</p>
-              </div>
+          <>
+            <header class="redeven-resource-header">
+              <h1>{t("title")}</h1>
               <Dropdown
-                disabled={!props.canWrite || busy()}
+                disabled={!props.canWrite || !ready() || libraryLoading() || !!libraryError() || busy()}
                 triggerClass="automation-create-trigger"
                 trigger={
                   <>
@@ -853,13 +865,14 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 onSelect={(id) => void action(() => create(id as Starter))}
               />
             </header>
+          <section class="automation-library">
             <section class="automation-starters" aria-label={t("startFrom")}>
               <For each={["blank", "news", "inspection"] as Starter[]}>
                 {(kind) => (
                   <Button
                     variant="ghost"
                     class="automation-starter"
-                    disabled={!props.canWrite || busy()}
+                    disabled={!props.canWrite || !ready() || libraryLoading() || !!libraryError() || busy()}
                     onClick={() => void action(() => create(kind))}
                   >
                     <AutomationStarterIcon kind={kind} />
@@ -903,6 +916,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 />
               </label>
             </div>
+            <Show when={libraryError()}>
+              <div class="automation-library-feedback" role="alert">
+                <span>{libraryError()}</span>
+                <Button variant="outline" size="sm" disabled={!ready() || libraryLoading()} onClick={() => setLibraryRefresh(value => value + 1)}>{i18n.t("common.actions.retry")}</Button>
+              </div>
+            </Show>
+            <Show when={libraryLoaded()} fallback={
+              <Show when={!libraryError()}>
+                <div class="automation-library-loading" role="status" aria-label={i18n.t("common.status.loading")}>
+                  <For each={[0, 1, 2]}>{() => <div aria-hidden="true"><span /><span /></div>}</For>
+                </div>
+              </Show>
+            }>
             <Show
               when={filtered().length}
               fallback={
@@ -919,6 +945,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     <Button
                       variant="ghost"
                       class="automation-flow-card"
+                      disabled={!ready()}
                       onClick={() => void action(() => open(item))}
                     >
                       <FlowThumbnail nodes={item.definition.nodes} />
@@ -949,7 +976,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 </For>
               </div>
             </Show>
+            </Show>
           </section>
+          </>
         }
       >
         <header class="automation-toolbar" classList={{ "automation-toolbar-empty": emptyDraft() }}>
