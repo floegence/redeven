@@ -130,10 +130,15 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const selectComment = (event?: PluginSurfaceContextMenuEvent) => {
     const current = preview();
     if (!props.visible || !current?.artifactID || applying() || leaving() || deleting()) return;
-    if (narrow()) setTab('preview');
-    setCommentSelection({ artifactID: current.artifactID, generation: current.generation, event, whole: !event });
-    setSelectionChanged(false);
-    setCommentOpen(true);
+    const selection = { artifactID: current.artifactID, generation: current.generation, event, whole: !event };
+    // Positioning captures the anchor once per selection; publish its freshness
+    // and visibility together so it never observes the previous target's state.
+    batch(() => {
+      if (narrow()) setTab('preview');
+      setCommentSelection(selection);
+      setSelectionChanged(false);
+      setCommentOpen(true);
+    });
   };
   const sendComment = async () => {
     const parts = conversationParts(), selection = commentSelection();

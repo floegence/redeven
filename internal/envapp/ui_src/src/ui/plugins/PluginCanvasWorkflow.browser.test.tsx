@@ -1,5 +1,5 @@
 import '../../index.css';
-import { onCleanup, onMount } from 'solid-js';
+import { onCleanup, onMount, type ComponentProps } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 import { page, commands, userEvent } from 'vitest/browser';
@@ -14,8 +14,8 @@ import { loadPluginComment, savePluginComment, removePluginComposer } from './pl
 import { buildDesktopWindowChromeStyleText } from '../../../../../../desktop/src/shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../../../../../../desktop/src/shared/windowChromePlatform';
 
-type PreviewProps = { registerClose: (close: (() => Promise<boolean>) | null) => void; onContextMenu: (event: { sequence: number; frameGenerationId: string; surfaceHandle: string; isCurrent: () => boolean; point: { x: number; y: number }; viewport: { width: number; height: number }; target: { tag: string; role: string; text: string; selector: string; bounds: { x: number; y: number; width: number; height: number } } }) => void };
-const surface = { props: undefined as PreviewProps | undefined, opens: 0, closes: 0, current: true };
+type PreviewProps = ComponentProps<typeof import('./PluginAuthorPreview').PluginAuthorPreview>;
+const surface = { props: undefined as PreviewProps | undefined, opens: 0, closes: 0, current: true, sequence: 0 };
 vi.mock('./PluginAuthorPreview', () => ({ PluginAuthorPreview: (props: PreviewProps) => {
   surface.props = props;
   onMount(() => { surface.opens++; props.registerClose(async () => true); });
@@ -52,10 +52,10 @@ function mount(title = 'Focus Timer', pendingUpdate = false) {
     }); }} /></I18nProvider></FloeConfigProvider>, host);
   return { host, submit, fetch, embedded: () => embedded };
 }
-function select(host: HTMLElement) {
+function select(host: HTMLElement, point = { x: .3, y: .4 }) {
   const frame = host.querySelector('iframe')!;
-  surface.props!.onContextMenu({ sequence: 1, frameGenerationId: 'frame_current', surfaceHandle: 'surface_current', isCurrent: () => surface.current,
-    point: { x: .3, y: .4 }, viewport: { width: frame.clientWidth, height: frame.clientHeight },
+  surface.props!.onContextMenu!({ sequence: ++surface.sequence, frameGenerationId: 'frame_current', surfaceHandle: 'surface_current', isCurrent: () => surface.current,
+    point, viewport: { width: frame.clientWidth, height: frame.clientHeight },
     target: { tag: 'button', role: '', text: 'Start', selector: 'button:nth-of-type(1)', bounds: { x: .2, y: .3, width: .2, height: .1 } },
   });
 }
@@ -220,6 +220,65 @@ it('keeps preview controls in the single workspace toolbar and anchors comments 
     const panel = host.querySelector('.plugin-canvas-comment')!.getBoundingClientRect();
     return Math.abs(panel.top - (frame.top + frame.height * .4));
   }).toBeLessThan(40);
+});
+
+it.each(['activation', 'focus', 'wheel', 'action', 'phone resize'] as const)('anchors a fresh selection after %s invalidates an open comment', async invalidation => {
+  await page.viewport(1440, 900);
+  const { host } = mount();
+  host.style.cssText = 'margin:60px 0 0 72px;width:1280px;height:780px';
+  await expect.poll(() => surface.opens).toBe(1);
+  select(host);
+  const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
+  await editor.fill('Keep my comment while selecting a new target');
+  if (invalidation === 'phone resize') {
+    await page.getByRole('button', { name: 'Phone width', exact: true }).click();
+  } else {
+    surface.props!.onInteraction!({ kind: invalidation, sequence: ++surface.sequence, localScroll: false, selectionActive: false });
+  }
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeDisabled();
+  const point = { x: .25, y: .55 };
+  select(host, point);
+  await expect.element(editor).toHaveFocus();
+  await expect.element(editor).toHaveValue('Keep my comment while selecting a new target');
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled();
+  await expect.poll(() => getComputedStyle(host.querySelector('.plugin-canvas-comment')!).opacity).toBe('1');
+  const frame = host.querySelector('iframe')!.getBoundingClientRect();
+  const x = frame.left + frame.width * point.x, y = frame.top + frame.height * point.y;
+  await expect.poll(() => {
+    const panel = host.querySelector('.plugin-canvas-comment')!.getBoundingClientRect();
+    return Math.abs(panel.left - (x + 14)) + Math.abs(panel.top - (y - 14));
+  }).toBeLessThan(2);
+  const pin = host.querySelector('.plugin-canvas-pin')!.getBoundingClientRect();
+  expect(Math.abs(pin.left + pin.width / 2 - x)).toBeLessThan(1);
+  expect(Math.abs(pin.top + pin.height / 2 - y)).toBeLessThan(1);
+  expect(surface.opens).toBe(1);
+  expect(surface.closes).toBe(0);
+});
+
+it.each(['fit', 'phone', 'mobile'] as const)('keeps retargeted comments beside edge selections inside the %s canvas', async layout => {
+  await page.viewport(layout === 'mobile' ? 390 : 1280, 800);
+  const { host } = mount();
+  await expect.poll(() => surface.opens).toBe(1);
+  if (layout === 'phone') await page.getByRole('button', { name: 'Phone width', exact: true }).click();
+  if (layout === 'mobile') await page.getByRole('tab', { name: 'Preview', exact: true }).click();
+  await expect.poll(() => host.querySelector('iframe')!.clientWidth).toBeGreaterThan(0);
+  for (const point of [{ x: .01, y: .01 }, { x: .99, y: .01 }, { x: .99, y: .99 }, { x: .01, y: .99 }]) {
+    surface.props!.onInteraction!({ kind: 'activation', sequence: ++surface.sequence, localScroll: false, selectionActive: false });
+    select(host, point);
+    await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveFocus();
+    await expect.poll(() => getComputedStyle(host.querySelector('.plugin-canvas-comment')!).transform).toBe('matrix(1, 0, 0, 1, 0, 0)');
+    const frame = host.querySelector('iframe')!.getBoundingClientRect();
+    const canvas = host.querySelector('.plugin-creation-canvas')!.getBoundingClientRect();
+    const panel = host.querySelector('.plugin-canvas-comment')!.getBoundingClientRect();
+    const x = frame.left + frame.width * point.x, y = frame.top + frame.height * point.y;
+    expect(panel.left).toBeGreaterThanOrEqual(canvas.left);
+    expect(panel.top).toBeGreaterThanOrEqual(canvas.top);
+    expect(panel.right).toBeLessThanOrEqual(canvas.right);
+    expect(panel.bottom).toBeLessThanOrEqual(canvas.bottom);
+    // Edge avoidance may flip or clamp the editor, but must keep it by the pin.
+    expect(Math.max(panel.left - x, x - panel.right, 0)).toBeLessThanOrEqual(15);
+    expect(Math.max(panel.top - y, y - panel.bottom, 0)).toBeLessThanOrEqual(15);
+  }
 });
 
 it('retains unsaved comments and prevents navigation until storage recovers', async () => {
