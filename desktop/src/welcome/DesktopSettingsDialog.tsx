@@ -28,13 +28,13 @@ export function DesktopSettingsDialog(props: {
   createEffect(() => { if (!props.session.present() || !navigationVisible()) setNavigationOpen(false); });
   const target = props.session.target;
   const copy = createMemo(() => createDesktopFlowerSurfaceCopy(props.i18n));
-  const ids = ['appearance', 'connection', 'ai', 'extensions', 'browser'] as const;
+  const ids = ['appearance', 'connection', 'ai', 'browser', 'extensions'] as const;
   const items = () => [
     { id: 'appearance', label: props.i18n.t('settings.interfaceTitle') },
     { id: 'connection', label: props.i18n.t('settings.settingsWindowTitle') },
     { id: 'ai', label: copy().settings.title },
-    { id: 'extensions', label: copy().extensions.t('title') },
     { id: 'browser', label: copy().computer.title },
+    { id: 'extensions', label: copy().extensions.t('title') },
   ];
   // IMPORTANT: These are Flower capabilities, not independent Desktop categories.
   // Keep grouping in Floe's published navigation contract, including search.

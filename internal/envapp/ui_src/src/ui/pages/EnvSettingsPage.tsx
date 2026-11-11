@@ -27,7 +27,7 @@ import { DebugConsoleSection } from './settings/sections/DebugConsoleSection';
 const NAV_SEARCH_KEYWORDS: Record<EnvSettingsSection, string[]> = {
   appearance: ['theme', 'language', 'appearance'],
   terminal: ['terminal', 'history', 'font', 'input'],
-  browser: ['browser', 'chrome', 'chromium'],
+  browser: ['browser', 'chrome', 'chromium', 'desktop', 'computer use'],
   applications: ['applications', 'desktop', 'access'],
   containers: ['containers', 'docker', 'podman', 'proxy', 'credentials'],
   services: ['services', 'network', 'storage', 'resources'],
@@ -60,7 +60,7 @@ function navLabel(section: EnvSettingsSection, fallback: string, t: ReturnType<t
   switch (section) {
     case 'appearance': return t('settings.nav.appearance');
     case 'terminal': return t('settings.nav.terminal');
-    case 'browser': return t('settings.nav.browser');
+    case 'browser': return t('flowerSurface.computer.title');
     case 'applications': return t('settings.nav.applications');
     case 'containers': return t('settings.nav.containers');
     case 'services': return t('settings.nav.services');

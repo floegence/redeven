@@ -1877,7 +1877,7 @@ export const enUS = defineDictionary({
     searchPlaceholder: 'Search settings',
     filteredSections: '{visible} of {total} sections',
     nav: {
-      appearance: 'Appearance & Language', browser: 'Browser', services: 'Services', extensions: 'Extensions',
+      appearance: 'Appearance & Language', services: 'Services', extensions: 'Extensions',
       terminal: 'Terminal', applications: 'Host Applications & Desktop', containers: 'Containers',
       config: 'Config File',
       connection: 'Connection',

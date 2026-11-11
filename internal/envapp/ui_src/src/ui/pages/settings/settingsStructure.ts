@@ -42,7 +42,7 @@ export type SettingsGroupMeta = Readonly<{
 export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = Object.freeze([
   { id: 'appearance', navLabel: 'Appearance & Language', icon: Globe, group: 'overview' },
   { id: 'terminal', navLabel: 'Terminal', icon: Terminal, group: 'runtime_configuration' },
-  { id: 'browser', navLabel: 'Browser', icon: Globe, group: 'runtime_configuration' },
+  { id: 'browser', navLabel: 'Browser and desktop', icon: Globe, group: 'ai_extensions' },
   { id: 'applications', navLabel: 'Host Applications & Desktop', icon: Code, group: 'runtime_configuration' },
   { id: 'containers', navLabel: 'Containers', icon: Code, group: 'runtime_configuration' },
   { id: 'services', navLabel: 'Services', icon: Code, group: 'runtime_configuration' },
@@ -70,9 +70,9 @@ export const SETTINGS_SECTION_META: Readonly<Record<EnvSettingsSection, Settings
 
 export const SETTINGS_GROUPS: readonly SettingsGroupMeta[] = Object.freeze([
   { id: 'overview', title: 'Overview', sections: ['appearance', 'connection', 'agent'] },
-  { id: 'runtime_configuration', title: 'Runtime Environment', sections: ['terminal', 'browser', 'applications', 'containers', 'services', 'runtime', 'codespaces'] },
+  { id: 'runtime_configuration', title: 'Runtime Environment', sections: ['terminal', 'applications', 'containers', 'services', 'runtime', 'codespaces'] },
   { id: 'security', title: 'Security', sections: ['permission_policy'] },
-  { id: 'ai_extensions', title: 'AI & Extensions', sections: ['ai', 'extensions', 'plugins'] },
+  { id: 'ai_extensions', title: 'AI & Extensions', sections: ['ai', 'browser', 'extensions', 'plugins'] },
   { id: 'diagnostics', title: 'Diagnostics', sections: ['storage', 'flower_recovery', 'config', 'logging', 'debug_console'] },
 ]);
 
@@ -84,11 +84,11 @@ export const SETTINGS_GROUP_META: Readonly<Record<SettingsGroupID, SettingsGroup
 );
 
 export const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = Object.freeze(
-  SETTINGS_SECTIONS.map((item) => ({
-    id: item.id,
-    label: item.navLabel,
-    icon: item.icon,
-  })),
+  SETTINGS_GROUPS.flatMap((group) => group.sections.map((id) => ({
+    id,
+    label: SETTINGS_SECTION_META[id].navLabel,
+    icon: SETTINGS_SECTION_META[id].icon,
+  }))),
 );
 
 export function settingsSectionElementID(section: EnvSettingsSection): string {

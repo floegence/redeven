@@ -347,12 +347,20 @@ it('keeps separate native radio groups for retained terminal targets and updates
   expect(terminals.attach).not.toHaveBeenCalled(); expect(terminals.takeover).not.toHaveBeenCalled();
 });
 
-it.each([1440, 390])('makes browser cadence and Workbench appearance reachable in the same settings dialog at %ipx', async width => {
+it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence reachable at %ipx', async width => {
   await page.viewport(width, 1000);
   envComputerViewerFrameRate.write(5);
   writeWorkbenchTheme('workbench:local_preferences:one', 'mica');
-  mount('browser');
+  window.history.replaceState({}, '', '?settings=browser');
+  mount('appearance');
   await expect.element(page.getByRole('combobox', { name: 'Frame rate', exact: true })).toBeVisible();
+  const browserNavigation = document.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
+  const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
+  expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI & Extensions');
+  expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'browser', 'extensions', 'plugins']);
+  expect(browserNavigation.textContent).toBe('Browser and desktop');
+  expect(document.querySelector('[data-floe-dialog-header]')?.textContent).toContain('Browser and desktop');
+  expect(document.querySelector('[data-settings-nav-item=applications]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Runtime Environment');
   await choose('Frame rate', '15 FPS');
   expect(envComputerViewerFrameRate.read()).toBe(15);
   expect(document.querySelector('.flower-computer-stage')).toBeNull();
@@ -363,7 +371,18 @@ it.each([1440, 390])('makes browser cadence and Workbench appearance reachable i
   writeWorkbenchTheme('workbench:local_preferences:one', 'midnight');
   await expect.element(page.getByRole('combobox', { name: 'Workbench canvas theme', exact: true })).toHaveTextContent('Midnight');
   envComputerViewerFrameRate.write(30);
-  session.open({ section: 'browser' });
+  if (width < 768) {
+    await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
+    const options = [...document.querySelectorAll<HTMLElement>('[role=option]')].map(option => option.textContent?.trim());
+    const flower = options.indexOf('Flower');
+    expect(options.slice(flower, flower + 3)).toEqual(['Flower', 'Browser and desktop', 'Extensions']);
+    await page.getByRole('option', { name: 'Browser and desktop', exact: true }).click();
+  } else {
+    await page.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('computer use');
+    await page.getByRole('button', { name: 'Browser and desktop', exact: true }).click();
+  }
+  await expect.poll(() => session.target()).toEqual({ section: 'browser' });
+  expect(new URL(location.href).searchParams.get('settings')).toBe('browser');
   await expect.element(page.getByRole('combobox', { name: 'Frame rate', exact: true })).toHaveTextContent('30 FPS');
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(dialog.getBoundingClientRect().width).toBeLessThanOrEqual(width);

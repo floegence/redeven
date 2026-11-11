@@ -594,8 +594,10 @@ describe('EnvSettingsPage', () => {
 
     const navLabels = SETTINGS_NAV_ITEMS.map((item) => item.label);
     expect(navLabels).toEqual([
-      'Appearance & Language', 'Terminal', 'Browser', 'Host Applications & Desktop', 'Containers', 'Services', 'Extensions', 'Plugin configuration', 'Flower diagnostics', 'Storage',
-      'Config File', 'Connection', 'Runtime Status', 'Shell & Workspace', 'Codespaces & Tooling', 'Logging', 'Permission Policy', 'Flower', 'Debug Console',
+      'Appearance & Language', 'Connection', 'Runtime Status',
+      'Terminal', 'Host Applications & Desktop', 'Containers', 'Services', 'Shell & Workspace', 'Codespaces & Tooling',
+      'Permission Policy', 'Flower', 'Browser and desktop', 'Extensions', 'Plugin configuration',
+      'Storage', 'Flower diagnostics', 'Config File', 'Logging', 'Debug Console',
     ]);
     const renderedIDs = Array.from(host.querySelectorAll('[data-settings-nav-item]')).map(node => node.getAttribute('data-settings-nav-item'));
     expect(renderedIDs).toEqual(SETTINGS_GROUPS.flatMap(group => group.sections));
@@ -630,7 +632,9 @@ describe('EnvSettingsPage', () => {
 
     const aiGroup = host.querySelector('[data-settings-group="ai_extensions"]');
     const aiGroupSections = Array.from(aiGroup?.querySelectorAll('[data-settings-nav-item]') ?? []).map((node) => node.getAttribute('data-settings-nav-item'));
-    expect(aiGroupSections).toEqual(['ai', 'extensions', 'plugins']);
+    expect(aiGroupSections).toEqual(['ai', 'browser', 'extensions', 'plugins']);
+    expect(aiGroup?.querySelector('[data-settings-nav-item="browser"]')?.textContent).toBe('Browser and desktop');
+    expect(runtimeGroup?.querySelector('[data-settings-nav-item="browser"]')).toBeNull();
     expect(host.querySelector('[data-settings-nav-item="plugins"]')).not.toBeNull();
 
     await openSettingsSection(host, 'debug_console');

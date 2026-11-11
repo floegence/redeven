@@ -3,7 +3,7 @@ type: Product Interaction Contract
 title: Browser and desktop settings
 tags: [ai, computer-use, settings, desktop, envapp]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-10"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Both carriers share Browser and desktop settings. Runtime capabilities, thread g
 # Contract
 
 ## Overview and navigation
+Browser and desktop is a separate category beside Flower in Env's AI & Extensions group and Desktop's Flower group. Both carriers use the same explicit localized Computer Use title. Sidebar and narrow navigation share category order; the stable `browser` destination and contextual resource identities remain unchanged. The category covers Computer Use installation, connections, desktop diagnostics and viewer cadence. Host Applications & Desktop remains under Runtime Environment; Web Service and CodeSpace windows keep their independent owners. Installation, profiles and connections remain Runtime resources, independent of per-thread grants and model readiness.
+
 The overview identifies the actual Runtime hostname and platform, followed by one grouped settings list for the built-in browser, browser connections, and desktop/applications. Each entire row is a keyboard-accessible navigation control with aligned plain status text and a chevron. Narrow layouts place status beneath the description without shrinking the hit area. Built-in browser settings consistently use the Chromium mark. Conversation target status, manual page/app selection and its advanced endpoint discovery route are absent. Overview and browser refresh read only the environment; candidates load only for application grants in access settings. Opening or enabling never downloads.
 
 Refresh retains the previous observed profiles until the response arrives. Disconnected states expose the connection action, while genuine diagnostics remain visible. Pairing details and permissions explanations use secondary disclosure. Both carriers bundle unchanged, hash-pinned theSVG browser and operating-system marks; unknown identities remain generic. Layout uses published Floe surfaces and tokens, reflows at narrow widths, and reserves asynchronous action geometry.

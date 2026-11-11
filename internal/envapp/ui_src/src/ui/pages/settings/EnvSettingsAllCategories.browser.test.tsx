@@ -90,7 +90,7 @@ function TerminalOwner() {
 }
 const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void>; emulateMediaPreferences: (value: { reducedMotion: 'reduce' | 'no-preference'; colorScheme: 'dark' | 'light' }) => Promise<void> };
 const genericRefreshOwners = new Set<EnvSettingsSection>(['connection', 'agent', 'runtime', 'codespaces', 'permission_policy', 'config', 'logging', 'debug_console']);
-type Locale = 'en-US' | 'zh-CN' | 'de-DE';
+type Locale = 'en-US' | 'zh-CN' | 'zh-TW' | 'de-DE';
 
 async function mount(width: number, locale: Locale = 'en-US', dark = false, hostService = false) {
   await (commands as unknown as { installContainerServiceIconRoutes: () => Promise<void> }).installContainerServiceIconRoutes();
@@ -198,6 +198,12 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   const selected = dialog.querySelector('.floe-settings-navigation__item[aria-current]');
   if (selected) expect(getComputedStyle(selected, '::before').content).toBe('none');
   if (section === 'ai') expect(panel.querySelector('.flower-settings-title-row')).toBeNull();
+  if (section === 'browser') {
+    const navigation = dialog.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
+    expect(navigation.textContent).toBe(copy.t('flowerSurface.computer.title'));
+    expect(categoryTitle).toBe(copy.t('flowerSurface.computer.title'));
+    expect(navigation.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe(copy.t('settings.groups.aiExtensions'));
+  }
   if (section === 'appearance') {
     const rail = panel.querySelector<HTMLElement>('.floe-theme-picker__modes')!;
     expect(rail.getBoundingClientRect().width).toBeLessThan(340);
@@ -516,6 +522,7 @@ it.each(['Picture quality', 'Resolution limit', 'Frame rate limit'])('closes the
 
 it.each([
   { locale: 'zh-CN' as const, width: 390, dark: false, touch: true },
+  { locale: 'zh-TW' as const, width: 1440, dark: false, touch: false },
   { locale: 'de-DE' as const, width: 320, dark: true, touch: false },
   { locale: 'en-US' as const, width: 1024, dark: true, touch: true },
 ])('keeps populated settings usable in $locale at $width px with dark=$dark and coarse=$touch', async ({ locale, width, dark, touch }) => {
@@ -524,7 +531,7 @@ it.each([
   await mount(width, locale, dark);
   expect(matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
   expect(matchMedia('(pointer: coarse)').matches).toBe(touch);
-  for (const section of ['appearance', 'terminal', 'applications', 'containers', 'services', 'extensions', 'plugins', 'runtime', 'connection', 'codespaces', 'storage', 'flower_recovery', 'agent'] as const) {
+  for (const section of ['appearance', 'terminal', 'browser', 'applications', 'containers', 'services', 'extensions', 'plugins', 'runtime', 'connection', 'codespaces', 'storage', 'flower_recovery', 'agent'] as const) {
     const panel = await openCategory(section);
     inspectCategory(section, panel, locale);
     await page.screenshot({ path: `../../../../dist/settings-all-categories/${locale}-${width}-${dark ? 'dark' : 'light'}-${section}.png` });
