@@ -489,6 +489,7 @@
   min-height: 0;
 }
 .tessiven-canvas-welcome {
+  pointer-events: auto;
   position: absolute;
   inset: 24px 16px calc(var(--tessiven-initial-composer-height, 120px) + 42px);
   display: flex;

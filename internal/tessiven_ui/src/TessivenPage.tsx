@@ -87,7 +87,6 @@ export function TessivenPage(props: {
   const [loading, setLoading] = createSignal(true);
   const [openingCanvas, setOpeningCanvas] = createSignal(false);
   const [streamError, setStreamError] = createSignal(false);
-  const [initialComposerHeight, setInitialComposerHeight] = createSignal(120);
   props.registerPageContext?.(() => ({ canvas_id: canvas()?.id, version: version()?.number, query: query(), archived: archived() }));
   let libraryGeneration = 0,
     viewGeneration = 0,
@@ -660,7 +659,7 @@ export function TessivenPage(props: {
           <Show
             when={!canvas()}
             fallback={
-              <div class="tessiven-workspace" style={{ '--tessiven-initial-composer-height': `${initialComposerHeight()}px` }}>
+              <div class="tessiven-workspace">
                 <Show when={version()} keyed>
                   {(current) => (
                     <TessivenGraph
@@ -678,25 +677,6 @@ export function TessivenPage(props: {
                       locate={locate()}
                     />
                   )}
-                </Show>
-                <Show when={emptyCanvas()}>
-                  <div class="tessiven-canvas-welcome">
-                    <div class="tessiven-welcome-content">
-                      <div class="tessiven-welcome-mark">
-                        <TessivenIcon kind="tessiven" />
-                      </div>
-                      <h2>{props.t('emptyCanvasTitle')}</h2>
-                      <div class="tessiven-prompt-examples" role="group" aria-label={props.t('promptExamples')}>
-                        <For each={['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']}>
-                          {(key) => (
-                            <button type="button" title={props.t('usePrompt')} onClick={() => ask(props.t(key))}>
-                              <span class="tessiven-prompt-text">{props.t(key)}</span>
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </div>
-                  </div>
                 </Show>
               </div>
             }
@@ -754,7 +734,17 @@ export function TessivenPage(props: {
           <TessivenFlowerPanel
             request={flowerRequest()!}
             initialComposer={emptyCanvas() && !flowerRequest()!.flower_thread_id}
-            onInitialComposerHeight={setInitialComposerHeight}
+            initialContent={<div class="tessiven-welcome-content">
+              <div class="tessiven-welcome-mark"><TessivenIcon kind="tessiven" /></div>
+              <h2>{props.t('emptyCanvasTitle')}</h2>
+              <div class="tessiven-prompt-examples" role="group" aria-label={props.t('promptExamples')}>
+                <For each={['commercePrompt', 'saasPrompt', 'connectedServicesPrompt']}>
+                  {key => <button type="button" title={props.t('usePrompt')} onClick={() => ask(props.t(key))}>
+                    <span class="tessiven-prompt-text">{props.t(key)}</span>
+                  </button>}
+                </For>
+              </div>
+            </div>}
             onRemoveReference={removeFlowerReference}
             visible={props.visible !== false && !!canvas()}
             t={props.t}

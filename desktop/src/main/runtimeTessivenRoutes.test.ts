@@ -15,12 +15,14 @@ describe('Tessiven Desktop request authority', () => {
       `${base}/events`,
       `${base}/canvases?query=commerce&archived=false`,
       `${base}/canvases/canvas/versions/12`,
+      `${base}/canvases/canvas/flower-threads`,
     ]) {
       expect(runtimeFlowerPath(path)).toBe(path);
       expect(runtimeFlowerMethodAllowed(path, 'GET')).toBe(true);
     }
     expect(runtimeFlowerMethodAllowed(`${base}/resources`, 'POST')).toBe(true);
     expect(runtimeFlowerMethodAllowed(`${base}/canvases`, 'POST')).toBe(true);
+    expect(runtimeFlowerMethodAllowed(`${base}/canvases/canvas/flower-threads`, 'POST')).toBe(false);
     expect(runtimeFlowerMethodAllowed(`${base}/canvases/c/versions`, 'POST')).toBe(false);
     for (const action of ['rename', 'duplicate', 'restore']) {
       expect(() => runtimeFlowerPath(`${base}/canvases/c/${action}`)).toThrow();
@@ -36,6 +38,7 @@ describe('Tessiven Desktop request authority', () => {
       `${base}/schema?version=${"x".repeat(65)}`,
       `${base}/canvases?archived=true&archived=false`,
       `${base}/canvases/c/versions/0`,
+      `${base}/canvases/c/flower-threads?target=remote`,
       `${base}/host`,
       `${base}/presentation-contract?target=remote`,
       `${base}/canvases/c/versions/1/presentation?format=v1&target=remote`,

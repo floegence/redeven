@@ -60,6 +60,11 @@ export const TESSIVEN_RUNTIME_ROUTES = [
     allowsQuery: noQuery,
   },
   {
+    path: new RegExp(`^${TESSIVEN_RUNTIME_BASE}/canvases/${canvas}/flower-threads$`),
+    methods: ['GET'],
+    allowsQuery: noQuery,
+  },
+  {
     path: new RegExp(`^${TESSIVEN_RUNTIME_BASE}/canvases/${canvas}/flower-thread$`),
     methods: ['POST'],
     allowsQuery: noQuery,

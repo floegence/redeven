@@ -200,7 +200,13 @@ it('creates immediately, delegates edits to Flower, and follows current versions
   let readPage = (): Readonly<Record<string, unknown>> => ({});
   await page.viewport(1200, 800);
   createHost();
-  const ask = vi.fn(canvasFlowerAdapter().launchTurn);
+  let admitTurn = () => {};
+  const admission = new Promise<void>(resolve => { admitTurn = resolve; });
+  const base = canvasFlowerAdapter();
+  const ask = vi.fn(async (...args: Parameters<typeof base.launchTurn>) => {
+    await admission;
+    return base.launchTurn(...args);
+  });
   let current = { ...canvas };
   let changed: () => void = () => {};
   const request = vi.fn(async (method: string, path: string) => {
@@ -308,6 +314,10 @@ it('creates immediately, delegates edits to Flower, and follows current versions
     .click();
   await expect.poll(() => ask.mock.calls.length).toBe(1);
   expect(ask.mock.calls[0]![0].prompt).toBe(editedPrompt);
+  await expect.element(examples).not.toBeInTheDocument();
+  expect(host.querySelector('.tessiven-canvas-welcome')).toBeNull();
+  expect(host.querySelector('.tessiven-canvas')).not.toBeNull();
+  admitTurn();
   expect(ask.mock.calls.at(-1)?.[0].context_action).toMatchObject({
     context: [
       {
@@ -396,6 +406,32 @@ it('creates immediately, delegates edits to Flower, and follows current versions
   await expect
     .element(page.getByRole('heading', { name: 'Commerce v1', exact: true }))
     .toBeVisible();
+});
+
+it('keeps an existing conversation on an empty canvas without starter content', async () => {
+  await page.viewport(1200, 800);
+  createHost();
+  const current = { ...canvas, flower_thread_id: 'canvas-thread' };
+  const transport = {
+    request: async (_method: string, path: string) => {
+      if (path.endsWith('/flower-threads')) return { threads: [{ thread_id: 'canvas-thread', title: 'Canvas draft' }] };
+      if (path.startsWith('/canvases?')) return { canvases: [current] };
+      if (path === '/canvases/commerce') return current;
+      return version(2);
+    },
+    subscribe: () => () => {},
+  } as TessivenTransport;
+  const adapter = canvasFlowerAdapter();
+  dispose = render(() => <FloeProvider config={{ storage: { enabled: false } }}>
+    <TessivenPage t={tessivenText('en-US')} canWrite transport={transport}
+      openRequest={{ canvasID: canvas.id, nonce: 1 }}
+      renderFlower={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} />}
+      onOpenService={() => {}} />
+  </FloeProvider>, host);
+  await expect.element(page.getByRole('button', { name: 'Reply actions', exact: true })).toBeVisible();
+  expect(host.querySelector('.tessiven-canvas-welcome')).toBeNull();
+  expect(host.querySelector('.tessiven-flower-composer--initial')).toBeNull();
+  expect(host.querySelector('.tessiven-canvas')).not.toBeNull();
 });
 it('requires a user gesture to open a prepared service and never mutates history', async () => {
   createHost();

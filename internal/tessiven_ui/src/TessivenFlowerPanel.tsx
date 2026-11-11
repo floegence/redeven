@@ -26,7 +26,7 @@ export function TessivenFlowerPanel(props: {
   request: CanvasFlowerRequest;
   visible: boolean;
   initialComposer?: boolean;
-  onInitialComposerHeight?: (height: number) => void;
+  initialContent?: JSX.Element;
   t: TessivenText;
   renderSurface: (props: CanvasFlowerSurfaceProps) => JSX.Element;
   conversations?: readonly { thread_id: string; title: string }[];
@@ -35,6 +35,7 @@ export function TessivenFlowerPanel(props: {
   onAccepted?: (request: CanvasFlowerRequest, threadID: string) => void;
 }) {
   const [boundary, setBoundary] = createSignal<HTMLDivElement>();
+  const [initialComposerHeight, setInitialComposerHeight] = createSignal(120);
   const canvasID = () => props.request.selection.canvas_id;
   const [startedCanvasIDs, setStartedCanvasIDs] = createSignal<Set<string>>(
     new Set(props.initialComposer && !props.request.flower_thread_id ? [] : [canvasID()]),
@@ -53,13 +54,9 @@ export function TessivenFlowerPanel(props: {
   }));
   const contextAction = createMemo(() => tessivenFlowerIntent(props.request.selection, props.t).context_action);
   const measureInitialComposer = (element: HTMLDivElement) => {
-    if (!props.onInitialComposerHeight) return;
-    const observer = new ResizeObserver(() => props.onInitialComposerHeight?.(element.offsetHeight));
+    const observer = new ResizeObserver(() => setInitialComposerHeight(element.offsetHeight));
     observer.observe(element);
-    onCleanup(() => {
-      observer.disconnect();
-      props.onInitialComposerHeight?.(0);
-    });
+    onCleanup(() => observer.disconnect());
   };
   const renderConversation = (parts: FlowerConversationParts) => {
     let menuAnchor: HTMLSpanElement | undefined;
@@ -128,6 +125,9 @@ export function TessivenFlowerPanel(props: {
           </FloatingWindow>
         </Show>
         <Show when={initialComposer()}>
+          <Show when={props.initialContent}>
+            <div class="tessiven-canvas-welcome">{props.initialContent}</div>
+          </Show>
           <div ref={measureInitialComposer} class="tessiven-flower-composer tessiven-flower-composer--initial">{parts.composer}</div>
         </Show>
       </>
@@ -167,6 +167,7 @@ export function TessivenFlowerPanel(props: {
     render: renderConversation,
   };
   return <div class="tessiven-flower-canvas" hidden={!props.visible} inert={!props.visible}
+    style={{ '--tessiven-initial-composer-height': `${initialComposerHeight()}px` }}
     data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true">
     {props.renderSurface({
       get engaged() { return props.visible; },
