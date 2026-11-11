@@ -8,7 +8,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
 )
 
 type FixedInvocation struct {
@@ -33,8 +32,9 @@ func (s *Store) BindFixedInvocation(ctx context.Context, o Owner, id, attempt, n
 			if a.Invalidated || a.State != "submitted" || r.CancelRequested {
 				return ErrConflict
 			}
-			var actual, expected any
-			if json.Unmarshal(args, &actual) != nil || json.Unmarshal(n.Parameters, &expected) != nil || name != n.Tool || !reflect.DeepEqual(actual, expected) {
+			actual, actualErr := normalizeRunInput(args)
+			expected, expectedErr := normalizeRunInput(n.Parameters)
+			if actualErr != nil || expectedErr != nil || name != n.Tool || !bytes.Equal(actual, expected) {
 				return ErrUnauthorized
 			}
 			if a.FixedInvocation != nil {

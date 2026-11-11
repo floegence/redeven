@@ -487,3 +487,18 @@ func TestFixedToolResultFileRetainsLargeCanonicalEvidence(t *testing.T) {
 		t.Fatal("changed receipt accepted", err)
 	}
 }
+
+func TestFixedInvocationDoesNotRoundLargeNumericArguments(t *testing.T) {
+	n := task("fixed")
+	n.Tool = "example"
+	n.Parameters = json.RawMessage(`{"id":9007199254740993}`)
+	store, engine, run := flowFixture(t, []Node{n})
+	run = step(t, engine, run.ID)
+	invocation := FixedInvocation{TurnID: "turn", RunID: "run", CallID: "call"}
+	if err := store.BindFixedInvocation(t.Context(), testOwner, run.ID, run.Attempts[0].ID, n.Tool, json.RawMessage(`{"id":9007199254740992}`), invocation); err != ErrUnauthorized {
+		t.Fatal("rounded arguments accepted", err)
+	}
+	if err := store.BindFixedInvocation(t.Context(), testOwner, run.ID, run.Attempts[0].ID, n.Tool, n.Parameters, invocation); err != nil {
+		t.Fatal(err)
+	}
+}
