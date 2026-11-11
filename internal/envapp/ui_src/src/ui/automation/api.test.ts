@@ -97,11 +97,14 @@ describe('workflow projection', () => {
 it.each(SUPPORTED_LOCALES)('creates localized starter instructions with a stable source contract in %s', locale => {
   const t = (key: string) => automationText(locale, key);
   const news = starterDefinition('news', t, 'provider/model', '/work');
-  expect(news.nodes[0].instruction).toBe(t('newsSourcesInstruction'));
-  expect(news.nodes[1].instruction).toBe(t('newsResearchInstruction'));
-  expect(news.nodes[3].instruction).toBe(t('newsSynthesisInstruction'));
-  expect(news.nodes[0].output_schema).toMatchObject({ type: 'array', items: { required: ['id', 'label', 'data'], properties: { data: { required: ['url', 'title', 'published_at'] } } } });
+  expect(news.nodes[1].instruction).toBe(t('newsSourcesInstruction'));
+  expect(news.nodes[2].steps?.[0].instruction).toBe(t('newsResearchInstruction'));
+  expect(news.nodes[3].instruction).toBe(t('newsSynthesisInstruction') + '\n\n' + t('flow.fileReceiptInstruction'));
+  expect(news.nodes[1].output_schema).toMatchObject({ type: 'array', items: { required: ['id', 'label', 'data'] } });
+  expect(news.format).toBe(2);
+  expect(news.nodes.map(node => node.kind)).toEqual(['trigger', 'task', 'parallel', 'task']);
+  expect(news.nodes[2].steps?.map(node => node.kind)).toEqual(['task', 'task']);
   const inspection = starterDefinition('inspection', t, 'provider/model', '/work');
-  expect(inspection.nodes[0].instruction).toBe(t('inspectionTargetsInstruction'));
-  expect(inspection.nodes[2].instruction).toBe(t('inspectionSynthesisInstruction'));
+  expect(inspection.nodes[2].steps?.[0].instruction).toBe(t('inspectionTargetsInstruction'));
+  expect(inspection.nodes[3].instruction).toBe(t('inspectionSynthesisInstruction') + '\n\n' + t('flow.fileReceiptInstruction'));
 });

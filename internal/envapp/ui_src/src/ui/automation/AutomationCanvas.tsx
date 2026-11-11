@@ -15,7 +15,6 @@ import {
 import {
   ArrowRight,
   Copy,
-  GripVertical,
   Maximize2,
   Minus,
   MoreHorizontal,
@@ -26,18 +25,11 @@ import {
 import { NodeIcon } from "./AutomationNodeIcon";
 export { NodeIcon } from "./AutomationNodeIcon";
 import { FlowerIcon } from "../icons/FlowerIcon";
-import { descendants, layoutNodes, type FlowNode } from "./api";
+import { descendants, layoutNodes, referenceFromText, type FlowNode } from "./api";
 import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
 
-export const nodeKinds: FlowNode["kind"][] = [
-  "agent",
-  "tool",
-  "parallel",
-  "condition",
-  "join",
-  "render",
-  "deliver",
-];
+export const legacyNodeKinds: FlowNode["kind"][] = ["agent", "tool", "parallel", "condition", "join", "render", "deliver"];
+export const nodeKinds: FlowNode["kind"][] = ["trigger", "task", "parallel", "condition", "loop", "wait"];
 export function FlowThumbnail(props: { nodes: FlowNode[] }) {
   return (
     <div class="automation-thumbnail" aria-hidden="true">
@@ -65,9 +57,11 @@ export type CanvasControl = {
   place: (id: string, point?: Point) => void;
 };
 const WIDTH = 248,
-  HEIGHT = 128;
+  HEIGHT = 136;
 export function AutomationCanvas(props: {
   active: boolean;
+  legacy?: boolean;
+  nested?: boolean;
   nodes: FlowNode[];
   selected: string;
   storageKey: string;
@@ -80,6 +74,10 @@ export function AutomationCanvas(props: {
   onDuplicate: (id: string) => void;
   onRemove: (id: string) => void;
   onConnect: (source: string, target: string) => void;
+  onDisconnect?: (source: string, target: string) => void;
+  triggerEnabled?: (id: string) => boolean;
+  onReference?: (id: string, reference: NonNullable<FlowNode["references"]>[number]) => void;
+  onOpenBlock?: (id: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   onControl: (control: CanvasControl | undefined) => void;
@@ -87,6 +85,7 @@ export function AutomationCanvas(props: {
   onFlower: () => void;
   flowerDisabled: boolean;
 }) {
+  const kinds = () => props.legacy ? legacyNodeKinds : nodeKinds.filter(kind => !props.nested || kind !== "trigger");
   const stored = readUIStorageJSON(props.storageKey, null) as {
     viewport?: View;
     positions?: Record<string, Point>;
@@ -107,6 +106,47 @@ export function AutomationCanvas(props: {
     ),
   );
   const [linkSource, setLinkSource] = createSignal("");
+  const [linkPreview, setLinkPreview] = createSignal<Point>();
+  const [linkTarget, setLinkTarget] = createSignal("");
+  const [selectedEdge, setSelectedEdge] = createSignal<{ source: string; target: string }>();
+  let linkDrag: { pointer: number; element: HTMLElement; x: number; y: number; moved: boolean } | undefined;
+  let suppressLinkClick = false;
+  const validLink = (source: string, target: string) => source !== target && !descendants(props.nodes, target).has(source) && !props.nodes.find(n => n.id === target)?.depends_on.includes(source) && props.nodes.find(n => n.id === target)?.kind !== "trigger";
+  const triggerSummary = (node: FlowNode) => {
+    const cadence = node.trigger?.cadence;
+    if (!cadence) return props.t(`flow.${node.trigger?.mode ?? "manual"}`);
+    if (cadence.kind === "daily") return `${props.t("daily")} ${String(cadence.hour ?? 8).padStart(2, "0")}:${String(cadence.minute ?? 0).padStart(2, "0")} · ${cadence.timezone}`;
+    const seconds = (cadence.interval_ms ?? 60000) / 1000;
+    const interval = seconds % 3600 === 0 ? `${seconds / 3600} ${props.t("hours")}` : seconds % 60 === 0 ? `${seconds / 60} ${props.t("minutes")}` : `${seconds} ${props.t("seconds")}`;
+    return `${props.t(cadence.kind === "completion" ? "flow.completion" : "interval")} · ${interval}`;
+  };
+  const curve = (source: Point, target: Point) => {
+    if (target.x - source.x < 40 && Math.abs(target.y - source.y) > HEIGHT + 32) {
+      const direction = Math.sign(target.y - source.y), radius = 16;
+      const right = source.x + 36, left = target.x - 36, middle = (source.y + target.y) / 2;
+      return `M${source.x},${source.y} H${right - radius} Q${right},${source.y} ${right},${source.y + direction * radius} V${middle - direction * radius} Q${right},${middle} ${right - radius},${middle} H${left + radius} Q${left},${middle} ${left},${middle + direction * radius} V${target.y - direction * radius} Q${left},${target.y} ${left + radius},${target.y} H${target.x}`;
+    }
+    const reach = Math.max(40, Math.min(180, Math.abs(target.x - source.x) * .5));
+    return `M${source.x},${source.y} C${source.x + reach},${source.y} ${target.x - reach},${target.y} ${target.x},${target.y}`;
+  };
+  function moveLink(event: PointerEvent) {
+    if (!linkDrag || event.pointerId !== linkDrag.pointer) return;
+    linkDrag.moved ||= Math.hypot(event.clientX - linkDrag.x, event.clientY - linkDrag.y) > 4;
+    const at = world(event.clientX, event.clientY);
+    const target = points().filter(p => validLink(linkSource(), p.node.id)).map(p => ({ ...p, distance: Math.hypot(p.x - at.x, p.y + HEIGHT / 2 - at.y) })).sort((a, b) => a.distance - b.distance)[0];
+    const snapped = target && target.distance * view().scale < 30;
+    setLinkTarget(snapped ? target.node.id : "");
+    setLinkPreview(snapped ? { x: target.x, y: target.y + HEIGHT / 2 } : at);
+  }
+  function endLink(cancel = false) {
+    if (!linkDrag) return;
+    const moved = linkDrag.moved;
+    suppressLinkClick = moved;
+    if (!cancel && moved && linkTarget()) props.onConnect(linkSource(), linkTarget());
+    if (linkDrag.element.hasPointerCapture(linkDrag.pointer)) linkDrag.element.releasePointerCapture(linkDrag.pointer);
+    linkDrag = undefined; setLinkPreview(undefined); setLinkTarget("");
+    if (moved || cancel) setLinkSource("");
+  }
   const [menu, setMenu] = createSignal<{
     id?: string;
     x: number;
@@ -134,6 +174,10 @@ export function AutomationCanvas(props: {
       ...(positions()[node.id] ?? { x: (x - 48) * 1.25, y: (y - 56) * 1.4 }),
     })),
   );
+  createEffect(() => {
+    const missing = points().filter(point => !positions()[point.node.id]);
+    if (missing.length) setPositions(previous => ({ ...previous, ...Object.fromEntries(missing.map(point => [point.node.id, { x: point.x, y: point.y }])) }));
+  });
   const world = (x: number, y: number) => {
     const r = host.getBoundingClientRect();
     return {
@@ -290,11 +334,12 @@ export function AutomationCanvas(props: {
   createEffect(() => {
     if (!props.active) {
       endDrag(true);
+      endLink(true);
       setLinkSource("");
       dismiss();
     }
   });
-  onCleanup(() => props.onControl(undefined));
+  onCleanup(() => { endLink(true); props.onControl(undefined); });
   function key(event: KeyboardEvent) {
     if (
       (event.target as HTMLElement).closest(
@@ -304,6 +349,7 @@ export function AutomationCanvas(props: {
       return;
     if (event.key === "Escape") {
       endDrag(true);
+      endLink(true);
       setLinkSource("");
       dismiss(true);
     }
@@ -316,16 +362,18 @@ export function AutomationCanvas(props: {
     }
     if (
       (event.key === "Delete" || event.key === "Backspace") &&
-      props.selected &&
+      (props.selected || selectedEdge()) &&
       props.canEdit
     ) {
       event.preventDefault();
-      props.onRemove(props.selected);
+      const edge = selectedEdge();
+      if (edge) { props.onDisconnect?.(edge.source, edge.target); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } else props.onRemove(props.selected);
     }
   }
   return (
     <div
       class="automation-canvas"
+      tabIndex={-1}
       ref={host}
       onKeyDown={key}
       onDragOver={(event) => {
@@ -336,7 +384,7 @@ export function AutomationCanvas(props: {
         const kind = event.dataTransfer?.getData(
           "application/x-redeven-node",
         ) as FlowNode["kind"];
-        if (!props.canEdit || !nodeKinds.includes(kind)) return;
+        if (!props.canEdit || !kinds().includes(kind)) return;
         event.preventDefault();
         props.onAdd(kind, undefined, world(event.clientX, event.clientY));
       }}
@@ -351,6 +399,7 @@ export function AutomationCanvas(props: {
         onViewportInteractionStart={() => dismiss()}
         onCanvasPointerDown={() => {
           props.onSelect("");
+          setSelectedEdge(undefined);
           setLinkSource("");
         }}
         onCanvasContextMenu={(event) => {
@@ -367,30 +416,19 @@ export function AutomationCanvas(props: {
           );
         }}
       >
-        <svg class="automation-edges" aria-hidden="true">
-          <For each={points()}>
-            {(target) => (
-              <For each={target.node.depends_on}>
-                {(id) => {
-                  const source = () => points().find((p) => p.node.id === id);
-                  return (
-                    <Show when={source()}>
-                      {(s) => (
-                        <path
-                          classList={{
-                            "is-selected":
-                              props.selected === id ||
-                              props.selected === target.node.id,
-                          }}
-                          d={`M${s().x + WIDTH},${s().y + HEIGHT / 2} C${s().x + WIDTH + 52},${s().y + HEIGHT / 2} ${target.x - 52},${target.y + HEIGHT / 2} ${target.x},${target.y + HEIGHT / 2}`}
-                        />
-                      )}
-                    </Show>
-                  );
-                }}
-              </For>
-            )}
-          </For>
+        <svg class="automation-edges">
+          <For each={points()}>{target => <For each={target.node.depends_on}>{id => {
+            const source = () => points().find(p => p.node.id === id);
+            const path = () => source() ? curve({ x: source()!.x + WIDTH, y: source()!.y + HEIGHT / 2 }, { x: target.x, y: target.y + HEIGHT / 2 }) : "";
+            const chosen = () => selectedEdge()?.source === id && selectedEdge()?.target === target.node.id;
+            return <Show when={source()}><g classList={{ "is-selected": chosen() }} role="button" tabindex="0" aria-label={`${source()!.node.title} → ${target.node.title}`} data-floe-canvas-interactive="true" onPointerDown={event => { event.stopPropagation(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); } if ((event.key === "Delete" || event.key === "Backspace") && props.canEdit) { event.preventDefault(); event.stopPropagation(); props.onDisconnect?.(id, target.node.id); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } }}>
+              <path d={path()} class="automation-edge-line" classList={{ "is-selected": chosen() || props.selected === id || props.selected === target.node.id }} />
+              <path d={path()} class="automation-edge-hit" />
+              <rect x={(source()!.x + WIDTH + target.x) / 2 - 12} y={(source()!.y + target.y) / 2 + HEIGHT / 2 - 12} width="24" height="24" fill="transparent" pointer-events="all" />
+              <Show when={target.node.branches?.[id]}><text x={(source()!.x + WIDTH + target.x) / 2} y={(source()!.y + target.y) / 2 + HEIGHT / 2 - 9}>{props.t(target.node.branches?.[id] === "true" ? "flow.matches" : "flow.otherwise")}</text></Show>
+            </g></Show>;
+          }}</For>}</For>
+          <Show when={linkPreview()}>{target => { const source = () => points().find(p => p.node.id === linkSource()); return <Show when={source()}><path class="automation-edge-preview" d={curve({ x: source()!.x + WIDTH, y: source()!.y + HEIGHT / 2 }, target())} /></Show>; }}</Show>
         </svg>
         <For each={props.nodes.map((n) => n.id)}>
           {(id) => {
@@ -400,10 +438,12 @@ export function AutomationCanvas(props: {
               !!linkSource() &&
               linkSource() !== id &&
               !descendants(props.nodes, id).has(linkSource()) &&
-              !node().depends_on.includes(linkSource());
+              !node().depends_on.includes(linkSource()) && node().kind !== "trigger";
             return (
               <div
                 class="automation-node-wrap"
+              onDragOver={event => { if (props.canEdit && props.onReference && event.dataTransfer?.types.some(type => ["text/plain", "text/uri-list"].includes(type))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}
+              onDrop={event => { if (!props.canEdit || !props.onReference) return; const reference = referenceFromText(event.dataTransfer?.getData("text/uri-list") || event.dataTransfer?.getData("text/plain") || ""); if (reference) { event.preventDefault(); event.stopPropagation(); props.onReference(node().id, reference); } }}
                 style={{ left: `${point().x}px`, top: `${point().y}px` }}
                 data-node-id={id}
                 data-floe-canvas-interactive="true"
@@ -411,7 +451,7 @@ export function AutomationCanvas(props: {
                 <button
                   type="button"
                   class="automation-node"
-                  classList={{ selected: props.selected === id }}
+                  classList={{ selected: props.selected === id, "is-block": !!node().steps, "is-link-target": linkTarget() === id }}
                   aria-pressed={props.selected === id}
                   aria-label={node().title}
                   onClick={() => {
@@ -487,16 +527,20 @@ export function AutomationCanvas(props: {
                 >
                   <header>
                     <NodeIcon kind={node().kind} />
-                    <span>{props.t(`kinds.${node().kind}`)}</span>
-                    <GripVertical size={12} class="automation-node-grip" />
+                    <strong>{node().title}</strong>
+
                   </header>
-                  <strong>{node().title}</strong>
+                  <Show when={node().references?.length}><span class="automation-node-references"><For each={node().references?.slice(0, 2)}>{reference => <span>{reference.label}</span>}</For><Show when={(node().references?.length ?? 0) > 2}><span>+{node().references!.length - 2}</span></Show></span></Show>
                   <footer>
+                    <Show when={node().kind === "trigger" && node().trigger?.mode !== "manual"}><span class="automation-trigger-state" data-enabled={props.triggerEnabled?.(id) === true}>{props.t(props.triggerEnabled?.(id) ? "flow.enabled" : "flow.paused")}</span></Show>
                     <Show
                       when={props.status(id)}
                       fallback={
                         <span>
                           {node().instruction ||
+                            (node().kind === "trigger" ? triggerSummary(node()) : "") ||
+                            (node().kind === "wait" ? props.t(`flow.${node().wait?.mode === "event" ? "eventWait" : node().wait?.mode ?? "approval"}`) : "") ||
+                            (node().steps?.length ? node().steps!.map(step => step.title).slice(0, 3).join(" → ") : "") ||
                             (node().kind === "parallel"
                               ? `${props.t("concurrency")} · ${node().concurrency ?? 2}`
                               : node().kind === "tool"
@@ -514,6 +558,7 @@ export function AutomationCanvas(props: {
                     </Show>
                   </footer>
                 </button>
+                <Show when={node().steps}><button class="automation-block-open" aria-label={`${props.t("flow.openBlock")} ${node().title}`} onClick={() => props.onOpenBlock?.(id)}><span>{node().steps!.length}</span><ArrowRight size={13} /></button></Show>
                 <button
                   class="automation-node-menu"
                   aria-label={props.t("stepActions")}
@@ -524,7 +569,7 @@ export function AutomationCanvas(props: {
                 <Show when={props.canEdit}>
                   <button
                     class="automation-port automation-port-in"
-                    classList={{ available: canConnect() }}
+                    classList={{ available: canConnect(), snapped: linkTarget() === id }}
                     disabled={!canConnect()}
                     aria-label={`${props.t("connectTo")} ${node().title}`}
                     onClick={() => {
@@ -539,10 +584,10 @@ export function AutomationCanvas(props: {
                     classList={{ active: linkSource() === id }}
                     aria-label={`${props.t("connectFrom")} ${node().title}`}
                     aria-pressed={linkSource() === id}
-                    onClick={() => setLinkSource(linkSource() === id ? "" : id)}
-                  >
-                    <Plus size={10} />
-                  </button>
+                    onPointerDown={event => { if (event.button !== 0) return; event.stopPropagation(); setLinkSource(id); setSelectedEdge(undefined); linkDrag = { pointer: event.pointerId, element: event.currentTarget, x: event.clientX, y: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); }}
+                    onPointerMove={moveLink} onPointerUp={() => endLink()} onPointerCancel={() => endLink(true)}
+                    onClick={() => { if (suppressLinkClick) { suppressLinkClick = false; return; } setLinkSource(id); }}
+                  />
                 </Show>
               </div>
             );
@@ -570,7 +615,7 @@ export function AutomationCanvas(props: {
         </Button>
       </div>
       <nav class="automation-dock" aria-label={props.t("add")}>
-        <For each={nodeKinds}>
+        <For each={kinds()}>
           {(kind) => (
             <Button
               variant="ghost"
@@ -664,7 +709,7 @@ export function AutomationCanvas(props: {
             <Show
               when={m().id}
               fallback={
-                <For each={nodeKinds}>
+                <For each={kinds()}>
                   {(kind) => (
                     <Button
                       variant="ghost"
@@ -698,7 +743,7 @@ export function AutomationCanvas(props: {
                 role="menuitem"
                 disabled={!props.canEdit}
                 onClick={() => {
-                  props.onAdd("agent", m().id);
+                  props.onAdd(props.legacy ? "agent" : "task", m().id);
                   dismiss();
                 }}
               >

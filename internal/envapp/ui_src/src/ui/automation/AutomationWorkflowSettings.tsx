@@ -2,6 +2,7 @@ import { createMemo, Show } from "solid-js";
 import { Button, Checkbox, Dropdown } from "@floegence/floe-webapp-core/ui";
 import { ChevronDown, Cpu, FolderOpen, Gauge, Timer } from "lucide-solid";
 import { FlowerIcon } from "../icons/FlowerIcon";
+import { AutomationReferences } from "./AutomationReferences";
 import type { Definition } from "./api";
 import "./automation-settings.css";
 
@@ -122,6 +123,10 @@ export function AutomationWorkflowSettings(props: AutomationWorkflowSettingsProp
         </div>
       </div>
 
+      <Show when={props.definition.format === 2}>
+        <label class="automation-control-input"><span>{props.t("flow.outputDirectory")}</span><div class="automation-settings-directory"><input value={props.definition.output_directory ?? ""} disabled={!props.canWrite} onInput={event => props.onEdit(draft => { draft.output_directory = event.currentTarget.value; })} /><Button variant="ghost" size="icon" aria-label={props.t("flow.outputDirectory")} disabled={!props.canWrite || !props.selectDirectory} onClick={() => props.selectDirectory?.(props.definition.output_directory || props.definition.working_directory, path => props.onEdit(draft => { draft.output_directory = path; }))}><FolderOpen size={15} /></Button></div></label>
+        <AutomationReferences values={props.definition.references ?? []} disabled={!props.canWrite} t={props.t} onChange={references => props.onEdit(draft => { draft.references = references; })} />
+      </Show>
       <details class="automation-settings-advanced">
         <summary><span>{props.t("advanced")}</span><ChevronDown size={14} aria-hidden="true" /></summary>
         <div class="automation-settings-limits">

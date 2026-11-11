@@ -1,7 +1,5 @@
 import type { Definition, FlowNode } from './api';
 export type Starter = 'blank' | 'news' | 'inspection';
-const reportTemplate =
-  '<!doctype html><html><head><meta charset="utf-8"><style>body{font:16px system-ui;max-width:960px;margin:48px auto;padding:0 24px;color:#172234;line-height:1.6}header{border-bottom:2px solid #172234}article{margin:24px 0}a{color:#1558a6}pre{white-space:pre-wrap}</style></head><body><header><h1>{{.Title}}</h1><p>{{.ScheduledAt}}</p></header>{{range $step,$values := .Inputs}}{{range $values}}<article>{{if .headline}}<h2>{{.headline}}</h2>{{end}}{{if .summary}}<p>{{.summary}}</p>{{end}}{{if .findings}}{{range .findings}}<h3>{{.title}}</h3><p>{{.detail}}</p>{{end}}{{end}}{{if .sources}}<ul>{{range .sources}}<li><a href="{{.url}}">{{.title}}</a></li>{{end}}</ul>{{end}}{{if .gaps}}<pre>{{.gaps}}</pre>{{end}}</article>{{end}}{{end}}</body></html>';
 export function starterDefinition(
   kind: Starter,
   translateAutomation: (key: string) => string,
@@ -9,6 +7,8 @@ export function starterDefinition(
   directory: string,
 ): Definition {
   const base: Definition = {
+    format: 2,
+    output_directory: directory ? `${directory}/.redeven-runs` : "",
     title: translateAutomation(kind === 'blank' ? 'workflow' : kind),
     goal: translateAutomation(kind === 'blank' ? 'goal' : `${kind}Goal`),
     model,
@@ -18,138 +18,18 @@ export function starterDefinition(
     allow_partial: false,
     nodes: [],
   };
-  const resultSchema = {
-    type: 'object',
-    required: ['headline', 'summary', 'findings', 'sources', 'gaps'],
-    properties: {
-      headline: { type: 'string' },
-      summary: { type: 'string' },
-      findings: {
-        type: 'array',
-        items: {
-          type: 'object',
-          required: ['title', 'detail'],
-          properties: { title: { type: 'string' }, detail: { type: 'string' } },
-        },
-      },
-      sources: {
-        type: 'array',
-        items: {
-          type: 'object',
-          required: ['title', 'url'],
-          properties: { title: { type: 'string' }, url: { type: 'string' } },
-        },
-      },
-      gaps: { type: 'array', items: { type: 'string' } },
-    },
-  };
-  const report: FlowNode = {
-    id: 'report',
-    title: translateAutomation('kinds.render'),
-    kind: 'render',
-    depends_on: ['synthesis'],
-    template: reportTemplate,
-  };
-  const deliver: FlowNode = {
-    id: 'delivery',
-    title: translateAutomation('kinds.deliver'),
-    kind: 'deliver',
-    depends_on: ['report'],
-    tool: 'artifact.save',
-    require_review: true,
-  };
+  const resultSchema = { type: 'object', required: ['summary', 'files', 'gaps'], properties: { summary: { type: 'string' }, files: { type: 'array', items: { type: 'string' } }, gaps: { type: 'array', items: { type: 'string' } } } };
   if (kind === 'blank') {
     return base;
   }
-  if (kind === 'news')
-    base.nodes = [
-      {
-        id: 'sources',
-        title: translateAutomation('newsSources'),
-        kind: 'agent',
-        depends_on: [],
-        instruction: translateAutomation('newsSourcesInstruction'),
-        output_schema: {
-          type: 'array',
-          items: {
-            type: 'object',
-            required: ['id', 'label', 'data'],
-            properties: {
-              id: { type: 'string' },
-              label: { type: 'string' },
-              data: { type: 'object', required: ['url', 'title', 'published_at'], properties: { url: { type: 'string' }, title: { type: 'string' }, published_at: { type: 'string' } } },
-            },
-          },
-        },
-      },
-      {
-        id: 'research',
-        title: translateAutomation('newsResearch'),
-        kind: 'parallel',
-        depends_on: ['sources'],
-        items_from: 'sources',
-        concurrency: 3,
-        instruction: translateAutomation('newsResearchInstruction'),
-        output_schema: { type: 'object' },
-      },
-      {
-        id: 'coverage',
-        title: translateAutomation('kinds.join'),
-        kind: 'join',
-        depends_on: ['research'],
-        join_policy: 'all',
-      },
-      {
-        id: 'synthesis',
-        title: translateAutomation('newsSynthesis'),
-        kind: 'agent',
-        depends_on: ['coverage'],
-        instruction: translateAutomation('newsSynthesisInstruction'),
-        output_schema: resultSchema,
-      },
-      report,
-      deliver,
-    ];
-  if (kind === 'inspection')
-    base.nodes = [
-      {
-        id: 'inspect',
-        title: translateAutomation('inspectionTargets'),
-        kind: 'parallel',
-        depends_on: [],
-        items: [],
-        concurrency: 3,
-        instruction: translateAutomation('inspectionTargetsInstruction'),
-        output_schema: {
-          type: 'object',
-          required: ['cluster_id', 'observed_at', 'status', 'findings'],
-          properties: {
-            cluster_id: { type: 'string' },
-            observed_at: { type: 'string' },
-            status: { enum: ['healthy', 'degraded', 'unavailable'] },
-            findings: { type: 'array', items: { type: 'string' } },
-          },
-        },
-      },
-      {
-        id: 'coverage',
-        title: translateAutomation('kinds.join'),
-        kind: 'join',
-        depends_on: ['inspect'],
-        join_policy: 'partial',
-        minimum_success: 1,
-      },
-      {
-        id: 'synthesis',
-        title: translateAutomation('inspectionSynthesis'),
-        kind: 'agent',
-        depends_on: ['coverage'],
-        instruction: translateAutomation('inspectionSynthesisInstruction'),
-        output_schema: resultSchema,
-      },
-      report,
-      deliver,
-    ];
+  const trigger: FlowNode = { id: 'start', title: translateAutomation('flow.schedule'), kind: 'trigger', depends_on: [], trigger: { mode: 'schedule', cadence: kind === 'news' ? { kind: 'daily', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, hour: 8, minute: 0 } : { kind: 'interval', interval_ms: 3600000 }, overlap: 'queue', capacity: 1, queue_limit: 10 } };
+  const discover: FlowNode = { id: 'discover', title: translateAutomation(kind === 'news' ? 'newsSources' : 'flow.discoverTargets'), kind: 'task', depends_on: ['start'], instruction: translateAutomation(kind === 'news' ? 'newsSourcesInstruction' : 'flow.discoverTargetsInstruction'), output_schema: { type: 'array', items: { type: 'object', required: ['id', 'label', 'data'], properties: { id: { type: 'string' }, label: { type: 'string' }, data: {} } } } };
+  const work: FlowNode = { id: 'work', title: translateAutomation(kind === 'news' ? 'newsResearch' : 'inspectionTargets'), kind: 'parallel', depends_on: ['discover'], items_from: 'discover', concurrency: 3, join_policy: kind === 'inspection' ? 'partial' : 'all', steps: [
+    { id: 'read', title: translateAutomation('flow.readSource'), kind: 'task', depends_on: [], instruction: translateAutomation(kind === 'news' ? 'newsResearchInstruction' : 'inspectionTargetsInstruction') },
+    { id: 'verify', title: translateAutomation('flow.verifyEvidence'), kind: 'task', depends_on: ['read'], instruction: translateAutomation(kind === 'news' ? 'newsResearchInstruction' : 'inspectionTargetsInstruction') },
+  ] };
+  const finish: FlowNode = { id: 'finish', title: translateAutomation(kind === 'news' ? 'newsSynthesis' : 'inspectionSynthesis'), kind: 'task', depends_on: ['work'], instruction: translateAutomation(kind === 'news' ? 'newsSynthesisInstruction' : 'inspectionSynthesisInstruction') + '\n\n' + translateAutomation('flow.fileReceiptInstruction'), output_schema: resultSchema };
+  base.nodes = [trigger, discover, work, finish];
   base.allow_partial = kind === 'inspection';
   return base;
 }

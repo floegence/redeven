@@ -106,3 +106,79 @@ func TestScheduleDispatchPinnedVersionPauseRestartAndRevocation(t *testing.T) {
 		t.Fatal("foreign plan read", err)
 	}
 }
+
+func TestFlowSchedulePausesAfterCompletionFailureAndLimit(t *testing.T) {
+	for _, cause := range []string{"failure", "limit", "pause"} {
+		t.Run(cause, func(t *testing.T) {
+			trigger := Node{ID: "start", Title: "Continuous", Kind: "trigger", Trigger: &Trigger{Mode: "completion", Cadence: &schedule.Cadence{Kind: "completion", IntervalMS: 1000}, Overlap: "skip", Capacity: 1, QueueLimit: 1}}
+			if cause == "limit" {
+				trigger.Trigger.MaxRuns = 2
+			}
+			store, engine, initial := flowFixture(t, []Node{trigger, task("work", "start")})
+			initial = settleTasks(t, engine, initial)
+			plans, err := schedule.Open(filepath.Join(t.TempDir(), "schedule.sqlite"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer plans.Close()
+			adapter := &Schedules{Store: store, Plans: plans, Authorize: engine.Executor.Authorize}
+			view, err := adapter.Save(t.Context(), testOwner, initial.WorkflowID, ScheduleInput{TriggerID: "start", Version: 1, Enabled: true, Cadence: *trigger.Trigger.Cadence, Overlap: "skip", Missed: "latest", QueueLimit: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			claims, err := plans.Tick(t.Context(), view.NextAt.Add(time.Millisecond), false, 10)
+			if err != nil || len(claims) != 1 {
+				t.Fatal(claims, err)
+			}
+			history, err := adapter.Claims(t.Context(), testOwner, initial.WorkflowID)
+			if err != nil || len(history) != 1 || history[0].ID != claims[0].ID {
+				t.Fatal("trigger history missing", history, err)
+			}
+			receipt, err := adapter.Submit(t.Context(), claims[0])
+			if err != nil || receipt.Reference == "" {
+				t.Fatal(receipt, err)
+			}
+			if err = plans.Accept(t.Context(), claims[0].Owner, claims[0].ID, receipt.Reference); err != nil {
+				t.Fatal(err)
+			}
+			if cause == "pause" {
+				if _, err = adapter.SetTrigger(t.Context(), testOwner, initial.WorkflowID, "start", 1, false); err != nil {
+					t.Fatal(err)
+				}
+				retained, err := store.Run(t.Context(), testOwner, receipt.Reference)
+				if err != nil || retained.CancelRequested {
+					t.Fatal(retained, err)
+				}
+			} else {
+				_, err = store.UpdateRun(t.Context(), testOwner, receipt.Reference, func(r *Run) error {
+					r.Status = "completed"
+					if cause == "failure" {
+						r.Status = "failed"
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				receipt, err = adapter.Inspect(t.Context(), claims[0])
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = plans.Resolve(t.Context(), claims[0].Owner, claims[0].ID, receipt.Outcome, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			after, err := adapter.Get(t.Context(), testOwner, initial.WorkflowID, "start")
+			if err != nil || after.Enabled {
+				t.Fatal(after, err)
+			}
+			workflow, err := store.Get(t.Context(), testOwner, initial.WorkflowID)
+			if err != nil || workflow.TriggerStates["start"].Enabled {
+				t.Fatal(workflow.TriggerStates, err)
+			}
+			if next, err := plans.Tick(t.Context(), time.Now().Add(time.Hour), false, 10); err != nil || len(next) != 0 {
+				t.Fatal(next, err)
+			}
+		})
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -50,7 +51,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		}
 		return response
 	}
-	definition := automation.Definition{Title: "Report", Goal: "Render a report", Nodes: []automation.Node{{ID: "render", Title: "Render", Kind: "render", Template: "<h1>{{.Title}}</h1>"}}, MaxConcurrent: 1, TimeoutSeconds: 30}
+	definition := automation.Definition{Format: automation.FlowFormat, Title: "Control flow", Goal: "Create a scheduled run", Nodes: []automation.Node{{ID: "start", Title: "Schedule", Kind: "trigger", Trigger: &automation.Trigger{Mode: "schedule", Cadence: &schedule.Cadence{Kind: "interval", IntervalMS: 3600000}, Overlap: "skip", Capacity: 1, QueueLimit: 1}}}, MaxConcurrent: 1, TimeoutSeconds: 30}
 	response := call("POST", "/workflows", map[string]any{"request_id": "create", "definition": definition})
 	if response.Code != 200 {
 		t.Fatal(response.Code, response.Body.String())
@@ -100,10 +101,10 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	if got := call("POST", "/workflows/"+flow.ID+"/schedule-preview", map[string]any{"cadence": cadence}); got.Code != 200 {
 		t.Fatal(got.Code, got.Body.String())
 	}
-	if current, err := server.automationSchedules.Get(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID); err != nil || current != nil {
+	if current, err := server.automationSchedules.Get(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID, "start"); err != nil || current != nil {
 		t.Fatal("preview created plan", current, err)
 	}
-	if got := call("POST", "/workflows/"+flow.ID+"/schedule", map[string]any{"revision": 0, "version": 1, "enabled": true, "cadence": cadence, "overlap": "skip", "missed": "latest", "queue_limit": 1}); got.Code != 200 {
+	if got := call("POST", "/workflows/"+flow.ID+"/schedule", map[string]any{"trigger_id": "start", "revision": 0, "version": 1, "enabled": true, "cadence": cadence, "overlap": "skip", "missed": "latest", "queue_limit": 1}); got.Code != 200 {
 		t.Fatal(got.Code, got.Body.String())
 	}
 	definition.Goal = "Unpublished changes"
@@ -113,7 +114,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	if got := call("POST", "/workflows/"+flow.ID+"/schedule-pause", map[string]any{}); got.Code != 200 {
 		t.Fatal(got.Code, got.Body.String())
 	}
-	if paused, err := server.automationSchedules.Get(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID); err != nil || paused == nil || paused.Enabled || paused.Version != 1 {
+	if paused, err := server.automationSchedules.Get(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID, "start"); err != nil || paused == nil || paused.Enabled || paused.Version != 1 {
 		t.Fatal("pause did not retain pinned publication", paused, err)
 	}
 	if got := call("POST", "/workflows/"+flow.ID+"/revoke", map[string]any{}); got.Code != 200 {
@@ -134,4 +135,130 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	if got := call(http.MethodPost, "/workflows", map[string]any{"owner": "spoofed", "request_id": "other", "definition": definition}); got.Code != 400 {
 		t.Fatal("spoofed identity accepted", got.Code)
 	}
+}
+
+func TestAutomationGenericRoutesInputsTriggersWaitAndRunFiles(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	meta := session.Meta{EndpointID: "env", UserPublicID: "user", NamespacePublicID: "namespace", FloeApp: "app", CanRead: true, CanWrite: true, CanExecute: true}
+	owner, _ := automation.OwnerFromSession(&meta)
+	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) {
+		copy := meta
+		copy.ChannelID = id
+		return &copy, id == "generic-channel"
+	}}
+	call := func(method, path string, body any) *httptest.ResponseRecorder {
+		t.Helper()
+		raw, _ := json.Marshal(body)
+		request := httptest.NewRequest(method, automationAPI+path, strings.NewReader(string(raw)))
+		request.Header.Set("Origin", envOriginWithChannel("generic-channel"))
+		response := httptest.NewRecorder()
+		if !server.handleAutomationAPI(response, request) {
+			t.Fatal("route missing")
+		}
+		return response
+	}
+	d := automation.Definition{Format: automation.FlowFormat, Title: "Generic", Goal: "Wait for an external event", OutputDirectory: t.TempDir(), MaxConcurrent: 1, TimeoutSeconds: 60, InputSchema: json.RawMessage(`{"type":"object","required":["build"],"properties":{"build":{"type":"integer"}},"additionalProperties":false}`), Nodes: []automation.Node{{ID: "event", Kind: "trigger", Title: "Event", Trigger: &automation.Trigger{Mode: "event", Overlap: "queue", Capacity: 1, QueueLimit: 2}}, {ID: "ready", Kind: "wait", Title: "Wait", DependsOn: []string{"event"}, Wait: &automation.Wait{Mode: "approval"}}}}
+	w, err := store.Create(t.Context(), owner, "generic", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.Publish(t.Context(), owner, w.ID, w.Revision, automation.Grant{Enabled: true, ExpiresAt: time.Now().Add(time.Hour), Authority: automation.GrantAuthority{Namespace: "namespace", App: "app", Read: true, Write: true, Execute: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/workflows/" + w.ID
+	request := map[string]any{"request_id": "event-one", "version": 1, "source": "event", "occurred_at": time.Now(), "input": map[string]any{"build": 1}}
+	if response := call("POST", path+"/triggers/event/invoke", request); response.Code != 403 {
+		t.Fatal("disabled trigger admitted", response.Code, response.Body.String())
+	}
+	if response := call("POST", path+"/triggers/event/enable", map[string]any{"version": 1, "enabled": true}); response.Code != 200 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	response := call("POST", path+"/triggers/event/invoke", request)
+	if response.Code != 200 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	var envelope struct {
+		Data automation.Run `json:"data"`
+	}
+	if err = json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	r := envelope.Data
+	if duplicate := call("POST", path+"/triggers/event/invoke", request); duplicate.Body.String() != response.Body.String() {
+		t.Fatal("duplicate admission changed receipt")
+	}
+	request["input"] = map[string]any{"build": 2}
+	if response := call("POST", path+"/triggers/event/invoke", request); response.Code != 409 {
+		t.Fatal("changed payload admitted", response.Code)
+	}
+	request["request_id"] = "invalid"
+	request["input"] = map[string]any{"build": "wrong"}
+	if response := call("POST", path+"/triggers/event/invoke", request); response.Code != 400 {
+		t.Fatal("invalid input admitted", response.Code)
+	}
+	engine := automation.Engine{Store: store, Executor: routeControlExecutor{}}
+	for range 3 {
+		if err = engine.Step(t.Context(), owner, r.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err = store.Run(t.Context(), owner, r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(r.Directory, "outputs", "result.txt"), []byte("real bytes"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	meta.CanWrite = false
+	meta.CanExecute = false
+	if response := call("POST", "/runs/"+r.ID+"/files", map[string]any{"path": "outputs"}); response.Code != 200 || !strings.Contains(response.Body.String(), "result.txt") {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	if response := call("POST", "/runs/"+r.ID+"/file", map[string]any{"path": "outputs/result.txt"}); response.Code != 200 || response.Body.String() != "real bytes" {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	if response := call("POST", "/runs/"+r.ID+"/file", map[string]any{"path": "../automation.sqlite"}); response.Code == 200 {
+		t.Fatal("path traversal accepted")
+	}
+	var attempt string
+	for _, a := range r.Attempts {
+		if a.NodeID == "ready" {
+			attempt = a.ID
+		}
+	}
+	if response := call("POST", "/runs/"+r.ID+"/resume", map[string]any{"attempt_id": attempt}); response.Code != 403 {
+		t.Fatal("read-only resume admitted")
+	}
+	meta.CanWrite = true
+	meta.CanExecute = true
+	if response := call("POST", "/runs/"+r.ID+"/resume", map[string]any{"attempt_id": attempt}); response.Code != 200 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	meta.UserPublicID = "foreign"
+	if response := call("POST", "/runs/"+r.ID+"/files", map[string]any{"path": "outputs"}); response.Code != 404 {
+		t.Fatal("foreign files exposed", response.Code)
+	}
+}
+
+type routeControlExecutor struct{}
+
+func (routeControlExecutor) Authorize(context.Context, automation.Owner, automation.Run) error {
+	return nil
+}
+func (routeControlExecutor) Start(context.Context, automation.Owner, automation.Run, automation.Attempt) (string, error) {
+	return "", automation.ErrInvalid
+}
+func (routeControlExecutor) Inspect(context.Context, automation.Owner, automation.Run, automation.Attempt) (automation.ExecutionStatus, error) {
+	return automation.ExecutionStatus{}, automation.ErrInvalid
+}
+func (routeControlExecutor) Cancel(context.Context, automation.Owner, automation.Attempt) error {
+	return nil
+}
+func (routeControlExecutor) Tool(context.Context, automation.Owner, automation.Run, automation.Attempt, automation.Node) (json.RawMessage, error) {
+	return nil, automation.ErrInvalid
 }

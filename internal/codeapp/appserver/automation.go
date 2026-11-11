@@ -3,7 +3,10 @@ package appserver
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -43,7 +46,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	permission := requiredPermissionRead
-	if r.Method != http.MethodGet {
+	if r.Method != http.MethodGet && !(r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/files") || strings.HasSuffix(r.URL.Path, "/file"))) {
 		permission = requiredPermissionFull
 	}
 	meta, ok := g.requirePermission(w, r, permission)
@@ -92,7 +95,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				RequestID  string                `json:"request_id"`
 				Definition automation.Definition `json:"definition"`
 			}
-			if err = decodePluginDraftJSON(r, &req); err == nil {
+			if err = decodePluginDraftJSON(r, &req); err == nil && req.Definition.Format == automation.FlowFormat {
 				var v automation.Workflow
 				v, err = g.automation.Create(r.Context(), o, req.RequestID, req.Definition)
 				writeAutomation(w, v, err)
@@ -107,6 +110,15 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		flow, e := g.automation.Get(r.Context(), o, id)
 		if e != nil {
 			writeAutomation(w, nil, e)
+			return true
+		}
+		if len(parts) == 4 && parts[2] == "trigger-schedule" && r.Method == http.MethodGet {
+			if g.automationSchedules == nil {
+				writeAutomation(w, nil, automation.ErrNotFound)
+			} else {
+				v, e := g.automationSchedules.Get(r.Context(), o, id, parts[3])
+				writeAutomation(w, v, e)
+			}
 			return true
 		}
 		if len(parts) == 3 && (parts[2] == "schedule" || parts[2] == "schedule-history" || parts[2] == "schedule-preview" || parts[2] == "schedule-pause") {
@@ -165,6 +177,35 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			}
 		}
+		if len(parts) == 5 && parts[2] == "triggers" && r.Method == http.MethodPost {
+			var req struct {
+				RequestID  string          `json:"request_id"`
+				Version    int64           `json:"version"`
+				Enabled    bool            `json:"enabled"`
+				Source     string          `json:"source"`
+				OccurredAt time.Time       `json:"occurred_at"`
+				Input      json.RawMessage `json:"input"`
+			}
+			if e = decodePluginDraftJSON(r, &req); e != nil {
+				writeAutomation(w, nil, automation.ErrInvalid)
+				return true
+			}
+			if parts[4] == "enable" {
+				var v automation.Workflow
+				if g.automationSchedules != nil {
+					v, e = g.automationSchedules.SetTrigger(r.Context(), o, id, parts[3], req.Version, req.Enabled)
+				} else {
+					v, e = g.automation.SetTrigger(r.Context(), o, id, parts[3], req.Version, req.Enabled)
+				}
+				writeAutomation(w, v, e)
+				return true
+			}
+			if parts[4] == "invoke" {
+				v, e := g.automation.TriggerRun(r.Context(), o, id, parts[3], req.RequestID, req.Version, req.Source, req.OccurredAt, req.Input)
+				writeAutomation(w, v, e)
+				return true
+			}
+		}
 		if len(parts) == 2 && r.Method == http.MethodGet {
 			writeAutomation(w, flow, nil)
 			return true
@@ -194,6 +235,10 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					Definition automation.Definition `json:"definition"`
 				}
 				if e = decodePluginDraftJSON(r, &req); e == nil {
+					if flow.Plugin == nil && req.Definition.Format != automation.FlowFormat {
+						writeAutomation(w, nil, automation.ErrInvalid)
+						return true
+					}
 					flow, e = g.automation.Save(r.Context(), o, id, req.Revision, req.Definition)
 				}
 				writeAutomation(w, flow, e)
@@ -220,8 +265,8 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				}
 				if g.aiProvider == nil {
 					needsFlower := len(req.Tools) != 0
-					for _, node := range flow.Definition.Nodes {
-						needsFlower = needsFlower || node.Kind == "agent" || node.Kind == "parallel"
+					for _, node := range flow.Definition.AllNodes() {
+						needsFlower = needsFlower || node.Kind == "agent" || node.Kind == "task" || node.Kind == "parallel"
 					}
 					if needsFlower {
 						writeAutomation(w, nil, automation.ErrUnauthorized)
@@ -254,21 +299,20 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "run":
 				var req struct {
-					RequestID   string    `json:"request_id"`
-					Version     int64     `json:"version"`
-					Purpose     string    `json:"purpose"`
-					ScheduledAt time.Time `json:"scheduled_at"`
+					RequestID   string          `json:"request_id"`
+					Version     int64           `json:"version"`
+					Purpose     string          `json:"purpose"`
+					Entry       string          `json:"entry,omitempty"`
+					Input       json.RawMessage `json:"input,omitempty"`
+					ScheduledAt time.Time       `json:"scheduled_at"`
 				}
 				if e = decodePluginDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 					return true
 				}
-				if prior, receiptErr := g.automation.RunForRequest(r.Context(), o, req.RequestID); receiptErr == nil {
-					if prior.WorkflowID != id || prior.DefinitionVersion != req.Version || prior.Purpose != req.Purpose || !prior.ScheduledAt.Equal(req.ScheduledAt) {
-						writeAutomation(w, nil, automation.ErrConflict)
-					} else {
-						writeAutomation(w, prior, nil)
-					}
+				if _, receiptErr := g.automation.RunForRequest(r.Context(), o, req.RequestID); receiptErr == nil {
+					v, e := g.automation.CreateRunWithInput(r.Context(), o, id, req.RequestID, req.Version, req.Purpose, req.ScheduledAt, req.Entry, req.Input)
+					writeAutomation(w, v, e)
 					return true
 				} else if !errors.Is(receiptErr, automation.ErrNotFound) {
 					writeAutomation(w, nil, receiptErr)
@@ -279,7 +323,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					writeAutomation(w, nil, automation.ErrUnauthorized)
 					return true
 				}
-				v, e := g.automation.CreateRun(r.Context(), o, id, req.RequestID, req.Version, req.Purpose, req.ScheduledAt)
+				v, e := g.automation.CreateRunWithInput(r.Context(), o, id, req.RequestID, req.Version, req.Purpose, req.ScheduledAt, req.Entry, req.Input)
 				writeAutomation(w, v, e)
 				return true
 			case "designer":
@@ -352,6 +396,31 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			writeAutomation(w, nil, automation.ErrNotFound)
 			return true
 		}
+		if len(parts) == 3 && r.Method == http.MethodPost && (parts[2] == "files" || parts[2] == "file") {
+			var req struct {
+				Path string `json:"path"`
+			}
+			if e = decodePluginDraftJSON(r, &req); e != nil {
+				writeAutomation(w, nil, automation.ErrInvalid)
+				return true
+			}
+			if parts[2] == "files" {
+				v, e := g.automation.Files(r.Context(), o, id, req.Path)
+				writeAutomation(w, v, e)
+				return true
+			}
+			f, e := g.automation.File(r.Context(), o, id, req.Path)
+			if e != nil {
+				writeAutomation(w, nil, e)
+				return true
+			}
+			defer f.Close()
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filepath.Base(req.Path)))
+			_, _ = io.Copy(w, f)
+			return true
+		}
 		if len(parts) == 3 && r.Method == http.MethodPost {
 			switch parts[2] {
 			case "cancel", "retry":
@@ -362,6 +431,20 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					} else {
 						run, e = g.automation.Retry(r.Context(), o, id)
 					}
+				}
+				writeAutomation(w, run, e)
+				return true
+			case "resume":
+				var req struct {
+					AttemptID string          `json:"attempt_id"`
+					Event     string          `json:"event"`
+					Input     json.RawMessage `json:"input"`
+				}
+				if e = decodePluginDraftJSON(r, &req); e == nil {
+					if len(req.Input) == 0 {
+						req.Input = json.RawMessage(`{}`)
+					}
+					run, e = g.automation.ResumeWait(r.Context(), o, id, req.AttemptID, req.Event, req.Input)
 				}
 				writeAutomation(w, run, e)
 				return true

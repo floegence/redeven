@@ -22,132 +22,7 @@
       "minItems": 1,
       "maxItems": 128,
       "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 240
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "agent",
-              "parallel",
-              "tool",
-              "condition",
-              "join",
-              "render",
-              "deliver"
-            ]
-          },
-          "depends_on": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
-            },
-            "uniqueItems": true
-          },
-          "instruction": {
-            "type": "string",
-            "maxLength": 16000
-          },
-          "tool": {
-            "type": "string",
-            "enum": [
-              "http_get",
-              "containers_list",
-              "container_inspect",
-              "artifact.save"
-            ]
-          },
-          "parameters": {},
-          "items": {
-            "type": "array",
-            "maxItems": 500,
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "data": {}
-              },
-              "required": [
-                "id",
-                "label",
-                "data"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "items_from": {
-            "type": "string"
-          },
-          "concurrency": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 16
-          },
-          "condition": {
-            "type": "object",
-            "properties": {
-              "node_id": {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
-              },
-              "field": {
-                "type": "string",
-                "minLength": 1
-              },
-              "equals": {}
-            },
-            "required": [
-              "node_id",
-              "field",
-              "equals"
-            ],
-            "additionalProperties": false
-          },
-          "template": {
-            "type": "string",
-            "maxLength": 262144
-          },
-          "join_policy": {
-            "type": "string",
-            "enum": [
-              "all",
-              "partial"
-            ]
-          },
-          "minimum_success": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 500
-          },
-          "require_review": {
-            "type": "boolean"
-          },
-          "output_schema": {
-            "type": "object"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "kind",
-          "depends_on"
-        ],
-        "additionalProperties": false
+        "$ref": "#/$defs/node"
       }
     },
     "max_concurrent": {
@@ -158,10 +33,60 @@
     "timeout_seconds": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 86400
+      "maximum": 604800
     },
     "allow_partial": {
       "type": "boolean"
+    },
+    "format": {
+      "const": 2
+    },
+    "output_directory": {
+      "type": "string",
+      "description": "Absolute run file storage root; blank uses the private automation storage root. Project/source working_directory is distinct."
+    },
+    "references": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "file",
+              "directory",
+              "url"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "fixed",
+              "latest"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "value",
+          "mode"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "input_schema": {
+      "type": "object"
     }
   },
   "required": [
@@ -172,9 +97,327 @@
     "nodes",
     "max_concurrent",
     "timeout_seconds",
-    "allow_partial"
+    "allow_partial",
+    "format"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Published workflow. Dependencies form a DAG. Parallel items_from is a direct dependency producing an Item array. Partial joins require allow_partial and explicitly report coverage. HTML templates use Go html/template: Title, Run, ScheduledAt, Inputs, Context."
+  "description": "Generic Flower-driven workflow format 2. Types describe execution/control only. All business work, including documents, scripts, analysis and delivery, is a task. Each run has its own workspace with inputs, steps, shared and outputs. Tasks produce arbitrary files and a small JSON completion receipt. References are untrusted input. Saving a draft never grants execution or enables triggers.",
+  "$defs": {
+    "node": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "trigger",
+            "task",
+            "parallel",
+            "condition",
+            "loop",
+            "wait"
+          ]
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+          },
+          "uniqueItems": true
+        },
+        "instruction": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "parameters": {},
+        "items": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "data": {}
+            },
+            "required": [
+              "id",
+              "label",
+              "data"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "items_from": {
+          "type": "string"
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "condition": {
+          "type": "object",
+          "properties": {
+            "node_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+            },
+            "field": {
+              "type": "string",
+              "minLength": 1
+            },
+            "equals": {}
+          },
+          "required": [
+            "node_id",
+            "field",
+            "equals"
+          ],
+          "additionalProperties": false
+        },
+        "join_policy": {
+          "type": "string",
+          "enum": [
+            "all",
+            "partial"
+          ]
+        },
+        "minimum_success": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "output_schema": {
+          "type": "object"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "branches": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "description": "Dependency condition ID to chosen exit; required for dependencies on condition nodes."
+        },
+        "loop": {
+          "type": "object",
+          "properties": {
+            "max_iterations": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "until": {
+              "type": "object",
+              "properties": {
+                "node_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "equals": {}
+              },
+              "required": [
+                "node_id",
+                "field",
+                "equals"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "max_iterations"
+          ],
+          "additionalProperties": false
+        },
+        "wait": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "duration",
+                "event",
+                "approval"
+              ]
+            },
+            "seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 604800
+            },
+            "event": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false
+        },
+        "trigger": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "manual",
+                "schedule",
+                "event",
+                "call",
+                "completion"
+              ]
+            },
+            "cadence": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "interval",
+                    "daily",
+                    "completion"
+                  ]
+                },
+                "interval_ms": {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "hour": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 23
+                },
+                "minute": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 59
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "overlap": {
+              "enum": [
+                "allow",
+                "queue",
+                "skip"
+              ]
+            },
+            "capacity": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "queue_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "max_runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "stop_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "continue_on_failure": {
+              "type": "boolean"
+            },
+            "input": {
+              "description": "Default input for scheduled or manually invoked runs. Must satisfy the workflow input schema."
+            }
+          },
+          "required": [
+            "mode",
+            "overlap",
+            "capacity",
+            "queue_limit"
+          ],
+          "additionalProperties": false
+        },
+        "references": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "text",
+                  "file",
+                  "directory",
+                  "url"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "fixed",
+                  "latest"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "label",
+              "value",
+              "mode"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "tool": {
+          "type": "string",
+          "description": "Optional exact tool invocation within a task. Use an existing authorized Flower tool and exact parameters. The shared runtime enforces at most one canonical invocation and publishes its real result."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "depends_on"
+      ],
+      "additionalProperties": false,
+      "description": "A general task or control block. Every condition must have true and false outgoing dependency branches. Nested steps use local identities. Parallel without items/items_from runs its subgraph once, allowing independent roots to execute concurrently. With items it runs the whole subgraph for every item. Loops are bounded."
+    }
+  }
 }

@@ -9,6 +9,7 @@ import { automationText } from "./messages";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
+    automationConnect: (sourceID: string, targetID: string, cancel?: boolean) => Promise<void>;
     automationGesture: (
       selector: string,
       dx: number,
@@ -19,6 +20,7 @@ declare module "vitest/browser" {
   }
 }
 import { AutomationWorkspace } from "./AutomationWorkspace";
+import { AutomationRunFiles } from "./AutomationRunFiles";
 import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import type { Workflow, Definition, Schedule, Run } from "./api";
 import axe from "axe-core";
@@ -36,6 +38,9 @@ const state = vi.hoisted(() => ({
   previewWait: undefined as Promise<void> | undefined,
   workflowWait: undefined as Promise<void> | undefined,
   downloads: [] as string[],
+  runRequest: undefined as Record<string, unknown> | undefined,
+  previews: [] as string[],
+  filePaths: [] as string[],
   flowerMounts: 0,
   publishedVersion: 0,
   publishedRevision: 0,
@@ -59,6 +64,7 @@ vi.mock("../services/sessionHTTP", () => ({
       return {
         models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model" }],
         default_directory: "/work",
+        tools: ["web_search_pages", "web_fetch", "file_read", "file_write", "terminal_exec"].map(name => ({ name, schema: { type: "object" } })),
       };
     const definition: Definition = state.saved ?? {
       title: "Morning research",
@@ -151,8 +157,10 @@ vi.mock("../services/sessionHTTP", () => ({
       }
       return state.archived ? [] : [workflow];
     }
+    if (path.endsWith("/run")) { state.runRequest = JSON.parse(options.body!); return { ...state.run, id: "large", workflow_id: "flow", definition, status: "ready", scheduled_at: state.runRequest!.scheduled_at, attempts: [], artifacts: [], contributions: [] }; }
     if (path.endsWith("/runs")) return state.run ? [state.run] : [];
     if (path.endsWith("/runs/large")) return state.run;
+    if (path.endsWith("/runs/large/files")) { state.filePaths.push(JSON.parse(options.body!).path); return [{ path: "outputs", directory: true, size: 0, modified: "2026-11-10T16:07:00Z" }, { path: "outputs/report.html", directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }]; }
     if (path.endsWith("/workflows/flow")) {
       await state.workflowWait;
       return workflow;
@@ -186,6 +194,7 @@ afterEach(() => {
   state.previewWait = undefined;
   state.workflowWait = undefined;
   state.downloads = [];
+  state.runRequest = undefined; state.previews = []; state.filePaths = [];
   state.flowerMounts = 0;
   state.publishedVersion = state.publishedRevision = 0;
   state.publishBody = undefined;
@@ -202,6 +211,7 @@ async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, s
       <AutomationWorkspace
         canWrite={typeof canWrite === "function" ? canWrite() : canWrite}
         storageKey="acceptance"
+        previewFile={path => state.previews.push(path)}
         renderFlower={renderTestFlower}
       />
     ),
@@ -761,7 +771,7 @@ it("creates from a template and filters workflows without an empty-state prompt"
   await page.getByRole("button", { name: /Daily news/ }).click();
   await expect
     .poll(() => host.querySelectorAll(".automation-node").length)
-    .toBe(6);
+    .toBe(4);
   expect(state.saved?.nodes.filter((n) => n.kind === "parallel")).toHaveLength(
     1,
   );
@@ -774,8 +784,8 @@ it("keeps the Flower draft when switching from a blank start to manual canvas ed
   expect(state.saved?.nodes).toEqual([]);
   const editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
   await userEvent.fill(editor, "Retain my initial goal");
-  await page.getByRole("button", { name: "Fixed tool", exact: true }).click();
-  await expect.element(page.getByRole("textbox", { name: "Source URL", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Task", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Instruction", exact: true })).toBeVisible();
   await expect.poll(() => document.querySelector(".automation-flower-entry")?.hasAttribute("hidden")).toBe(true);
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await page.getByRole("button", { name: "Design with Flower", exact: true }).click();
@@ -797,6 +807,8 @@ it.each(["light", "dark"])(
     state.run = {
       id: "large",
       workflow_id: "flow",
+      directory: "/work/.redeven-runs/flow/large",
+      workspace_ready: true,
       definition_version: 1,
       definition: state.saved,
       status: "completed",
@@ -833,7 +845,7 @@ it.each(["light", "dark"])(
         {
           id: "report",
           kind: "result",
-          node_id: state.saved.nodes[4].id,
+          node_id: state.saved.nodes[3].id,
           text: "日报已经生成，共包含六条要闻及对应来源。",
           basis: 3,
           revision: 6,
@@ -843,7 +855,7 @@ it.each(["light", "dark"])(
       artifacts: [
         {
           id: "report",
-          node_id: state.saved.nodes[4].id,
+          node_id: state.saved.nodes[3].id,
           media_type: "text/html",
           content:
             '<!doctype html><html lang="zh-CN"><style>body{font:16px/1.8 system-ui;padding:32px;color:#242424;background:#faf9f6}small{color:#67675f}h1{font-size:32px}article{border-top:1px solid #ddd8ca;padding:20px 0}</style><small>2026.11.10 · 每日精选</small><h1>今日科技日报</h1><p>从原始资料中整理值得关注的进展。</p><article><h2>开源生态持续演进</h2><p>本节呈现已经核验的主要进展、影响与原始来源。</p></article><article><h2>人工智能研究动态</h2><p>本节保留研究结论及其适用范围，便于进一步阅读。</p></article></html>',
@@ -881,7 +893,7 @@ it.each(["light", "dark"])(
     cards[0].click();
     await expect
       .poll(() => host.querySelectorAll(".automation-node").length)
-      .toBe(6);
+      .toBe(4);
     await page
       .getByRole("button", { name: "发现新闻来源", exact: true })
       .click({ button: "right" });
@@ -921,7 +933,7 @@ it.each(["light", "dark"])(
     await settleFloatingWindows();
     await page.screenshot({ path: `__screenshots__/redesign-settings-${theme}.png` });
     await page.getByRole("button", { name: "关闭", exact: true }).last().click();
-    await page.getByRole("button", { name: "运行计划", exact: true }).click();
+    await page.getByRole("button", { name: "定时", exact: true }).click();
     await settleFloatingWindows();
     await page.screenshot({
       path: `__screenshots__/redesign-schedule-${theme}.png`,
@@ -976,11 +988,8 @@ it.each(["light", "dark"])(
         })
       ).violations.map((v) => v.id),
     ).toEqual([]);
-    await page.getByRole("button", { name: "交付制品", exact: true }).click();
-    expect(host.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
-    await expect
-      .element(page.getByRole("button", { name: "下载 HTML", exact: true }))
-      .toBeVisible();
+    await page.getByRole("button", { name: "文件", exact: true }).click();
+    await expect.element(page.getByText("report.html", { exact: true })).toBeVisible();
     await page.screenshot({
       path: `__screenshots__/redesign-artifacts-${theme}.png`,
     });
@@ -1395,4 +1404,122 @@ it("keeps read-only authorization and schedule controls inert", async () => {
   expect(state.archived).toBe(false);
   expect(state.publishBody).toBeUndefined();
   expect(state.schedule).toBeUndefined();
+});
+
+it.each(["light", "dark"])("edits a generic workflow with nested steps, references and precise connections in %s", async theme => {
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  state.saved = { format: 2, title: "Morning research", goal: "Research and create files", model: "provider/model", working_directory: "/work", output_directory: "/runs", max_concurrent: 3, timeout_seconds: 600, allow_partial: false, nodes: [
+    { id: "research", title: "Research", kind: "task", instruction: "Discover relevant sources", depends_on: [] },
+    { id: "parallel", title: "Verify sources", kind: "parallel", depends_on: [], concurrency: 3, steps: [{ id: "read", title: "Read", kind: "task", instruction: "Read the assigned source", depends_on: [] }, { id: "verify", title: "Verify", kind: "task", instruction: "Verify the evidence", depends_on: ["read"] }] },
+  ] };
+  await mount(1440, true, false);
+  expect(document.querySelector(".automation-node-grip")).toBeNull();
+  expect([...document.querySelectorAll(".automation-dock button")].map(button => button.getAttribute("aria-label"))).toEqual(["Trigger", "Task", "Parallel group", "Condition", "Repeat steps", "Wait"]);
+  await commands.automationConnect("research", "parallel");
+  await expect.poll(() => document.querySelectorAll(".automation-edge-line").length).toBe(1);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[1].depends_on).toEqual(["research"]);
+  await page.getByRole("button", { name: "Research → Verify sources", exact: true }).click();
+  await userEvent.keyboard("{Delete}");
+  await expect.poll(() => document.querySelectorAll(".automation-edge-line").length).toBe(0);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await expect.poll(() => document.querySelectorAll(".automation-edge-line").length).toBe(1);
+  await page.getByRole("button", { name: "Research", exact: true }).click();
+  await page.getByRole("button", { name: "Add reference", exact: true }).click();
+  await page.getByRole("textbox", { name: "Label", exact: true }).fill("Editorial direction");
+  await page.getByRole("textbox", { name: "Content or location", exact: true }).fill("Prioritize primary sources and clearly state uncertainty.");
+  await page.screenshot({ path: `__screenshots__/generic-reference-${theme}.png` });
+  await page.getByRole("dialog", { name: "References", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => document.querySelectorAll(".automation-node-references").length).toBe(1);
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Open block Verify sources", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Read", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
+  await page.getByRole("textbox", { name: "Instruction", exact: true }).fill("Read and retain the source in this run's files.");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.screenshot({ path: `__screenshots__/generic-block-${theme}.png` });
+  await page.getByRole("button", { name: "Back to workflow", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[1].steps?.[0].instruction).toContain("this run's files");
+  await page.screenshot({ path: `__screenshots__/generic-canvas-${theme}.png` });
+});
+
+it.each([1440, 390])("edits daily trigger settings without a second schedule surface at %s", async width => {
+  const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  state.saved = { ...starter, title: "Morning research", nodes: starter.nodes.slice(0, 2) };
+  await mount(width, true, false);
+  expect(document.querySelector("header")?.textContent).not.toContain("Schedule");
+  await page.getByRole("button", { name: "Scheduled", exact: true }).click();
+  await page.getByLabelText("Time", { exact: true }).fill("09:30");
+  await page.getByLabelText("Timezone", { exact: true }).fill("America/New_York");
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await page.getByRole("button", { name: "When already running", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Allow concurrent runs", exact: true }).click();
+  await page.getByLabelText("Active run limit", { exact: true }).fill("3");
+  await page.getByLabelText("Run limit · 0 is unlimited", { exact: true }).fill("20");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].trigger).toMatchObject({ cadence: { kind: "daily", hour: 9, minute: 30, timezone: "America/New_York" }, overlap: "allow", capacity: 3, max_runs: 20 });
+  await page.getByRole("button", { name: "Scheduled", exact: true }).click();
+  await page.screenshot({ path: `__screenshots__/generic-trigger-${width}.png` });
+  expect((await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(v => v.id)).toEqual([]);
+});
+
+it("collects typed manual input and previews actual run files", async () => {
+  state.saved = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", input_schema: { type: "object", properties: { topic: { type: "string", title: "Topic" }, limit: { type: "integer", title: "Limit", default: 5 } }, required: ["topic"] } };
+  state.saved.nodes = state.saved.nodes.slice(0, 2);
+  state.publishedVersion = state.publishedRevision = 1;
+  state.run = { id: "large", workflow_id: "flow", definition_version: 1, definition: state.saved, status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-10T16:00:00Z", directory: "/runs/flow/large", workspace_ready: true, attempts: [], artifacts: [], contributions: [] };
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Energy policy");
+  await page.getByRole("spinbutton", { name: "Limit", exact: true }).fill("3");
+  await page.screenshot({ path: "__screenshots__/generic-run-input.png" });
+  await page.getByRole("dialog", { name: "Run now", exact: true }).getByRole("button", { name: "Run now", exact: true }).click();
+  expect(state.runRequest).toMatchObject({ entry: "start", input: { topic: "Energy policy", limit: 3 } });
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await expect.element(page.getByText("report.html", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "report.html", exact: true }).click();
+  expect(state.previews).toEqual(["/runs/flow/large/outputs/report.html"]);
+});
+
+
+it("retains the selected run directory across status refresh and waits for workspace readiness", async () => {
+  const definition = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  const [run, setRun] = createSignal<Run>({ id: "large", workflow_id: "flow", definition_version: 1, definition, status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-10T16:00:00Z", directory: "/runs/flow/large", attempts: [], artifacts: [], contributions: [] });
+  host = document.createElement("div"); document.body.append(host);
+  dispose = render(() => <AutomationRunFiles runs={[]} run={run()} t={key => automationText("en-US", key)} onSelect={() => {}} />, host);
+  expect(state.filePaths).toEqual([]);
+  setRun(value => ({ ...value, workspace_ready: true }));
+  await expect.element(page.getByRole("button", { name: "outputs", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "outputs", exact: true }).click();
+  await expect.poll(() => state.filePaths.at(-1)).toBe("outputs");
+  const before = state.filePaths.length;
+  setRun(value => ({ ...value, revision: 2, status: "completed" }));
+  await expect.poll(() => state.filePaths.length).toBeGreaterThan(before);
+  expect(state.filePaths.at(-1)).toBe("outputs");
+  await expect.element(page.getByRole("button", { name: "Parent directory", exact: true })).toBeEnabled();
+});
+
+
+it("reviews generic tool grants from the live catalog and keeps invalid parameter edits recoverable", async () => {
+  const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  state.saved = { ...starter, title: "Morning research", nodes: starter.nodes.slice(0, 2) };
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await expect.element(page.getByRole("checkbox", { name: "file_write", exact: true })).toBeChecked();
+  await page.getByRole("searchbox", { name: "Find a tool", exact: true }).fill("terminal");
+  await userEvent.click(page.getByRole("checkbox", { name: "terminal_exec", exact: true }).element().closest("label")!);
+  await page.getByRole("dialog").getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await expect.poll(() => state.publishBody?.tools).toContain("terminal_exec");
+  await page.getByRole("button", { name: "Scheduled", exact: true }).click();
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await page.getByLabelText("Run input", { exact: true }).fill("{broken");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Scheduled", exact: true }).click();
+  await expect.element(page.getByLabelText("Run input", { exact: true })).toHaveValue("{broken");
+  await page.getByLabelText("Run input", { exact: true }).fill('{"topic":"energy"}');
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].trigger?.input).toEqual({ topic: "energy" });
 });

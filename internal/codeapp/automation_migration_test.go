@@ -18,7 +18,7 @@ import (
 )
 
 func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
-	for _, version := range []int{1, 2} {
+	for _, version := range []int{1, 2, 3} {
 		for _, changed := range []bool{false, true} {
 			t.Run(fmt.Sprintf("v%d/changed=%t", version, changed), func(t *testing.T) {
 				root := t.TempDir()
@@ -89,20 +89,21 @@ func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
 						}
 						defer db.Close()
 						var actualVersion int
-						if err := db.QueryRow("PRAGMA user_version").Scan(&actualVersion); err != nil || actualVersion != 3 {
+						if err := db.QueryRow("PRAGMA user_version").Scan(&actualVersion); err != nil || actualVersion != 4 {
 							t.Fatalf("startup %d: version=%d error=%v", startup, actualVersion, err)
 						}
 						retained, err := svc.automationStore.Get(t.Context(), owner, workflow.ID)
-						if err != nil || retained.Revision != workflow.Revision || !reflect.DeepEqual(retained.Definition, definition) {
+						if err != nil || retained.Revision != workflow.Revision+1 || retained.Definition.Goal != definition.Goal || retained.Definition.Format != automation.FlowFormat {
 							t.Fatalf("local draft changed: %+v %v", retained, err)
 						}
-						if (retained.PublishedRevision == retained.Revision) == changed {
+						if retained.PublishedRevision != 0 {
 							t.Fatalf("publication/draft identity lost: %+v", retained)
 						}
 						keptPublication, err := svc.automationStore.Publication(t.Context(), owner, workflow.ID, publication.Version)
 						if err != nil || !reflect.DeepEqual(keptPublication, publication) {
 							t.Fatalf("publication changed: %+v %v", keptPublication, err)
 						}
+						grant.Enabled = false
 						keptGrant, err := svc.automationStore.GrantVersion(t.Context(), owner, workflow.ID, publication.Version)
 						if err != nil || !reflect.DeepEqual(keptGrant, grant) {
 							t.Fatalf("grant changed: %+v %v", keptGrant, err)

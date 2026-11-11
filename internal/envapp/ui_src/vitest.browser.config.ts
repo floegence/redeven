@@ -147,6 +147,17 @@ export default mergeConfig(viteConfig, defineConfig({
           if (cancel) await page.keyboard.press('Escape');
           await page.mouse.up();
         },
+        automationConnect: async ({ page }, sourceID: string, targetID: string, cancel = false) => {
+          const frame = await frameForSelector(page, '.automation-canvas');
+          const source = await frame.locator(`[data-node-id="${sourceID}"] .automation-port-out`).boundingBox();
+          const target = await frame.locator(`[data-node-id="${targetID}"] .automation-port-in`).boundingBox();
+          if (!source || !target) throw new Error('Automation connection ports unavailable');
+          await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 16 });
+          if (cancel) await page.keyboard.press('Escape');
+          await page.mouse.up();
+        },
         automationDrop: async ({ page }, label: string) => {
           const frame = await frameForSelector(page, '.automation-canvas');
           await frame.getByRole('navigation', { name: 'Add step', exact: true }).getByRole('button', { name: label, exact: true }).dragTo(frame.locator('.automation-infinite'), { targetPosition: { x: 140, y: 160 } });

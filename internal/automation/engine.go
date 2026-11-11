@@ -50,7 +50,7 @@ type Engine struct {
 }
 
 func terminal(state string) bool {
-	return state == "completed" || state == "partial" || state == "failed" || state == "canceled"
+	return state == "completed" || state == "partial" || state == "failed" || state == "canceled" || state == "skipped"
 }
 func latestAttempts(r Run, node string) []Attempt {
 	index := map[string]int{}
@@ -79,7 +79,7 @@ func nodeStatus(r Run, id string) (done, success bool) {
 	}
 	success = true
 	for _, a := range as {
-		if a.State == "pending" || a.State == "submitted" || a.State == "review" || a.State == "unknown" {
+		if a.State == "pending" || a.State == "submitted" || a.State == "review" || a.State == "waiting" || a.State == "unknown" {
 			return false, false
 		}
 		if a.State != "completed" && !(a.State == "skipped" && (a.Error == "condition_not_met" || a.Error == "condition_branch")) {
@@ -89,7 +89,7 @@ func nodeStatus(r Run, id string) (done, success bool) {
 	return true, success
 }
 func findNode(r Run, id string) (Node, bool) {
-	for _, n := range r.Definition.Nodes {
+	for _, n := range r.Nodes() {
 		if n.ID == id {
 			return n, true
 		}
@@ -152,6 +152,12 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 	if err != nil || terminal(r.Status) {
 		return err
 	}
+	if r.Status == "queued" && !r.CancelRequested {
+		r, err = e.Store.admitQueued(ctx, o, id)
+		if err != nil || r.Status == "queued" {
+			return err
+		}
+	}
 	w, err := e.Store.Get(ctx, o, r.WorkflowID)
 	if err != nil {
 		return err
@@ -187,7 +193,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 			continue
 		}
 		n, _ := findNode(r, a.NodeID)
-		if n.Kind != "agent" && n.Kind != "parallel" && n.Kind != "tool" {
+		if n.Kind != "agent" && n.Kind != "task" && n.Kind != "parallel" && n.Kind != "tool" {
 			if r.CancelRequested {
 				_, err = e.Store.UpdateRun(ctx, o, id, func(current *Run) error {
 					for i := range current.Attempts {
@@ -302,30 +308,65 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 		})
 		return err
 	}
+	if r.Definition.Format == FlowFormat {
+		if err = e.reconcileControls(ctx, o, r); err != nil {
+			return err
+		}
+		r, err = e.Store.Run(ctx, o, id)
+		if err != nil {
+			return err
+		}
+	}
+	if r.Definition.Format == FlowFormat {
+		if err = e.Store.prepareWorkspace(ctx, o, r); err != nil {
+			_, saveErr := e.Store.UpdateRun(ctx, o, id, func(current *Run) error {
+				current.Status = "blocked"
+				current.Error = "workspace_unavailable: " + err.Error()
+				return nil
+			})
+			return saveErr
+		}
+		r, err = e.Store.Run(ctx, o, id)
+		if err != nil {
+			return err
+		}
+	}
 	active := 0
-	for _, n := range r.Definition.Nodes {
+	for _, n := range r.Nodes() {
 		for _, a := range latestAttempts(r, n.ID) {
 			if a.State == "submitted" || a.State == "unknown" {
 				active++
 			}
 		}
 	}
-	for _, n := range r.Definition.Nodes {
-		if active >= r.Definition.MaxConcurrent {
+	for _, n := range r.Nodes() {
+		if active >= r.Definition.MaxConcurrent && (n.Kind == "task" || n.Kind == "agent") {
 			break
 		}
 		if len(latestAttempts(r, n.ID)) > 0 {
 			continue
 		}
 		ready, allowed := true, true
-		branchSkipped := false
+		branchSkipped := r.Definition.Format == FlowFormat && n.Kind == "trigger" && r.Entry != "" && n.ID != r.Entry
+		allPathsSkipped := len(n.DependsOn) > 0
 		for _, dep := range n.DependsOn {
 			done, ok := nodeStatus(r, dep)
 			if !done {
 				ready = false
 			}
 			for _, a := range latestAttempts(r, dep) {
-				branchSkipped = branchSkipped || (a.State == "skipped" && (a.Error == "condition_not_met" || a.Error == "condition_branch"))
+				skipped := a.State == "skipped" && (a.Error == "condition_not_met" || a.Error == "condition_branch")
+				allPathsSkipped = allPathsSkipped && skipped
+				if r.Definition.Format != FlowFormat {
+					branchSkipped = branchSkipped || skipped
+				}
+				if r.Definition.Format == FlowFormat && n.Branches[dep] != "" && a.State == "completed" {
+					var result struct {
+						Matched bool `json:"matched"`
+					}
+					_ = json.Unmarshal(a.Result, &result)
+					branchSkipped = branchSkipped || fmt.Sprint(result.Matched) != n.Branches[dep]
+				}
 			}
 			if !ok {
 				allowed = false
@@ -334,6 +375,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 		if !ready {
 			continue
 		}
+		branchSkipped = branchSkipped || (r.Definition.Format == FlowFormat && allPathsSkipped)
 		if (branchSkipped && n.Kind != "join") || (!allowed && !acceptsPartial(r, n)) {
 			reason := "dependency_incomplete"
 			if branchSkipped {
@@ -349,7 +391,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 			continue
 		}
 		items := []*Item{nil}
-		if n.Kind == "parallel" {
+		if n.Kind == "parallel" && len(n.Steps) == 0 {
 			source := n.Items
 			if n.ItemsFrom != "" {
 				values := latestAttempts(r, n.ItemsFrom)
@@ -400,7 +442,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 	if err != nil {
 		return err
 	}
-	for _, n := range r.Definition.Nodes {
+	for _, n := range r.Nodes() {
 		perNode := 0
 		for _, a := range latestAttempts(r, n.ID) {
 			if a.State == "submitted" || a.State == "unknown" {
@@ -435,7 +477,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 				}
 				continue
 			}
-			if a.State != "pending" || active >= r.Definition.MaxConcurrent {
+			if a.State != "pending" || (active >= r.Definition.MaxConcurrent || !groupCapacity(r, n)) && (n.Kind == "task" || n.Kind == "agent") {
 				continue
 			}
 			if n.Kind == "parallel" && perNode >= n.Concurrency {
@@ -481,7 +523,24 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 			if err != nil {
 				return err
 			}
-			if n.Kind == "agent" || n.Kind == "parallel" {
+			if r.Definition.Format == FlowFormat {
+				var prepareErr error
+				r, a, prepareErr = e.Store.prepareAttempt(ctx, o, r, a, n)
+				if prepareErr != nil {
+					_, err = e.Store.UpdateRun(ctx, o, id, func(current *Run) error {
+						current.Status = "blocked"
+						current.Error = "workspace_unavailable: " + prepareErr.Error()
+						for i := range current.Attempts {
+							if current.Attempts[i].ID == a.ID {
+								current.Attempts[i].State = "pending"
+							}
+						}
+						return nil
+					})
+					return err
+				}
+			}
+			if n.Kind == "agent" || n.Kind == "task" || n.Kind == "parallel" && len(n.Steps) == 0 {
 				thread, startErr := e.Executor.Start(ctx, o, r, a)
 				_, err = e.Store.UpdateRun(ctx, o, id, func(r *Run) error {
 					for i := range r.Attempts {
@@ -510,7 +569,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 		return err
 	}
 	all, complete, review := true, true, false
-	for _, n := range r.Definition.Nodes {
+	for _, n := range r.Nodes() {
 		done, ok := nodeStatus(r, n.ID)
 		all = all && done
 		complete = complete && ok
@@ -560,6 +619,8 @@ func (e *Engine) executeLocal(ctx context.Context, o Owner, r Run, a Attempt, n 
 	state := "completed"
 	reason := ""
 	switch n.Kind {
+	case "trigger", "wait", "loop", "parallel":
+		return e.executeControl(ctx, o, r, a, n)
 	case "join":
 		coverage := map[string]int{"total": 0, "completed": 0, "failed": 0, "skipped": 0, "unknown": 0}
 		gaps := []map[string]string{}
@@ -589,11 +650,11 @@ func (e *Engine) executeLocal(ctx context.Context, o Owner, r Run, a Attempt, n 
 		}
 		var expected any
 		_ = json.Unmarshal(n.Condition.Equals, &expected)
-		if jsonText(source) != jsonText(expected) {
+		if jsonText(source) != jsonText(expected) && r.Definition.Format != FlowFormat {
 			state = "skipped"
 			reason = "condition_not_met"
 		}
-		result = json.RawMessage(jsonText(map[string]any{"matched": state == "completed"}))
+		result = json.RawMessage(jsonText(map[string]any{"matched": jsonText(source) == jsonText(expected)}))
 	case "render":
 		t, err := template.New("report").Option("missingkey=error").Parse(n.Template)
 		output := boundedBuffer{limit: 2 << 20}
@@ -744,7 +805,7 @@ func (s *Store) Retry(ctx context.Context, o Owner, id string) (Run, error) {
 		}
 		affected := map[string]bool{}
 		downstream := map[string]bool{}
-		for _, n := range r.Definition.Nodes {
+		for _, n := range r.Nodes() {
 			for _, a := range latestAttempts(*r, n.ID) {
 				if a.State == "unknown" {
 					return ErrUnknown
@@ -759,7 +820,7 @@ func (s *Store) Retry(ctx context.Context, o Owner, id string) (Run, error) {
 		}
 		for changed := true; changed; {
 			changed = false
-			for _, n := range r.Definition.Nodes {
+			for _, n := range r.Nodes() {
 				for _, dep := range n.DependsOn {
 					if affected[dep] {
 						downstream[n.ID] = true
@@ -771,13 +832,56 @@ func (s *Store) Retry(ctx context.Context, o Owner, id string) (Run, error) {
 				}
 			}
 		}
+		retired := map[string]bool{}
+		if r.Definition.Format == FlowFormat {
+			for _, node := range r.Execution {
+				for _, group := range node.Groups {
+					if downstream[group] {
+						retired[node.ID] = true
+					}
+				}
+			}
+			kept := []Node{}
+			for _, node := range r.Execution {
+				if !retired[node.ID] {
+					kept = append(kept, node)
+				}
+			}
+			r.Execution = kept
+			for i := range r.Attempts {
+				if retired[r.Attempts[i].NodeID] {
+					r.Attempts[i].Invalidated = true
+				}
+			}
+			for i := range r.Contributions {
+				if retired[r.Contributions[i].NodeID] {
+					r.Contributions[i].Invalidated = true
+				}
+			}
+		}
 		invalid := map[string]bool{}
 		added := []Attempt{}
-		for _, n := range r.Definition.Nodes {
+		for _, n := range r.Nodes() {
 			if !affected[n.ID] {
 				continue
 			}
 			for _, a := range latestAttempts(*r, n.ID) {
+				if r.Definition.Format == FlowFormat && (n.Kind == "parallel" || n.Kind == "loop") && !downstream[n.ID] && a.Children != nil {
+					for i := range r.Attempts {
+						if r.Attempts[i].ID == a.ID {
+							r.Attempts[i].State = "waiting"
+							r.Attempts[i].Error = ""
+							r.Attempts[i].Result = nil
+							r.Attempts[i].FinishedAt = time.Time{}
+						}
+					}
+					for i := range r.Contributions {
+						if r.Contributions[i].AttemptID == a.ID {
+							r.Contributions[i].Invalidated = true
+						}
+					}
+					continue
+				}
 				if !downstream[n.ID] && a.State == "completed" {
 					continue
 				}
@@ -797,6 +901,11 @@ func (s *Store) Retry(ctx context.Context, o Owner, id string) (Run, error) {
 				a.Error = ""
 				a.StartedAt = time.Time{}
 				a.FinishedAt = time.Time{}
+				a.FixedInvocation = nil
+				a.Directory = ""
+				a.Children = nil
+				a.Iteration = 0
+				a.WakeAt = time.Time{}
 				a.Invalidated = false
 				added = append(added, a)
 			}

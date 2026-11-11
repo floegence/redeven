@@ -57,7 +57,7 @@ func (r *run) execAutomationTool(ctx context.Context, meta *session.Meta, name s
 			return nil, err
 		}
 		var extra any
-		if decoder.Decode(&extra) != io.EOF {
+		if d.Format != automation.FlowFormat || decoder.Decode(&extra) != io.EOF {
 			return nil, automation.ErrInvalid
 		}
 		return r.host.automation.Save(ctx, o, w.ID, int64(automationInt(args["revision"], 0)), d)

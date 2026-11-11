@@ -1,6 +1,7 @@
 package automation
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -23,6 +24,7 @@ type Store struct {
 	pluginMu       sync.RWMutex
 	pluginValidate func(context.Context, capability.ExecutionBinding) error
 	db             *sql.DB
+	workspaceRoot  string
 	mu             sync.Mutex
 }
 
@@ -87,14 +89,14 @@ func Open(path string) (*Store, error) {
 		}
 		return nil
 	}
-	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 3, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
+	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 4, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 		for _, q := range []string{"ALTER TABLE grants RENAME TO grants_old", tables[2], "INSERT INTO grants(workflow_id,version,body) SELECT workflow_id,json_extract(body,'$.revision'),body FROM grants_old", "DROP TABLE grants_old"} {
 			if _, err := tx.Exec(q); err != nil {
 				return err
 			}
 		}
 		return nil
-	}}, {FromVersion: 2, ToVersion: 3, Apply: migratePublishedRevision}}, Initialize: func(tx *sql.Tx) error {
+	}}, {FromVersion: 2, ToVersion: 3, Apply: migratePublishedRevision}, {FromVersion: 3, ToVersion: 4, Apply: migrateGenericFlows}}, Initialize: func(tx *sql.Tx) error {
 		for _, s := range tables {
 			if _, e := tx.Exec(s); e != nil {
 				return e
@@ -107,7 +109,7 @@ func Open(path string) (*Store, error) {
 		return nil, e
 	}
 	transferred = true
-	return &Store{db: db, processLock: processLock}, nil
+	return &Store{db: db, processLock: processLock, workspaceRoot: filepath.Join(filepath.Dir(path), "runs")}, nil
 }
 
 // Recover the editable/published relationship from the retained definitions,
@@ -278,8 +280,8 @@ func (s *Store) Publish(ctx context.Context, o Owner, id string, revision int64,
 	if e = w.Definition.check(); e != nil {
 		return Published{}, e
 	}
-	for _, n := range w.Definition.Nodes {
-		if (n.Kind == "agent" || n.Kind == "parallel") && (w.Definition.Model == "" || w.Definition.WorkingDirectory == "") {
+	for _, n := range w.Definition.AllNodes() {
+		if (n.Kind == "agent" || n.Kind == "task" || n.Kind == "parallel") && (w.Definition.Model == "" || w.Definition.WorkingDirectory == "") {
 			return Published{}, ErrInvalid
 		}
 	}
@@ -301,6 +303,11 @@ func (s *Store) Publish(ctx context.Context, o Owner, id string, revision int64,
 	}
 	if !g.ExpiresAt.After(time.Now()) || g.ExpiresAt.After(time.Now().Add(366*24*time.Hour)) || g.Model != w.Definition.Model || g.WorkingDirectory != w.Definition.WorkingDirectory {
 		return Published{}, ErrInvalid
+	}
+	if w.Definition.Format == FlowFormat {
+		if err := captureReferences(&w.Definition); err != nil {
+			return Published{}, err
+		}
 	}
 	w.PublishedVersion++
 	w.Revision++
@@ -365,19 +372,24 @@ type Contribution struct {
 	Invalidated bool            `json:"invalidated,omitempty"`
 }
 type Attempt struct {
-	Invalidated     bool            `json:"invalidated,omitempty"`
-	ID              string          `json:"id"`
-	NodeID          string          `json:"node_id"`
-	Item            *Item           `json:"item,omitempty"`
-	Number          int             `json:"number"`
-	ThreadID        string          `json:"thread_id,omitempty"`
-	RequestID       string          `json:"request_id"`
-	State           string          `json:"state"`
-	Result          json.RawMessage `json:"result,omitempty"`
-	Error           string          `json:"error,omitempty"`
-	ContextRevision int64           `json:"context_revision"`
-	StartedAt       time.Time       `json:"started_at"`
-	FinishedAt      time.Time       `json:"finished_at,omitempty"`
+	FixedInvocation *FixedInvocation `json:"fixed_invocation,omitempty"`
+	Directory       string           `json:"directory,omitempty"`
+	Children        []string         `json:"children,omitempty"`
+	Iteration       int              `json:"iteration,omitempty"`
+	WakeAt          time.Time        `json:"wake_at,omitempty"`
+	Invalidated     bool             `json:"invalidated,omitempty"`
+	ID              string           `json:"id"`
+	NodeID          string           `json:"node_id"`
+	Item            *Item            `json:"item,omitempty"`
+	Number          int              `json:"number"`
+	ThreadID        string           `json:"thread_id,omitempty"`
+	RequestID       string           `json:"request_id"`
+	State           string           `json:"state"`
+	Result          json.RawMessage  `json:"result,omitempty"`
+	Error           string           `json:"error,omitempty"`
+	ContextRevision int64            `json:"context_revision"`
+	StartedAt       time.Time        `json:"started_at"`
+	FinishedAt      time.Time        `json:"finished_at,omitempty"`
 }
 type Artifact struct {
 	Invalidated     bool      `json:"invalidated,omitempty"`
@@ -390,26 +402,85 @@ type Artifact struct {
 	CreatedAt       time.Time `json:"created_at"`
 }
 type Run struct {
-	ID                string         `json:"id"`
-	WorkflowID        string         `json:"workflow_id"`
-	DefinitionVersion int64          `json:"definition_version"`
-	Definition        Definition     `json:"definition"`
-	Revision          int64          `json:"revision"`
-	ContextRevision   int64          `json:"context_revision"`
-	Status            string         `json:"status"`
-	DeadlineAt        time.Time      `json:"deadline_at"`
-	Purpose           string         `json:"purpose"`
-	TriggerID         string         `json:"trigger_id"`
-	ScheduledAt       time.Time      `json:"scheduled_at"`
-	CreatedAt         time.Time      `json:"created_at"`
-	FinishedAt        time.Time      `json:"finished_at,omitempty"`
-	Attempts          []Attempt      `json:"attempts"`
-	Contributions     []Contribution `json:"contributions"`
-	Artifacts         []Artifact     `json:"artifacts"`
-	CancelRequested   bool           `json:"cancel_requested"`
+	Error             string          `json:"error,omitempty"`
+	Directory         string          `json:"directory,omitempty"`
+	WorkspaceReady    bool            `json:"workspace_ready,omitempty"`
+	Execution         []Node          `json:"execution,omitempty"`
+	Input             json.RawMessage `json:"input,omitempty"`
+	Source            string          `json:"source,omitempty"`
+	Entry             string          `json:"entry,omitempty"`
+	ReceivedAt        time.Time       `json:"received_at,omitempty"`
+	ID                string          `json:"id"`
+	WorkflowID        string          `json:"workflow_id"`
+	DefinitionVersion int64           `json:"definition_version"`
+	Definition        Definition      `json:"definition"`
+	Revision          int64           `json:"revision"`
+	ContextRevision   int64           `json:"context_revision"`
+	Status            string          `json:"status"`
+	DeadlineAt        time.Time       `json:"deadline_at"`
+	Purpose           string          `json:"purpose"`
+	TriggerID         string          `json:"trigger_id"`
+	ScheduledAt       time.Time       `json:"scheduled_at"`
+	CreatedAt         time.Time       `json:"created_at"`
+	FinishedAt        time.Time       `json:"finished_at,omitempty"`
+	Attempts          []Attempt       `json:"attempts"`
+	Contributions     []Contribution  `json:"contributions"`
+	Artifacts         []Artifact      `json:"artifacts"`
+	CancelRequested   bool            `json:"cancel_requested"`
 }
 
 func (s *Store) CreateRun(ctx context.Context, o Owner, id, request string, version int64, purpose string, at time.Time) (Run, error) {
+	return s.CreateRunWithInput(ctx, o, id, request, version, purpose, at, "", json.RawMessage(`{}`))
+}
+
+// CreateRunWithInput manually runs a published entry with explicit input.
+func (s *Store) CreateRunWithInput(ctx context.Context, o Owner, id, request string, version int64, purpose string, at time.Time, entry string, input json.RawMessage) (Run, error) {
+	p, err := s.Publication(ctx, o, id, version)
+	if err != nil {
+		return Run{}, err
+	}
+	if len(input) == 0 {
+		input = json.RawMessage(`{}`)
+	}
+	if p.Definition.Format == FlowFormat {
+		entries := []string{}
+		for _, n := range p.Definition.Nodes {
+			if n.Kind == "trigger" {
+				entries = append(entries, n.ID)
+			}
+		}
+		if entry == "" && len(entries) == 1 {
+			entry = entries[0]
+		}
+		if entry != "" && !contains(entries, entry) || entry == "" && len(entries) > 1 {
+			return Run{}, ErrInvalid
+		}
+	} else if entry != "" || string(input) != "{}" {
+		return Run{}, ErrInvalid
+	}
+	return s.createRun(ctx, o, id, request, version, purpose, at, entry, "manual", input)
+}
+func normalizeRunInput(input json.RawMessage) (json.RawMessage, error) {
+	if len(input) == 0 {
+		input = json.RawMessage(`{}`)
+	}
+	if len(input) > 65536 || !json.Valid(input) {
+		return nil, ErrInvalid
+	}
+	decoder := json.NewDecoder(bytes.NewReader(input))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, ErrInvalid
+	}
+	return json.Marshal(value)
+}
+func (s *Store) createRun(ctx context.Context, o Owner, id, request string, version int64, purpose string, at time.Time, entry, source string, input json.RawMessage) (Run, error) {
+	var inputErr error
+	input, inputErr = normalizeRunInput(input)
+	if inputErr != nil {
+		return Run{}, inputErr
+	}
 	if !identityPattern.MatchString(request) || (purpose != "test" && purpose != "live") || at.IsZero() {
 		return Run{}, ErrInvalid
 	}
@@ -424,7 +495,13 @@ func (s *Store) CreateRun(ctx context.Context, o Owner, id, request string, vers
 	if e != nil {
 		return Run{}, e
 	}
+	if p.Definition.Format == FlowFormat && ValidateOutput(p.Definition.InputSchema, input) != nil {
+		return Run{}, ErrInvalid
+	}
 	hash := stableID("", id, fmt.Sprint(version), purpose, at.UTC().Format(time.RFC3339Nano))
+	if entry != "" || source != "manual" || string(input) != "{}" {
+		hash = stableID("", hash, entry, source, string(input))
+	}
 	runID := stableID("run_", o.User, o.Environment, request)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -457,7 +534,23 @@ func (s *Store) CreateRun(ctx context.Context, o Owner, id, request string, vers
 			return Run{}, ErrConflict
 		}
 	}
-	r := Run{ID: runID, WorkflowID: id, DefinitionVersion: version, Definition: p.Definition, Revision: 1, ContextRevision: 1, Status: "ready", Purpose: purpose, TriggerID: request, ScheduledAt: at, CreatedAt: time.Now().UTC(), DeadlineAt: time.Now().UTC().Add(time.Duration(p.Definition.TimeoutSeconds) * time.Second), Attempts: []Attempt{}, Contributions: []Contribution{}, Artifacts: []Artifact{}}
+	admitted, admissionErr := triggerAdmission(ctx, s, o, w, p, entry, source)
+	if admissionErr != nil {
+		return Run{}, admissionErr
+	}
+	r := Run{ID: runID, WorkflowID: id, DefinitionVersion: version, Definition: p.Definition, Revision: 1, ContextRevision: 1, Status: admitted, Purpose: purpose, TriggerID: request, ScheduledAt: at, CreatedAt: time.Now().UTC(), DeadlineAt: time.Now().UTC().Add(time.Duration(p.Definition.TimeoutSeconds) * time.Second), Attempts: []Attempt{}, Contributions: []Contribution{}, Artifacts: []Artifact{}}
+	if p.Definition.Format == FlowFormat {
+		root := p.Definition.OutputDirectory
+		if root == "" {
+			root = s.workspaceRoot
+		}
+		r.Directory = filepath.Join(root, id, r.CreatedAt.Format("2006-01-02_150405")+"_"+runID)
+		r.Execution = append([]Node(nil), p.Definition.Nodes...)
+		r.Input = input
+		r.Entry = entry
+		r.Source = source
+		r.ReceivedAt = r.CreatedAt
+	}
 	_, e = s.db.ExecContext(ctx, "INSERT INTO runs(id,workflow_id,owner_user,owner_env,request_id,request_hash,body) VALUES(?,?,?,?,?,?,?)", r.ID, id, o.User, o.Environment, request, hash, jsonText(r))
 	return r, e
 }
@@ -655,7 +748,7 @@ func (s *Store) ThreadForWork(ctx context.Context, o Owner, workflow, run, attem
 
 // ActiveRuns enumerates durable product work without inferring execution outcomes.
 func (s *Store) ActiveRuns(ctx context.Context) ([]OwnedRun, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT owner_user,owner_env,body FROM runs WHERE json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled') ORDER BY rowid")
+	rows, err := s.db.QueryContext(ctx, "SELECT owner_user,owner_env,body FROM runs WHERE json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped') ORDER BY rowid")
 	if err != nil {
 		return nil, err
 	}

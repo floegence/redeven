@@ -1,8 +1,15 @@
 import { fetchSessionJSON } from '../services/sessionHTTP';
 export type FlowNode = {
+  origin?: string;
+  assigned_item?: { id: string; label?: string };
+  iteration?: number;
   id: string;
   title: string;
   kind:
+    | 'task'
+    | 'trigger'
+    | 'loop'
+    | 'wait'
     | 'agent'
     | 'parallel'
     | 'tool'
@@ -11,6 +18,12 @@ export type FlowNode = {
     | 'render'
     | 'deliver';
   depends_on: string[];
+  steps?: FlowNode[];
+  branches?: Record<string, "true" | "false">;
+  references?: FlowReference[];
+  trigger?: { input?: unknown; mode: "manual" | "schedule" | "event" | "call" | "completion"; cadence?: Schedule["cadence"]; overlap: "allow" | "queue" | "skip"; capacity: number; queue_limit: number; max_runs?: number; stop_at?: string; continue_on_failure?: boolean };
+  loop?: { max_iterations: number; until?: FlowNode["condition"] };
+  wait?: { mode: "duration" | "event" | "approval"; seconds?: number; event?: string };
   instruction?: string;
   tool?: string;
   parameters?: unknown;
@@ -24,7 +37,12 @@ export type FlowNode = {
   require_review?: boolean;
   output_schema?: unknown;
 };
+export type FlowReference = { id: string; kind: "text" | "file" | "directory" | "url"; label: string; value: string; mode: "fixed" | "latest" };
 export type Definition = {
+  format?: number;
+  output_directory?: string;
+  references?: FlowReference[];
+  input_schema?: unknown;
   title: string;
   goal: string;
   model: string;
@@ -35,6 +53,7 @@ export type Definition = {
   allow_partial: boolean;
 };
 export type Workflow = {
+  trigger_states?: Record<string, { enabled: boolean; version: number }>;
   archived?: boolean;
   plugin?: { work_id: string; request_id: string };
   id: string;
@@ -79,6 +98,9 @@ export type Artifact = {
   context_revision: number;
 };
 export type Run = {
+  workspace_ready?: boolean;
+  directory?: string;
+  execution?: FlowNode[];
   id: string;
   workflow_id: string;
   definition_version: number;
@@ -92,6 +114,7 @@ export type Run = {
   artifacts: Artifact[];
 };
 export type Schedule = {
+  trigger_id?: string;
   version?: number;
   id: string;
   revision: number;
@@ -172,3 +195,11 @@ export type RunSummary = Pick<
   Run,
   'id' | 'status' | 'definition_version' | 'revision' | 'scheduled_at'
 >;
+
+export function referenceFromText(raw: string): FlowReference | undefined {
+  const value = raw.trim();
+  if (!value || value.length > 65536) return undefined;
+  let url: URL | undefined;
+  try { const parsed = new URL(value); if (["https:", "http:"].includes(parsed.protocol) && !parsed.username && !parsed.password) url = parsed; } catch { /* Plain text is a supported reference. */ }
+  return { id: crypto.randomUUID(), kind: url ? "url" : "text", label: url?.hostname ?? value.split("\n")[0].slice(0, 60), value, mode: "fixed" };
+}

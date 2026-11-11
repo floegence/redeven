@@ -241,7 +241,7 @@ func ownsModelOutputBoundary(name string) bool {
 		return true
 	}
 	switch name {
-	case "file_read", "file_read_many", "file_search", "path_find", "attachment_read", "attachment_materialize", "image_read", "thread_read", "thread_query", "tool_output_search", "subagent_report", "skill_use":
+	case "automation_read_context", "file_read", "file_read_many", "file_search", "path_find", "attachment_read", "attachment_materialize", "image_read", "thread_read", "thread_query", "tool_output_search", "subagent_report", "skill_use":
 		return true
 	}
 	return false

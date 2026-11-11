@@ -39,32 +39,46 @@ func (o Owner) valid() bool {
 }
 
 type Definition struct {
-	Title            string `json:"title"`
-	Goal             string `json:"goal"`
-	Model            string `json:"model"`
-	WorkingDirectory string `json:"working_directory"`
-	Nodes            []Node `json:"nodes"`
-	MaxConcurrent    int    `json:"max_concurrent"`
-	TimeoutSeconds   int    `json:"timeout_seconds"`
-	AllowPartial     bool   `json:"allow_partial"`
+	Format           int             `json:"format,omitempty"`
+	OutputDirectory  string          `json:"output_directory,omitempty"`
+	References       []Reference     `json:"references,omitempty"`
+	InputSchema      json.RawMessage `json:"input_schema,omitempty"`
+	Title            string          `json:"title"`
+	Goal             string          `json:"goal"`
+	Model            string          `json:"model"`
+	WorkingDirectory string          `json:"working_directory"`
+	Nodes            []Node          `json:"nodes"`
+	MaxConcurrent    int             `json:"max_concurrent"`
+	TimeoutSeconds   int             `json:"timeout_seconds"`
+	AllowPartial     bool            `json:"allow_partial"`
 }
 type Node struct {
-	ID             string          `json:"id"`
-	Title          string          `json:"title"`
-	Kind           string          `json:"kind"`
-	DependsOn      []string        `json:"depends_on"`
-	Instruction    string          `json:"instruction,omitempty"`
-	Tool           string          `json:"tool,omitempty"`
-	Parameters     json.RawMessage `json:"parameters,omitempty"`
-	Items          []Item          `json:"items,omitempty"`
-	ItemsFrom      string          `json:"items_from,omitempty"`
-	Concurrency    int             `json:"concurrency,omitempty"`
-	Condition      *Condition      `json:"condition,omitempty"`
-	Template       string          `json:"template,omitempty"`
-	JoinPolicy     string          `json:"join_policy,omitempty"`
-	MinimumSuccess int             `json:"minimum_success,omitempty"`
-	RequireReview  bool            `json:"require_review,omitempty"`
-	OutputSchema   json.RawMessage `json:"output_schema,omitempty"`
+	Origin         string            `json:"origin,omitempty"`
+	Groups         []string          `json:"groups,omitempty"`
+	AssignedItem   *Item             `json:"assigned_item,omitempty"`
+	Iteration      int               `json:"iteration,omitempty"`
+	Steps          []Node            `json:"steps,omitempty"`
+	Branches       map[string]string `json:"branches,omitempty"`
+	Trigger        *Trigger          `json:"trigger,omitempty"`
+	Loop           *Loop             `json:"loop,omitempty"`
+	Wait           *Wait             `json:"wait,omitempty"`
+	References     []Reference       `json:"references,omitempty"`
+	ID             string            `json:"id"`
+	Title          string            `json:"title"`
+	Kind           string            `json:"kind"`
+	DependsOn      []string          `json:"depends_on"`
+	Instruction    string            `json:"instruction,omitempty"`
+	Tool           string            `json:"tool,omitempty"`
+	Parameters     json.RawMessage   `json:"parameters,omitempty"`
+	Items          []Item            `json:"items,omitzero"`
+	ItemsFrom      string            `json:"items_from,omitempty"`
+	Concurrency    int               `json:"concurrency,omitempty"`
+	Condition      *Condition        `json:"condition,omitempty"`
+	Template       string            `json:"template,omitempty"`
+	JoinPolicy     string            `json:"join_policy,omitempty"`
+	MinimumSuccess int               `json:"minimum_success,omitempty"`
+	RequireReview  bool              `json:"require_review,omitempty"`
+	OutputSchema   json.RawMessage   `json:"output_schema,omitempty"`
 }
 type Item struct {
 	ID    string          `json:"id"`
@@ -84,6 +98,9 @@ type ValidationIssue struct {
 }
 
 func (d Definition) Validate() []ValidationIssue {
+	if d.Format != 0 {
+		return d.validateFlow()
+	}
 	issues := []ValidationIssue{}
 	add := func(id, field, code string) { issues = append(issues, ValidationIssue{id, field, code}) }
 	if strings.TrimSpace(d.Title) == "" || len(d.Title) > 240 {
@@ -225,16 +242,17 @@ func (d Definition) check() error {
 }
 
 type Workflow struct {
-	Plugin            *PluginWork `json:"plugin,omitempty"`
-	Archived          bool        `json:"archived"`
-	ID                string      `json:"id"`
-	Revision          int64       `json:"revision"`
-	PublishedRevision int64       `json:"published_revision"`
-	PublishedVersion  int64       `json:"published_version"`
-	Definition        Definition  `json:"definition"`
-	DesignerThread    string      `json:"designer_thread,omitempty"`
-	CreatedAt         time.Time   `json:"created_at"`
-	UpdatedAt         time.Time   `json:"updated_at"`
+	TriggerStates     map[string]TriggerState `json:"trigger_states,omitempty"`
+	Plugin            *PluginWork             `json:"plugin,omitempty"`
+	Archived          bool                    `json:"archived"`
+	ID                string                  `json:"id"`
+	Revision          int64                   `json:"revision"`
+	PublishedRevision int64                   `json:"published_revision"`
+	PublishedVersion  int64                   `json:"published_version"`
+	Definition        Definition              `json:"definition"`
+	DesignerThread    string                  `json:"designer_thread,omitempty"`
+	CreatedAt         time.Time               `json:"created_at"`
+	UpdatedAt         time.Time               `json:"updated_at"`
 }
 type Published struct {
 	WorkflowID  string     `json:"workflow_id"`

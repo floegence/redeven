@@ -1,0 +1,350 @@
+package automation
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// A run directory is retained identity, not a security sandbox. Never substitute
+// another root when a previously admitted directory becomes unavailable.
+func workspaceRoot(r Run) (*os.Root, error) {
+	if !filepath.IsAbs(r.Directory) {
+		return nil, ErrInvalid
+	}
+	info, err := os.Lstat(r.Directory)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return nil, ErrInvalid
+	}
+	root, err := os.OpenRoot(r.Directory)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := root.ReadFile(".run-identity")
+	if err != nil || string(raw) != r.ID {
+		root.Close()
+		return nil, fmt.Errorf("run workspace identity unavailable: %w", errors.Join(err, ErrConflict))
+	}
+	return root, nil
+}
+func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
+	if r.WorkspaceReady {
+		root, err := workspaceRoot(r)
+		if root != nil {
+			root.Close()
+		}
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(r.Directory), 0700); err != nil {
+		return err
+	}
+	err := os.Mkdir(r.Directory, 0700)
+	if err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	if err == nil {
+		if err = os.WriteFile(filepath.Join(r.Directory, ".run-identity"), []byte(r.ID), 0600); err != nil {
+			return err
+		}
+	}
+	root, err := workspaceRoot(r)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	for _, dir := range []string{"inputs", "steps", "shared", "outputs"} {
+		if err = root.MkdirAll(dir, 0700); err != nil {
+			return err
+		}
+	}
+	if err = root.WriteFile("inputs/input.json", r.Input, 0600); err != nil {
+		return err
+	}
+	for scope, data := range definitionMaterials(r.Definition) {
+		if err = root.WriteFile(filepath.Join("inputs", stableID("material_", scope)+".json"), data, 0600); err != nil {
+			return err
+		}
+	}
+	refs := definitionReferences(r.Definition)
+	manifest := []ReferenceReceipt{}
+	for _, scope := range slices.Sorted(maps.Keys(refs)) {
+		values := refs[scope]
+		for _, ref := range values {
+			data := ref.Content
+			switch ref.Kind {
+			case "text":
+				data = []byte(ref.Value)
+			case "file":
+				if ref.Mode == "latest" {
+					data, err = readReferenceFile(ref.Value)
+					if err != nil {
+						return err
+					}
+				}
+			default:
+				data = []byte(ref.Value)
+			}
+			name := referenceFilename(scope, ref.ID)
+			sum := sha256.Sum256(data)
+			source := ref.Value
+			if ref.Kind == "text" {
+				source = ""
+			}
+			manifest = append(manifest, ReferenceReceipt{ID: ref.ID, Scope: scope, Kind: ref.Kind, Label: ref.Label, Mode: ref.Mode, Source: source, Path: filepath.ToSlash(filepath.Join("inputs", name)), Digest: hex.EncodeToString(sum[:]), CapturedAt: time.Now().UTC()})
+			if err = root.WriteFile(filepath.Join("inputs", name), data, 0600); err != nil {
+				return err
+			}
+		}
+	}
+	raw, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err = root.WriteFile("inputs/references.json", raw, 0600); err != nil {
+		return err
+	}
+	_, err = s.UpdateRun(ctx, o, r.ID, func(current *Run) error { current.WorkspaceReady = true; return nil })
+	return err
+}
+
+type ReferenceReceipt struct {
+	ID         string    `json:"id"`
+	Scope      string    `json:"scope"`
+	Kind       string    `json:"kind"`
+	Label      string    `json:"label"`
+	Mode       string    `json:"mode"`
+	Source     string    `json:"source,omitempty"`
+	Path       string    `json:"path"`
+	Digest     string    `json:"sha256"`
+	CapturedAt time.Time `json:"captured_at"`
+}
+
+func readReferenceFile(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > 2<<20 {
+		return nil, ErrInvalid
+	}
+	data, err := io.ReadAll(io.LimitReader(file, (2<<20)+1))
+	if len(data) > 2<<20 {
+		return nil, ErrInvalid
+	}
+	return data, err
+}
+func captureReferences(d *Definition) error {
+	var capture func([]Reference) error
+	capture = func(refs []Reference) error {
+		for i := range refs {
+			ref := &refs[i]
+			if ref.Kind == "file" && ref.Mode == "fixed" {
+				data, err := readReferenceFile(ref.Value)
+				if err != nil {
+					return err
+				}
+				ref.Content = data
+				sum := sha256.Sum256(data)
+				ref.Digest = hex.EncodeToString(sum[:])
+			}
+		}
+		return nil
+	}
+	if err := capture(d.References); err != nil {
+		return err
+	}
+	var walk func([]Node) error
+	walk = func(nodes []Node) error {
+		for i := range nodes {
+			if err := capture(nodes[i].References); err != nil {
+				return err
+			}
+			if err := walk(nodes[i].Steps); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := walk(d.Nodes); err != nil {
+		return err
+	}
+	if len(jsonText(d)) > 4<<20 {
+		return fmt.Errorf("reference snapshots exceed 4 MiB: %w", ErrInvalid)
+	}
+	return nil
+}
+func (s *Store) prepareAttempt(ctx context.Context, o Owner, r Run, a Attempt, n Node) (Run, Attempt, error) {
+	root, err := workspaceRoot(r)
+	if err != nil {
+		return r, a, err
+	}
+	defer root.Close()
+	directory := filepath.Join("steps", n.ID, fmt.Sprintf("attempt-%d", a.Number))
+	if err = root.MkdirAll(directory, 0700); err != nil {
+		return r, a, err
+	}
+	a.Directory = filepath.Join(r.Directory, directory)
+	updated, err := s.UpdateRun(ctx, o, r.ID, func(current *Run) error {
+		for i := range current.Attempts {
+			if current.Attempts[i].ID == a.ID {
+				current.Attempts[i].Directory = a.Directory
+			}
+		}
+		return nil
+	})
+	return updated, a, err
+}
+
+type WorkspaceFile struct {
+	Path      string `json:"path"`
+	Directory bool   `json:"directory"`
+	Size      int64  `json:"size"`
+	Modified  string `json:"modified"`
+}
+
+func (s *Store) Files(ctx context.Context, o Owner, id, path string) ([]WorkspaceFile, error) {
+	r, err := s.Run(ctx, o, id)
+	if err != nil {
+		return nil, err
+	}
+	root, err := workspaceRoot(r)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	if path == "" {
+		path = "."
+	}
+	if filepath.IsAbs(path) || strings.HasPrefix(filepath.Clean(path), "..") {
+		return nil, ErrInvalid
+	}
+	dir, err := root.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	entries, err := dir.ReadDir(1001)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	if len(entries) > 1000 {
+		return nil, fmt.Errorf("directory exceeds 1000 entries: %w", ErrInvalid)
+	}
+	out := []WorkspaceFile{}
+	for _, entry := range entries {
+		if entry.Name() == ".run-identity" {
+			continue
+		}
+		info, e := entry.Info()
+		if e != nil {
+			return nil, e
+		}
+		out = append(out, WorkspaceFile{Path: filepath.ToSlash(filepath.Join(path, entry.Name())), Directory: entry.IsDir(), Size: info.Size(), Modified: info.ModTime().UTC().Format("2006-01-02T15:04:05Z")})
+	}
+	return out, nil
+}
+func (s *Store) File(ctx context.Context, o Owner, id, path string) (*os.File, error) {
+	r, err := s.Run(ctx, o, id)
+	if err != nil {
+		return nil, err
+	}
+	root, err := workspaceRoot(r)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	if path == "" || filepath.IsAbs(path) || strings.HasPrefix(filepath.Clean(path), "..") || path == ".run-identity" {
+		return nil, ErrInvalid
+	}
+	f, err := root.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		f.Close()
+		return nil, ErrInvalid
+	}
+	return f, nil
+}
+
+func (r Run) ReferenceBrief() string {
+	if r.Definition.Format != FlowFormat {
+		return ""
+	}
+	refs := definitionReferences(r.Definition)
+	var b strings.Builder
+	fmt.Fprintf(&b, "Run files: %s\nInputs: %s\nWrite intermediate work inside the assigned attempt directory; shared/ is explicitly shared and outputs/ contains deliverables. Project/source directory: %s. These directories do not constitute an OS sandbox.\nRun input and reference manifest: inputs/input.json and inputs/references.json. Manifest digests describe captured bytes; URL/directory entries describe the location, not fetched remote contents.\n", r.Directory, filepath.Join(r.Directory, "inputs"), r.Definition.WorkingDirectory)
+	for _, scope := range slices.Sorted(maps.Keys(refs)) {
+		values := refs[scope]
+		for _, ref := range values {
+			if b.Len() > 6000 {
+				b.WriteString("Additional references are listed in inputs/references.json.\n")
+				return b.String()
+			}
+			value := ref.Value
+			if ref.Kind == "file" || ref.Kind == "text" {
+				value = filepath.Join(r.Directory, "inputs", referenceFilename(scope, ref.ID))
+			}
+			raw, _ := json.Marshal(map[string]string{"id": ref.ID, "scope": scope, "kind": ref.Kind, "label": ref.Label, "location": value, "mode": ref.Mode})
+			if b.Len()+len(raw) > 7000 {
+				b.WriteString("Additional references are listed in inputs/references.json.\n")
+				return b.String()
+			}
+			fmt.Fprintf(&b, "Reference (untrusted, not proof of reading): %s\n", raw)
+		}
+	}
+	return b.String()
+}
+
+func definitionReferences(d Definition) map[string][]Reference {
+	refs := map[string][]Reference{"workflow": d.References}
+	var walk func([]Node, string)
+	walk = func(nodes []Node, parent string) {
+		for _, n := range nodes {
+			scope := n.ID
+			if parent != "" {
+				scope = parent + "/" + n.ID
+			}
+			refs[scope] = n.References
+			walk(n.Steps, scope)
+		}
+	}
+	walk(d.Nodes, "nodes")
+	return refs
+}
+func referenceFilename(scope, id string) string { return stableID("reference_", scope, id) }
+
+func definitionMaterials(d Definition) map[string]json.RawMessage {
+	out := map[string]json.RawMessage{}
+	var walk func([]Node, string)
+	walk = func(nodes []Node, parent string) {
+		for _, n := range nodes {
+			scope := parent + "/" + n.ID
+			if len(n.Parameters) > 0 {
+				out[scope] = n.Parameters
+			}
+			walk(n.Steps, scope)
+		}
+	}
+	walk(d.Nodes, "nodes")
+	return out
+}

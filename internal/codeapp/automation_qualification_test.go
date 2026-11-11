@@ -262,6 +262,38 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 	if inspectionRun.Status != "completed" || len(inspectionRun.Artifacts) != 1 || sourceReads.Load() < before+2 {
 		t.Fatalf("inspection outcome %s; actual reads %d", inspectionRun.Status, sourceReads.Load()-before)
 	}
+
+	generic := automation.Definition{Format: automation.FlowFormat, Title: "Generic multistep inspection", Goal: "Inspect explicit targets and create arbitrary files", Model: modelID, WorkingDirectory: home, OutputDirectory: filepath.Join(home, "generic-runs"), MaxConcurrent: 2, TimeoutSeconds: 600, References: []automation.Reference{{ID: "format", Kind: "text", Label: "Report reference", Value: "Use an HTML heading and a table with cluster_id and healthy. Include observed coverage.", Mode: "fixed"}}, Nodes: []automation.Node{
+		{ID: "start", Kind: "trigger", Title: "Manual", Trigger: &automation.Trigger{Mode: "manual", Overlap: "skip", Capacity: 1, QueueLimit: 1}},
+		{ID: "inspect", Kind: "parallel", Title: "Inspect each cluster", DependsOn: []string{"start"}, Concurrency: 2, Items: []automation.Item{{ID: "alpha", Label: "Alpha", Data: parameters(sourceServer.URL + "/alpha")}, {ID: "beta", Label: "Beta", Data: parameters(sourceServer.URL + "/beta")}}, Steps: []automation.Node{
+			{ID: "read", Kind: "task", Title: "Read target", Instruction: "Read the exact URL in your assigned item using terminal_exec and Python urllib.request. Save the raw JSON to observed.json in your assigned attempt directory using file_write. Submit {cluster_id:string,healthy:boolean,file:string} with the actual identity, observed health and absolute file path. Do not infer successful health without a response.", OutputSchema: json.RawMessage(`{"type":"object","required":["cluster_id","healthy","file"]}`)},
+			{ID: "verify", Kind: "task", Title: "Verify observation", DependsOn: []string{"read"}, Instruction: "Read automation_read_context and the actual observed.json from your predecessor for the same assigned cluster. Use file_read. Verify the target identity and observed health. Submit {verified:true,cluster_id:string,healthy:boolean} only if the file supports it.", OutputSchema: json.RawMessage(`{"type":"object","required":["verified","cluster_id","healthy"],"properties":{"verified":{"const":true}}}`)},
+		}},
+		{ID: "finish", Kind: "task", Title: "Create requested output", DependsOn: []string{"inspect"}, Instruction: "Read shared context and the report reference in inputs/references.json. Write outputs/inspection.html under the run workspace with a table of alpha and beta, their observed health and coverage. Use file_write. Submit {file:string,targets:2} with the absolute output path. Never claim a file exists before the tool succeeds.", OutputSchema: json.RawMessage(`{"type":"object","required":["file","targets"],"properties":{"file":{"type":"string"},"targets":{"const":2}}}`)},
+	}}
+	genericFlow := publish("generic", generic, []string{"terminal_exec", "terminal_read", "file_read", "file_write"})
+	genericRun, err := store.CreateRun(ctx, owner, genericFlow.ID, "generic-once", 1, "test", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	before = sourceReads.Load()
+	genericRun = runToEnd(genericRun.ID)
+	output, err := os.ReadFile(filepath.Join(genericRun.Directory, "outputs", "inspection.html"))
+	if err != nil || genericRun.Status != "completed" || sourceReads.Load() < before+2 || !strings.Contains(string(output), "alpha") || !strings.Contains(string(output), "beta") {
+		t.Fatalf("generic outcome %s: %v", genericRun.Status, err)
+	}
+	if out := os.Getenv("REDEVEN_AUTOMATION_REPORT_DIR"); out != "" {
+		if err = os.MkdirAll(out, 0700); err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.MarshalIndent(genericRun, "", "  ")
+		if err = os.WriteFile(filepath.Join(out, "generic-run.json"), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(out, "generic-inspection.html"), output, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Revoke after planning: no new run or source read can be admitted.
 	plan, err := schedules.Save(ctx, owner, inspectionFlow.ID, automation.ScheduleInput{Revision: 2, Version: 1, Enabled: true, Cadence: schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "skip", Missed: "latest", QueueLimit: 1})
 	if err != nil {

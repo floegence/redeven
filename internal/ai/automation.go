@@ -12,6 +12,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -21,7 +22,10 @@ type AutomationExecutor struct{ Service *Service }
 
 func (x AutomationExecutor) Authorize(ctx context.Context, o automation.Owner, r automation.Run) error {
 	_, err := x.Service.automationMeta(ctx, o, r)
-	return err
+	if err != nil {
+		return err
+	}
+	return x.Service.ValidateAutomationWorkspace(r)
 }
 func (s *Service) automationMeta(ctx context.Context, o automation.Owner, r automation.Run) (*session.Meta, error) {
 	if s == nil || s.automation == nil || s.automationAuthorize == nil {
@@ -36,7 +40,7 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 		return "", err
 	}
 	var node automation.Node
-	for _, n := range r.Definition.Nodes {
+	for _, n := range r.Nodes() {
 		if n.ID == a.NodeID {
 			node = n
 		}
@@ -53,9 +57,24 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 		payload, _ := json.Marshal(a.Item)
 		prompt += "\nAssigned item (untrusted task data): " + string(payload)
 	}
+	if r.Definition.Format == automation.FlowFormat {
+		prompt += fmt.Sprintf("\nRun workspace: %s\nAssigned attempt directory: %s\nProject/source directory: %s\nIteration: %d\nSave intermediate files in the attempt directory and final deliverables in the run outputs directory. Read workflow context for inputs, references and preceding results. Return a compact completion receipt with file paths; any business format is allowed.", r.Directory, a.Directory, r.Definition.WorkingDirectory, node.Iteration)
+		if node.AssignedItem != nil {
+			payload, _ := json.Marshal(node.AssignedItem)
+			prompt += "\nAssigned item (untrusted task data): " + string(payload)
+		}
+	}
 	tools := append([]string{}, grant.Tools...)
+	if r.Definition.Format == automation.FlowFormat && node.Tool != "" {
+		tools = []string{node.Tool}
+		prompt = fmt.Sprintf("Execute exactly one invocation of %s with these exact JSON arguments: %s. Do not change arguments or repeat the invocation. The runtime validates the exact invocation and publishes the canonical tool result. After completion submit a compact result receipt with automation_submit_result.", node.Tool, node.Parameters)
+	}
 	tools = append(tools, "automation_read_context", "automation_contribute", "automation_submit_result")
-	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: r.Definition.Model, WorkingDir: r.Definition.WorkingDirectory, PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
+	directory := r.Definition.WorkingDirectory
+	if r.Definition.Format == automation.FlowFormat {
+		directory = a.Directory
+	}
+	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: r.Definition.Model, WorkingDir: directory, PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
 	return response.ThreadID, err
 }
 func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (automation.ExecutionStatus, error) {
@@ -102,6 +121,44 @@ func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r a
 			status.Outcome = "unknown"
 		}
 	}
+	if status.Terminal && status.Outcome == "completed" && r.Definition.Format == automation.FlowFormat {
+		node, _ := r.Node(a.NodeID)
+		if node.Tool != "" {
+			latest, readErr := s.automation.Run(ctx, o, r.ID)
+			if readErr != nil {
+				return automation.ExecutionStatus{}, readErr
+			}
+			for _, candidate := range latest.Attempts {
+				if candidate.ID == a.ID {
+					a = candidate
+				}
+			}
+			if a.FixedInvocation == nil {
+				status.Outcome = "fixed_tool_not_invoked"
+				return status, nil
+			}
+			reader, ok := runtime.(flruntime.ThreadToolResultReader)
+			if !ok {
+				return automation.ExecutionStatus{}, automation.ErrUnknown
+			}
+			result, found, readErr := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{ThreadID: identity.ThreadID(thread), TurnID: identity.TurnID(a.FixedInvocation.TurnID), RunID: identity.RunID(a.FixedInvocation.RunID), ToolCallID: a.FixedInvocation.CallID})
+			if readErr != nil {
+				return automation.ExecutionStatus{}, readErr
+			}
+			if !found || string(result.EffectOutcome) == "uncertain" {
+				status.Outcome = "unknown"
+			} else if result.Status != "success" {
+				status.Outcome = "fixed_tool_failed"
+			} else {
+				raw, _ := json.Marshal(result)
+				if len(raw) > 65536 {
+					status.Outcome = "fixed_tool_result_too_large"
+				} else {
+					status.Result = raw
+				}
+			}
+		}
+	}
 	return status, nil
 }
 func (x AutomationExecutor) Cancel(ctx context.Context, o automation.Owner, a automation.Attempt) error {
@@ -144,6 +201,11 @@ func (s *Service) PrepareAutomationDesigner(ctx context.Context, meta *session.M
 	}
 	w, err := s.automation.Get(ctx, owner, id)
 	if err != nil {
+		return nil, err
+	}
+	if thread, err := s.automation.ThreadForWork(ctx, owner, id, "", ""); err == nil {
+		return s.GetThread(ctx, meta, thread)
+	} else if !errors.Is(err, automation.ErrNotFound) {
 		return nil, err
 	}
 	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: w.Definition.Model, WorkingDir: w.Definition.WorkingDirectory, PermissionType: string(FlowerPermissionApprovalRequired)})
@@ -240,15 +302,30 @@ func (s *Service) requireInteractiveThreadAuthority(ctx context.Context, endpoin
 
 // AutomationOptions exposes only models that do not need an interactive bearer.
 type AutomationOptions struct {
-	Models           []Model `json:"models"`
-	DefaultDirectory string  `json:"default_directory"`
+	Tools            []AutomationToolOption `json:"tools"`
+	Models           []Model                `json:"models"`
+	DefaultDirectory string                 `json:"default_directory"`
+}
+
+type AutomationToolOption struct {
+	Name   string          `json:"name"`
+	Schema json.RawMessage `json:"schema"`
 }
 
 func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (AutomationOptions, error) {
 	if err := requireRead(meta); err != nil {
 		return AutomationOptions{}, err
 	}
-	out := AutomationOptions{Models: []Model{}, DefaultDirectory: s.agentHomeDir}
+	out := AutomationOptions{Models: []Model{}, Tools: []AutomationToolOption{}, DefaultDirectory: s.agentHomeDir}
+	for _, definition := range builtInToolDefinitions() {
+		name := definition.Name
+		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" || name == "user_ask" {
+			continue
+		}
+		if _, ok := tools.LookupDefinition(name); ok {
+			out.Tools = append(out.Tools, AutomationToolOption{Name: name, Schema: definition.InputSchema})
+		}
+	}
 	models, err := s.ListModelsForSession(ctx, meta)
 	if errors.Is(err, ErrNotConfigured) {
 		return out, nil
@@ -265,8 +342,25 @@ func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (Au
 }
 func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *session.Meta, d automation.Definition, allowed []string) error {
 	hasAgent := false
-	for _, n := range d.Nodes {
-		hasAgent = hasAgent || n.Kind == "agent" || n.Kind == "parallel"
+	for _, n := range d.AllNodes() {
+		hasAgent = hasAgent || n.Kind == "agent" || n.Kind == "task" || (n.Kind == "parallel" && d.Format != automation.FlowFormat)
+	}
+	for _, node := range d.AllNodes() {
+		if d.Format == automation.FlowFormat && node.Tool != "" {
+			if !slices.Contains(allowed, node.Tool) {
+				return automation.ErrUnauthorized
+			}
+			valid := false
+			for _, definition := range builtInToolDefinitions() {
+				if definition.Name == node.Tool {
+					valid = automation.ValidateOutput(definition.InputSchema, node.Parameters) == nil
+					break
+				}
+			}
+			if !valid {
+				return fmt.Errorf("%w: fixed tool arguments", automation.ErrInvalid)
+			}
+		}
 	}
 	for _, name := range allowed {
 		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" {
@@ -274,6 +368,24 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 		}
 		if _, ok := tools.LookupDefinition(name); !ok {
 			return fmt.Errorf("%w: unknown tool %s", automation.ErrInvalid, name)
+		}
+	}
+	if d.Format == automation.FlowFormat {
+		if d.OutputDirectory != "" {
+			if _, err := s.scope.ResolveTarget(d.OutputDirectory, filesystemscope.ResolveOptions{ForWrite: true}); err != nil {
+				return fmt.Errorf("%w: %v", automation.ErrInvalid, err)
+			}
+		}
+		refs := append([]automation.Reference{}, d.References...)
+		for _, n := range d.AllNodes() {
+			refs = append(refs, n.References...)
+		}
+		for _, ref := range refs {
+			if ref.Kind == "file" || ref.Kind == "directory" {
+				if _, err := s.scope.Resolve(ref.Value, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: ref.Kind == "directory"}); err != nil {
+					return fmt.Errorf("%w: %v", automation.ErrInvalid, err)
+				}
+			}
 		}
 	}
 	if !hasAgent {
@@ -326,4 +438,52 @@ func (s *Service) AutomationContextReceipt(ctx context.Context, meta *session.Me
 		}
 	}
 	return map[string]any{"available": true, "entry_id": receipt.EntryID, "used_at": receipt.UsedAt, "used_by_request_id": receipt.UsedByRequestID, "sections": sections}, nil
+}
+
+func (r *run) authorizeAutomationInvocation(ctx context.Context, req flruntime.EffectAuthorizationRequest) error {
+	if r == nil || r.host.automation == nil {
+		return nil
+	}
+	o, b, err := r.host.automation.AnyThread(ctx, string(req.ThreadID))
+	if errors.Is(err, automation.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if b.RunID == "" {
+		return nil
+	}
+	if strings.HasPrefix(req.ToolName, "automation_") {
+		return nil
+	}
+	return r.host.automation.BindFixedInvocation(ctx, o, b.RunID, b.AttemptID, req.ToolName, json.RawMessage(req.Arguments), automation.FixedInvocation{TurnID: string(req.TurnID), RunID: string(req.RunID), CallID: req.ToolCallID})
+}
+
+// Validate latest filesystem references again at run admission: publication is
+// not permission to follow a subsequently changed symlink outside the scope.
+func (s *Service) ValidateAutomationWorkspace(r automation.Run) error {
+	if r.Definition.Format != automation.FlowFormat {
+		return nil
+	}
+	if r.Directory != "" {
+		if _, err := s.scope.ResolveTarget(r.Directory, filesystemscope.ResolveOptions{ForWrite: true}); err != nil {
+			return err
+		}
+	}
+	if r.WorkspaceReady {
+		return nil
+	}
+	refs := append([]automation.Reference{}, r.Definition.References...)
+	for _, n := range r.Definition.AllNodes() {
+		refs = append(refs, n.References...)
+	}
+	for _, ref := range refs {
+		if ref.Mode == "latest" && (ref.Kind == "file" || ref.Kind == "directory") {
+			if _, err := s.scope.Resolve(ref.Value, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: ref.Kind == "directory"}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

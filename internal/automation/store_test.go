@@ -154,7 +154,7 @@ func TestLocalV1MigrationPreservesVersionedGrants(t *testing.T) {
 	}
 	defer s.Close()
 	kept, err := s.GrantVersion(t.Context(), testOwner, w.ID, p.Version)
-	if err != nil || !kept.Enabled || kept.Model != g.Model {
+	if err != nil || kept.Enabled || kept.Model != g.Model {
 		t.Fatal(kept, err)
 	}
 	if _, err = s.Get(t.Context(), testOwner, w.ID); err != nil {
@@ -230,10 +230,10 @@ func TestLocalV2MigrationDistinguishesPublishedAndChangedDrafts(t *testing.T) {
 			}
 			defer s.Close()
 			retained, err := s.Get(t.Context(), testOwner, w.ID)
-			if err != nil || retained.Revision != w.Revision || jsonText(retained.Definition) != jsonText(d) {
+			if err != nil || retained.Revision != w.Revision+1 || retained.Definition.Goal != d.Goal || retained.Definition.Format != FlowFormat {
 				t.Fatal(retained, err)
 			}
-			if (retained.PublishedRevision == retained.Revision) == changed {
+			if retained.PublishedRevision != 0 {
 				t.Fatal("publication identity lost", retained)
 			}
 			p, err := s.Publication(t.Context(), testOwner, w.ID, 1)
@@ -360,5 +360,90 @@ func TestDuplicateContributionRemainsQueryableAfterCompletion(t *testing.T) {
 	c.Text = "Changed"
 	if _, err = s.Contribute(t.Context(), testOwner, r.ID, c); !errors.Is(err, ErrConflict) {
 		t.Fatal("changed request accepted", err)
+	}
+}
+
+func TestGenericMigrationRetainsUnknownAttemptsAndRollsBackUnsupportedDrafts(t *testing.T) {
+	for _, invalid := range []string{"", "format", "node", "json"} {
+		t.Run("invalid="+invalid, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "automation.sqlite")
+			store, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := Definition{Title: "Retained", Goal: "Preserve uncertain effects", Model: "test/model", WorkingDirectory: t.TempDir(), Nodes: []Node{agent("work")}, MaxConcurrent: 1, TimeoutSeconds: 60}
+			flow, err := store.Create(t.Context(), testOwner, "migration", d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			publication, err := store.Publish(t.Context(), testOwner, flow.ID, flow.Revision, Grant{Model: d.Model, WorkingDirectory: d.WorkingDirectory, Enabled: true, Authority: GrantAuthority{Namespace: "n", App: "a", Read: true, Write: true, Execute: true}, ExpiresAt: time.Now().Add(time.Hour)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			run, err := store.CreateRun(t.Context(), testOwner, flow.ID, "unknown", publication.Version, "test", time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			run, err = store.UpdateRun(t.Context(), testOwner, run.ID, func(r *Run) error {
+				r.Status = "blocked"
+				r.Attempts = []Attempt{{ID: "retained", NodeID: "work", State: "unknown", RequestID: "original", ThreadID: "canonical-thread"}}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Close(); err != nil {
+				t.Fatal(err)
+			}
+			db, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = db.Exec("PRAGMA user_version=3"); err != nil {
+				t.Fatal(err)
+			}
+			switch invalid {
+			case "format":
+				_, err = db.Exec("UPDATE workflows SET body=json_set(body,'$.definition.format',999)")
+			case "node":
+				_, err = db.Exec("UPDATE workflows SET body=json_set(body,'$.definition.nodes[0].kind','future-node')")
+			case "json":
+				_, err = db.Exec("UPDATE workflows SET body='not-json'")
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store, err = Open(path)
+			if invalid != "" {
+				if err == nil {
+					store.Close()
+					t.Fatal("unsupported draft accepted")
+				}
+				after, readErr := os.ReadFile(path)
+				if readErr != nil || string(before) != string(after) {
+					t.Fatal("failed migration changed original data", readErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			kept, err := store.Run(t.Context(), testOwner, run.ID)
+			if err != nil || !kept.CancelRequested || kept.Status != "canceling" || jsonText(kept.Attempts) != jsonText(run.Attempts) || jsonText(kept.Definition) != jsonText(run.Definition) {
+				t.Fatal("migration rewrote uncertain execution", kept, err)
+			}
+			retained, err := store.Publication(t.Context(), testOwner, flow.ID, publication.Version)
+			if err != nil || jsonText(retained) != jsonText(publication) {
+				t.Fatal("publication changed", err)
+			}
+		})
 	}
 }

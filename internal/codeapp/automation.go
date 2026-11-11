@@ -52,7 +52,17 @@ func automationAuthority(store *automation.Store, configPath string) func(contex
 }
 func (x *automationExecutor) Authorize(ctx context.Context, o automation.Owner, r automation.Run) error {
 	_, err := automationAuthority(x.store, x.configPath)(ctx, o, r)
-	return err
+	if err != nil || r.Definition.Format != automation.FlowFormat {
+		return err
+	}
+	service, _, _, release, err := x.provider.AcquireAIService(ctx)
+	if release != nil {
+		defer release()
+	}
+	if err != nil {
+		return err
+	}
+	return service.ValidateAutomationWorkspace(r)
 }
 func (x *automationExecutor) Start(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (string, error) {
 	s, c, _, release, err := x.provider.AcquireAIService(ctx)

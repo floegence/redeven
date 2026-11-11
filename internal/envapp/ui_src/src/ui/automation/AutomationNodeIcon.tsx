@@ -12,10 +12,10 @@ export function NodeIcon(props: { kind: FlowNode["kind"]; size?: number }) {
       aria-hidden="true"
     >
       <Switch>
-        <Match when={props.kind === "agent"}>
+        <Match when={(props.kind === "agent" || props.kind === "task")}>
           <FlowerIcon size={props.size ?? 18} />
         </Match>
-        <Match when={props.kind !== "agent"}>
+        <Match when={(props.kind !== "agent" && props.kind !== "task")}>
           <svg
             viewBox="0 0 24 24"
             width={props.size ?? 18}
@@ -27,6 +27,9 @@ export function NodeIcon(props: { kind: FlowNode["kind"]; size?: number }) {
             stroke-linejoin="round"
           >
             <Switch>
+              <Match when={props.kind === "trigger"}><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".12" /><path d="M12 6.5V12l3.5 2M6 3.5 3.5 6M18 3.5 20.5 6" /></Match>
+              <Match when={props.kind === "loop"}><path d="M18.5 8a7 7 0 0 0-12-2L3 9m0-5v5h5M5.5 16a7 7 0 0 0 12 2L21 15m0 5v-5h-5" /><circle cx="12" cy="12" r="2.2" fill="currentColor" fill-opacity=".2" stroke="none" /></Match>
+              <Match when={props.kind === "wait"}><rect x="4" y="3" width="16" height="18" rx="6" fill="currentColor" fill-opacity=".12" /><path d="M9 8v8m6-8v8" stroke-width="2" /></Match>
               <Match when={props.kind === "tool"}>
                 <rect x="3" y="3" width="18" height="18" rx="5" fill="currentColor" fill-opacity=".12" />
                 <path d="m13 6.5-5 6h4l-1 5 5-6h-4l1-5Z" fill="currentColor" stroke="none" />

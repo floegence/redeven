@@ -136,6 +136,9 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	if req.Permission.Mode == fltools.PermissionDeny {
 		return &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "permission denied: tool unavailable for invocation permission policy"}
 	}
+	if err := r.authorizeAutomationInvocation(ctx, req); err != nil {
+		return err
+	}
 	// Floret settles the canonical approval. This snapshot belongs to the
 	// pending invocation; preference changes apply at the next authorization boundary.
 	policyRevision := floretEffectPolicyRevision(authorityThreadID, currentSnapshot)
