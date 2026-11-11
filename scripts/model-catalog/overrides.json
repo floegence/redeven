@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-10-12",
+  "checked_at": "2026-11-10",
   "exclude_pattern": "realtime|(?:^|-)live(?:-|$)|deep-research|computer-use|safeguard|character",
   "exclude": {
     "openai": [
@@ -24,7 +24,9 @@
       "https://developers.openai.com/api/docs/guides/reasoning",
       "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
       "https://developers.openai.com/api/docs/models/gpt-6-luna",
-      "https://developers.openai.com/api/docs/models/gpt-6-sol"
+      "https://developers.openai.com/api/docs/models/gpt-6-sol",
+      "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "https://developers.openai.com/api/docs/guides/latest-model"
     ],
     "anthropic": [
       "https://platform.claude.com/docs/en/models/overview",
@@ -33,7 +35,9 @@
     ],
     "google": [
       "https://ai.google.dev/gemini-api/docs/openai",
-      "https://ai.google.dev/gemini-api/docs/thinking"
+      "https://ai.google.dev/gemini-api/docs/thinking",
+      "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
+      "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
     ],
     "moonshot": [
       "https://platform.kimi.com/docs/models",
@@ -106,7 +110,7 @@
       "metadata": {
         "status": "",
         "limit": {
-          "context": 1000000,
+          "context": 1048576,
           "output": 393216
         },
         "name": "DeepSeek Flash (legacy alias)",
@@ -191,7 +195,7 @@
       "metadata": {
         "status": "",
         "limit": {
-          "context": 1000000,
+          "context": 1048576,
           "output": 393216
         },
         "name": "DeepSeek Flash (legacy Vision alias)",
@@ -252,7 +256,7 @@
           "high",
           "max"
         ],
-        "default_level": "max"
+        "default_level": "high"
       }
     },
     "kimi_code/k3.1-pro": {
@@ -263,7 +267,7 @@
           "high",
           "max"
         ],
-        "default_level": "max"
+        "default_level": "high"
       },
       "metadata": {
         "limit": {
@@ -309,6 +313,50 @@
           "context": 262144,
           "output": 131072
         }
+      }
+    },
+    "anthropic/claude-fable-5-2": {
+      "reasoning": {
+        "default_level": "high"
+      }
+    },
+    "openai/gpt-6.1-terra": {
+      "reasoning": {
+        "default_level": "medium"
+      }
+    },
+    "google/gemini-pro-latest": {
+      "metadata": {
+        "status": "beta"
+      }
+    },
+    "xai/grok-4.3": {
+      "metadata": {
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        ]
+      }
+    },
+    "xai/grok-4.5": {
+      "metadata": {
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
+        ]
       }
     }
   },
@@ -610,14 +658,57 @@
         "https://www.kimi.com/code/docs/third-party-tools/codex.html"
       ],
       "source_checked_at": "2026-10-24"
+    },
+    {
+      "provider": "openai",
+      "models": [
+        "gpt-6.1-terra"
+      ],
+      "status": "supported",
+      "source_urls": [
+        "https://developers.openai.com/api/docs/models",
+        "https://developers.openai.com/api/docs/guides/reasoning",
+        "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+        "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "https://developers.openai.com/api/docs/models/gpt-6-sol",
+        "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+        "https://developers.openai.com/api/docs/guides/latest-model"
+      ],
+      "source_checked_at": "2026-11-10",
+      "mode": "openai_responses_builtin"
+    },
+    {
+      "provider": "anthropic",
+      "models": [
+        "claude-fable-5-2"
+      ],
+      "status": "not_integrated",
+      "source_urls": [
+        "https://platform.claude.com/docs/en/models/overview",
+        "https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking",
+        "https://platform.claude.com/docs/en/build-with-claude/effort"
+      ],
+      "source_checked_at": "2026-11-10"
+    },
+    {
+      "provider": "google",
+      "models": [
+        "gemini-4-argon",
+        "gemini-4-carbon",
+        "gemini-pro-latest"
+      ],
+      "status": "not_integrated",
+      "source_urls": [
+        "https://ai.google.dev/gemini-api/docs/openai",
+        "https://ai.google.dev/gemini-api/docs/thinking",
+        "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
+        "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+      ],
+      "source_checked_at": "2026-11-10"
     }
   ],
   "exclusion_notes": {
     "openai/gpt-daybreak-blue-latest": "Separate Daybreak approval and provisioning required; not part of the public default catalog.",
     "openai/gpt-daybreak-red-latest": "Separate Daybreak approval and provisioning required; not part of the public default catalog."
-  },
-  "provider_checked_at": {
-    "moonshot": "2026-10-24",
-    "kimi_code": "2026-10-24"
   }
 }

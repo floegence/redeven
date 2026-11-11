@@ -60,15 +60,17 @@ class SearchDeclarationTests(unittest.TestCase):
 
     def test_kimi_review_dates_and_subscription_limits(self):
         actual = generator.generate(self.data, self.rules)
-        self.assertEqual(actual['provider_sources'], self.data['provider_sources'])
+        self.assertEqual(actual.get('provider_sources'), self.data.get('provider_sources'))
         for provider in ['moonshot', 'kimi_code']:
             for model in actual['providers'][provider]:
-                self.assertEqual(model['reasoning_capability']['source_checked_at'], '2026-10-24')
+                self.assertEqual(model['reasoning_capability']['source_checked_at'], self.rules['checked_at'])
         subscription = {model['model_name']: model for model in actual['providers']['kimi_code']}
         self.assertEqual(len(subscription), 6)
         self.assertEqual(subscription['k3.1-pro']['context_window'], 262144)
         self.assertFalse(subscription['k3.1-pro']['reasoning_capability']['disable_supported'])
         self.assertEqual(subscription['k3.1-pro']['reasoning_capability']['supported_levels'], ['low', 'high', 'max'])
+        self.assertEqual(subscription['k3.1-pro']['reasoning_capability']['default_level'], 'high')
+        self.assertEqual(subscription['k3.1-pro-highspeed']['reasoning_capability']['default_level'], 'high')
 
     def test_deepseek_review_is_owned_upstream(self):
         self.assertFalse(any(g['provider'] == 'deepseek' for g in self.rules['web_search']))

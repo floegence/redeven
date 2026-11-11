@@ -50,9 +50,9 @@ Chrome에서 실제로 실행 중인 Redeven을 캡처했습니다. 프로젝트
 <details>
 <summary>소스에서 빌드</summary>
 
-Go `1.27.3` · Node.js `26.7.0` · npm / pnpm
+Go `1.27.4` · Node.js `26.7.0` · npm / pnpm
 
-[![Go](https://img.shields.io/badge/Go-1.27.3-00ADD8?style=flat-square&logo=go)](https://go.dev/)
+[![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?style=flat-square&logo=go)](https://go.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-26.7.0-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
 
 ```bash

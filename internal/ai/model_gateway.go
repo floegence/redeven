@@ -1478,8 +1478,14 @@ func applyChatReasoning(params *openai.ChatCompletionNewParams, controls Provide
 	}
 	extraFields := params.ExtraFields()
 	switch capability.WireShape {
-	case "openai_chat_reasoning_effort", "openai_responses_reasoning_effort", "glm_reasoning_effort", "kimi_reasoning_effort", "xai_reasoning_effort", "groq_qwen_reasoning_effort", "groq_gpt_oss_reasoning_effort":
+	case "openai_chat_reasoning_effort", "openai_responses_reasoning_effort", "kimi_reasoning_effort", "xai_reasoning_effort", "groq_qwen_reasoning_effort", "groq_gpt_oss_reasoning_effort":
 		params.ReasoningEffort = oshared.ReasoningEffort(reasoningEffortWireValue(selection.Level))
+	case "glm_reasoning_effort":
+		if selection.Level == config.AIReasoningLevelOff {
+			extraFields = mergeAnyFields(extraFields, map[string]any{"thinking": map[string]any{"type": "disabled"}})
+		} else {
+			params.ReasoningEffort = oshared.ReasoningEffort(reasoningEffortWireValue(selection.Level))
+		}
 	case "ollama_model_family_think":
 		effort, err := flprovider.OllamaReasoningEffort(floretModelGatewayCapabilities(capability).ReasoningCapability, selection)
 		if err != nil {

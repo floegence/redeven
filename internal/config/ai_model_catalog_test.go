@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -109,6 +110,54 @@ func TestRetiredCurrentModelIsPreservedButUnavailable(t *testing.T) {
 	}
 	if got := cfg.Providers[0].ModelSelection.ModelOverrides[0]; got.ContextWindow != 123456 {
 		t.Fatal("retired model override lost")
+	}
+}
+
+func TestNovemberRetiredPresetsRemainReadableAcrossStartup(t *testing.T) {
+	for _, tc := range []struct{ provider, model string }{
+		{"qwen", "qwen3.6-max-preview"},
+		{"qwen", "qwen3-coder-plus"},
+		{"anthropic", "claude-sonnet-4-5"},
+	} {
+		t.Run(tc.provider+"/"+tc.model, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			old := &Config{AI: &AIConfig{CurrentModelID: "brand/" + tc.model, Providers: []AIProvider{{
+				ID: "brand", Type: tc.provider, BaseURL: "https://example.test/v1",
+				Models: []AIProviderModel{{ModelName: tc.model, ContextWindow: 87654, MaxOutputTokens: 16000}},
+			}}}}
+			raw, err := json.Marshal(old)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			next, err := LoadForStartup(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if next.AI.CurrentModelID != old.AI.CurrentModelID || next.AI.IsAllowedModelID(next.AI.CurrentModelID) {
+				t.Fatalf("retired selection was substituted or enabled: %+v", next.AI)
+			}
+			selection := next.AI.Providers[0].ModelSelection
+			if selection == nil || len(selection.CustomModels) != 0 || len(selection.ModelOverrides) != 1 || selection.ModelOverrides[0].ContextWindow != 87654 || selection.ModelOverrides[0].MaxOutputTokens != 16000 {
+				t.Fatalf("retired preset lost user overrides or became a custom model: %+v", selection)
+			}
+			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := LoadForStartup(path); err != nil {
+				t.Fatal(err)
+			}
+			after, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(before, after) {
+				t.Fatal("restart rewrote migrated preferences")
+			}
+		})
 	}
 }
 

@@ -395,6 +395,58 @@
         "image"
       ],
       "note_key": "claude_haiku_45_note"
+    },
+    {
+      "context_window": 200000,
+      "display_name": "Claude Sonnet 4.5",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 64000,
+      "model_name": "claude-sonnet-4-5-20250929",
+      "reasoning_capability": {
+        "budget_shape": "anthropic_thinking_budget_tokens",
+        "disable_supported": true,
+        "fixture": "anthropic_thinking_budget_tokens",
+        "kind": "budget",
+        "min_budget_tokens": 1024,
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://platform.claude.com/docs/en/models/overview",
+          "https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking",
+          "https://platform.claude.com/docs/en/build-with-claude/effort"
+        ],
+        "wire_shape": "anthropic_thinking_budget_tokens"
+      },
+      "release_date": "2025-09-29",
+      "status": ""
+    },
+    {
+      "context_window": 200000,
+      "display_name": "Claude Sonnet 4.5 (latest)",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 64000,
+      "model_name": "claude-sonnet-4-5",
+      "reasoning_capability": {
+        "budget_shape": "anthropic_thinking_budget_tokens",
+        "disable_supported": true,
+        "fixture": "anthropic_thinking_budget_tokens",
+        "kind": "budget",
+        "min_budget_tokens": 1024,
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://platform.claude.com/docs/en/models/overview",
+          "https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking",
+          "https://platform.claude.com/docs/en/build-with-claude/effort"
+        ],
+        "wire_shape": "anthropic_thinking_budget_tokens"
+      },
+      "release_date": "2025-09-29",
+      "status": ""
     }
   ],
   "moonshot": [
@@ -717,6 +769,467 @@
         "level": "default"
       },
       "note_key": "qwen36_flash_snapshot"
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3.6 Max Preview",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3.6-max-preview",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2026-04-20",
+      "status": "beta"
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3 Max",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3-max",
+      "release_date": "2025-09-23",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3-Next 80B-A3B (Thinking)",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "qwen3-next-80b-a3b-thinking",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-09",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3-Next 80B-A3B Instruct",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "qwen3-next-80b-a3b-instruct",
+      "release_date": "2025-09",
+      "status": ""
+    },
+    {
+      "context_window": 1048576,
+      "display_name": "Qwen3 Coder Plus",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3-coder-plus",
+      "release_date": "2025-07-23",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3-VL 235B-A22B",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 32768,
+      "model_name": "qwen3-vl-235b-a22b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3-Coder 480B-A35B Instruct",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3-coder-480b-a35b-instruct",
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 262144,
+      "display_name": "Qwen3-Coder 30B-A3B Instruct",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 65536,
+      "model_name": "qwen3-coder-30b-a3b-instruct",
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3 8B",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen3-8b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3 32B",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 16384,
+      "model_name": "qwen3-32b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3 235B-A22B",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 16384,
+      "model_name": "qwen3-235b-a22b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen3 14B",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen3-14b",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-04",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "QVQ Max",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qvq-max",
+      "reasoning_capability": {
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "always_on",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-03-25",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "QwQ Plus",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwq-plus",
+      "reasoning_capability": {
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "always_on",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2025-03-05",
+      "status": ""
+    },
+    {
+      "context_window": 1000000,
+      "display_name": "Qwen Turbo",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 16384,
+      "model_name": "qwen-turbo",
+      "reasoning_capability": {
+        "budget_shape": "qwen_thinking_budget",
+        "disable_supported": true,
+        "fixture": "qwen_enable_thinking",
+        "history_replay_requirements": [
+          "reasoning_content"
+        ],
+        "kind": "toggle_budget",
+        "response_reasoning_fields": [
+          "reasoning_content"
+        ],
+        "source_checked_at": "2026-10-12",
+        "source_urls": [
+          "https://www.alibabacloud.com/help/en/model-studio/models",
+          "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+          "https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash"
+        ],
+        "supported_levels": [
+          "on"
+        ],
+        "wire_shape": "qwen_enable_thinking"
+      },
+      "release_date": "2024-11-01",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen2.5-VL 7B Instruct",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen2-5-vl-7b-instruct",
+      "release_date": "2024-09",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen2.5-VL 72B Instruct",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen2-5-vl-72b-instruct",
+      "release_date": "2024-09",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen2.5 7B Instruct",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen2-5-7b-instruct",
+      "release_date": "2024-09",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen2.5 72B Instruct",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen2-5-72b-instruct",
+      "release_date": "2024-09",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen2.5 32B Instruct",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen2-5-32b-instruct",
+      "release_date": "2024-09",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen2.5 14B Instruct",
+      "input_modalities": [
+        "text"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen2-5-14b-instruct",
+      "release_date": "2024-09",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen-VL Max",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen-vl-max",
+      "release_date": "2024-04-08",
+      "status": ""
+    },
+    {
+      "context_window": 131072,
+      "display_name": "Qwen-VL Plus",
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "max_output_tokens": 8192,
+      "model_name": "qwen-vl-plus",
+      "release_date": "2024-01-25",
+      "status": ""
     }
   ],
   "openrouter": [

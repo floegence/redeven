@@ -32,6 +32,46 @@ func TestApplyResponsesReasoningOpenAIEffort(t *testing.T) {
 	}
 }
 
+func TestApplyChatReasoningGLM52OffUsesThinkingToggle(t *testing.T) {
+	params := openai.ChatCompletionNewParams{Model: "glm-5.2", Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")}}
+	if err := applyChatReasoning(&params, ProviderControls{
+		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelOff},
+		ReasoningCapability: config.AIReasoningCapabilityForModel("chatglm", "glm-5.2"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	payload := mustMarshalPayload(t, params)
+	if !strings.Contains(payload, `"thinking":{"type":"disabled"}`) || strings.Contains(payload, `"reasoning_effort"`) {
+		t.Fatalf("GLM Off must use its thinking toggle: %s", payload)
+	}
+}
+
+func TestCurrentCatalogReasoningReachesFinalWire(t *testing.T) {
+	for _, model := range []string{"gemini-4-argon", "gemini-4-carbon"} {
+		params := openai.ChatCompletionNewParams{Model: oshared.ChatModel(model), Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")}}
+		if err := applyChatReasoning(&params, ProviderControls{
+			ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelMedium},
+			ReasoningCapability: config.AIReasoningCapabilityForModel("google", model),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if payload := mustMarshalPayload(t, params); !strings.Contains(payload, `"reasoning_effort":"medium"`) {
+			t.Fatalf("Gemini effort missing: %s", payload)
+		}
+	}
+	wire, err := anthropicWireForTest(t, ModelGatewayRequest{Model: "claude-fable-5-2", Budgets: TurnBudgets{MaxOutputToken: 8192}, ProviderControls: ProviderControls{
+		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelXHigh},
+		ReasoningCapability: config.AIReasoningCapabilityForModel("anthropic", "claude-fable-5-2"),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := mustMarshalPayload(t, wire)
+	if !strings.Contains(payload, `"type":"adaptive"`) || !strings.Contains(payload, `"output_config":{"effort":"xhigh"}`) {
+		t.Fatalf("Fable adaptive effort missing: %s", payload)
+	}
+}
+
 func TestApplyResponsesReasoningRejectsOpenAIGPT54Minimal(t *testing.T) {
 	t.Parallel()
 

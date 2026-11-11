@@ -50,9 +50,9 @@ Fichiers et processus restent sur la machine cible. Flowersec protège les sessi
 <details>
 <summary>Compiler depuis les sources</summary>
 
-Go `1.27.3` · Node.js `26.7.0` · npm / pnpm
+Go `1.27.4` · Node.js `26.7.0` · npm / pnpm
 
-[![Go](https://img.shields.io/badge/Go-1.27.3-00ADD8?style=flat-square&logo=go)](https://go.dev/)
+[![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?style=flat-square&logo=go)](https://go.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-26.7.0-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
 
 ```bash

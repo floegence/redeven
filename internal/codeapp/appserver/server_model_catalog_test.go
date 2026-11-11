@@ -62,7 +62,8 @@ func TestModelDirectoryBaselineDoesNotContactDynamicProvider(t *testing.T) {
 				Data struct {
 					Current   string `json:"current_model"`
 					Directory struct {
-						Models []struct {
+						Defaults map[string][]ai.ModelCatalogModel `json:"provider_defaults"`
+						Models   []struct {
 							ID    string `json:"id"`
 							State string `json:"state"`
 						} `json:"models"`
@@ -74,6 +75,29 @@ func TestModelDirectoryBaselineDoesNotContactDynamicProvider(t *testing.T) {
 			}
 			if response.Data.Current != cfg.CurrentModelID || len(response.Data.Directory.Models) != 2 {
 				t.Fatalf("missing baseline directory: %s", rr.Body.String())
+			}
+			for _, expected := range []struct {
+				provider, model string
+				context, output int
+			}{
+				{"openai", "gpt-6.1-terra", 1050000, 128000},
+				{"anthropic", "claude-fable-5-2", 1000000, 128000},
+				{"google", "gemini-4-argon", 1048576, 32768},
+				{"google", "gemini-4-carbon", 1048576, 32768},
+			} {
+				found := false
+				for _, model := range response.Data.Directory.Defaults[expected.provider] {
+					if model.ModelName != expected.model {
+						continue
+					}
+					found = true
+					if int(model.ContextWindow) != expected.context || int(model.MaxOutputTokens) != expected.output || model.ReasoningCapability.SourceCheckedAt != "2026-11-10" {
+						t.Errorf("wrong user-visible model facts: %+v", model)
+					}
+				}
+				if !found {
+					t.Errorf("model missing at HTTP boundary: %s/%s", expected.provider, expected.model)
+				}
 			}
 		}
 	}

@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+- 2026-11-10: Adopt the published Floret November catalog review, qualify Terra
+  Responses tools and current provider reasoning at the wire and HTTP directory
+  boundaries, and retain user selections through inventory refresh.
+
 - 2026-11-10: Preserve Flower reading position through inline edit opening/cancellation and composer measurement; qualify native mouse, touch, keyboard and resource-rich inputs frame by frame.
 - 2026-11-10: Bound latest-input reads through published Floret, cancel superseded edit reads, and require cold opening/warm switching alongside concurrent edit lookup in long-thread acceptance.
 - 2026-11-10: Qualify live publication consistency and latest-user identity with bounded retained-row subscriptions.
