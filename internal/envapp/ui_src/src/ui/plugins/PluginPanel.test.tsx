@@ -265,7 +265,8 @@ describe('PluginPanel', () => {
     expect(document.getElementById('plugin-launcher-title')?.textContent).toBe('Applications');
     expect(center).toHaveLength(1);
     expect(center[0]?.getAttribute('aria-label')).toBe('Plugin Center');
-    expect(center[0]?.title).toBe('Plugin Center');
+    expect(center[0]?.hasAttribute('title')).toBe(false);
+    expect(center[0]?.closest('[data-redeven-tooltip-anchor]')).not.toBeNull();
     expect(dialog.querySelector('[data-plugin-panel-tile-menu]')).toBeNull();
     expect(dialog.querySelector('[data-floe-dropdown]')).toBeNull();
     center[0]?.click();

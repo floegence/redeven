@@ -16,7 +16,7 @@ afterEach(() => {
   writeStoredLanguagePreference('en-US');
 });
 
-async function mount(placement: 'activity' | 'workbench' | 'mobile') {
+async function mount(placement: 'activity' | 'workbench' | 'mobile', triggerTop = 80) {
   const host = document.createElement('div');
   document.body.append(host);
   const [open, setOpen] = createSignal(false);
@@ -27,7 +27,7 @@ async function mount(placement: 'activity' | 'workbench' | 'mobile') {
     <div class={placement === 'workbench' ? 'workbench-surface' : undefined} style={{ position: 'relative', height: '100vh' }}
       data-floe-dialog-surface-host={placement === 'workbench' ? 'true' : undefined}
       data-floe-surface-portal-layer={placement === 'workbench' ? 'true' : undefined}>
-      <button ref={trigger} style={placement === 'workbench' ? { position: 'absolute', bottom: '24px', left: '48%' } : { position: 'absolute', left: '8px', top: '80px' }} onClick={() => setOpen(true)}>Plugins</button>
+      <button ref={trigger} style={placement === 'workbench' ? { position: 'absolute', bottom: '24px', left: '48%' } : { position: 'absolute', left: '8px', top: `${triggerTop}px` }} onClick={() => setOpen(true)}>Plugins</button>
       <PluginPanel open={open()} mobile={placement === 'mobile'} contentOnly={placement === 'mobile'}
         placement={placement === 'workbench' ? 'workbench' : 'activity'} trigger={trigger}
         model={{ loading: false, tiles: [] }} canManagePlugins={canManage()}
@@ -117,4 +117,58 @@ it.each([
     expect(item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))).toBe(true);
   }
   await page.screenshot({ path: `__screenshots__/plugin-panel-actions-${placement}-${locale}.png` });
+});
+
+it.each([
+  { placement: 'activity', locale: 'en-US' },
+  { placement: 'activity', locale: 'zh-CN' },
+  { placement: 'workbench', locale: 'en-US' },
+] as const)('quickly labels the $placement toolbar above each icon in $locale', async ({ placement, locale }) => {
+  await page.viewport(1280, 800);
+  writeStoredLanguagePreference(locale);
+  const fixture = await mount(placement, 360);
+  const panel = document.querySelector<HTMLElement>('.plugin-panel-surface')!;
+  await expect.poll(() => getComputedStyle(panel).transform).toBe('matrix(1, 0, 0, 1, 0, 0)');
+  const buttons = [...panel.querySelectorAll<HTMLButtonElement>('header button')];
+  expect(buttons).toHaveLength(4);
+  const bounds = buttons.map(button => button.getBoundingClientRect().toJSON());
+  for (const [index, button] of buttons.entries()) {
+    expect(button.hasAttribute('title')).toBe(false);
+    await page.elementLocator(button).hover();
+    // A native title or the default 300 ms delay cannot satisfy this interaction.
+    await expect.poll(() => {
+      const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]:not([aria-hidden="true"])');
+      return tooltip && getComputedStyle(tooltip).visibility === 'visible' ? tooltip.textContent : null;
+    }, { timeout: 250, interval: 10 }).toBe(button.getAttribute('aria-label'));
+    const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]:not([aria-hidden="true"])')!;
+    await expect.poll(() => getComputedStyle(tooltip).opacity).toBe('1');
+    expect(tooltip.dataset.placement).toBe('top');
+    expect(tooltip.offsetWidth - tooltip.clientWidth).toBeLessThanOrEqual(2);
+    expect(tooltip.offsetHeight - tooltip.clientHeight).toBeLessThanOrEqual(2);
+    expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top);
+    if (placement === 'activity') expect(Number(getComputedStyle(tooltip).zIndex)).toBeGreaterThan(3000);
+    expect(button.getBoundingClientRect().toJSON()).toEqual(bounds[index]);
+    if (index === 1) await page.screenshot({ path: `__screenshots__/plugin-panel-tooltip-${placement}-${locale}.png` });
+    await page.getByRole('searchbox').hover();
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+  }
+  expect(fixture.open()).toBe(true);
+});
+
+it('labels keyboard focus and clears tooltips before opening the add menu or closing the panel', async () => {
+  await page.viewport(1280, 800);
+  const fixture = await mount('activity', 360);
+  const add = document.querySelector<HTMLButtonElement>('header [aria-haspopup="menu"]')!;
+  add.focus();
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Add plugin');
+  await userEvent.keyboard('{ArrowDown}');
+  await expect.element(page.getByRole('menuitem', { name: 'Create a plugin', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.elementLocator(add)).toHaveFocus();
+  await userEvent.keyboard('{Tab}');
+  await expect.element(page.getByRole('button', { name: 'Creation history', exact: true })).toHaveFocus();
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Creation history');
+  fixture.setOpen(false);
+  await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
 });

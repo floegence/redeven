@@ -12,5 +12,6 @@ export const ENV_APP_FLOATING_LAYER = {
 } as const;
 
 export const ENV_APP_FLOATING_LAYER_CLASS = {
+  pluginContextMenu: 'z-[3100]',
   productModal: 'z-[4000]',
 } as const;

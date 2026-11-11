@@ -7,7 +7,7 @@ import { History } from 'lucide-solid';
 import { SurfaceAnchoredLayer } from '@floegence/floe-webapp-core/ui';
 import type { BarItemContextMenuRequest } from '@floegence/floe-webapp-core/layout';
 import { WorkbenchDockPopoverSurface, type WorkbenchCanvasWidgetPlacement, type WorkbenchExternalDockDragController } from '@floegence/floe-webapp-core/workbench';
-import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
+import { ENV_APP_FLOATING_LAYER, ENV_APP_FLOATING_LAYER_CLASS } from '../utils/envAppLayers';
 
 import type {
   PluginInventoryItem,
@@ -24,6 +24,7 @@ import { PluginPinContextMenu } from './PluginPinContextMenu';
 import type { PluginPinPlacement } from './pluginDockPins';
 import { pluginAddActions } from './pluginAddActions';
 import { FloatingContextMenu } from '../widgets/FloatingContextMenu';
+import { Tooltip } from '../primitives/Tooltip';
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const CATEGORY_FILTER_THRESHOLD = 6;
@@ -337,32 +338,43 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
                   </label>
                 </Show>
                 <Show when={props.canManagePlugins && props.onCreatePlugin && props.onOpenMarketplace && props.onInstallPlugin}>
-                  <button type="button" aria-label={i18n.t('uiCopy.plugin.addPlugin')} title={i18n.t('uiCopy.plugin.addPlugin')}
-                    aria-haspopup="menu" aria-expanded={Boolean(addMenu())} aria-controls={addMenu() ? `${props.id ?? 'plugin-panel'}-add-menu` : undefined}
-                    class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
-                    onClick={event => addMenu() ? setAddMenu(undefined) : showAddMenu(event.currentTarget)}
-                    onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); showAddMenu(event.currentTarget); } }}>
-                    <Plus class="h-4 w-4" />
-                  </button>
+                  <Tooltip content={i18n.t('uiCopy.plugin.addPlugin')} placement="top" delay={0} anchorClass="inline-flex shrink-0"
+                    class={ENV_APP_FLOATING_LAYER_CLASS.pluginContextMenu} disabled={!props.open || Boolean(addMenu())}>
+                    <button type="button" aria-label={i18n.t('uiCopy.plugin.addPlugin')}
+                      aria-haspopup="menu" aria-expanded={Boolean(addMenu())} aria-controls={addMenu() ? `${props.id ?? 'plugin-panel'}-add-menu` : undefined}
+                      class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', 'inline-flex cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+                      onClick={event => addMenu() ? setAddMenu(undefined) : showAddMenu(event.currentTarget)}
+                      onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); showAddMenu(event.currentTarget); } }}>
+                      <Plus class="h-4 w-4" />
+                    </button>
+                  </Tooltip>
                 </Show>
                 <Show when={props.canManagePlugins && props.onOpenDrafts}>
-                  <button type="button" aria-label={i18n.t('uiCopy.plugin.creation.drafts')} title={i18n.t('uiCopy.plugin.creation.drafts')}
-                    class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
-                    onClick={() => closeAfter(props.onOpenDrafts)}><History class="h-4 w-4" /></button>
+                  <Tooltip content={i18n.t('uiCopy.plugin.creation.drafts')} placement="top" delay={0} anchorClass="inline-flex shrink-0"
+                    class={ENV_APP_FLOATING_LAYER_CLASS.pluginContextMenu} disabled={!props.open || Boolean(addMenu())}>
+                    <button type="button" aria-label={i18n.t('uiCopy.plugin.creation.drafts')}
+                      class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', 'inline-flex cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+                      onClick={() => closeAfter(props.onOpenDrafts)}><History class="h-4 w-4" /></button>
+                  </Tooltip>
                 </Show>
-                <button type="button" data-plugin-center-market-action aria-label={i18n.t('uiCopy.plugin.centerTitle')} title={i18n.t('uiCopy.plugin.centerTitle')} class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', props.mobile && 'order-2', 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none')} onClick={() => { props.onOpenCenter(); props.onClose(); }}>
-                  <Package class="h-4 w-4" />
-                </button>
+                <Tooltip content={i18n.t('uiCopy.plugin.centerTitle')} placement="top" delay={0} anchorClass={cn('inline-flex shrink-0', props.mobile && 'order-2')}
+                  class={ENV_APP_FLOATING_LAYER_CLASS.pluginContextMenu} disabled={!props.open || Boolean(addMenu())}>
+                  <button type="button" data-plugin-center-market-action aria-label={i18n.t('uiCopy.plugin.centerTitle')} class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', 'inline-flex cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none')} onClick={() => { props.onOpenCenter(); props.onClose(); }}>
+                    <Package class="h-4 w-4" />
+                  </button>
+                </Tooltip>
+                <Tooltip content={i18n.t('uiCopy.plugin.closePanel')} placement="top" delay={0} anchorClass={cn('inline-flex shrink-0', props.mobile && 'order-3')}
+                  class={ENV_APP_FLOATING_LAYER_CLASS.pluginContextMenu} disabled={!props.open || props.mobile || Boolean(addMenu())}>
                 <button
                   type="button"
                   data-floe-autofocus={props.mobile && props.open ? '' : undefined}
-                  class={cn(props.mobile && 'order-3', 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none', props.mobile ? 'h-11 w-11' : 'h-8 w-8')}
+                  class={cn('inline-flex cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none', props.mobile ? 'h-11 w-11' : 'h-8 w-8')}
                   aria-label={i18n.t('uiCopy.plugin.closePanel')}
-                  title={i18n.t('uiCopy.plugin.closePanel')}
                   onClick={dismiss}
                 >
                   <X class="h-3.5 w-3.5" />
                 </button>
+                </Tooltip>
 
               </div>
               <Show when={(props.mobile || isWorkbenchPopup()) && pluginTiles().length >= CATEGORY_FILTER_THRESHOLD}>

@@ -231,6 +231,13 @@ describe('Tooltip', () => {
       anchor.dispatchEvent(new MouseEvent('mouseenter'));
       await flushPositioning();
       expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
+
+      setDisabled(false);
+      await flushPositioning();
+      expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
+      host.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await flushPositioning();
+      expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Session details');
     } finally {
       dispose();
     }

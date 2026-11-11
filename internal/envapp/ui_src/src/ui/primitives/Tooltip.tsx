@@ -147,8 +147,13 @@ export function Tooltip(props: TooltipProps) {
   };
 
   createEffect(() => {
-    if (!props.disabled) return;
+    if (!props.disabled) {
+      // Re-enabling permits the next hover or focus without reopening on its own.
+      dismissed = false;
+      return;
+    }
     hovered = false;
+    focused = false;
     pinned = false;
     dismissed = true;
     dismissTransient();
@@ -289,10 +294,11 @@ export function Tooltip(props: TooltipProps) {
             visibility: position() ? 'visible' : 'hidden',
             'max-width': `min(24rem, ${bounds().width}px)`,
             'max-height': `${bounds().height}px`,
-            'overflow-y': 'auto',
           }}
         >
-          {props.content}
+          <div style={{ 'max-height': `calc(${bounds().height}px - 0.5rem - 2px)`, 'overflow-y': 'auto' }}>
+            {props.content}
+          </div>
           <div
             class={cn('absolute h-0 w-0', tooltipArrowClass(resolvedPlacement()))}
             style={position() ? tooltipArrowStyle(position()!) : undefined}
