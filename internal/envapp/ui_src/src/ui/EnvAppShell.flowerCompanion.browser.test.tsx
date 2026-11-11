@@ -69,6 +69,17 @@ vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
   } };
 });
 
+let pluginDocumentFixture = false;
+vi.mock('./plugins/PluginSurfaceFrame', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./plugins/PluginSurfaceFrame')>();
+  return { ...actual, PluginSurfaceBody: (props: Parameters<typeof actual.PluginSurfaceBody>[0]) => {
+    if (!pluginDocumentFixture) return <actual.PluginSurfaceBody {...props} />;
+    onMount(() => props.registerClose?.(async () => true));
+    onCleanup(() => props.registerClose?.(null));
+    return <iframe title="Plugin continuity fixture" srcdoc="<body><input aria-label='Plugin draft' value='Retained plugin draft'></body>" />;
+  } };
+});
+
 vi.mock('./reconnect/createEnvAppAssetRecovery', () => ({
   createEnvAppAssetRecovery: () => ({ reason: assetRecoveryReason }),
 }));
@@ -1251,6 +1262,7 @@ beforeEach(() => {
   testRealFlowerLauncher = false;
   testRealFlowerPreview = false;
   testRealPluginCenter = false;
+  pluginDocumentFixture = false;
   pluginCreationNavigationFixture = undefined;
   pluginCreationInventory = undefined;
   setAssetRecoveryReason(null);
@@ -2307,6 +2319,68 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       }
     },
   );
+
+  it.each(['activity', 'workbench', 'mobile'] as const)('keeps Plugin Center and its document stable through real card/detail opens in %s', async mode => {
+    testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
+    pluginDocumentFixture = true;
+    await page.viewport(mode === 'mobile' ? 390 : 1280, 800);
+    pluginCreationInventory = { items: Array.from({ length: 16 }, (_, index) => {
+      const target = { pluginID: `dev.example.focus${index}`, pluginInstanceID: `installed-${index}`, surfaceID: 'focus.view', expectedManagementRevision: 1 };
+      return { inventoryKey: `instance:installed-${index}`, pluginID: target.pluginID, pluginInstanceID: target.pluginInstanceID,
+        displayName: `Focus ${String(index).padStart(2, '0')}`, description: 'A retained plugin document', lifecycleState: 'enabled', trustBadge: 'unknown',
+        managementRevision: 1, publisher: 'Example', category: 'productivity', iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false,
+        defaultLaunchTarget: target, launchTargets: [target] };
+    }) };
+    if (mode === 'mobile') await mountProductionMobileShell(); else await mountShell();
+    pluginCreationSessionReady?.();
+    await flushAsync();
+    await page.elementLocator(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!).click();
+    await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
+    await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
+    const center = document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')!;
+    const search = center.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
+    await page.elementLocator(search).fill('Focus');
+    if (mode === 'workbench') await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+    const list = center.querySelector<HTMLElement>('[data-plugin-center-list]')!;
+    for (const entry of ['card', 'detail']) {
+      const card = center.querySelector<HTMLElement>('[data-plugin-directory-card="instance:installed-9"]')!;
+      if (entry === 'detail') await page.elementLocator(card.querySelector('[data-plugin-center-item]')!).click();
+      const trigger = entry === 'card' ? card.querySelector<HTMLButtonElement>('[data-plugin-center-card-primary]')!
+        : center.querySelector<HTMLButtonElement>('[data-plugin-center-details="instance:installed-9"] [data-plugin-action="open"]')!;
+      await page.elementLocator(trigger).click();
+      const scrollTop = list.scrollTop;
+      await expect.element(page.getByRole('dialog', { name: /dev.example.focus9/ })).toBeVisible();
+      const windowSurface = document.querySelector<HTMLElement>('[data-redeven-plugin-activity-window]')!;
+      const frame = windowSurface.querySelector<HTMLIFrameElement>('iframe')!;
+      await expect.poll(() => frame.contentDocument?.querySelector('input')?.value).toBe('Retained plugin draft');
+      const pluginDocument = frame.contentDocument;
+      expect(center.dataset.pageVisible).toBe('true');
+      expect(center.inert).toBe(mode === 'mobile');
+      expect(search.value).toBe('Focus');
+      if (mode !== 'mobile') {
+        for (const nextMode of ['Activity', 'Workbench']) {
+          await page.getByRole('tab', { name: nextMode, exact: true }).click();
+          await expect.element(page.elementLocator(windowSurface)).toBeVisible();
+          expect(frame.contentDocument).toBe(pluginDocument);
+          expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+          expect(center.dataset.pageVisible).toBe('true');
+        }
+      }
+      await page.screenshot({ path: `__screenshots__/plugin-center-open-${mode}-${entry}.png` });
+      await page.elementLocator(windowSurface).getByRole('button', { name: 'Close', exact: true }).click();
+      await expect.poll(() => document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+      expect(center.dataset.pageVisible).toBe('true');
+      expect(center.inert).toBe(false);
+      expect(search.value).toBe('Focus');
+      expect(list.scrollTop).toBe(scrollTop);
+      await expect.poll(() => document.activeElement).toBe(trigger);
+      if (entry === 'detail') expect(center.querySelector('[data-plugin-center-details]')?.getAttribute('data-plugin-center-details')).toBe('instance:installed-9');
+    }
+    await userEvent.keyboard('{Escape}');
+    expect(center.dataset.pageVisible).toBe('true');
+    await page.elementLocator(center.querySelector('[data-plugin-center-close]')!).click();
+    expect(center.dataset.pageVisible).toBe('false');
+  });
 
   it.each([1280, 390])('opens creation, history, marketplace and source review directly from the plugin panel at %i px', async width => {
     testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;

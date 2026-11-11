@@ -434,6 +434,7 @@ describe('ActivityPluginSurfaceWindow', () => {
 
     dispose?.();
     dispose = undefined;
+    await Promise.resolve();
     expect(document.activeElement).toBe(trigger);
   });
 });

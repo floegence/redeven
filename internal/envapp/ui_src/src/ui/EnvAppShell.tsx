@@ -373,8 +373,10 @@ const EnvWorkbenchPage = lazy(() => import('./workbench/EnvWorkbenchPage').then(
 
 type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation';
 
+type PluginWindowOwner = Readonly<{ kind: 'center' } | { kind: 'creation'; id: string }>;
+
 type ActivityPluginWindow = Readonly<{
-  creationID?: string;
+  owner?: PluginWindowOwner;
   instanceID: string;
   targetKey: string;
   target: Accessor<PluginSurfaceLaunchTarget>;
@@ -1983,10 +1985,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     })
   ));
 
-  const workbenchPluginCenterBlocking = () => settingsSession.present() || pluginCenterOpen();
   const initialPluginDraft = new URL(window.location.href).searchParams.get('plugin_draft');
   const [pluginCreationOpen, setPluginCreationOpen] = createSignal(Boolean(initialPluginDraft));
   const pluginPageOpen = () => pluginCenterOpen() || pluginCreationOpen();
+  const workbenchPluginFocusBlocked = () => settingsSession.present() || pluginPageOpen();
   const [pluginCreationProjectID, setPluginCreationProjectID] = createSignal(initialPluginDraft || 'new');
   const [pluginCreationReference, setPluginCreationReference] = createSignal<string>();
   const [pluginCreationURL, setPluginCreationURL] = createSignal(window.location.href);
@@ -2065,7 +2067,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         const projection = await refreshCreationInventory();
         const item = projection.items.find(item => item.pluginInstanceID === instanceID);
         if (!item?.defaultLaunchTarget) throw pluginSurfaceFailure();
-        await openPluginSurface(item.defaultLaunchTarget, { activityPlacement: 'window', creationID });
+        await openPluginSurface(item.defaultLaunchTarget, { windowOwner: { kind: 'creation', id: creationID } });
       }}
       renderFlower={options => <EnvAIPage draftCoordinator={flowerDraftCoordinator} embeddedConversation={options.embeddedConversation}
         prepareTurnRoute={options.prepareTurnRoute} presentation="full" engaged={pluginCreationOpen()} transcriptVisible={pluginCreationOpen() && !settingsSession.present()}
@@ -2198,29 +2200,24 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return workbenchPluginSurfaceController;
   };
 
-  const [pendingWorkbenchPluginFocus, setPendingWorkbenchPluginFocus] = createSignal<{
-    controller: WorkbenchPluginSurfaceController; target: PluginSurfaceLaunchTarget; owner: object | false;
-  } | null>(null);
-  createEffect(() => {
-    const request = pendingWorkbenchPluginFocus();
-    if (!request || workbenchPluginCenterBlocking()) return;
-    setPendingWorkbenchPluginFocus(null);
-    // IMPORTANT: Floe releases modal isolation at presence exit, not at close.
-    // Focus only that admitted widget after the same owner regains input.
+  const requestWorkbenchPluginFocus = (
+    controller: WorkbenchPluginSurfaceController, target: PluginSurfaceLaunchTarget, owner: object | false,
+  ) => {
+    // Focus only while the admitted widget still owns the foreground. Placement
+    // completion cannot dismiss or steal focus from a later page or modal.
     queueMicrotask(() => {
-      if (viewMode() === 'workbench' && !workbenchPluginCenterBlocking()
-        && pluginInventorySource() === request.owner && canOpenPluginSurfaces()
-        && workbenchPluginSurfaceController === request.controller
-        && resolveCurrentPluginSurfaceTarget(request.target)?.expectedManagementRevision === request.target.expectedManagementRevision) {
-        request.controller.focus(request.target);
+      if (viewMode() === 'workbench' && !workbenchPluginFocusBlocked()
+        && pluginInventorySource() === owner && canOpenPluginSurfaces()
+        && workbenchPluginSurfaceController === controller
+        && resolveCurrentPluginSurfaceTarget(target)?.expectedManagementRevision === target.expectedManagementRevision) {
+        controller.focus(target);
       }
     });
-  });
+  };
 
   type PluginSurfaceOpenOptions = Readonly<{
     workbenchPlacement?: WorkbenchCanvasWidgetPlacement;
-    activityPlacement?: 'window';
-    creationID?: string;
+    windowOwner?: PluginWindowOwner;
   }>;
 
   const performOpenPluginSurface = async (
@@ -2228,7 +2225,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     options: PluginSurfaceOpenOptions,
     mode: EnvViewMode,
   ) => {
-    if (pluginSessionRetired() || options.creationID && options.creationID !== pluginCreationOwner()) throw pluginSurfaceFailure();
+    const windowOwner = options.windowOwner;
+    const creationIsCurrent = () => windowOwner?.kind !== 'creation' || windowOwner.id === pluginCreationOwner();
+    if (pluginSessionRetired() || !creationIsCurrent()) throw pluginSurfaceFailure();
     const currentTarget = resolveCurrentPluginSurfaceTarget(target);
     if (
       !currentTarget
@@ -2236,7 +2235,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     ) {
       throw pluginSurfaceFailure();
     }
-    if (mode === 'workbench' && !options.creationID) {
+    if (mode === 'workbench' && !windowOwner) {
       const owner = pluginInventorySource();
       const controller = await resolveWorkbenchPluginSurfaceController();
       if (options.workbenchPlacement) {
@@ -2245,46 +2244,42 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         await controller.open(currentTarget);
       }
       updatePluginPanel({ open: false });
-      closePluginCenter();
-      settingsSession.close();
-      if (viewMode() === mode) setPendingWorkbenchPluginFocus({ controller, target: currentTarget, owner });
+      if (viewMode() === mode && !workbenchPluginFocusBlocked()) requestWorkbenchPluginFocus(controller, currentTarget, owner);
       return;
     }
     const targetKey = pluginSurfaceTargetKey(currentTarget);
-    // A retained page keeps its own slot; successful placement leaves management.
-    const existingPage = !options.activityPlacement && [...activityPluginPageRuntimes.entries()].find(([, runtime]) => {
+    // A page-owned window never takes over another retained page or canvas slot.
+    const existingPage = !windowOwner && [...activityPluginPageRuntimes.entries()].find(([, runtime]) => {
       const target = runtime.target();
       return target && pluginSurfaceTargetKey(target) === targetKey;
     });
     if (existingPage) {
       existingPage[1].setTarget(currentTarget);
-      if (viewMode() === mode) setEnvSidebarActiveTab(pluginActivityComponentID(existingPage[0]), { openSidebar: false });
+      if (viewMode() === mode && !workbenchPluginFocusBlocked()) setEnvSidebarActiveTab(pluginActivityComponentID(existingPage[0]), { openSidebar: false });
       updatePluginPanel({ open: false });
-      closePluginCenter();
-      settingsSession.close();
       return;
     }
-    const existingWindow = activityPluginWindows().find((window) => window.targetKey === targetKey && window.creationID === options.creationID);
+    const existingWindow = activityPluginWindows().find((window) => window.targetKey === targetKey
+      && window.owner?.kind === windowOwner?.kind
+      && (window.owner?.kind !== 'creation' || windowOwner?.kind === 'creation' && window.owner.id === windowOwner.id));
     if (!existingWindow && activityPluginWindows().length >= MAX_ACTIVITY_PLUGIN_WINDOWS) {
       const leastRecentlyActive = activityPluginWindows()[0];
       await activityPluginCloseRequests.get(leastRecentlyActive.instanceID)?.();
       if (activityPluginWindows().includes(leastRecentlyActive)) throw new Error(i18n.t('uiCopy.plugin.surfaceCleanupFailed'));
-      if (options.creationID && options.creationID !== pluginCreationOwner()) return;
+      if (!creationIsCurrent()) throw pluginSurfaceFailure();
     }
     const instanceID = existingWindow?.instanceID ?? `activity_plugin_surface_${++nextActivityPluginWindowID}`;
     if (existingWindow) {
       existingWindow.setTarget(currentTarget);
     } else {
       const [target, setTarget] = createSignal(currentTarget);
-      setActivityPluginWindows(windows => [...windows, { instanceID, targetKey, target, setTarget, creationID: options.creationID }]);
+      setActivityPluginWindows(windows => [...windows, { instanceID, targetKey, target, setTarget, owner: windowOwner }]);
     }
-    // IMPORTANT: Product modals sit above ordinary plugin windows. Close only
-    // after successful placement; visibility/focus waits for the modal exit.
-    closePluginCenter();
-    settingsSession.close();
+    // Placement cannot dismiss its owning page or a subsequently opened modal.
+    // Settings retains isolation through exit; the window waits for visibility.
     requestPluginWindowFocus(instanceID);
     updatePluginPanel({ open: false });
-    if (!options.activityPlacement && viewMode() === mode) activateActivitySurface(lastActivitySurface(), { persist: false });
+    if (!windowOwner && viewMode() === mode && !workbenchPluginFocusBlocked()) activateActivitySurface(lastActivitySurface(), { persist: false });
   };
 
   let pluginPlacementTail: Promise<unknown> = Promise.resolve();
@@ -2301,12 +2296,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     options: PluginSurfaceOpenOptions = {},
   ): Promise<void> => {
     const mode = viewMode();
-    // Capture authoring placement at the click, before queued closes can change
-    // navigation. Launcher and installed-preview actions share the same owner.
-    const creationID = options.creationID ?? pluginCreationOwner() ?? undefined;
-    const placement: PluginSurfaceOpenOptions = creationID
-      ? { ...options, activityPlacement: 'window', creationID }
-      : options;
+    // Capture the page owner before queueing. Completion never navigates away
+    // from Center, creation, or a destination chosen while placement was pending.
+    const creationID = pluginCreationOwner();
+    const placement: PluginSurfaceOpenOptions = { ...options, windowOwner: options.windowOwner
+      ?? (creationID ? { kind: 'creation', id: creationID } : pluginCenterOpen() ? { kind: 'center' } : undefined) };
     return serializePluginPlacementOperation(() => performOpenPluginSurface(target, placement, mode));
   };
   const performOpenPinnedActivityPlugin = async (
@@ -2327,9 +2321,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!currentTarget) throw pluginSurfaceFailure();
 
     updatePluginPanel({ open: false });
-    closePluginCenter();
-    setPluginCenterSelectedInventoryKey(undefined);
-    const existingWindow = activityPluginWindows().find((window) => !window.creationID && window.targetKey === pluginSurfaceTargetKey(currentTarget));
+    const existingWindow = activityPluginWindows().find((window) => !window.owner && window.targetKey === pluginSurfaceTargetKey(currentTarget));
     if (existingWindow) {
       requestPluginWindowFocus(existingWindow.instanceID);
       if (viewMode() === 'activity') activateActivitySurface(lastActivitySurface(), { persist: false });
@@ -2346,9 +2338,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
     if (viewMode() === 'activity') setEnvSidebarActiveTab(pluginActivityComponentID(inventoryKey), { openSidebar: false });
   };
-  const openPinnedActivityPlugin = (inventoryKey: string): Promise<void> => (
-    serializePluginPlacementOperation(() => performOpenPinnedActivityPlugin(inventoryKey))
-  );
+  const openPinnedActivityPlugin = (inventoryKey: string): Promise<void> => {
+    // Only the explicit navigation leaves Center, at the click. Restoration or
+    // queued completion must not dismiss a page the user opened in the meantime.
+    closePluginCenter();
+    setPluginCenterSelectedInventoryKey(undefined);
+    return serializePluginPlacementOperation(() => performOpenPinnedActivityPlugin(inventoryKey));
+  };
 
   const performPluginCenterManagementCommand = async (
     command: Exclude<PluginLifecycleCommand, { type: 'open_surface' }>,
@@ -2412,7 +2408,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         pluginInstanceID: command.pluginInstanceID,
         surfaceID: command.surfaceID,
         expectedManagementRevision: command.expectedManagementRevision,
-      }, { activityPlacement: 'window' });
+      }, { windowOwner: { kind: 'center' } });
     }
     return serializePluginPlacementOperation(async () => {
       await performPluginCenterManagementCommand(command, signal);
@@ -4507,6 +4503,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
 
   const openSurface = (surfaceId: EnvSurfaceId, options?: EnvOpenSurfaceOptions) => {
+    if (options?.reason === 'mode_restore' && pluginPageOpen()) return;
     if (pluginCreationOpen()) { leavePluginCreation(() => openSurface(surfaceId, options)); return; }
     closePluginCenter();
     const targetSurface = resolveOpenSurfaceTarget(surfaceId, options);
@@ -5538,20 +5535,20 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       <div
         class={`h-full min-h-0 ${recoveryBlocking() ? 'pointer-events-none' : ''}`}
         style={{ visibility: pluginPageOpen() ? 'hidden' : undefined }}
-        inert={recoveryBlocking() || workbenchPluginCenterBlocking() || pluginCreationOpen()}
-        aria-hidden={recoveryBlocking() || workbenchPluginCenterBlocking() || pluginCreationOpen() ? 'true' : undefined}
+        inert={recoveryBlocking() || workbenchPluginFocusBlocked()}
+        aria-hidden={recoveryBlocking() || workbenchPluginFocusBlocked() ? 'true' : undefined}
       >
         <Show when={activityContentAvailable()}>
           <FlowerContextSource id="workbench:canvas" pageID="workbench" pageName="Workbench" mode="workbench">
           <EnvWorkbenchPage
-            inputEnabled={viewMode() === 'workbench' && !pluginCreationOpen() && !workbenchPluginCenterBlocking() && !recoveryBlocking()}
+            inputEnabled={viewMode() === 'workbench' && !workbenchPluginFocusBlocked() && !recoveryBlocking()}
             dockItems={pluginDockItems()}
             registerExternalDockDragController={setExternalDockDragController}
             dockActions={workbenchDockActions()}
             pluginSurfaceHost={{
               coordinator: pluginSurfaceCoordinator,
               confirmationQueue: pluginConfirmationQueue,
-              workbenchVisible: () => viewMode() === 'workbench' && !pluginCreationOpen() && !workbenchPluginCenterBlocking(),
+              workbenchVisible: () => viewMode() === 'workbench' && !workbenchPluginFocusBlocked(),
               resolveTarget: resolveCurrentPluginSurfaceTarget,
               resolveSurface: resolvePluginSurface,
               refreshInventory: refreshPluginSurfaceInventory,
@@ -5590,8 +5587,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   );
 
   // IMPORTANT: Retain window owners while Settings owns focus and isolation.
-  const visiblePluginWindows = createMemo(() => workbenchPluginCenterBlocking() ? [] : activityPluginWindows().filter(window => pluginCreationOpen()
-    ? window.creationID === pluginCreationOwner() : !window.creationID && viewMode() === 'activity'));
+  const visiblePluginWindows = createMemo(() => settingsSession.present() || recoveryBlocking() ? [] : activityPluginWindows().filter(window => {
+    if (window.owner?.kind === 'center') return pluginCenterOpen();
+    if (window.owner?.kind === 'creation') return window.owner.id === pluginCreationOwner();
+    return !pluginPageOpen() && viewMode() === 'activity';
+  }));
   const mobilePluginModalOpen = () => layout.isMobile() && visiblePluginWindows().length > 0;
 
   const standaloneReady = () => runtimeConnectionEstablished() && activityContentAvailable();

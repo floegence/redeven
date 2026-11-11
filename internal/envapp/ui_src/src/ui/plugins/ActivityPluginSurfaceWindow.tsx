@@ -63,6 +63,11 @@ export function ActivityPluginSurfaceWindow(props: ActivityPluginSurfaceWindowPr
   const restoreFocus = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
     ? document.activeElement
     : null;
+  const restoreOriginFocus = () => queueMicrotask(() => {
+    if (restoreFocus?.isConnected && !restoreFocus.closest('[inert], [aria-hidden="true"]')) {
+      restoreFocus.focus({ preventScroll: true });
+    }
+  });
 
   const title = () => i18n.t('uiCopy.plugin.activityWindowTitle', {
     plugin: props.target.displayName ?? props.target.pluginID,
@@ -104,7 +109,11 @@ export function ActivityPluginSurfaceWindow(props: ActivityPluginSurfaceWindowPr
           const closed = await close();
           if (disposed) return;
           if (closed) {
+            const returnToOrigin = props.active && windowVisible();
             props.onClosed(props.instanceID);
+            // Removal changes active/visible before owner cleanup. Restore only
+            // after mobile isolation is released, and never to a hidden page.
+            if (returnToOrigin) restoreOriginFocus();
           } else {
             setCloseFailed(true);
           }
@@ -284,7 +293,7 @@ export function ActivityPluginSurfaceWindow(props: ActivityPluginSurfaceWindowPr
     settleQueuedClose?.();
     props.registerRequestClose?.(props.instanceID, null);
     bindSurface(null);
-    if (props.active && restoreFocus?.isConnected) restoreFocus.focus();
+    if (props.active && props.visible) restoreOriginFocus();
   });
 
   return (

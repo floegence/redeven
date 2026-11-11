@@ -3928,12 +3928,12 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
-  it.each([false, true])('hands Plugin Center to opened Activity windows and retains its selection: mobile=%s', async (isMobile) => {
+  it.each([{ mode: 'activity', isMobile: false }, { mode: 'activity', isMobile: true }, { mode: 'workbench', isMobile: false }])('retains Plugin Center when opening and closing windows: $mode mobile=$isMobile', async ({ mode, isMobile }) => {
     layoutIsMobile = isMobile;
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
-    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', mode);
     const host = document.createElement('div');
     document.body.append(host);
     const { EnvAppShell } = await import('./EnvAppShell');
@@ -3945,13 +3945,13 @@ describe('EnvAppShell environment entry affordances', () => {
       const center = host.querySelector('[data-plugin-center-view]');
       const target = examplePluginProjection('enabled').items[0].defaultLaunchTarget!;
       const open = () => pluginCenterViewState.lastProps.onCommand({ type: 'open_surface', ...target }, new AbortController().signal);
-      const expectCenter = (present = true) => {
+      const expectCenter = () => {
         expect(sidebarActiveTabValue).toBe('terminal');
-        if (present) expect(host.querySelector('[data-plugin-center-view]')).toBe(center);
-        else { expect(center?.isConnected).toBe(true); expect(pluginCenterViewState.lastProps.visible).toBe(false); }
+        expect(host.querySelector('[data-plugin-center-view]')).toBe(center);
+        expect(pluginCenterViewState.lastProps.visible).toBe(true);
         expect(pluginCenterViewState.lastProps.selectedInventoryKey).toBe('instance:plugin_example_metrics');
-        if (present) expectPluginCenterStandalone(host);
-        else expect(new URL(window.location.href).searchParams.has('settings')).toBe(false);
+        expectPluginCenterStandalone(host);
+        expect(workbenchPluginSurfaceState.open).not.toHaveBeenCalled();
       };
       await expect(pluginCenterViewState.lastProps.onCommand({
         type: 'open_surface', ...target, expectedManagementRevision: 10,
@@ -3959,9 +3959,8 @@ describe('EnvAppShell environment entry affordances', () => {
       expectCenter();
       expect(host.querySelector('[data-placement="activity"]')).toBeNull();
       await open();
-      await flushUntil(() => !host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]'));
       await flushUntil(() => Boolean(host.querySelector('[data-placement="activity"]')));
-      expectCenter(false);
+      expectCenter();
       const surface = host.querySelector('[data-placement="activity"]')!;
       const frame = surface.querySelector('iframe');
       const instanceID = pluginSurfaceFrameState.lastProps.instanceID;
@@ -3970,8 +3969,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => Boolean(host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]')));
       expectCenter();
       await open();
-      await flushUntil(() => !host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]'));
-      expectCenter(false);
+      expectCenter();
       expect(host.querySelectorAll('[data-placement="activity"]')).toHaveLength(1);
       expect(surface.querySelector('iframe')).toBe(frame);
       expect(pluginSurfaceFrameState.lastProps.instanceID).toBe(instanceID);
@@ -3980,17 +3978,100 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(Boolean(background.inert)).toBe(isMobile);
       host.querySelector<HTMLButtonElement>('[aria-label="Close Plugin Surface"]')!.click();
       await flushUntil(() => !host.querySelector('[data-placement="activity"]'));
-      expectCenter(false);
+      expectCenter();
       expect(background.inert).toBe(false);
       await pluginPanelState.lastProps.onOpenPluginDetails('instance:plugin_example_metrics');
       await flushUntil(() => Boolean(host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]')));
       expectCenter();
       await open();
-      await flushUntil(() => !host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]'));
-      expectCenter(false);
+      expectCenter();
       expect(pluginSurfaceFrameState.lastProps.instanceID).not.toBe(instanceID);
     } finally { dispose(); }
   }, 10000);
+
+  it.each(['activity', 'workbench'] as const)('isolates Center launcher windows from ordinary slots and retains them under Settings in %s', async mode => {
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', mode);
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    const projection = examplePluginProjection('enabled');
+    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(projection);
+    const host = document.createElement('div'); document.body.append(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    const release = deferred<void>();
+    try {
+      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.action === 'open_surface'), 80);
+      const launch = () => pluginPanelState.lastProps.onOpenPluginSurface(projection.items[0].defaultLaunchTarget);
+      await launch();
+      if (mode === 'activity') await flushUntil(() => Boolean(pluginSurfaceFrameState.lastProps));
+      const ordinary = mode === 'activity' ? pluginSurfaceFrameState.lastProps : undefined;
+      await pluginPanelState.lastProps.onOpenCenter();
+      await flushUntil(() => Boolean(pluginCenterViewState.lastProps));
+      await launch();
+      await flushUntil(() => Boolean(pluginSurfaceFrameState.lastProps) && pluginSurfaceFrameState.lastProps !== ordinary);
+      const centerWindow = pluginSurfaceFrameState.lastProps;
+      expect(centerWindow.visible).toBe(true);
+      expect(ordinary?.visible ?? false).toBe(false);
+      expect(workbenchPluginSurfaceState.open).toHaveBeenCalledTimes(mode === 'workbench' ? 1 : 0);
+      await launch();
+      expect(pluginSurfaceFrameState.lastProps).toBe(centerWindow);
+      const closing = centerWindow.serializeClose(async () => {
+        await release.promise;
+        centerWindow.onClosed(centerWindow.instanceID);
+      });
+      const opening = launch();
+      host.querySelector<HTMLButtonElement>('[data-testid="mock-open-flower-settings"]')!.click();
+      await flushUntil(() => Boolean(document.querySelector('.redeven-unified-settings-dialog')));
+      release.resolve();
+      await Promise.all([closing, opening]);
+      await flushUntil(() => pluginSurfaceFrameState.lastProps !== centerWindow);
+      const replacement = pluginSurfaceFrameState.lastProps;
+      expect(replacement.visible).toBe(false);
+      expect(document.querySelector('.redeven-unified-settings-dialog')).not.toBeNull();
+      host.querySelector<HTMLButtonElement>('[data-testid="mock-back-to-flower"]')!.click();
+      await flushUntil(() => pluginCenterViewState.lastProps.visible);
+      expect(replacement.visible).toBe(true);
+      pluginCenterViewState.lastProps.onClose();
+      expect(replacement.visible).toBe(false);
+      expect(ordinary?.visible ?? true).toBe(true);
+      await pluginPanelState.lastProps.onOpenCenter();
+      expect(replacement.visible).toBe(true);
+      expect(pluginSurfaceFrameState.propsByInstanceID.get(replacement.instanceID)).toBe(replacement);
+    } finally { release.resolve(); dispose(); }
+  }, 15000);
+
+  it('does not let a queued pinned-page click dismiss a subsequently reopened Center', async () => {
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    const projection = examplePluginProjection('enabled');
+    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(projection);
+    const host = document.createElement('div'); document.body.append(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    const release = deferred<void>();
+    try {
+      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.action === 'open_surface'), 80);
+      await pluginPanelState.lastProps.onSetPluginPin('activity', 'instance:plugin_example_metrics', true);
+      const activityID = 'redeven.plugin.activity:instance%3Aplugin_example_metrics';
+      await flushUntil(() => Boolean(findActivityButton(host, activityID)));
+      await pluginPanelState.lastProps.onOpenCenter();
+      await flushUntil(() => Boolean(pluginCenterViewState.lastProps));
+      await pluginPanelState.lastProps.onOpenPluginSurface(projection.items[0].defaultLaunchTarget);
+      await flushUntil(() => Boolean(pluginSurfaceFrameState.lastProps));
+      const centerWindow = pluginSurfaceFrameState.lastProps;
+      const closing = centerWindow.serializeClose(async () => {
+        await release.promise;
+        centerWindow.onClosed(centerWindow.instanceID);
+      });
+      findActivityButton(host, activityID)!.click();
+      await pluginPanelState.lastProps.onOpenCenter();
+      release.resolve();
+      await closing;
+      await flushUntil(() => sidebarActiveTabValue === activityID);
+      expect(pluginCenterViewState.lastProps.visible).toBe(true);
+    } finally { release.resolve(); dispose(); }
+  }, 15000);
 
   it('opens from Plugin Center without navigating to or replacing a retained pinned page', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -4030,44 +4111,45 @@ describe('EnvAppShell environment entry affordances', () => {
     } finally { dispose(); }
   }, 10000);
 
-  it.each([false, true])('waits for successful Workbench placement before leaving the page and focusing: navigation=%s', async changeMode => {
+  it.each(['none', 'center', 'settings', 'activity'] as const)('keeps later navigation intact when ordinary Workbench placement completes: %s', async destination => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'workbench');
-    const host = document.createElement('div');
-    document.body.append(host);
+    const host = document.createElement('div'); document.body.append(host);
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
+    const placement = deferred<undefined>();
     try {
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'plugin'), 60);
-      await pluginPanelState.lastProps.onOpenCenter();
-      await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
       const target = examplePluginProjection('enabled').items[0].defaultLaunchTarget!;
-      const open = () => pluginCenterViewState.lastProps.onCommand({ type: 'open_surface', ...target }, new AbortController().signal);
+      const open = () => pluginPanelState.lastProps.onOpenPluginSurface(target);
       workbenchPluginSurfaceState.open.mockRejectedValueOnce(new Error('Placement unavailable'));
-      await expect(open()).rejects.toThrow('Placement unavailable');
-      expect(host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]')).not.toBeNull();
-      const placement = deferred<undefined>();
+      await open();
+      expect(notificationErrorMock).toHaveBeenCalledTimes(1);
       workbenchPluginSurfaceState.open.mockReturnValueOnce(placement.promise);
       const opening = open();
-      await flushAsync();
+      await flushUntil(() => workbenchPluginSurfaceState.open.mock.calls.length === 2);
       expect(workbenchPluginSurfaceState.focus).not.toHaveBeenCalled();
-      expect(pluginCenterViewState.lastProps.visible).toBe(true);
-      if (changeMode) {
+      if (destination === 'center') await pluginPanelState.lastProps.onOpenCenter();
+      if (destination === 'settings') {
+        host.querySelector<HTMLButtonElement>('[data-testid="mock-open-flower-settings"]')!.click();
+        await flushUntil(() => Boolean(document.querySelector('.redeven-unified-settings-dialog')));
+      }
+      if (destination === 'activity') {
         findButtonByText(host, 'Activity')!.click();
         await flushUntil(() => window.localStorage.getItem('redeven_envapp_desktop_view_mode') === 'activity');
       }
       placement.resolve(undefined);
-      await opening;
-      await flushAsync();
-      if (changeMode) expect(workbenchPluginSurfaceState.focus).not.toHaveBeenCalled();
-      else expect(workbenchPluginSurfaceState.focus).toHaveBeenCalledExactlyOnceWith(target);
-      await flushUntil(() => !host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]'), 60);
+      await opening; await flushAsync();
+      if (destination === 'none') expect(workbenchPluginSurfaceState.focus).toHaveBeenCalledExactlyOnceWith(target);
+      else expect(workbenchPluginSurfaceState.focus).not.toHaveBeenCalled();
+      if (destination === 'center') expect(pluginCenterViewState.lastProps.visible).toBe(true);
+      if (destination === 'settings') expect(document.querySelector('.redeven-unified-settings-dialog')).not.toBeNull();
       expect(workbenchPluginSurfaceState.open).toHaveBeenLastCalledWith(target);
       expect(host.querySelector('[data-placement="activity"]')).toBeNull();
-      expect(window.localStorage.getItem('redeven_envapp_desktop_view_mode')).toBe(changeMode ? 'activity' : 'workbench');
-    } finally { dispose(); }
+      expect(window.localStorage.getItem('redeven_envapp_desktop_view_mode')).toBe(destination === 'activity' ? 'activity' : 'workbench');
+    } finally { placement.resolve(undefined); dispose(); }
   }, 10000);
 
   it.each(['files', 'workbench'] as const)('does not undo navigation to %s when a Plugin Center open waits for closure', async (destination) => {
@@ -4109,7 +4191,8 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(sidebarActiveTabValue).toBe(selectedTab);
       expect(window.localStorage.getItem('redeven_envapp_desktop_view_mode')).toBe(destination === 'files' ? 'activity' : 'workbench');
       expect(host.querySelectorAll('[data-placement="activity"]')).toHaveLength(1);
-      expect(pluginSurfaceFrameState.lastProps.visible).toBe(destination === 'files');
+      expect(pluginSurfaceFrameState.lastProps.visible).toBe(destination === 'workbench');
+      expect(pluginCenterViewState.lastProps.visible).toBe(destination === 'workbench');
       expect(workbenchPluginSurfaceState.open).not.toHaveBeenCalled();
     } finally { release.resolve(undefined); dispose(); }
   }, 10000);
@@ -4191,6 +4274,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onRefresh));
       await pluginCenterViewState.lastProps.onRefresh();
+      pluginCenterViewState.lastProps.onClose();
       await pluginPanelState.lastProps.onOpenPluginSurface({
         ...revisionTwelveProjection.items[0].defaultLaunchTarget,
       });
@@ -4501,7 +4585,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
-  it.each(['restore', 'removed', 'unpinned', 'missing-surface', 'denied', 'offline', 'user-navigation'] as const)(
+  it.each(['restore', 'removed', 'unpinned', 'missing-surface', 'denied', 'offline', 'user-navigation', 'plugin-center'] as const)(
     'validates a saved dynamic Activity page: %s', async scenario => {
       getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
       getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -4531,11 +4615,16 @@ describe('EnvAppShell environment entry affordances', () => {
           expect(window.localStorage.getItem(navigation.key)).toBe(stored);
         }
         if (scenario === 'user-navigation') findActivityButton(host, 'files')!.click();
+        if (scenario === 'plugin-center') {
+          await pluginPanelState.lastProps.onOpenCenter();
+          await flushUntil(() => Boolean(pluginCenterViewState.lastProps));
+        }
         if (scenario === 'offline') reject(new Error('Inventory offline'));
         else resolve(scenario === 'removed' ? { ...examplePluginProjection('enabled'), items: [] } : examplePluginProjection('enabled'));
-        const expected = scenario === 'restore' ? 'redeven.plugin.activity:instance%3Aplugin_example_metrics' : scenario === 'user-navigation' ? 'files' : 'ports';
+        const expected = scenario === 'restore' || scenario === 'plugin-center' ? 'redeven.plugin.activity:instance%3Aplugin_example_metrics' : scenario === 'user-navigation' ? 'files' : 'ports';
         await flushUntil(() => sidebarActiveTabValue === expected, 100);
-        if (scenario === 'restore') {
+        if (scenario === 'plugin-center') expect(pluginCenterViewState.lastProps.visible).toBe(true);
+        if (scenario === 'restore' || scenario === 'plugin-center') {
           await flushUntil(() => Boolean(host.querySelector('[data-activity-plugin-surface-page]')), 60);
           expect(JSON.parse(window.localStorage.getItem(navigation.key)!).target).toEqual({ kind: 'plugin', pluginInstanceID: target.pluginInstanceID, pluginID: target.pluginID, surfaceID: target.surfaceID });
         } else if (scenario === 'offline') expect(window.localStorage.getItem(navigation.key)).toBe(stored);
@@ -4996,6 +5085,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(windows).toHaveLength(9);
       expect(windows.some((window) => window.dataset.pluginInstanceId === 'plugini_activity_1')).toBe(true);
       expect(windows.some((window) => window.dataset.pluginInstanceId === 'plugini_activity_10')).toBe(false);
+      expect(pluginCenterViewState.lastProps.visible).toBe(true);
     } finally {
       dispose();
     }
@@ -5317,6 +5407,29 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
+  it('does not replace Plugin Center with a delayed startup Flower restoration', async () => {
+    window.localStorage.setItem('redeven_envapp_active_tab', 'ai');
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'workbench');
+    const runtime = deferred<any>();
+    getLocalRuntimeMock.mockReturnValue(runtime.promise);
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    const host = document.createElement('div'); document.body.append(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    try {
+      await flushUntil(() => Boolean(pluginPanelState.lastProps));
+      await pluginPanelState.lastProps.onOpenCenter();
+      await flushUntil(() => Boolean(pluginCenterViewState.lastProps));
+      const center = host.querySelector('[data-redeven-plugin-center-page]');
+      runtime.resolve({ env_public_id: 'env_local', effective_run_mode: 'local' });
+      await flushUntil(() => connectMock.mock.calls.length > 0 && pluginCenterViewState.lastProps.canOpenPluginSurfaces, 80);
+      await flushAsync();
+      expect(pluginCenterViewState.lastProps.visible).toBe(true);
+      expect(host.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+    } finally { runtime.resolve(null); dispose(); }
+  }, 15000);
+
   it('retains standalone Plugin Center on mode changes and preserves it through recoverable loss', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -5375,6 +5488,8 @@ describe('EnvAppShell environment entry affordances', () => {
       await changeMode('Workbench');
       await pluginPanelState.lastProps.onOpenCenter();
       expect(sidebarActiveTabValue).not.toBe('plugin-center');
+      await flushUntil(() => Boolean(pluginCenterViewState.lastProps));
+      pluginCenterViewState.lastProps.onClose();
       await pluginPanelState.lastProps.onOpenPluginSurface(target);
       expect(workbenchPluginSurfaceState.open).toHaveBeenCalledWith(target);
       expect(document.querySelector('[data-plugin-surface-host]')).toBe(activityWindow);
