@@ -1523,3 +1523,20 @@ it("reviews generic tool grants from the live catalog and keeps invalid paramete
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[0].trigger?.input).toEqual({ topic: "energy" });
 });
+
+it("removes validation belonging to a deleted nested block", async () => {
+  const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  state.saved = { ...starter, title: "Morning research", nodes: [starter.nodes[0], starter.nodes[2]] };
+  state.saved.nodes[1].depends_on = ["start"]; state.saved.nodes[1].items_from = undefined;
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: `Open block ${state.saved.nodes[1].title}`, exact: true }).click();
+  await page.getByRole("button", { name: state.saved.nodes[1].steps![0].title, exact: true }).click();
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await page.getByLabelText(automationText("en-US", "structuredOutput"), { exact: true }).fill("{unfinished");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Back to workflow", exact: true }).click();
+  await page.getByRole("button", { name: state.saved.nodes[1].title, exact: true }).click();
+  await page.getByRole("button", { name: "Remove step", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes.map(node => node.id)).toEqual(["start"]);
+});

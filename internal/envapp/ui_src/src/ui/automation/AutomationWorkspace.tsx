@@ -371,6 +371,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   ) {
     const prefix = scope().length ? `${scope().join("/")}/${nodeID}:` : `${nodeID}:`;
     const keep = ([key]: [string, unknown]) =>
+      key.startsWith(`${[...scope(), nodeID].join("/")}/`) ? !matches("") :
       !key.startsWith(prefix) || !matches(key.slice(prefix.length));
     setJSONDrafts((values) =>
       Object.fromEntries(Object.entries(values).filter(keep)),
