@@ -817,6 +817,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       data-plugin-creation-page
       data-plugin-creation-workspace
       data-landing={landing()}
+      data-visible={props.visible}
       data-project-id={draft()?.id ?? ''}
       data-thread-id={draft()?.thread_id ?? ''}
     >

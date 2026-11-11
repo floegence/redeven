@@ -76,6 +76,24 @@
 [data-landing='true'] .flower-surface-embedded { background: transparent; }
 [data-landing='true'] .plugin-creation-toolbar > button:not([aria-label]) { display: none; }
 [data-landing='true'] .plugin-creation-toolbar > button[title] { display: none; }
+/* A short reading-to-writing entrance. Backwards fill covers the stagger only;
+   completed motion leaves no transformed ancestor around Flower's controls. */
+@media (prefers-reduced-motion: no-preference) {
+  .redeven-plugin-creation-page[data-landing='true'][data-visible='true'] .plugin-creation-intro {
+    animation: plugin-creation-intro-enter var(--floe-duration-base) var(--floe-ease-out) backwards;
+  }
+  .redeven-plugin-creation-page[data-landing='true'][data-visible='true'] .plugin-creation-flower-composer {
+    animation: plugin-creation-composer-enter var(--floe-duration-base) var(--floe-ease-out) 40ms backwards;
+  }
+}
+@keyframes plugin-creation-intro-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes plugin-creation-composer-enter {
+  from { opacity: .35; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
 .plugin-canvas-comment { position: absolute; z-index: 8; width: min(288px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 10px 12px; border: 1px solid var(--floe-line); border-radius: var(--floe-radius-panel); background: var(--popover); color: var(--popover-foreground); box-shadow: var(--floe-window-shadow); }
 .plugin-canvas-comment-context { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
 .plugin-canvas-comment-target { flex: 1; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

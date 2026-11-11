@@ -25,6 +25,8 @@ Directory cards group icon/name/source on one identity row with publisher beneat
 ## Creation and persistence
 Creation/history are addressable lazy content with shell chrome, awaiting authenticated readiness. Dedicated threads stay outside ordinary lists; Back traverses detail→history→Center. Resize stable container/iframe across modes; ordinary Flower stays retained/hidden. Navigation awaits close/persistence and respects cancel. One ordinary Send; no synthetic creation prompt. Refresh preserves embedded selection.
 
+Opening the empty creation page presents the introduction over Floe's 200ms base duration and ease-out; the composer follows by 40ms, finishing within 240ms. A single 4–6px settle and opacity reveal leave the canvas, toolbar and layout stationary. Input stays interactive throughout; no remount, focus transfer, blur, scale, or persistent transformed ancestor. Visible entry owns the animation, including delayed Flower readiness; ordinary typing/save/metadata updates cannot replay it. Hidden or started workspaces cancel it. Reduced motion presents the complete resting layout immediately.
+
 After Send conversation width defaults280–328px; released keyboard/drag separator permits280–720px while reserving360px canvas. Save preference through Desktop bridge/browser storage without overwriting on clamp. Mobile uses tabs/named44px pane controls. Fit/phone resize same iframe. One toolbar owns sizing/comments/build/install; low-frequency permissions use overflow. Only shell header owns native drag/insets.
 
 Embedded HTML remains source, other media/file actions remain usable; other conversations keep inline HTML. Titles prefer user, then verified preview, then localized untitled without draft rewrites. Checks expose actual stages/logs.

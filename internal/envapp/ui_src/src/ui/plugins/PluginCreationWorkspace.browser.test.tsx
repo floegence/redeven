@@ -75,6 +75,7 @@ afterEach(async () => {
 });
 function mount(canManage = true, settingsOpen = vi.fn()) {
   const [visible, setVisible] = createSignal(true);
+  let embedded!: FlowerEmbeddedConversation;
   const onBack = vi.fn();
   const submit = vi.fn();
   const host = document.createElement('div');
@@ -93,8 +94,9 @@ function mount(canManage = true, settingsOpen = vi.fn()) {
             onBack={onBack}
             onSaved={vi.fn()}
             onInstalled={vi.fn()}
-            renderFlower={({ embeddedConversation }) =>
-              embeddedConversation.render({
+            renderFlower={({ embeddedConversation }) => {
+              embedded = embeddedConversation;
+              return embeddedConversation.render({
                 conversation: <div data-testid="flower-surface">Conversation</div>,
                 composer: <textarea aria-label="Message" />,
                 submit,
@@ -103,8 +105,8 @@ function mount(canManage = true, settingsOpen = vi.fn()) {
                 actions: () => [],
                 actionOverlays: null,
                 threadID: () => 'thread-1',
-              })
-            }
+              });
+            }}
           />
         </SettingsPanelContext.Provider>
         </I18nProvider>
@@ -112,7 +114,7 @@ function mount(canManage = true, settingsOpen = vi.fn()) {
     ),
     host,
   );
-  return { host, onBack, submit, setVisible, settingsOpen };
+  return { host, onBack, submit, setVisible, settingsOpen, embedded: () => embedded };
 }
 it.each([false, true])('reconciles a bound project before opening only for managers (manager: %s)', async canManage => {
   draft = { ...baseDraft, thread_id: 'thread-1' };
@@ -135,7 +137,57 @@ it.each([false, true])('uses only the ordinary composer in the workspace (conver
   expect(preview.right).toBeLessThanOrEqual(1200);
   await expect.element(page.getByRole('button', { name: 'Create directly', exact: true })).not.toBeInTheDocument();
   expect(host.querySelector('.plugin-creation-flower-composer')!.children).toHaveLength(1);
+  if (conversationStarted) expect(host.querySelector('.plugin-creation-flower-composer')!.getAnimations()).toHaveLength(0);
   expect(submit).not.toHaveBeenCalled();
+});
+it('presents each visible landing entry without replacing input or replaying on metadata refresh', async () => {
+  const { host, setVisible, embedded } = mount();
+  await expect.element(page.getByText('Task timer', { exact: true })).toBeVisible();
+  const intro = host.querySelector<HTMLElement>('.plugin-creation-intro')!;
+  const composer = host.querySelector<HTMLElement>('.plugin-creation-flower-composer')!;
+  const input = host.querySelector('textarea')!;
+  setVisible(false);
+  expect(intro.getAnimations()).toHaveLength(0);
+  expect(composer.getAnimations()).toHaveLength(0);
+  setVisible(true);
+  const motions = [intro, composer].map(element => element.getAnimations()[0]);
+  expect(motions.every(Boolean)).toBe(true);
+  for (const motion of motions) { motion.pause(); motion.currentTime = 60; }
+  await page.getByRole('textbox', { name: 'Message' }).fill('Keep this idea while opening');
+  expect(document.activeElement).toBe(input);
+  draft = { ...baseDraft, title: 'Saved idea', revision: 3 };
+  embedded().onAccepted?.({ client_request_id: 'receipt-1', thread_id: 'thread-1' });
+  await expect.element(page.getByText('Saved idea', { exact: true })).toBeVisible();
+  expect(intro.getAnimations()[0]).toBe(motions[0]);
+  expect(composer.getAnimations()[0]).toBe(motions[1]);
+  for (const motion of motions) motion.finish();
+  for (const element of [intro, composer]) {
+    expect(getComputedStyle(element).opacity).toBe('1');
+    expect(getComputedStyle(element).transform).toBe('none');
+  }
+  setVisible(false);
+  expect(composer.getAnimations()).toHaveLength(0);
+  setVisible(true);
+  expect(composer.getAnimations()[0]).not.toBe(motions[1]);
+  expect(host.querySelector('textarea')).toBe(input);
+  expect(input.value).toBe('Keep this idea while opening');
+  embedded().onSubmit?.();
+  expect(composer.getAnimations()).toHaveLength(0);
+  expect(getComputedStyle(composer).transform).toBe('none');
+});
+it('presents the complete landing immediately with reduced motion', async () => {
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  const { host, setVisible } = mount();
+  await expect.element(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  for (const visible of [false, true]) {
+    setVisible(visible);
+    for (const selector of ['.plugin-creation-intro', '.plugin-creation-flower-composer']) {
+      const element = host.querySelector<HTMLElement>(selector)!;
+      expect(element.getAnimations()).toHaveLength(0);
+      expect(getComputedStyle(element).opacity).toBe('1');
+      expect(getComputedStyle(element).transform).toBe('none');
+    }
+  }
 });
 it('animates the empty canvas and pauses it when the workspace or document is hidden', async () => {
   draft = { ...baseDraft, thread_id: 'thread-1' };
