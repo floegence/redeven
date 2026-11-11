@@ -1431,6 +1431,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const [pluginCenterSelectedInventoryKey, setPluginCenterSelectedInventoryKey] = createSignal<string | undefined>();
   const [pluginCenterFocusRequest, setPluginCenterFocusRequest] = createSignal(0);
+  const [pluginCenterEntryRequest, setPluginCenterEntryRequest] = createSignal<{ id: number; action: 'market' | 'install' }>();
   const [pluginCenterOpen, setPluginCenterOpen] = createSignal(false);
   const [pluginCenterVisited, setPluginCenterVisited] = createSignal(false);
   const [activityPluginWindows, setActivityPluginWindows] = createSignal<readonly ActivityPluginWindow[]>([]);
@@ -2081,15 +2082,18 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     setPluginWidgetCounts(counts);
   };
-  const openPluginCenter = async (selectedInventoryKey?: string) => {
-    setPluginCenterSelectedInventoryKey(selectedInventoryKey);
-    setPluginCenterFocusRequest((request) => request + 1);
+  const openPluginCenter = async (selectedInventoryKey?: string, entryAction?: 'market' | 'install') => {
     void refreshPluginWidgetCounts().catch(reportPluginNavigationFailure);
     // IMPORTANT: Plugin Center owns catalog and lifecycle workflows. It remains
     // an independent destination reached from the plugin switcher; only exact
     // connection configuration belongs to the unified Settings dialog.
     updatePluginPanel({ open: false });
     const enter = () => {
+      batch(() => {
+        setPluginCenterSelectedInventoryKey(selectedInventoryKey);
+        const id = setPluginCenterFocusRequest(request => request + 1);
+        setPluginCenterEntryRequest(entryAction ? { id, action: entryAction } : undefined);
+      });
       settingsSession.close();
       setPluginCenterVisited(true);
       setPluginCenterOpen(true);
@@ -4204,6 +4208,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           error={pluginInventoryError()}
           selectedInventoryKey={pluginCenterSelectedInventoryKey()}
           focusRequest={pluginCenterFocusRequest()}
+          entryRequest={pluginCenterEntryRequest()}
           canManagePlugins={protocol.status() === 'connected' && (!isLocalMode() || pluginSessionReady()) && canAdmin()}
           canRecoverPluginData={Boolean(pluginInventorySource() && env()?.permissions?.can_read && env()?.permissions?.can_write)}
           pluginOwnerScope={pluginInventorySource()}
@@ -5375,6 +5380,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         trigger={pluginsPanelTrigger()}
         placement={pluginsPanelPlacement()}
         model={pluginPanelModel()}
+        canManagePlugins={protocol.status() === 'connected' && (!isLocalMode() || pluginSessionReady()) && canAdmin()}
+        onCreatePlugin={() => openPluginCreation()}
+        onOpenDrafts={() => openPluginDraft('library')}
+        onOpenMarketplace={() => void openPluginCenter(undefined, 'market').catch(reportPluginNavigationFailure)}
+        onInstallPlugin={() => void openPluginCenter(undefined, 'install').catch(reportPluginNavigationFailure)}
         onClose={() => updatePluginPanel({ open: false })}
         onOpenCenter={() => void openPluginCenter().catch(reportPluginNavigationFailure)}
         onOpenPluginDetails={(inventoryKey) => void openPluginCenter(inventoryKey).catch(reportPluginNavigationFailure)}

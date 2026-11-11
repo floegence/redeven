@@ -117,10 +117,12 @@ type ProtocolSnapshotMock = Readonly<{
 }>;
 
 let protocolSnapshot: ProtocolSnapshotMock = Object.freeze({ state: 'idle', attempt: 0 });
+const [protocolStatus, setProtocolStatus] = createSignal<ProtocolSnapshotMock['state']>('idle');
 let protocolConnectionConfig: Record<string, any> | null = null;
 let protocolSessionOrdinal = 0;
 const publishProtocolSnapshot = (snapshot: ProtocolSnapshotMock) => {
   protocolSnapshot = Object.freeze(snapshot);
+  setProtocolStatus(snapshot.state);
 };
 let desktopViewMode: 'activity' | 'workbench' = 'activity';
 let envAIPageMountSequence = 0;
@@ -391,7 +393,7 @@ vi.mock('@floegence/floe-webapp-core/ui', async (importOriginal) => {
       state: () => (options.open() ? 'entered' : 'exited'),
     }),
     Dialog: (props: any) => (
-      /dialog-placement-browser-contract|redeven-unified-settings-dialog/.test(String(props.class ?? ''))
+      testRealPluginCenter || /dialog-placement-browser-contract|redeven-unified-settings-dialog/.test(String(props.class ?? ''))
         ? <RealDialog {...props} />
         : (
             <Show when={props.open}>
@@ -402,7 +404,7 @@ vi.mock('@floegence/floe-webapp-core/ui', async (importOriginal) => {
             </Show>
           )
     ),
-    Dropdown: (props: any) => <>{props.trigger}</>,
+    Dropdown: (props: any) => testRealPluginCenter ? <actual.Dropdown {...props} /> : <>{props.trigger}</>,
     FloatingWindow: (props: any) => testRealFlowerLauncher || pluginCreationNavigationFixture ? <actual.FloatingWindow {...props} /> : (
       <Show when={props.open}>
         <div data-floe-geometry-surface="floating-window" class={props.class}>
@@ -506,7 +508,7 @@ vi.mock('@floegence/floe-webapp-boot', () => ({
 vi.mock('@floegence/floe-webapp-protocol', async importOriginal => ({
   ...await importOriginal<typeof import('@floegence/floe-webapp-protocol')>(),
   useProtocol: () => ({
-    status: () => protocolSnapshot.state,
+    status: protocolStatus,
     snapshot: () => protocolSnapshot,
     session: () => protocolSnapshot.currentSession ?? null,
     connect: connectMock,
@@ -1254,6 +1256,7 @@ beforeEach(() => {
   setAssetRecoveryReason(null);
   debugConsoleEnabled = false;
   protocolSnapshot = Object.freeze({ state: 'idle', attempt: 0 });
+  setProtocolStatus('idle');
   protocolConnectionConfig = null;
   protocolSessionOrdinal = 0;
   desktopViewMode = 'activity';
@@ -2304,6 +2307,56 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       }
     },
   );
+
+  it.each([1280, 390])('opens creation, history, marketplace and source review directly from the plugin panel at %i px', async width => {
+    testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
+    pluginCreationNavigationFixture = { open: async () => {} };
+    pluginCreationInventory = { items: [] };
+    await page.viewport(width, 800);
+    const fixture = width < 720 ? await mountProductionMobileShell() : await mountShell();
+    pluginCreationSessionReady?.();
+    await flushAsync();
+    fixture.input.value = 'Keep this conversation draft';
+    const initial = window.location.href;
+    const launcher = () => page.elementLocator(document.querySelector(width < 720 ? '.mobile-plugin-content-host' : '#redeven-plugin-switcher')!);
+    const openPanel = async () => {
+      await page.elementLocator(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!).click();
+      await expect.element(launcher().getByRole('button', { name: 'Add plugin', exact: true })).toBeVisible();
+    };
+    const choose = async (name: string) => {
+      await openPanel();
+      await launcher().getByRole('button', { name: 'Add plugin', exact: true }).click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    };
+    try {
+      await choose('Create a plugin');
+      await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+      await expect.element(page.getByRole('button', { name: 'Return to creation history', exact: true })).toBeVisible();
+      await openPanel();
+      await launcher().getByRole('button', { name: 'Creation history', exact: true }).click();
+      await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('library');
+      await expect.poll(() => document.querySelector('[data-plugin-draft-library]')).not.toBeNull();
+      await choose('Install from marketplace');
+      await expect.element(page.getByRole('tab', { name: /Discover/ })).toHaveAttribute('aria-selected', 'true');
+      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBeNull();
+      const search = document.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
+      await page.elementLocator(search).fill('clear this market filter');
+      await choose('Install from marketplace');
+      await expect.element(page.elementLocator(search)).toHaveValue('');
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await choose('Install from source');
+        await expect.poll(() => document.querySelector('[data-external-plugin-dialog]')).not.toBeNull();
+        await expect.poll(() => Boolean(document.activeElement?.closest('[data-floe-dialog-panel]'))).toBe(true);
+        expect(document.querySelector('[data-context-menu-kind="plugin-add"]')).toBeNull();
+        await userEvent.keyboard('{Escape}');
+        await expect.poll(() => document.querySelector('[data-external-plugin-dialog]')).toBeNull();
+      }
+      expect(fixture.input.value).toBe('Keep this conversation draft');
+    } finally {
+      window.history.replaceState(window.history.state, '', initial);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
+  });
 
   it('retains shell and editor identity while plugin creation owns the foreground', async () => {
     await page.viewport(1280, 800);

@@ -51,6 +51,10 @@
     }
   }
 
+  @media (max-width: 767px) {
+    [data-context-menu-kind='plugin-add'] [role='menuitem'] { min-height: 44px; }
+  }
+
   .plugin-panel-surface {
     --redeven-plugin-panel-origin-x: 50%;
     --redeven-plugin-panel-origin-y: 50%;

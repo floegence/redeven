@@ -2,7 +2,8 @@ import { pluginCategories } from '@floegence/redevplugin-contracts';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { cn } from '@floegence/floe-webapp-core';
-import { Filter, Package, Search, X } from '@floegence/floe-webapp-core/icons';
+import { Filter, Package, Plus, Search, X } from '@floegence/floe-webapp-core/icons';
+import { History } from 'lucide-solid';
 import { SurfaceAnchoredLayer } from '@floegence/floe-webapp-core/ui';
 import type { BarItemContextMenuRequest } from '@floegence/floe-webapp-core/layout';
 import { WorkbenchDockPopoverSurface, type WorkbenchCanvasWidgetPlacement, type WorkbenchExternalDockDragController } from '@floegence/floe-webapp-core/workbench';
@@ -21,6 +22,8 @@ import { resolveAuthorPresentation, resolvePluginPresentation } from './official
 import { PLUGIN_ENTER_MOTION_CLASS, PLUGIN_PRESS_MOTION_CLASS, pluginLifecycleLabel } from './pluginPresentation';
 import { PluginPinContextMenu } from './PluginPinContextMenu';
 import type { PluginPinPlacement } from './pluginDockPins';
+import { pluginAddActions } from './pluginAddActions';
+import { FloatingContextMenu } from '../widgets/FloatingContextMenu';
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const CATEGORY_FILTER_THRESHOLD = 6;
@@ -41,6 +44,11 @@ export type PluginPanelProps = {
   model: PluginPanelModel;
   onClose: () => void;
   onOpenCenter: () => void;
+  canManagePlugins?: boolean;
+  onCreatePlugin?: () => void;
+  onOpenMarketplace?: () => void;
+  onInstallPlugin?: () => void;
+  onOpenDrafts?: () => void;
   onOpenPluginSurface: (target: PluginSurfaceLaunchTarget) => void;
   onOpenPluginDetails: (inventoryKey: string) => void;
   onDropPlugin?: (target: PluginSurfaceLaunchTarget, placement: WorkbenchCanvasWidgetPlacement) => void;
@@ -52,6 +60,20 @@ export type PluginPanelProps = {
 export function PluginPanel(props: PluginPanelProps): JSX.Element {
   const i18n = useI18n();
   const [query, setQuery] = createSignal('');
+  const [addMenu, setAddMenu] = createSignal<{ trigger: HTMLButtonElement; x: number; y: number }>();
+  let addMenuRef: HTMLDivElement | null = null;
+  const closeAfter = (action?: () => void) => {
+    setAddMenu(undefined);
+    restoreFocusAfterClose = false;
+    action?.();
+    props.onClose();
+  };
+  const showAddMenu = (trigger: HTMLButtonElement) => {
+    const rect = trigger.getBoundingClientRect();
+    setPinMenu(null);
+    setAddMenu({ trigger, x: rect.left, y: rect.bottom + 4 });
+  };
+  createEffect(() => { if (!props.open || !props.canManagePlugins) setAddMenu(undefined); });
   const [category, setCategory] = createSignal<PluginPresentationCategory | 'all'>('all');
   const [mounted, setMounted] = createSignal(props.open);
   const [motionState, setMotionStateSignal] = createSignal<PluginPanelMotionState>(
@@ -148,7 +170,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
     focusRestoreTarget = props.trigger
       ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || pinMenu()) return;
+      if (event.defaultPrevented || event.isComposing || pinMenu() || addMenu()) return;
       if (event.key === 'Escape') {
         if (!panelRef?.contains(event.target as Node) && event.target !== document && event.target !== props.trigger) return;
         event.preventDefault();
@@ -183,6 +205,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
       if (
         panelRef.contains(event.target as Node)
         || pinMenuRef?.contains(event.target as Node)
+        || addMenuRef?.contains(event.target as Node)
         || trigger?.contains(event.target as Node)
       ) return;
       restoreFocusAfterClose = false;
@@ -233,6 +256,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
     request: BarItemContextMenuRequest,
   ) => {
     if (!props.onSetPluginPin) return;
+    setAddMenu(undefined);
     setPinMenu({ inventoryKey, request });
   };
 
@@ -311,6 +335,20 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
                       <For each={CATEGORY_IDS}>{(id) => <option value={id}>{categoryLabel(id, i18n)}</option>}</For>
                     </select>
                   </label>
+                </Show>
+                <Show when={props.canManagePlugins && props.onCreatePlugin && props.onOpenMarketplace && props.onInstallPlugin}>
+                  <button type="button" aria-label={i18n.t('uiCopy.plugin.addPlugin')} title={i18n.t('uiCopy.plugin.addPlugin')}
+                    aria-haspopup="menu" aria-expanded={Boolean(addMenu())} aria-controls={addMenu() ? `${props.id ?? 'plugin-panel'}-add-menu` : undefined}
+                    class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+                    onClick={event => addMenu() ? setAddMenu(undefined) : showAddMenu(event.currentTarget)}
+                    onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); showAddMenu(event.currentTarget); } }}>
+                    <Plus class="h-4 w-4" />
+                  </button>
+                </Show>
+                <Show when={props.canManagePlugins && props.onOpenDrafts}>
+                  <button type="button" aria-label={i18n.t('uiCopy.plugin.creation.drafts')} title={i18n.t('uiCopy.plugin.creation.drafts')}
+                    class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+                    onClick={() => closeAfter(props.onOpenDrafts)}><History class="h-4 w-4" /></button>
                 </Show>
                 <button type="button" data-plugin-center-market-action aria-label={i18n.t('uiCopy.plugin.centerTitle')} title={i18n.t('uiCopy.plugin.centerTitle')} class={cn(props.mobile ? 'h-11 w-11' : 'h-8 w-8', props.mobile && 'order-2', 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none')} onClick={() => { props.onOpenCenter(); props.onClose(); }}>
                   <Package class="h-4 w-4" />
@@ -506,6 +544,20 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
           </SurfaceAnchoredLayer>
         </>
       </Show>
+      <Show when={addMenu()}>{menu => <FloatingContextMenu
+        id={`${props.id ?? 'plugin-panel'}-add-menu`}
+        x={menu().x} y={menu().y} ariaLabel={i18n.t('uiCopy.plugin.addPlugin')}
+        focusAnchor={menu().trigger} toggleAnchor={menu().trigger}
+        zIndex={menu().trigger.closest('[data-floe-dialog-surface-host="true"]') ? undefined : ENV_APP_FLOATING_LAYER.pluginContextMenu}
+        contextMenuKind="plugin-add" restoreFocusOnEscape restoreFocusOnTab
+        menuRef={element => { addMenuRef = element; }}
+        items={pluginAddActions(i18n, {
+          onCreate: () => closeAfter(props.onCreatePlugin),
+          onMarket: () => closeAfter(props.onOpenMarketplace),
+          onInstall: () => closeAfter(props.onInstallPlugin),
+        }).map(action => ({ ...action, kind: 'action' as const }))}
+        onDismiss={() => setAddMenu(undefined)}
+      />}</Show>
       <PluginPinContextMenu
         request={pinMenu()?.request ?? null}
         ariaLabel={i18n.t('uiCopy.plugin.pluginMenuLabel', {

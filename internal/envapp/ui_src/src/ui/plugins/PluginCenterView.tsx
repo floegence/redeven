@@ -58,6 +58,7 @@ export type PluginCenterViewProps = {
   error?: unknown;
   selectedInventoryKey?: string;
   focusRequest?: number;
+  entryRequest?: Readonly<{ id: number; action: 'market' | 'install' }>;
   canManagePlugins: boolean;
   canRecoverPluginData?: boolean;
   pluginOwnerScope?: object | false;
@@ -539,6 +540,20 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
     tabSelection.request(tab);
   };
 
+  let handledEntryRequest: number | undefined;
+  createEffect(() => {
+    const request = props.entryRequest;
+    if (props.visible === false || !request || handledEntryRequest === request.id) return;
+    handledEntryRequest = request.id;
+    if (request.action === 'market') {
+      clearAllFilters();
+      setInitialTabResolved(true);
+      tabSelection.commitNow('discover');
+    } else if (canManage()) {
+      openExternalDialog();
+    }
+  });
+
   const refreshInventory = async () => {
     if (refreshPending()) return;
     setRefreshPending(true);
@@ -598,7 +613,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
       onRefresh={() => void refreshInventory().finally(() => setSortRevision(v => v + 1))}
       onTabSelect={selectTab}
       canManage={canManage()}
-      focusRequest={props.selectedInventoryKey ? undefined : props.focusRequest}
+      focusRequest={props.selectedInventoryKey || externalDialogOpen() ? undefined : props.focusRequest}
       onInstallExternal={() => openExternalDialog()}
       onCreatePlugin={props.onCreatePlugin}
       onOpenDrafts={props.onOpenDrafts}
