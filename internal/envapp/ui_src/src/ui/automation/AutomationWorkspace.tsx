@@ -618,10 +618,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     };
     editNodes((d) => {
       d.nodes[d.nodes.findIndex((n) => n.id === base.id)] = base;
-      if (original.kind === "condition" && kind !== "condition") {
-        for (const target of d.nodes) {
-          if (target.branches) delete target.branches[original.id];
-        }
+      for (const target of d.nodes) {
+        if (kind === "condition" && target.depends_on.includes(original.id)) target.branches = { ...target.branches, [original.id]: target.branches?.[original.id] ?? "true" };
+        else if (original.kind === "condition" && kind !== "condition" && target.branches) delete target.branches[original.id];
       }
     });
     clearJSONDrafts(() => true);
@@ -1653,8 +1652,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </div>
                       <Show when={draft()?.format === 2} fallback={<>                      <Show
                         when={
-                          inspectedNode()?.kind === "agent" || inspectedNode()?.kind === "task" ||
-                          inspectedNode()?.kind === "parallel"
+                          draft()?.format !== 2 && (inspectedNode()?.kind === "agent" || inspectedNode()?.kind === "parallel")
                         }
                       >
                         <section class="automation-instruction-section">
@@ -2042,7 +2040,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           <Dropdown
                             triggerClass="automation-dependency-add"
                             triggerAriaLabel={t("dependencies")}
-                            disabled={!canEdit()}
+                            disabled={!canEdit() || inspectedNode()?.kind === "trigger"}
                             trigger={<Plus size={14} />}
                             items={() =>
                               scopedNodes()
@@ -2065,22 +2063,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                     ),
                                 }))
                             }
-                            onSelect={(id) =>
-                              patchNode({
-                                depends_on: inspectedNode()?.depends_on.includes(id)
-                                  ? inspectedNode()!.depends_on.filter(
-                                      (value) => value !== id,
-                                    )
-                                  : [...(inspectedNode()?.depends_on ?? []), id],
-                              })
-                            }
+                            onSelect={(id) => {
+                              const current = inspectedNode()!;
+                              const removing = current.depends_on.includes(id);
+                              const branches = { ...current.branches };
+                              if (removing) delete branches[id];
+                              else if (scopedNodes().find(node => node.id === id)?.kind === "condition") branches[id] = "true";
+                              patchNode({ depends_on: removing ? current.depends_on.filter(value => value !== id) : [...current.depends_on, id], branches });
+                            }}
                           />
                         </div>
                       </div>
                       <Show
                         when={
-                          inspectedNode()?.kind === "agent" || inspectedNode()?.kind === "task" ||
-                          inspectedNode()?.kind === "parallel"
+                          draft()?.format !== 2 && (inspectedNode()?.kind === "agent" || inspectedNode()?.kind === "parallel")
                         }
                       >
                         <details class="automation-disclosure automation-output-format">

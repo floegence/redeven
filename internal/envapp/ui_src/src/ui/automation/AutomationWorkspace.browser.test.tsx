@@ -1540,3 +1540,28 @@ it("removes validation belonging to a deleted nested block", async () => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes.map(node => node.id)).toEqual(["start"]);
 });
+
+it("keeps condition branches consistent through type and dependency edits", async () => {
+  state.saved = { format: 2, title: "Morning research", goal: "Choose the next work", model: "provider/model", working_directory: "/work", max_concurrent: 2, timeout_seconds: 60, allow_partial: false, nodes: [
+    { id: "research", title: "Research", kind: "task", instruction: "Read evidence", depends_on: [] },
+    { id: "next", title: "Next", kind: "task", instruction: "Continue", depends_on: ["research"] },
+  ] };
+  await mount();
+  expect(document.querySelector(".automation-output-format")).toBeNull();
+  await page.getByRole("button", { name: "Type", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Condition", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[1].branches).toEqual({ research: "true" });
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Depends on", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Research", exact: true }).click();
+  await userEvent.keyboard("{Escape}");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[1].branches?.research).toBeUndefined();
+  await page.getByRole("button", { name: "Depends on", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Research", exact: true }).click();
+  await userEvent.keyboard("{Escape}");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[1].branches).toEqual({ research: "true" });
+});
