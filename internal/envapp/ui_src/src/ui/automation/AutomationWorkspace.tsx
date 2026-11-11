@@ -759,7 +759,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setPanel("");
     await refreshList();
   }
-  async function runNow(provided?: { entry: string; input: Record<string, unknown> }) {
+  async function runNow(provided?: { entry: string; input: unknown }) {
     const current = flow();
     if (!current) return;
     if (dirty()) {
@@ -774,11 +774,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       setPanel("grant");
       return;
     }
-    if (!provided && (current.definition.input_schema || current.definition.nodes.filter(n => n.kind === "trigger").length > 1)) { setRunInputOpen(true); return; }
+    if (!provided && (current.definition.input_schema || current.definition.nodes.some(n => n.trigger?.input !== undefined) || current.definition.nodes.filter(n => n.kind === "trigger").length > 1)) { setRunInputOpen(true); return; }
     const pendingKey = `${props.storageKey}:automation-pending-run:${current.id}`;
     type RunIntent = {
       entry?: string;
-      input?: Record<string, unknown>;
+      input?: unknown;
       request_id: string;
       version: number;
       purpose: string;

@@ -11,16 +11,23 @@ type Property = {
   enum?: unknown[];
   default?: unknown;
 };
+function objectFields(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
 export function AutomationRunInput(props: {
   open: boolean;
   busy: boolean;
   definition?: Definition;
   t: (key: string) => string;
   onClose: () => void;
-  onRun: (entry: string, input: Record<string, unknown>) => void;
+  onRun: (entry: string, input: unknown) => void;
 }) {
   const [entry, setEntry] = createSignal("");
-  const [input, setInput] = createSignal<Record<string, unknown>>({});
+  const [input, setInput] = createSignal<unknown>({});
+  const fields = () => objectFields(input());
+  const [rawInput, setRawInput] = createSignal("{}");
   const [structured, setStructured] = createSignal<Record<string, string>>({});
   const [invalid, setInvalid] = createSignal<Record<string, boolean>>({});
   const schema = createMemo(
@@ -43,14 +50,19 @@ export function AutomationRunInput(props: {
         .map(([key, property]) => [key, property.default !== undefined ? property.default : false]),
     );
     const triggerInput = entries().find(node => node.id === selected)?.trigger?.input;
-    const values = { ...defaults, ...triggerInput };
+    const values = triggerInput === undefined
+      ? defaults
+      : triggerInput && typeof triggerInput === "object" && !Array.isArray(triggerInput)
+        ? { ...defaults, ...objectFields(triggerInput) }
+        : triggerInput;
     setInput(values);
+    setRawInput(JSON.stringify(values, null, 2));
     setInvalid({});
-    setStructured(Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value, null, 2)])));
+    setStructured(Object.fromEntries(Object.entries(objectFields(values)).map(([key, value]) => [key, JSON.stringify(value, null, 2)])));
   }));
   const change = (key: string, value: unknown) =>
     setInput((current) => {
-      const next = { ...current };
+      const next = { ...objectFields(current) };
       if (value === undefined) delete next[key];
       else next[key] = value;
       return next;
@@ -89,7 +101,7 @@ export function AutomationRunInput(props: {
               fallback={
                 <Checkbox
                   label={property.title || key}
-                  checked={input()[key] === true}
+                  checked={fields()[key] === true}
                   disabled={props.busy}
                   onChange={(value) => change(key, value)}
                 />
@@ -101,9 +113,9 @@ export function AutomationRunInput(props: {
                   <AutomationChoice
                     label={property.title || key}
                     value={
-                      input()[key] === undefined
+                      fields()[key] === undefined
                         ? ""
-                        : JSON.stringify(input()[key])
+                        : JSON.stringify(fields()[key])
                     }
                     disabled={props.busy}
                     items={property.enum!.map((value) => ({
@@ -154,7 +166,7 @@ export function AutomationRunInput(props: {
                       step={property.type === "integer" ? 1 : "any"}
                       disabled={props.busy}
                       required={schema().required?.includes(key)}
-                      value={String(input()[key] ?? "")}
+                      value={String(fields()[key] ?? "")}
                       onInput={(event) => {
                         setInvalid(current => ({ ...current, [key]: event.currentTarget.validity.badInput }));
                         change(
@@ -175,7 +187,7 @@ export function AutomationRunInput(props: {
         <Show
           when={
             !Object.keys(schema().properties ?? {}).length &&
-            props.definition?.input_schema
+            (props.definition?.input_schema || entries().some(node => node.trigger?.input !== undefined))
           }
         >
           <label class="automation-control-input">
@@ -183,17 +195,12 @@ export function AutomationRunInput(props: {
             <textarea
               rows={5}
               disabled={props.busy}
-              value={JSON.stringify(input(), null, 2)}
+              value={rawInput()}
               onInput={(event) => {
+                setRawInput(event.currentTarget.value);
                 try {
                   const value: unknown = JSON.parse(event.currentTarget.value);
-                  if (
-                    !value ||
-                    typeof value !== "object" ||
-                    Array.isArray(value)
-                  )
-                    throw new Error("object required");
-                  setInput(value as Record<string, unknown>);
+                  setInput(() => value);
                   setInvalid({});
                   event.currentTarget.setCustomValidity("");
                 } catch {
@@ -216,7 +223,7 @@ export function AutomationRunInput(props: {
           >
             {props.t("close")}
           </Button>
-          <Button type="submit" disabled={props.busy || Object.values(invalid()).some(Boolean) || schema().required?.some(key => input()[key] === undefined)}>
+          <Button type="submit" disabled={props.busy || Object.values(invalid()).some(Boolean) || schema().required?.some(key => fields()[key] === undefined)}>
             <Play size={14} />
             {props.t("run")}
           </Button>

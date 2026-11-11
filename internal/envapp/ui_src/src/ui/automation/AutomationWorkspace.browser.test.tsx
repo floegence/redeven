@@ -1511,6 +1511,31 @@ it("preserves run input drafts and makes defaults and cleared optional fields ma
   expect(submitted).toEqual({ entry: "start", input: { topic: "Edited topic", dry_run: false } });
 });
 
+it.each([["array", ["one"], ["two"]], ["number", 12, 24], ["null", null, null]])("submits %s run input without converting it into an object", async (type, original, edited) => {
+  const definition = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), input_schema: { type } };
+  definition.nodes[0].trigger!.input = original;
+  let submitted: unknown;
+  host = document.createElement("div"); document.body.append(host);
+  dispose = render(() => <AutomationRunInput open busy={false} definition={definition} t={key => automationText("en-US", key)} onClose={() => {}} onRun={(entry, input) => { submitted = { entry, input }; }} />, host);
+  await expect.element(page.getByRole("textbox", { name: "Run input", exact: true })).toHaveValue(JSON.stringify(original, null, 2));
+  await page.getByRole("textbox", { name: "Run input", exact: true }).fill(JSON.stringify(edited));
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  expect(submitted).toEqual({ entry: "start", input: edited });
+});
+
+it("reviews configured trigger input before a manual run even without an input schema", async () => {
+  const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  state.saved = { ...starter, title: "Morning research", nodes: starter.nodes.slice(0, 2) };
+  state.saved.nodes[0].trigger!.input = ["one", "two"];
+  state.publishedVersion = state.publishedRevision = 1;
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Run input", exact: true })).toHaveValue('[\n  "one",\n  "two"\n]');
+  expect(state.runRequest).toBeUndefined();
+  await page.getByRole("dialog", { name: "Run now", exact: true }).getByRole("button", { name: "Run now", exact: true }).click();
+  expect(state.runRequest).toMatchObject({ entry: "start", input: ["one", "two"] });
+});
+
 
 it("retains the selected run directory across status refresh and waits for workspace readiness", async () => {
   const definition = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
