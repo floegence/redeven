@@ -1885,7 +1885,8 @@ describe('EnvAppShell environment entry affordances', () => {
     }, 10000,
   );
 
-  it('covers a retained plugin creation transcript while settings is presented', async () => {
+  it.each(['activity-rail', 'flower-context'] as const)('covers a retained plugin creation transcript while settings is presented from %s', async entry => {
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     window.history.replaceState({}, '', '/?plugin_draft=new');
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -1899,7 +1900,10 @@ describe('EnvAppShell environment entry affordances', () => {
       const composer = flower.querySelector<HTMLTextAreaElement>('textarea')!;
       composer.value = 'Retained creation draft';
       expect(flower.dataset.transcriptVisible).toBe('true');
-      flower.querySelector<HTMLButtonElement>('[data-testid="mock-open-flower-settings"]')!.click();
+      const trigger = entry === 'activity-rail'
+        ? host.querySelector<HTMLButtonElement>('[data-activity-id="settings"]')
+        : flower.querySelector<HTMLButtonElement>('[data-testid="mock-open-flower-settings"]');
+      trigger!.click();
       await flushUntil(() => Boolean(document.querySelector('.redeven-unified-settings-dialog')), 80);
       await flushAsync();
       expect(flower.dataset.transcriptVisible).toBe('false');
@@ -1907,7 +1911,8 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(workspace()!.querySelector('[data-testid="ai-page"]')).toBe(flower);
       expect(composer.value).toBe('Retained creation draft');
       expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
-      host.querySelector<HTMLButtonElement>('[data-testid="mock-back-to-flower"]')!.click();
+      host.querySelector<HTMLButtonElement>(entry === 'activity-rail'
+        ? '.redeven-env-settings-dialog-close' : '[data-testid="mock-back-to-flower"]')!.click();
       await flushUntil(() => flower.dataset.transcriptVisible === 'true', 80);
       expect(flower.dataset.transcriptVisible).toBe('true');
       expect(composer.value).toBe('Retained creation draft');

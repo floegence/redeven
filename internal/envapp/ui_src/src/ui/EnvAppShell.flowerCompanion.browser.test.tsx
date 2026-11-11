@@ -28,6 +28,7 @@ let RealEnvFlowerLauncher: typeof import('./widgets/FlowerTurnLauncherWindow').F
 let registeredCommands: Array<{ id: string; execute: () => void }> = [];
 let pluginCreationNavigationFixture: { open: (instanceID: string) => Promise<void>; navigate?: (commit: () => unknown) => Promise<boolean> } | undefined;
 let pluginCreationInventory: any | undefined;
+let pluginHistoryFixture: readonly import('./plugins/pluginCreationApi').PluginDraft[] | undefined;
 let pluginCreationSessionReady: (() => void) | undefined;
 let testInitialURL: string;
 const [assetRecoveryReason, setAssetRecoveryReason] = createSignal<DocumentAssetRecoveryReason>(null);
@@ -53,6 +54,11 @@ vi.mock('./plugins/pluginApi', async (importOriginal) => {
     };
   } };
 });
+vi.mock('./plugins/pluginCreationApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./plugins/pluginCreationApi')>();
+  return { ...actual, listPluginDrafts: (...args: Parameters<typeof actual.listPluginDrafts>) =>
+    pluginHistoryFixture ? Promise.resolve(pluginHistoryFixture) : actual.listPluginDrafts(...args) };
+});
 vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./plugins/PluginCreationWorkspace')>();
   return { PluginCreationWorkspace: (props: Parameters<typeof actual.PluginCreationWorkspace>[0]) => {
@@ -64,6 +70,7 @@ vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
     onCleanup(() => props.onNavigationReady?.(undefined));
     return <div data-plugin-creation-navigation-fixture>
       <button onClick={props.onBack}>Return to creation history</button>
+      <textarea aria-label="Creation draft" />
       <iframe title="Retained creation preview" srcdoc="<body>Creation preview</body>" />
     </div>;
   } };
@@ -966,7 +973,11 @@ vi.mock('./pages/settings/EnvSettingsDialog', async () => {
   const { SettingsDialog } = await import('../../../../settings_ui/src/SettingsDialog');
   return { EnvSettingsDialog: (props: any) => <SettingsDialog open={Boolean(props.session.target())} present={props.session.present()}
     title="Settings" closeLabel="Close" onClose={props.session.close} onPresenceChange={props.session.setPresent} globalZIndex={4000}>
-    <section data-testid="settings-overlay"><button onClick={() => props.session.close()}>Close settings</button></section>
+    <section data-testid="settings-overlay">
+      <button onClick={() => props.session.open({ section: 'terminal' })}>Terminal settings</button>
+      <button onClick={() => props.session.open({ section: 'appearance' })}>Appearance settings</button>
+      <button onClick={() => props.session.close()}>Close settings</button>
+    </section>
   </SettingsDialog> };
 });
 vi.mock('./pages/aiPermissions', () => ({ hasRWXPermissions: () => true }));
@@ -1265,6 +1276,7 @@ beforeEach(() => {
   pluginDocumentFixture = false;
   pluginCreationNavigationFixture = undefined;
   pluginCreationInventory = undefined;
+  pluginHistoryFixture = undefined;
   setAssetRecoveryReason(null);
   debugConsoleEnabled = false;
   protocolSnapshot = Object.freeze({ state: 'idle', attempt: 0 });
@@ -2467,7 +2479,109 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(document.querySelector('[data-testid="file-preview-host"]')).toBe(preview);
   });
 
+  it.each([
+    { mode: 'activity', draft: 'library' }, { mode: 'activity', draft: 'draft-1' }, { mode: 'activity', draft: 'new' },
+    { mode: 'workbench', draft: 'library' }, { mode: 'workbench', draft: 'draft-1' }, { mode: 'workbench', draft: 'new' },
+    { mode: 'mobile', draft: 'library' }, { mode: 'mobile', draft: 'draft-1' }, { mode: 'mobile', draft: 'new' },
+  ] as const)('retains the $draft page through Settings entry, category changes and dismissal in $mode', async ({ mode, draft }) => {
+    testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
+    const navigate = vi.fn(async (commit: () => unknown) => { await commit(); return true; });
+    pluginCreationNavigationFixture = { open: async () => {}, navigate };
+    pluginHistoryFixture = Array.from({ length: 48 }, (_, i) => ({ id: `draft-${i}`, title: `Draft ${i}`, lifecycle: 'active', revision: 1, created_at: 1, updated_at: 1000 + i }));
+    await page.viewport(mode === 'mobile' ? 390 : 1280, 800);
+    if (mode === 'mobile') await mountProductionMobileShell(); else await mountShell();
+    pluginCreationSessionReady?.();
+    await flushAsync();
+    if (mode === 'workbench') await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+    const url = new URL(window.location.href); url.searchParams.set('plugin_draft', draft);
+    window.history.pushState(window.history.state, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await expect.poll(() => document.querySelector(draft === 'library' ? '[data-plugin-history-entry]' : '[data-plugin-creation-navigation-fixture]'), { timeout: 15000 }).not.toBeNull();
+    const retainedPage = document.querySelector<HTMLElement>('[data-redeven-plugin-creation-page]')!;
+    const field = retainedPage.querySelector<HTMLInputElement | HTMLTextAreaElement>(draft === 'library' ? 'input[type="search"]' : 'textarea')!;
+    await page.elementLocator(field).fill(draft === 'library' ? 'Draft 1' : 'Keep my unsent plugin request');
+    const frame = retainedPage.querySelector('iframe');
+    if (frame) await expect.poll(() => frame.contentDocument?.body.textContent).toBe('Creation preview');
+    const previewDocument = frame?.contentDocument;
+    const scroll = retainedPage.querySelector<HTMLElement>('.plugin-history-scroll');
+    if (scroll) {
+      await expect.poll(() => scroll.scrollHeight - scroll.clientHeight).toBeGreaterThan(120);
+      scroll.scrollTop = 120;
+    }
+    const scrollTop = scroll?.scrollTop;
+    const assertRetained = () => {
+      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe(draft);
+      expect(document.querySelector('[data-redeven-plugin-creation-page]')).toBe(retainedPage);
+      expect(retainedPage.querySelector(draft === 'library' ? 'input[type="search"]' : 'textarea')).toBe(field);
+      expect(field.value).toBe(draft === 'library' ? 'Draft 1' : 'Keep my unsent plugin request');
+      if (frame) expect(frame.contentDocument).toBe(previewDocument);
+      expect(scroll?.scrollTop).toBe(scrollTop);
+      expect(navigate).not.toHaveBeenCalled();
+    };
+    const openSettings = async () => {
+      if (mode === 'activity') await page.elementLocator(document.querySelector('[data-floe-rail-icon="settings"]')!.closest('button')!).click();
+      else if (mode === 'mobile') {
+        await page.getByRole('button', { name: 'More', exact: true }).click();
+        await expect.poll(() => document.querySelector('[data-mobile-tool="appearance"]')).not.toBeNull();
+        await page.elementLocator(document.querySelector('[data-mobile-tool="appearance"]')!).click();
+      } else registeredCommands.find(command => command.id === 'redeven.env.openRuntimeSettings')!.execute();
+      await expect.element(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+      assertRetained();
+      expect(retainedPage.closest('[inert]')).not.toBeNull();
+    };
+    await openSettings();
+    await page.getByRole('button', { name: 'Terminal settings', exact: true }).click();
+    expect(new URL(window.location.href).searchParams.get('settings')).toBe('terminal');
+    assertRetained();
+    await page.getByRole('button', { name: 'Appearance settings', exact: true }).click();
+    assertRetained();
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => document.querySelector('[data-testid="settings-overlay"]')).toBeNull();
+    assertRetained();
+    expect(retainedPage.closest('[inert]')).toBeNull();
+    await openSettings();
+    window.history.back();
+    await expect.poll(() => document.querySelector('[data-testid="settings-overlay"]')).toBeNull();
+    assertRetained();
+    window.history.forward();
+    await expect.element(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+    assertRetained();
+    await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+    await expect.poll(() => document.querySelector('[data-testid="settings-overlay"]')).toBeNull();
+    assertRetained();
+  });
+
+  it('keeps creation in place for shell overlays, settings commands and independent environment windows', async () => {
+    testDesktopBridge = true; testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
+    const navigate = vi.fn(async () => false);
+    pluginCreationNavigationFixture = { open: async () => {}, navigate };
+    await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'new');
+    window.history.pushState(window.history.state, '', url); window.dispatchEvent(new PopStateEvent('popstate'));
+    await expect.poll(() => document.querySelector('[data-plugin-creation-navigation-fixture]')).not.toBeNull();
+    const workspace = document.querySelector('[data-plugin-creation-navigation-fixture]');
+    const rail = document.querySelector('[data-floe-shell-slot=activity-bar]')!;
+    for (const action of ['switch', 'launchpad']) {
+      await page.elementLocator(rail.querySelector(`[data-floe-rail-icon="${action}"]`)!.closest('button')!).click();
+      expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
+      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+      expect(navigate).not.toHaveBeenCalled();
+      if (action === 'launchpad') await userEvent.keyboard('{Escape}');
+    }
+    expect((await import('./services/desktopShellBridge')).openConnectionCenter).toHaveBeenCalledOnce();
+    for (const id of ['redeven.env.openRuntimeSettings', 'redeven.env.changeLanguage', 'redeven.env.toggleTheme']) {
+      registeredCommands.find(command => command.id === id)!.execute();
+      await expect.element(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+      expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
+      expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+      expect(navigate).not.toHaveBeenCalled();
+      await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+      await expect.poll(() => document.querySelector('[data-testid="settings-overlay"]')).toBeNull();
+    }
+  });
+
   it('returns from creation details to history before leaving for the plugin center', async () => {
+    testRealFlowerLauncher = true; testRealFlowerPreview = true;
     pluginCreationNavigationFixture = { open: async () => {} };
     await mountShell();
     pluginCreationSessionReady?.();
@@ -2528,7 +2642,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
   });
 
-  it.each(['saved', 'canceled'])('waits for creation persistence before activity navigation: %s', async outcome => {
+  it.each(['saved', 'canceled'].flatMap(outcome => ['desktop-terminal', 'mobile-files', 'mobile-flower', 'mobile-terminal', 'pinned-plugin'].map(destination => ({ outcome, destination }))))('waits for creation persistence before $destination navigation: $outcome', async ({ outcome, destination }) => {
     let finish!: () => void;
     const pending = new Promise<void>(resolve => { finish = resolve; });
     const navigate = vi.fn(async (commit: () => unknown) => {
@@ -2538,20 +2652,39 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       return true;
     });
     pluginCreationNavigationFixture = { open: async () => {}, navigate };
-    await mountShell();
+    const mobile = destination.startsWith('mobile');
+    testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
+    const target = { pluginID: 'dev.example.pinned', pluginInstanceID: 'installed-1', surfaceID: 'pinned.view', expectedManagementRevision: 1 };
+    if (destination === 'pinned-plugin') pluginCreationInventory = { items: [{ inventoryKey: 'instance:installed-1',
+      pluginID: target.pluginID, pluginInstanceID: target.pluginInstanceID, displayName: 'Pinned plugin', description: '', lifecycleState: 'enabled',
+      publisher: 'Example', category: 'productivity', iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false,
+      managementRevision: 1, defaultLaunchTarget: target, launchTargets: [target] }] };
+    await page.viewport(mobile ? 390 : 1280, 800);
+    if (mobile) await mountProductionMobileShell(); else await mountShell();
     pluginCreationSessionReady?.();
     await flushAsync();
+    if (destination === 'pinned-plugin') {
+      await page.elementLocator(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!).click();
+      await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
+      await expect.poll(() => document.querySelector('[data-plugin-quick-pin]')).not.toBeNull();
+      await page.elementLocator(document.querySelector('[data-plugin-quick-pin]')!).click();
+      await expect.element(page.getByRole('button', { name: 'Pinned plugin', exact: true })).toBeVisible();
+    }
     const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.element(page.getByRole('button', { name: 'Return to creation history', exact: true })).toBeVisible();
-    await userEvent.click(document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] button[aria-label=Terminal]')!);
+    const label = destination === 'pinned-plugin' ? 'Pinned plugin' : destination === 'mobile-files' ? 'File Browser' : destination === 'mobile-flower' ? 'Flower' : 'Terminal';
+    const rail = document.querySelector(mobile ? '[data-floe-shell-slot=mobile-tab-bar]' : '[data-floe-shell-slot=activity-bar]')!;
+    await page.elementLocator(rail).getByRole(mobile ? 'tab' : 'button', { name: label, exact: true }).click();
     await expect.poll(() => navigate.mock.calls.length).toBe(1);
     expect(document.querySelector('[data-redeven-plugin-creation-page]')).not.toBeNull();
     expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');
+    if (mobile) expect(rail.querySelector('[aria-expanded="true"]')).toBeNull();
     finish();
     await expect.poll(() => Boolean(document.querySelector('[data-redeven-plugin-creation-page]'))).toBe(outcome === 'canceled');
     expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe(outcome === 'canceled' ? 'draft-1' : null);
+    if (mobile && outcome === 'canceled') expect(rail.querySelector('[aria-expanded="true"]')).toBeNull();
   });
 
   it('keeps mobile navigation outside creation history and workspace', async () => {

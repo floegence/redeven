@@ -2338,7 +2338,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
     if (viewMode() === 'activity') setEnvSidebarActiveTab(pluginActivityComponentID(inventoryKey), { openSidebar: false });
   };
-  const openPinnedActivityPlugin = (inventoryKey: string): Promise<void> => {
+  const openPinnedActivityPlugin = async (inventoryKey: string): Promise<void> => {
+    if (pluginCreationOpen()) {
+      leavePluginCreation(() => openPinnedActivityPlugin(inventoryKey).catch(reportPluginNavigationFailure));
+      return;
+    }
     // Only the explicit navigation leaves Center, at the click. Restoration or
     // queued completion must not dismiss a page the user opened in the meantime.
     closePluginCenter();
@@ -4655,11 +4659,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     });
     onCleanup(remove);
   };
-  const withFlowerNavigation = (item: ActivityBarItem): ActivityBarItem => ({
-    ...item, onClick: item.onClick ? () => {
-      if (pluginCreationOpen() && item.id !== 'plugins') leavePluginCreation(() => item.onClick?.());
-      else item.onClick?.();
-    } : undefined, buttonRef: button => {
+  const withFlowerNavigationContext = (item: ActivityBarItem): ActivityBarItem => ({
+    // Context registration observes the control; its owner defines whether an
+    // action navigates, opens an overlay, or opens another window.
+    ...item, buttonRef: button => {
       item.buttonRef?.(button);
       flowerNavigationBindings.get(item.id)?.();
       flowerNavigationBindings.delete(item.id);
@@ -4720,9 +4723,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             label: i18n.t('shell.nav.fileBrowser'),
             collapseBehavior: 'preserve',
             onClick: () => {
-              const active = layout.sidebarActiveTab() === 'files';
+              const active = !pluginPageOpen() && layout.sidebarActiveTab() === 'files';
+              activateActivitySurface('files');
               if (!active) {
-                setEnvSidebarActiveTab('files', { openSidebar: false });
                 setFilesMobileSidebarOpen(true);
                 return;
               }
@@ -4776,9 +4779,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         });
       }
     }
-    return items.map(item => isBuiltinActivityPage(item.id) ? {
-      ...item, onClick: item.onClick ?? (() => activateActivitySurface(item.id as EnvActivitySurfaceId)),
-    } : item).map(item => !layout.isMobile() || item.id === 'plugins' ? item : {
+    return items.map(item => {
+      if (!isBuiltinActivityPage(item.id)) return item;
+      const activate = item.onClick ?? (() => activateActivitySurface(item.id as EnvActivitySurfaceId));
+      // A page change includes its mobile sidebar state. Run the complete
+      // action only after creation's save/close review accepts navigation.
+      return { ...item, onClick: () => {
+        if (pluginCreationOpen()) leavePluginCreation(activate); else activate();
+      } };
+    }).map(item => !layout.isMobile() || item.id === 'plugins' ? item : {
       ...item, onClick: () => {
         const activate = () => item.onClick?.();
         if (mobileNavigationPage() !== 'closed' || afterMobileNavigationClose) runAfterMobileNavigation(activate);
@@ -5469,8 +5478,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       )}
       sidebarContent={() => <></>}
       logo={<ShellLogo />}
-      activityItems={activityItems().map(withFlowerNavigation)}
-      activityBottomItems={activityBottomItems().map(withFlowerNavigation)}
+      activityItems={activityItems().map(withFlowerNavigationContext)}
+      activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
       topBarActions={<HeaderActions />}
     >
       <div class="h-full min-h-0 overflow-hidden flex flex-col">

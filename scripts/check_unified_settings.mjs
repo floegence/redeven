@@ -10,8 +10,8 @@ for (const forbidden of ['navigation.commit', 'setViewMode(', 'activateActivityS
 const transcripts = [...shell.matchAll(/transcriptVisible=\{([^}]+)\}/g)];
 assert.ok(transcripts.length > 0);
 for (const [, expression] of transcripts) assert.ok(expression.includes('!settingsSession.present()'));
-assert.match(shell, /workbenchPluginCenterBlocking = \(\) => settingsSession.present\(\) \|\| pluginCenterOpen\(\)/);
-assert.match(shell, /visiblePluginWindows = createMemo\(\(\) => workbenchPluginCenterBlocking\(\) \? \[\]/);
+assert.match(shell, /workbenchPluginFocusBlocked = \(\) => settingsSession.present\(\) \|\| pluginPageOpen\(\)/);
+assert.match(shell, /visiblePluginWindows = createMemo\(\(\) => settingsSession.present\(\) \|\| recoveryBlocking\(\) \? \[\]/);
 const mobile = read('internal/envapp/ui_src/src/ui/MobileShellTools.tsx');
 assert.doesNotMatch(mobile, /<EnvAppThemePicker|<LanguagePreferenceMenu/);
 assert.match(mobile, /onClick: props.onSettings/);
