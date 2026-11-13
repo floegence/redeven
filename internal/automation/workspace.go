@@ -241,12 +241,14 @@ func (s *Store) Files(ctx context.Context, o Owner, id, path string) ([]Workspac
 		return nil, err
 	}
 	defer dir.Close()
-	entries, err := dir.ReadDir(1001)
+	// A legal expanded workflow can create one directory for each of 10000
+	// steps. Keep browsing bounded without rejecting that supported workload.
+	entries, err := dir.ReadDir(10001)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
-	if len(entries) > 1000 {
-		return nil, fmt.Errorf("directory exceeds 1000 entries: %w", ErrInvalid)
+	if len(entries) > 10000 {
+		return nil, fmt.Errorf("directory exceeds 10000 entries: %w", ErrInvalid)
 	}
 	out := []WorkspaceFile{}
 	for _, entry := range entries {

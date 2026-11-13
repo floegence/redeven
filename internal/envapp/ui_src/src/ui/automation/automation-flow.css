@@ -318,6 +318,11 @@
 .automation-file-symbol {
   color: var(--info);
 }
+.automation-files-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+}
 .automation-files-empty {
   min-height: 220px;
   display: flex;

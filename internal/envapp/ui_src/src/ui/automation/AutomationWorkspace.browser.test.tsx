@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
   runRequest: undefined as Record<string, unknown> | undefined,
   previews: [] as string[],
   filePaths: [] as string[],
+  fileCount: 0,
   flowerMounts: 0,
   publishedVersion: 0,
   publishedRevision: 0,
@@ -161,7 +162,12 @@ vi.mock("../services/sessionHTTP", () => ({
     if (path.endsWith("/run")) { state.runRequest = JSON.parse(options.body!); return { ...state.run, id: "large", workflow_id: "flow", definition, status: "ready", scheduled_at: state.runRequest!.scheduled_at, attempts: [], artifacts: [], contributions: [] }; }
     if (path.endsWith("/runs")) return state.run ? [state.run] : [];
     if (path.endsWith("/runs/large")) return state.run;
-    if (path.endsWith("/runs/large/files")) { state.filePaths.push(JSON.parse(options.body!).path); return [{ path: "outputs", directory: true, size: 0, modified: "2026-11-10T16:07:00Z" }, { path: "outputs/report.html", directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }]; }
+    if (path.endsWith("/runs/large/files")) {
+      state.filePaths.push(JSON.parse(options.body!).path);
+      return state.fileCount
+        ? Array.from({ length: state.fileCount }, (_, i) => ({ path: `result-${String(i).padStart(4, "0")}.txt`, directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }))
+        : [{ path: "outputs", directory: true, size: 0, modified: "2026-11-10T16:07:00Z" }, { path: "outputs/report.html", directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }];
+    }
     if (path.endsWith("/workflows/flow")) {
       await state.workflowWait;
       return workflow;
@@ -195,7 +201,7 @@ afterEach(() => {
   state.previewWait = undefined;
   state.workflowWait = undefined;
   state.downloads = [];
-  state.runRequest = undefined; state.previews = []; state.filePaths = [];
+  state.runRequest = undefined; state.previews = []; state.filePaths = []; state.fileCount = 0;
   state.flowerMounts = 0;
   state.publishedVersion = state.publishedRevision = 0;
   state.publishBody = undefined;
@@ -1543,6 +1549,26 @@ it("reviews configured trigger input before a manual run even without an input s
   expect(state.runRequest).toMatchObject({ entry: "start", input: ["one", "two"] });
 });
 
+
+it("shows large run directories in batches and retains the visible batch on refresh", async () => {
+  const definition = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  const [run, setRun] = createSignal<Run>({ id: "large", workflow_id: "flow", definition_version: 1, definition, status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-10T16:00:00Z", directory: "/runs/flow/large", workspace_ready: true, attempts: [], artifacts: [], contributions: [] });
+  state.fileCount = 501;
+  host = document.createElement("div"); document.body.append(host);
+  dispose = render(() => <AutomationRunFiles runs={[]} run={run()} t={key => automationText("en-US", key)} onSelect={() => {}} />, host);
+  await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(200);
+  await page.getByRole("button", { name: "Show more files", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(400);
+  const before = state.filePaths.length;
+  setRun(value => ({ ...value, revision: 2, status: "completed" }));
+  await expect.poll(() => state.filePaths.length).toBeGreaterThan(before);
+  expect(host.querySelectorAll(".automation-file-row").length).toBe(400);
+  await page.getByRole("button", { name: "Show more files", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(501);
+  await expect.element(page.getByRole("button", { name: "Show more files", exact: true })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "result-0500.txt", exact: true }).click();
+  expect(state.downloads.at(-1)).toContain("/runs/large/file");
+});
 
 it("retains the selected run directory across status refresh and waits for workspace readiness", async () => {
   const definition = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");

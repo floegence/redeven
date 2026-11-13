@@ -32,8 +32,10 @@ export function AutomationRunFiles(props: {
   const [error, setError] = createSignal("");
   const [loading, setLoading] = createSignal(false);
   const [revision, setRevision] = createSignal(0);
+  const [visibleCount, setVisibleCount] = createSignal(200);
   const runID = createMemo(() => props.run?.id);
   createEffect(on(runID, () => { setPath(""); setError(""); }));
+  createEffect(on([runID, path], () => setVisibleCount(200)));
   createEffect(() => {
     const id = props.run?.id,
       directory = path();
@@ -187,7 +189,7 @@ export function AutomationRunFiles(props: {
         }
       >
         <div class="automation-files-list">
-          <For each={files()}>
+          <For each={files().slice(0, visibleCount())}>
             {(entry) => (
               <div class="automation-file-row">
                 <button
@@ -238,6 +240,13 @@ export function AutomationRunFiles(props: {
               </div>
             )}
           </For>
+          <Show when={files().length > visibleCount()}>
+            <div class="automation-files-more">
+              <Button variant="ghost" onClick={() => setVisibleCount(value => value + 200)}>
+                {props.t("flow.moreFiles")}
+              </Button>
+            </div>
+          </Show>
         </div>
       </Show>
     </section>
