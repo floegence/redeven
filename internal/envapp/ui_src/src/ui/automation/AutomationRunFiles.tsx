@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { Button, Dropdown } from "@floegence/floe-webapp-core/ui";
 import {
   ArrowUp,
@@ -28,7 +29,7 @@ export function AutomationRunFiles(props: {
   onOpen?: (path: string) => void;
 }) {
   const [path, setPath] = createSignal("");
-  const [files, setFiles] = createSignal<Entry[]>([]);
+  const [files, setFiles] = createStore<Entry[]>([]);
   const [error, setError] = createSignal("");
   const [loading, setLoading] = createSignal(false);
   const [revision, setRevision] = createSignal(0);
@@ -46,7 +47,7 @@ export function AutomationRunFiles(props: {
       props.ready === false ||
       !props.run.workspace_ready
     ) {
-      setFiles([]); setError(""); setLoading(false);
+      setFiles(reconcile([])); setError(""); setLoading(false);
       return;
     }
     const controller = new AbortController();
@@ -63,13 +64,14 @@ export function AutomationRunFiles(props: {
           controller.signal,
         );
         if (current) {
-          setFiles(
+          setFiles(reconcile(
             values.sort(
               (a, b) =>
                 Number(b.directory) - Number(a.directory) ||
                 a.path.localeCompare(b.path),
             ),
-          );
+            { key: "path" },
+          ));
           setError("");
         }
       } catch (error) {
@@ -180,7 +182,7 @@ export function AutomationRunFiles(props: {
         <p role="alert">{error()}</p>
       </Show>
       <Show
-        when={files().length}
+        when={files.length}
         fallback={
           <div class="automation-files-empty" aria-busy={loading()}>
             <FolderOpen size={30} />
@@ -189,7 +191,7 @@ export function AutomationRunFiles(props: {
         }
       >
         <div class="automation-files-list">
-          <For each={files().slice(0, visibleCount())}>
+          <For each={files.slice(0, visibleCount())}>
             {(entry) => (
               <div class="automation-file-row">
                 <button
@@ -240,7 +242,7 @@ export function AutomationRunFiles(props: {
               </div>
             )}
           </For>
-          <Show when={files().length > visibleCount()}>
+          <Show when={files.length > visibleCount()}>
             <div class="automation-files-more">
               <Button variant="ghost" onClick={() => setVisibleCount(value => value + 200)}>
                 {props.t("flow.moreFiles")}

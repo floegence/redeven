@@ -1559,14 +1559,17 @@ it("shows large run directories in batches and retains the visible batch on refr
   await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(200);
   await page.getByRole("button", { name: "Show more files", exact: true }).click();
   await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(400);
-  const before = state.filePaths.length;
-  setRun(value => ({ ...value, revision: 2, status: "completed" }));
-  await expect.poll(() => state.filePaths.length).toBeGreaterThan(before);
-  expect(host.querySelectorAll(".automation-file-row").length).toBe(400);
   await page.getByRole("button", { name: "Show more files", exact: true }).click();
   await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(501);
   await expect.element(page.getByRole("button", { name: "Show more files", exact: true })).not.toBeInTheDocument();
-  await page.getByRole("button", { name: "result-0500.txt", exact: true }).click();
+  const focused = page.getByRole("button", { name: "result-0000.txt", exact: true }).element() as HTMLButtonElement;
+  focused.focus();
+  state.fileCount = 502;
+  setRun(value => ({ ...value, revision: 2, status: "completed" }));
+  await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(502);
+  expect(page.getByRole("button", { name: "result-0000.txt", exact: true }).element()).toBe(focused);
+  expect(document.activeElement).toBe(focused);
+  await page.getByRole("button", { name: "result-0501.txt", exact: true }).click();
   expect(state.downloads.at(-1)).toContain("/runs/large/file");
 });
 
