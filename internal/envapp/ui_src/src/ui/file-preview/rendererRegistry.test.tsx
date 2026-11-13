@@ -62,7 +62,7 @@ describe('Redeven file preview renderer registry', () => {
     try {
       const frame = host.querySelector('iframe')!;
       expect(frame).toBeTruthy();
-      expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
       expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
       expect(frame.srcdoc).toContain('<h1>Report</h1>');
       expect(host.querySelector('[data-testid="text-renderer"]')).toBeNull();
