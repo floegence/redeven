@@ -35,6 +35,7 @@ import {
   ZH_TW_FORBIDDEN_SIMPLIFIED_CHARACTERS,
 } from './terminology';
 import type { EnvAppTranslationShape } from './locales';
+import { automationMessages } from '../automation/messages';
 
 type ReadmeLocaleManifest = Readonly<{
   locales: readonly Readonly<{
@@ -898,9 +899,10 @@ describe('Env App i18n dictionaries', () => {
     const sourceRoot = path.resolve(process.cwd(), 'src/ui');
     const keys = collectLiteralTranslationKeysFromSource(sourceRoot);
     const availableKeys = new Set(Object.keys(collectLeaves(enUS)));
+    const automationKeys = new Set(Object.keys(collectLeaves(automationMessages['en-US'])));
     const expandedKeys = expandDynamicTranslationKeys(keys);
     const missing = [...expandedKeys]
-      .filter((key) => !availableKeys.has(key))
+      .filter((key) => !availableKeys.has(key) && !(automationKeys.has(key) && keys.get(key)?.every(file => file.startsWith('automation/'))))
       .map((key) => `${key} (${[...new Set(keys.get(key) ?? ['dynamic key expansion'])].sort().join(', ')})`)
       .sort();
 

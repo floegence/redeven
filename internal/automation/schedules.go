@@ -109,6 +109,7 @@ func (s *Schedules) Save(ctx context.Context, o Owner, id string, input Schedule
 			return ScheduleView{}, err
 		}
 	}
+	maxConcurrent := 1
 	if p.Definition.Format == FlowFormat {
 		var node *Node
 		for _, n := range p.Definition.Nodes {
@@ -122,9 +123,10 @@ func (s *Schedules) Save(ctx context.Context, o Owner, id string, input Schedule
 		}
 		input.Overlap = node.Trigger.Overlap
 		input.QueueLimit = node.Trigger.QueueLimit
+		maxConcurrent = node.Trigger.Capacity
 	}
 	raw, _ := json.Marshal(schedulePayload{WorkflowID: id, Version: input.Version, TriggerID: input.TriggerID})
-	plan, err := s.Plans.Put(ctx, schedule.Plan{ID: schedulePlanID(id, input.TriggerID), Owner: scheduleOwner(o), Enabled: input.Enabled, Cadence: input.Cadence, Overlap: input.Overlap, Missed: input.Missed, QueueLimit: input.QueueLimit, Payload: raw}, input.Revision, time.Now().UTC())
+	plan, err := s.Plans.Put(ctx, schedule.Plan{ID: schedulePlanID(id, input.TriggerID), Owner: scheduleOwner(o), Enabled: input.Enabled, Cadence: input.Cadence, Overlap: input.Overlap, Missed: input.Missed, QueueLimit: input.QueueLimit, MaxConcurrent: maxConcurrent, Payload: raw}, input.Revision, time.Now().UTC())
 	if err != nil {
 		return ScheduleView{}, scheduleError(err)
 	}

@@ -182,3 +182,77 @@ func TestFlowSchedulePausesAfterCompletionFailureAndLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestFlowScheduleHonorsConcurrentCapacityAndQueue(t *testing.T) {
+	for _, overlap := range []string{"allow", "queue"} {
+		t.Run(overlap, func(t *testing.T) {
+			trigger := Node{ID: "start", Title: "Scheduled", Kind: "trigger", Trigger: &Trigger{Mode: "schedule", Cadence: &schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: overlap, Capacity: 2, QueueLimit: 2}}
+			store, engine, initial := flowFixture(t, []Node{trigger, task("work", "start")})
+			initial = settleTasks(t, engine, initial)
+			plans, err := schedule.Open(filepath.Join(t.TempDir(), "schedules.sqlite"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer plans.Close()
+			adapter := &Schedules{Store: store, Plans: plans, Authorize: engine.Executor.Authorize}
+			view, err := adapter.Save(t.Context(), testOwner, initial.WorkflowID, ScheduleInput{TriggerID: "start", Version: 1, Enabled: true, Cadence: *trigger.Trigger.Cadence, Missed: "latest"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var first schedule.Claim
+			var firstRun string
+			for i := range 2 {
+				claims, err := plans.Tick(t.Context(), view.NextAt.Add(time.Duration(i)*time.Second), false, 10)
+				if err != nil || len(claims) != 1 {
+					t.Fatal("concurrent occurrence blocked", i, claims, err)
+				}
+				receipt, err := adapter.Submit(t.Context(), claims[0])
+				if err != nil || receipt.Reference == "" {
+					t.Fatal(receipt, err)
+				}
+				if err := plans.Accept(t.Context(), claims[0].Owner, claims[0].ID, receipt.Reference); err != nil {
+					t.Fatal(err)
+				}
+				run, err := store.Run(t.Context(), testOwner, receipt.Reference)
+				if err != nil || run.Status != "ready" {
+					t.Fatal(run.Status, err)
+				}
+				if i == 0 {
+					first, firstRun = claims[0], receipt.Reference
+				}
+			}
+			if _, err := store.UpdateRun(t.Context(), testOwner, firstRun, func(r *Run) error { r.Status = "blocked"; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			at := view.NextAt.Add(2 * time.Second)
+			claims, err := plans.Tick(t.Context(), at, false, 10)
+			if err != nil || len(claims) != 0 {
+				t.Fatal("unresolved work released capacity", claims, err)
+			}
+			history, err := adapter.Claims(t.Context(), testOwner, initial.WorkflowID)
+			if err != nil || len(history) < 2 {
+				t.Fatal(history, err)
+			}
+			if overlap == "queue" && (len(history) != 3 || history[0].State != "queued") {
+				t.Fatal("queued occurrence lost", history)
+			}
+			if _, err := store.UpdateRun(t.Context(), testOwner, firstRun, func(r *Run) error { r.Status = "completed"; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			receipt, err := adapter.Inspect(t.Context(), first)
+			if err != nil || receipt.Outcome != "completed" {
+				t.Fatal(receipt, err)
+			}
+			if err := plans.Resolve(t.Context(), first.Owner, first.ID, receipt.Outcome, at); err != nil {
+				t.Fatal(err)
+			}
+			next, err := plans.Tick(t.Context(), at.Add(time.Second), false, 10)
+			if err != nil || len(next) != 1 {
+				t.Fatal("settled slot did not admit next work", next, err)
+			}
+			if overlap == "queue" && (next[0].ID != history[0].ID || next[0].ScheduledAt.UnixMilli() != at.UnixMilli()) {
+				t.Fatal("FIFO occurrence not retained", next[0])
+			}
+		})
+	}
+}
