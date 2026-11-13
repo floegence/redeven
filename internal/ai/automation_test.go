@@ -87,6 +87,80 @@ func TestAutomationResultAcknowledgementDoesNotReplayWholeContext(t *testing.T) 
 	}
 }
 
+func TestAutomationDesignerReportsIncompleteDraftAtModelBoundary(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	meta := testSendTurnMeta()
+	owner, _ := automation.OwnerFromSession(meta)
+	d := automation.Definition{Format: automation.FlowFormat, Title: "Draft", Goal: strings.Repeat("Design arbitrary work. ", 400), Model: "test/model", WorkingDirectory: t.TempDir(), MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "start", Title: "Start", Kind: "trigger", DependsOn: []string{}}}}
+	raw, _ := json.Marshal(d)
+	if automation.ValidateOutput(json.RawMessage(automation.DefinitionSchema), raw) == nil {
+		t.Fatal("model-facing schema accepts a trigger without its configuration")
+	}
+	w, err := store.Create(t.Context(), owner, "create", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.BindThread(t.Context(), owner, w.ID, "", "", "designer"); err != nil {
+		t.Fatal(err)
+	}
+	r := newRun(runOptions{AgentHomeDir: d.WorkingDirectory, SessionMeta: meta, ThreadID: "designer"})
+	r.host.automation = store
+	r.host.authorityThreadID = "designer"
+	read := func(name string, args map[string]any, incomplete bool) map[string]any {
+		t.Helper()
+		value, err := r.execAutomationTool(t.Context(), meta, name, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := encodeModelToolResult(ToolResult{ToolName: name, Status: toolResultStatusSuccess, Data: value})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var visible struct {
+			Data map[string]json.RawMessage `json:"data"`
+		}
+		if err = json.Unmarshal(encoded.text, &visible); err != nil {
+			t.Fatal(err)
+		}
+		var issues []automation.ValidationIssue
+		if raw, ok := visible.Data["validation"]; !ok || json.Unmarshal(raw, &issues) != nil {
+			t.Fatalf("model cannot see draft validation: %s", encoded.text)
+		}
+		if incomplete && (len(issues) != 1 || issues[0].NodeID != "start" || issues[0].Field != "trigger" || issues[0].Code != "required") || !incomplete && len(issues) != 0 {
+			t.Fatalf("wrong draft validation: %+v", issues)
+		}
+		if name == "automation_read_definition" {
+			var schema map[string]any
+			if json.Unmarshal(visible.Data["schema"], &schema) != nil || schema["$defs"] == nil {
+				t.Fatal("model cannot read the complete structured schema")
+			}
+		}
+		return value.(map[string]any)
+	}
+	read("automation_read_definition", nil, true)
+	raw, _ = json.Marshal(d)
+	saved := read("automation_save_definition", map[string]any{"revision": int(w.Revision), "definition_json": string(raw)}, true)
+	revision, ok := saved["revision"].(int64)
+	if !ok || revision <= w.Revision {
+		t.Fatal("saved draft must report the exact new revision")
+	}
+	d.Nodes[0].Trigger = &automation.Trigger{Mode: "manual", Overlap: "queue", Capacity: 1, QueueLimit: 10}
+	raw, _ = json.Marshal(d)
+	if err = automation.ValidateOutput(json.RawMessage(automation.DefinitionSchema), raw); err != nil {
+		t.Fatal("model-facing schema rejects the completed manual trigger", err)
+	}
+	read("automation_save_definition", map[string]any{"revision": int(revision), "definition_json": string(raw)}, false)
+	read("automation_read_definition", nil, false)
+	current, err := store.Get(t.Context(), owner, w.ID)
+	if err != nil || current.PublishedVersion != 0 || len(current.TriggerStates) != 0 || len(current.Definition.Validate()) != 0 {
+		t.Fatal("design correction must preserve draft-only authority", err)
+	}
+}
+
 func TestAutomationCanonicalExecutionPublishesResultAndSharedContext(t *testing.T) {
 	var mu sync.Mutex
 	calls := 0

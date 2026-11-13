@@ -417,7 +417,97 @@
         "depends_on"
       ],
       "additionalProperties": false,
-      "description": "A general task or control block. Every condition must have true and false outgoing dependency branches. Nested steps use local identities. Parallel without items/items_from runs its subgraph once, allowing independent roots to execute concurrently. With items it runs the whole subgraph for every item. Loops are bounded."
+      "description": "A general task or control block. Every condition must have true and false outgoing dependency branches. Nested steps use local identities. Parallel without items/items_from runs its subgraph once, allowing independent roots to execute concurrently. With items it runs the whole subgraph for every item. Loops are bounded.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "trigger"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "trigger"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "parallel"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "steps",
+              "concurrency"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "condition"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "condition"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "loop"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "steps",
+              "concurrency",
+              "loop"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "wait"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "wait"
+            ]
+          }
+        }
+      ]
     }
   }
 }
