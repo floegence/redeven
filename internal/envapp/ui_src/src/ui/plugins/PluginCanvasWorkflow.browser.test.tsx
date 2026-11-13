@@ -276,6 +276,13 @@ it.each([{width:1280,theme:'light'},{width:1280,theme:'dark'},{width:390,theme:'
   await selectFrozen(host);await page.getByRole('textbox',{name:'What would you like Flower to change?'}).fill('Keep this scene stable and refine the selected clock.');
   await page.screenshot({path:`__screenshots__/snapshot-comment-${width}-${theme}.png`});
   const panel=host.querySelector('.plugin-snapshot-comment')!;expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  const coordinate = host.querySelector<HTMLElement>('.plugin-snapshot-coordinate')!;
+  expect(coordinate.getBoundingClientRect().height).toBeLessThan(50);
+  expect(coordinate.scrollWidth).toBeLessThanOrEqual(coordinate.clientWidth);
+  if (width < 720) {
+    const send = host.querySelector<HTMLElement>('.plugin-snapshot-actions > button')!;
+    expect(send.getBoundingClientRect().top).toBeGreaterThanOrEqual(coordinate.getBoundingClientRect().bottom);
+  }
   document.documentElement.classList.remove(theme);
 });
 

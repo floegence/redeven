@@ -137,7 +137,7 @@
 .plugin-snapshot-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--muted-foreground); }
 .plugin-snapshot-actions img { width: 56px; height: 36px; object-fit: contain; border-radius: 4px; }
 .plugin-snapshot-thumbnail { flex: none; width: 56px; height: 36px; }
-.plugin-snapshot-coordinate { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.plugin-snapshot-coordinate { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; }
 .plugin-snapshot-actions > button { margin-left: auto; }
 @media (max-width: 720px) {
   .plugin-snapshot-toolbar { flex-wrap: wrap; gap: 0; padding-block: 0; }
@@ -145,4 +145,6 @@
   .plugin-snapshot-toolbar > button { margin-left: auto; }
   .plugin-snapshot-toolbar > div { order: 1; width: 100%; justify-content: center; }
   .plugin-snapshot-editor textarea { font-size: 16px; }
+  .plugin-snapshot-actions { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .plugin-snapshot-actions > button { grid-column: 1 / -1; width: 100%; margin-left: 0; }
 }
