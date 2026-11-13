@@ -56,7 +56,7 @@ function buildCanonicalReferenceChip(
   }
   const visibleText = 'text' in reference ? reference.text : undefined;
   const preview = visibleText
-    ? referenceTextPreview(visibleText)
+    ? visualCommentPreview(visibleText) ?? referenceTextPreview(visibleText)
     : '';
   return {
     id: reference.reference_id,
@@ -81,6 +81,28 @@ function buildCanonicalReferenceChip(
         }
         : null,
   };
+}
+
+function visualCommentPreview(text: string): string | undefined {
+  try {
+    const visual = JSON.parse(text)?.visual_comment;
+    if (visual?.schema !== 1 || typeof visual.version !== 'string' || !visual.annotation
+      || !['point', 'rectangle'].includes(visual.annotation.kind) || ![visual.annotation.x, visual.annotation.y].every(Number.isFinite)) return;
+    const point = `${Math.round(visual.annotation.x)}, ${Math.round(visual.annotation.y)}`;
+    return `${visual.version} · ① ${point}`;
+  } catch { return; }
+}
+
+/** Presentation hint only. Never creates image authority or rewrites messages. */
+export function visualCommentOriginalName(references: readonly FlowerMessageReference[] | undefined): string | undefined {
+  for (const reference of references ?? []) {
+    if (reference.kind !== 'text' || !reference.text) continue;
+    try {
+      const value = JSON.parse(reference.text)?.visual_comment;
+      if (value?.schema === 1 && value.annotated_name === 'comment.png' && value.original_name === 'comment-original.png'
+        && /^[a-f0-9]{64}$/.test(value.original_sha256) && /^[a-f0-9]{64}$/.test(value.annotated_sha256)) return value.original_name;
+    } catch { /* Ordinary text is not a visual comment. */ }
+  }
 }
 
 export function parseChatMessageReferences(
@@ -156,7 +178,7 @@ function buildProcessSnapshotChip(item: Extract<ContextActionContextItem, { kind
 
 function buildTextSnapshotChip(item: Extract<ContextActionContextItem, { kind: 'text_snapshot' }>, index: number): FlowerChatContextChip {
   const label = compact(item.title) || 'Snapshot';
-  const detail = compact(item.detail) || '';
+  const detail = visualCommentPreview(item.content) ?? compact(item.detail);
   return {
     id: `ctx-${index}-snapshot`,
     kind: 'text_snapshot',

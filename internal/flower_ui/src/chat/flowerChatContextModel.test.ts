@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { parseAskFlowerContextActionEnvelope } from '../contextActionWire';
-import { parseChatContextAction, parseChatMessageReferences } from './flowerChatContextModel';
+import { parseChatContextAction, parseChatMessageReferences, visualCommentOriginalName } from './flowerChatContextModel';
 
 type WireFixture = Readonly<{
   name: string;
@@ -27,6 +27,20 @@ const baseAction = {
 };
 
 describe('Flower chat linked context parser', () => {
+  it('shows the same frozen coordinates before and after admission without changing the snapshot', () => {
+    const text = JSON.stringify({ visual_comment: { schema: 1, version: '0.1.2', annotation: { kind: 'point', x: 137, y: 241 },
+      original_name: 'comment-original.png', annotated_name: 'comment.png', original_sha256: 'a'.repeat(64), annotated_sha256: 'b'.repeat(64) } });
+    const reference = { reference_id: 'comment-1', kind: 'text' as const, label: 'Comment', text };
+    const admitted = parseChatMessageReferences([reference])!.chips[0];
+    const queued = parseChatContextAction({ ...baseAction, context: [{ kind: 'text_snapshot', title: 'Comment', content: text }] })!.chips[0];
+    expect(admitted.detail).toBe('0.1.2 · ① 137, 241');
+    expect(queued.detail).toBe(admitted.detail);
+    expect(admitted.action).toMatchObject({ type: 'open_text_preview', body: text });
+    expect(visualCommentOriginalName([reference])).toBe('comment-original.png');
+    expect(visualCommentOriginalName([{ ...reference, text: text.replace('comment-original.png', 'unrelated.png') }])).toBeUndefined();
+    expect(visualCommentOriginalName([{ ...reference, text: 'ordinary text' }])).toBeUndefined();
+    expect(visualCommentOriginalName([{ ...reference, text: '{invalid json' }])).toBeUndefined();
+  });
   it('preserves restored reference kinds and truncation before canonical send confirmation', () => {
     const display = parseChatContextAction({ ...baseAction, source: { surface: 'flower_composer' }, context: [
       { kind: 'reference_snapshot', reference_snapshot: { kind: 'terminal', label: 'Build output', text: 'captured output', truncated: true } },

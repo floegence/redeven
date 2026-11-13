@@ -1123,7 +1123,8 @@
       "messageEditUnknown": "送信結果を確認できませんでした。再試行すると同じリクエストを確認します。",
       "messageEditRetry": "確認して再試行",
       "messageEditPrevious": "前のバージョン",
-      "messageEditUseVersion": "このバージョンを使用"
+      "messageEditUseVersion": "このバージョンを使用",
+      "originalImage": "元のスクリーンショット"
     },
     "threadList": {
       "title": "会話",

@@ -2602,7 +2602,8 @@
       "running": "執行中",
       "error": "錯誤",
       "success": "成功"
-    }
+    },
+    "originalImage": "原始截圖"
   },
   "runtimeStatus": {
     "title": "運行時狀態",
@@ -6097,7 +6098,8 @@
       "messageEditUnknown": "無法確認提交結果。重試將查核同一個請求。",
       "messageEditRetry": "查核並重試",
       "messageEditPrevious": "上一版本",
-      "messageEditUseVersion": "使用此版本"
+      "messageEditUseVersion": "使用此版本",
+      "originalImage": "原始截圖"
     },
     "threadList": {
       "title": "對話",
@@ -7523,7 +7525,20 @@
         "recentlyEdited": "最近編輯",
         "searchHistory": "搜尋建立紀錄",
         "noMatchingHistory": "沒有符合的專案。",
-        "clearSearch": "清除搜尋"
+        "clearSearch": "清除搜尋",
+        "frozenFrame": "定格畫面",
+        "zoomIn": "放大",
+        "zoomOut": "縮小",
+        "toggleAnnotation": "顯示標註",
+        "retakeScreenshot": "重新擷取畫面",
+        "uploadScreenshot": "上傳截圖",
+        "captureHint": "擷取目前預覽，或上傳 PNG 截圖。",
+        "annotationHint": "點擊標記位置，拖曳框選區域；方向鍵可微調。",
+        "sentScreenshot": "隨評論傳送的截圖",
+        "preparingScreenshot": "正在準備截圖…",
+        "captureFailed": "無法擷取此預覽，請重試或上傳 PNG 截圖。",
+        "captureCurrentTab": "請選擇目前的瀏覽器分頁以擷取預覽。",
+        "panImage": "平移圖片"
       },
       "addPlugin": "新增外掛"
     },

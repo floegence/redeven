@@ -2602,7 +2602,8 @@
       "running": "実行中",
       "error": "エラー",
       "success": "成功"
-    }
+    },
+    "originalImage": "元のスクリーンショット"
   },
   "runtimeStatus": {
     "title": "ランタイム ステータス",
@@ -6097,7 +6098,8 @@
       "messageEditUnknown": "送信結果を確認できませんでした。再試行すると同じリクエストを確認します。",
       "messageEditRetry": "確認して再試行",
       "messageEditPrevious": "前のバージョン",
-      "messageEditUseVersion": "このバージョンを使用"
+      "messageEditUseVersion": "このバージョンを使用",
+      "originalImage": "元のスクリーンショット"
     },
     "threadList": {
       "title": "会話",
@@ -7523,7 +7525,20 @@
         "recentlyEdited": "最近編集した項目",
         "searchHistory": "作成履歴を検索",
         "noMatchingHistory": "一致するプロジェクトはありません。",
-        "clearSearch": "検索をクリア"
+        "clearSearch": "検索をクリア",
+        "frozenFrame": "静止画",
+        "zoomIn": "拡大",
+        "zoomOut": "縮小",
+        "toggleAnnotation": "注釈を表示",
+        "retakeScreenshot": "再撮影",
+        "uploadScreenshot": "画像をアップロード",
+        "captureHint": "プレビューを撮影するか、PNG画像をアップロードしてください。",
+        "annotationHint": "クリックで位置、ドラッグで範囲を指定します。矢印キーで微調整できます。",
+        "sentScreenshot": "コメントと送信する画像",
+        "preparingScreenshot": "画像を準備中…",
+        "captureFailed": "撮影できませんでした。再試行するか、PNG画像をアップロードしてください。",
+        "captureCurrentTab": "現在のブラウザータブを選択してください。",
+        "panImage": "画像を移動"
       },
       "addPlugin": "プラグインを追加"
     },

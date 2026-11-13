@@ -129,6 +129,13 @@ export default mergeConfig(viteConfig, defineConfig({
         ? { port: configuredBrowserPort }
         : undefined,
       commands: {
+        capturePluginScreenshot: async ({ page }) => {
+          const frame = await frameForSelector(page, '.plugin-creation-preview-content iframe');
+          const target = frame.locator('.plugin-creation-preview-content iframe');
+          const clip = await target.boundingBox();
+          if (!clip) throw new Error('Preview is unavailable');
+          return [...await page.screenshot({ clip })];
+        },
         automationGesture: async ({ page }, selector: string, dx: number, dy: number, cancel = false) => {
           const frame = await frameForSelector(page, selector);
           const element = frame.locator(selector).first();

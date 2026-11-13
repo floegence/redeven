@@ -13250,3 +13250,6 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
     min-height: 44px;
   }
 }
+
+.flower-comment-original { font-size: 11px; color: var(--muted-foreground); }
+.flower-comment-original > summary { cursor: pointer; padding: 4px 0; }

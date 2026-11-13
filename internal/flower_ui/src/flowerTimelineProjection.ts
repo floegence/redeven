@@ -316,6 +316,18 @@ function messageTimelineEntries(
   decorations: ReadonlyMap<string, readonly FlowerTimelineDecorationEntry[]>,
 ): readonly FlowerTimelineEntry[] {
   const blocks = contentBlocksFromMessage(threadID, message);
+  // User input is one presentation owner for its body, media, references and
+  // actions. A context boundary must not manufacture a second reference-only
+  // message. Assistant activity retains its finer-grained segmentation below.
+  if (message.role === 'user') {
+    const before = timelineAnchorEntries(decorations, `message:${message.id}:before`);
+    const within = blocks.flatMap(block => [
+      ...timelineAnchorEntries(decorations, `block:${message.id}:${block.block_index}:before`),
+      ...timelineAnchorEntries(decorations, `block:${message.id}:${block.block_index}:after`),
+    ]);
+    const entry = messageSegmentEntry(message, blocks, 0, 1);
+    return [...before, ...(entry ? [entry] : []), ...within, ...timelineAnchorEntries(decorations, `message:${message.id}:after`)];
+  }
   type RawTimelineEntry = readonly FlowerRenderableMessageBlock[] | FlowerTimelineDecorationEntry;
   const isMessageSegment = (entry: RawTimelineEntry): entry is readonly FlowerRenderableMessageBlock[] => Array.isArray(entry);
   const rawEntries: RawTimelineEntry[] = [];

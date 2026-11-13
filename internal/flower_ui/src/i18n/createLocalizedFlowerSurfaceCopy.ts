@@ -551,6 +551,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       citationUnavailable: t(i18n, k('chat.citationUnavailable')),
       showFullCommand: t(i18n, k('chat.showFullCommand')),
       hideFullCommand: t(i18n, k('chat.hideFullCommand')),
+      originalImage: t(i18n, k('chat.originalImage')),
       copyCommand: t(i18n, k('chat.copyCommand')),
       commandCopied: t(i18n, k('chat.commandCopied')),
       copyMessage: t(i18n, k('chat.copyMessage')),

@@ -1123,7 +1123,8 @@
       "messageEditUnknown": "제출 결과를 확인하지 못했습니다. 다시 시도하면 동일한 요청을 확인합니다.",
       "messageEditRetry": "확인 후 다시 시도",
       "messageEditPrevious": "이전 버전",
-      "messageEditUseVersion": "이 버전 사용"
+      "messageEditUseVersion": "이 버전 사용",
+      "originalImage": "원본 스크린샷"
     },
     "threadList": {
       "title": "대화",

@@ -4,11 +4,11 @@ title: Env App upstream web dependencies
 tags: [architecture, dependencies, protocol, ui]
 quality_exception: Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.
 lifecycle: contract
-reviewed_at: "2026-11-11"
+reviewed_at: "2026-11-13"
 ---
 # Summary
 
-Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.17, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
+Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.23, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
 
 # Contract
 
@@ -35,6 +35,8 @@ its published CSS and shared interaction marker; they do not copy its animation
 implementation or suppress model output to keep input responsive.
 
 Core supplies Host Applications' remote pointer/input controllers with render-independent bounded motion and explicit local text composition.
+
+The published image-annotation entry owns immutable image coordinates, keyboard/region editing, zoom/pan and identical PNG overlays. Redeven owns preview capture, draft identity and comment submission.
 
 Core CodeEditor observes option changes across asynchronous initialization without replacing the editor or model. Redeven supplies a definite host height and explicit permission-derived read-only admission for embedded lifecycle scripts.
 

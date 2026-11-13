@@ -2602,7 +2602,8 @@
       "running": "Wird ausgeführt",
       "error": "Fehler",
       "success": "Erfolgreich"
-    }
+    },
+    "originalImage": "Originaler Screenshot"
   },
   "runtimeStatus": {
     "title": "Laufzeitstatus",
@@ -6097,7 +6098,8 @@
       "messageEditUnknown": "Die Übermittlung konnte nicht bestätigt werden. Ein erneuter Versuch prüft dieselbe Anfrage.",
       "messageEditRetry": "Prüfen und erneut versuchen",
       "messageEditPrevious": "Vorherige Version",
-      "messageEditUseVersion": "Diese Version verwenden"
+      "messageEditUseVersion": "Diese Version verwenden",
+      "originalImage": "Originaler Screenshot"
     },
     "threadList": {
       "title": "Unterhaltungen",
@@ -7527,7 +7529,20 @@
         "recentlyEdited": "Zuletzt bearbeitet",
         "searchHistory": "Erstellungsverlauf durchsuchen",
         "noMatchingHistory": "Keine passenden Projekte.",
-        "clearSearch": "Suche löschen"
+        "clearSearch": "Suche löschen",
+        "frozenFrame": "Standbild",
+        "zoomIn": "Vergrößern",
+        "zoomOut": "Verkleinern",
+        "toggleAnnotation": "Markierung anzeigen",
+        "retakeScreenshot": "Neu aufnehmen",
+        "uploadScreenshot": "Screenshot hochladen",
+        "captureHint": "Vorschau aufnehmen oder einen PNG-Screenshot hochladen.",
+        "annotationHint": "Klicken zum Markieren, Ziehen für einen Bereich. Pfeiltasten passen die Auswahl an.",
+        "sentScreenshot": "Mit dem Kommentar gesendeter Screenshot",
+        "preparingScreenshot": "Screenshot wird vorbereitet…",
+        "captureFailed": "Aufnahme fehlgeschlagen. Erneut versuchen oder einen PNG-Screenshot hochladen.",
+        "captureCurrentTab": "Diesen Browser-Tab auswählen, um die Vorschau aufzunehmen.",
+        "panImage": "Bild verschieben"
       },
       "addPlugin": "Plugin hinzufügen"
     },

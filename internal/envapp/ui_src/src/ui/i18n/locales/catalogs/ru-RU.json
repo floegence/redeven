@@ -2684,7 +2684,8 @@
       "running": "Выполняется",
       "error": "Ошибка",
       "success": "Успех"
-    }
+    },
+    "originalImage": "Исходный снимок"
   },
   "runtimeStatus": {
     "title": "Статус выполнения",
@@ -6218,7 +6219,8 @@
       "messageEditUnknown": "Не удалось подтвердить отправку. Повторите попытку, чтобы проверить тот же запрос.",
       "messageEditRetry": "Проверить и повторить",
       "messageEditPrevious": "Предыдущая версия",
-      "messageEditUseVersion": "Использовать эту версию"
+      "messageEditUseVersion": "Использовать эту версию",
+      "originalImage": "Исходный снимок"
     },
     "threadList": {
       "title": "Беседы",
@@ -7656,7 +7658,20 @@
         "recentlyEdited": "Недавно изменённые",
         "searchHistory": "Поиск по истории",
         "noMatchingHistory": "Подходящих проектов нет.",
-        "clearSearch": "Очистить поиск"
+        "clearSearch": "Очистить поиск",
+        "frozenFrame": "Стоп-кадр",
+        "zoomIn": "Увеличить",
+        "zoomOut": "Уменьшить",
+        "toggleAnnotation": "Показать отметку",
+        "retakeScreenshot": "Снять заново",
+        "uploadScreenshot": "Загрузить снимок",
+        "captureHint": "Сделайте снимок предпросмотра или загрузите PNG.",
+        "annotationHint": "Нажмите для отметки точки, протяните для выбора области. Стрелки уточняют положение.",
+        "sentScreenshot": "Снимок, отправляемый с комментарием",
+        "preparingScreenshot": "Подготовка снимка…",
+        "captureFailed": "Не удалось снять предпросмотр. Повторите попытку или загрузите PNG.",
+        "captureCurrentTab": "Выберите текущую вкладку браузера для снимка предпросмотра.",
+        "panImage": "Переместить изображение"
       },
       "addPlugin": "Добавить плагин"
     },

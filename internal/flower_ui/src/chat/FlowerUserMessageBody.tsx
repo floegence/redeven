@@ -6,12 +6,15 @@ type Props = Readonly<{
   renderBlock: (block: Accessor<FlowerRenderableMessageBlock>) => JSX.Element;
   references: JSX.Element;
   hasReferences: boolean;
+  originalImageName?: string;
+  originalImageLabel?: string;
 }>;
 
 /** Presentation only: canonical block and reference order stay unchanged. */
 export function FlowerUserMessageBody(props: Props) {
   const blocksByKey = createMemo(() => new Map(props.blocks.map(block => [block.key, block])));
-  const imageKeys = createMemo(() => props.blocks.filter(block => block.type === 'image').map(block => block.key));
+  const originalKeys = createMemo(() => props.originalImageName ? props.blocks.filter(block => block.type === 'image' && block.alt === props.originalImageName).map(block => block.key) : []);
+  const imageKeys = createMemo(() => props.blocks.filter(block => block.type === 'image' && !originalKeys().includes(block.key)).map(block => block.key));
   const fileKeys = createMemo(() => props.blocks.filter(block => block.type === 'file').map(block => block.key));
   const bodyKeys = createMemo(() => props.blocks.filter(block => block.type !== 'image' && block.type !== 'file'
     && (block.type !== 'content' || block.content.trim().length > 0)).map(block => block.key));
@@ -22,6 +25,9 @@ export function FlowerUserMessageBody(props: Props) {
   return <>
     <Show when={imageKeys().length > 0}>
       <div class="flower-message-images"><For each={imageKeys()}>{render}</For></div>
+    </Show>
+    <Show when={originalKeys().length > 0}>
+      <details class="flower-comment-original"><summary>{props.originalImageLabel}</summary><div class="flower-message-images"><For each={originalKeys()}>{render}</For></div></details>
     </Show>
     <Show when={fileKeys().length > 0 || props.hasReferences}>
       <div class="flower-message-resources">

@@ -10,7 +10,8 @@ import { bindSessionHTTP } from '../services/sessionHTTP';
 import { I18nProvider } from '../i18n';
 import { writeStoredLanguagePreference } from '../i18n/storage';
 import { PluginCreationWorkspace } from './PluginCreationWorkspace';
-import { loadPluginComment, savePluginComment, removePluginComposer } from './pluginComposerPersistence';
+import { loadPluginComment, removePluginComposer } from './pluginComposerPersistence';
+import { screenshotSHA256 } from './pluginCommentSnapshot';
 import { buildDesktopWindowChromeStyleText } from '../../../../../../desktop/src/shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../../../../../../desktop/src/shared/windowChromePlatform';
 
@@ -20,13 +21,18 @@ vi.mock('./PluginAuthorPreview', () => ({ PluginAuthorPreview: (props: PreviewPr
   surface.props = props;
   onMount(() => { surface.opens++; props.registerClose(async () => true); });
   onCleanup(() => { surface.closes++; props.registerClose(null); });
-  return <iframe title="Preview fixture" style={{ width: '100%', height: '100%', border: 0 }} />;
+  return <iframe title="Preview fixture" srcdoc={`<style>body{margin:0;background:#172b42;color:white}canvas{display:block;width:100%;height:100%}</style><canvas></canvas><script>const c=document.querySelector('canvas'),g=c.getContext('webgl');let frame=0;function draw(){c.width=innerWidth;c.height=innerHeight;g.clearColor(.1,.2,.3,1);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.SCISSOR_TEST);g.scissor(Math.floor((Math.sin(frame/30)+1)*innerWidth/3),innerHeight/3,80,80);g.clearColor(1,.65,.1,1);g.clear(g.COLOR_BUFFER_BIT);g.disable(g.SCISSOR_TEST);window.framesDrawn=++frame;requestAnimationFrame(draw)}draw();</script>`} style={{ width: '100%', height: '100%', border: 0 }} />;
 } }));
 let dispose: (() => void) | undefined;
 let release: (() => void) | undefined;
 const id = 'canvas-comment-fixture';
-afterEach(async () => { dispose?.(); release?.(); document.body.replaceChildren(); vi.unstubAllGlobals(); writeStoredLanguagePreference('en-US'); await removePluginComposer(id); surface.opens = 0; surface.closes = 0; surface.current = true; removeUIStorageItem('redeven.plugin-creation.conversation-width.v1'); removeUIStorageItem('redeven.plugin-creation.preview-version:author-1'); await page.viewport(1280, 800); });
+afterEach(async () => { dispose?.(); release?.(); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); writeStoredLanguagePreference('en-US'); await removePluginComposer(id); surface.opens = 0; surface.closes = 0; surface.current = true; delete window.redevenDesktopShell; removeUIStorageItem('redeven.plugin-creation.conversation-width.v1'); removeUIStorageItem('redeven.plugin-creation.preview-version:author-1'); await page.viewport(1280, 800); });
 function mount(title = 'Focus Timer', pendingUpdate = false) {
+  const warn = console.warn;
+  vi.spyOn(console, 'warn').mockImplementation((...args) => {
+    if (String(args[0]).includes('computations created outside')) throw new Error(args.join(' '));
+    warn(...args);
+  });
   if (pendingUpdate) writeUIStorageItem('redeven.plugin-creation.preview-version:author-1', 'artifact-1');
   let embedded!: FlowerEmbeddedConversation;
   const fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -40,6 +46,7 @@ function mount(title = 'Focus Timer', pendingUpdate = false) {
     }] } });
     return Response.json({ data: { id, title, lifecycle: 'active', revision: 3, workspace_id: 'author-1', thread_id: 'thread-1' } });
   });
+  window.redevenDesktopShell = { captureScreenshot: async () => ({ png: new Uint8Array(await (commands as unknown as { capturePluginScreenshot: () => Promise<number[]> }).capturePluginScreenshot()) }) } as typeof window.redevenDesktopShell;
   vi.stubGlobal('fetch', fetch); release = bindSessionHTTP({ fetch, events: async function* () {} });
   const host = document.createElement('div'); host.style.cssText = 'height:800px;width:100%'; document.body.append(host);
   const submit = vi.fn<NonNullable<FlowerConversationParts['submitMessage']>>(async () => true);
@@ -133,204 +140,143 @@ it.each(['de-DE', 'fr-FR', 'ru-RU', 'zh-CN'] as const)('retains readable title s
     expect(rect.height).toBeGreaterThanOrEqual(44);
   }
 });
-it('sends exact artifact-bound visual context and keeps the preview mounted through resizing and comment submission', async () => {
-  await page.viewport(1280, 800);
+async function selectFrozen(host: HTMLElement) {
+  select(host);
+  await expect.element(page.getByRole('img', { name: 'Frozen frame', exact: true })).toBeVisible();
+  const capture = (await loadPluginComment(id))!.capture!;
+  const bitmap = await createImageBitmap(capture.original);
+  const pixels = document.createElement('canvas'); pixels.width = bitmap.width; pixels.height = bitmap.height;
+  const paint = pixels.getContext('2d')!; paint.drawImage(bitmap, 0, 0); bitmap.close();
+  const data = paint.getImageData(0, 0, pixels.width, pixels.height).data;
+  let left = pixels.width, top = pixels.height, right = 0, bottom = 0;
+  for (let y = 0; y < pixels.height; y++) for (let x = 0; x < pixels.width; x++) {
+    const offset = (y * pixels.width + x) * 4;
+    if (data[offset] > 240 && data[offset + 1] > 130 && data[offset + 1] < 200 && data[offset + 2] < 40) {
+      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+    }
+  }
+  expect(right - left).toBeGreaterThan(40); expect(bottom - top).toBeGreaterThan(40);
+  const source = { x: (left + right) / 2, y: (top + bottom) / 2 };
+  const bounds = host.querySelector<SVGSVGElement>('[data-floe-image-annotation] svg')!.getBoundingClientRect();
+  await page.getByRole('img', { name: 'Frozen frame', exact: true }).click({ position: { x: source.x * bounds.width / capture.width, y: source.y * bounds.height / capture.height } });
+  await expect.poll(async () => (await loadPluginComment(id))?.capture?.annotation?.x).toBeCloseTo(source.x, 0);
+  await expect.poll(async () => (await loadPluginComment(id))?.capture?.annotation?.y).toBeCloseTo(source.y, 0);
+  await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
+}
+
+it.each([390, 1280])('sends one immutable annotated WebGL screenshot comment at %ipx and retains the live frame', async width => {
+  await page.viewport(width, 800);
   const { host, submit } = mount();
   await expect.poll(() => surface.opens).toBe(1);
+  if (width < 720) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
   const frame = host.querySelector('iframe');
-  select(host);
-  await expect.element(page.getByRole('dialog', { name: 'Comment', exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Make Start more compact');
-  await page.getByRole('button', { name: 'Phone width', exact: true }).click();
-  await expect.element(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeDisabled();
-  await expect.element(page.getByText('The preview changed. Select a location again; your comment is kept.')).toBeVisible();
-  expect(host.querySelector('iframe')).toBe(frame);
-  select(host);
+  await selectFrozen(host);
+  const selected = (await loadPluginComment(id))!.capture!;
+  expect(selected.annotation?.kind).toBe('point');
+  expect(selected.original.size).toBeGreaterThan(500);
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Make this clock stable');
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  expect((await loadPluginComment(id))!.capture!.annotation).toEqual(selected.annotation);
   await page.getByRole('button', { name: 'Ask Flower to change', exact: true }).click();
-  expect(submit).toHaveBeenCalledTimes(1);
-  expect(submit.mock.calls[0][0]).toMatchObject({ prompt: 'Make Start more compact' });
-  const snapshot = submit.mock.calls[0][0].context!.context[0];
-  if (snapshot.kind !== 'text_snapshot') throw new Error('Expected a visual context snapshot');
-  const context = JSON.parse(snapshot.content);
-  expect(context).toMatchObject({ artifact_id: 'artifact-1', preview_generation: 1, version: '0.1.0', target: { text: 'Start' } });
+  await expect.poll(() => submit.mock.calls.length).toBe(1);
+  const input = submit.mock.calls[0][0];
+  expect(input.prompt).toBe('Make this clock stable');
+  expect(input.files).toHaveLength(2);
+  const item = input.context!.context[0];
+  if (item.kind !== 'text_snapshot') throw new Error('Expected screenshot reference');
+  const visual = JSON.parse(item.content).visual_comment;
+  expect(await screenshotSHA256(input.files![0])).toBe(visual.annotated_sha256);
+  expect(await screenshotSHA256(input.files![1])).toBe(visual.original_sha256);
+  expect(visual).toMatchObject({ artifact_id: 'artifact-1', version: '0.1.0', annotation: selected.annotation, original_sha256: selected.sha256 });
+  const decoded = await createImageBitmap(input.files![0]);
+  expect(decoded.width).toBe(selected.width); expect(decoded.height).toBe(selected.height); decoded.close();
   expect(host.querySelector('iframe')).toBe(frame); expect(surface.closes).toBe(0);
   await expect.poll(() => loadPluginComment(id)).toBeUndefined();
 });
-it('rejects a retired surface and preserves its text for a fresh selection', async () => {
-  const { host, submit } = mount();
-  await expect.poll(() => surface.opens).toBe(1); select(host);
-  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Preserve this comment');
-  surface.current = false;
-  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeDisabled();
-  await expect.poll(() => loadPluginComment(id)).toBe('Preserve this comment');
-  expect(submit).not.toHaveBeenCalled();
-});
-it('shows Flower progress after accepting a narrow-screen comment without replacing the preview', async () => {
-  await page.viewport(390, 800);
-  const { host, submit } = mount();
-  await expect.poll(() => surface.opens).toBe(1);
-  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-  await expect.poll(() => host.querySelector('iframe')!.clientWidth).toBeGreaterThan(0);
-  const frame = host.querySelector('iframe');
-  select(host);
-  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Clarify the timer action');
-  await page.getByRole('button', { name: 'Ask Flower to change', exact: true }).click();
-  await expect.poll(() => submit.mock.calls.length).toBe(1);
-  await expect.element(page.getByRole('tab', { name: 'Conversation', exact: true })).toHaveAttribute('aria-selected', 'true');
-  expect(host.querySelector('iframe')).toBe(frame);
-  expect(surface.closes).toBe(0);
-});
-it('restores comment text without restoring live surface targeting', async () => {
-  await savePluginComment(id, 'Unsent from the last visit'); mount();
-  await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('Unsent from the last visit');
-  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Close comment', exact: true }).click();
-  await page.getByRole('button', { name: 'Comment', exact: true }).click();
-  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
-  await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('Unsent from the last visit');
-});
 
-it.each([{ width: 1280, theme: 'light' }, { width: 1280, theme: 'dark' }, { width: 390, theme: 'dark' }])('presents the generated canvas and comment at $width px in $theme', async ({ width, theme }) => {
-  await page.viewport(width, 800);
-  document.documentElement.classList.remove('light', 'dark'); document.documentElement.classList.add(theme);
-  const { host } = mount();
-  await expect.poll(() => surface.opens).toBe(1);
-  if (width < 720) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-  await expect.poll(() => host.querySelector('iframe')!.clientWidth).toBeGreaterThan(0);
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  select(host);
-  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Make this action quieter and align it with the timer.');
-  await expect.poll(() => getComputedStyle(host.querySelector('.plugin-canvas-comment')!).opacity).toBe('1');
-  await page.screenshot({ path: `__screenshots__/canvas-comment-${width}-${theme}.png` });
-  expect(host.scrollWidth).toBeLessThanOrEqual(width);
-  document.documentElement.classList.remove(theme);
-});
-
-it('keeps preview controls in the single workspace toolbar and anchors comments beside the selection', async () => {
-  await page.viewport(1280, 800);
-  const { host } = mount();
-  await expect.poll(() => surface.opens).toBe(1);
-  const toolbar = host.querySelector('.plugin-creation-toolbar')!;
-  expect(toolbar.querySelector('[aria-label="Fit canvas"]')).not.toBeNull();
-  expect(host.querySelector('.plugin-creation-section-header')).toBeNull();
-  select(host);
-  await expect.element(page.getByRole('dialog', { name: 'Comment', exact: true })).toBeVisible();
-  const frame = host.querySelector('iframe')!.getBoundingClientRect();
-  await expect.poll(() => {
-    const panel = host.querySelector('.plugin-canvas-comment')!.getBoundingClientRect();
-    return Math.abs(panel.top - (frame.top + frame.height * .4));
-  }).toBeLessThan(40);
-});
-
-it.each(['activation', 'focus', 'wheel', 'action', 'phone resize'] as const)('anchors a fresh selection after %s invalidates an open comment', async invalidation => {
-  await page.viewport(1440, 900);
-  const { host } = mount();
-  host.style.cssText = 'margin:60px 0 0 72px;width:1280px;height:780px';
-  await expect.poll(() => surface.opens).toBe(1);
-  select(host);
-  const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
-  await editor.fill('Keep my comment while selecting a new target');
-  if (invalidation === 'phone resize') {
-    await page.getByRole('button', { name: 'Phone width', exact: true }).click();
-  } else {
-    surface.props!.onInteraction!({ kind: invalidation, sequence: ++surface.sequence, localScroll: false, selectionActive: false });
-  }
-  await expect.element(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeDisabled();
-  const point = { x: .25, y: .55 };
-  select(host, point);
-  await expect.element(editor).toHaveFocus();
-  await expect.element(editor).toHaveValue('Keep my comment while selecting a new target');
-  await expect.element(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled();
-  await expect.poll(() => getComputedStyle(host.querySelector('.plugin-canvas-comment')!).opacity).toBe('1');
-  const frame = host.querySelector('iframe')!.getBoundingClientRect();
-  const x = frame.left + frame.width * point.x, y = frame.top + frame.height * point.y;
-  await expect.poll(() => {
-    const panel = host.querySelector('.plugin-canvas-comment')!.getBoundingClientRect();
-    return Math.abs(panel.left - (x + 14)) + Math.abs(panel.top - (y - 14));
-  }).toBeLessThan(2);
-  const pin = host.querySelector('.plugin-canvas-pin')!.getBoundingClientRect();
-  expect(Math.abs(pin.left + pin.width / 2 - x)).toBeLessThan(1);
-  expect(Math.abs(pin.top + pin.height / 2 - y)).toBeLessThan(1);
-  expect(surface.opens).toBe(1);
-  expect(surface.closes).toBe(0);
-});
-
-it.each(['fit', 'phone', 'mobile'] as const)('keeps retargeted comments beside edge selections inside the %s canvas', async layout => {
-  await page.viewport(layout === 'mobile' ? 390 : 1280, 800);
-  const { host } = mount();
-  await expect.poll(() => surface.opens).toBe(1);
-  if (layout === 'phone') await page.getByRole('button', { name: 'Phone width', exact: true }).click();
-  if (layout === 'mobile') await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-  await expect.poll(() => host.querySelector('iframe')!.clientWidth).toBeGreaterThan(0);
-  for (const point of [{ x: .01, y: .01 }, { x: .99, y: .01 }, { x: .99, y: .99 }, { x: .01, y: .99 }]) {
-    surface.props!.onInteraction!({ kind: 'activation', sequence: ++surface.sequence, localScroll: false, selectionActive: false });
-    select(host, point);
-    await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveFocus();
-    await expect.poll(() => getComputedStyle(host.querySelector('.plugin-canvas-comment')!).transform).toBe('matrix(1, 0, 0, 1, 0, 0)');
-    const frame = host.querySelector('iframe')!.getBoundingClientRect();
-    const canvas = host.querySelector('.plugin-creation-canvas')!.getBoundingClientRect();
-    const panel = host.querySelector('.plugin-canvas-comment')!.getBoundingClientRect();
-    const x = frame.left + frame.width * point.x, y = frame.top + frame.height * point.y;
-    expect(panel.left).toBeGreaterThanOrEqual(canvas.left);
-    expect(panel.top).toBeGreaterThanOrEqual(canvas.top);
-    expect(panel.right).toBeLessThanOrEqual(canvas.right);
-    expect(panel.bottom).toBeLessThanOrEqual(canvas.bottom);
-    // Edge avoidance may flip or clamp the editor, but must keep it by the pin.
-    expect(Math.max(panel.left - x, x - panel.right, 0)).toBeLessThanOrEqual(15);
-    expect(Math.max(panel.top - y, y - panel.bottom, 0)).toBeLessThanOrEqual(15);
-  }
-});
-
-it('retains unsaved comments and prevents navigation until storage recovers', async () => {
-  await page.viewport(1280, 800);
-  const { host } = mount();
-  await expect.poll(() => surface.opens).toBe(1);
-  select(host);
-  const original = IDBDatabase.prototype.transaction;
-  let failing = true;
-  const transaction = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (this: IDBDatabase, stores, mode, options) {
-    if (this.name === 'redeven-plugin-composer' && mode === 'readwrite' && failing) throw new DOMException('Comment storage full', 'QuotaExceededError');
-    return original.call(this, stores, mode, options);
-  });
-  try {
-    await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Retain this unsaved review');
-    await expect.element(page.getByRole('alert')).toHaveTextContent('Comment storage full');
-    const exit = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(exit);
-    expect(exit.defaultPrevented).toBe(true);
-    failing = false;
-    await page.getByRole('button', { name: 'Try again', exact: true }).click();
-    await expect.poll(() => loadPluginComment(id)).toBe('Retain this unsaved review');
-    const savedExit = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(savedExit);
-    expect(savedExit.defaultPrevented).toBe(false);
-  } finally { transaction.mockRestore(); }
-});
-
-it('preserves new comment edits while the prior submission is being saved', async () => {
-  await page.viewport(1280, 800);
-  const { host, submit } = mount();
-  await expect.poll(() => surface.opens).toBe(1);
-  select(host);
-  let accept!: (value: boolean) => void;
-  submit.mockImplementation(() => new Promise(resolve => { accept = resolve; }));
-  const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
-  await editor.fill('First review');
-  await page.getByRole('button', { name: 'Ask Flower to change', exact: true }).click();
-  await expect.poll(() => submit.mock.calls.length).toBe(1);
-  await editor.fill('A second thought');
-  accept(true);
-  await expect.element(editor).toHaveValue('A second thought');
-  await expect.poll(() => loadPluginComment(id)).toBe('A second thought');
-});
-
-it('does not revive an old selection after resizing away and back', async () => {
-  await page.viewport(1280, 800);
-  const { host } = mount();
-  await expect.poll(() => surface.opens).toBe(1);
-  select(host);
-  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Use the original selection only');
+it('retains source pixels and original coordinates across resize, close and draft restoration', async () => {
+  const first = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(first.host);
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Retained image comment');
+  const saved = (await loadPluginComment(id))!;
   await page.getByRole('button', { name: 'Phone width', exact: true }).click();
-  await page.getByRole('button', { name: 'Fit canvas', exact: true }).click();
-  await expect.element(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
+  expect((await loadPluginComment(id))!.capture!.annotation).toEqual(saved.capture!.annotation);
+  await page.getByRole('button', { name: 'Close comment', exact: true }).click();
+  dispose?.(); release?.(); first.host.remove();
+  const second = mount();
+  await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('Retained image comment');
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
+  expect((await loadPluginComment(id))!.capture!.sha256).toBe(saved.capture!.sha256);
+  expect(second.submit).not.toHaveBeenCalled();
+});
+
+it('retakes without reusing coordinates or losing text and preserves the old frame on capture failure', async () => {
+  const {host}=mount(); await expect.poll(()=>surface.opens).toBe(1); await selectFrozen(host);
+  await page.getByRole('textbox', {name:'What would you like Flower to change?'}).fill('Keep the description');
+  await page.getByRole('button', {name:'Retake screenshot'}).click();
+  await expect.poll(async()=> (await loadPluginComment(id))?.capture?.annotation).toBeUndefined();
+  await expect.element(page.getByRole('button', {name:'Ask Flower to change'})).toBeDisabled();
+  const original=(await loadPluginComment(id))!.capture!;
+  window.redevenDesktopShell!.captureScreenshot=async()=>{throw new Error('Capture failure');};
+  await page.getByRole('button', {name:'Retake screenshot'}).click();
+  await expect.poll(() => host.querySelector('.plugin-snapshot-error')?.textContent).toContain('Could not capture');
+  expect((await loadPluginComment(id))!.capture!.sha256).toBe(original.sha256);
+  await expect.element(page.getByRole('textbox', {name:'What would you like Flower to change?'})).toHaveValue('Keep the description');
+});
+
+it('retains a frozen draft when another context-menu event arrives and rejects expired frame events', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  surface.current = false; select(host);
+  expect(host.querySelector('.plugin-snapshot-comment')).toBeNull();
+  surface.current = true; await selectFrozen(host);
+  const saved = (await loadPluginComment(id))!.capture!;
+  select(host, { x: .8, y: .8 });
+  expect((await loadPluginComment(id))!.capture!.annotation).toEqual(saved.annotation);
+  expect((await loadPluginComment(id))!.capture!.sha256).toBe(saved.sha256);
+});
+
+it('keeps keyboard composition unsent and submits the confirmed frame with the explicit shortcut', async () => {
+  const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(host);
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Keep the roof');
+  const editor = host.querySelector('.plugin-snapshot-editor textarea')!;
+  editor.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', ctrlKey: true, isComposing: true }));
+  expect(submit).not.toHaveBeenCalled();
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
+  await userEvent.keyboard('{Control>}{Enter}{/Control}');
+  await expect.poll(() => submit.mock.calls.length).toBe(1);
+});
+
+it('uploads a reviewed PNG when browser capture is unavailable and clears the old selection', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(host);
+  const capture = (await loadPluginComment(id))!.capture!;
+  delete window.redevenDesktopShell;
+  const files = new DataTransfer(); files.items.add(new File([capture.original], 'review.png', { type: 'image/png' }));
+  const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+  input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+  await expect.poll(async () => (await loadPluginComment(id))?.capture?.source).toBe('upload');
+  const uploaded = (await loadPluginComment(id))!.capture!;
+  expect(uploaded.sha256).toBe(capture.sha256); expect(uploaded.annotation).toBeUndefined();
+});
+
+it('rejects a late screenshot after close and retains the comment text', async()=>{
+  const {host}=mount();await expect.poll(()=>surface.opens).toBe(1);
+  let complete!: (value:{png:Uint8Array})=>void;
+  window.redevenDesktopShell!.captureScreenshot=()=>new Promise(resolve=>{complete=resolve;});
+  select(host);await expect.poll(()=>Boolean(complete)).toBe(true);
+  await page.getByRole('textbox', {name:'What would you like Flower to change?'}).fill('Do not lose this');
+  await page.getByRole('button', {name:'Close comment'}).click();complete({png:new Uint8Array([1])});
+  await expect.poll(async()=> (await loadPluginComment(id))?.text).toBe('Do not lose this');
+  expect((await loadPluginComment(id))!.capture).toBeUndefined();
+});
+
+it.each([{width:1280,theme:'light'},{width:1280,theme:'dark'},{width:390,theme:'dark'},{width:320,theme:'light'}])('shows a precise screenshot editor at $width in $theme',async({width,theme})=>{
+  await page.viewport(width,800);document.documentElement.classList.add(theme);
+  const {host}=mount();await expect.poll(()=>surface.opens).toBe(1);
+  if(width<720)await page.getByRole('tab',{name:'Preview',exact:true}).click();
+  await selectFrozen(host);await page.getByRole('textbox',{name:'What would you like Flower to change?'}).fill('Keep this scene stable and refine the selected clock.');
+  await page.screenshot({path:`__screenshots__/snapshot-comment-${width}-${theme}.png`});
+  const panel=host.querySelector('.plugin-snapshot-comment')!;expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  document.documentElement.classList.remove(theme);
 });
 
 it('keeps the live canvas and composer on package conflict and sends one explicit repair request', async () => {
@@ -409,5 +355,5 @@ it('defers a new preview while a canvas comment is being edited', async () => {
   await page.getByRole('button', { name: 'Close comment', exact: true }).click();
   await expect.poll(() => applied).toBe(true);
   await expect.poll(() => surface.opens).toBe(2);
-  expect(await loadPluginComment(id)).toBe('Keep this target while I describe the change');
+  expect((await loadPluginComment(id))?.text).toBe('Keep this target while I describe the change');
 });

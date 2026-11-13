@@ -2602,7 +2602,8 @@
       "running": "Exécution",
       "error": "Erreur",
       "success": "Succès"
-    }
+    },
+    "originalImage": "Capture originale"
   },
   "runtimeStatus": {
     "title": "État de l’environnement d’exécution",
@@ -6097,7 +6098,8 @@
       "messageEditUnknown": "L’envoi n’a pas pu être confirmé. Réessayez pour vérifier la même demande.",
       "messageEditRetry": "Vérifier et réessayer",
       "messageEditPrevious": "Version précédente",
-      "messageEditUseVersion": "Utiliser cette version"
+      "messageEditUseVersion": "Utiliser cette version",
+      "originalImage": "Capture originale"
     },
     "threadList": {
       "title": "Discussions",
@@ -7527,7 +7529,20 @@
         "recentlyEdited": "Modifiés récemment",
         "searchHistory": "Rechercher dans l’historique",
         "noMatchingHistory": "Aucun projet correspondant.",
-        "clearSearch": "Effacer la recherche"
+        "clearSearch": "Effacer la recherche",
+        "frozenFrame": "Image figée",
+        "zoomIn": "Agrandir",
+        "zoomOut": "Réduire",
+        "toggleAnnotation": "Afficher le repère",
+        "retakeScreenshot": "Reprendre la capture",
+        "uploadScreenshot": "Importer une capture",
+        "captureHint": "Capturez l’aperçu ou importez une capture PNG.",
+        "annotationHint": "Cliquez pour marquer un point, faites glisser pour une zone. Ajustez avec les flèches.",
+        "sentScreenshot": "Capture envoyée avec le commentaire",
+        "preparingScreenshot": "Préparation de la capture…",
+        "captureFailed": "Capture impossible. Réessayez ou importez une capture PNG.",
+        "captureCurrentTab": "Sélectionnez cet onglet pour capturer l’aperçu.",
+        "panImage": "Déplacer l’image"
       },
       "addPlugin": "Ajouter un plugin"
     },

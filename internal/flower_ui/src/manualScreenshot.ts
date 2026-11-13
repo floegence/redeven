@@ -68,7 +68,7 @@ export async function captureManualScreenshot(source: ManualScreenshotSource, si
     // An isolated stylesheet survives reactive inline positioning updates and
     // applies outside the animated card without unmounting or blurring it.
     captureStyle = document.createElement('style');
-    captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface { opacity: 0 !important; }';
+    captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface, [data-flower-capture-exclude] { opacity: 0 !important; }';
     document.head.append(captureStyle);
     await bounded(new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))), signal);
     check();

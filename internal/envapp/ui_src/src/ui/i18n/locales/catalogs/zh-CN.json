@@ -2602,7 +2602,8 @@
       "running": "运行中",
       "error": "错误",
       "success": "成功"
-    }
+    },
+    "originalImage": "原始截图"
   },
   "runtimeStatus": {
     "title": "运行时状态",
@@ -6097,7 +6098,8 @@
       "messageEditUnknown": "无法确认提交结果。重试将核查同一个请求。",
       "messageEditRetry": "核查并重试",
       "messageEditPrevious": "上一版本",
-      "messageEditUseVersion": "使用此版本"
+      "messageEditUseVersion": "使用此版本",
+      "originalImage": "原始截图"
     },
     "threadList": {
       "title": "对话",
@@ -7523,7 +7525,20 @@
         "recentlyEdited": "最近编辑",
         "searchHistory": "搜索创建历史",
         "noMatchingHistory": "没有匹配的项目。",
-        "clearSearch": "清除搜索"
+        "clearSearch": "清除搜索",
+        "frozenFrame": "定格画面",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "toggleAnnotation": "显示标注",
+        "retakeScreenshot": "重新截图",
+        "uploadScreenshot": "上传截图",
+        "captureHint": "截取当前预览，或上传 PNG 截图。",
+        "annotationHint": "点击标记位置，拖动框选区域；方向键可微调。",
+        "sentScreenshot": "随评论发送的截图",
+        "preparingScreenshot": "正在准备截图…",
+        "captureFailed": "无法截取此预览，请重试或上传 PNG 截图。",
+        "captureCurrentTab": "请选择当前浏览器标签页以截取预览。",
+        "panImage": "平移图片"
       },
       "addPlugin": "新增插件"
     },

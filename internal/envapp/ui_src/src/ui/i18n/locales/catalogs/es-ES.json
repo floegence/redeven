@@ -2602,7 +2602,8 @@
       "running": "Ejecutando",
       "error": "Error",
       "success": "Éxito"
-    }
+    },
+    "originalImage": "Captura original"
   },
   "runtimeStatus": {
     "title": "Estado del tiempo de ejecución",
@@ -6097,7 +6098,8 @@
       "messageEditUnknown": "No se pudo confirmar el envío. Vuelve a intentarlo para comprobar la misma solicitud.",
       "messageEditRetry": "Comprobar y reintentar",
       "messageEditPrevious": "Versión anterior",
-      "messageEditUseVersion": "Usar esta versión"
+      "messageEditUseVersion": "Usar esta versión",
+      "originalImage": "Captura original"
     },
     "threadList": {
       "title": "Conversaciones",
@@ -7527,7 +7529,20 @@
         "recentlyEdited": "Editados recientemente",
         "searchHistory": "Buscar en el historial",
         "noMatchingHistory": "No hay proyectos coincidentes.",
-        "clearSearch": "Borrar búsqueda"
+        "clearSearch": "Borrar búsqueda",
+        "frozenFrame": "Imagen fija",
+        "zoomIn": "Ampliar",
+        "zoomOut": "Reducir",
+        "toggleAnnotation": "Mostrar marca",
+        "retakeScreenshot": "Repetir captura",
+        "uploadScreenshot": "Subir captura",
+        "captureHint": "Captura la vista previa o sube una imagen PNG.",
+        "annotationHint": "Haz clic para marcar un punto o arrastra para seleccionar un área. Ajusta con las flechas.",
+        "sentScreenshot": "Captura enviada con el comentario",
+        "preparingScreenshot": "Preparando captura…",
+        "captureFailed": "No se pudo capturar la vista previa. Reintenta o sube una captura PNG.",
+        "captureCurrentTab": "Selecciona esta pestaña para capturar la vista previa.",
+        "panImage": "Desplazar imagen"
       },
       "addPlugin": "Añadir plugin"
     },

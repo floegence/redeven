@@ -104,7 +104,7 @@ import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
 import { FlowerChatContextPreview, type FlowerContextSnapshotPreviewProps } from './chat/FlowerChatContextPreview';
 import { FlowerContextIcon } from './icons/FlowerContextIcon';
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
-import { parseChatContextAction, parseChatMessageReferences } from './chat/flowerChatContextModel';
+import { parseChatContextAction, parseChatMessageReferences, visualCommentOriginalName } from './chat/flowerChatContextModel';
 import {
   createFlowerClientRequestID,
 } from './flowerRequestIdentity';
@@ -645,7 +645,7 @@ export type FlowerConversationParts = Readonly<{
   submit: (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope }>) => Promise<void>;
   canSubmit: (fallbackPrompt?: string) => boolean;
   /** Queue an independent message with only its explicit context, preserving the composer. */
-  submitMessage?: (input: Readonly<{ prompt: string; context?: ContextActionEnvelope }>) => Promise<boolean>;
+  submitMessage?: (input: Readonly<{ prompt: string; context?: ContextActionEnvelope; files?: readonly File[] }>) => Promise<boolean>;
   canSubmitMessage?: () => boolean;
 }>;
 
@@ -7192,12 +7192,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
-  const canSubmitMessage = () => Boolean(selectedThreadID()) && bottomActionMode() === 'chat'
+  const [independentMessagePreparing, setIndependentMessagePreparing] = createSignal(false);
+  let independentAttachmentController: FlowerAttachmentController | undefined;
+  onCleanup(() => independentAttachmentController?.dispose());
+  const canSubmitMessage = () => !independentMessagePreparing() && Boolean(selectedThreadID()) && bottomActionMode() === 'chat'
     && !pendingThreadSelection() && !selectedThreadReadOnly()
     && !selectedThreadStopPending() && !composerSendPreparing() && !selectedComposerPendingSend()
     && settingsReady() && readyForChat() && handlerAllowsSubmitIntent()
     && !threadLoadError() && !visibleTransportOutbox().some(entry => entry.delivery !== 'accepted');
-  const submitMessage = async (input: Readonly<{ prompt: string; context?: ContextActionEnvelope }>): Promise<boolean> => {
+  const submitMessage = async (input: Readonly<{ prompt: string; context?: ContextActionEnvelope; files?: readonly File[] }>): Promise<boolean> => {
     if (!canSubmitMessage() || !input.prompt.trim()) return false;
     const inspection = inspectFlowerText(input.prompt);
     if (!inspection || inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT) return false;
@@ -7205,33 +7208,70 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const requestID = createFlowerClientRequestID();
     const adapter = props.adapter;
     const capturedDecision = currentHandlerDecision();
-    const launchInput: FlowerTurnLaunchInput = {
-      client_request_id: requestID, thread_id: threadID, prompt: input.prompt,
-      ...(input.context ? { context_action: input.context } : {}),
-      decision: null,
-    };
-    let storageGenerationRequest = adapter.resolveStorageGeneration?.();
-    void storageGenerationRequest?.catch(() => undefined);
-    outboxOperations.set(requestID, { adapter, prepare: async () => {
-      const decision = capturedDecision ?? await adapter.resolveHandler({ thread_kind: 'chat', client_surface: 'flower_surface' });
-      if (!decision.selected_handler || decision.blocker || decision.route === 'blocked') {
-        throw new Error(decision.blocker?.message || copy().chat.handlerStillStarting);
+    const modelID = selectedComposerModelID();
+    const selectionSequence = threadLoadSequence;
+    const submissionCurrent = () => !surfaceDisposed && props.adapter === adapter && selectedThreadID() === threadID
+      && threadLoadSequence === selectionSequence && selectedComposerModelID() === modelID;
+    let attachmentController: FlowerAttachmentController | undefined;
+    let stagingScope: FlowerAttachmentStagingScope | undefined;
+    let handedToOutbox = false;
+    setIndependentMessagePreparing(true);
+    try {
+      if (input.files?.length) {
+        if (!adapter.createAttachmentStagingScope || !adapter.loadAttachmentCapability || !adapter.uploadAttachment) throw new Error(attachmentCopy().unavailable);
+        const capability = await adapter.loadAttachmentCapability(modelID);
+        if (!submissionCurrent() || capability.model_id !== modelID) throw new Error(attachmentCopy().unavailable);
+        stagingScope = await adapter.createAttachmentStagingScope(threadID);
+        if (stagingScope.target_id !== threadID) throw new Error(attachmentCopy().unavailable);
+        attachmentController = createFlowerAttachmentController({ capability, stagingScope, upload: adapter.uploadAttachment, deleteStaged: adapter.deleteStagedAttachment });
+        independentAttachmentController = attachmentController;
+        if (!submissionCurrent()) throw new Error(copy().chat.sendPreparationRecoveryDescription);
+        attachmentController.addFiles(input.files, 'file');
+        await attachmentController.waitForIdle();
+        if (attachmentController.snapshot().items.length !== input.files.length || attachmentController.snapshot().items.some(item => item.status !== 'staged_ready')) throw new Error(attachmentCopy().unavailable);
+        if (!submissionCurrent()) throw new Error(copy().chat.sendPreparationRecoveryDescription);
       }
-      storageGenerationRequest ??= adapter.resolveStorageGeneration?.();
-      let storageGeneration: string | undefined;
-      try { storageGeneration = await storageGenerationRequest; }
-      catch (error) { storageGenerationRequest = undefined; throw error; }
-      return { ...launchInput, ...(storageGeneration ? { storage_generation: storageGeneration } : {}) };
-    } });
-    // The existing durable outbox owns dispatch, uncertainty and recovery. No
-    // composer request identity, text, attachment or reference is consumed.
-    setTransportOutbox(outbox => outbox.put({
-      presentation: 'queue', preparation: 'pending', requestId: requestID, threadId: threadID,
-      input: launchInput, attachmentLabels: [], createdAtMs: Date.now(), delivery: 'pending',
-    }));
-    followLatestThread();
-    await transportOutbox().flushPersistence();
-    return true;
+      const readyItems = attachmentController?.snapshot().items ?? [];
+      const launchInput: FlowerTurnLaunchInput = {
+        client_request_id: requestID, thread_id: threadID, prompt: input.prompt,
+        ...(input.context ? { context_action: input.context } : {}),
+        ...(stagingScope ? { staging_scope: stagingScope, attachment_ids: readyItems.map(item => item.staged!.attachment_id) } : {}),
+        decision: null,
+      };
+      let storageGenerationRequest = adapter.resolveStorageGeneration?.();
+      void storageGenerationRequest?.catch(() => undefined);
+      outboxOperations.set(requestID, { adapter, prepare: async () => {
+        const decision = capturedDecision ?? await adapter.resolveHandler({ thread_kind: 'chat', client_surface: 'flower_surface' });
+        if (!decision.selected_handler || decision.blocker || decision.route === 'blocked') {
+          throw new Error(decision.blocker?.message || copy().chat.handlerStillStarting);
+        }
+        storageGenerationRequest ??= adapter.resolveStorageGeneration?.();
+        let storageGeneration: string | undefined;
+        try { storageGeneration = await storageGenerationRequest; }
+        catch (error) { storageGenerationRequest = undefined; throw error; }
+        return { ...launchInput, ...(storageGeneration ? { storage_generation: storageGeneration } : {}) };
+      } });
+      // The existing durable outbox owns dispatch, uncertainty and recovery. No
+      // composer request identity, text, attachment or reference is consumed.
+      setTransportOutbox(outbox => outbox.put({
+        presentation: 'queue', preparation: 'pending', requestId: requestID, threadId: threadID,
+        input: launchInput, attachmentLabels: readyItems.map(item => item.name), draftAttachments: flowerComposerDraftAttachments(readyItems), createdAtMs: Date.now(), delivery: 'pending',
+      }));
+      handedToOutbox = true;
+      if (stagingScope) {
+        const scope = stagingScope;
+        pendingAdmissionHandoffs.set(requestID, { sessionKey: threadID, selectionSequence: threadLoadSequence,
+          settle: () => { void adapter.releaseAttachmentStagingScope?.(scope).catch(() => undefined); } });
+      }
+      followLatestThread();
+      await transportOutbox().flushPersistence();
+      return true;
+    } finally {
+      attachmentController?.dispose();
+      if (independentAttachmentController === attachmentController) independentAttachmentController = undefined;
+      if (stagingScope && !handedToOutbox) void adapter.releaseAttachmentStagingScope?.(stagingScope).catch(() => undefined);
+      setIndependentMessagePreparing(false);
+    }
   };
 
   const resetCompose = () => {
@@ -13105,6 +13145,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <div class="flower-message-block-stack flower-message-block-stack-user">
               <FlowerUserMessageBody
                 blocks={blocks()}
+                originalImageName={visualCommentOriginalName(message().references)}
+                originalImageLabel={copy().chat.originalImage}
                 renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, copyText, assistantCopyBlockKey, viewportScope, thread, media)}
                 references={(
                   <Show when={contextDisplay()}>

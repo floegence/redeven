@@ -72,6 +72,22 @@ function thread(overrides: Partial<FlowerThreadSnapshot> = {}): FlowerThreadSnap
 }
 
 describe('buildFlowerTimelineEntries', () => {
+  it.each(['before', 'after'] as const)('renders one complete referenced user message with a %s compaction boundary', edge => {
+    for (const content of ['Review this clock', '']) {
+      const message = { id: 'comment', role: 'user' as const, content, status: 'complete' as const, created_at_ms: 1, canonical_ordinal: 10,
+        references: [{ reference_id: 'context:0', kind: 'text' as const, label: 'Comment', text: 'Frozen visual context' }] };
+      const entries = buildFlowerTimelineEntries(thread({ messages: [message], timeline_decorations: [{
+        decoration_id: 'compact-comment', kind: 'context_compaction', ordinal: 0,
+        anchor: { target_kind: 'message', message_id: message.id, edge },
+        compaction: { operation_id: 'compact-comment', turn_id: 'turn', canonical_ordinal: 11, phase: 'start', status: 'compacting', updated_at_ms: 2 },
+      }] }));
+      expect(entries.filter(entry => entry.type === 'message')).toHaveLength(1);
+      expect(entries.filter(entry => entry.type === 'context_compaction')).toHaveLength(1);
+      const visible = entries.find(entry => entry.type === 'message')!;
+      expect(visible.message.references).toEqual(message.references);
+      expect(visible.blocks).toHaveLength(content ? 1 : 0);
+    }
+  });
   it('keeps an already canonical ordered document without sorting it again', () => {
     const messages = Array.from({ length: 2400 }, (_, index) => ({ id: 'ordered-' + index, role: 'assistant' as const,
       content: 'Retained answer', status: 'complete' as const, created_at_ms: 1, canonical_ordinal: index + 1 }));

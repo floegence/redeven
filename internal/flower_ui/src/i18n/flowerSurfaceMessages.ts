@@ -343,6 +343,7 @@ export const flowerSurfaceEnUS = {
     citationUnavailable: 'Source unavailable',
     showFullCommand: 'Show full command',
     hideFullCommand: 'Hide full command',
+    originalImage: 'Original screenshot',
     copyCommand: 'Copy command',
     commandCopied: 'Command copied',
     copyMessage: 'Copy message',

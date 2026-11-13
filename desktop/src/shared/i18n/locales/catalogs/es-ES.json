@@ -1123,7 +1123,8 @@
       "messageEditUnknown": "No se pudo confirmar el envío. Vuelve a intentarlo para comprobar la misma solicitud.",
       "messageEditRetry": "Comprobar y reintentar",
       "messageEditPrevious": "Versión anterior",
-      "messageEditUseVersion": "Usar esta versión"
+      "messageEditUseVersion": "Usar esta versión",
+      "originalImage": "Captura original"
     },
     "threadList": {
       "title": "Conversaciones",

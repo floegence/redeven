@@ -1148,7 +1148,8 @@
       "messageEditUnknown": "Не удалось подтвердить отправку. Повторите попытку, чтобы проверить тот же запрос.",
       "messageEditRetry": "Проверить и повторить",
       "messageEditPrevious": "Предыдущая версия",
-      "messageEditUseVersion": "Использовать эту версию"
+      "messageEditUseVersion": "Использовать эту версию",
+      "originalImage": "Исходный снимок"
     },
     "threadList": {
       "title": "Беседы",

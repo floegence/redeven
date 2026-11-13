@@ -855,7 +855,8 @@
     "messageEditUnknown": "Submission could not be confirmed. Retry to check the same request.",
     "messageEditRetry": "Check and retry",
     "messageEditPrevious": "Previous version",
-    "messageEditUseVersion": "Use this version"
+    "messageEditUseVersion": "Use this version",
+    "originalImage": "Original screenshot"
   },
   "threadList": {
     "title": "Conversations",

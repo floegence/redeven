@@ -2,7 +2,7 @@ import '../../index.css';
 import '../flower-feature.css';
 import { expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { adapter, blockedDecision, decision, renderSurfaceWithAdapterProps, waitFor } from '../FlowerSurface.navigation.testHarness';
+import { adapter, blockedDecision, decision, disposeRenderedSurface, liveBootstrap, thread, renderSurfaceWithAdapterProps, waitFor } from '../FlowerSurface.navigation.testHarness';
 import { streamingFixture } from '../../../../../flower_ui/testing/streamingFixture';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
 import { flowerTurnAdmissionError } from '../../../../../flower_ui/src/flowerTurnAdmission';
@@ -28,6 +28,28 @@ function embedded(base: ReturnType<typeof adapter>, threadID?: string, contextAc
   });
   return { surface, parts: () => parts };
 }
+it('renders one comment card with its annotated image across compaction and keeps the original expandable', async () => {
+  const canvas = document.createElement('canvas'); canvas.width = 240; canvas.height = 160;
+  const paint = canvas.getContext('2d')!; paint.fillStyle = '#235571'; paint.fillRect(0, 0, 240, 160);
+  const image = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!)));
+  const snapshot = thread({ thread_id: 'thread-1', messages: [{ id: 'frozen-comment', turn_id: 'comment-turn', thread_id: 'thread-1', role: 'user', status: 'complete', created_at_ms: 1000,
+    content: 'Fix the marked roof', blocks: [{ type: 'image', src: 'https://example.test/comment.png', alt: 'comment.png' }, { type: 'image', src: 'https://example.test/original.png', alt: 'comment-original.png' }],
+    references: [{ reference_id: 'comment-ref', kind: 'text', label: 'Comment', text: JSON.stringify({ visual_comment: { schema: 1, version: '0.1.7', annotation: { kind: 'point', x: 80, y: 80 },
+      original_name: 'comment-original.png', annotated_name: 'comment.png', original_sha256: 'a'.repeat(64), annotated_sha256: 'b'.repeat(64) } }) }] }],
+    timeline_decorations: [{ decoration_id: 'comment-compact', kind: 'context_compaction', ordinal: 2,
+      anchor: { target_kind: 'message', message_id: 'frozen-comment', edge: 'after' }, compaction: { operation_id: 'comment-compact', turn_id: 'comment-turn', canonical_ordinal: 2, phase: 'complete', status: 'compacted', tokens_before: 1000, tokens_after_estimate: 100, updated_at_ms: 1001 } }],
+  });
+  const { surface } = embedded({ ...adapter(true), listThreads: vi.fn(async () => [snapshot]), loadThread: vi.fn(async () => liveBootstrap(snapshot)), loadMessageAttachment: vi.fn(async () => image) }, 'thread-1');
+  await waitFor(() => Boolean(surface.querySelector('.flower-compaction-divider')), 10000);
+  expect(surface.querySelectorAll('[data-flower-message-id="frozen-comment"]')).toHaveLength(1);
+  expect(surface.querySelectorAll('[data-flower-chat-context-chip="true"]')).toHaveLength(1);
+  const original = surface.querySelector<HTMLDetailsElement>('.flower-comment-original')!;
+  expect(original.open).toBe(false);
+  expect(original.textContent).toContain('Original screenshot');
+  await userEvent.click(original.querySelector('summary')!);
+  expect(original.open).toBe(true);
+  await expect.poll(() => surface.querySelectorAll('.flower-message-image img').length).toBe(2);
+});
 it('submits the current draft in the existing thread through the ordinary send action', async () => {
   const base = adapter(true);
   const { surface, parts } = embedded(base, 'thread-1');
@@ -156,6 +178,67 @@ it('submits only the explicit comment context without inheriting composer refere
   expect(await parts().submitMessage?.({ prompt: 'Refine this button', context })).toBe(true);
   await expect.poll(() => vi.mocked(base.launchTurn).mock.calls.length).toBe(1);
   expect(vi.mocked(base.launchTurn).mock.calls[0][0].context_action).toEqual(context);
+});
+
+it('uploads comment images independently and retries an unknown admission with the original attachment request', async () => {
+  const base = adapter(true);
+  const uploaded: File[] = [];
+  const upload = vi.fn(async ({ file }: { file: File }) => {
+    uploaded.push(file);
+    return { attachment_id: file.name, name: file.name, mime_type: file.type, size_bytes: file.size,
+      digest_sha256: 'a'.repeat(64), locator: 'staged', source: 'file' as const, capability_revision: 'images' };
+  });
+  vi.mocked(base.launchTurn).mockRejectedValueOnce(flowerTurnAdmissionError('unknown', new Error('Receipt lost')));
+  const imageAdapter = { ...base, uploadAttachment: upload, loadAttachmentCapability: async (modelID: string) => ({
+    model_id: modelID, revision: 'images', enabled: true, supports_long_text: true,
+    max_attachments: 10, max_file_size_bytes: 1000000, max_total_size_bytes: 2000000, routes: { 'image/png': 'native_full_content' as const },
+  }) };
+  const { parts, surface } = embedded(imageAdapter, 'thread-1');
+  await expect.poll(() => parts().canSubmitMessage?.()).toBe(true);
+  await page.getByRole('textbox').fill('Keep my ordinary draft');
+  const files = [new File(['annotated pixels'], 'comment.png', { type: 'image/png' }), new File(['original pixels'], 'comment-original.png', { type: 'image/png' })];
+  expect(await parts().submitMessage?.({ prompt: 'Fix marker 1', files })).toBe(true);
+  await expect.poll(() => surface.querySelector('[data-flower-transport-delivery="unknown"]')).not.toBeNull();
+  expect(uploaded).toEqual(files);
+  const original = vi.mocked(base.launchTurn).mock.calls[0][0];
+  expect(original).toMatchObject({ thread_id: 'thread-1', prompt: 'Fix marker 1', attachment_ids: files.map(file => file.name), staging_scope: { target_id: 'thread-1' } });
+  surface.querySelector<HTMLButtonElement>('[data-flower-transport-delivery="unknown"] [aria-label="Retry send"]')!.click();
+  await expect.poll(() => vi.mocked(base.launchTurn).mock.calls.length).toBe(2);
+  expect(vi.mocked(base.launchTurn).mock.calls[1][0]).toEqual(original);
+  expect(upload).toHaveBeenCalledTimes(2);
+  await expect.element(page.getByRole('textbox')).toHaveValue('Keep my ordinary draft');
+});
+
+it('never sends a partial comment when image upload fails', async () => {
+  const base = adapter(true);
+  const { parts } = embedded({ ...base, uploadAttachment: async () => { throw new Error('Upload failed'); }, loadAttachmentCapability: async (modelID: string) => ({
+    model_id: modelID, revision: 'images', enabled: true, supports_long_text: true, max_attachments: 10, max_file_size_bytes: 10000, max_total_size_bytes: 20000,
+    routes: { 'image/png': 'native_full_content' as const },
+  }) }, 'thread-1');
+  await expect.poll(() => parts().canSubmitMessage?.()).toBe(true);
+  await expect(parts().submitMessage?.({ prompt: 'Keep this comment', files: [new File(['pixels'], 'comment.png', { type: 'image/png' })] })).rejects.toThrow();
+  expect(base.launchTurn).not.toHaveBeenCalled();
+  expect(base.releaseAttachmentStagingScope).toHaveBeenCalledOnce();
+  await expect.poll(() => parts().canSubmitMessage?.()).toBe(true);
+});
+
+it('cancels an in-flight independent image upload when its surface is disposed', async () => {
+  const base = adapter(true);
+  let signal: AbortSignal | undefined;
+  const { parts, surface } = embedded({ ...base,
+    uploadAttachment: input => { signal = input.signal; return new Promise((_resolve, reject) => input.signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true })); },
+    loadAttachmentCapability: async modelID => ({ model_id: modelID, revision: 'images', enabled: true, supports_long_text: true,
+      max_attachments: 10, max_file_size_bytes: 10000, max_total_size_bytes: 20000, routes: { 'image/png': 'native_full_content' as const } }),
+  }, 'thread-1');
+  await expect.poll(() => parts().canSubmitMessage?.()).toBe(true);
+  const sending = parts().submitMessage!({ prompt: 'Keep this comment', files: [new File(['pixels'], 'comment.png', { type: 'image/png' })] });
+  const rejected = expect(sending).rejects.toThrow();
+  await expect.poll(() => signal).toBeDefined();
+  disposeRenderedSurface(surface);
+  await rejected;
+  expect(signal!.aborted).toBe(true);
+  expect(base.launchTurn).not.toHaveBeenCalled();
+  expect(base.releaseAttachmentStagingScope).toHaveBeenCalledOnce();
 });
 
 it('queues canvas comments during an active run without stopping it or consuming the composer', async () => {

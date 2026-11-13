@@ -1123,7 +1123,8 @@
       "messageEditUnknown": "無法確認提交結果。重試將查核同一個請求。",
       "messageEditRetry": "查核並重試",
       "messageEditPrevious": "上一版本",
-      "messageEditUseVersion": "使用此版本"
+      "messageEditUseVersion": "使用此版本",
+      "originalImage": "原始截圖"
     },
     "threadList": {
       "title": "對話",

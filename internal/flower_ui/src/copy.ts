@@ -718,6 +718,7 @@ export type FlowerSurfaceCopy = Readonly<{
     citationUnavailable: string;
     showFullCommand: string;
     hideFullCommand: string;
+    originalImage: string;
     copyCommand: string;
     commandCopied: string;
     copyMessage: string;
@@ -1252,6 +1253,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     citationUnavailable: 'Source unavailable',
     showFullCommand: 'Show full command',
     hideFullCommand: 'Hide full command',
+    originalImage: 'Original screenshot',
     copyCommand: 'Copy command',
     commandCopied: 'Command copied',
     copyMessage: 'Copy message',

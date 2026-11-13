@@ -1,3 +1,4 @@
+import { normalizePluginComment, verifyPluginComment, type PluginCommentSnapshot } from './pluginCommentSnapshot';
 import type { FlowerComposerRestartDraft } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 
 // Only canonical, authority-free restart snapshots enter this local cache. The
@@ -40,17 +41,18 @@ export async function removePluginComposer(id: string): Promise<void> {
   });
 }
 
-// Comments retain text only. A restored draft must select a fresh live target.
-export const loadPluginComment = (id: string) => transact<string | undefined>('readonly', store => store.get(`comment:${id}`));
-export async function savePluginComment(id: string, text: string): Promise<void> {
-  if (text) await transact('readwrite', store => store.put(text.slice(0, 4000), `comment:${id}`));
+// The exact original image and original-pixel selection survive local restart.
+export const loadPluginComment = async (id: string) => verifyPluginComment(normalizePluginComment(await transact<unknown>('readonly', store => store.get(`comment:${id}`))));
+export async function savePluginComment(id: string, value: PluginCommentSnapshot | string): Promise<void> {
+  const snapshot = normalizePluginComment(value);
+  if (snapshot && (snapshot.text || snapshot.capture)) await transact('readwrite', store => store.put(snapshot, `comment:${id}`));
   else await transact('readwrite', store => store.delete(`comment:${id}`));
 }
 
 export type PluginDraftRestartSnapshot = Readonly<{
   id: string;
   composer?: FlowerComposerRestartDraft;
-  comment?: string;
+  comment?: PluginCommentSnapshot;
 }>;
 
 // Desktop replaces both the private origin and its session storage on restart.
@@ -64,16 +66,18 @@ export async function capturePluginDraftsForRestart(): Promise<readonly PluginDr
     const keys = store.getAllKeys();
     const values = store.getAll();
     tx.oncomplete = () => {
-      const entries = new Map<string, { id: string; composer?: FlowerComposerRestartDraft; comment?: string }>();
+      try {
+      const entries = new Map<string, { id: string; composer?: FlowerComposerRestartDraft; comment?: PluginCommentSnapshot }>();
       keys.result.forEach((key, index) => {
         const name = String(key), comment = name.startsWith('comment:');
         const id = comment ? name.slice('comment:'.length) : name;
         const entry = entries.get(id) ?? { id };
-        if (comment) entry.comment = values.result[index];
+        if (comment) entry.comment = normalizePluginComment(values.result[index]);
         else entry.composer = values.result[index];
         entries.set(id, entry);
       });
       resolve([...entries.values()]);
+      } catch (error) { reject(error); }
     };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error ?? new Error('Draft storage transaction was interrupted'));
@@ -82,11 +86,14 @@ export async function capturePluginDraftsForRestart(): Promise<readonly PluginDr
 
 export async function restorePluginDraftsAfterRestart(entries: readonly PluginDraftRestartSnapshot[]): Promise<void> {
   if (!entries.length) return;
+  const validated = entries.map(entry => ({ ...entry, comment: normalizePluginComment(entry.comment) }));
+  // Validate every source before opening the atomic cache transaction.
+  for (const entry of validated) await verifyPluginComment(entry.comment);
   const db = await open();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction('drafts', 'readwrite');
     const store = tx.objectStore('drafts');
-    for (const entry of entries) {
+    for (const entry of validated) {
       if (entry.composer) store.put(entry.composer, entry.id);
       if (entry.comment) store.put(entry.comment, `comment:${entry.id}`);
     }

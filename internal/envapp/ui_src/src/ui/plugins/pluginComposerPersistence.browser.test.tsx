@@ -5,6 +5,34 @@ import {
 } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { loadPluginComposer, savePluginComposer, removePluginComposer, loadPluginComment, savePluginComment, capturePluginDraftsForRestart, restorePluginDraftsAfterRestart } from './pluginComposerPersistence';
 import { captureSessionRestartState, restoreSessionRestartState } from '../services/sessionRestart';
+import { screenshotSHA256, type PluginCommentSnapshot } from './pluginCommentSnapshot';
+
+it('preserves the original screenshot bytes, version and exact rectangle through IndexedDB and Desktop restart', async () => {
+  const id = crypto.randomUUID();
+  const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 360;
+  canvas.getContext('2d')!.fillRect(0, 0, 640, 360);
+  const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!)));
+  const original = new File([blob], 'original.png', { type: 'image/png', lastModified: 123 });
+  const comment: PluginCommentSnapshot = { schema: 1, text: 'Keep the selected roof', capture: {
+    original, sha256: await screenshotSHA256(original), width: 640, height: 360, artifactID: 'village-build-7', generation: 4,
+    version: '0.1.7', capturedAt: '2026-11-11T00:00:00.000Z', source: 'capture', annotation: { kind: 'rectangle', x: 123.25, y: 45.5, width: 67.5, height: 89.25 },
+  } };
+  const coordinator = createFlowerComposerDraftCoordinator();
+  try {
+    await savePluginComment(id, comment);
+    const state = await captureSessionRestartState(coordinator, { viewMode: 'activity', activityID: 'files', pluginDraftID: id });
+    await removePluginComposer(id);
+    await restoreSessionRestartState(coordinator, state);
+    const restored = (await loadPluginComment(id))!;
+    expect(restored).toMatchObject({ schema: 1, text: comment.text, capture: { ...comment.capture, original: expect.any(File) } });
+    expect(await screenshotSHA256(restored.capture!.original)).toBe(comment.capture!.sha256);
+    expect(restored.capture!.original.lastModified).toBe(123);
+    await expect(restoreSessionRestartState(coordinator, { ...state, files: [] })).rejects.toThrow('missing a comment screenshot');
+    await expect(restoreSessionRestartState(coordinator, { ...state, files: state.files.map(file => ({ ...file, bytes: new Uint8Array([0, 1, 2]) })) })).rejects.toThrow('contents changed');
+    await expect(restorePluginDraftsAfterRestart([{ id, comment: { ...comment, capture: { ...comment.capture!, width: 641 } } }])).rejects.toThrow('dimensions changed');
+    expect((await loadPluginComment(id))!.capture!.sha256).toBe(comment.capture!.sha256);
+  } finally { await removePluginComposer(id); coordinator.dispose(); }
+});
 it('retains text and attachment bytes across a fresh coordinator without old admission authority', async () => {
   const id = crypto.randomUUID();
   const file = new File(['private attachment'], 'notes.txt', { type: 'text/plain' });
@@ -43,8 +71,8 @@ it('rehydrates the origin cache from the bounded Desktop handoff before a later 
     await restoreSessionRestartState(restored, snapshot);
     expect((await loadPluginComposer(id))?.value.text).toBe(value.value.text);
     expect(await (await loadPluginComposer(id))?.files[0]?.file.text()).toBe('reference bytes');
-    expect(await loadPluginComment(id)).toBe('Keep this canvas comment');
-    expect(await loadPluginComment(commentOnly)).toBe('Independent comment');
+    expect((await loadPluginComment(id))?.text).toBe('Keep this canvas comment');
+    expect((await loadPluginComment(commentOnly))?.text).toBe('Independent comment');
     const cache = await capturePluginDraftsForRestart();
     await restorePluginDraftsAfterRestart(cache);
     expect((await capturePluginDraftsForRestart()).filter(entry => entry.id === id || entry.id === commentOnly)).toHaveLength(2);
@@ -64,6 +92,6 @@ it('removes only the deleted project composer and comment together', async () =>
     expect(await loadPluginComposer(id)).toBeUndefined();
     expect(await loadPluginComment(id)).toBeUndefined();
     expect((await loadPluginComposer(sibling))?.value.text).toBe('Unsent idea');
-    expect(await loadPluginComment(sibling)).toBe('Another project review');
+    expect((await loadPluginComment(sibling))?.text).toBe('Another project review');
   } finally { await removePluginComposer(id); await removePluginComposer(sibling); }
 });

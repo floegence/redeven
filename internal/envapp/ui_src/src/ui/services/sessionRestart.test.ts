@@ -69,7 +69,7 @@ describe('Env App restart state', () => {
     const file = new File(['plugin file bytes'], 'reference.txt', { type: 'text/plain', lastModified: 123 });
     const snapshot = { scope_id: 'pending-plugin', value: { text: 'Keep this draft', mode: 'ordinary' as const, attachments: [], references: [] }, files: [{ local_id: 'file-1', file }] };
     original.restoreDraft(snapshot);
-    vi.mocked(capturePluginDraftsForRestart).mockResolvedValue([{ id: 'draft-1', composer: snapshot, comment: 'Make the controls compact' }]);
+    vi.mocked(capturePluginDraftsForRestart).mockResolvedValue([{ id: 'draft-1', composer: snapshot, comment: { schema: 1, text: 'Make the controls compact' } }]);
     const workspace = { viewMode: 'activity' as const, activityID: 'files', pluginDraftID: 'draft-1' };
     const state = await captureSessionRestartState(original, workspace);
     expect(state.files).toHaveLength(2);
@@ -83,7 +83,7 @@ describe('Env App restart state', () => {
     expect(completed).toBe(false);
     expect(restored.scopes()).toEqual([]);
     const entries = vi.mocked(restorePluginDraftsAfterRestart).mock.calls[0]![0];
-    expect(entries[0]).toMatchObject({ id: 'draft-1', comment: 'Make the controls compact', composer: { value: { text: 'Keep this draft' } } });
+    expect(entries[0]).toMatchObject({ id: 'draft-1', comment: { schema: 1, text: 'Make the controls compact' }, composer: { value: { text: 'Keep this draft' } } });
     expect(await entries[0]!.composer!.files[0]!.file.text()).toBe('plugin file bytes');
     expect(entries[0]!.composer!.files[0]!.file.lastModified).toBe(123);
     commit!();

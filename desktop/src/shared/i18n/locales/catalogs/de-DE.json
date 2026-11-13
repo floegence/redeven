@@ -1123,7 +1123,8 @@
       "messageEditUnknown": "Die Übermittlung konnte nicht bestätigt werden. Ein erneuter Versuch prüft dieselbe Anfrage.",
       "messageEditRetry": "Prüfen und erneut versuchen",
       "messageEditPrevious": "Vorherige Version",
-      "messageEditUseVersion": "Diese Version verwenden"
+      "messageEditUseVersion": "Diese Version verwenden",
+      "originalImage": "Originaler Screenshot"
     },
     "threadList": {
       "title": "Unterhaltungen",

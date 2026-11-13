@@ -2,13 +2,15 @@ import { SESSION_RESTART_MAX_BYTES, validSessionRestartState, type SessionRestar
 import type { FlowerComposerDraftCoordinator, FlowerComposerRestartDraft } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { readDesktopHostBridge } from './desktopHostWindow';
 import { capturePluginDraftsForRestart, restorePluginDraftsAfterRestart } from '../plugins/pluginComposerPersistence';
+import type { PluginCommentSnapshot } from '../plugins/pluginCommentSnapshot';
 
 export type RestartWorkspace = Readonly<{ viewMode: 'activity' | 'workbench'; activityID: string; pluginDraftID?: string }>;
 type SavedDraft = Readonly<{ scope_id: string; value: FlowerComposerRestartDraft['value']; files: readonly Readonly<{ id: string; local_id: string }>[] }>;
+type SavedComment = Omit<PluginCommentSnapshot, 'capture'> & { capture?: Omit<NonNullable<PluginCommentSnapshot['capture']>, 'original'> & { fileID: string } };
 type SavedRestartState = Readonly<{
   workspace: RestartWorkspace;
   drafts: readonly SavedDraft[];
-  pluginDrafts?: readonly Readonly<{ id: string; composer?: SavedDraft; comment?: string }>[];
+  pluginDrafts?: readonly Readonly<{ id: string; composer?: SavedDraft; comment?: SavedComment | string }>[];
 }>;
 
 declare global { interface Window { redevenDesktopSessionRestart?: SessionRestartBridge } }
@@ -24,7 +26,8 @@ export async function captureSessionRestartState(coordinator: FlowerComposerDraf
   const drafts = coordinator.exportForRestart();
   const pluginDrafts = await capturePluginDraftsForRestart();
   const allDrafts = [...drafts, ...pluginDrafts.flatMap(entry => entry.composer ? [entry.composer] : [])];
-  const totalFileBytes = allDrafts.reduce((total, draft) => total + draft.files.reduce((sum, entry) => sum + entry.file.size, 0), 0);
+  const totalFileBytes = allDrafts.reduce((total, draft) => total + draft.files.reduce((sum, entry) => sum + entry.file.size, 0), 0)
+    + pluginDrafts.reduce((total, entry) => total + (entry.comment?.capture?.original.size ?? 0), 0);
   if (totalFileBytes > SESSION_RESTART_MAX_BYTES) throw new Error('Unsent attachments exceed the temporary restart transfer limit.');
   const files: Array<SessionRestartState['files'][number]> = [];
   const saveDraft = async (draft: FlowerComposerRestartDraft, owner: readonly string[]): Promise<SavedDraft> => ({
@@ -39,6 +42,13 @@ export async function captureSessionRestartState(coordinator: FlowerComposerDraf
     drafts: await Promise.all(drafts.map(draft => saveDraft(draft, ['flower', draft.scope_id]))),
     pluginDrafts: await Promise.all(pluginDrafts.map(async entry => ({ ...entry,
       composer: entry.composer ? await saveDraft(entry.composer, ['plugin', entry.id]) : undefined,
+      comment: entry.comment ? await (async (): Promise<SavedComment> => {
+        if (!entry.comment!.capture) return { schema: 1, text: entry.comment!.text };
+        const { original, ...capture } = entry.comment!.capture;
+        const fileID = JSON.stringify(['plugin-comment', entry.id]);
+        files.push({ id: fileID, name: original.name, type: original.type, lastModified: original.lastModified, bytes: new Uint8Array(await original.arrayBuffer()) });
+        return { schema: 1, text: entry.comment!.text, capture: { ...capture, fileID } };
+      })() : undefined,
     }))),
   };
   const state = { v: 1 as const, json: JSON.stringify(saved), files };
@@ -66,6 +76,14 @@ export async function restoreSessionRestartState(coordinator: FlowerComposerDraf
   const drafts = saved.drafts.map(restoreDraft);
   const pluginDrafts = (saved.pluginDrafts ?? []).map(entry => ({ ...entry,
     composer: entry.composer ? restoreDraft(entry.composer) : undefined,
+    comment: typeof entry.comment === 'string' ? { schema: 1 as const, text: entry.comment } : entry.comment ? (() => {
+      const { capture, ...draft } = entry.comment as SavedComment;
+      if (!capture) return draft;
+      const { fileID, ...metadata } = capture;
+      const file = files.get(fileID);
+      if (!file) throw new Error('Restart state is missing a comment screenshot.');
+      return { ...draft, capture: { ...metadata, original: new File([file.bytes.slice().buffer as ArrayBuffer], file.name, { type: file.type, lastModified: file.lastModified }) } };
+    })() : undefined,
   }));
   // Acknowledge Desktop only after the new origin has committed its cache.
   await restorePluginDraftsAfterRestart(pluginDrafts);

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-11: Freeze plugin comment screenshots with precise original-pixel annotations through published Floe; retain image drafts/restart bytes, independent attachment admission and one user card across compaction.
+
 - 2026-11-11: Separate plugin hover preview from remembered page navigation,
   consume published Floe Dock trigger references, and preserve focus through
   mobile window isolation and delayed page entry.

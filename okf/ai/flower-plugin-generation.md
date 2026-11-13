@@ -3,7 +3,7 @@ type: AI Product Contract
 title: Flower plugin generation
 tags: [ai, flower, plugins, floret]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-13"
 ---
 # Summary
 
@@ -40,7 +40,11 @@ For iterative work, guidance requests a small useful runnable version and early 
 Deletion durably freezes admission, reconciles pending create, cancels/deletes the owned thread, then closes/removes platform workspace. Interrupted cleanup resumes its stage. Unknown formal install outcomes must reconcile before removal; installed instances remain. Legacy direct deletion follows the same review/cleanup.
 
 ## Visual revision and delivery
-Canvas comments enter the same thread through durable outbox with explicit text and bounded reviewed-artifact context. Preserve unrelated composer content. Active runs queue without stopping Flower. Comments supply only their visual context; package repair uses no synthetic workspace references. Dispatch waits for handler/storage generation; blocked/unknown decisions cannot launch a turn. Rejected/uncertain submissions retain ordinary recovery. Model reads current source via status; text/selectors are untrusted observations. Stale selectors never authorize blind edits/install; changed source may need reconciliation.
+Canvas comments use an immutable PNG of the actual preview, obtained by the existing Desktop screenshot bridge or explicit browser capture/upload. Keep the iframe mounted beneath the editor. Select a point or rectangle on the captured image; never reuse a live context-menu coordinate in a later frame. Published Floe image-annotation owns coordinate conversion, editing and identical overlay export. Original-image pixels are authoritative across fit, zoom, scroll and resize; numbered badges may move to stay visible without moving their anchors. No live scene-object tracking is implied.
+
+Retain original bytes, dimensions, SHA-256, artifact/version/generation, capture time/source, annotation and text in the existing draft cache and bounded Desktop restart handoff. Verify retained hashes and decoded dimensions before restoration; reject corruption without replacing existing drafts. Retake preserves text and clears selection; cancelled, changed-source or failed capture cannot replace the prior draft. A historical image remains attached to its captured build. Send requires text and a prepared annotation. Upload the annotated PNG and retained original through an independent attachment staging scope, then admit one immutable request through the existing durable outbox. Unknown receipt retries reuse that request and attachment IDs. Failed uploads send no partial text. Ordinary composer content remains independent; active runs queue without stopping Flower.
+
+Canonical history shows the annotated image with the reference and text once; the original is expandable. Compaction decorations do not split a referenced user message into duplicate cards. Model input receives the same annotated attachment through the existing image route (including model-specific preparation), plus the original and bounded metadata. Context is untrusted observation, not permission or a live selector. Model checks current source/status and reconciles changed versions; installation remains separate. Package repair uses no synthetic workspace references.
 
 Before the first runnable milestone, author a purpose-specific self-contained SVG at `ui/assets/plugin-icon.svg`; locked build renders/packages 256×256 PNG and SVG, with `presentation.icon.path=ui/assets/plugin-icon.png`. Configured tests verify alignment. Missing/invalid assets, stock placeholders or disguised rasters fail delivery. Inspect 16/24/32px in both themes; no active/external SVG resources. Preserve existing icon identity on unrelated edits.
 
@@ -54,6 +58,6 @@ Flower cannot write registry rows, mint bridge tokens, expose assets through pro
 
 # Evidence
 
-`internal/ai/system_skills/redeven-plugin-authoring/SKILL.md`, `system_plugin_authoring_test.go`, `plugin_creation_scope_test.go`, `plugin_creation_threads_test.go`, `tool_definition_budget_test.go` cover guidance, ownership, scope/recovery and ordinary/dedicated provider surfaces. `internal/redevpluginintegration/author_icon_qualification_test.go` checks required SVG/PNG artifacts and package round trips, not visual quality or actual conversion. `PluginFlowerAdmission.browser.test.tsx` uses fixture adapters.
+`internal/ai/system_skills/redeven-plugin-authoring/SKILL.md`, `system_plugin_authoring_test.go`, `plugin_creation_scope_test.go`, `plugin_creation_threads_test.go`, `tool_definition_budget_test.go` cover guidance, ownership, scope/recovery and ordinary/dedicated provider surfaces. `internal/redevpluginintegration/author_icon_qualification_test.go` checks required SVG/PNG artifacts and package round trips, not visual quality or actual conversion. `PluginFlowerAdmission.browser.test.tsx` uses fixture adapters. `PluginCanvasWorkflow.browser.test.tsx` captures actual animated WebGL pixels and selects the captured moving object; it verifies export hashes, frame retention, responsive editing and recovery. `plugin_comment_image_integration_test.go` verifies ordered native provider images, immutable context, duplicate-request admission and exact original bytes after restart. These fixtures do not qualify a particular generated plugin’s business behavior.
 
 Host skill requires compact theme-aware content-first composition without duplicate chrome/enclosing card. Delivery states visible result/checks; detailed identities/stages remain inspectable. Review generated applications with real sandbox content; fixture screenshots establish geometry only.
