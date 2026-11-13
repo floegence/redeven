@@ -144,7 +144,7 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
                 <Match when={kind() === 'html'}>
                   <SandboxedHtmlFrame class="flower-task-preview-html" html={text()} title={props.source.name} active={props.active}
                     renderPending={() => <span class="flower-attachment-preview-state" role="status">{props.loadingLabel}</span>}
-                    labels={{ linkUnavailable: props.unavailableLabel, anchorUnavailable: props.unavailableLabel }} />
+                    labels={{ pointerLocked: props.copy.pointerLocked, linkUnavailable: props.unavailableLabel, anchorUnavailable: props.unavailableLabel }} />
                 </Match>
                 <Match when={kind() === 'text'}>
                   <pre class="flower-attachment-preview-text">{text()}</pre>

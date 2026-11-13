@@ -182,6 +182,7 @@ function PluginWidget(props: RedevenWorkbenchWidgetBodyProps) {
             resolveSurface={host().resolveSurface ?? (() => ({ target: currentTarget(), generation: 0, status: currentTarget() ? 'ready' : 'unavailable',
               action: { label: 'details', run: () => host().onOpenPluginDetails(inventoryKey()!) } }))}
             visible={host().workbenchVisible() && props.lifecycle !== 'cold' && !props.filtered}
+            pointerLockEnabled={props.selected === true}
             registerClose={(close) => workbench.registerPluginSurfaceClose(props.widgetId, close)}
             onInteraction={(event) => {
               if (event.kind === 'activation' || event.kind === 'focus' || event.kind === 'action') props.requestActivate?.({ focus: false });

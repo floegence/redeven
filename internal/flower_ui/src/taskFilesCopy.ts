@@ -62,6 +62,7 @@ export const taskFilesEnUS = {
   changed: 'Changed since delivery',
   missing: 'File missing',
   unavailable: 'Unavailable',
+  pointerLocked: 'Mouse locked; press Esc to exit',
   busy: 'Temporary files cannot be cleaned while this conversation or its processes are active.',
   warning: 'Application state is inside this workspace. Move it outside the project to keep intermediate files separate.',
   truncated: 'Only the first 200 temporary files are shown.',

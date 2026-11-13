@@ -55,7 +55,7 @@ export function FlowerTaskFilePreview(props: {
                   </Show>
                 }><SandboxedHtmlFrame class="flower-task-preview-html" html={text()} title={props.source.name}
                   renderPending={() => <span class="flower-task-preview-state" role="status">{props.copy.loading}</span>}
-                  labels={{ linkUnavailable: props.copy.unavailable, anchorUnavailable: props.copy.unavailable }} /></Show>
+                  labels={{ pointerLocked: props.copy.pointerLocked, linkUnavailable: props.copy.unavailable, anchorUnavailable: props.copy.unavailable }} /></Show>
               </Show>
             }><object class="flower-attachment-preview-document" data={url()} type="application/pdf">{props.copy.unsupported}</object></Show>
           }><img class="flower-attachment-preview-image" src={url()} alt={props.source.name} /></Show>}><Suspense fallback={<div class="flower-task-preview-state">{props.copy.loading}</div>}><FlowerRichFilePreview name={props.source.name} path={props.source.path} mime={mime()} blob={value()} copy={props.copy} /></Suspense></Show>

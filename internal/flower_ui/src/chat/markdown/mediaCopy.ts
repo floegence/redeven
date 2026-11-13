@@ -15,6 +15,7 @@ export type FlowerMarkdownMediaCopy = MarkdownMediaLabels & {
   previewHTMLWindow: string;
   linkUnavailable: string;
   anchorUnavailable: string;
+  pointerLocked: string;
   relativePathUnavailable: string;
   invalidLink: string;
   unsupportedLink: string;
@@ -37,6 +38,7 @@ export const markdownMediaEnUS = {
   "previewHTML": "Open file preview",
   "previewHTMLWindow": "Open preview window",
   "linkUnavailable": "This link could not be opened in this preview.",
+  "pointerLocked": "Mouse locked; press Esc to exit",
   "anchorUnavailable": "The linked section was not found.",
   "relativePathUnavailable": "Cannot resolve this relative link because the preview has no source directory.",
   "invalidLink": "This link is invalid.",

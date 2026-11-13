@@ -88,6 +88,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         previewHTMLWindow: t(i18n, k('chat.media.previewHTMLWindow')),
         linkUnavailable: t(i18n, k('chat.media.linkUnavailable')),
         anchorUnavailable: t(i18n, k('chat.media.anchorUnavailable')),
+        pointerLocked: t(i18n, k('chat.media.pointerLocked')),
         relativePathUnavailable: t(i18n, k('chat.media.relativePathUnavailable')),
         invalidLink: t(i18n, k('chat.media.invalidLink')),
         unsupportedLink: t(i18n, k('chat.media.unsupportedLink')),

@@ -347,7 +347,8 @@
         "copyHTML": "Copier le HTML",
         "copied": "Copié",
         "copyFailed": "Sélectionnez et copiez le code source.",
-        "replay": "Recharger l’aperçu"
+        "replay": "Recharger l’aperçu",
+        "pointerLocked": "Souris verrouillée ; appuyez sur Échap pour la libérer"
       },
       "webSearch": {
         "search": "Rechercher",
@@ -1924,7 +1925,8 @@
       "presentationIncomplete": "Certains contenus ou ressources externes n’ont pas pu être affichés.",
       "fitWindow": "Adapter à la fenêtre",
       "previousTab": "Onglets précédents",
-      "nextTab": "Onglets suivants"
+      "nextTab": "Onglets suivants",
+      "pointerLocked": "Souris verrouillée ; appuyez sur Échap pour la libérer"
     }
   },
   "common": {

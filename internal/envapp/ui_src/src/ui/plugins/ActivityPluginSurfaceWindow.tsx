@@ -326,6 +326,7 @@ export function ActivityPluginSurfaceWindow(props: ActivityPluginSurfaceWindowPr
         confirmationQueue={props.confirmationQueue}
         target={props.target}
         visible={windowVisible() && !closeFailed()}
+        pointerLockEnabled={props.active}
         registerClose={registerCloseBody}
         onInteraction={(event) => {
           if (event.kind === 'activation' || event.kind === 'focus' || event.kind === 'action') {

@@ -49,6 +49,7 @@ function createHost(): PluginSurfaceHost {
     surfaceInstanceId: 'surface_instance_1',
     sendLifecycle: vi.fn(),
     updateContext: vi.fn(),
+    setPointerLockEnabled: vi.fn(),
     requestClose: vi.fn(async () => ({ quiesce: { outcome: 'acknowledged' as const, durationMs: 1 }, revokeDurationMs: 1, totalDurationMs: 2 })),
     close: vi.fn(async () => ({
       quiesce: { outcome: 'acknowledged' as const, durationMs: 1 },
@@ -92,6 +93,32 @@ async function flushAsync(): Promise<void> {
 }
 
 describe('PluginSurfaceBody', () => {
+  it('releases input ownership without reopening and clears the localized lock hint', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const host = createHost();
+    const coordinator = createCoordinator(host);
+    const [enabled, setEnabled] = createSignal(true);
+    const [visible, setVisible] = createSignal(true);
+    dispose = render(() => <PluginSurfaceBody coordinator={coordinator} confirmationQueue={createConfirmationQueue()}
+      target={target} visible={visible()} pointerLockEnabled={enabled()} onRetirementError={vi.fn()} />, mount);
+    await flushAsync();
+    const options = vi.mocked(coordinator.open).mock.calls[0][2]!;
+    expect(options.pointerLockEnabled).toBe(true);
+    expect(host.setPointerLockEnabled).toHaveBeenLastCalledWith(true);
+    options.onPointerLockChange?.(true);
+    expect(mount.querySelector('[data-plugin-pointer-lock-hint]')?.textContent).toContain('Esc');
+    setEnabled(false); await flushAsync();
+    expect(host.setPointerLockEnabled).toHaveBeenLastCalledWith(false);
+    expect(mount.querySelector('[data-plugin-pointer-lock-hint]')).toBeNull();
+    setEnabled(true); await flushAsync();
+    expect(host.setPointerLockEnabled).toHaveBeenLastCalledWith(true);
+    expect(mount.querySelector('[data-plugin-pointer-lock-hint]')).toBeNull();
+    setVisible(false); await flushAsync();
+    expect(host.setPointerLockEnabled).toHaveBeenLastCalledWith(false);
+    expect(coordinator.open).toHaveBeenCalledOnce();
+  });
+
   it('defers an unopened placement until both document and placement are visible', async () => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     const mount = document.createElement('div');
@@ -632,6 +659,26 @@ describe('PluginSurfaceBody', () => {
     await expect(closeRegistration.current!()).resolves.toBe(true);
     expect(host.requestClose).toHaveBeenCalledTimes(2);
     expect(coordinator.release).toHaveBeenCalledOnce();
+  });
+
+  it('does not update pointer lock permission after the surface has closed', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const host = createHost();
+    const coordinator = createCoordinator(host);
+    const [enabled, setEnabled] = createSignal(true);
+    const closeRegistration: { current: (() => Promise<boolean>) | null } = { current: null };
+    dispose = render(() => <PluginSurfaceBody coordinator={coordinator} confirmationQueue={createConfirmationQueue()}
+      target={target} visible pointerLockEnabled={enabled()} registerClose={(close) => { closeRegistration.current = close; }}
+      onRetirementError={vi.fn()} />, mount);
+    await flushAsync();
+    await expect(closeRegistration.current!()).resolves.toBe(true);
+    vi.mocked(host.setPointerLockEnabled).mockClear();
+    setEnabled(false);
+    await flushAsync();
+    setEnabled(true);
+    await flushAsync();
+    expect(host.setPointerLockEnabled).not.toHaveBeenCalled();
   });
 
   it('keeps the placement open and exposes the retirement error when close fails', async () => {

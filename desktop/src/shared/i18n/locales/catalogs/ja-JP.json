@@ -347,7 +347,8 @@
         "copyHTML": "HTML をコピー",
         "copied": "コピーしました",
         "copyFailed": "ソースを選択してコピーしてください。",
-        "replay": "プレビューを再読み込み"
+        "replay": "プレビューを再読み込み",
+        "pointerLocked": "マウスをロックしました。Esc キーで解除"
       },
       "webSearch": {
         "search": "検索",
@@ -1924,7 +1925,8 @@
       "presentationIncomplete": "一部の内容や外部リソースを表示できません。",
       "fitWindow": "ウィンドウに合わせる",
       "previousTab": "前のタブ",
-      "nextTab": "次のタブ"
+      "nextTab": "次のタブ",
+      "pointerLocked": "マウスをロックしました。Esc キーで解除"
     }
   },
   "common": {

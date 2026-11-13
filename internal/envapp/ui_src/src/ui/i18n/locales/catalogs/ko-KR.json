@@ -5355,7 +5355,8 @@
         "copyHTML": "HTML 복사",
         "copied": "복사됨",
         "copyFailed": "소스를 선택하여 복사하세요.",
-        "replay": "미리보기 새로고침"
+        "replay": "미리보기 새로고침",
+        "pointerLocked": "마우스가 잠겼습니다. Esc 키로 해제하세요"
       },
       "webSearch": {
         "search": "검색",
@@ -6877,7 +6878,8 @@
       "presentationIncomplete": "일부 콘텐츠 또는 외부 리소스를 표시할 수 없습니다.",
       "fitWindow": "창에 맞추기",
       "previousTab": "이전 탭",
-      "nextTab": "다음 탭"
+      "nextTab": "다음 탭",
+      "pointerLocked": "마우스가 잠겼습니다. Esc 키로 해제하세요"
     }
   },
   "uiCopy": {

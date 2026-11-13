@@ -5355,7 +5355,8 @@
         "copyHTML": "複製 HTML",
         "copied": "已複製",
         "copyFailed": "請選取並複製原始碼。",
-        "replay": "重新載入預覽"
+        "replay": "重新載入預覽",
+        "pointerLocked": "滑鼠已鎖定，按 Esc 退出"
       },
       "webSearch": {
         "search": "搜尋",
@@ -6877,7 +6878,8 @@
       "presentationIncomplete": "部分內容或外部資源無法顯示。",
       "fitWindow": "符合視窗",
       "previousTab": "前面的分頁",
-      "nextTab": "後面的分頁"
+      "nextTab": "後面的分頁",
+      "pointerLocked": "滑鼠已鎖定，按 Esc 退出"
     }
   },
   "uiCopy": {

@@ -347,7 +347,8 @@
         "copyHTML": "HTML kopieren",
         "copied": "Kopiert",
         "copyFailed": "Quelltext auswählen und kopieren.",
-        "replay": "Vorschau neu laden"
+        "replay": "Vorschau neu laden",
+        "pointerLocked": "Maus gesperrt; zum Freigeben Esc drücken"
       },
       "webSearch": {
         "search": "Suchen",
@@ -1924,7 +1925,8 @@
       "presentationIncomplete": "Einige Inhalte oder externe Ressourcen konnten nicht angezeigt werden.",
       "fitWindow": "An Fenster anpassen",
       "previousTab": "Vorherige Tabs",
-      "nextTab": "Nächste Tabs"
+      "nextTab": "Nächste Tabs",
+      "pointerLocked": "Maus gesperrt; zum Freigeben Esc drücken"
     }
   },
   "common": {

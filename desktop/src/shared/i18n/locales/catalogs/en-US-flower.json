@@ -79,7 +79,8 @@
       "copyHTML": "Copy HTML",
       "copied": "Copied",
       "copyFailed": "Select and copy the source.",
-      "replay": "Reload preview"
+      "replay": "Reload preview",
+      "pointerLocked": "Mouse locked; press Esc to exit"
     },
     "webSearch": {
       "search": "Search",
@@ -1698,6 +1699,7 @@
     "presentationIncomplete": "Some content or external resources could not be displayed.",
     "fitWindow": "Fit to window",
     "previousTab": "Previous tabs",
-    "nextTab": "Next tabs"
+    "nextTab": "Next tabs",
+    "pointerLocked": "Mouse locked; press Esc to exit"
   }
 }

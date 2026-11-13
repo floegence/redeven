@@ -102,7 +102,7 @@ it.each([
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => <FlowerAttachmentPreviewWindow source={source} renderContent={FlowerTaskFilePreviewContent} copy={taskFilesEnUS} loadingLabel="Loading" unavailableLabel="Unavailable" onClose={() => undefined} />, host);
   await expect.poll(() => document.querySelector('[data-floe-html-state="ready"]')).toBeTruthy();
-  expect(document.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts');
+  expect(document.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
 });
 
 it('rejects oversized HTML snapshots before mounting a sandbox document', async () => {

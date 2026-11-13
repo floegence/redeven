@@ -122,7 +122,7 @@ describe('Flower inline media', () => {
     expect(sheet.height / canvas.height).toBeGreaterThan(.82);
     expect(root.scrollWidth).toBeLessThanOrEqual(width);
     expect(root.querySelector('.flower-chat-md-code-block')).toBeNull();
-    expect(root.querySelector('.chat-html-canvas iframe')?.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(root.querySelector('.chat-html-canvas iframe')?.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
     await userEvent.click(root.querySelector<HTMLButtonElement>('[data-chat-media-action="source"]')!);
     expect(root.querySelector('.chat-html-source')?.textContent).toBe(html);
   });
@@ -478,7 +478,7 @@ describe('Flower inline media', () => {
     preview.scrollIntoView();
     await waitFor(() => Boolean(preview.querySelector('iframe')));
     expect(loadMessageFile).toHaveBeenCalledWith(expect.objectContaining({ path: '/workspace/redeven/report.html' }));
-    expect(preview.querySelector('iframe')!.sandbox.value).toBe('allow-scripts');
+    expect(preview.querySelector('iframe')!.sandbox.value).toBe('allow-scripts allow-pointer-lock');
     const image = runtime.querySelector<HTMLImageElement>('.chat-media-image')!;
     await waitFor(() => image.complete && image.naturalWidth > 0);
     for (const element of [image, image.parentElement!, image.closest('.chat-media')!]) {

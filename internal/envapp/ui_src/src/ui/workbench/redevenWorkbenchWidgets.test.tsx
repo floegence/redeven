@@ -385,6 +385,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
     if (!definition) throw new Error('missing plugin widget definition');
     const Body = definition.body;
     const requestActivate = vi.fn();
+    const [selected, setSelected] = createSignal(false);
     const host = document.createElement('div');
     document.body.appendChild(host);
     const dispose = render(() => (
@@ -396,7 +397,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
         onOpenPluginDetails: vi.fn(),
         onRetirementError: vi.fn(),
       }}>
-        <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.plugin' as any} lifecycle="hot" requestActivate={requestActivate} />
+        <Body widgetId="widget-plugin-1" title="Containers" type={'redeven.plugin' as any} lifecycle="hot" selected={selected()} requestActivate={requestActivate} />
       </WorkbenchPluginSurfaceContext.Provider>
     ), host);
 
@@ -409,6 +410,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
         expectedManagementRevision: 7,
       },
       visible: true,
+      pointerLockEnabled: false,
     }));
     const wrapper = host.querySelector('[data-redeven-plugin-workbench-surface]');
     expect(wrapper?.getAttribute('data-floe-canvas-wheel-interactive')).toBe('true');
@@ -420,6 +422,11 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
       kind: 'activation', sequence: 1, localScroll: false, selectionActive: false,
     });
     expect(requestActivate).toHaveBeenCalledWith({ focus: false });
+    setSelected(true);
+    expect(pluginSurfaceMocks.render.mock.calls.at(-1)?.[0]?.pointerLockEnabled).toBe(true);
+    setSelected(false);
+    expect(pluginSurfaceMocks.render.mock.calls.at(-1)?.[0]?.pointerLockEnabled).toBe(false);
+    expect(pluginSurfaceMocks.render).toHaveBeenCalledOnce();
     dispose();
   });
 

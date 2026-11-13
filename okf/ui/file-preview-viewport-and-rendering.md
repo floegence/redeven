@@ -3,7 +3,7 @@ type: UI Contract
 title: File preview rendering, formats and viewport
 tags: [ui, files, preview, viewport, rendering]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-13"
 ---
 # Summary
 
@@ -34,10 +34,13 @@ DOCX commits off-DOM after identity check; published PPTX owns navigation/extern
 
 ## HTML
 ### Page rendering
-Case-insensitive HTML/HTM/XHTML renders in floating/mobile/Workbench/attachments using opaque allow-scripts/no-referrer frame, never shell DOM/authenticated navigation. Existing Activity/same-file reuse owns placement.
+Case-insensitive HTML/HTM/XHTML renders in floating/mobile/Workbench/attachments using opaque allow-scripts/allow-pointer-lock/no-referrer frame, never shell DOM/authenticated navigation. Existing Activity/same-file reuse owns placement.
 
 ### Placement and interaction
 Fill reading area with internal scroll; unselected frame is inert to pointer/keyboard/wheel. Unrelated updates retain document. Revision-fenced load/render opportunities prove presentation, not idle. Shared localized pending presentation delays feedback only, never content. Loaded tab switches do not reload; replacement fences callbacks/messages/link failures. Inactive media pauses, no autoplay on return or forced script/canvas suspension. Preserve CSP/size; attachment snapshots keep2MiB and no editor authority.
+
+### Pointer lock
+Published Floe owns user-activated pointer lock and its private bootstrap. Inactive/inert previews and document blur release lock; restoration requires a fresh user activation. Escape releases lock before Find or containing-window dismissal. A localized three-second overlay with an opaque theme background explains Escape without moving content. Retain iframe/game state; no automatic reacquisition or background-canvas suspension. Desktop uses the same document blur contract, including minimize with backgroundThrottling disabled.
 
 ### Source editing and snapshots
 Existing source editor requires write. Attachments stay on attached bytes/read-only, never live reread.
@@ -50,5 +53,7 @@ Lazy published Floe/pptx loads only for slides. Open directly; warn only actual 
 [Window actions](file-preview-window-actions.md#window-actions) owns drafts/actions/dismissal. Forged/sibling/synthetic/retired messages grant no host actions; navigation grants no adjacent assets/editor lifecycle. Preserve wheel/edit/attachment permissions.
 
 # Evidence
+
+November13 private 3D fixture (SHA256 9e55b5200b088adaf8e1152da04efc0d3b25e236e6baf2dee96f81e23e084966) exercises the production HtmlPreviewPane with published Floe0.101.23 in Chromium and Electron45.1.0 WebContentsView. Real clicks acquire lock; relative movement changes camera yaw. Escape, inactivity, input-ownership loss, hidden, native minimize and blur release; restoration/reopen never reacquire automatically. Hint background, unchanged frame geometry, timer expiry, retained document identity and owned-process cleanup pass. The isolated carrier does not certify a full Flower session or end-to-end input latency.
 
 Electron check-office-preview.mjs covers offline assets/attachments/Escape/formats/multisheet/nativePDF/cleanup, not Office/installer parity. Private workbook bed4a8aa26d0ddf254f41da4b792da957122759b382bca85eda8470c5581c22f reproduces ExcelJS4.4.0 comment crash but renders unchanged four visible sheets with OOXML. Private acceptance bytes stay outside Git. Generated fixture covers nested absolute comments/hidden sheet/styles/merges/literalIDs/cache/BA301. Browser suites cover More/search/narrow/headerless/selection/geometry; built continuity covers native header/overlays/hover/HTML.

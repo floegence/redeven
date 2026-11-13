@@ -23,6 +23,7 @@ export type PluginSurfaceBodyProps = {
   confirmationQueue: PluginConfirmationQueue;
   target: PluginSurfaceLaunchTarget;
   visible: boolean;
+  pointerLockEnabled?: boolean;
   refreshInventory?: () => Promise<boolean>;
   registerClose?: (close: (() => Promise<boolean>) | null) => void;
   onInteraction?: (event: PluginSurfaceInteractionEvent) => void;
@@ -43,6 +44,13 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
   let surfaceContextRevision = 1;
   let currentSurfaceContext = createRedevenPluginSurfaceContext(surfaceContextRevision, i18n.locale());
   let currentSurfaceContextFingerprint = pluginSurfaceContextFingerprint(currentSurfaceContext);
+  const [pointerLockHint, setPointerLockHint] = createSignal(false);
+  let pointerLockHintTimer: ReturnType<typeof setTimeout> | undefined;
+  const showPointerLockHint = (locked: boolean) => {
+    clearTimeout(pointerLockHintTimer);
+    setPointerLockHint(mounted && locked);
+    if (locked) pointerLockHintTimer = setTimeout(() => setPointerLockHint(false), 3000);
+  };
   const [mountReady, setMountReady] = createSignal(false);
   const [host, setHost] = createSignal<PluginSurfaceHost>();
   const [pageVisible, setPageVisible] = createSignal(!document.hidden);
@@ -138,6 +146,8 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
       confirm: props.confirmationQueue.createHandler(confirmationOwner),
       confirmClose,
       onInteraction: props.onInteraction,
+      pointerLockEnabled: props.pointerLockEnabled !== false && props.visible && pageVisible(),
+      onPointerLockChange: locked => { if (mounted && slot === ownedSlot) showPointerLockHint(locked); },
       onContextMenu: props.onContextMenu,
       onCleanupError: props.onRetirementError,
       surfaceContext: currentSurfaceContext,
@@ -181,6 +191,7 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
 
     onCleanup(() => {
       mounted = false;
+      clearTimeout(pointerLockHintTimer);
       settleCloseConfirmation?.(false);
       props.registerClose?.(null);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -231,6 +242,14 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
       plugin: props.target.displayName ?? props.target.pluginID,
       surface: props.target.surfaceID,
     });
+  });
+
+  createEffect(() => {
+    const openedHost = host();
+    const ready = loadState() === 'ready';
+    const enabled = ready && props.pointerLockEnabled !== false && props.visible && pageVisible();
+    if (openedHost && ready && !firstTerminalError) openedHost.setPointerLockEnabled(enabled);
+    if (!enabled) showPointerLockHint(false);
   });
 
   const closeSurface = async () => {
@@ -322,6 +341,11 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
       class="flex h-full min-h-0 flex-col bg-background text-foreground"
     >
       <div class="relative min-h-0 flex-1 bg-muted/20">
+        <Show when={pointerLockHint()}>
+          <div role="status" class="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3" data-plugin-pointer-lock-hint>
+            <span class="rounded-md bg-background px-3 py-2 text-xs text-foreground shadow-sm">{i18n.t('flowerSurface.chat.media.pointerLocked')}</span>
+          </div>
+        </Show>
         <Show when={loadState() === 'opening'}>
           <div role="status" aria-live="polite" data-plugin-surface-opening
             class="absolute inset-0 z-10 flex items-center justify-center bg-background text-muted-foreground">

@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin discovery, placement and layout continuity
 tags: [ui, plugins, activity, workbench, plugin-center]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-13"
 ---
 # Summary
 
@@ -39,11 +39,16 @@ Stable pinned component functions own wrappers; metadata/order cannot remount si
 ## Layout continuity
 Open captures mode/independent slots; neither creates Center widget. workbench/actions/open_plugin atomically reuses/creates exact instance/surface. Late requests cannot lower revision/substitute surface; failed cleanup retries reconciliation, never uninstall. Containers retain identity as leases retire. Committed/unknown platform effects invalidate registry first; no close after revoke. Shell owns disconnect; authenticated inventory restores layout. Failed initial load leaves canvas unready/autosave off with Retry; saved cards require explicit reload/fresh authority.
 
+## Pointer lock ownership
+Published ReDevPlugin3.28.1 owns pointer-lock acquisition observations and lifecycle release inside the isolated application. Redeven passes visible state and independently enables pointer lock only for the active Activity window or selected Workbench widget. Disablement releases the mouse without reloading the slot. Returning does not reacquire it. A localized three-second overlay explains Escape; the first Escape releases lock without closing the surface. Hidden, blur, minimize, close, navigation and disposal retire lock. This adds no permission dialog or game-specific detection.
+
 # Boundaries
 
 Manifest kinds stay view|command|background with semantic roles, not placement fields. Host never verifies packages/releases, mints tokens, serves assets, grants permissions or calls adapters directly. Retention grants no authority, store inspection, deleted-layout reconstruction or unsaved-memory recovery.
 
 # Evidence
+
+November13 private 3D acceptance uses the production PluginSurfaceBody, published ReDevPlugin3.28.1, real Go package installation and independent child origin. Chromium passes acquisition, relative camera movement, Escape, inactive/unselected/hidden release, retained identity, fresh-gesture restoration, hint geometry/expiry and ordered disposal. The carrier supplies local session authentication; it is not a full Flower session or latency benchmark. Electron plugin acceptance remains externally blocked: the native window cannot acquire focus while the macOS SecurityAgent owns secure input, and native lock requests return WrongDocumentError. Earlier Electron WebContentsView HTML-preview/native lifecycle evidence does not certify the new plugin carrier.
 
 smoke_desktop_plugin_first_presentation.mjs qualifies real isolated dark/light cold opens, delayed modules, retained input/reopening/titlebar. ActivityPluginSurfaceOpening.browser.test.tsx checks visible geometry/zero padding; PluginPinButton.test.ts blocks duplicate clicks and preserves authoritative state/Retry on failure.
 

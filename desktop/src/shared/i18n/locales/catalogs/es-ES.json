@@ -347,7 +347,8 @@
         "copyHTML": "Copiar HTML",
         "copied": "Copiado",
         "copyFailed": "Selecciona y copia el código fuente.",
-        "replay": "Recargar vista previa"
+        "replay": "Recargar vista previa",
+        "pointerLocked": "Ratón bloqueado; pulsa Esc para liberarlo"
       },
       "webSearch": {
         "search": "Buscar",
@@ -1924,7 +1925,8 @@
       "presentationIncomplete": "No se pudieron mostrar algunos contenidos o recursos externos.",
       "fitWindow": "Ajustar a la ventana",
       "previousTab": "Pestañas anteriores",
-      "nextTab": "Pestañas siguientes"
+      "nextTab": "Pestañas siguientes",
+      "pointerLocked": "Ratón bloqueado; pulsa Esc para liberarlo"
     }
   },
   "common": {

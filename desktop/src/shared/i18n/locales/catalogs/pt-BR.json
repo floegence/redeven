@@ -347,7 +347,8 @@
         "copyHTML": "Copiar HTML",
         "copied": "Copiado",
         "copyFailed": "Selecione e copie o código-fonte.",
-        "replay": "Recarregar prévia"
+        "replay": "Recarregar prévia",
+        "pointerLocked": "Mouse bloqueado; pressione Esc para liberar"
       },
       "webSearch": {
         "search": "Pesquisar",
@@ -1924,7 +1925,8 @@
       "presentationIncomplete": "Alguns conteúdos ou recursos externos não puderam ser exibidos.",
       "fitWindow": "Ajustar à janela",
       "previousTab": "Abas anteriores",
-      "nextTab": "Próximas abas"
+      "nextTab": "Próximas abas",
+      "pointerLocked": "Mouse bloqueado; pressione Esc para liberar"
     }
   },
   "common": {

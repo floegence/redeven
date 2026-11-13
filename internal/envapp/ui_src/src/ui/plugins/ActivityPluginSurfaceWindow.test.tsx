@@ -79,12 +79,13 @@ vi.mock('./PluginSurfaceFrame', () => ({
   PluginSurfaceBody: (props: {
     registerClose?: (close: (() => Promise<boolean>) | null) => void;
     visible: boolean;
+    pointerLockEnabled?: boolean;
     onInteraction?: (event: { kind: string }) => void;
   }) => {
     harness.registerClose = props.registerClose;
     if (harness.registerCloseImmediately) props.registerClose?.(harness.closeBody);
     harness.onInteraction = props.onInteraction;
-    return <div data-plugin-surface-stage data-body-visible={String(props.visible)}><iframe title="Plugin content" /></div>;
+    return <div data-plugin-surface-stage data-body-visible={String(props.visible)} data-pointer-lock-enabled={String(props.pointerLockEnabled)}><iframe title="Plugin content" /></div>;
   },
 }));
 
@@ -136,6 +137,20 @@ function mountWindow(overrides: Partial<Parameters<typeof ActivityPluginSurfaceW
 }
 
 describe('ActivityPluginSurfaceWindow', () => {
+  it('transfers pointer lock ownership with activation while retaining the application frame', () => {
+    const [active, setActive] = createSignal(true);
+    const { mount } = mountWindow({ get active() { return active(); } });
+    const frame = mount.querySelector('iframe');
+    const stage = () => mount.querySelector('[data-plugin-surface-stage]');
+    expect(stage()?.getAttribute('data-pointer-lock-enabled')).toBe('true');
+    setActive(false);
+    expect(stage()?.getAttribute('data-pointer-lock-enabled')).toBe('false');
+    expect(mount.querySelector('iframe')).toBe(frame);
+    setActive(true);
+    expect(stage()?.getAttribute('data-pointer-lock-enabled')).toBe('true');
+    expect(mount.querySelector('iframe')).toBe(frame);
+  });
+
   it.each([false, true])('keeps pin actions out of the floating window when mobile is %s', (mobile) => {
     harness.mobile = mobile;
     const { mount } = mountWindow();

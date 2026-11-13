@@ -51,7 +51,7 @@ export function HtmlPreviewPane(props: HtmlPreviewPaneProps) {
                 html={props.text}
                 active={props.active}
                 renderPending={pending}
-                labels={{ linkUnavailable: i18n.t('flowerSurface.chat.media.linkUnavailable'), anchorUnavailable: i18n.t('flowerSurface.chat.media.anchorUnavailable') }}
+                labels={{ pointerLocked: i18n.t('flowerSurface.chat.media.pointerLocked'), linkUnavailable: i18n.t('flowerSurface.chat.media.linkUnavailable'), anchorUnavailable: i18n.t('flowerSurface.chat.media.anchorUnavailable') }}
                 onOpenLink={(href, signal) => {
                   if (!navigation?.openHtmlLink) throw new Error(i18n.t('flowerSurface.chat.media.linkUnavailable'));
                   return navigation.openHtmlLink(path, href, signal);

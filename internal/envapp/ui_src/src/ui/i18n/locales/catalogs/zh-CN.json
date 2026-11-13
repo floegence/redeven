@@ -5355,7 +5355,8 @@
         "copyHTML": "复制 HTML",
         "copied": "已复制",
         "copyFailed": "请选中并复制源码。",
-        "replay": "重新加载预览"
+        "replay": "重新加载预览",
+        "pointerLocked": "鼠标已锁定，按 Esc 退出"
       },
       "webSearch": {
         "search": "搜索",
@@ -6877,7 +6878,8 @@
       "presentationIncomplete": "部分内容或外部资源无法显示。",
       "fitWindow": "适合窗口",
       "previousTab": "前面的标签页",
-      "nextTab": "后面的标签页"
+      "nextTab": "后面的标签页",
+      "pointerLocked": "鼠标已锁定，按 Esc 退出"
     }
   },
   "uiCopy": {

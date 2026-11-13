@@ -3,7 +3,7 @@ type: Security Contract
 title: Plugin platform integration security
 tags: [security, plugins, permissions, local-ui]
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-11-13"
 ---
 # Summary
 
@@ -32,6 +32,8 @@ Business adapters run only after platform lifecycle/permission/confirmation/leas
 
 ## Web isolation
 Plugin documents use distinct product origins and the published surface handler. Local UI/AppServer strip parent auth before delegation. Desktop binds private bridge credentials to actual frame origin. Frame-less workers instead require Electron's initiator origin in the owning Runtime partition, matching the exact private origin; missing/opaque origins fail. Present frames remain authoritative. Workers inherit no frame-only host-access/Tessiven claims. Center binds child routes to authenticated parents and cancels preparation on revocation; Gateway checks expected namespace/target.
+
+Application iframes additionally permit user-activated pointer lock through the published platform. Parent isolation, network admission and other sandbox restrictions remain intact. Private port/generation-bound lock observations drive presentation only and confer no host authority. The platform releases lock on hidden/blur/retirement; the product supplies current input ownership.
 
 Plugin DOM/rendering freedom grants no product-session/filesystem/process/credential/management authority. Released platform owns asset sessions/bridge/permissions/revocation.
 
