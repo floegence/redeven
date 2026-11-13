@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin market consumption
 tags: [architecture, plugins, market, release]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-13"
 ---
 # Summary
 
@@ -22,7 +22,7 @@ Redeven consumes one complete public market representation. Official and communi
 
 ## Author categories
 
-ReDevPlugin 3.26.0 owns `presentation.category` and the fixed primary-category vocabulary: development, infrastructure, utilities, data, collaboration, productivity and other. Omission means other; invalid explicit values fail validation. Source compilation, package inspection and installed manifests preserve the author value without name/keyword inference. The market derives one category from verified inspection and rejects mismatched ingest evidence. Redeven uses the published category type/list/resolver in Center and Applications filters. Installed entries use their installed manifest category even when a newer market release changes category; discovery uses the current verified market category. Classification is independent of official/community provenance and grants no authority.
+ReDevPlugin 3.28.0 owns `presentation.category` and the fixed primary-category vocabulary: development, infrastructure, utilities, data, collaboration, productivity, games, lifestyle, health, education, finance, media and other. Omission means other; invalid explicit values fail validation. Source compilation, package inspection and installed manifests preserve the author value without name/keyword inference. The market derives one category from verified inspection and rejects mismatched ingest evidence. Redeven uses the published category type/list/resolver in Center and Applications filters. Installed entries use their installed manifest category even when a newer market release changes category; discovery uses the current verified market category. Classification is independent of official/community provenance and grants no authority.
 
 ## Network behavior
 
@@ -52,3 +52,4 @@ Market owns discovery; Redeven owns presentation and authenticated scheduling. [
 - `internal/marketstats/store_test.go`: item-scoped identity, durable deduplication, immutable delivery, restart, malformed acknowledgements and fail-closed schema drift.
 - `internal/redevpluginintegration/adoptions_test.go`, `live_release_e2e_test.go`: authoritative initial-install filtering, failed-write cursor recovery across audit pages, and published real-plugin installation/restart reporting.
 - `internal/envapp/ui_src/src/ui/market/`: cross-source ordering and stable responsive presentation tests.
+- `PluginMarketplaceLayout.browser.test.tsx`, `PluginManagement.browser.test.tsx`: all six everyday categories across official/community discovery, installed inventory and application launchers; localized category search, stable tab geometry, and menus within a 320px viewport in every shipped locale.

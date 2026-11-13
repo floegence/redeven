@@ -230,7 +230,11 @@ preview work offline once dependencies are installed and need no Git repository.
 
 Set `presentation.category` in the source manifest to one predefined primary
 category: `development`, `infrastructure`, `utilities`, `data`, `collaboration`,
-`productivity`, or `other`. Choose the category that describes the application;
+`productivity`, `games`, `lifestyle`, `health`, `education`, `finance`, `media`,
+or `other`. Use `games` for games and gaming tools, `lifestyle` for travel, cooking
+and everyday activities, `health` for wellness and fitness, `education` for learning,
+`finance` for money and budgeting, and `media` for audio and video.
+Choose the category that describes the application;
 use `other` when none fits. Omission means `other`; empty, null, translated or
 invented identifiers are invalid. Keep category in the package manifest, not the
 repository index. Rebuild after changes so preview, installed inventory and

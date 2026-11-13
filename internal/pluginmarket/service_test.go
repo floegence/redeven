@@ -749,7 +749,7 @@ func TestMarketCategoryContract(t *testing.T) {
 	if err := json.Unmarshal([]byte(validCatalogResponse), &catalog); err != nil {
 		t.Fatal(err)
 	}
-	for _, category := range []string{"development", "infrastructure", "utilities", "data", "collaboration", "productivity", "other"} {
+	for _, category := range []string{"development", "infrastructure", "utilities", "data", "collaboration", "productivity", "games", "lifestyle", "health", "education", "finance", "media", "other"} {
 		catalog.Data[0].Categories = []string{category}
 		if err := validatePluginSummary(catalog.Data[0]); err != nil {
 			t.Fatalf("%s: %v", category, err)

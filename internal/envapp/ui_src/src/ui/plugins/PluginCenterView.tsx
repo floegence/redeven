@@ -1,3 +1,4 @@
+import { pluginCategoryLabel } from './pluginCategory';
 import { pluginCategories } from '@floegence/redevplugin-contracts';
 import { createMarketOrder, type MarketSort } from '../market/adoption';
 import { MarketSortControl, MarketAdoption } from '../market/MarketAdoption';
@@ -977,7 +978,7 @@ function PluginCenterShell(props: {
   const filterGroups = [
 { id: 'category' as const, get dimension() { return i18n.t('uiCopy.plugin.categories'); }, get value() { return props.category; }, onSelect: (value: string) => props.onCategorySelect(value as PluginPresentationCategory | 'all'), get items() { return [
                 { id: 'all', label: i18n.t('uiCopy.plugin.categoryAll') },
-                ...pluginCategories.map(id => ({ id, label: centerCategoryLabel(id, i18n) })),
+                ...pluginCategories.map(id => ({ id, label: pluginCategoryLabel(id, i18n) })),
               ]; } },
 { id: 'source' as const, get dimension() { return i18n.t('uiCopy.plugin.external.source'); }, get value() { return props.sourceFilter; }, onSelect: (value: string) => props.onSourceFilter(value as PluginSourceFilter), get items() { return [
                 { id: 'all', label: i18n.t('uiCopy.plugin.categoryAll') },
@@ -1342,7 +1343,6 @@ export function PluginCenterDetails(props: {
     </aside>
   );
 }
-
 
 function PluginProcessStatusDetails(props: { item: PluginInventoryItem }): JSX.Element {
   const i18n = useI18n();
@@ -2162,23 +2162,11 @@ function filterItems(
       pluginLifecycleLabel(item, i18n),
       item.officialCatalog?.stableVersion,
       item.version,
-      centerCategoryLabel(item.category, i18n),
+      pluginCategoryLabel(item.category, i18n),
       ...(presentation?.keywords ?? item.searchKeywords),
     ];
     return fields.some((field) => String(field ?? '').normalize('NFKC').toLocaleLowerCase(locale).includes(query));
   });
-}
-
-function centerCategoryLabel(category: PluginPresentationCategory, i18n: I18nHelpers): string {
-  switch (category) {
-    case 'development': return i18n.t('uiCopy.plugin.categoryDevelopment');
-    case 'infrastructure': return i18n.t('uiCopy.plugin.categoryInfrastructure');
-    case 'utilities': return i18n.t('uiCopy.plugin.categoryUtilities');
-    case 'data': return i18n.t('uiCopy.plugin.categoryData');
-    case 'collaboration': return i18n.t('uiCopy.plugin.categoryCollaboration');
-    case 'productivity': return i18n.t('uiCopy.plugin.categoryProductivity');
-    case 'other': return i18n.t('uiCopy.plugin.categoryOther');
-  }
 }
 
 function initialTabForProjection(projection?: PluginInventoryProjection): PluginCenterTab {

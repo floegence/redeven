@@ -4,7 +4,7 @@ import { officialPluginCatalog, resolvePluginPresentation } from './officialPlug
 import { OFFICIAL_PLUGIN_CATALOG_SEED, OFFICIAL_PLUGIN_MARKET_SNAPSHOT } from './officialPluginCatalog.test-fixture';
 
 describe('official plugin catalog contracts', () => {
-  it.each(['development', 'infrastructure', 'utilities', 'data', 'collaboration', 'productivity', 'other'])(
+  it.each(['development', 'infrastructure', 'utilities', 'data', 'collaboration', 'productivity', 'games', 'lifestyle', 'health', 'education', 'finance', 'media', 'other'])(
     'preserves the verified %s category for official and community plugins', category => {
       for (const source of ['official', 'community'] as const) {
         const snapshot = structuredClone(OFFICIAL_PLUGIN_MARKET_SNAPSHOT);

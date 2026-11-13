@@ -99,7 +99,7 @@ describe('plugin inventory projection', () => {
     const officialCatalog = [{ ...examplePlugin, displayName: 'Weather', category: 'utilities' as const }];
     expect(projectPluginInventory({ officialCatalog, installedPlugins: [record] }).items[0]?.category).toBe('other');
   });
-  it.each(['development', 'infrastructure', 'utilities', 'data', 'collaboration', 'productivity', 'other'] as const)(
+  it.each(['development', 'infrastructure', 'utilities', 'data', 'collaboration', 'productivity', 'games', 'lifestyle', 'health', 'education', 'finance', 'media', 'other'] as const)(
     'uses the installed package category %s even when the market has changed', category => {
       const record = installedRecord();
       Object.assign(record.manifest.presentation, { category });

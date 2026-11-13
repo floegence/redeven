@@ -2214,3 +2214,26 @@ it('keeps a dragged and scaled plugin component stable through update and reconn
   expect(state().viewport).toEqual(viewport);
   await expectScreenshotHasPixelVariance();
 });
+
+it.each([false, true])('filters everyday categories in the application launcher (mobile: %s)', async mobile => {
+  await page.viewport(mobile ? 320 : 1440, 800);
+  const categories = ['games', 'lifestyle', 'health', 'education', 'finance', 'media'] as const;
+  mountPanel(mobile, { loading: false, tiles: categories.map(category => ({
+    kind: 'plugin', action: 'open_surface', item: {
+      ...metricsItem, category, inventoryKey: `instance:${category}`, displayName: `Application ${category}`, presentation: undefined,
+    },
+  })) });
+  await settle();
+  for (const category of categories) {
+    if (mobile) {
+      await page.getByRole('button', { name: category[0]!.toUpperCase() + category.slice(1), exact: true }).click();
+    } else {
+      await userEvent.selectOptions(document.querySelector<HTMLSelectElement>('[data-plugin-launcher-category-filter]')!, category);
+    }
+    await expect.poll(() => document.querySelectorAll('[data-plugin-panel-tile]').length).toBe(1);
+    expect(document.querySelector('[data-plugin-panel-tile]')!.textContent).toContain(`Application ${category}`);
+    const grid = document.querySelector<HTMLElement>('[data-plugin-launcher-grid]')!;
+    expectNoHorizontalOverflow(grid);
+    expectInsideViewport(grid, { width: mobile ? 320 : 1440, height: 800 });
+  }
+});

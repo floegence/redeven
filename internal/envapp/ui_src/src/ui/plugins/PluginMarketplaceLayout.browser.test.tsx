@@ -4,7 +4,9 @@ import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { FloeConfigProvider } from '@floegence/floe-webapp-core';
-import { I18nProvider } from '../i18n';
+import { I18nProvider, SUPPORTED_LOCALES } from '../i18n';
+import { createTestI18nHelpers } from '../i18n/locales/testDictionaries';
+import { pluginCategoryLabel } from './pluginCategory';
 import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
 import { PluginCenterView } from './PluginCenterView';
 import { OFFICIAL_PLUGIN_CATALOG_SEED } from './officialPluginCatalog.test-fixture';
@@ -183,4 +185,87 @@ for (const width of [390, 768, 1440]) it(`filters author categories without movi
     (host.querySelector('[data-plugin-center-clear-filters]') as HTMLButtonElement).click();
   }
   await expect.poll(() => host.querySelectorAll('[data-plugin-directory-card]').length).toBe(2);
+});
+
+const everydayCategories = ['games', 'lifestyle', 'health', 'education', 'finance', 'media'] as const;
+for (const fixture of [
+  ...SUPPORTED_LOCALES.map(locale => ({ width: 320, height: 568, locale })),
+  { width: 390, height: 660, locale: 'zh-CN' as const },
+  { width: 1440, height: 850, locale: 'de-DE' as const },
+]) it(`finds everyday categories in discovery and installed plugins at ${fixture.width}px in ${fixture.locale}`, async () => {
+  localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, fixture.locale);
+  const i18n = createTestI18nHelpers(fixture.locale);
+  await page.viewport(fixture.width, fixture.height);
+  const host = document.createElement('div');
+  host.style.cssText = 'height:100vh;width:100%;min-width:0';
+  document.body.append(host);
+  const items = everydayCategories.flatMap(category => {
+    const entries: PluginInventoryItem[] = (['official', 'community'] as const).map(sourceKind => {
+      const pluginID = `${sourceKind}-${category}`;
+      return { ...item(), pluginID, inventoryKey: `catalog:${pluginID}`, category, sourceKind, displayName: pluginID,
+        officialCatalog: { ...catalog, pluginID, sourceKind, displayName: pluginID, presentation: undefined } };
+    });
+    const installedID = `installed-${category}`;
+    entries.push({ ...item(), category, inventoryKey: installedID, pluginID: installedID, pluginInstanceID: installedID,
+      displayName: installedID, lifecycleState: 'enabled', officialCatalog: undefined });
+    return entries;
+  });
+  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items }}
+    loading={false} canManagePlugins canOpenPluginSurfaces onClose={() => {}} onCreatePlugin={() => {}}
+    onOpenDrafts={() => {}} onRefresh={() => {}} onCommand={() => {}} />
+  </I18nProvider></FloeConfigProvider>, host);
+  await expect.poll(() => host.querySelector('[data-plugin-center-shell]')).not.toBeNull();
+  await Promise.all(host.getAnimations({ subtree: true }).map(animation => animation.finished));
+  const geometry = () => ['[data-plugin-center-toolbar]', '[data-plugin-center-shell]'].map(selector => {
+    const rect = host.querySelector(selector)!.getBoundingClientRect();
+    return { top: rect.top, height: rect.height };
+  });
+  const initialGeometry = geometry();
+  const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  let selected = i18n.t('uiCopy.plugin.categoryAll');
+  for (const category of everydayCategories) {
+    if (fixture.width < 1024) {
+      await page.getByRole('button', { name: i18n.t('uiCopy.plugin.filterPlugins'), exact: true }).click();
+      await page.getByRole('menuitem', { name: i18n.t('uiCopy.plugin.filterSelection', {
+        dimension: i18n.t('uiCopy.plugin.categories'), value: selected,
+      }), exact: true }).click();
+    } else {
+      (host.querySelector('[data-plugin-center-filter="category"]') as HTMLElement).click();
+    }
+    selected = pluginCategoryLabel(category, i18n);
+    await expect.poll(() => document.querySelectorAll('[role=menuitem]').length).toBeGreaterThanOrEqual(14);
+    await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+    for (const menu of document.querySelectorAll<HTMLElement>('[role=menu]')) {
+      const rect = menu.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(0);
+      expect(rect.right).toBeLessThanOrEqual(fixture.width);
+      expect(rect.top).toBeGreaterThanOrEqual(0);
+      expect(rect.bottom).toBeLessThanOrEqual(fixture.height);
+    }
+    if (category === 'games') {
+      page.getByRole('menuitem', { name: selected, exact: true }).element().scrollIntoView({ block: 'nearest' });
+      await page.screenshot({ path: `__screenshots__/everyday-category-menu-${fixture.width}-${fixture.locale}.png` });
+    }
+    await page.getByRole('menuitem', { name: selected, exact: true }).click();
+    for (const tabIndex of [0, 1]) {
+      tabs[tabIndex]!.click();
+      await expect.poll(() => host.querySelectorAll('[data-plugin-directory-card]').length).toBe(tabIndex === 0 ? 2 : 1);
+      for (const card of host.querySelectorAll('[data-plugin-directory-card]')) expect(card.textContent).toContain(`-${category}`);
+      expect(geometry()).toEqual(initialGeometry);
+    }
+  }
+  if (fixture.width < 1024) {
+    await page.getByRole('button', { name: i18n.t('uiCopy.plugin.filterPlugins'), exact: true }).click();
+    await page.getByRole('menuitem', { name: i18n.t('uiCopy.plugin.clearFilters'), exact: true }).click();
+  } else {
+    (host.querySelector('[data-plugin-center-clear-filters]') as HTMLButtonElement).click();
+  }
+  await page.getByRole('searchbox').fill(pluginCategoryLabel('games', i18n));
+  for (const tabIndex of [0, 1]) {
+    tabs[tabIndex]!.click();
+    await expect.poll(() => host.querySelectorAll('[data-plugin-directory-card]').length).toBe(tabIndex === 0 ? 2 : 1);
+    for (const card of host.querySelectorAll('[data-plugin-directory-card]')) expect(card.textContent).toContain('-games');
+    expect(geometry()).toEqual(initialGeometry);
+  }
+  await page.screenshot({ path: `__screenshots__/everyday-categories-${fixture.width}-${fixture.locale}.png` });
 });

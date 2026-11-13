@@ -1,3 +1,4 @@
+import { pluginCategoryLabel } from './pluginCategory';
 import { pluginCategories } from '@floegence/redevplugin-contracts';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -365,7 +366,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
                   />
                 </label>
                 <Show when={!props.mobile && !isWorkbenchPopup() && pluginTiles().length >= CATEGORY_FILTER_THRESHOLD}>
-                  <label data-floe-input-surface class="plugin-activity-category relative inline-flex border border-transparent h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted" title={category() === 'all' ? i18n.t('uiCopy.plugin.categories') : categoryLabel(category() as PluginPresentationCategory, i18n)}>
+                  <label data-floe-input-surface class="plugin-activity-category relative inline-flex border border-transparent h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted" title={category() === 'all' ? i18n.t('uiCopy.plugin.categories') : pluginCategoryLabel(category() as PluginPresentationCategory, i18n)}>
                     <Filter class={cn('h-3.5 w-3.5', category() !== 'all' && 'text-primary')} />
                     <select
                       data-plugin-launcher-category-filter
@@ -375,7 +376,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
                       class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                     >
                       <option value="all">{i18n.t('uiCopy.plugin.categoryAll')}</option>
-                      <For each={CATEGORY_IDS}>{(id) => <option value={id}>{categoryLabel(id, i18n)}</option>}</For>
+                      <For each={CATEGORY_IDS}>{(id) => <option value={id}>{pluginCategoryLabel(id, i18n)}</option>}</For>
                     </select>
                   </label>
                 </Show>
@@ -423,7 +424,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
                 <div class="mt-3 flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label={i18n.t('uiCopy.plugin.categories')}>
                   <CategoryButton id="all" active={category()} onSelect={setCategory} label={i18n.t('uiCopy.plugin.categoryAll')} />
                   <For each={CATEGORY_IDS}>
-                    {(id) => <CategoryButton id={id} active={category()} onSelect={setCategory} label={categoryLabel(id, i18n)} />}
+                    {(id) => <CategoryButton id={id} active={category()} onSelect={setCategory} label={pluginCategoryLabel(id, i18n)} />}
                   </For>
                 </div>
               </Show>
@@ -679,7 +680,7 @@ function pluginSearchText(item: PluginInventoryItem, i18n: I18nHelpers, locale: 
     presentation?.summary ?? item.description,
     presentation?.publisher_name ?? item.publisher,
     item.pluginID,
-    categoryLabel(item.category, i18n),
+    pluginCategoryLabel(item.category, i18n),
     ...(presentation?.keywords ?? item.searchKeywords),
   ].join(' '), locale);
 }
@@ -690,18 +691,6 @@ function resolvedPluginPresentation(item: PluginInventoryItem, locale: string) {
     : item.officialCatalog
       ? resolvePluginPresentation(item.officialCatalog, locale)
       : undefined;
-}
-
-function categoryLabel(category: PluginPresentationCategory, i18n: I18nHelpers): string {
-  switch (category) {
-    case 'development': return i18n.t('uiCopy.plugin.categoryDevelopment');
-    case 'infrastructure': return i18n.t('uiCopy.plugin.categoryInfrastructure');
-    case 'utilities': return i18n.t('uiCopy.plugin.categoryUtilities');
-    case 'data': return i18n.t('uiCopy.plugin.categoryData');
-    case 'collaboration': return i18n.t('uiCopy.plugin.categoryCollaboration');
-    case 'productivity': return i18n.t('uiCopy.plugin.categoryProductivity');
-    case 'other': return i18n.t('uiCopy.plugin.categoryOther');
-  }
 }
 
 function statusLabel(item: PluginInventoryItem, i18n: I18nHelpers): string {
