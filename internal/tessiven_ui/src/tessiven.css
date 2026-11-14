@@ -184,6 +184,7 @@
   gap: 20px;
 }
 .tessiven-library-card {
+  position: relative;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -2035,3 +2036,9 @@
 
 .tessiven-resource-content { height: min(28rem, 60dvh); overflow: auto; scrollbar-gutter: stable; }
 .tessiven-runtime-list { align-content: start; }
+
+.tessiven-card-actions { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.tessiven-card-actions .tessiven-icon-button { background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.tessiven-delete-dialog { max-width: min(440px, calc(100vw - 24px)); }
+.tessiven-delete-scope { color: var(--muted-foreground); font-size: 13px; line-height: 1.6; }
+.tessiven-delete-dialog .tessiven-error { margin-top: 12px; }

@@ -161,6 +161,9 @@ func (s *Service) validateTessivenCreate(ctx context.Context, req CreateThreadRe
 	if err != nil {
 		return err
 	}
+	if canvas.Deleting {
+		return tessiven.ErrDeleting
+	}
 	if canvas.Archived {
 		return tessiven.ErrConflict
 	}
@@ -192,6 +195,14 @@ func (s *Service) lockTessivenExecution(ctx context.Context, threadID string) (f
 			unlock()
 			return nil, err
 		}
+		if canvas.Deleting {
+			unlock()
+			return nil, tessiven.ErrDeleting
+		}
+		if canvas.Archived {
+			unlock()
+			return nil, tessiven.ErrArchived
+		}
 		if canvas.FlowerThreadID != rootID {
 			unlock()
 			return nil, tessiven.ErrFlowerThreadInactive
@@ -207,6 +218,9 @@ func (s *Service) requireTessivenActivationIdle(ctx context.Context, canvasID, n
 	canvas, err := s.tessiven.Canvas(ctx, canvasID)
 	if err != nil {
 		return err
+	}
+	if canvas.Deleting {
+		return tessiven.ErrDeleting
 	}
 	if canvas.FlowerThreadID == "" || canvas.FlowerThreadID == nextThreadID {
 		return nil
@@ -247,4 +261,88 @@ func (s *Service) requireTessivenThreadTreeIdle(ctx context.Context, id identity
 		}
 	}
 	return nil
+}
+
+// DeleteTessivenCanvas holds the same admission gate as creates, forks and turns.
+// Product state records cleanup before using published canonical deletion APIs.
+func (s *Service) DeleteTessivenCanvas(ctx context.Context, meta *session.Meta, id string, expected int64) error {
+	if strings.TrimSpace(id) == "" || expected <= 0 {
+		return tessiven.ErrInvalidRequest
+	}
+	if meta == nil || !meta.CanRead || !meta.CanWrite {
+		return tessiven.ErrPermissionDenied
+	}
+	if s.tessiven == nil {
+		return tessiven.ErrNotFound
+	}
+	unlock, err := s.lockTessivenCanvas(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	state, err := s.tessiven.DeletionState(ctx, id)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	if state == "" {
+		canvas, err := s.tessiven.Canvas(ctx, id)
+		if err != nil {
+			return err
+		}
+		if canvas.LatestVersion != expected {
+			return tessiven.ErrConflict
+		}
+		roots, err := s.tessiven.FlowerThreadIDs(ctx, id)
+		if err != nil {
+			return err
+		}
+		if len(roots) > 0 && !meta.CanExecute {
+			return tessiven.ErrPermissionDenied
+		}
+		seen := map[identity.ThreadID]bool{}
+		for _, root := range roots {
+			settings, e := s.threadSettingsForRead(ctx, meta, root)
+			if e != nil || settings == nil {
+				return tessiven.ErrPermissionDenied
+			}
+			if err := s.requireTessivenThreadTreeIdle(ctx, identity.ThreadID(root), seen); err != nil {
+				return err
+			}
+		}
+		for thread := range seen {
+			settings, e := s.threadSettingsForRead(ctx, meta, thread.String())
+			if e != nil || settings == nil {
+				return tessiven.ErrPermissionDenied
+			}
+			if s.taskFilesBusy(meta.EndpointID, thread.String()) {
+				return tessiven.ErrFlowerThreadBusy
+			}
+			ids = append(ids, thread.String())
+		}
+	}
+	if err = s.tessiven.BeginDelete(ctx, id, expected, ids...); err != nil {
+		return err
+	}
+	ids, err = s.tessiven.DeletionThreadIDs(ctx, id)
+	if err != nil {
+		return err
+	}
+	if len(ids) > 0 && !meta.CanExecute {
+		return tessiven.ErrPermissionDenied
+	}
+	// Durable descendant IDs also cover a crash after canonical parent deletion.
+	for _, thread := range ids {
+		settings, e := s.threadsDB.GetThreadSettingsByCanonicalThreadID(ctx, thread)
+		if e != nil {
+			return e
+		}
+		if settings != nil && (settings.EndpointID != meta.EndpointID || settings.NamespacePublicID != meta.NamespacePublicID) {
+			return tessiven.ErrPermissionDenied
+		}
+		if err := s.deleteThread(ctx, meta, thread, false, false, id); err != nil {
+			return err
+		}
+	}
+	return s.tessiven.CompleteDelete(ctx, id)
 }

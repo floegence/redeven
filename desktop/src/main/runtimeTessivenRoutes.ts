@@ -83,7 +83,7 @@ export const TESSIVEN_RUNTIME_ROUTES = [
   },
   {
     path: new RegExp(
-      `^${TESSIVEN_RUNTIME_BASE}/canvases/${canvas}/archive$`,
+      `^${TESSIVEN_RUNTIME_BASE}/canvases/${canvas}/(archive|delete)$`,
     ),
     methods: ['POST'],
     allowsQuery: noQuery,

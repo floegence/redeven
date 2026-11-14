@@ -128,7 +128,7 @@ func (b *ResourceBackend) Execute(ctx context.Context, meta *session.Meta, req R
 			if err != nil {
 				return ResourceResult{}, err
 			}
-			if c.LatestVersion != req.VersionID || c.Archived {
+			if c.LatestVersion != req.VersionID || c.Archived || c.Deleting {
 				return ResourceResult{}, ErrHistoricalOperation
 			}
 		}

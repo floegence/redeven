@@ -20,6 +20,10 @@ describe('Tessiven Desktop request authority', () => {
       expect(runtimeFlowerPath(path)).toBe(path);
       expect(runtimeFlowerMethodAllowed(path, 'GET')).toBe(true);
     }
+    expect(runtimeFlowerPath(`${base}/canvases/c/delete`)).toBe(`${base}/canvases/c/delete`);
+    expect(runtimeFlowerMethodAllowed(`${base}/canvases/c/delete`, 'POST')).toBe(true);
+    expect(runtimeFlowerMethodAllowed(`${base}/canvases/c/delete`, 'GET')).toBe(false);
+    expect(() => runtimeFlowerPath(`${base}/canvases/c/delete?target=remote`)).toThrow();
     expect(runtimeFlowerMethodAllowed(`${base}/resources`, 'POST')).toBe(true);
     expect(runtimeFlowerMethodAllowed(`${base}/canvases`, 'POST')).toBe(true);
     expect(runtimeFlowerMethodAllowed(`${base}/canvases/canvas/flower-threads`, 'POST')).toBe(false);

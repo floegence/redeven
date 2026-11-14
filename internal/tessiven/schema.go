@@ -9,23 +9,30 @@ import (
 )
 
 const schemaKind = "tessiven_canvas_library"
-const schemaVersion = 3
+const schemaVersion = 4
 
 const canvasSchemaV1 = `CREATE TABLE canvases (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, latest_version INTEGER NOT NULL CHECK(latest_version > 0), archived INTEGER NOT NULL CHECK(archived IN (0,1)), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`
 
 const flowerThreadsSchema = `CREATE TABLE flower_threads (thread_id TEXT PRIMARY KEY, canvas_id TEXT NOT NULL REFERENCES canvases(id), created_at INTEGER NOT NULL)`
+
+const canvasDeletionsSchema = `CREATE TABLE canvas_deletions (canvas_id TEXT PRIMARY KEY, expected_version INTEGER NOT NULL CHECK(expected_version > 0), state TEXT NOT NULL CHECK(state IN ('deleting','deleted')))`
+const deletionThreadsSchema = `CREATE TABLE canvas_deletion_threads (canvas_id TEXT NOT NULL REFERENCES canvas_deletions(canvas_id), thread_id TEXT NOT NULL PRIMARY KEY)`
+const immutableDeleteV3 = `CREATE TRIGGER versions_immutable_delete BEFORE DELETE ON versions BEGIN SELECT RAISE(ABORT, 'Tessiven versions are immutable'); END`
+const immutableDeleteV4 = `CREATE TRIGGER versions_immutable_delete BEFORE DELETE ON versions WHEN NOT EXISTS (SELECT 1 FROM canvas_deletions WHERE canvas_id=OLD.canvas_id AND state='deleting') BEGIN SELECT RAISE(ABORT, 'Tessiven versions are immutable'); END`
 
 var schemaStatements = []string{
 	`CREATE TABLE canvases (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, latest_version INTEGER NOT NULL CHECK(latest_version > 0), archived INTEGER NOT NULL CHECK(archived IN (0,1)), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, flower_thread_id TEXT NOT NULL DEFAULT '')`,
 	`CREATE TABLE versions (canvas_id TEXT NOT NULL REFERENCES canvases(id), number INTEGER NOT NULL CHECK(number > 0), document_yaml TEXT NOT NULL, digest TEXT NOT NULL, created_at INTEGER NOT NULL, source TEXT NOT NULL, summary TEXT NOT NULL, PRIMARY KEY(canvas_id,number))`,
 	`CREATE TABLE requests (request_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, result_json TEXT NOT NULL)`,
 	`CREATE TRIGGER versions_immutable_update BEFORE UPDATE ON versions BEGIN SELECT RAISE(ABORT, 'Tessiven versions are immutable'); END`,
-	`CREATE TRIGGER versions_immutable_delete BEFORE DELETE ON versions BEGIN SELECT RAISE(ABORT, 'Tessiven versions are immutable'); END`,
+	immutableDeleteV4,
 	flowerThreadsSchema,
+	canvasDeletionsSchema,
+	deletionThreadsSchema,
 }
 
 func schemaSpec() sqliteutil.Spec {
-	return sqliteutil.Spec{Kind: schemaKind, CurrentVersion: schemaVersion, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA foreign_keys=ON", "PRAGMA busy_timeout=3000"}, ValidateExisting: validateExistingSchema, Initialize: initializeSchema, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: migrateToV2}, {FromVersion: 2, ToVersion: 3, Apply: migrateToV3}}, Verify: verifySchema}
+	return sqliteutil.Spec{Kind: schemaKind, CurrentVersion: schemaVersion, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA foreign_keys=ON", "PRAGMA busy_timeout=3000"}, ValidateExisting: validateExistingSchema, Initialize: initializeSchema, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: migrateToV2}, {FromVersion: 2, ToVersion: 3, Apply: migrateToV3}, {FromVersion: 3, ToVersion: 4, Apply: migrateToV4}}, Verify: verifySchema}
 }
 func migrateToV2(tx *sql.Tx) error {
 	if err := verifySchemaVersion(tx, 1); err != nil {
@@ -47,6 +54,17 @@ func migrateToV3(tx *sql.Tx) error {
 		return err
 	}
 	return verifySchemaVersion(tx, 3)
+}
+func migrateToV4(tx *sql.Tx) error {
+	if err := verifySchemaVersion(tx, 3); err != nil {
+		return err
+	}
+	for _, statement := range []string{canvasDeletionsSchema, deletionThreadsSchema, `DROP TRIGGER versions_immutable_delete`, immutableDeleteV4} {
+		if _, err := tx.Exec(statement); err != nil {
+			return err
+		}
+	}
+	return verifySchemaVersion(tx, 4)
 }
 func initializeSchema(tx *sql.Tx) error {
 	for _, statement := range schemaStatements {
@@ -82,6 +100,12 @@ func verifySchema(tx *sql.Tx) error {
 func verifySchemaVersion(tx *sql.Tx, version int) error {
 	expected := map[string]bool{}
 	for index, statement := range schemaStatements {
+		if (statement == canvasDeletionsSchema || statement == deletionThreadsSchema) && version < 4 {
+			continue
+		}
+		if statement == immutableDeleteV4 && version < 4 {
+			statement = immutableDeleteV3
+		}
 		if statement == flowerThreadsSchema && version < 3 {
 			continue
 		}
@@ -149,6 +173,27 @@ func verifySchemaVersion(tx *sql.Tx, version int) error {
 		if invalid != 0 {
 			return fmt.Errorf("tessiven conversation owner is missing")
 		}
+	}
+	if version >= 4 {
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM canvas_deletions d LEFT JOIN canvases c ON c.id=d.canvas_id WHERE (d.state='deleting' AND (c.id IS NULL OR c.latest_version<>d.expected_version)) OR (d.state='deleted' AND c.id IS NOT NULL)`).Scan(&invalid); err != nil {
+			return err
+		}
+		if invalid != 0 {
+			return fmt.Errorf("tessiven deletion state is inconsistent")
+		}
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM canvas_deletion_threads t LEFT JOIN canvas_deletions d ON d.canvas_id=t.canvas_id WHERE d.state IS NULL OR d.state<>'deleting' OR trim(t.thread_id)=''`).Scan(&invalid); err != nil {
+			return err
+		}
+		if invalid != 0 {
+			return fmt.Errorf("tessiven deletion conversation plan is inconsistent")
+		}
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM flower_threads f JOIN canvas_deletions d ON d.canvas_id=f.canvas_id WHERE d.state='deleting' AND NOT EXISTS(SELECT 1 FROM canvas_deletion_threads t WHERE t.canvas_id=f.canvas_id AND t.thread_id=f.thread_id)`).Scan(&invalid); err != nil {
+			return err
+		}
+		if invalid != 0 {
+			return fmt.Errorf("tessiven deletion conversation plan is incomplete")
+		}
+
 	}
 	return nil
 }

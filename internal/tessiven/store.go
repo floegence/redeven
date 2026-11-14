@@ -23,6 +23,7 @@ var (
 	ErrNotFound               = errors.New("tessiven canvas or version not found")
 	ErrConflict               = errors.New("tessiven canvas has a newer version; read it before saving")
 	ErrRequestConflict        = errors.New("tessiven request identity was already used with different content")
+	ErrDeleting               = errors.New("tessiven canvas deletion is in progress; retry deletion to finish cleanup")
 	ErrArchived               = errors.New("tessiven canvas is archived")
 	ErrInvalidRequest         = errors.New("invalid Tessiven request")
 	ErrFlowerThreadReferenced = errors.New("Flower thread is referenced by a Tessiven canvas")
@@ -36,6 +37,7 @@ type Canvas struct {
 	Description    string `json:"description"`
 	LatestVersion  int64  `json:"latest_version"`
 	Archived       bool   `json:"archived"`
+	Deleting       bool   `json:"deleting,omitempty"`
 	CreatedAt      int64  `json:"created_at"`
 	UpdatedAt      int64  `json:"updated_at"`
 	FlowerThreadID string `json:"flower_thread_id,omitempty"`
@@ -94,9 +96,9 @@ func Open(path string) (*Service, error) {
 	}
 	s := &Service{db: db, subscribers: map[chan struct{}]struct{}{}}
 	var count int
-	if err = db.QueryRow(`SELECT COUNT(*) FROM canvases`).Scan(&count); err == nil && count == 0 {
+	if err = db.QueryRow(`SELECT (SELECT COUNT(*) FROM canvases) + (SELECT COUNT(*) FROM canvas_deletions)`).Scan(&count); err == nil && count == 0 {
 		// This runs before the library accepts requests. The stable request ID
-		// makes concurrent startup idempotent; archived canvases still count.
+		// makes concurrent startup idempotent; archived and deleted canvases still count.
 		_, err = s.Save(context.Background(), SaveRequest{RequestID: "tessiven-starter-example-v1", DocumentYAML: exampleCanvasYAML, Summary: "Create illustrative starter canvas"}, "example")
 	}
 	if err != nil {
@@ -167,7 +169,7 @@ func (s *Service) publish() {
 
 func (s *Service) List(ctx context.Context, query, cursor string, archived bool) (Library, error) {
 	result := Library{Canvases: []Canvas{}}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id FROM canvases WHERE archived=? AND id>? AND (instr(lower(title),lower(?))>0 OR instr(lower(description),lower(?))>0) ORDER BY id LIMIT 101`, archived, cursor, query, query)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id,EXISTS(SELECT 1 FROM canvas_deletions d WHERE d.canvas_id=canvases.id AND d.state='deleting') FROM canvases WHERE archived=? AND id>? AND (instr(lower(title),lower(?))>0 OR instr(lower(description),lower(?))>0) ORDER BY id LIMIT 101`, archived, cursor, query, query)
 	if err != nil {
 		return result, err
 	}
@@ -189,7 +191,7 @@ func (s *Service) List(ctx context.Context, query, cursor string, archived bool)
 type scanner interface{ Scan(...any) error }
 
 func scanCanvas(row scanner, c *Canvas) error {
-	return row.Scan(&c.ID, &c.Title, &c.Description, &c.LatestVersion, &c.Archived, &c.CreatedAt, &c.UpdatedAt, &c.FlowerThreadID)
+	return row.Scan(&c.ID, &c.Title, &c.Description, &c.LatestVersion, &c.Archived, &c.CreatedAt, &c.UpdatedAt, &c.FlowerThreadID, &c.Deleting)
 }
 func notFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
@@ -199,7 +201,7 @@ func notFound(err error) error {
 }
 func (s *Service) Canvas(ctx context.Context, id string) (Canvas, error) {
 	var c Canvas
-	err := scanCanvas(s.db.QueryRowContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id FROM canvases WHERE id=?`, id), &c)
+	err := scanCanvas(s.db.QueryRowContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id,EXISTS(SELECT 1 FROM canvas_deletions d WHERE d.canvas_id=canvases.id AND d.state='deleting') FROM canvases WHERE id=?`, id), &c)
 	return c, notFound(err)
 }
 func readVersionSource(ctx context.Context, q interface {
@@ -304,9 +306,25 @@ func (s *Service) save(ctx context.Context, req SaveRequest, source, fingerprint
 		if fingerprint != oldFingerprint {
 			return SaveResult{}, ErrRequestConflict
 		}
+		var tombstone struct {
+			DeletedCanvasID string `json:"deleted_canvas_id"`
+		}
+		if err := json.Unmarshal([]byte(oldResult), &tombstone); err != nil {
+			return SaveResult{}, err
+		}
+		if tombstone.DeletedCanvasID != "" {
+			return SaveResult{}, ErrNotFound
+		}
 		var result SaveResult
 		err = json.Unmarshal([]byte(oldResult), &result)
 		if err == nil {
+			var deleting bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM canvas_deletions WHERE canvas_id=?)`, result.Canvas.ID).Scan(&deleting); err != nil {
+				return SaveResult{}, err
+			}
+			if deleting {
+				return SaveResult{}, ErrDeleting
+			}
 			projection := validateDocument(result.Version.DocumentYAML, true)
 			if !projection.Valid || result.Version.Digest != digest(result.Version.DocumentYAML) {
 				return SaveResult{}, errors.New("tessiven stored request result failed integrity validation")
@@ -336,9 +354,12 @@ func (s *Service) save(ctx context.Context, req SaveRequest, source, fingerprint
 		}
 		c.ID = uuid.NewString()
 	} else {
-		err = scanCanvas(tx.QueryRowContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id FROM canvases WHERE id=?`, c.ID), &c)
+		err = scanCanvas(tx.QueryRowContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id,EXISTS(SELECT 1 FROM canvas_deletions d WHERE d.canvas_id=canvases.id AND d.state='deleting') FROM canvases WHERE id=?`, c.ID), &c)
 		if err != nil {
 			return SaveResult{}, notFound(err)
+		}
+		if c.Deleting {
+			return SaveResult{}, ErrDeleting
 		}
 		if c.Archived {
 			return SaveResult{}, ErrArchived
@@ -427,7 +448,7 @@ func (s *Service) Rename(ctx context.Context, id string, req RevisionRequest) (S
 	return s.Save(ctx, SaveRequest{RequestID: req.RequestID, CanvasID: id, ExpectedVersion: req.ExpectedVersion, DocumentYAML: source, Summary: "Rename canvas"}, "rename")
 }
 func (s *Service) Archive(ctx context.Context, id string, expected int64, archived bool) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE canvases SET archived=?,updated_at=? WHERE id=? AND latest_version=?`, archived, time.Now().UnixMilli(), id, expected)
+	result, err := s.db.ExecContext(ctx, `UPDATE canvases SET archived=?,updated_at=? WHERE id=? AND latest_version=? AND NOT EXISTS(SELECT 1 FROM canvas_deletions WHERE canvas_id=canvases.id)`, archived, time.Now().UnixMilli(), id, expected)
 	if err != nil {
 		return err
 	}
@@ -455,10 +476,17 @@ func (s *Service) BindFlowerThread(ctx context.Context, canvasID, threadID strin
 	}
 	defer tx.Rollback()
 	var bound string
-	if err := tx.QueryRowContext(ctx, `SELECT flower_thread_id FROM canvases WHERE id=?`, canvasID).Scan(&bound); errors.Is(err, sql.ErrNoRows) {
+	var archived, deleting bool
+	if err := tx.QueryRowContext(ctx, `SELECT flower_thread_id,archived,EXISTS(SELECT 1 FROM canvas_deletions WHERE canvas_id=canvases.id) FROM canvases WHERE id=?`, canvasID).Scan(&bound, &archived, &deleting); errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	} else if err != nil {
 		return err
+	}
+	if deleting {
+		return ErrDeleting
+	}
+	if archived {
+		return ErrArchived
 	}
 	var existing string
 	err = tx.QueryRowContext(ctx, `SELECT canvas_id FROM flower_threads WHERE thread_id=?`, threadID).Scan(&existing)

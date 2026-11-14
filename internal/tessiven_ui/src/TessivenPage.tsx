@@ -77,6 +77,8 @@ export function TessivenPage(props: {
   const [history, setHistory] = createSignal<VersionSummary[]>([]);
   const [historyOpen, setHistoryOpen] = createSignal(false);
   const [sourceOpen, setSourceOpen] = createSignal(false);
+  const [deleteTarget, setDeleteTarget] = createSignal<Canvas>();
+  const [deleteError, setDeleteError] = createSignal('');
   const [differences, setDifferences] = createSignal<Difference[] | null>(null);
   const [locate, setLocate] = createSignal<string>();
   const [runtimesOpen,setRuntimesOpen]=createSignal(false);
@@ -97,6 +99,7 @@ export function TessivenPage(props: {
   const historical = () =>
     browseHistory() ||
     !!canvas()?.archived ||
+    !!canvas()?.deleting ||
     version()?.number !== canvas()?.latest_version;
   const emptyCanvas = () => {
     const doc = version()?.document;
@@ -173,7 +176,7 @@ export function TessivenPage(props: {
   }
   createEffect(on(() => canvas()?.id, id => {
     setConversations([]);
-    if (id) void loadConversations(id).catch(cause => { if (!disposed && canvas()?.id === id) setError(message(cause)); });
+    if (id && !canvas()?.deleting) void loadConversations(id).catch(cause => { if (!disposed && canvas()?.id === id) setError(message(cause)); });
   }));
   createEffect(on(() => [canvas()?.id, canvas()?.flower_thread_id] as const, ([id, threadID]) => {
     const session = flowerSessions().find(item => item.id === id);
@@ -252,6 +255,7 @@ export function TessivenPage(props: {
   const message = (cause: unknown) => {
     const code = cause && typeof cause === 'object' ? ((cause as { code?: string }).code ?? (cause as { error_code?: string }).error_code) : undefined;
     if (code === 'TESSIVEN_CONVERSATION_BUSY') return props.t('conversationBusy');
+    if (code === 'TESSIVEN_DELETING') return props.t('deletingNotice');
     if (code === 'TESSIVEN_CONVERSATION_INACTIVE') return props.t('conversationInactive');
     return cause instanceof Error ? cause.message : String(cause);
   };
@@ -329,7 +333,7 @@ export function TessivenPage(props: {
       if (disposed || view !== viewGeneration || refresh !== refreshGeneration)
         return;
       setCanvas(next);
-      void loadConversations(next.id).catch(cause => { if (!disposed && canvas()?.id === next.id) setError(message(cause)); });
+      if (!next.deleting) void loadConversations(next.id).catch(cause => { if (!disposed && canvas()?.id === next.id) setError(message(cause)); });
       // Follow Flower saves in the current view. Explicit history stays pinned.
       if (
         !browseHistory() &&
@@ -351,7 +355,13 @@ export function TessivenPage(props: {
         setInstance(undefined);
       }
     } catch (cause) {
-      if (!disposed) setError(message(cause));
+      if (disposed || view !== viewGeneration || refresh !== refreshGeneration) return;
+      const code = cause && typeof cause === 'object' ? ((cause as { code?: string }).code ?? (cause as { error_code?: string }).error_code) : undefined;
+      if (code === 'TESSIVEN_NOT_FOUND') {
+        setFlowerSessions(sessions => sessions.filter(session => session.id !== current.id));
+        browseStates.delete(current.id);
+        back();
+      } else setError(message(cause));
     }
   }
   let unsubscribe: (() => void) | undefined;
@@ -416,17 +426,43 @@ export function TessivenPage(props: {
       void loadLibrary();
     });
   }
-  async function archive() {
-    const current = canvas();
+  async function archive(current = canvas()) {
     if (!current || !props.canWrite) return;
     await action(async () => {
       await request('POST', `/canvases/${current.id}/archive`, {
         expected_version: current.latest_version,
         archived: !current.archived,
       });
-      back();
-      void loadLibrary();
+      if (canvas()?.id === current.id) back();
+      await loadLibrary();
     });
+  }
+  function confirmDelete(current: Canvas) {
+    setDeleteError('');
+    setDeleteTarget({ ...current });
+  }
+  async function deleteCanvas() {
+    const target = deleteTarget();
+    if (!target || !props.canWrite || busy()) return;
+    setBusy(true);
+    setDeleteError('');
+    setError('');
+    try {
+      await request('POST', `/canvases/${target.id}/delete`, { expected_version: target.latest_version });
+      if (disposed) return;
+      setFlowerSessions(sessions => sessions.filter(session => session.id !== target.id));
+      browseStates.delete(target.id);
+      if (canvas()?.id === target.id) back();
+      setDeleteTarget(undefined);
+      await loadLibrary();
+    } catch (cause) {
+      if (disposed) return;
+      const code = cause && typeof cause === 'object' ? ((cause as { code?: string }).code ?? (cause as { error_code?: string }).error_code) : undefined;
+      setDeleteError(code === 'TESSIVEN_CONVERSATION_BUSY' ? props.t('deleteBusy') : code === 'TESSIVEN_VERSION_CONFLICT' ? props.t('deleteConflict') : props.t('deleteFailed'));
+      void refresh();
+    } finally {
+      if (!disposed) setBusy(false);
+    }
   }
   async function loadHistory(append = false) {
     const current = canvas();
@@ -608,17 +644,19 @@ export function TessivenPage(props: {
                   label: props.t('export'),
                   icon: () => <Download class="h-4 w-4" />,
                 },
+                { id: 'lifecycle-separator', label: '', separator: true },
                 {
                   id: 'archive',
                   label: props.t(canvas()?.archived ? 'unarchive' : 'archive'),
-                  disabled: !props.canWrite || busy(),
-                  separator: true,
+                  disabled: !props.canWrite || busy() || canvas()?.deleting,
                 },
+                { id: 'delete', label: props.t(canvas()?.deleting ? 'retryDelete' : 'deleteCanvas'), tone: 'danger', disabled: !props.canWrite || busy() },
               ]}
               onSelect={(id) => {
                 if (id === 'source') setSourceOpen(true);
                 else if (id === 'export') download();
-                else void archive();
+                else if (id === 'archive') void archive();
+                else if (canvas()) confirmDelete(canvas()!);
               }}
             />
           </Show>
@@ -641,9 +679,9 @@ export function TessivenPage(props: {
         <div class="tessiven-notice">
           <Clock class="h-4 w-4" />
           <span>
-            {props.t(canvas()?.archived ? 'archivedNotice' : 'historyNotice')}
+            {props.t(canvas()?.deleting ? 'deletingNotice' : canvas()?.archived ? 'archivedNotice' : 'historyNotice')}
           </span>
-          <Show when={!canvas()?.archived}>
+          <Show when={!canvas()?.archived && !canvas()?.deleting}>
             <Button
               size="sm"
               variant="ghost"
@@ -713,6 +751,10 @@ export function TessivenPage(props: {
                           locale={props.locale}
                           layoutEngine={thumbnailLayoutEngine}
                           onOpen={() => void openCanvas(item.id)}
+                          canWrite={props.canWrite}
+                          busy={busy()}
+                          onArchive={() => void archive(item)}
+                          onDelete={() => confirmDelete(item)}
                         />
                       )}
                     </For>
@@ -746,7 +788,7 @@ export function TessivenPage(props: {
               </div>
             </div>}
             onRemoveReference={removeFlowerReference}
-            visible={props.visible !== false && !!canvas()}
+            visible={props.visible !== false && !!canvas() && !canvas()?.deleting}
             t={props.t}
             renderSurface={props.renderFlower}
             conversations={conversations()}
@@ -755,6 +797,21 @@ export function TessivenPage(props: {
           />
         </Show>
       </div>
+      <Dialog
+        open={props.visible !== false && !!deleteTarget()}
+        onOpenChange={open => { if (!open && !busy()) setDeleteTarget(undefined); }}
+        closeLabel={props.t('close')}
+        title={props.t('deleteTitle', { title: deleteTarget()?.title ?? '' })}
+        bodyDescription={props.t('deleteDescription')}
+        class="tessiven-delete-dialog"
+        footer={<>
+          <Button variant="ghost" disabled={busy()} onClick={() => setDeleteTarget(undefined)}>{props.t('cancel')}</Button>
+          <Button variant="destructive" loading={busy()} disabled={!props.canWrite || busy()} onClick={() => void deleteCanvas()}>{props.t('deleteCanvas')}</Button>
+        </>}
+      >
+        <p class="tessiven-delete-scope">{props.t('deleteResourceNotice')}</p>
+        <Show when={deleteError()}><p class="tessiven-error" role="alert">{deleteError()}</p></Show>
+      </Dialog>
       <TessivenDocumentDialog
         open={props.visible !== false && sourceOpen()}
         onOpenChange={setSourceOpen}

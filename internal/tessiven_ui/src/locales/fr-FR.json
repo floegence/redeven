@@ -303,5 +303,16 @@
   "locateRelationSource": "Localiser la source",
   "locateRelationTarget": "Localiser la cible",
   "referenceDirectory": "Référencer un dossier",
-  "addDirectoryReference": "Ajouter la référence"
+  "addDirectoryReference": "Ajouter la référence",
+  "canvasActionsFor": "Actions pour {title}",
+  "deleteCanvas": "Supprimer",
+  "retryDelete": "Réessayer la suppression",
+  "deleteTitle": "Supprimer « {title} » ?",
+  "deleteDescription": "Le canevas, toutes ses versions et ses conversations Flower seront définitivement supprimés. Cette action est irréversible.",
+  "deleteResourceNotice": "Les services connectés ne seront ni supprimés ni arrêtés. Les fichiers et dossiers référencés seront conservés.",
+  "deleteBusy": "Ce canevas contient des tâches en cours ou en attente. Arrêtez-les ou terminez les interactions avant de le supprimer.",
+  "deleteConflict": "Le canevas a changé. Annulez et consultez la dernière version avant de le supprimer.",
+  "deleteFailed": "La suppression n’a pas pu être terminée. Votre sélection est conservée ; réessayez pour terminer le nettoyage.",
+  "deletingNotice": "Suppression en cours. La modification est désactivée. Réessayez la suppression depuis le menu des actions.",
+  "cancel": "Annuler"
 }

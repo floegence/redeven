@@ -817,6 +817,9 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		return nil, err
 	}
 	defer unlockCanvas()
+	if err := s.validateTessivenCreate(ctx, req); err != nil {
+		return nil, err
+	}
 	current, err := runtime.Create(ctxOrBackground(ctx), flruntime.CreateThreadInput{RequestKey: flruntime.RequestKey(clientRequestID)})
 	if err != nil {
 		return nil, fmt.Errorf("create thread: %w", err)
@@ -1501,7 +1504,7 @@ func (s *Service) CancelThread(meta *session.Meta, threadID string) error {
 }
 
 func (s *Service) DeleteThread(ctx context.Context, meta *session.Meta, threadID string, force bool) error {
-	return s.deleteThread(ctx, meta, threadID, force, false)
+	return s.deleteThread(ctx, meta, threadID, force, false, "")
 }
 
 // ResumePluginDraft reconciles a previously frozen canonical create. It never
@@ -1595,9 +1598,11 @@ func (s *Service) DeletePluginDraft(ctx context.Context, meta *session.Meta, id 
 	if _, err := s.resumePluginDraftThread(ctx, meta, owner, d); err != nil {
 		return d, err
 	}
-	return s.pluginCreation.ResumeDelete(ctx, meta, id, func(ctx context.Context, thread string) error { return s.deleteThread(ctx, meta, thread, true, true) })
+	return s.pluginCreation.ResumeDelete(ctx, meta, id, func(ctx context.Context, thread string) error {
+		return s.deleteThread(ctx, meta, thread, true, true, "")
+	})
 }
-func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID string, force, draftCleanup bool) error {
+func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID string, force, draftCleanup bool, canvasCleanup string) error {
 	if s == nil {
 		return errors.New("nil service")
 	}
@@ -1632,7 +1637,17 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 			return referenceErr
 		}
 		if referenced {
-			return tessiven.ErrFlowerThreadReferenced
+			owner, e := s.tessiven.FlowerThreadCanvas(ctx, threadID)
+			if e != nil {
+				return e
+			}
+			state, e := s.tessiven.DeletionState(ctx, owner)
+			if e != nil {
+				return e
+			}
+			if canvasCleanup == "" || owner != canvasCleanup || state != "deleting" {
+				return tessiven.ErrFlowerThreadReferenced
+			}
 		}
 	}
 

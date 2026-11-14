@@ -1,5 +1,6 @@
 import { For, Show, createResource, createUniqueId, onCleanup } from 'solid-js';
-import { ArrowRight } from '@floegence/floe-webapp-core/icons';
+import { Dropdown } from '@floegence/floe-webapp-core/ui';
+import { ArrowRight, MoreHorizontal } from '@floegence/floe-webapp-core/icons';
 import {
   createGraphLayoutEngine,
   type GraphLayoutEngine,
@@ -16,6 +17,10 @@ export function TessivenLibraryCard(props: {
   locale?: string;
   layoutEngine?: GraphLayoutEngine;
   onOpen: () => void;
+  canWrite?: boolean;
+  busy?: boolean;
+  onArchive?: () => void;
+  onDelete?: () => void;
 }) {
   const descriptionID = createUniqueId();
   const layoutEngine = props.layoutEngine ?? createGraphLayoutEngine();
@@ -113,6 +118,18 @@ export function TessivenLibraryCard(props: {
           </div>
         </div>
       </button>
+      <Show when={props.onArchive || props.onDelete}>
+        <div class="tessiven-card-actions">
+          <Dropdown align="end" triggerClass="tessiven-icon-button" trigger={<MoreHorizontal />}
+            triggerAriaLabel={props.t('canvasActionsFor', { title: props.canvas.title })}
+            items={[
+              { id: 'archive', label: props.t(props.canvas.archived ? 'unarchive' : 'archive'), disabled: !props.canWrite || props.busy || props.canvas.deleting },
+              { id: 'lifecycle-separator', label: '', separator: true },
+              { id: 'delete', label: props.t(props.canvas.deleting ? 'retryDelete' : 'deleteCanvas'), tone: 'danger', disabled: !props.canWrite || props.busy },
+            ]}
+            onSelect={id => id === 'archive' ? props.onArchive?.() : props.onDelete?.()} />
+        </div>
+      </Show>
     </article>
   );
 }

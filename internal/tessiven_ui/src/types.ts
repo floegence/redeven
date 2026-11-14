@@ -121,6 +121,7 @@ export type Canvas = {
   description: string;
   latest_version: number;
   archived: boolean;
+  deleting?: boolean;
   created_at: number;
   updated_at: number;
   flower_thread_id?: string;

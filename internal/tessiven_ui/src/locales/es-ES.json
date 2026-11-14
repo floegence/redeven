@@ -303,5 +303,16 @@
   "locateRelationSource": "Localizar origen",
   "locateRelationTarget": "Localizar destino",
   "referenceDirectory": "Referenciar carpeta",
-  "addDirectoryReference": "Añadir referencia"
+  "addDirectoryReference": "Añadir referencia",
+  "canvasActionsFor": "Acciones para {title}",
+  "deleteCanvas": "Eliminar",
+  "retryDelete": "Reintentar eliminación",
+  "deleteTitle": "¿Eliminar «{title}»?",
+  "deleteDescription": "Se eliminarán permanentemente el lienzo, todas sus versiones y sus conversaciones de Flower. Esta acción no se puede deshacer.",
+  "deleteResourceNotice": "No se eliminarán ni detendrán los servicios conectados. Los archivos y directorios referenciados se conservarán.",
+  "deleteBusy": "Este lienzo tiene tareas en curso o pendientes. Deténlas o completa la interacción antes de eliminarlo.",
+  "deleteConflict": "El lienzo ha cambiado. Cancela y revisa la última versión antes de eliminarlo.",
+  "deleteFailed": "No se pudo completar la eliminación. Se conserva tu selección; vuelve a intentarlo para terminar la limpieza.",
+  "deletingNotice": "La eliminación está en curso y la edición está desactivada. Reintenta la eliminación desde el menú de acciones.",
+  "cancel": "Cancelar"
 }

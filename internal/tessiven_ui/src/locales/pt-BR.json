@@ -303,5 +303,16 @@
   "locateRelationSource": "Localizar origem",
   "locateRelationTarget": "Localizar destino",
   "referenceDirectory": "Referenciar pasta",
-  "addDirectoryReference": "Adicionar referência"
+  "addDirectoryReference": "Adicionar referência",
+  "canvasActionsFor": "Ações de {title}",
+  "deleteCanvas": "Excluir",
+  "retryDelete": "Tentar exclusão novamente",
+  "deleteTitle": "Excluir “{title}”?",
+  "deleteDescription": "O quadro, todas as suas versões e suas conversas do Flower serão excluídos permanentemente. Essa ação não pode ser desfeita.",
+  "deleteResourceNotice": "Os serviços conectados não serão excluídos nem interrompidos. Os arquivos e diretórios referenciados serão mantidos.",
+  "deleteBusy": "Este quadro tem tarefas em andamento ou pendentes. Interrompa-as ou conclua a interação antes de excluí-lo.",
+  "deleteConflict": "O quadro foi alterado. Cancele e revise a versão mais recente antes de excluí-lo.",
+  "deleteFailed": "Não foi possível concluir a exclusão. Sua seleção foi mantida; tente novamente para concluir a limpeza.",
+  "deletingNotice": "Exclusão em andamento. A edição está desativada. Tente excluir novamente pelo menu de ações do quadro.",
+  "cancel": "Cancelar"
 }

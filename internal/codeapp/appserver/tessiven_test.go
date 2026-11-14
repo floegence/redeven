@@ -228,3 +228,43 @@ func TestTessivenConversationRoutesAuthorizeAndActivateOneThread(t *testing.T) {
 	meta.CanRead = false
 	request(http.MethodGet, "/flower-threads", "", 403)
 }
+
+func TestTessivenDeleteEmptyCanvasRequiresWriteAndRemovesHistory(t *testing.T) {
+	library, err := tessiven.Open(filepath.Join(t.TempDir(), "canvases.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer library.Close()
+	canvas, err := library.Create(t.Context(), "delete-empty", "Temporary canvas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cap := config.PermissionSet{Read: true, Write: false, Execute: true}
+	srv := &Server{tessiven: library, localPermissionCap: &cap}
+	path := tessivenAPIBase + "/canvases/" + canvas.Canvas.ID + "/delete"
+	body := `{"expected_version":1}`
+	if r := performWorkbenchLayoutRequest(t, srv, http.MethodPost, path, body); r.Code != 403 {
+		t.Fatalf("permission: %d %s", r.Code, r.Body.String())
+	}
+	cap.Write = true
+	for _, invalid := range []string{`{}`, `{"expected_version":0}`, `{"expected_version":1,"force":true}`} {
+		if r := performWorkbenchLayoutRequest(t, srv, http.MethodPost, path, invalid); r.Code != 400 {
+			t.Fatalf("invalid delete: %d %s", r.Code, r.Body.String())
+		}
+	}
+	if r := performWorkbenchLayoutRequest(t, srv, http.MethodPost, path, `{"expected_version":2}`); r.Code != 409 {
+		t.Fatalf("stale delete: %d", r.Code)
+	}
+	if err := library.Archive(t.Context(), canvas.Canvas.ID, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	if r := performWorkbenchLayoutRequest(t, srv, http.MethodPost, path, body); r.Code != 200 {
+		t.Fatalf("delete: %d %s", r.Code, r.Body.String())
+	}
+	if r := performWorkbenchLayoutRequest(t, srv, http.MethodGet, tessivenAPIBase+"/canvases/"+canvas.Canvas.ID+"/versions/1", ""); r.Code != 404 {
+		t.Fatalf("deleted history: %d", r.Code)
+	}
+	if r := performWorkbenchLayoutRequest(t, srv, http.MethodPost, path, body); r.Code != 200 {
+		t.Fatalf("retry: %d %s", r.Code, r.Body.String())
+	}
+}

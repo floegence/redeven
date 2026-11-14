@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -94,7 +95,7 @@ func TestV1LibraryMigratesBeforeOpeningAndPreservesRecords(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT db_kind,last_migrated_from_version,last_migrated_to_version FROM __redeven_db_meta`).Scan(&kind, &from, &to); err != nil {
 		t.Fatal(err)
 	}
-	if version != 3 || kind != schemaKind || from != 1 || to != 3 {
+	if version != schemaVersion || kind != schemaKind || from != 1 || to != schemaVersion {
 		t.Fatalf("migration metadata: version=%d kind=%q edge=%d->%d", version, kind, from, to)
 	}
 	canvas, err := s.Canvas(t.Context(), original.Canvas.ID)
@@ -337,6 +338,63 @@ func TestV2ConversationOwnershipMigrationRollback(t *testing.T) {
 			var count int
 			if err := raw.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name='flower_threads'`).Scan(&count); err != nil || count != 0 {
 				t.Fatalf("private table escaped rollback: %d %v", count, err)
+			}
+		})
+	}
+}
+
+func TestV3DeletionMigrationPreservesHistoryAndRollsBack(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(fmt.Sprint(fail), func(t *testing.T) {
+			path, original := createV2BoundLibrary(t)
+			v3 := schemaSpec()
+			v3.CurrentVersion = 3
+			v3.Migrations = v3.Migrations[:2]
+			v3.Verify = func(tx *sql.Tx) error { return verifySchemaVersion(tx, 3) }
+			db, err := sqliteutil.Open(path, v3)
+			if err != nil {
+				t.Fatal(err)
+			}
+			db.Close()
+			spec := schemaSpec()
+			failure := errors.New("injected deletion migration failure")
+			if fail {
+				spec.Migrations[2].Apply = func(tx *sql.Tx) error {
+					if err := migrateToV4(tx); err != nil {
+						return err
+					}
+					return failure
+				}
+			}
+			db, err = sqliteutil.Open(path, spec)
+			if fail {
+				if !errors.Is(err, failure) {
+					t.Fatalf("rollback error: %v", err)
+				}
+				inspected, e := sqliteutil.Inspect(path, schemaSpec())
+				if e != nil || inspected.Version != 3 {
+					t.Fatalf("rollback: %+v %v", inspected, e)
+				}
+			} else {
+				if err != nil {
+					t.Fatal(err)
+				}
+				db.Close()
+			}
+			s, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			version, err := s.Version(t.Context(), original.Canvas.ID, 2)
+			if err != nil || version.DocumentYAML != original.Version.DocumentYAML || version.Digest != original.Version.Digest {
+				t.Fatalf("history changed: %+v %v", version, err)
+			}
+			if _, err := s.db.Exec(`DELETE FROM versions`); err == nil {
+				t.Fatal("migration enabled ordinary history deletion")
+			}
+			if err := s.DeleteWithoutConversations(t.Context(), original.Canvas.ID, 2); !errors.Is(err, ErrFlowerThreadReferenced) {
+				t.Fatalf("thread ownership lost: %v", err)
 			}
 		})
 	}

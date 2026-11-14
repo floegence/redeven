@@ -303,5 +303,16 @@
   "locateRelationSource": "Quelle anzeigen",
   "locateRelationTarget": "Ziel anzeigen",
   "referenceDirectory": "Ordner referenzieren",
-  "addDirectoryReference": "Referenz hinzufügen"
+  "addDirectoryReference": "Referenz hinzufügen",
+  "canvasActionsFor": "Aktionen für {title}",
+  "deleteCanvas": "Löschen",
+  "retryDelete": "Löschen erneut versuchen",
+  "deleteTitle": "„{title}“ löschen?",
+  "deleteDescription": "Die Arbeitsfläche, alle Versionen und ihre Flower-Unterhaltungen werden dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+  "deleteResourceNotice": "Verbundene Dienste werden weder gelöscht noch gestoppt. Referenzierte Dateien und Verzeichnisse bleiben erhalten.",
+  "deleteBusy": "Auf dieser Arbeitsfläche laufen noch Aufgaben oder warten auf Eingaben. Beenden Sie diese vor dem Löschen.",
+  "deleteConflict": "Die Arbeitsfläche wurde geändert. Brechen Sie ab und prüfen Sie vor dem Löschen die aktuelle Version.",
+  "deleteFailed": "Das Löschen konnte nicht abgeschlossen werden. Ihre Auswahl bleibt erhalten. Versuchen Sie es erneut.",
+  "deletingNotice": "Löschen läuft. Bearbeitung ist gesperrt. Versuchen Sie das Löschen über das Aktionsmenü erneut.",
+  "cancel": "Abbrechen"
 }

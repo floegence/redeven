@@ -303,5 +303,16 @@
   "locateRelationSource": "출발점 찾기",
   "locateRelationTarget": "도착점 찾기",
   "referenceDirectory": "폴더 참조",
-  "addDirectoryReference": "참조 추가"
+  "addDirectoryReference": "참조 추가",
+  "canvasActionsFor": "{title} 작업",
+  "deleteCanvas": "삭제",
+  "retryDelete": "삭제 다시 시도",
+  "deleteTitle": "“{title}”을(를) 삭제할까요?",
+  "deleteDescription": "캔버스, 모든 버전 및 캔버스의 Flower 대화가 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+  "deleteResourceNotice": "연결된 서비스는 삭제되거나 중지되지 않습니다. 참조한 파일과 디렉터리도 유지됩니다.",
+  "deleteBusy": "이 캔버스에 진행 중이거나 대기 중인 작업이 있습니다. 작업을 중지하거나 필요한 응답을 완료한 후 삭제하세요.",
+  "deleteConflict": "캔버스가 변경되었습니다. 취소하고 최신 버전을 확인한 후 삭제하세요.",
+  "deleteFailed": "삭제를 완료하지 못했습니다. 선택은 유지됩니다. 정리를 완료하려면 다시 시도하세요.",
+  "deletingNotice": "삭제 중에는 편집할 수 없습니다. 캔버스 작업 메뉴에서 삭제를 다시 시도하세요.",
+  "cancel": "취소"
 }

@@ -188,6 +188,32 @@ func (g *Server) handleTessivenAPI(w http.ResponseWriter, r *http.Request) bool 
 					writeTessivenResult(w, result, err)
 					return true
 				}
+			case "delete":
+				if r.Method == http.MethodPost {
+					var req struct {
+						ExpectedVersion int64 `json:"expected_version"`
+					}
+					if err := decodeTessivenJSON(r, &req); err != nil {
+						writeTessivenError(w, err)
+						return true
+					}
+					if g.aiProvider == nil {
+						err := g.tessiven.DeleteWithoutConversations(r.Context(), id, req.ExpectedVersion)
+						writeTessivenResult(w, map[string]bool{"deleted": err == nil}, err)
+						return true
+					}
+					svc, leaseCtx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+					if release != nil {
+						defer release()
+					}
+					if err != nil || svc == nil || leaseCtx == nil {
+						writeAIServiceUnavailable(w, g.aiReadinessSnapshot())
+						return true
+					}
+					err = svc.DeleteTessivenCanvas(leaseCtx, meta, id, req.ExpectedVersion)
+					writeTessivenResult(w, map[string]bool{"deleted": err == nil}, err)
+					return true
+				}
 			case "archive":
 				if r.Method == http.MethodPost {
 					var req struct {
@@ -292,6 +318,10 @@ func writeTessivenError(w http.ResponseWriter, err error) {
 		status, code, message = 409, "TESSIVEN_CONVERSATION_BUSY", err.Error()
 	case errors.Is(err, tessiven.ErrRequestConflict):
 		status, code, message = 409, "TESSIVEN_REQUEST_CONFLICT", err.Error()
+	case errors.Is(err, tessiven.ErrDeleting):
+		status, code, message = 409, "TESSIVEN_DELETING", err.Error()
+	case errors.Is(err, tessiven.ErrFlowerThreadReferenced):
+		status, code, message = 409, "TESSIVEN_CONVERSATION_CLEANUP_REQUIRED", err.Error()
 	case errors.Is(err, tessiven.ErrArchived):
 		status, code, message = 409, "TESSIVEN_ARCHIVED", err.Error()
 	case errors.Is(err, tessiven.ErrInvalidRequest):

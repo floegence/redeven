@@ -303,5 +303,16 @@
   "locateRelationSource": "Locate source",
   "locateRelationTarget": "Locate target",
   "referenceDirectory": "Reference directory",
-  "addDirectoryReference": "Add reference"
+  "addDirectoryReference": "Add reference",
+  "canvasActionsFor": "Actions for {title}",
+  "deleteCanvas": "Delete",
+  "retryDelete": "Retry deletion",
+  "deleteTitle": "Delete “{title}”?",
+  "deleteDescription": "This permanently deletes the canvas, all its versions and its Flower conversations. This cannot be undone.",
+  "deleteResourceNotice": "Connected services and referenced files or directories will not be deleted or stopped.",
+  "deleteBusy": "This canvas has ongoing or pending work. Stop it or finish the interaction before deleting.",
+  "deleteConflict": "This canvas has changed. Cancel and review the latest version before deleting.",
+  "deleteFailed": "Deletion could not finish. Your selection is retained; retry to finish cleanup.",
+  "deletingNotice": "Deletion is in progress. Editing is disabled; retry deletion from the canvas actions to finish cleanup.",
+  "cancel": "Cancel"
 }

@@ -303,5 +303,16 @@
   "locateRelationSource": "定位源端点",
   "locateRelationTarget": "定位目标端点",
   "referenceDirectory": "引用目录",
-  "addDirectoryReference": "添加引用"
+  "addDirectoryReference": "添加引用",
+  "canvasActionsFor": "{title}的操作",
+  "deleteCanvas": "删除",
+  "retryDelete": "重试删除",
+  "deleteTitle": "删除“{title}”？",
+  "deleteDescription": "将永久删除此画布、全部历史版本及画布内的 Flower 对话。此操作无法撤销。",
+  "deleteResourceNotice": "不会删除或停止已连接的服务，也不会删除引用的文件或目录。",
+  "deleteBusy": "此画布仍有正在进行或等待处理的任务。请先停止任务或完成交互，再删除。",
+  "deleteConflict": "画布已发生变化。请取消并查看最新版本后再删除。",
+  "deleteFailed": "删除未完成，已保留当前选择。请重试以完成清理。",
+  "deletingNotice": "正在删除，暂时无法编辑。请从画布操作菜单中重试删除以完成清理。",
+  "cancel": "取消"
 }

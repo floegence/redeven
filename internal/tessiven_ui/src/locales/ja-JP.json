@@ -303,5 +303,16 @@
   "locateRelationSource": "送信元を表示",
   "locateRelationTarget": "宛先を表示",
   "referenceDirectory": "フォルダーを参照",
-  "addDirectoryReference": "参照を追加"
+  "addDirectoryReference": "参照を追加",
+  "canvasActionsFor": "{title}の操作",
+  "deleteCanvas": "削除",
+  "retryDelete": "削除を再試行",
+  "deleteTitle": "「{title}」を削除しますか？",
+  "deleteDescription": "キャンバス、すべてのバージョン、およびキャンバス内の Flower の会話を完全に削除します。この操作は取り消せません。",
+  "deleteResourceNotice": "接続済みサービスは削除・停止されません。参照したファイルやディレクトリも削除されません。",
+  "deleteBusy": "このキャンバスには実行中または保留中のタスクがあります。タスクを停止するか、必要な応答を完了してから削除してください。",
+  "deleteConflict": "キャンバスが変更されました。キャンセルして最新のバージョンを確認してから削除してください。",
+  "deleteFailed": "削除を完了できませんでした。選択は保持されています。再試行してクリーンアップを完了してください。",
+  "deletingNotice": "削除処理中のため編集できません。操作メニューから削除を再試行してください。",
+  "cancel": "キャンセル"
 }
