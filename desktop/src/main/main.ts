@@ -2,8 +2,8 @@ import { HOST_APPLICATION_SETTINGS_CHANNEL } from '../shared/hostApplicationWind
 import { OPEN_FILE_PREVIEW_WINDOW_CHANNEL } from '../shared/filePreviewWindow';
 import { isSessionFilePreviewURL, openFilePreviewWindow } from './filePreviewWindow';
 import { resolveRunningSettingsTarget } from './runtimeSettingsTarget';
-import { captureAuthorizedPage } from './manualScreenshot';
-import { RELEASE_FLOWER_SOURCE_CHANNEL, type DesktopAskFlowerSource, ASK_FLOWER_SOURCE_CHANNEL, SOURCE_SCREENSHOT_CHANNEL, MANUAL_SCREENSHOT_CHANNEL, parseManualScreenshotRequest } from '../shared/manualScreenshotIPC';
+import { captureAuthorizedPage, captureManualPage, isSessionRootScreenshotURL } from './manualScreenshot';
+import { RELEASE_FLOWER_SOURCE_CHANNEL, type DesktopAskFlowerSource, ASK_FLOWER_SOURCE_CHANNEL, SOURCE_SCREENSHOT_CHANNEL, MANUAL_SCREENSHOT_CHANNEL } from '../shared/manualScreenshotIPC';
 import { attachDesktopEditContextMenu } from './editContextMenu';
 import { desktopRuntimeTargetKindFromID, desktopRuntimeTargetKey } from '../shared/desktopRuntimePlacement';
 import { decodeGatewayClientAccessPackage } from './gatewayClientAccess';
@@ -19967,14 +19967,11 @@ if (!app.requestSingleInstanceLock()) {
   });
   ipcMain.handle(MANUAL_SCREENSHOT_CHANNEL, async (event, request) => {
     const record = sessionRecordForWebContentsID(event.sender.id);
-    const trusted = record ? !record.closing && ((record.root_window.webContentsID === event.sender.id
-      && event.sender.getURL() === record.entry_url) || (isAllowedSessionNavigation(record.session_key, event.sender.getURL())
-      && isSessionFilePreviewURL(event.sender.getURL(), record.entry_url))) : utilityWindowKindByWebContentsID.has(event.sender.id);
-    if (!trusted || event.senderFrame !== event.sender.mainFrame) throw new Error('Screenshot source is unavailable.');
-    const input = parseManualScreenshotRequest(request);
-    if (input.url !== event.sender.getURL()) throw new Error('Screenshot source changed.');
-    return captureAuthorizedPage(event.sender, { ...input, valid: () => event.senderFrame === event.sender.mainFrame
-      && (record ? !record.closing && sessionRecordForWebContentsID(event.sender.id) === record : utilityWindowKindByWebContentsID.has(event.sender.id)) });
+    return captureManualPage(event, request, () => record
+      ? !record.closing && sessionRecordForWebContentsID(event.sender.id) === record
+        && ((record.root_window.webContentsID === event.sender.id && isSessionRootScreenshotURL(event.sender.getURL(), record.entry_url))
+          || (isAllowedSessionNavigation(record.session_key, event.sender.getURL()) && isSessionFilePreviewURL(event.sender.getURL(), record.entry_url)))
+      : utilityWindowKindByWebContentsID.has(event.sender.id));
   });
   ipcMain.handle(DESKTOP_SHELL_WINDOW_COMMAND_CHANNEL, async (event, request): Promise<DesktopShellWindowCommandResponse> => {
     const normalized = normalizeDesktopShellWindowCommandRequest(request);

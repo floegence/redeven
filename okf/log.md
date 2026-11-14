@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-14: Plugin comments now open as compact annotated screenshot attachments in the shared prompt card. Optional image editing retains exact pixel coordinates; Desktop capture accepts owned shell query navigation and is qualified through native IPC/compositor capture.
+
 - 2026-11-14: Remove delayed hover-launcher departure while preserving the
   measured trigger corridor; route ordinary Activity opens by current pins and
   keep selected pages and independent plugin documents intact.

@@ -137,11 +137,20 @@ export default mergeConfig(viteConfig, defineConfig({
           if (!bounds) throw new Error('Plugin launcher fixture is unavailable');
           for (const point of points) await page.mouse.move(bounds.x + point.x * bounds.width / size.width, bounds.y + point.y * bounds.height / size.height);
         },
-        capturePluginScreenshot: async ({ page }) => {
+        selectPluginScreenshotPoint: async ({ page }, point: { x: number; y: number }) => {
+          const frame = await frameForSelector(page, '[data-floe-image-annotation] svg');
+          const box = await frame.locator('[data-floe-image-annotation] svg').boundingBox();
+          if (!box) throw new Error('Screenshot is unavailable');
+          await page.mouse.click(box.x + box.width * point.x, box.y + box.height * point.y);
+        },
+        capturePluginScreenshot: async ({ page }, region: { x: number; y: number; width: number; height: number }) => {
           const frame = await frameForSelector(page, '.plugin-creation-preview-content iframe');
           const target = frame.locator('.plugin-creation-preview-content iframe');
-          const clip = await target.boundingBox();
-          if (!clip) throw new Error('Preview is unavailable');
+          const box = await target.boundingBox();
+          const local = await target.evaluate(element => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+          if (!box || !local.width || !local.height) throw new Error('Preview is unavailable');
+          const sx = box.width / local.width, sy = box.height / local.height;
+          const clip = { x: box.x + (region.x - local.x) * sx, y: box.y + (region.y - local.y) * sy, width: region.width * sx, height: region.height * sy };
           return [...await page.screenshot({ clip })];
         },
         automationGesture: async ({ page }, selector: string, dx: number, dy: number, cancel = false) => {

@@ -34,8 +34,8 @@ import { useSettingsPanelHost } from '../../../../../settings_ui/src/SettingsPan
 import { pluginAuthorSettingsResource } from './pluginSettingsTarget';
 import type { PluginSurfaceContextMenuEvent } from '@floegence/redevplugin-ui';
 import { PluginSnapshotComment } from './PluginSnapshotComment';
-import { annotateImage, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
-import { captureManualScreenshot } from '../../../../../flower_ui/src/manualScreenshot';
+import { annotateImage, imagePointFromClient, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
+import { captureManualScreenshot, screenshotRegion } from '../../../../../flower_ui/src/manualScreenshot';
 import { screenshotSHA256, type PluginCommentSnapshot } from './pluginCommentSnapshot';
 import { PluginCreationCanvasBackground } from './PluginCreationCanvasBackground';
 import { PluginCreationPlaceholder } from './PluginCreationPlaceholder';
@@ -85,6 +85,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [reference, setReference] = createSignal(props.referenceThreadID);
   const [snapshot, setSnapshot] = createSignal<AuthorSnapshot>();
   const [commentOpen, setCommentOpen] = createSignal(false);
+  const [commentAnchor, setCommentAnchor] = createSignal<{ x: number; y: number }>();
   const [commentDraft, setCommentDraft] = createSignal<PluginCommentSnapshot>({ schema: 1, text: '' });
   const commentText = () => commentDraft().text;
   const [commentSaved, setCommentSaved] = createSignal(true);
@@ -136,7 +137,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     if (commentSending()) return;
     captureAbort?.abort(); captureAbort = undefined; setCommentCapturing(false); setCommentOpen(false);
   };
-  const captureComment = async (uploaded?: File) => {
+  const captureComment = async (uploaded?: File, selection?: PluginSurfaceContextMenuEvent) => {
     const current = preview(), frame = previewContent?.querySelector('iframe');
     if (!props.visible || !current?.artifactID || !frame || commentSending() || applying() || leaving() || deleting()) return;
     captureAbort?.abort();
@@ -144,11 +145,14 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     const version = currentArtifact()?.version ?? '';
     const bounds = frame.getBoundingClientRect();
     const valid = () => props.visible && !controller.signal.aborted && frame.isConnected
+      && (!selection || selection.isCurrent())
       && preview()?.artifactID === current.artifactID && preview()?.generation === current.generation
       && frame.getBoundingClientRect().width === bounds.width && frame.getBoundingClientRect().height === bounds.height
       && frame.getBoundingClientRect().x === bounds.x && frame.getBoundingClientRect().y === bounds.y;
     setCommentCapturing(true); setCommentError('');
     try {
+      const region = screenshotRegion(frame);
+      if (selection && (Math.abs(selection.viewport.width - frame.clientWidth) > 1 || Math.abs(selection.viewport.height - frame.clientHeight) > 1)) throw new Error('Screenshot viewport changed');
       const original = uploaded ?? await captureManualScreenshot({ element: frame, valid }, controller.signal, window.redevenDesktopShell?.captureScreenshot);
       if (!valid()) throw new Error('Screenshot source changed');
       if (original.type !== 'image/png' || original.size > 32 * 1024 * 1024) throw new Error('Invalid screenshot');
@@ -157,7 +161,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       if (!width || !height || width > 16384 || height > 16384 || width * height > 32_000_000) throw new Error('Invalid screenshot dimensions');
       const sha256 = await screenshotSHA256(original);
       if (!valid()) throw new Error('Screenshot source changed');
-      saveComment({ schema: 1, text: commentText(), capture: { original, width, height, sha256,
+      const point = selection && imagePointFromClient({ width, height }, { left: region.x, top: region.y, width: region.width, height: region.height },
+        { x: bounds.left + selection.point.x * bounds.width, y: bounds.top + selection.point.y * bounds.height });
+      if (selection && !point) throw new Error('Comment point is outside the screenshot');
+      // A contextual comment marks its captured screen position. A toolbar
+      // capture or replacement explicitly refers to the whole new frame.
+      const annotation: ImageAnnotation = point ? { kind: 'point', ...point } : { kind: 'rectangle', x: 0, y: 0, width, height };
+      saveComment({ schema: 1, text: commentText(), capture: { original, width, height, sha256, annotation,
         artifactID: current.artifactID, generation: current.generation, version, capturedAt: new Date().toISOString(), source: uploaded ? 'upload' : 'capture' } });
     } catch (error) {
       if (!controller.signal.aborted) setCommentError(i18n.t((error as Error)?.message === 'select_current_tab' ? 'uiCopy.plugin.creation.captureCurrentTab' : 'uiCopy.plugin.creation.captureFailed'));
@@ -168,13 +178,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const selectComment = (event?: PluginSurfaceContextMenuEvent) => {
     if (!props.visible || !preview()?.artifactID || applying() || leaving() || deleting() || (event && !event.isCurrent())) return;
     if (narrow()) setTab('preview');
+    const frame = previewContent?.querySelector('iframe');
+    const bounds = frame?.getBoundingClientRect();
+    if (bounds && !commentOpen()) setCommentAnchor(event
+      ? { x: bounds.left + event.point.x * bounds.width, y: bounds.top + event.point.y * bounds.height }
+      : { x: bounds.left + bounds.width / 2, y: bounds.top + Math.min(120, bounds.height / 3) });
     setCommentOpen(true);
-    // A bridge callback is not a browser capture gesture. The explicit camera
-    // button captures on Web; Desktop can capture immediately. No live point is
-    // copied into a later frame. The user selects on the resulting image.
-    if (!commentDraft().capture) {
-      if (!event || window.redevenDesktopShell?.captureScreenshot) void captureComment();
-    }
+    if (!commentDraft().capture && !commentCapturing()) void captureComment(undefined, event);
   };
   const commentSendable = () => Boolean(props.visible && !applying() && !leaving() && !deleting()
     && conversationParts()?.canSubmitMessage?.() && commentDraft().capture?.annotation && annotatedComment()
@@ -1142,7 +1152,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             </div>
           </Dialog>
           <div class="plugin-creation-canvas" data-canvas-size={canvasSize()}>
-          <div ref={previewContent} class="plugin-creation-preview-content" inert={commentOpen()}>
+          <div ref={previewContent} class="plugin-creation-preview-content">
             <Show
               when={preview()}
               keyed
@@ -1171,7 +1181,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             </Show>
           </div>
           <Show when={commentOpen()}>
-            <PluginSnapshotComment draft={commentDraft()} capturing={commentCapturing()} preparing={commentPreparing()} sending={commentSending()}
+            <PluginSnapshotComment owner={previewContent} anchor={commentAnchor()} draft={commentDraft()} capturing={commentCapturing()} preparing={commentPreparing()} sending={commentSending()}
               sendable={commentSendable()} error={commentError()} annotated={annotatedComment()} onText={changeComment} onAnnotation={changeAnnotation}
               onCapture={() => void captureComment()} onUpload={file => void captureComment(file)} onClose={closeComment} onSubmit={() => void sendComment()} />
           </Show>
