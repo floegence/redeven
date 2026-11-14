@@ -143,7 +143,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
     setPinMenu(null);
     entranceRequest += 1;
     if (!untrack(mounted)) return;
-    if (prefersReducedPluginMotion()) {
+    if (props.hoverOpened || prefersReducedPluginMotion()) {
       setMounted(false);
       return;
     }
@@ -220,26 +220,6 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown, true);
-    let hoverCloseTimer: ReturnType<typeof setTimeout> | undefined;
-    const keepHoverOpen = () => {
-      clearTimeout(hoverCloseTimer);
-      hoverCloseTimer = undefined;
-    };
-    const hoverBoundary = (event: PointerEvent) => {
-      if (!props.hoverOpened || event.pointerType !== 'mouse') return;
-      const target = event.target as Node;
-      if (event.buttons || panelRef?.contains(target) || props.trigger?.contains(target)
-        || pinMenu() || addMenu() || panelRef?.contains(document.activeElement)) {
-        keepHoverOpen();
-      } else if (hoverCloseTimer === undefined) {
-        // Allow crossing the anchor gap and entering a nested action menu.
-        hoverCloseTimer = setTimeout(() => {
-          hoverCloseTimer = undefined;
-          if (!pinMenu() && !addMenu() && !panelRef?.contains(document.activeElement)) props.onClose();
-        }, 300);
-      }
-    };
-    document.addEventListener('pointermove', hoverBoundary, true);
     let focusCancelled = false;
     const focusWhenReady = () => {
       if (focusCancelled || hoverOpened || !searchRef?.isConnected || !layer
@@ -256,6 +236,11 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
       if (panelRef && panelRef !== layer) focusObserver.observe(panelRef, { attributes: true, attributeFilter: ['inert'] });
     }
     queueMicrotask(() => {
+      // Workbench readiness is owned by the outer floating layer. Its inherited
+      // visibility can change after the panel itself has finished mounting.
+      if (!focusCancelled && !hoverOpened && isWorkbenchPopup() && layer?.parentElement) {
+        focusObserver.observe(layer.parentElement, { attributes: true, attributeFilter: ['inert', 'style'] });
+      }
       focusWhenReady();
     });
     onCleanup(() => {
@@ -263,11 +248,56 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
       focusObserver.disconnect();
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('pointermove', hoverBoundary, true);
-      keepHoverOpen();
       if (restoreFocusAfterClose && focusRestoreTarget?.isConnected) {
         focusRestoreTarget.focus({ preventScroll: true });
       }
+    });
+  });
+
+  createEffect(() => {
+    if (!props.open || props.mobile || !props.hoverOpened) return;
+    let pointer: PointerEvent | undefined;
+    const checkPointer = () => {
+      if (!pointer || !props.open || pointer.buttons || pinMenu() || addMenu()
+        || panelRef?.contains(document.activeElement)) return;
+      const target = pointer.target as Node;
+      if (panelRef?.contains(target) || props.trigger?.contains(target)) return;
+      // Protect the actual gap, not unrelated surfaces for a fixed timeout.
+      if (panelRef?.isConnected && props.trigger?.isConnected
+        && inPluginPanelGap(pointer, props.trigger.getBoundingClientRect(), panelRef.getBoundingClientRect())) return;
+      props.onClose();
+    };
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      pointer = event;
+      checkPointer();
+    };
+    const leaveDocument = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      // Iframe documents do not bubble subsequent pointer movement to the host.
+      if (!event.relatedTarget || event.relatedTarget instanceof HTMLIFrameElement
+        && !panelRef?.contains(event.relatedTarget)) props.onClose();
+    };
+    const blur = () => props.onClose();
+    const focusOut = () => queueMicrotask(checkPointer);
+    const visibility = () => { if (document.hidden) props.onClose(); };
+    createEffect(() => {
+      pinMenu(); addMenu();
+      // Reassess a dismissed menu even when the pointer has stopped moving.
+      queueMicrotask(checkPointer);
+    });
+    document.addEventListener('pointermove', move, true);
+    document.addEventListener('pointerout', leaveDocument, true);
+    document.addEventListener('focusout', focusOut);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('blur', blur);
+    onCleanup(() => {
+      pointer = undefined;
+      document.removeEventListener('pointermove', move, true);
+      document.removeEventListener('pointerout', leaveDocument, true);
+      document.removeEventListener('focusout', focusOut);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('blur', blur);
     });
   });
 
@@ -699,4 +729,19 @@ function statusLabel(item: PluginInventoryItem, i18n: I18nHelpers): string {
 
 function prefersReducedPluginMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+/** The trapezoid between the measured edges remains traversable in either direction. */
+function inPluginPanelGap(point: { clientX: number; clientY: number }, trigger: DOMRect, panel: DOMRect): boolean {
+  const between = (position: number, cross: number, start: number, end: number,
+    lowStart: number, highStart: number, lowEnd: number, highEnd: number) => {
+    if (end <= start || position < start || position > end) return false;
+    const progress = (position - start) / (end - start);
+    return cross >= lowStart + (lowEnd - lowStart) * progress
+      && cross <= highStart + (highEnd - highStart) * progress;
+  };
+  return between(point.clientX, point.clientY, trigger.right, panel.left, trigger.top, trigger.bottom, panel.top, panel.bottom)
+    || between(point.clientX, point.clientY, panel.right, trigger.left, panel.top, panel.bottom, trigger.top, trigger.bottom)
+    || between(point.clientY, point.clientX, trigger.bottom, panel.top, trigger.left, trigger.right, panel.left, panel.right)
+    || between(point.clientY, point.clientX, panel.bottom, trigger.top, panel.left, panel.right, trigger.left, trigger.right);
 }

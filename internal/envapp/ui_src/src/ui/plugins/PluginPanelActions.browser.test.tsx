@@ -2,7 +2,7 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { FloeConfigProvider, NotificationProvider } from '@floegence/floe-webapp-core';
 import { I18nProvider } from '../i18n';
 import { writeStoredLanguagePreference } from '../i18n/storage';
@@ -16,7 +16,7 @@ afterEach(() => {
   writeStoredLanguagePreference('en-US');
 });
 
-async function mount(placement: 'activity' | 'workbench' | 'mobile', triggerTop = 80) {
+async function mount(placement: 'activity' | 'workbench' | 'mobile', triggerTop = 80, hoverOpened = false, triggerLeft = 8) {
   const host = document.createElement('div');
   document.body.append(host);
   const [open, setOpen] = createSignal(false);
@@ -27,8 +27,10 @@ async function mount(placement: 'activity' | 'workbench' | 'mobile', triggerTop 
     <div class={placement === 'workbench' ? 'workbench-surface' : undefined} style={{ position: 'relative', height: '100vh' }}
       data-floe-dialog-surface-host={placement === 'workbench' ? 'true' : undefined}
       data-floe-surface-portal-layer={placement === 'workbench' ? 'true' : undefined}>
-      <button ref={trigger} style={placement === 'workbench' ? { position: 'absolute', bottom: '24px', left: '48%' } : { position: 'absolute', left: '8px', top: `${triggerTop}px` }} onClick={() => setOpen(true)}>Plugins</button>
-      <PluginPanel open={open()} mobile={placement === 'mobile'} contentOnly={placement === 'mobile'}
+      <button data-test-plugin-trigger ref={trigger} style={placement === 'workbench' ? { position: 'absolute', bottom: '24px', left: '48%' } : { position: 'absolute', left: `${triggerLeft}px`, top: `${triggerTop}px` }} onPointerEnter={() => { if (hoverOpened) setOpen(true); }} onClick={() => setOpen(true)}>Plugins</button>
+      <button data-test-outside style={{ position: 'absolute', right: '12px', top: '12px' }}>Outside</button>
+      <iframe title="Outside plugin document" style={{ position: 'absolute', right: '12px', top: '100px', width: '160px', height: '100px' }} srcdoc="<button>Plugin input</button>" />
+      <PluginPanel open={open()} hoverOpened={hoverOpened} mobile={placement === 'mobile'} contentOnly={placement === 'mobile'}
         placement={placement === 'workbench' ? 'workbench' : 'activity'} trigger={trigger}
         model={{ loading: false, tiles: [] }} canManagePlugins={canManage()}
         onCreatePlugin={create} onOpenMarketplace={market} onInstallPlugin={install} onOpenDrafts={history}
@@ -36,10 +38,77 @@ async function mount(placement: 'activity' | 'workbench' | 'mobile', triggerTop 
     </div>
   </NotificationProvider></I18nProvider></FloeConfigProvider>, host);
   await expect.element(page.getByRole('button', { name: 'Plugins', exact: true })).toBeVisible();
-  setOpen(true);
+  if (hoverOpened) await page.getByRole('button', { name: 'Plugins', exact: true }).hover();
+  else setOpen(true);
   await expect.element(page.getByRole('searchbox')).toBeVisible();
   return { open, setOpen, setCanManage, create, market, install, history };
 }
+
+it.each(['activity', 'workbench'] as const)('removes the %s hover panel immediately when leaving for another control or iframe', async placement => {
+  await page.viewport(1280, 800);
+  const fixture = await mount(placement, 360, true);
+  for (const outside of [page.getByRole('button', { name: 'Outside', exact: true }), page.getByTitle('Outside plugin document')]) {
+    await page.getByRole('button', { name: 'Plugins', exact: true }).hover();
+    await expect.element(page.getByRole('searchbox')).toBeVisible();
+    await page.getByRole('searchbox').hover();
+    await outside.hover();
+    // The visual boundary, not aria-expanded alone: no delayed exit layer.
+    expect(document.querySelector('.plugin-panel-surface')).toBeNull();
+    expect(fixture.open()).toBe(false);
+  }
+});
+
+const pointerCommands = commands as unknown as {
+  movePluginLauncherPointer: (points: readonly { x: number; y: number }[]) => Promise<void>;
+};
+
+it.each(['right', 'left', 'above'] as const)('keeps the %s panel reachable across its gap without delaying departure', async side => {
+  await page.viewport(1280, 800);
+  const fixture = await mount(side === 'above' ? 'workbench' : 'activity', 360, true, side === 'left' ? 1180 : 8);
+  const trigger = document.querySelector<HTMLElement>('[data-test-plugin-trigger]')!;
+  const panel = document.querySelector<HTMLElement>('.plugin-panel-surface')!;
+  await expect.poll(() => getComputedStyle(panel).transform).toBe('matrix(1, 0, 0, 1, 0, 0)');
+  const from = trigger.getBoundingClientRect(), to = panel.getBoundingClientRect();
+  const gap = side === 'above'
+    ? { x: from.left + from.width / 2, y: (to.bottom + from.top) / 2 }
+    : { x: side === 'left' ? (to.right + from.left) / 2 : (from.right + to.left) / 2, y: from.top + from.height / 2 };
+  await pointerCommands.movePluginLauncherPointer([gap]);
+  await new Promise(resolve => setTimeout(resolve, 350));
+  expect(fixture.open()).toBe(true);
+  await page.getByRole('searchbox').hover();
+  expect(document.querySelector('.plugin-panel-surface')).toBe(panel);
+  await pointerCommands.movePluginLauncherPointer([gap, { x: from.left + from.width / 2, y: from.top + from.height / 2 }]);
+  expect(fixture.open()).toBe(true);
+  await page.getByRole('button', { name: 'Outside', exact: true }).hover();
+  expect(document.querySelector('.plugin-panel-surface')).toBeNull();
+  // Rapid re-entry and departure leave no stale timer or exit surface.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.elementLocator(trigger).hover();
+    await expect.element(page.getByRole('searchbox')).toBeVisible();
+    await page.getByRole('button', { name: 'Outside', exact: true }).hover();
+    expect(document.querySelector('.plugin-panel-surface')).toBeNull();
+  }
+});
+
+it('keeps focused hover input and menus usable, then releases the panel on dismissal or window blur', async () => {
+  await page.viewport(1280, 800);
+  const fixture = await mount('activity', 360, true);
+  await page.getByRole('searchbox').fill('Keep my search');
+  await page.getByRole('button', { name: 'Outside', exact: true }).hover();
+  expect(fixture.open()).toBe(true);
+  await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Create a plugin', exact: true }).hover();
+  expect(fixture.open()).toBe(true);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.getByRole('button', { name: 'Add plugin', exact: true })).toHaveFocus();
+  await expect.element(page.getByRole('searchbox')).toHaveValue('Keep my search');
+  await page.getByRole('button', { name: 'Outside', exact: true }).click();
+  expect(document.querySelector('.plugin-panel-surface')).toBeNull();
+  await page.getByRole('button', { name: 'Plugins', exact: true }).hover();
+  await expect.element(page.getByRole('searchbox')).toBeVisible();
+  window.dispatchEvent(new Event('blur'));
+  expect(document.querySelector('.plugin-panel-surface')).toBeNull();
+});
 
 it.each(['activity', 'workbench', 'mobile'] as const)('offers three add paths and direct history in the %s panel', async placement => {
   await page.viewport(placement === 'mobile' ? 390 : 1280, 800);
@@ -129,6 +198,7 @@ it.each([
   const fixture = await mount(placement, 360);
   const panel = document.querySelector<HTMLElement>('.plugin-panel-surface')!;
   await expect.poll(() => getComputedStyle(panel).transform).toBe('matrix(1, 0, 0, 1, 0, 0)');
+  await Promise.all(panel.getAnimations({ subtree: true }).map(animation => animation.finished));
   const buttons = [...panel.querySelectorAll<HTMLButtonElement>('header button')];
   expect(buttons).toHaveLength(4);
   const bounds = buttons.map(button => button.getBoundingClientRect().toJSON());

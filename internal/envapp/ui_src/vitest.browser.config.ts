@@ -129,6 +129,14 @@ export default mergeConfig(viteConfig, defineConfig({
         ? { port: configuredBrowserPort }
         : undefined,
       commands: {
+        movePluginLauncherPointer: async ({ page }, points: readonly { x: number; y: number }[]) => {
+          const frame = await frameForSelector(page, '[data-test-plugin-trigger]');
+          const frameElement = await frame.frameElement();
+          const bounds = await frameElement.boundingBox();
+          const size = await frame.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+          if (!bounds) throw new Error('Plugin launcher fixture is unavailable');
+          for (const point of points) await page.mouse.move(bounds.x + point.x * bounds.width / size.width, bounds.y + point.y * bounds.height / size.height);
+        },
         capturePluginScreenshot: async ({ page }) => {
           const frame = await frameForSelector(page, '.plugin-creation-preview-content iframe');
           const target = frame.locator('.plugin-creation-preview-content iframe');

@@ -7,7 +7,7 @@ import { Portal, render } from 'solid-js/web';
 import type { FlowerAttachmentUploadInput, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import { CommandProvider, ComponentRegistryProvider, useComponentRegistry, FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
+import { CommandProvider, ComponentRegistryProvider, useComponentRegistry, FloeConfigProvider, LayoutProvider, ThemeProvider, NotificationProvider } from '@floegence/floe-webapp-core';
 import { Dialog, FloatingWindow } from '@floegence/floe-webapp-core/ui';
 import { WorkbenchSurface, createDefaultWorkbenchState } from '@floegence/floe-webapp-core/workbench';
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
@@ -26,6 +26,7 @@ let testRealFlowerLauncher = false;
 let testRealFlowerPreview = false;
 let testRealPluginCenter = false;
 let testRealPluginDock = false;
+let testRealPluginPages = false;
 let RealEnvFlowerLauncher: typeof import('./widgets/FlowerTurnLauncherWindow').FlowerTurnLauncherWindow;
 let registeredCommands: Array<{ id: string; execute: () => void }> = [];
 let pluginCreationNavigationFixture: { open: (instanceID: string) => Promise<void>; saved?: (id: string) => void; navigate?: (commit: () => unknown) => Promise<boolean> } | undefined;
@@ -258,9 +259,11 @@ vi.mock('@floegence/floe-webapp-core', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('@floegence/floe-webapp-core/app', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@floegence/floe-webapp-core/app')>(),
+vi.mock('@floegence/floe-webapp-core/app', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@floegence/floe-webapp-core/app')>();
+  return { ...actual,
   ActivityAppsMain: (props: any) => {
+    if (testRealPluginPages) return <actual.ActivityAppsMain {...props} />;
     const env = useContext(EnvContextMock);
     const filePreview = useContext(FilePreviewContextMock);
     const [dialogOpen, setDialogOpen] = createSignal(false);
@@ -367,10 +370,12 @@ vi.mock('@floegence/floe-webapp-core/app', async (importOriginal) => ({
       onCleanup(unregister);
       return <>{props.children}</>;
     };
-    return <ComponentRegistryProvider><Registered /></ComponentRegistryProvider>;
+    return testRealPluginPages
+      ? <ThemeProvider><NotificationProvider><ComponentRegistryProvider><Registered /></ComponentRegistryProvider></NotificationProvider></ThemeProvider>
+      : <ComponentRegistryProvider><Registered /></ComponentRegistryProvider>;
   },
-  FloeRegistryContributions: () => null,
-}));
+  FloeRegistryContributions: (props: any) => testRealPluginPages ? <actual.FloeRegistryContributions {...props} /> : null,
+}; });
 
 vi.mock('@floegence/floe-webapp-core/layout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@floegence/floe-webapp-core/layout')>();
@@ -1101,7 +1106,9 @@ vi.mock('./security/localTransportSecurity', () => ({
 }));
 vi.mock('./services/uiStorage', async (importOriginal) => ({
   ...await importOriginal<typeof import('./services/uiStorage')>(),
-  readRendererScopedUIStorageJSON: vi.fn((_key: string, fallback: unknown) => fallback),
+  readRendererScopedUIStorageJSON: vi.fn((key: string, fallback: unknown) => {
+    try { return JSON.parse(uiStorageItems.get(key) ?? 'null') ?? fallback; } catch { return fallback; }
+  }),
   readUIStorageJSON: vi.fn((key: string, fallback: unknown) => {
     try { return JSON.parse(uiStorageItems.get(key) ?? 'null') ?? fallback; } catch { return fallback; }
   }),
@@ -1110,7 +1117,7 @@ vi.mock('./services/uiStorage', async (importOriginal) => ({
     uiStorageItems.get(key)
     ?? (key === 'redeven_envapp_desktop_view_mode' ? desktopViewMode : null)
   )),
-  writeRendererScopedUIStorageJSON: vi.fn(),
+  writeRendererScopedUIStorageJSON: vi.fn((key: string, value: unknown) => { uiStorageItems.set(key, JSON.stringify(value)); }),
   writeRendererScopedUIStorageItem: vi.fn(),
   writeUIStorageItem: vi.fn((key: string, value: string) => {
     uiStorageItems.set(key, value);
@@ -1299,6 +1306,7 @@ beforeEach(() => {
   testRealFlowerPreview = false;
   testRealPluginCenter = false;
   testRealPluginDock = false;
+  testRealPluginPages = false;
   pluginDocumentFixture = false;
   pluginCreationNavigationFixture = undefined;
   pluginCreationInventory = undefined;
@@ -1419,6 +1427,52 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.element(page.getByRole('dialog', { name: 'Applications', exact: true })).toBeVisible();
     await page.elementLocator(trigger()).click();
     await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')?.dataset.pageVisible).toBe('true');
+  });
+
+  it('uses the pinned Activity document from the launcher and keeps it beneath unrelated windows', async () => {
+    testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginPages = true; pluginDocumentFixture = true;
+    await page.viewport(1280, 800);
+    pluginCreationInventory = { items: Array.from({ length: 3 }, (_, index) => {
+      const target = { pluginID: `dev.example.launch${index}`, pluginInstanceID: `launch-${index}`, surfaceID: 'main', expectedManagementRevision: 1 };
+      return { inventoryKey: `instance:launch-${index}`, ...target, displayName: `Launch ${index}`, description: 'A retained document',
+        lifecycleState: 'enabled', trustBadge: 'unknown', managementRevision: 1, publisher: 'Example', category: 'productivity',
+        iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false, defaultLaunchTarget: target, launchTargets: [target] };
+    }) };
+    const pins = JSON.stringify({ schemaVersion: 2, activityInventoryKeys: ['instance:launch-0', 'instance:launch-1'], workbenchInventoryKeys: [] });
+    uiStorageItems.set('redeven.plugin-dock-pins:default', pins); uiStorageItems.set('redeven.plugin-dock-pins:env_local', pins);
+    await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    const rail = document.querySelector<HTMLElement>('[data-floe-shell-slot="activity-bar"]')!;
+    await expect.element(page.elementLocator(rail).getByRole('button', { name: 'Launch 0', exact: true })).toBeVisible();
+    const openFromPanel = async (index: number) => {
+      await page.elementLocator(rail.querySelector('[aria-controls="redeven-plugin-switcher"]')!).hover();
+      await expect.poll(() => document.querySelector(`[data-plugin-panel-tile="instance:launch-${index}"]`)).not.toBeNull();
+      await page.elementLocator(document.querySelector(`[data-plugin-panel-tile="instance:launch-${index}"]`)!).click();
+      expect(document.querySelector('.plugin-panel-surface')).toBeNull();
+    };
+    // First launch of a fixed plugin already uses its page, with no transient window.
+    await openFromPanel(0);
+    await expect.poll(() => document.querySelector('[data-activity-plugin-surface-page] iframe')).not.toBeNull();
+    const firstFrame = document.querySelector<HTMLIFrameElement>('[data-activity-plugin-surface-page] iframe')!;
+    await expect.poll(() => firstFrame.contentDocument?.querySelector('input')).not.toBeNull();
+    const firstDocument = firstFrame.contentDocument!;
+    firstDocument.querySelector('input')!.value = 'Keep pinned edits';
+    await openFromPanel(0);
+    expect(document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+    expect(firstFrame.contentDocument).toBe(firstDocument);
+    await openFromPanel(1);
+    await expect.poll(() => document.querySelectorAll('[data-activity-plugin-surface-page] iframe').length).toBe(2);
+    expect(document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+    await page.elementLocator(rail).getByRole('button', { name: 'Launch 0', exact: true }).click();
+    await expect.element(page.elementLocator(firstFrame)).toBeVisible();
+    await openFromPanel(2);
+    await expect.poll(() => document.querySelector('[data-redeven-plugin-activity-window]')).not.toBeNull();
+    await expect.element(page.elementLocator(firstFrame)).toBeVisible();
+    const windowSurface = document.querySelector<HTMLElement>('[data-redeven-plugin-activity-window]')!;
+    await page.elementLocator(windowSurface).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect.poll(() => document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
+    expect(firstFrame.contentDocument).toBe(firstDocument);
+    expect(firstDocument.querySelector('input')!.value).toBe('Keep pinned edits');
+    await expect.element(page.elementLocator(firstFrame)).toBeVisible();
   });
 
   it('uses mobile tap for the retained plugin page and More for the touch launcher', async () => {

@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-11"
+reviewed_at: "2026-11-14"
 ---
 # Summary
 
@@ -16,7 +16,7 @@ Redeven owns retained Center navigation/search/filter/selection/scroll; Floe own
 The primary toolbar uses equal 32px desktop control heights and 44px compact targets. The discovery sort occupies one stable slot across Discover, Installed and Updates; inactive sorting is invisible and cannot receive focus. Switching committed tabs, changing category filters, refreshing counts and localized labels must preserve toolbar height and content origin. Never insert loading text into the toolbar flow. Browser acceptance waits for the committed panel, not only the optimistic tab highlight.
 Applications uses Floe's bounded viewport portal above retained windows, anchored to the original trigger; Workbench retains local Dock material. Launching never remounts/reparents documents. Center is a lazy retained Applications page, not new Activity item/modal/drawer. It fills existing content/chrome; mode changes resize the same page. Back returns to prior surface; shell navigation leaves; Escape closes narrow details/nested dialogs. Preserve search/filter/selection/scroll through history/navigation.
 
-The Activity and Workbench plugin buttons separate preview from navigation. Mouse hover opens Applications without taking focus or changing the page; a short departure grace permits crossing the anchor gap, and focused controls/nested menus retain the panel. Click or Enter returns to the last plugin destination, defaulting to Center; clicking the current destination is idempotent. Arrow Down opens the keyboard launcher after positioning. Touch uses the plugin tab for navigation and More → Plugins for Applications; panel actions wait for mobile presence to finish before handing over navigation/focus. Floe supplies native button references and anchored geometry; Redeven owns these product actions.
+The Activity and Workbench plugin buttons separate preview from navigation. Mouse hover opens Applications without taking focus or changing the page. The measured corridor between trigger and panel permits traversal in either direction; leaving it removes the hover surface immediately, without a delay or exit layer. Focused controls/nested menus retain interaction; outside clicks, external iframe entry, window blur and document hiding dismiss the preview. Click or Enter returns to the last plugin destination, defaulting to Center; clicking the current destination is idempotent. Arrow Down opens the keyboard launcher after positioning. Touch uses the plugin tab for navigation and More → Plugins for Applications; panel actions wait for mobile presence to finish before handing over navigation/focus. Floe supplies native button references and anchored geometry; Redeven owns these product actions.
 
 Center owns catalog/install/update/remove; exact installed/preview configuration opens global Settings then returns. Lock/recovery hides retained pages for unlock; covered content remains mounted/inert, yielding Flower/plugin windows. Open never leaves Center: card, detail and Launcher opens while Center is current use a Center-owned window in Activity and Workbench. Success, failure, repeated opens, delayed completion and startup/mode restoration cannot dismiss Center. Only explicit Back or destination navigation leaves it. Settings gates input/portals through exit; global confirmations sit outside transformed/inert Workbench ancestors.
 
@@ -65,6 +65,8 @@ Details discovers retained data read-only, even while enabled. Date/instance suf
 Delete awaits preview close/revocation then platform removal. Canceled close preserves drafts; rejected delete restores fresh preview only while active. Retire SDK before routes. Management grants no execution. Global placement covers confirmations/Settings, not ordinary widget menus.
 
 # Evidence
+
+November14 browser fixtures with published Floe0.101.23 verify immediate hover removal, slow traversal through right/left/above anchor gaps, rapid re-entry, iframe departure, focused inputs, nested menus and keyboard reopening after hover dismissal. Workbench focus waits for its outer floating layer to become visible; toolbar geometry checks await completed entrance motion.
 
 November11 acceptance with published Floe0.101.17 covers native Activity and Workbench Dock hover/keyboard/click entry, retained destinations across navigation and remount, explicit draft precedence, canceled navigation, saved draft identity, Settings retention and mobile window focus return. Shell, panel, creation and Settings browser fixtures pass together; production build, TypeScript, lint and dependency contracts also pass. This qualifies navigation without issuing real model or plugin execution requests.
 

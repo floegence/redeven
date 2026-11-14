@@ -4711,6 +4711,94 @@ describe('EnvAppShell environment entry affordances', () => {
     },
   );
 
+  it.each(['cold-pin', 'same-pin', 'other-pin', 'unpinned', 'pin-after-window'] as const)(
+    'resolves launcher placement from Activity pins and retains the current page: %s', async scenario => {
+      getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+      getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+      window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+      const inventory = activityPluginProjection(2);
+      pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(inventory);
+      const [first, second] = inventory.items;
+      const activityID = (key: string) => `redeven.plugin.activity:${encodeURIComponent(key)}`;
+      const host = document.createElement('div'); document.body.append(host);
+      const { EnvAppShell } = await import('./EnvAppShell');
+      const dispose = render(() => <EnvAppShell />, host);
+      try {
+        await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.filter((tile: any) => tile.kind === 'plugin').length === 2, 80);
+        if (scenario === 'pin-after-window') {
+          await pluginPanelState.lastProps.onOpenPluginSurface(first.defaultLaunchTarget);
+          await flushUntil(() => Boolean(pluginSurfaceFrameState.lastProps));
+        }
+        await pluginPanelState.lastProps.onSetPluginPin('activity', first.inventoryKey, true);
+        if (scenario === 'other-pin') await pluginPanelState.lastProps.onSetPluginPin('activity', second.inventoryKey, true);
+        await flushUntil(() => Boolean(findActivityButton(host, activityID(first.inventoryKey))), 60);
+        if (scenario !== 'cold-pin') {
+          findActivityButton(host, activityID(first.inventoryKey))!.click();
+          await flushUntil(() => sidebarActiveTabValue === activityID(first.inventoryKey), 60);
+        }
+        const firstPage = host.querySelector('[data-activity-plugin-surface-page]');
+        const target = scenario === 'other-pin' || scenario === 'unpinned' ? second : first;
+        await pluginPanelState.lastProps.onOpenPluginSurface(target.defaultLaunchTarget);
+        await flushAsync();
+        expect(sidebarActiveTabValue).toBe(activityID(scenario === 'unpinned' ? first.inventoryKey : target.inventoryKey));
+        expect(activityPluginPageState.closeCalls).toBe(0);
+        if (firstPage) expect(firstPage.isConnected).toBe(true);
+        if (scenario === 'unpinned') {
+          expect(pluginSurfaceFrameState.lastProps.target.pluginInstanceID).toBe(second.pluginInstanceID);
+          expect(pluginSurfaceFrameState.lastProps.visible).toBe(true);
+          pluginSurfaceFrameState.lastProps.onClosed(pluginSurfaceFrameState.lastProps.instanceID);
+          await flushAsync();
+          expect(sidebarActiveTabValue).toBe(activityID(first.inventoryKey));
+        } else if (scenario === 'pin-after-window') {
+          expect(pluginSurfaceFrameState.propsByInstanceID.size).toBe(1);
+          expect(pluginSurfaceFrameState.lastProps.visible).toBe(false);
+          findActivityButton(host, 'files')!.click();
+          await flushAsync();
+          expect(pluginSurfaceFrameState.lastProps.visible).toBe(true);
+        } else expect(host.querySelector('[data-placement="activity"]')).toBeNull();
+      } finally { dispose(); }
+    }, 15000,
+  );
+
+  it.each(['panel', 'sidebar'].flatMap(entry => ['files', 'roundtrip', 'another-pin'].map(destination => ({ entry, destination }))))('respects later $destination navigation when a $entry pinned open waits in the placement queue', async ({ entry, destination }) => {
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    const inventory = activityPluginProjection(2);
+    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(inventory);
+    const host = document.createElement('div'); document.body.append(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    const release = deferred<void>();
+    try {
+      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.filter((tile: any) => tile.kind === 'plugin').length === 2, 80);
+      await pluginPanelState.lastProps.onSetPluginPin('activity', inventory.items[0].inventoryKey, true);
+      await pluginPanelState.lastProps.onOpenPluginSurface(inventory.items[1].defaultLaunchTarget);
+      await flushUntil(() => Boolean(pluginSurfaceFrameState.lastProps));
+      const window = pluginSurfaceFrameState.lastProps;
+      const closing = window.serializeClose(async () => { await release.promise; window.onClosed(window.instanceID); });
+      const opening = entry === 'panel' ? pluginPanelState.lastProps.onOpenPluginSurface(inventory.items[0].defaultLaunchTarget)
+        : findActivityButton(host, `redeven.plugin.activity:${encodeURIComponent(inventory.items[0].inventoryKey)}`)!.click();
+      let latest: unknown;
+      if (destination !== 'another-pin') {
+        findActivityButton(host, 'files')!.click();
+        await flushUntil(() => sidebarActiveTabValue === 'files');
+        if (destination === 'roundtrip') {
+          findActivityButton(host, 'terminal')!.click();
+          await flushUntil(() => sidebarActiveTabValue === 'terminal');
+        }
+      } else {
+        await pluginPanelState.lastProps.onSetPluginPin('activity', inventory.items[1].inventoryKey, true);
+        latest = entry === 'panel' ? pluginPanelState.lastProps.onOpenPluginSurface(inventory.items[1].defaultLaunchTarget)
+          : findActivityButton(host, `redeven.plugin.activity:${encodeURIComponent(inventory.items[1].inventoryKey)}`)!.click();
+      }
+      release.resolve(); await closing; await opening; await latest; await flushAsync();
+      expect(sidebarActiveTabValue).toBe(destination === 'files' ? 'files' : destination === 'roundtrip' ? 'terminal' : `redeven.plugin.activity:${encodeURIComponent(inventory.items[1].inventoryKey)}`);
+      expect(host.querySelectorAll('[data-activity-plugin-surface-page]')).toHaveLength(destination === 'another-pin' ? 1 : 0);
+      expect(host.querySelector('[data-placement="activity"]')).toBeNull();
+    } finally { release.resolve(); dispose(); }
+  }, 15000);
+
   it('opens a pinned Activity plugin in the kept-alive main area and preserves it across Workbench placement', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });

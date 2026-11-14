@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin discovery, placement and layout continuity
 tags: [ui, plugins, activity, workbench, plugin-center]
 lifecycle: contract
-reviewed_at: "2026-11-13"
+reviewed_at: "2026-11-14"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Redeven owns navigation/pins/geometry; published ReDevPlugin owns slots/authorit
 
 ## Discovery and surfaces
 ### Discovery and pinning
-Activity Bar Plugins opens Shell-root Launcher without navigation. Search intersects categories with NFKC/locale-folded names, canonical keywords and explicit locale aliases. Desktop/tablet details overlay without grid reflow. Center cards/details/pinned context menus offer Activity pins with44px touch controls; floating windows show identity/window controls only.
+Activity Bar Plugins previews the Shell-root Launcher on hover and returns to the remembered plugin page on click; see [entry interaction](plugin-center-interaction.md#management). Search intersects categories with NFKC/locale-folded names, canonical keywords and explicit locale aliases. Desktop/tablet details overlay without grid reflow. Center cards/details/pinned context menus offer Activity pins with44px touch controls; floating windows show identity/window controls only.
 
 Launcher headers expose Add plugin and Creation history to connected, ready administrators in Activity, Workbench and mobile. Add shares the Center's three actions: create a plugin, browse the unfiltered marketplace, or open source-package review. History opens the creation list directly. Choosing a destination closes Launcher and respects creation's navigation guard; dismissing the menu retains Launcher/search and restores trigger focus. Menus stay in the owning floating band, with44px mobile controls. Icon actions use localized, zero-delay top tooltips on hover/focus; viewport edges may flip them. Opening Add or closing Launcher clears tooltips. The mobile close control suppresses its automatic-focus tooltip. Center consumes each explicit entry request once, so refresh/reopening cannot replay source review.
 
@@ -26,6 +26,8 @@ Session-ready invokes idempotent Host recoverEnabled, no timer. Placements consu
 Center opens/focuses an independent window above its retained page in Activity and Workbench, preserving search/filter/selection/scroll. Closing restores origin focus after mobile isolation releases, only while that origin is available. Existing pinned pages, ordinary Activity windows and Workbench widgets keep separate slots/edits; never move their iframes. Center windows survive mode changes with the same document; explicit navigation away hides them until Center returns. Queued opens capture their page owner without reversing later navigation or dismissing Settings. Startup/mode restoration only prepares underlying workspaces and cannot dismiss Center. Creation opens independent project-owned windows in either mode, retaining route/composer/preview when hidden; mobile isolates until close. Queued creation rechecks project; eviction closes exact window only.
 
 Launcher captures the current Center or creation owner before joining the placement queue. Installed-preview actions capture their creation owner. Repeated opens reuse only that owner's exact target window; ordinary placements remain independent. A changed project rejects the queued open without navigating back or substituting the new project. Without an owning page, Workbench opens its exact canvas widget and Activity uses its ordinary window or pinned page.
+
+Ordinary Activity launcher placement follows the exact target's current Activity pin, including its first launch. Sidebar and launcher opens share the pinned page path, retain its document and never redirect to an older floating window. An older ordinary window for that exact target stays mounted but hidden while its pinned page is selected; navigating elsewhere exposes the retained window again. Unpinned targets open ordinary windows above the current page, without resetting to a remembered built-in page. Only the latest pending plugin navigation may select its page; queued opens cannot reverse a later Activity selection, a leave-and-return sequence or a mode change. Center/creation owners and Workbench widgets remain independent of Activity pins.
 
 Allocate fresh slot only for visible placement/document; hidden unopened layouts need no iframe/authority/open/revoke. After opening starts, hiding retains independent slot/draft/selection/undo/work. Concurrent visible opens capture current context revision and deliver later changes once. Windows use openSurfaceInSlot. Bridge/open failure replaces iframe with local recovery; timeout offers Retry. Restart restores shortcuts, opens built-in page.
 
@@ -47,6 +49,8 @@ Published ReDevPlugin3.28.1 owns pointer-lock acquisition observations and lifec
 Manifest kinds stay view|command|background with semantic roles, not placement fields. Host never verifies packages/releases, mints tokens, serves assets, grants permissions or calls adapters directly. Retention grants no authority, store inspection, deleted-layout reconstruction or unsaved-memory recovery.
 
 # Evidence
+
+November14 shell browser acceptance uses published ActivityAppsMain and registry contributions to verify cold/repeated pinned launcher opens, switching between pinned pages, retained iframe/input identity and opening/closing an unpinned window above the selected page. Unit integration covers pinning after window creation and queued last-choice, navigation-away and roundtrip behavior. These fixtures qualify placement and document retention without real plugin execution.
 
 November13 private 3D acceptance uses the production PluginSurfaceBody, published ReDevPlugin3.28.1, real Go package installation and independent child origin. Chromium passes acquisition, relative camera movement, Escape, inactive/unselected/hidden release, retained identity, fresh-gesture restoration, hint geometry/expiry and ordered disposal. The carrier supplies local session authentication; it is not a full Flower session or latency benchmark. Electron plugin acceptance remains externally blocked: the native window cannot acquire focus while the macOS SecurityAgent owns secure input, and native lock requests return WrongDocumentError. Earlier Electron WebContentsView HTML-preview/native lifecycle evidence does not certify the new plugin carrier.
 

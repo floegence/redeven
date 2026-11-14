@@ -2272,11 +2272,22 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     windowOwner?: PluginWindowOwner;
   }>;
 
+  const activityPluginLocation = createMemo(() => ({ mode: viewMode(), tab: layout.sidebarActiveTab() }));
+  let latestActivityPluginNavigation = 0;
+  const captureActivityPluginNavigation = () => {
+    const location = activityPluginLocation();
+    const request = ++latestActivityPluginNavigation;
+    // Only the latest click may navigate after a pending placement settles.
+    // Derived location identity also detects leaving and returning to a page.
+    return () => request === latestActivityPluginNavigation && activityPluginLocation() === location;
+  };
+
   const performOpenPluginSurface = async (
     target: PluginSurfaceLaunchTarget,
     options: PluginSurfaceOpenOptions,
     mode: EnvViewMode,
     returnFocus: HTMLElement | null,
+    stillCurrent: () => boolean,
   ) => {
     const windowOwner = options.windowOwner;
     const creationIsCurrent = () => windowOwner?.kind !== 'creation' || windowOwner.id === pluginCreationOwner();
@@ -2301,16 +2312,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       return;
     }
     const targetKey = pluginSurfaceTargetKey(currentTarget);
-    // A page-owned window never takes over another retained page or canvas slot.
-    const existingPage = !windowOwner && [...activityPluginPageRuntimes.entries()].find(([, runtime]) => {
-      const target = runtime.target();
-      return target && pluginSurfaceTargetKey(target) === targetKey;
-    });
-    if (existingPage) {
-      existingPage[1].setTarget(currentTarget);
-      if (viewMode() === mode && !workbenchPluginFocusBlocked()) setEnvSidebarActiveTab(pluginActivityComponentID(existingPage[0]), { openSidebar: false });
-      updatePluginPanel({ open: false });
-      return;
+    // Placement follows the user's pin preference, even before its first open.
+    // Center/creation continue to own independent windows for their workflows.
+    if (!windowOwner) {
+      const pinned = pinnedActivityPluginTiles().find(tile => tile.item.defaultLaunchTarget
+        && pluginSurfaceTargetKey(tile.item.defaultLaunchTarget) === targetKey);
+      if (pinned) return performOpenPinnedActivityPlugin(pinned.item.inventoryKey, currentTarget, stillCurrent);
     }
     const existingWindow = activityPluginWindows().find((window) => window.targetKey === targetKey
       && window.owner?.kind === windowOwner?.kind
@@ -2332,7 +2339,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     // Settings retains isolation through exit; the window waits for visibility.
     requestPluginWindowFocus(instanceID);
     updatePluginPanel({ open: false });
-    if (!windowOwner && viewMode() === mode && !workbenchPluginFocusBlocked()) activateActivitySurface(lastActivitySurface(), { persist: false });
   };
 
   let pluginPlacementTail: Promise<unknown> = Promise.resolve();
@@ -2349,6 +2355,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     options: PluginSurfaceOpenOptions = {},
   ): Promise<void> => {
     const mode = viewMode();
+    const currentNavigation = captureActivityPluginNavigation();
     // Capture before admission makes the mobile page inert and drops its focus.
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // Capture the page owner before queueing. Completion never navigates away
@@ -2356,7 +2363,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const creationID = pluginCreationOwner();
     const placement: PluginSurfaceOpenOptions = { ...options, windowOwner: options.windowOwner
       ?? (creationID ? { kind: 'creation', id: creationID } : pluginCenterOpen() ? { kind: 'center' } : undefined) };
-    return serializePluginPlacementOperation(() => performOpenPluginSurface(target, placement, mode, returnFocus));
+    const stillCurrent = () => currentNavigation() && !workbenchPluginFocusBlocked();
+    return serializePluginPlacementOperation(() => performOpenPluginSurface(target, placement, mode, returnFocus, stillCurrent));
   };
   const performOpenPinnedActivityPlugin = async (
     inventoryKey: string, restoredTarget?: PluginSurfaceLaunchTarget, stillCurrent: () => boolean = () => true,
@@ -2373,16 +2381,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     const requestedTarget = { ...(restoredTarget ?? tile.item.defaultLaunchTarget) };
     const currentTarget = resolveCurrentPluginSurfaceTarget(requestedTarget);
-    if (!currentTarget) throw pluginSurfaceFailure();
+    if (!currentTarget || currentTarget.expectedManagementRevision !== requestedTarget.expectedManagementRevision) throw pluginSurfaceFailure();
 
     updatePluginPanel({ open: false });
-    const existingWindow = activityPluginWindows().find((window) => !window.owner && window.targetKey === pluginSurfaceTargetKey(currentTarget));
-    if (existingWindow) {
-      requestPluginWindowFocus(existingWindow.instanceID);
-      if (viewMode() === 'activity') activateActivitySurface(lastActivitySurface(), { persist: false });
-      return;
-    }
-
     const runtime = ensureActivityPluginPageRuntime(inventoryKey);
     const mountedTarget = runtime.target();
     if (mountedTarget && pluginSurfaceTargetKey(mountedTarget) !== pluginSurfaceTargetKey(currentTarget)) {
@@ -2402,7 +2403,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     // queued completion must not dismiss a page the user opened in the meantime.
     closePluginCenter();
     setPluginCenterSelectedInventoryKey(undefined);
-    return serializePluginPlacementOperation(() => performOpenPinnedActivityPlugin(inventoryKey));
+    const currentNavigation = captureActivityPluginNavigation();
+    const stillCurrent = () => currentNavigation() && viewMode() === 'activity' && !settingsSession.present() && !pluginCreationOpen();
+    return serializePluginPlacementOperation(() => performOpenPinnedActivityPlugin(inventoryKey, undefined, stillCurrent));
   };
 
   const performPluginCenterManagementCommand = async (
@@ -5654,6 +5657,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const visiblePluginWindows = createMemo(() => settingsSession.present() || recoveryBlocking() ? [] : activityPluginWindows().filter(window => {
     if (window.owner?.kind === 'center') return pluginCenterOpen();
     if (window.owner?.kind === 'creation') return window.owner.id === pluginCreationOwner();
+    // Opening a pinned page must not be obscured by its older ordinary window.
+    // Retain that independent document; it becomes available again on other pages.
+    const page = pinnedActivityPluginTiles().find(tile => pluginActivityComponentID(tile.item.inventoryKey) === layout.sidebarActiveTab());
+    if (page?.item.defaultLaunchTarget && pluginSurfaceTargetKey(page.item.defaultLaunchTarget) === window.targetKey) return false;
     return !pluginPageOpen() && viewMode() === 'activity';
   }));
   const mobilePluginModalOpen = () => layout.isMobile() && visiblePluginWindows().length > 0;

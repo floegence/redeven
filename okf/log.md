@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+- 2026-11-14: Remove delayed hover-launcher departure while preserving the
+  measured trigger corridor; route ordinary Activity opens by current pins and
+  keep selected pages and independent plugin documents intact.
+
 - 2026-11-11: Freeze plugin comment screenshots with precise original-pixel annotations through published Floe; retain image drafts/restart bytes, independent attachment admission and one user card across compaction.
 
 - 2026-11-11: Separate plugin hover preview from remembered page navigation,
