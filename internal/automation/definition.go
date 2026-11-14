@@ -52,6 +52,16 @@ type Definition struct {
 	TimeoutSeconds   int             `json:"timeout_seconds"`
 	AllowPartial     bool            `json:"allow_partial"`
 }
+
+// Empty drafts are valid, but their persisted and public node collection must
+// remain an array. Keep this separate from the original creation request hash.
+func (d Definition) withNodeArray() Definition {
+	if d.Nodes == nil {
+		d.Nodes = []Node{}
+	}
+	return d
+}
+
 type Node struct {
 	Origin         string            `json:"origin,omitempty"`
 	Groups         []string          `json:"groups,omitempty"`

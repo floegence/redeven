@@ -87,16 +87,30 @@ func Open(path string) (*Store, error) {
 		if len(expected) > 0 {
 			return ErrInvalid
 		}
+		if version >= 5 {
+			var invalid int
+			if err := tx.QueryRow("SELECT count(*) FROM workflows WHERE json_type(body,'$.definition.nodes') IS NULL OR json_type(body,'$.definition.nodes')='null'").Scan(&invalid); err != nil {
+				return err
+			}
+			if invalid != 0 {
+				return fmt.Errorf("%w: workflow nodes must be an array", ErrInvalid)
+			}
+		}
 		return nil
 	}
-	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 4, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
+	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 5, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 		for _, q := range []string{"ALTER TABLE grants RENAME TO grants_old", tables[2], "INSERT INTO grants(workflow_id,version,body) SELECT workflow_id,json_extract(body,'$.revision'),body FROM grants_old", "DROP TABLE grants_old"} {
 			if _, err := tx.Exec(q); err != nil {
 				return err
 			}
 		}
 		return nil
-	}}, {FromVersion: 2, ToVersion: 3, Apply: migratePublishedRevision}, {FromVersion: 3, ToVersion: 4, Apply: migrateGenericFlows}}, Initialize: func(tx *sql.Tx) error {
+	}}, {FromVersion: 2, ToVersion: 3, Apply: migratePublishedRevision}, {FromVersion: 3, ToVersion: 4, Apply: migrateGenericFlows}, {FromVersion: 4, ToVersion: 5, Apply: func(tx *sql.Tx) error {
+		// Repair empty editable drafts produced by the format migration. Keep
+		// revisions, creation request hashes, publications and runtime facts intact.
+		_, err := tx.Exec("UPDATE workflows SET body=json_set(body,'$.definition.nodes',json('[]')) WHERE json_type(body,'$.definition.nodes') IS NULL OR json_type(body,'$.definition.nodes')='null'")
+		return err
+	}}}, Initialize: func(tx *sql.Tx) error {
 		for _, s := range tables {
 			if _, e := tx.Exec(s); e != nil {
 				return e
@@ -230,7 +244,7 @@ func (s *Store) create(ctx context.Context, o Owner, request string, d Definitio
 		return Workflow{}, e
 	}
 	now := time.Now().UTC()
-	w := Workflow{Plugin: plugin, ID: id, Revision: 1, Definition: d, CreatedAt: now, UpdatedAt: now}
+	w := Workflow{Plugin: plugin, ID: id, Revision: 1, Definition: d.withNodeArray(), CreatedAt: now, UpdatedAt: now}
 	_, e := s.db.ExecContext(ctx, "INSERT INTO workflows(id,owner_user,owner_env,request_id,request_hash,body) VALUES(?,?,?,?,?,?)", id, o.User, o.Environment, request, stableID("", jsonText(d)), encodeWorkflow(w))
 	return w, e
 }
@@ -258,7 +272,7 @@ func (s *Store) Save(ctx context.Context, o Owner, id string, revision int64, d 
 	if w.Revision != revision {
 		return w, ErrConflict
 	}
-	w.Definition = d
+	w.Definition = d.withNodeArray()
 	w.Revision++
 	w.UpdatedAt = time.Now().UTC()
 	_, e = s.db.ExecContext(ctx, "UPDATE workflows SET body=? WHERE id=?", encodeWorkflow(w), id)

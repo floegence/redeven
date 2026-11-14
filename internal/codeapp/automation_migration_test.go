@@ -53,6 +53,10 @@ func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				blank, err := store.Create(t.Context(), owner, "blank", automation.Definition{Title: "Blank canvas", Goal: "Design with Flower", MaxConcurrent: 1, TimeoutSeconds: 60})
+				if err != nil {
+					t.Fatal(err)
+				}
 				if err = store.Close(); err != nil {
 					t.Fatal(err)
 				}
@@ -89,7 +93,7 @@ func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
 						}
 						defer db.Close()
 						var actualVersion int
-						if err := db.QueryRow("PRAGMA user_version").Scan(&actualVersion); err != nil || actualVersion != 4 {
+						if err := db.QueryRow("PRAGMA user_version").Scan(&actualVersion); err != nil || actualVersion != 5 {
 							t.Fatalf("startup %d: version=%d error=%v", startup, actualVersion, err)
 						}
 						retained, err := svc.automationStore.Get(t.Context(), owner, workflow.ID)
@@ -98,6 +102,10 @@ func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
 						}
 						if retained.PublishedRevision != 0 {
 							t.Fatalf("publication/draft identity lost: %+v", retained)
+						}
+						keptBlank, err := svc.automationStore.Get(t.Context(), owner, blank.ID)
+						if err != nil || keptBlank.Definition.Nodes == nil || len(keptBlank.Definition.Nodes) != 0 || keptBlank.Revision != blank.Revision+1 {
+							t.Fatalf("blank canvas is not ready for the renderer: %+v %v", keptBlank, err)
 						}
 						keptPublication, err := svc.automationStore.Publication(t.Context(), owner, workflow.ID, publication.Version)
 						if err != nil || !reflect.DeepEqual(keptPublication, publication) {

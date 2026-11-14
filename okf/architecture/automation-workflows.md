@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Scheduled workflows and shared Flower work
 tags: [automation, flower, scheduling, context, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-14"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Automation owns definitions, control graphs, run context and files; ReDevPlugin 
 
 ## Definition and authorization
 
-Ownership comes from the authenticated user and Environment, never request fields. Drafts grant no execution; incomplete drafts, including zero-node canvases, use revision compare-and-swap. Zero-node drafts can be saved and reopened; publication still requires a valid nonempty DAG. Publication validates the DAG, model, directory, tools and result schemas and requires an explicit expiring grant. Republishing retains prior run grants; revoke disables every version.
+Ownership comes from the authenticated user and Environment, never request fields. Drafts grant no execution; incomplete drafts, including zero-node canvases, use revision compare-and-swap. Zero-node drafts persist and return `nodes: []`, including when a creation/save request omits nodes or supplies null; creation identity still hashes the original request. They can be saved and reopened; publication still requires a valid nonempty DAG. Publication validates the DAG, model, directory, tools and result schemas and requires an explicit expiring grant. Republishing retains prior run grants; revoke disables every version.
 
 Designer reads expose the complete structured schema, definition and current publication validation issues at the model boundary. The schema declares each control kind's required configuration. Save acknowledgements report the exact new revision and remaining issues without echoing the definition; saving an incomplete draft is not evidence that the design is ready. Flower resolves reported issues before claiming readiness. Explicit reads retain complete definition content rather than a generic head/tail preview.
 
@@ -51,6 +51,8 @@ Each run has a retained directory under its configured output root, independent 
 
 Redeven owns/process-locks StateDir/apps/automation/workflows.sqlite. Atomic verified migration precedes readiness: 1→2 retains versioned grants; 2→3 recovers draft/publication revision from definitions; 3→4 converts only editable non-plugin drafts to generic tasks/blocks, removes structural joins, preserves templates as references and fences old grants. Old publications/results stay unchanged; active work requests cancellation under its original canonical identity. Converted drafts need review and explicit republication. Plugin analysis stays unchanged. Unsupported state stays unchanged. Published scheduling migrates opaque schedules.sqlite; Floret storage stays opaque.
 
+Migration 4→5 repairs null/missing node collections in retained drafts to `[]`, including empty canvases converted by 3→4. It preserves revisions, timestamps, original creation request hashes, publications, grants, runs and work threads. Startup verifies the repaired collection contract before exposing workflows to the renderer.
+
 Shutdown stops scheduling, drains the controller, stops AI execution, then closes product stores. Model-service generations are acquired through the existing readiness lease, not retained across replacement.
 
 # Boundaries
@@ -60,6 +62,7 @@ Shutdown stops scheduling, drains the controller, stops AI execution, then close
 # Evidence
 
 - internal/automation: recursive graphs, trigger admission/dedupe/queue/pause, condition convergence, retry siblings, loop limits, wait restart/input identity, empty collections, workspace snapshots/path isolation and migration tests. internal/codeapp/automation_migration_test.go covers real startup/restart from schemas 1/2/3, retained drafts/publications and fenced migrated grants and byte-identical unsupported-state rejection.
+- internal/automation/blank_definition_test.go and internal/codeapp/appserver/automation_test.go cover empty draft write/list/detail/save responses, schema 3/4 repair, repeated restart and original-request retries. Electron qualification with actual Desktop-mode Runtime and a copied schema-4 database reproduces the old page boundary and verifies repaired library/editor/Flower startup through real HTTP and storage.
 - internal/flowerwork, internal/ai/automation*: profiles, canonical isolation and real-provider qualification.
 - internal/ai/automation_generic_test.go: real canonical tool execution, exact argument rejection, run files and final model-visible reference/context receipts using a local scripted provider.
 - internal/ai/automation_test.go: incomplete triggers remain editable, model-visible reads retain schema and diagnostics, corrections return the new revision and clear issues without granting execution.

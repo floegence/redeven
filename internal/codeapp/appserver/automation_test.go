@@ -16,6 +16,51 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/schedule"
 )
 
+func TestAutomationBlankWorkflowWireContract(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) {
+		return &session.Meta{ChannelID: id, EndpointID: "env", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}, true
+	}}
+	call := func(method, path, body string) json.RawMessage {
+		t.Helper()
+		request := httptest.NewRequest(method, automationAPI+path, strings.NewReader(body))
+		request.Header.Set("Origin", envOriginWithChannel("automation-channel"))
+		response := httptest.NewRecorder()
+		if !server.handleAutomationAPI(response, request) || response.Code != 200 {
+			t.Fatal(response.Code, response.Body.String())
+		}
+		var envelope struct{ Data json.RawMessage }
+		if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		return envelope.Data
+	}
+	type wireWorkflow struct {
+		ID         string
+		Definition struct{ Nodes json.RawMessage }
+	}
+	check := func(raw json.RawMessage) wireWorkflow {
+		t.Helper()
+		var value wireWorkflow
+		if err := json.Unmarshal(raw, &value); err != nil || string(value.Definition.Nodes) != "[]" {
+			t.Fatalf("blank workflow must expose nodes: []: %s (%v)", raw, err)
+		}
+		return value
+	}
+	created := check(call("POST", "/workflows", `{"request_id":"blank","definition":{"format":2,"title":"Blank","goal":"Design with Flower","nodes":null,"max_concurrent":1,"timeout_seconds":60}}`))
+	check(call("GET", "/workflows/"+created.ID, ""))
+	check(call("POST", "/workflows/"+created.ID+"/save", `{"revision":1,"definition":{"format":2,"title":"Edited blank","goal":"Retain the canvas","max_concurrent":1,"timeout_seconds":60}}`))
+	var list []json.RawMessage
+	if err := json.Unmarshal(call("GET", "/workflows", ""), &list); err != nil || len(list) != 1 {
+		t.Fatal(list, err)
+	}
+	check(list[0])
+}
+
 func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
 	if err != nil {
