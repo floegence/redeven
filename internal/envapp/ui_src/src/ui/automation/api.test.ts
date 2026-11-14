@@ -9,6 +9,7 @@ import {
 } from './api';
 import { automationMessages, automationText } from './messages';
 import { automationFlowerMessages } from './automationFlowerMessages';
+import { automationAuthorizationMessages } from './automationAuthorizationMessages';
 import { automationSurfaceMessages } from './automationSurfaceMessages';
 import { automationArtifactMessages } from './automationArtifactMessages';
 import { starterDefinition } from './templates';
@@ -81,8 +82,8 @@ describe('workflow projection', () => {
               : Object.entries(flatten(child, name));
           }),
         );
-      const base = flatten({ ...automationMessages['en-US'], flowerEntry: automationFlowerMessages['en-US'], delivery: automationArtifactMessages['en-US'], surfaces: automationSurfaceMessages['en-US'] });
-      const actual = flatten({ ...automationMessages[locale], flowerEntry: automationFlowerMessages[locale], delivery: automationArtifactMessages[locale], surfaces: automationSurfaceMessages[locale] });
+      const base = flatten({ ...automationMessages['en-US'], flowerEntry: automationFlowerMessages['en-US'], delivery: automationArtifactMessages['en-US'], surfaces: automationSurfaceMessages['en-US'], authorization: automationAuthorizationMessages['en-US'] });
+      const actual = flatten({ ...automationMessages[locale], flowerEntry: automationFlowerMessages[locale], delivery: automationArtifactMessages[locale], surfaces: automationSurfaceMessages[locale], authorization: automationAuthorizationMessages[locale] });
       expect(Object.keys(actual).sort()).toEqual(Object.keys(base).sort());
       for (const [key, text] of Object.entries(base)) {
         expect(actual[key].trim()).not.toBe('');
@@ -107,4 +108,13 @@ it.each(SUPPORTED_LOCALES)('creates localized starter instructions with a stable
   const inspection = starterDefinition('inspection', t, 'provider/model', '/work');
   expect(inspection.nodes[2].steps?.[0].instruction).toBe(t('inspectionTargetsInstruction'));
   expect(inspection.nodes[3].instruction).toBe(t('inspectionSynthesisInstruction') + '\n\n' + t('flow.fileReceiptInstruction'));
+});
+
+it('handles omitted and null root dependencies without rewriting definitions', () => {
+  const values: FlowNode[] = [{ id: 'a', title: 'Root', kind: 'task', depends_on: null }, { id: 'b', title: 'Block', kind: 'parallel', steps: [{ id: 'nested', title: 'Nested', kind: 'task' }] }, node('c', ['a'])];
+  expect(layoutNodes(values).find(item => item.node.id === 'c')!.x).toBeGreaterThan(layoutNodes(values)[0].x);
+  expect(descendants(values, 'a')).toEqual(new Set(['a', 'c']));
+  expect(layoutNodes(values[1].steps!)).toHaveLength(1);
+  expect(values[0].depends_on).toBeNull();
+  expect(values[1].steps![0]).not.toHaveProperty('depends_on');
 });

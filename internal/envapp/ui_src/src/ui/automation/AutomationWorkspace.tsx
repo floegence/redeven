@@ -8,6 +8,7 @@ import {
   onCleanup,
   type JSX,
 } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import {
   Plus,
   Play,
@@ -33,6 +34,7 @@ import {
   Timer,
   Repeat2,
   RefreshCw,
+  Ellipsis,
 } from "lucide-solid";
 import {
   Button,
@@ -56,6 +58,7 @@ import { useI18n } from "../i18n";
 import {
   request,
   descendants,
+  dependencies,
   latestAttempts,
   base,
   type Workflow,
@@ -83,6 +86,8 @@ import { AutomationRunFiles } from "./AutomationRunFiles";
 import { AutomationArtifacts } from "./AutomationArtifacts";
 import { AutomationFlowerPanel, type AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import { AutomationStarterIcon } from "./AutomationStarterIcon";
+import { AutomationAuthorization, type AuthorizationTool } from "./AutomationAuthorization";
+import { automationAuthorizationMessages } from "./automationAuthorizationMessages";
 import { automationText } from "./messages";
 
 export type AutomationWorkspaceProps = {
@@ -101,9 +106,12 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const i18n = useI18n(),
     t = (key: string) => automationText(i18n.locale(), key),
-    surfaceCopy = () => automationSurfaceMessages[i18n.locale()];
-  const [flows, setFlows] = createSignal<Workflow[]>([]),
-    [flow, setFlow] = createSignal<Workflow>(),
+    surfaceCopy = () => automationSurfaceMessages[i18n.locale()],
+    authorizationCopy = () => automationAuthorizationMessages[i18n.locale()];
+  const [library, setLibrary] = createStore<{ items: Workflow[] }>({ items: [] });
+  const flows = () => library.items;
+  const setFlows = (items: Workflow[]) => setLibrary("items", reconcile(items, { key: "id" }));
+  const [flow, setFlow] = createSignal<Workflow>(),
     [draft, setDraft] = createSignal<Definition>();
   const [scope, setScope] = createSignal<string[]>([]);
   const scopedNodes = (definition: Definition | undefined = draft()) => { let nodes = definition?.nodes ?? []; for (const id of scope()) nodes = nodes.find(node => node.id === id)?.steps ?? []; return nodes; };
@@ -115,7 +123,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     [libraryRefresh, setLibraryRefresh] = createSignal(0);
   const [options, setOptions] = createSignal<{
     models: { id: string; label?: string }[];
-    tools?: { name: string; schema: unknown }[];
+    tools?: AuthorizationTool[];
     default_directory: string;
   }>({ models: [], default_directory: props.defaultDirectory ?? "" });
   const [issues, setIssues] = createSignal<
@@ -178,10 +186,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
     ),
     [requirement, setRequirement] = createSignal("");
-  const [toolFilter, setToolFilter] = createSignal("");
+  const [runAfterGrant, setRunAfterGrant] = createSignal(false);
+  let grantSequence = 0;
+  function openGrant(run = false) { grantSequence++; setRunAfterGrant(run); setPanel("grant"); }
+  function closeGrant() { grantSequence++; setRunAfterGrant(false); setPanel(""); }
   const [runNodeLimit, setRunNodeLimit] = createSignal(100);
   const [runInputOpen, setRunInputOpen] = createSignal(false);
-  const [archiveConfirm, setArchiveConfirm] = createSignal(false);
+  const [archiveTarget, setArchiveTarget] = createSignal<Workflow>();
   const [intervalUnit, setIntervalUnit] = createSignal(3600000);
   const [preview, setPreview] = createSignal<string[]>([]);
   const previewCadence = createMemo(() => JSON.stringify(schedule().cadence));
@@ -204,6 +215,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? node() ?? previous : undefined);
   const displayedInspector = createMemo<"" | "node" | "workflow">(previous => flow() ? inspector() || previous : "", "");
   const inspectorOpen = createMemo(() => !!inspector() && !panel() && tab() === "canvas");
+  const displayedRunAfterGrant = createMemo<boolean>(previous => panel() === "grant" ? runAfterGrant() : previous, false);
   const displayedPanel = createMemo<"" | "schedule" | "grant" | "reviewChanges">(previous => flow() ? panel() || previous : "", "");
   createEffect(() => {
     if (selected() && !node()) {
@@ -220,8 +232,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     flows().filter(
       (f) =>
         (filter() === "all" ||
-          (filter() === "draft"
-            ? f.published_revision !== f.revision
+          (filter() === "active" ? (f.active_runs ?? 0) > 0
+            : filter() === "draft" ? f.published_revision !== f.revision
             : f.published_revision === f.revision)) &&
         f.definition.title
           .toLocaleLowerCase()
@@ -255,7 +267,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   };
   async function refreshList(signal?: AbortSignal) {
     const items = await request<Workflow[]>("/workflows", undefined, signal);
-    if (!disposed && !signal?.aborted) setFlows(items);
+    if (!disposed && !signal?.aborted) { setFlows(items); setLibraryError(""); }
   }
   async function refreshRuns(id = flow()?.id, signal?: AbortSignal) {
     if (!id || !ready()) return;
@@ -297,7 +309,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setScope([]);
     const sequence = ++refreshSequence;
     runSelectionSequence++;
-    setFlow(item);
+    setFlow(clone(item));
     const cached = readUIStorageJSON(cacheKey(item.id), null) as {
       revision?: number;
       definition?: Definition;
@@ -306,8 +318,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setDraft(clone(cached?.definition ?? item.definition));
     const openingDefinition = JSON.stringify(draft());
     setAllowedTools(item.plugin ? "" : item.definition.format === 2 ? "web_search_pages, web_fetch, file_read, file_write" : "web_search_pages, web_fetch");
-    setToolFilter("");
-    setArchiveConfirm(false);
+    setRunAfterGrant(false);
+    grantSequence++;
+    setArchiveTarget(undefined);
     setSelected("");
     setInspector("");
     setFlowerOpen(false);
@@ -592,7 +605,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         .filter((n) => n.id !== id)
         .map((n) => ({
           ...n,
-          depends_on: n.depends_on.filter((p) => p !== id),
+          depends_on: dependencies(n).filter((p) => p !== id),
           branches: n.branches ? Object.fromEntries(Object.entries(n.branches).filter(([key]) => key !== id)) : undefined,
           ...(n.items_from === id ? { items_from: "" } : {}),
           ...(n.condition?.node_id === id
@@ -610,16 +623,16 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const original = node();
     if (!original) return;
     const base = {
-      ...newNode(kind, original.id, original.depends_on[0]),
+      ...newNode(kind, original.id, dependencies(original)[0]),
       title: original.title,
-      depends_on: kind === "trigger" ? [] : original.depends_on,
+      depends_on: kind === "trigger" ? [] : dependencies(original),
       references: original.references,
       branches: kind === "trigger" ? undefined : original.branches,
     };
     editNodes((d) => {
       d.nodes[d.nodes.findIndex((n) => n.id === base.id)] = base;
       for (const target of d.nodes) {
-        if (kind === "condition" && target.depends_on.includes(original.id)) target.branches = { ...target.branches, [original.id]: target.branches?.[original.id] ?? "true" };
+        if (kind === "condition" && dependencies(target).includes(original.id)) target.branches = { ...target.branches, [original.id]: target.branches?.[original.id] ?? "true" };
         else if (original.kind === "condition" && kind !== "condition" && target.branches) delete target.branches[original.id];
       }
     });
@@ -726,9 +739,17 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setSchedule(value);
   }
   async function publish() {
-    const validation = await request<
-      { node_id?: string; field: string; code: string }[]
-    >(`/workflows/${flow()!.id}/validate`, { definition: draft() });
+    const owner = flow();
+    if (!owner || !props.canWrite) return;
+    const reviewed = JSON.stringify(draft());
+    const sequence = grantSequence;
+    const continueRun = runAfterGrant();
+    const tools = allowedTools().split(",").map(value => value.trim()).filter(Boolean);
+    const expiresAt = new Date(`${expires()}T23:59:59`).toISOString();
+    const validation = await request<{ node_id?: string; field: string; code: string }[]>(
+      `/workflows/${owner.id}/validate`, { definition: draft() });
+    if (disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
+    if (reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
     setIssues(validation);
     if (validation.length) {
       if (validation[0].node_id) {
@@ -736,27 +757,24 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         setInspector("node");
       } else setInspector("workflow");
       setTab("canvas");
-      setPanel("");
+      closeGrant();
       throw new Error(t("validation"));
     }
     const current = dirty() ? await save() : flow();
-    if (!current) return;
-    if (dirty()) throw new Error(t("dirty"));
-    await request(`/workflows/${current.id}/publish`, {
-      revision: current.revision,
-      tools: allowedTools()
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-      expires_at: new Date(`${expires()}T23:59:59`).toISOString(),
-    });
+    if (!current || disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
+    if (dirty() || reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
+    const publication = await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt });
     const latest = await request<Workflow>(`/workflows/${current.id}`);
-    const editedDuringPublish =
-      JSON.stringify(draft()) !== JSON.stringify(current.definition);
+    if (disposed || flow()?.id !== owner.id) return;
+    const editedDuringPublish = reviewed !== JSON.stringify(draft());
     setFlow(latest);
     setBaseRevision(latest.revision);
     if (!editedDuringPublish) setDraft(clone(latest.definition));
-    setPanel("");
+    const shouldRun = continueRun && !editedDuringPublish && sequence === grantSequence && panel() === "grant" && props.canWrite && ready() &&
+      latest.published_version === publication.version && latest.published_revision === latest.revision;
+    if (sequence === grantSequence) closeGrant();
+    // Publication and scheduling remain separate. Continue only this explicit run action.
+    if (shouldRun) await runNow();
     await refreshList();
   }
   async function runNow(provided?: { entry: string; input: unknown }) {
@@ -764,14 +782,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (!current) return;
     if (dirty()) {
       await save();
-      setPanel("grant");
+      if (disposed || flow()?.id !== current.id) return;
+      openGrant(true);
       return;
     }
     if (
       !current.published_version ||
       current.published_revision !== current.revision
     ) {
-      setPanel("grant");
+      openGrant(true);
       return;
     }
     if (!provided && (current.definition.input_schema || current.definition.nodes.some(n => n.trigger?.input !== undefined) || current.definition.nodes.filter(n => n.kind === "trigger").length > 1)) { setRunInputOpen(true); return; }
@@ -869,7 +888,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     });
     const report = (error: unknown) => { if (!signal.aborted) fail(error); };
     const timer = setInterval(() => {
-      if (flow() && !document.hidden) {
+      if (document.hidden) return;
+      if (!flow()) { void refreshList(signal).catch(error => { if (!signal.aborted) setLibraryError(error instanceof Error ? error.message : t("loadError")); }); }
+      else {
         void refreshRuns(flow()?.id, signal).catch(report);
         if (flowerOpen()) void syncCurrent(signal).catch(report);
       }
@@ -933,7 +954,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </section>
             <div class="automation-library-controls">
               <nav aria-label={t("filter")}>
-                <For each={["all", "published", "draft"]}>
+                <For each={["all", "active", "published", "draft"]}>
                   {(value) => (
                     <Button
                       variant="ghost"
@@ -941,7 +962,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       aria-pressed={filter() === value}
                       onClick={() => setFilter(value)}
                     >
-                      {t(value === "artifacts" && draft()?.format === 2 ? "flow.files" : value)}
+                      {value === "active" ? authorizationCopy().active : t(value)}
                       <Show when={value === "all"}>
                         <span class="automation-count">{flows().length}</span>
                       </Show>
@@ -986,10 +1007,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               <div class="automation-grid">
                 <For each={filtered()}>
                   {(item) => (
+                    <article class="automation-library-card">
                     <Button
                       variant="ghost"
                       class="automation-flow-card"
-                      disabled={!ready()}
+                      disabled={!ready() || busy()}
                       onClick={() => void action(() => open(item))}
                     >
                       <FlowThumbnail nodes={item.definition.nodes} />
@@ -1011,11 +1033,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         >
                           {item.published_revision === item.revision
                             ? t("published")
-                            : t("draft")}
+                            : item.published_version ? authorizationCopy().changed : t("draft")}
                         </span>
-                        <ArrowRight size={15} />
+                        <Show when={item.activity}><span class="automation-status" title={(item.active_runs ?? 0) > 0 ? authorizationCopy().active : authorizationCopy().latestRun} data-state={item.activity!.status}>{status(item.activity!.status)}</span></Show>
+                        <Show when={!item.activity && Object.values(item.trigger_states ?? {}).some(trigger => trigger.enabled)}><span class="automation-status" data-state="completed">{t("flow.enabled")}</span></Show>
                       </footer>
                     </Button>
+                    <div class="automation-card-actions"><Dropdown trigger={<Ellipsis size={17} />} triggerAriaLabel={`${authorizationCopy().actions}: ${item.definition.title}`} triggerClass="automation-card-menu" align="end"
+                      disabled={!ready() || busy()} items={[
+                        { id: "edit", label: authorizationCopy().edit },
+                        { id: "runs", label: t("runs"), disabled: !item.activity },
+                        { id: "delete", label: t("delete"), tone: "danger", disabled: !props.canWrite },
+                      ]} onSelect={id => {
+                        if (id === "delete") { setArchiveTarget(clone(item)); return; }
+                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "runs") { setTab("runs"); if (item.activity) await selectRun(item.activity.id); } });
+                      }} /></div>
+                    </article>
                   )}
                 </For>
               </div>
@@ -1108,7 +1141,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               variant="ghost"
               size="sm"
               disabled={busy() || !props.canWrite}
-              onClick={() => setPanel("grant")}
+              onClick={() => openGrant()}
             >
               <Check size={15} />
               {t("publish")}
@@ -1230,13 +1263,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     const node = d.nodes.find((n) => n.id === target);
                     if (
                       node &&
-                      !node.depends_on.includes(source) &&
+                      !dependencies(node).includes(source) &&
                       !descendants(d.nodes, target).has(source)
                     )
-                      { node.depends_on.push(source); if (d.nodes.find(n => n.id === source)?.kind === "condition") node.branches = { ...node.branches, [source]: "true" }; }
+                      { node.depends_on = [...dependencies(node), source]; if (d.nodes.find(n => n.id === source)?.kind === "condition") node.branches = { ...node.branches, [source]: "true" }; }
                   })
                 }
-                onDisconnect={(source, target) => editNodes(d => { const node = d.nodes.find(n => n.id === target); if (node) { node.depends_on = node.depends_on.filter(id => id !== source); delete node.branches?.[source]; } })}
+                onDisconnect={(source, target) => editNodes(d => { const node = d.nodes.find(n => n.id === target); if (node) { node.depends_on = dependencies(node).filter(id => id !== source); delete node.branches?.[source]; } })}
                 onOpenBlock={enterBlock}
                 onReference={(id, reference) => editNodes(d => { const node = d.nodes.find(n => n.id === id); if (node && (node.references?.length ?? 0) < 32) node.references = [...(node.references ?? []), reference]; })}
                 onUndo={undo}
@@ -2056,7 +2089,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                                   label: other.title,
                                   keepOpen: true,
                                   icon: () =>
-                                    inspectedNode()?.depends_on.includes(other.id) ? (
+                                    dependencies(inspectedNode()).includes(other.id) ? (
                                       <Check size={14} />
                                     ) : (
                                       <NodeIcon kind={other.kind} size={14} />
@@ -2065,11 +2098,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             }
                             onSelect={(id) => {
                               const current = inspectedNode()!;
-                              const removing = current.depends_on.includes(id);
+                              const removing = dependencies(current).includes(id);
                               const branches = { ...current.branches };
                               if (removing) delete branches[id];
                               else if (scopedNodes().find(node => node.id === id)?.kind === "condition") branches[id] = "true";
-                              patchNode({ depends_on: removing ? current.depends_on.filter(value => value !== id) : [...current.depends_on, id], branches });
+                              patchNode({ depends_on: removing ? dependencies(current).filter(value => value !== id) : [...dependencies(current), id], branches });
                             }}
                           />
                         </div>
@@ -2146,10 +2179,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <FloatingWindow
               open={!!panel()}
               onOpenChange={(open) => {
-                if (!open) setPanel("");
+                if (!open) closeGrant();
               }}
               boundary={boundary()}
-              title={t(displayedPanel())}
+              title={displayedPanel() === "grant" && displayedRunAfterGrant() ? t("run") : t(displayedPanel())}
               titleIcon={
                 displayedPanel() === "schedule" ? (
                   <Clock size={16} />
@@ -2182,7 +2215,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       disabled={busy() || !props.canWrite}
                       onClick={() => void action(publish)}
                     >
-                      {t("publish")}
+                      {displayedRunAfterGrant() ? authorizationCopy().authorizeRun : t("publish")}
                     </Button>
                   </div>
                 ) : displayedPanel() === "schedule" ? (
@@ -2248,9 +2281,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   </div>
                 </Show>
                 <Show when={displayedPanel() === "grant"}>
-                  <div class="automation-panel-content automation-control-sheet"><fieldset class="automation-sheet-fields" disabled={!props.canWrite}>
+                  <div class="automation-panel-content automation-control-sheet"><fieldset class="automation-sheet-fields" disabled={!props.canWrite || busy()}>
                     <h2 class="automation-panel-title">{draft()?.title}</h2>
-                    <p class="automation-panel-intro">{t("grantHelp")}</p>
+                    <p class="automation-panel-intro">{displayedRunAfterGrant() ? authorizationCopy().runHelp : authorizationCopy().publishHelp}</p>
                     <Show when={flow()?.plugin}>
                       <p>
                         {t("pluginRequest")} · {flow()?.plugin?.work_id}
@@ -2283,19 +2316,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     >
                       {t("settings")}
                     </Button>
-                    <Show when={!flow()?.plugin}>
-                      <input class="automation-tool-filter" type="search" aria-label={t("flow.findTool")} placeholder={t("flow.findTool")} value={toolFilter()} onInput={event => setToolFilter(event.currentTarget.value)} />
-                      <div class="automation-tool-choices automation-tool-catalog">
-                        <For each={(options().tools ?? []).map(tool => tool.name).filter(name => name.toLowerCase().includes(toolFilter().toLowerCase()))}>
-                          {(tool) => (
-                            <Checkbox size="sm" label={["web_search_pages", "web_fetch"].includes(tool) ? t(`toolNames.${tool}`) : tool} disabled={!props.canWrite}
-                              checked={allowedTools().split(",").map(value => value.trim()).includes(tool)}
-                              onChange={checked => { const tools = allowedTools().split(",").map(value => value.trim()).filter(Boolean);
-                                setAllowedTools((checked ? [...tools, tool] : tools.filter(value => value !== tool)).join(", ")); }} />
-                          )}
-                        </For>
-                      </div>
-                    </Show>
                     <Field label={t("expires")} class="automation-property-field">
                       <input
                         type="date"
@@ -2304,6 +2324,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         onInput={(e) => setExpires(e.currentTarget.value)}
                       />
                     </Field>
+                    <Show when={!flow()?.plugin}>
+                      <AutomationAuthorization tools={options().tools ?? []} selected={allowedTools().split(",").map(value => value.trim()).filter(Boolean)}
+                        disabled={!props.canWrite || busy()} locale={i18n.locale()} t={t} onChange={tools => setAllowedTools(tools.join(", "))} />
+                    </Show>
                     <details class="automation-disclosure automation-management">
                       <summary>{surfaceCopy().manage}</summary>
                       <Show when={flow()?.published_version}>
@@ -2311,7 +2335,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           onClick={() => void action(async () => { await request(`/workflows/${flow()!.id}/revoke`, {}); setPanel(""); })}>{t("revoke")}</Button>
                       </Show>
                       <Button variant="ghost-destructive" size="sm" disabled={busy() || !props.canWrite}
-                        onClick={() => setArchiveConfirm(true)}><Trash2 size={14} />{t("delete")}</Button>
+                        onClick={() => setArchiveTarget(flow())}><Trash2 size={14} />{t("delete")}</Button>
                     </details>
                   </fieldset></div>
                 </Show>
@@ -2542,16 +2566,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </FloatingWindow>
           </Show>
           <AutomationRunInput open={runInputOpen()} busy={busy()} definition={draft()} t={t} onClose={() => setRunInputOpen(false)} onRun={(entry, input) => void action(() => runNow({ entry, input }))} />
-          <DialogPlacementProvider mode="global"><Dialog open={archiveConfirm()} closeLabel={t("close")} onOpenChange={setArchiveConfirm} title={t("delete")}
-            footer={<div class="automation-confirm-actions"><Button variant="ghost" disabled={busy()} onClick={() => setArchiveConfirm(false)}>{i18n.t("common.actions.cancel")}</Button>
-              <Button variant="destructive" disabled={busy() || !props.canWrite} onClick={() => void action(async () => {
-                await request(`/workflows/${flow()!.id}/archive`, { revision: flow()!.revision });
-                setArchiveConfirm(false); setFlow(undefined); setDraft(undefined); setPanel(""); await refreshList();
-              })}>{t("delete")}</Button></div>}>
-            <div class="automation-confirm-copy"><strong>{draft()?.title}</strong><p>{t("deleteHelp")}</p></div>
-          </Dialog></DialogPlacementProvider>
+
         </div>
       </Show>
+      <DialogPlacementProvider mode="global"><Dialog open={!!archiveTarget()} closeLabel={t("close")} onOpenChange={open => { if (!open) setArchiveTarget(undefined); }} title={t("delete")}
+        footer={<div class="automation-confirm-actions"><Button variant="ghost" disabled={busy()} onClick={() => setArchiveTarget(undefined)}>{i18n.t("common.actions.cancel")}</Button>
+          <Button variant="destructive" disabled={busy() || !props.canWrite || !ready()} onClick={() => void action(async () => {
+            const target = archiveTarget(); if (!target) return;
+            await request(`/workflows/${target.id}/archive`, { revision: target.revision });
+            writeUIStorageJSON(cacheKey(target.id), null);
+            setArchiveTarget(undefined);
+            if (flow()?.id === target.id) { setFlow(undefined); setDraft(undefined); closeGrant(); }
+            await refreshList();
+          })}>{t("delete")}</Button></div>}>
+        <div class="automation-confirm-copy"><strong>{archiveTarget()?.definition.title}</strong><p>{t("deleteHelp")}</p></div>
+      </Dialog></DialogPlacementProvider>
       <Show when={issues().length}>
         <div class="automation-validation" role="status"><span>{t("validation")}</span>
           <For each={issues()}>

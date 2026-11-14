@@ -161,7 +161,7 @@ it.each(["light", "dark"])(
       document.documentElement.classList.remove("dark");
     });
     await page
-      .getByRole("button", { name: /新闻日报/ })
+      .getByRole("button", { name: /^新闻日报/ })
       .last()
       .click();
     await page

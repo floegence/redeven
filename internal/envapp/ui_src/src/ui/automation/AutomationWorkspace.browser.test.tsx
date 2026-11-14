@@ -46,6 +46,11 @@ const state = vi.hoisted(() => ({
   flowerMounts: 0,
   publishedVersion: 0,
   publishedRevision: 0,
+  publishWait: undefined as Promise<void> | undefined,
+  publishError: false,
+  runUnauthorized: false,
+  activity: undefined as Workflow["activity"],
+  activeRuns: 0,
   publishBody: undefined as
     | { revision: number; tools: string[]; expires_at: string }
     | undefined,
@@ -66,7 +71,7 @@ vi.mock("../services/sessionHTTP", () => ({
       return {
         models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model" }],
         default_directory: "/work",
-        tools: ["web_search_pages", "web_fetch", "file_read", "file_write", "terminal_exec"].map(name => ({ name, schema: { type: "object" } })),
+        tools: ["web_search_pages", "web_fetch", "file_read", "file_write", "terminal_exec"].map(name => ({ name, schema: { type: "object" }, capabilities: [name.startsWith("web_") ? "readonly_network" : name === "file_read" ? "readonly_local" : name === "terminal_exec" ? "shell" : "mutation"] })),
       };
     const definition: Definition = state.saved ?? {
       title: "Morning research",
@@ -95,6 +100,7 @@ vi.mock("../services/sessionHTTP", () => ({
     };
     const workflow: Workflow = {
       id: "flow",
+      activity: state.activity, active_runs: state.activeRuns,
       revision: state.revision,
       published_version: state.publishedVersion,
       published_revision: state.publishedRevision,
@@ -146,10 +152,12 @@ vi.mock("../services/sessionHTTP", () => ({
     }
     if (path.endsWith("/validate")) return state.issues;
     if (path.endsWith("/publish")) {
+      await state.publishWait;
+      if (state.publishError) throw new Error("Authorization failed");
       state.publishBody = JSON.parse(options.body!);
       state.publishedVersion++;
       state.publishedRevision = state.revision;
-      return { published: true };
+      return { version: state.publishedVersion };
     }
     if (path.endsWith("/designer")) return { thread_id: "design-thread" };
     if (path.endsWith("/workflows")) {
@@ -159,7 +167,7 @@ vi.mock("../services/sessionHTTP", () => ({
       }
       return state.archived ? [] : [workflow];
     }
-    if (path.endsWith("/run")) { state.runRequest = JSON.parse(options.body!); return { ...state.run, id: "large", workflow_id: "flow", definition, status: "ready", scheduled_at: state.runRequest!.scheduled_at, attempts: [], artifacts: [], contributions: [] }; }
+    if (path.endsWith("/run")) { if (state.runUnauthorized) throw new LocalApiError({ message: "Authorization required", status: 403, code: "AUTOMATION_UNAUTHORIZED" }); state.runRequest = JSON.parse(options.body!); return { ...state.run, id: "large", workflow_id: "flow", definition, status: "ready", scheduled_at: state.runRequest!.scheduled_at, attempts: [], artifacts: [], contributions: [] }; }
     if (path.endsWith("/runs")) return state.run ? [state.run] : [];
     if (path.endsWith("/runs/large")) return state.run;
     if (path.endsWith("/runs/large/files")) {
@@ -205,6 +213,7 @@ afterEach(() => {
   state.flowerMounts = 0;
   state.publishedVersion = state.publishedRevision = 0;
   state.publishBody = undefined;
+  state.publishWait = undefined; state.publishError = false; state.runUnauthorized = false; state.activity = undefined; state.activeRuns = 0;
   vi.restoreAllMocks();
   document.documentElement.classList.remove("dark");
 });
@@ -224,7 +233,7 @@ async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, s
     ),
     host,
   );
-  await page.getByRole("button", { name: /Morning research/ }).click();
+  await page.getByRole("button", { name: /^Morning research/ }).click();
   await expect
     .poll(() => host.querySelectorAll(".automation-node").length)
     .toBe(2);
@@ -1075,6 +1084,7 @@ it("publishes the reviewed tools and enables an interval only after the separate
   await page
     .getByRole("button", { name: "Publish & authorize", exact: true })
     .click();
+  await page.getByText("Authorization details", { exact: true }).click();
   await userEvent.click(page.getByRole("checkbox", { name: "Read webpages", exact: true }).element().closest("label")!);
   await page
     .getByRole("button", { name: "Publish & authorize", exact: true })
@@ -1404,6 +1414,7 @@ it("keeps read-only authorization and schedule controls inert", async () => {
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   setCanWrite(true);
   await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByText("Authorization details", { exact: true }).click();
   setCanWrite(false);
   await expect.element(page.getByRole("checkbox", { name: "Web search", exact: true })).toBeDisabled();
   await page.getByText("Manage workflow", { exact: true }).click();
@@ -1596,6 +1607,7 @@ it("reviews generic tool grants from the live catalog and keeps invalid paramete
   state.saved = { ...starter, title: "Morning research", nodes: starter.nodes.slice(0, 2) };
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByText("Authorization details", { exact: true }).click();
   await expect.element(page.getByRole("checkbox", { name: "file_write", exact: true })).toBeChecked();
   await page.getByRole("searchbox", { name: "Find a tool", exact: true }).fill("terminal");
   await userEvent.click(page.getByRole("checkbox", { name: "terminal_exec", exact: true }).element().closest("label")!);
@@ -1653,4 +1665,144 @@ it("keeps condition branches consistent through type and dependency edits", asyn
   await userEvent.keyboard("{Escape}");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[1].branches).toEqual({ research: "true" });
+});
+
+
+it("opens and edits retained root nodes with null dependencies", async () => {
+  state.saved = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", nodes: [
+    { id: "research", title: "Research", kind: "task", instruction: "Read evidence", depends_on: null },
+    { id: "next", title: "Next", kind: "task", instruction: "Use evidence", depends_on: ["research"] },
+  ] } as unknown as Definition;
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Research", exact: true }).click();
+  await page.getByRole("textbox", { name: "Instruction", exact: true }).fill("Retained work remains editable");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].instruction).toBe("Retained work remains editable");
+});
+
+it("reviews a concise scope and continues the initiating run after authorization", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  expect(document.querySelectorAll('.automation-control-window input[type="checkbox"]:not([hidden])').length).toBe(0);
+  await expect.element(page.getByText("Access online information", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await expect.poll(() => state.runRequest?.version).toBe(1);
+  expect(state.calls.filter(path => path.endsWith("/run"))).toHaveLength(1);
+  expect(state.publishBody?.tools).toEqual(["web_search_pages", "web_fetch"]);
+  expect(state.schedule).toBeUndefined();
+});
+
+
+it("cancels run authorization without publishing or running", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).last().click();
+  await expect.poll(() => state.publishedVersion).toBe(1);
+  expect(state.runRequest).toBeUndefined();
+});
+
+it("keeps a failed authorization recoverable without submitting a run", async () => {
+  await mount(1200, true, false); state.publishError = true;
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Authorization failed");
+  expect(state.runRequest).toBeUndefined();
+  state.publishError = false;
+  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await expect.poll(() => state.runRequest?.version).toBe(1);
+  expect(state.calls.filter(path => path.endsWith("/run"))).toHaveLength(1);
+});
+
+it("collects typed input after authorizing the initiating run", async () => {
+  const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  state.saved = { ...starter, title: "Morning research", nodes: starter.nodes.slice(0, 2), input_schema: { type: "object", properties: { topic: { type: "string", title: "Topic" } }, required: ["topic"] } };
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Energy");
+  expect(state.runRequest).toBeUndefined();
+  await page.getByRole("dialog", { name: "Run now", exact: true }).getByRole("button", { name: "Run now", exact: true }).click();
+  expect(state.runRequest).toMatchObject({ version: 1, input: { topic: "Energy" } });
+});
+
+it.each(["close", "edit"])("does not start a run after %s during authorization", async mode => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  let release!: () => void;
+  state.publishWait = new Promise<void>(resolve => { release = resolve; });
+  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Authorize & run", exact: true })).toBeDisabled();
+  if (mode === "close") await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  else await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Changed while publishing");
+  release();
+  await expect.poll(() => state.publishedVersion).toBe(1);
+  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
+  expect(state.runRequest).toBeUndefined();
+  if (mode === "edit") await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Changed while publishing");
+});
+
+it("shows execution separately from publication and manages workflows from the library", async () => {
+  state.activity = { id: "large", status: "running", definition_version: 1, revision: 2, scheduled_at: "2026-11-14T12:00:00Z" }; state.activeRuns = 1;
+  state.publishedVersion = 1; state.publishedRevision = 0;
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expect.element(page.getByText("Running", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Unpublished changes", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Active", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: /Morning research.*Running/ })).toBeVisible();
+  await page.getByRole("button", { name: "Workflow actions: Morning research", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit workflow", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Morning research");
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: "Workflow actions: Morning research", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete workflow", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(state.archived).toBe(false);
+  await page.getByRole("button", { name: "Workflow actions: Morning research", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete workflow", exact: true }).click();
+  await page.getByRole("dialog", { name: "Delete workflow", exact: true }).getByRole("button", { name: "Delete workflow", exact: true }).click();
+  await expect.poll(() => state.archived).toBe(true);
+  await expect.poll(() => document.querySelectorAll(".automation-library-card").length).toBe(0);
+});
+
+it.each([["light", 1200], ["dark", 1200], ["light", 390], ["dark", 390]] as const)("presents compact authorization in %s at %i", async (theme, width) => {
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  await mount(width, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await settleFloatingWindows();
+  await page.screenshot({ path: `__screenshots__/authorization-${theme}-${width}.png` });
+  expect((await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(v => v.id)).toEqual([]);
+});
+
+it("keeps library card focus and an open management menu through polling", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  const card = document.querySelector(".automation-flow-card")!;
+  const bounds = card.getBoundingClientRect();
+  const menu = document.querySelector(".automation-card-menu")!.getBoundingClientRect();
+  expect(menu.left).toBeGreaterThan(bounds.left);
+  expect(menu.right).toBeLessThan(bounds.right);
+  expect(menu.top).toBeGreaterThan(bounds.top);
+  expect(menu.bottom).toBeLessThan(bounds.bottom);
+  await page.getByRole("button", { name: "Workflow actions: Morning research", exact: true }).click();
+  const before = state.calls.filter(path => path.endsWith("/workflows")).length;
+  state.activity = { id: "large", status: "running", definition_version: 1, revision: 2, scheduled_at: "2026-11-14T12:00:00Z" }; state.activeRuns = 1;
+  await expect.poll(() => state.calls.filter(path => path.endsWith("/workflows")).length, { timeout: 4000 }).toBeGreaterThan(before);
+  expect(document.querySelector(".automation-flow-card")).toBe(card);
+  await expect.element(page.getByRole("menuitem", { name: "Edit workflow", exact: true })).toBeVisible();
+  await expect.element(page.getByText("Running", { exact: true })).toBeVisible();
+});
+
+it("keeps an expired or revoked existing grant rejected without republishing or replaying", async () => {
+  state.publishedVersion = state.publishedRevision = 1;
+  state.runUnauthorized = true;
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Authorization required");
+  expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
+  const intent = localStorage.getItem("acceptance:automation-pending-run:flow");
+  expect(intent).not.toBeNull();
 });

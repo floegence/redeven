@@ -66,7 +66,7 @@ it('waits for authenticated access before loading through the real session bindi
   expect(host.textContent).not.toContain('Create your first workflow');
   const fetch = vi.fn(async (input: RequestInfo | URL) => response(input));
   bind(fetch); setPhase('ready');
-  await expect.element(page.getByRole('button', { name: /Saved workflow/ })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: /^Saved workflow/ })).toBeVisible();
   expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
     '/_redeven_proxy/api/automation/options', '/_redeven_proxy/api/automation/workflows',
   ]);
@@ -91,7 +91,7 @@ it('discards late responses from a retired connection and reloads when access re
   setPhase('revalidating'); release?.(); release = undefined;
   await expect.poll(() => oldSignal?.aborted).toBe(true);
   bind(vi.fn(async input => response(input))); setPhase('ready');
-  await expect.element(page.getByRole('button', { name: /Saved workflow/ })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: /^Saved workflow/ })).toBeVisible();
   finish(json([workflow('Retired workflow')]));
   await new Promise(resolve => setTimeout(resolve, 100));
   expect(host.textContent).not.toContain('Retired workflow');
@@ -102,7 +102,7 @@ it('pauses polling across a disconnect and retains the open editor and unsaved e
   const setPhase = mount();
   const fetch = vi.fn(async (input: RequestInfo | URL) => response(input));
   bind(fetch); setPhase('ready');
-  await page.getByRole('button', { name: /Saved workflow/ }).click();
+  await page.getByRole('button', { name: /^Saved workflow/ }).click();
   const title = page.getByRole('textbox', { name: 'Workflow', exact: true });
   await title.fill('My unsaved title');
   const editor = host.querySelector('.automation-canvas');
@@ -126,7 +126,7 @@ it('keeps genuine API failures visible and retries only the library reads', asyn
   const recovered = vi.fn(async (input: RequestInfo | URL) => response(input));
   bind(recovered);
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect.element(page.getByRole('button', { name: /Saved workflow/ })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: /^Saved workflow/ })).toBeVisible();
   expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(recovered).toHaveBeenCalledTimes(2);
 });

@@ -855,3 +855,54 @@ func (s *Store) RunSummaries(ctx context.Context, o Owner, id string) ([]RunSumm
 	}
 	return out, rows.Err()
 }
+
+// WorkflowOverview projects current execution facts without persisting duplicate state.
+// Activity prefers an unfinished run over a newer completed run.
+type WorkflowOverview struct {
+	Workflow
+	Activity   *RunSummary `json:"activity,omitempty"`
+	ActiveRuns int         `json:"active_runs"`
+}
+
+func (s *Store) ListOverview(ctx context.Context, o Owner) ([]WorkflowOverview, error) {
+	if !o.valid() {
+		return nil, ErrNotFound
+	}
+	rows, err := s.db.QueryContext(ctx, `WITH activity AS (
+        SELECT workflow_id,
+          json_object('id',id,'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) AS summary,
+          sum(json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped')) OVER (PARTITION BY workflow_id) AS active_runs,
+          row_number() OVER (PARTITION BY workflow_id ORDER BY (json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped')) DESC, rowid DESC) AS rank
+        FROM runs WHERE owner_user=? AND owner_env=?
+      )
+      SELECT w.body, a.summary, coalesce(a.active_runs,0)
+      FROM workflows w LEFT JOIN activity a ON a.workflow_id=w.id AND a.rank=1
+      WHERE w.owner_user=? AND w.owner_env=? AND json_extract(w.body,'$.archived')=0
+      ORDER BY json_extract(w.body,'$.updated_at') DESC, w.id`, o.User, o.Environment, o.User, o.Environment)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []WorkflowOverview{}
+	for rows.Next() {
+		var raw string
+		var activity sql.NullString
+		var item WorkflowOverview
+		if err := rows.Scan(&raw, &activity, &item.ActiveRuns); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(raw), &item.Workflow); err != nil {
+			return nil, err
+		}
+		if err := restoreWorkflowPrivate(raw, &item.Workflow); err != nil {
+			return nil, err
+		}
+		if activity.Valid {
+			if err := json.Unmarshal([]byte(activity.String), &item.Activity); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}

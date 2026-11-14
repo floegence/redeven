@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/codeapp/appserver"
 	"github.com/floegence/redeven/internal/config"
 )
 
@@ -87,5 +88,76 @@ func TestAutomationFixedToolsReauthorizeAndDoNotRedirect(t *testing.T) {
 	}
 	if reads.Load() != 2 {
 		t.Fatal("revoked request reached source")
+	}
+}
+
+func TestAutomationAuthorityAcceptsExactLocalUIGrantAndRechecksCaps(t *testing.T) {
+	root := t.TempDir()
+	configPath := filepath.Join(root, "config.json")
+	cfg := &config.Config{LocalEnvironmentPublicID: "runtime_local_identity", PermissionPolicy: &config.PermissionPolicy{SchemaVersion: 1, LocalMax: &config.PermissionSet{Read: true, Write: true, Execute: true}}}
+	if err := config.Save(configPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+	store, err := automation.Open(filepath.Join(root, "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	local := appserver.LocalEnvSessionMeta(configPath)
+	for _, variant := range []string{"exact", "wrong_user", "wrong_namespace", "wrong_app", "wrong_environment"} {
+		t.Run(variant, func(t *testing.T) {
+			owner := automation.Owner{User: local.UserPublicID, Environment: local.EndpointID}
+			authority := automation.GrantAuthority{Namespace: local.NamespacePublicID, App: local.FloeApp, Read: true, Write: true, Execute: true}
+			switch variant {
+			case "wrong_user":
+				owner.User = "other"
+			case "wrong_namespace":
+				authority.Namespace = "other"
+			case "wrong_app":
+				authority.App = "other"
+			case "wrong_environment":
+				owner.Environment = "other"
+			}
+			d := automation.Definition{Format: 2, Title: "Local wait", Goal: "Run authorized local work", MaxConcurrent: 1, TimeoutSeconds: 30, Nodes: []automation.Node{{ID: "wait", Title: "Wait", Kind: "wait", Wait: &automation.Wait{Mode: "approval"}}}}
+			w, e := store.Create(t.Context(), owner, variant, d)
+			if e != nil {
+				t.Fatal(e)
+			}
+			p, e := store.Publish(t.Context(), owner, w.ID, w.Revision, automation.Grant{Enabled: true, Authority: authority, ExpiresAt: time.Now().Add(time.Hour)})
+			if e != nil {
+				t.Fatal(e)
+			}
+			r, e := store.CreateRun(t.Context(), owner, w.ID, "run-"+variant, p.Version, "test", time.Now())
+			if e != nil {
+				t.Fatal(e)
+			}
+			principal, e := automationAuthority(store, configPath)(t.Context(), owner, r)
+			if variant != "exact" {
+				if !errors.Is(e, automation.ErrUnauthorized) {
+					t.Fatal("mismatched local identity admitted", principal, e)
+				}
+				return
+			}
+			if e != nil || principal == nil || principal.CanAdmin || principal.ChannelID != "" || principal.SessionKind != "automation" {
+				t.Fatal("explicit local grant rejected or elevated", principal, e)
+			}
+			cfg.PermissionPolicy.LocalMax.Execute = false
+			if e = config.Save(configPath, cfg); e != nil {
+				t.Fatal(e)
+			}
+			if _, e = automationAuthority(store, configPath)(t.Context(), owner, r); !errors.Is(e, automation.ErrUnauthorized) {
+				t.Fatal("current cap ignored", e)
+			}
+			cfg.PermissionPolicy.LocalMax.Execute = true
+			if e = config.Save(configPath, cfg); e != nil {
+				t.Fatal(e)
+			}
+			if e = store.Revoke(t.Context(), owner, w.ID); e != nil {
+				t.Fatal(e)
+			}
+			if _, e = automationAuthority(store, configPath)(t.Context(), owner, r); !errors.Is(e, automation.ErrUnauthorized) {
+				t.Fatal("revocation ignored", e)
+			}
+		})
 	}
 }

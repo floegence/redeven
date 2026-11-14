@@ -3,7 +3,7 @@ import { Button, Checkbox } from "@floegence/floe-webapp-core/ui";
 import { ArrowRight, Layers } from "lucide-solid";
 import { AutomationChoice } from "./AutomationChoice";
 import { AutomationReferences } from "./AutomationReferences";
-import type { FlowNode } from "./api";
+import { dependencies, type FlowNode } from "./api";
 
 type Props = {
   tools: { name: string; schema: unknown }[];
@@ -234,7 +234,7 @@ export function AutomationControlEditor(props: Props) {
               { id: "", label: props.t("flow.once") },
               { id: "@items", label: props.t("flow.itemList") },
               ...props.nodes
-                .filter((node) => props.node.depends_on.includes(node.id))
+                .filter((node) => dependencies(props.node).includes(node.id))
                 .map((node) => ({ id: node.id, label: node.title })),
             ]}
             onChange={(value) =>
@@ -510,7 +510,7 @@ export function AutomationControlEditor(props: Props) {
           value={props.node.condition?.node_id ?? ""}
           disabled={props.disabled}
           items={props.nodes
-            .filter((node) => props.node.depends_on.includes(node.id))
+            .filter((node) => dependencies(props.node).includes(node.id))
             .map((node) => ({ id: node.id, label: node.title }))}
           onChange={(node_id) => condition({ node_id })}
         />
@@ -530,7 +530,7 @@ export function AutomationControlEditor(props: Props) {
         )}
       </Show>
       <For
-        each={props.node.depends_on.filter(
+        each={dependencies(props.node).filter(
           (id) =>
             props.nodes.find((node) => node.id === id)?.kind === "condition",
         )}

@@ -335,3 +335,33 @@ func TestAutomationCanonicalExecutionPublishesResultAndSharedContext(t *testing.
 		t.Fatal("run thread leaked to ordinary list", err)
 	}
 }
+
+func TestAutomationOptionsUseCanonicalToolPermissionMetadata(t *testing.T) {
+	opts := encodingIntegrationOptions(t, "http://127.0.0.1:9", &encodingComputerExecutor{})
+	svc, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	options, err := svc.AutomationOptions(t.Context(), testSendTurnMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	definitions := map[string]ToolDef{}
+	for _, def := range builtInToolDefinitions() {
+		definitions[def.Name] = normalizeToolPermissionMetadata(def)
+	}
+	if len(options.Tools) == 0 {
+		t.Fatal("empty tool catalog")
+	}
+	for _, tool := range options.Tools {
+		expected, _ := json.Marshal(definitions[tool.Name].Capabilities)
+		actual, _ := json.Marshal(tool.Capabilities)
+		if string(expected) != string(actual) {
+			t.Fatal("permission metadata drift", tool.Name, string(expected), string(actual))
+		}
+		if strings.HasPrefix(tool.Name, "automation_") || strings.HasPrefix(tool.Name, "tessiven_") || strings.HasPrefix(tool.Name, "plugin_author_") || tool.Name == "subagent_manage" || tool.Name == "user_ask" {
+			t.Fatal("work-owned tool leaked", tool.Name)
+		}
+	}
+}

@@ -447,3 +447,58 @@ func TestGenericMigrationRetainsUnknownAttemptsAndRollsBackUnsupportedDrafts(t *
 		})
 	}
 }
+
+func TestWorkflowOverviewProjectsActiveAndLatestRunsWithoutChangingDraft(t *testing.T) {
+	s, _, running := fixture(t, []Node{agent("one")})
+	ctx := t.Context()
+	running, err := s.UpdateRun(ctx, testOwner, running.ID, func(r *Run) error { r.Status = "running"; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer, err := s.CreateRun(ctx, testOwner, running.WorkflowID, "newer", 1, "test", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.UpdateRun(ctx, testOwner, newer.ID, func(r *Run) error { r.Status = "completed"; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, _ := s.Get(ctx, testOwner, running.WorkflowID)
+	w.Definition.Title = "Unpublished change"
+	w, err = s.Save(ctx, testOwner, w.ID, w.Revision, w.Definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overview, err := s.ListOverview(ctx, testOwner)
+	if err != nil || len(overview) != 1 {
+		t.Fatal(overview, err)
+	}
+	got := overview[0]
+	if got.Activity == nil || got.Activity.ID != running.ID || got.Activity.Status != "running" || got.ActiveRuns != 1 || got.PublishedRevision == got.Revision || got.Definition.Title != w.Definition.Title {
+		t.Fatal(got)
+	}
+	raw, _ := json.Marshal(got)
+	if strings.Contains(string(raw), "contributions") || strings.Contains(string(raw), "attempts") {
+		t.Fatal("overview leaked full execution payload")
+	}
+	other, err := s.ListOverview(ctx, Owner{"other", "env"})
+	if err != nil || len(other) != 0 {
+		t.Fatal("owner boundary", other, err)
+	}
+	_, err = s.UpdateRun(ctx, testOwner, running.ID, func(r *Run) error { r.Status = "failed"; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	overview, err = s.ListOverview(ctx, testOwner)
+	if err != nil || overview[0].ActiveRuns != 0 || overview[0].Activity.ID != newer.ID {
+		t.Fatal(overview, err)
+	}
+	_, err = s.Archive(ctx, testOwner, w.ID, w.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overview, err = s.ListOverview(ctx, testOwner)
+	if err != nil || len(overview) != 0 {
+		t.Fatal(overview, err)
+	}
+}

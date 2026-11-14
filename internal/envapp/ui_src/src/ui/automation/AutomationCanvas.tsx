@@ -25,7 +25,7 @@ import {
 import { NodeIcon } from "./AutomationNodeIcon";
 export { NodeIcon } from "./AutomationNodeIcon";
 import { FlowerIcon } from "../icons/FlowerIcon";
-import { descendants, layoutNodes, referenceFromText, type FlowNode } from "./api";
+import { dependencies, descendants, layoutNodes, referenceFromText, type FlowNode } from "./api";
 import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
 
 export const legacyNodeKinds: FlowNode["kind"][] = ["agent", "tool", "parallel", "condition", "join", "render", "deliver"];
@@ -111,7 +111,7 @@ export function AutomationCanvas(props: {
   const [selectedEdge, setSelectedEdge] = createSignal<{ source: string; target: string }>();
   let linkDrag: { pointer: number; element: HTMLElement; x: number; y: number; moved: boolean } | undefined;
   let suppressLinkClick = false;
-  const validLink = (source: string, target: string) => source !== target && !descendants(props.nodes, target).has(source) && !props.nodes.find(n => n.id === target)?.depends_on.includes(source) && props.nodes.find(n => n.id === target)?.kind !== "trigger";
+  const validLink = (source: string, target: string) => source !== target && !descendants(props.nodes, target).has(source) && !dependencies(props.nodes.find(n => n.id === target)).includes(source) && props.nodes.find(n => n.id === target)?.kind !== "trigger";
   const triggerSummary = (node: FlowNode) => {
     const cadence = node.trigger?.cadence;
     if (!cadence) return props.t(`flow.${node.trigger?.mode ?? "manual"}`);
@@ -417,7 +417,7 @@ export function AutomationCanvas(props: {
         }}
       >
         <svg class="automation-edges">
-          <For each={points()}>{target => <For each={target.node.depends_on}>{id => {
+          <For each={points()}>{target => <For each={dependencies(target.node)}>{id => {
             const source = () => points().find(p => p.node.id === id);
             const path = () => source() ? curve({ x: source()!.x + WIDTH, y: source()!.y + HEIGHT / 2 }, { x: target.x, y: target.y + HEIGHT / 2 }) : "";
             const chosen = () => selectedEdge()?.source === id && selectedEdge()?.target === target.node.id;
@@ -438,7 +438,7 @@ export function AutomationCanvas(props: {
               !!linkSource() &&
               linkSource() !== id &&
               !descendants(props.nodes, id).has(linkSource()) &&
-              !node().depends_on.includes(linkSource()) && node().kind !== "trigger";
+              !dependencies(node()).includes(linkSource()) && node().kind !== "trigger";
             return (
               <div
                 class="automation-node-wrap"

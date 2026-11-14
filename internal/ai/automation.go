@@ -314,8 +314,9 @@ type AutomationOptions struct {
 }
 
 type AutomationToolOption struct {
-	Name   string          `json:"name"`
-	Schema json.RawMessage `json:"schema"`
+	Name         string                `json:"name"`
+	Schema       json.RawMessage       `json:"schema"`
+	Capabilities []ToolCapabilityClass `json:"capabilities"`
 }
 
 func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (AutomationOptions, error) {
@@ -329,7 +330,8 @@ func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (Au
 			continue
 		}
 		if _, ok := tools.LookupDefinition(name); ok {
-			out.Tools = append(out.Tools, AutomationToolOption{Name: name, Schema: definition.InputSchema})
+			definition = normalizeToolPermissionMetadata(definition)
+			out.Tools = append(out.Tools, AutomationToolOption{Name: name, Schema: definition.InputSchema, Capabilities: definition.Capabilities})
 		}
 	}
 	models, err := s.ListModelsForSession(ctx, meta)

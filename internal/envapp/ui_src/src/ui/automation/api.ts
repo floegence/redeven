@@ -17,7 +17,7 @@ export type FlowNode = {
     | 'join'
     | 'render'
     | 'deliver';
-  depends_on: string[];
+  depends_on?: string[] | null;
   steps?: FlowNode[];
   branches?: Record<string, "true" | "false">;
   references?: FlowReference[];
@@ -53,6 +53,8 @@ export type Definition = {
   allow_partial: boolean;
 };
 export type Workflow = {
+  activity?: RunSummary;
+  active_runs?: number;
   trigger_states?: Record<string, { enabled: boolean; version: number }>;
   archived?: boolean;
   plugin?: { work_id: string; request_id: string };
@@ -142,6 +144,9 @@ export const request = <T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     ...(signal ? { signal } : {}),
   });
+// Root nodes from retained definitions may omit dependencies or serialize them as null.
+export const dependencies = (node: FlowNode | undefined): string[] => node?.depends_on ?? [];
+
 export function layoutNodes(nodes: FlowNode[]) {
   const depths = new Map<string, number>();
   const visiting = new Set<string>();
@@ -151,7 +156,7 @@ export function layoutNodes(nodes: FlowNode[]) {
     visiting.add(node.id);
     const result = Math.max(
       0,
-      ...node.depends_on.map((id) => {
+      ...dependencies(node).map((id) => {
         const parent = nodes.find((n) => n.id === id);
         return parent ? depth(parent) + 1 : 0;
       }),
@@ -174,7 +179,7 @@ export function descendants(nodes: FlowNode[], id: string): Set<string> {
   while (changed) {
     changed = false;
     for (const node of nodes)
-      if (!out.has(node.id) && node.depends_on.some((d) => out.has(d))) {
+      if (!out.has(node.id) && dependencies(node).some((d) => out.has(d))) {
         out.add(node.id);
         changed = true;
       }

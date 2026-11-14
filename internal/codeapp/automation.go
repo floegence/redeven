@@ -11,6 +11,7 @@ import (
 
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/codeapp/appserver"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/containerengine"
 	"github.com/floegence/redeven/internal/containerresource"
@@ -38,7 +39,15 @@ func automationAuthority(store *automation.Store, configPath string) func(contex
 			return nil, automation.ErrUnauthorized
 		}
 		cfg, err := config.Load(configPath)
-		if err != nil || cfg == nil || cfg.LocalEnvironmentPublicID != o.Environment {
+		if err != nil || cfg == nil {
+			return nil, automation.ErrUnauthorized
+		}
+		// Local UI uses a synthetic owner, distinct from the Runtime identity.
+		// Accept only the exact principal that minted the stored delegation.
+		local := appserver.LocalEnvSessionMeta(configPath)
+		localOwner := o.Environment == local.EndpointID && o.User == local.UserPublicID &&
+			g.Authority.Namespace == local.NamespacePublicID && g.Authority.App == local.FloeApp
+		if !localOwner && (o.Environment == local.EndpointID || cfg.LocalEnvironmentPublicID != o.Environment) {
 			return nil, automation.ErrUnauthorized
 		}
 		cap := cfg.PermissionPolicy.ResolveCap(o.User, g.Authority.App)

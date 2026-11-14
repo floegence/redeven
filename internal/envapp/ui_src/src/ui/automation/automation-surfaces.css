@@ -94,3 +94,23 @@
   .automation-choice { min-height: 44px; }
   .automation-control-sheet .automation-disclosure > summary { min-height: 44px; }
 }
+
+.automation-authorization { margin: 16px 0 12px; border-top: 1px solid var(--border); padding-top: 16px; }
+.automation-authorization h3 { font-size: 11px; font-weight: 500; color: var(--muted-foreground); margin: 0 0 10px; }
+.automation-authorization-scope { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.automation-authorization-scope li { display: flex; gap: 9px; align-items: center; font-size: 12px; line-height: 1.5; }
+.automation-authorization-scope svg { flex: none; color: var(--muted-foreground); }
+.automation-authorization .automation-disclosure { border-top: 0; padding-top: 0; }
+.automation-authorization-count { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.automation-authorization-tools { display: grid; gap: 12px; padding: 14px 0 4px; }
+.automation-authorization-tools label { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.automation-authorization .automation-tool-filter { margin-top: 12px; }
+.automation-library-card { position: relative; min-width: 0; }
+.automation-library-card .automation-flow-card { width: 100%; height: 100%; }
+.automation-card-actions { position: absolute; top: 12px; right: 12px; }
+.automation-card-menu { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted-foreground); background: var(--card); }
+.automation-card-menu:hover { background: var(--floe-state-hover); color: var(--foreground); }
+.automation-card-menu:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.automation-library-card footer { flex-wrap: wrap; }
+.automation-library-card footer .automation-status + .automation-status { margin-left: 0; }
+.automation-authorization .automation-disclosure > summary > span:first-child { margin-left: 0; font-size: 11px; }

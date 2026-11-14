@@ -86,7 +86,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	}
 	if len(parts) == 1 && parts[0] == "workflows" {
 		if r.Method == http.MethodGet {
-			v, e := g.automation.List(r.Context(), o)
+			v, e := g.automation.ListOverview(r.Context(), o)
 			writeAutomation(w, v, e)
 			return true
 		}
