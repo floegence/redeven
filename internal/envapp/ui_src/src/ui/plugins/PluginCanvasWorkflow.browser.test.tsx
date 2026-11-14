@@ -10,7 +10,7 @@ import { bindSessionHTTP } from '../services/sessionHTTP';
 import { I18nProvider } from '../i18n';
 import { writeStoredLanguagePreference } from '../i18n/storage';
 import { PluginCreationWorkspace } from './PluginCreationWorkspace';
-import { loadPluginComment, removePluginComposer } from './pluginComposerPersistence';
+import { loadPluginComment, removePluginComposer, savePluginComment } from './pluginComposerPersistence';
 import { screenshotSHA256 } from './pluginCommentSnapshot';
 import { buildDesktopWindowChromeStyleText } from '../../../../../../desktop/src/shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../../../../../../desktop/src/shared/windowChromePlatform';
@@ -241,6 +241,23 @@ it('attaches the entire preview from the toolbar without inventing a selected po
   expect(capture.annotation).toEqual({ kind: 'rectangle', x: 0, y: 0, width: capture.width, height: capture.height });
   await expect.element(page.getByText('Entire preview', { exact: true })).toBeVisible();
   expect(document.querySelector('[data-floe-image-annotation]')).toBeNull();
+});
+
+it('keeps an existing screenshot draft without annotation available for review and completion', async () => {
+  const first = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(first.host);
+  const capture = (await loadPluginComment(id))!.capture!;
+  dispose?.(); release?.(); first.host.remove();
+  await savePluginComment(id, { schema: 1, text: 'Finish this retained comment', capture: { ...capture, annotation: undefined } });
+  const second = mount();
+  await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeDisabled();
+  await page.getByRole('button', { name: 'View or adjust screenshot' }).click();
+  await expect.poll(() => document.querySelector('.plugin-comment-detail')?.closest('[data-floe-dialog-overlay-root]')?.getAttribute('data-floating-presence')).toBe('open');
+  await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number }) => Promise<void> }).selectPluginScreenshotPoint({ x: .5, y: .5 });
+  await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Close comment' }).click();
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
+  expect((await loadPluginComment(id))!.capture!.sha256).toBe(capture.sha256);
+  expect(second.submit).not.toHaveBeenCalled();
 });
 
 it('maps the selected point into the visible screenshot when the preview extends below the viewport', async () => {

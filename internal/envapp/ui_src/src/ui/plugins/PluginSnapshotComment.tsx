@@ -45,6 +45,7 @@ export function PluginSnapshotComment(props: {
     onCleanup(() => URL.revokeObjectURL(objectURL));
   });
   const locked = () => props.capturing || props.sending;
+  const attachmentURL = createMemo(() => annotatedURL() || (props.draft.capture?.annotation ? '' : url()));
   const annotationDisabled = createMemo(() => locked() || !showAnnotation());
   const annotationPanning = createMemo(() => panning() && zoom() > 1);
   const coordinateLabel = () => {
@@ -63,11 +64,11 @@ export function PluginSnapshotComment(props: {
       containsTarget={target => target instanceof Element && Boolean(target.closest('.plugin-comment-detail'))}
       attachment={{ label: i18n.t('uiCopy.plugin.creation.uploadScreenshot'), accept: 'image/png', onFiles: files => { if (!locked() && files[0]) props.onUpload(files[0]); } }}
       tools={<Button size="sm" variant="ghost" icon={Camera} aria-label={i18n.t('uiCopy.plugin.creation.retakeScreenshot')} disabled={locked()} onClick={props.onCapture} />}
-      references={<button type="button" class="plugin-comment-attachment" disabled={!annotatedURL() || props.preparing || locked()}
+      references={<button type="button" class="plugin-comment-attachment" disabled={!attachmentURL() || props.preparing || locked()}
         aria-label={i18n.t('uiCopy.plugin.creation.inspectScreenshot')} onClick={() => setInspecting(true)}>
         <span class="plugin-comment-attachment-image">
-          <Show when={annotatedURL()} fallback={<Camera size={24} />}><img src={annotatedURL()} alt={i18n.t('uiCopy.plugin.creation.sentScreenshot')} /></Show>
-          <Show when={annotatedURL()}><Maximize2 size={14} class="plugin-comment-attachment-expand" /></Show>
+          <Show when={attachmentURL()} fallback={<Camera size={24} />}><img src={attachmentURL()} alt={i18n.t('uiCopy.plugin.creation.sentScreenshot')} /></Show>
+          <Show when={attachmentURL()}><Maximize2 size={14} class="plugin-comment-attachment-expand" /></Show>
         </span>
         <span class="plugin-comment-attachment-description">
           <strong>{i18n.t(props.capturing || props.preparing ? 'uiCopy.plugin.creation.preparingScreenshot' : 'uiCopy.plugin.creation.screenshotAttachment')}</strong>
