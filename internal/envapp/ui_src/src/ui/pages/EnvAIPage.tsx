@@ -54,6 +54,8 @@ function createEnvFlowerSurfaceCopy(i18n: I18nHelpers, locale: string) {
 
 export type EnvAIPageProps = Readonly<{
   draftCoordinator: FlowerComposerDraftCoordinator;
+  /** Inspect an existing conversation without granting mutation authority. */
+  readOnly?: boolean;
   embeddedConversation?: FlowerEmbeddedConversation;
   prepareTurnRoute?: (requestID: string) => Promise<string>;
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
@@ -123,8 +125,8 @@ export function EnvAIPage(props: EnvAIPageProps) {
       const state = readinessController.snapshot().state;
       return !signal.aborted && (state === 'ready' || state === 'degraded');
     },
-    canManageExtensions: () => accessConfirmed() && Boolean(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner),
-    get canMutate() { return accessConfirmed() && Boolean(
+    canManageExtensions: () => !props.readOnly && accessConfirmed() && Boolean(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner),
+    get canMutate() { return !props.readOnly && accessConfirmed() && Boolean(
       env.env()?.permissions?.can_read
       && env.env()?.permissions?.can_write
       && env.env()?.permissions?.can_execute,

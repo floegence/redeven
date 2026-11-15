@@ -1,4 +1,5 @@
 import {
+  type JSX,
   For,
   Show,
   createEffect,
@@ -60,6 +61,9 @@ const WIDTH = 248,
   HEIGHT = 136;
 export function AutomationCanvas(props: {
   active: boolean;
+  inspect?: boolean;
+  progress?: (id: string) => JSX.Element;
+  blockCount?: (id: string) => number;
   legacy?: boolean;
   nested?: boolean;
   nodes: FlowNode[];
@@ -85,6 +89,7 @@ export function AutomationCanvas(props: {
   onFlower: () => void;
   flowerDisabled: boolean;
 }) {
+  const editable = () => props.canEdit && !props.inspect;
   const kinds = () => props.legacy ? legacyNodeKinds : nodeKinds.filter(kind => !props.nested || kind !== "trigger");
   const stored = readUIStorageJSON(props.storageKey, null) as {
     viewport?: View;
@@ -355,7 +360,7 @@ export function AutomationCanvas(props: {
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
-      if (props.canEdit) {
+      if (editable()) {
         if (event.shiftKey) props.onRedo();
         else props.onUndo();
       }
@@ -363,7 +368,7 @@ export function AutomationCanvas(props: {
     if (
       (event.key === "Delete" || event.key === "Backspace") &&
       (props.selected || selectedEdge()) &&
-      props.canEdit
+      editable()
     ) {
       event.preventDefault();
       const edge = selectedEdge();
@@ -373,6 +378,7 @@ export function AutomationCanvas(props: {
   return (
     <div
       class="automation-canvas"
+      classList={{ "automation-canvas-inspect": props.inspect }}
       tabIndex={-1}
       ref={host}
       onKeyDown={key}
@@ -384,7 +390,7 @@ export function AutomationCanvas(props: {
         const kind = event.dataTransfer?.getData(
           "application/x-redeven-node",
         ) as FlowNode["kind"];
-        if (!props.canEdit || !kinds().includes(kind)) return;
+        if (!editable() || !kinds().includes(kind)) return;
         event.preventDefault();
         props.onAdd(kind, undefined, world(event.clientX, event.clientY));
       }}
@@ -403,6 +409,7 @@ export function AutomationCanvas(props: {
           setLinkSource("");
         }}
         onCanvasContextMenu={(event) => {
+          if (props.inspect) return;
           setMenu({
             x: event.clientX,
             y: event.clientY,
@@ -421,8 +428,8 @@ export function AutomationCanvas(props: {
             const source = () => points().find(p => p.node.id === id);
             const path = () => source() ? curve({ x: source()!.x + WIDTH, y: source()!.y + HEIGHT / 2 }, { x: target.x, y: target.y + HEIGHT / 2 }) : "";
             const chosen = () => selectedEdge()?.source === id && selectedEdge()?.target === target.node.id;
-            return <Show when={source()}><g classList={{ "is-selected": chosen() }} role="button" tabindex="0" aria-label={`${source()!.node.title} → ${target.node.title}`} data-floe-canvas-interactive="true" onPointerDown={event => { event.stopPropagation(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); } if ((event.key === "Delete" || event.key === "Backspace") && props.canEdit) { event.preventDefault(); event.stopPropagation(); props.onDisconnect?.(id, target.node.id); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } }}>
-              <path d={path()} class="automation-edge-line" classList={{ "is-selected": chosen() || props.selected === id || props.selected === target.node.id }} />
+            return <Show when={source()}><g classList={{ "is-selected": chosen() }} role={props.inspect ? undefined : "button"} tabindex={props.inspect ? undefined : "0"} aria-label={`${source()!.node.title} → ${target.node.title}`} data-floe-canvas-interactive="true" onPointerDown={event => { event.stopPropagation(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); } if ((event.key === "Delete" || event.key === "Backspace") && editable()) { event.preventDefault(); event.stopPropagation(); props.onDisconnect?.(id, target.node.id); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } }}>
+              <path d={path()} class="automation-edge-line" data-state={props.inspect ? props.status(target.node.id) : undefined} classList={{ "is-selected": chosen() || props.selected === id || props.selected === target.node.id }} />
               <path d={path()} class="automation-edge-hit" />
               <rect x={(source()!.x + WIDTH + target.x) / 2 - 12} y={(source()!.y + target.y) / 2 + HEIGHT / 2 - 12} width="24" height="24" fill="transparent" pointer-events="all" />
               <Show when={target.node.branches?.[id]}><text x={(source()!.x + WIDTH + target.x) / 2} y={(source()!.y + target.y) / 2 + HEIGHT / 2 - 9}>{props.t(target.node.branches?.[id] === "true" ? "flow.matches" : "flow.otherwise")}</text></Show>
@@ -442,8 +449,8 @@ export function AutomationCanvas(props: {
             return (
               <div
                 class="automation-node-wrap"
-              onDragOver={event => { if (props.canEdit && props.onReference && event.dataTransfer?.types.some(type => ["text/plain", "text/uri-list"].includes(type))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}
-              onDrop={event => { if (!props.canEdit || !props.onReference) return; const reference = referenceFromText(event.dataTransfer?.getData("text/uri-list") || event.dataTransfer?.getData("text/plain") || ""); if (reference) { event.preventDefault(); event.stopPropagation(); props.onReference(node().id, reference); } }}
+              onDragOver={event => { if (editable() && props.onReference && event.dataTransfer?.types.some(type => ["text/plain", "text/uri-list"].includes(type))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}
+              onDrop={event => { if (!editable() || !props.onReference) return; const reference = referenceFromText(event.dataTransfer?.getData("text/uri-list") || event.dataTransfer?.getData("text/plain") || ""); if (reference) { event.preventDefault(); event.stopPropagation(); props.onReference(node().id, reference); } }}
                 style={{ left: `${point().x}px`, top: `${point().y}px` }}
                 data-node-id={id}
                 data-floe-canvas-interactive="true"
@@ -451,6 +458,7 @@ export function AutomationCanvas(props: {
                 <button
                   type="button"
                   class="automation-node"
+                  data-state={props.inspect ? props.status(id) : undefined}
                   classList={{ selected: props.selected === id, "is-block": !!node().steps, "is-link-target": linkTarget() === id }}
                   aria-pressed={props.selected === id}
                   aria-label={node().title}
@@ -464,7 +472,7 @@ export function AutomationCanvas(props: {
                   onContextMenu={(event) => openMenu(event, id)}
                   onKeyDown={(event) => {
                     if (
-                      props.canEdit &&
+                      editable() &&
                       [
                         "ArrowLeft",
                         "ArrowRight",
@@ -504,7 +512,7 @@ export function AutomationCanvas(props: {
                       openMenu(event, id);
                   }}
                   onPointerDown={(event) => {
-                    if (event.button !== 0 || !props.canEdit) return;
+                    if (event.button !== 0 || !editable()) return;
                     event.stopPropagation();
                     suppressClick = false;
                     props.onSelect(id);
@@ -532,7 +540,7 @@ export function AutomationCanvas(props: {
                   </header>
                   <Show when={node().references?.length}><span class="automation-node-references"><For each={node().references?.slice(0, 2)}>{reference => <span>{reference.label}</span>}</For><Show when={(node().references?.length ?? 0) > 2}><span>+{node().references!.length - 2}</span></Show></span></Show>
                   <footer>
-                    <Show when={node().kind === "trigger" && node().trigger?.mode !== "manual"}><span class="automation-trigger-state" data-enabled={props.triggerEnabled?.(id) === true}>{props.t(props.triggerEnabled?.(id) ? "flow.enabled" : "flow.paused")}</span></Show>
+                    <Show when={!props.inspect && node().kind === "trigger" && node().trigger?.mode !== "manual"}><span class="automation-trigger-state" data-enabled={props.triggerEnabled?.(id) === true}>{props.t(props.triggerEnabled?.(id) ? "flow.enabled" : "flow.paused")}</span></Show>
                     <Show
                       when={props.status(id)}
                       fallback={
@@ -556,17 +564,18 @@ export function AutomationCanvas(props: {
                         {props.t(`states.${props.status(id)}`)}
                       </span>
                     </Show>
+                    <Show when={props.progress?.(id)}>{value => <span class="automation-node-progress">{value()}</span>}</Show>
                   </footer>
                 </button>
-                <Show when={node().steps}><button class="automation-block-open" aria-label={`${props.t("flow.openBlock")} ${node().title}`} onClick={() => props.onOpenBlock?.(id)}><span>{node().steps!.length}</span><ArrowRight size={13} /></button></Show>
-                <button
+                <Show when={node().steps}><button class="automation-block-open" aria-label={`${props.t("flow.openBlock")} ${node().title}`} onClick={() => props.onOpenBlock?.(id)}><span>{props.blockCount?.(id) ?? node().steps!.length}</span><ArrowRight size={13} /></button></Show>
+                <Show when={!props.inspect}><button
                   class="automation-node-menu"
                   aria-label={props.t("stepActions")}
                   onClick={(event) => openMenu(event, id)}
                 >
                   <MoreHorizontal size={15} />
-                </button>
-                <Show when={props.canEdit}>
+                </button></Show>
+                <Show when={editable()}>
                   <button
                     class="automation-port automation-port-in"
                     classList={{ available: canConnect(), snapped: linkTarget() === id }}
@@ -602,7 +611,7 @@ export function AutomationCanvas(props: {
           </Button>
         </div>
       </Show>
-      <div class="automation-canvas-top-tools">
+      <Show when={!props.inspect}><div class="automation-canvas-top-tools">
         <Button
           variant="ghost"
           size="sm"
@@ -622,8 +631,8 @@ export function AutomationCanvas(props: {
               size="icon"
               title={props.t(`kinds.${kind}`)}
               aria-label={props.t(`kinds.${kind}`)}
-              disabled={!props.canEdit}
-              draggable={props.canEdit}
+              disabled={!editable()}
+              draggable={editable()}
               onDragStart={(event) =>
                 event.dataTransfer?.setData("application/x-redeven-node", kind)
               }
@@ -636,7 +645,7 @@ export function AutomationCanvas(props: {
             </Button>
           )}
         </For>
-      </nav>
+      </nav></Show>
       <div class="automation-view-tools">
         <Button
           variant="ghost"
@@ -714,7 +723,7 @@ export function AutomationCanvas(props: {
                     <Button
                       variant="ghost"
                       role="menuitem"
-                      disabled={!props.canEdit}
+                      disabled={!editable()}
                       onClick={() => {
                         props.onAdd(kind, undefined, m().point);
                         dismiss();
@@ -736,12 +745,12 @@ export function AutomationCanvas(props: {
                 }}
               >
                 <SlidersHorizontal size={15} />
-                {props.t("editStep")}
+                {props.t(props.inspect ? "runView.details" : "editStep")}
               </Button>
-              <Button
+              <Show when={!props.inspect}><Button
                 variant="ghost"
                 role="menuitem"
-                disabled={!props.canEdit}
+                disabled={!editable()}
                 onClick={() => {
                   props.onAdd(props.legacy ? "agent" : "task", m().id);
                   dismiss();
@@ -753,7 +762,7 @@ export function AutomationCanvas(props: {
               <Button
                 variant="ghost"
                 role="menuitem"
-                disabled={!props.canEdit}
+                disabled={!editable()}
                 onClick={() => {
                   props.onDuplicate(m().id!);
                   dismiss();
@@ -765,7 +774,7 @@ export function AutomationCanvas(props: {
               <Button
                 variant="ghost-destructive"
                 role="menuitem"
-                disabled={!props.canEdit}
+                disabled={!editable()}
                 onClick={() => {
                   props.onRemove(m().id!);
                   dismiss();
@@ -773,7 +782,7 @@ export function AutomationCanvas(props: {
               >
                 <Trash2 size={15} />
                 {props.t("remove")}
-              </Button>
+              </Button></Show>
             </Show>
           </SurfaceFloatingLayer>
         )}

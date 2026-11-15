@@ -794,6 +794,19 @@ export function registerEnvAIPageSendTests() {
       } finally { dispose(); }
     });
 
+    it('keeps explicit inspection read-only even with writable environment permissions', async () => {
+      const { host, dispose } = await renderPage(true, { readOnly: true });
+      try {
+        const editor = host.querySelector<HTMLTextAreaElement>('textarea')!;
+        editor.value = 'Do not submit from inspection';
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        expect(host.querySelector<HTMLButtonElement>('.flower-composer-submit')!.disabled).toBe(true);
+        editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await flush();
+        expect(mocks.fetchLocalApiJSONMock.mock.calls.filter(([url, init]) => url.endsWith('/turns') && init?.method === 'POST')).toHaveLength(0);
+      } finally { dispose(); }
+    });
+
     it('renders the shared Flower layout with New chat, thread history, settings, and model visibility', async () => {
       const { host, dispose } = await renderPage();
       try {

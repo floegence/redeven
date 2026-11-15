@@ -83,6 +83,7 @@ import { starterDefinition, type Starter } from "./templates";
 import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationControlEditor } from "./AutomationControlEditor";
 import { AutomationRunInput } from "./AutomationRunInput";
+import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { AutomationRunFiles } from "./AutomationRunFiles";
 import { AutomationArtifacts } from "./AutomationArtifacts";
 import { AutomationFlowerPanel, type AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
@@ -100,6 +101,7 @@ export type AutomationWorkspaceProps = {
   openFiles?: (path: string) => void;
   previewFile?: (path: string) => void;
   renderFlower?: (props: AutomationFlowerSurfaceProps) => JSX.Element;
+  renderRunFlower?: (props: Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute">) => JSX.Element;
 };
 const terminal = (state: string) =>
   ["completed", "failed", "partial", "canceled"].includes(state);
@@ -136,7 +138,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [issues, setIssues] = createSignal<
     { node_id?: string; field: string; code: string }[]
   >([]);
-  const [receipts, setReceipts] = createSignal<Record<string, unknown>>({});
   const [filter, setFilter] = createSignal("all");
   const [inspector, setInspector] = createSignal<"node" | "workflow" | "">("");
   const [flowerOpen, setFlowerOpen] = createSignal(false);
@@ -197,7 +198,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   let grantSequence = 0;
   function openGrant(run = false) { grantSequence++; setRunAfterGrant(run); setPanel("grant"); }
   function closeGrant() { grantSequence++; setRunAfterGrant(false); setPanel(""); }
-  const [runNodeLimit, setRunNodeLimit] = createSignal(100);
   const [runInputOpen, setRunInputOpen] = createSignal(false);
   const [archiveTarget, setArchiveTarget] = createSignal<Workflow>();
   const [intervalUnit, setIntervalUnit] = createSignal(3600000);
@@ -345,7 +345,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setThread("");
     setPanel("");
     setIssues([]);
-    setReceipts({});
     setError("");
     setConflict(!!cached?.revision && cached.revision !== item.revision);
     setReviewedWorkflow(undefined);
@@ -1129,7 +1128,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           <input
             class="automation-title"
             aria-label={t("workflow")}
-            value={draft()?.title ?? ""}
+            readOnly={tab() === "runs"}
+            value={tab() === "runs" && run() ? run()!.definition.title : draft()?.title ?? ""}
             onInput={(e) =>
               edit((d) => {
                 d.title = e.currentTarget.value;
@@ -1137,7 +1137,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             }
             disabled={!props.canWrite || !!flow()?.plugin}
           />
-          <Show when={!emptyDraft() || history().length || future().length}>
+          <Show when={tab() !== "runs" && (!emptyDraft() || history().length || future().length)}>
           <Button
             variant="ghost"
             size="sm"
@@ -1158,13 +1158,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </Button>
           </Show>
           <Show when={!emptyDraft() || dirty()}><span class="automation-version">
-            {dirty()
+            {tab() === "runs" && run() ? `v${run()!.definition_version}` : dirty()
               ? t("dirty")
               : flow()?.published_version
                 ? `${t("published")} · v${flow()?.published_version}`
                 : t("draft")}
           </span></Show>
-          <div class="automation-toolbar-actions">
+          <Show when={tab() !== "runs"}><div class="automation-toolbar-actions">
             <Button
               variant="ghost"
               size="sm"
@@ -1218,7 +1218,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               {t("run")}
             </Button>
             </Show>
-          </div>
+          </div></Show>
         </header>
         <Show when={conflict()}>
           <div class="automation-conflict" role="status">
@@ -1259,7 +1259,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               </Button>
             )}
           </For>
-          <Show when={tab() !== "canvas"}>
+          <Show when={tab() !== "canvas" && tab() !== "runs"}>
             {" "}
             <Button
               variant="ghost"
@@ -1341,7 +1341,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               />}</Show>
             </div>
             <Show when={tab() === "runs" || tab() === "context"}>
-              <section class="automation-results">
+              <section class="automation-results" classList={{ "automation-run-results": tab() === "runs" }}>
                 <header class="automation-run-picker">
                   <h2>{t(tab())}</h2>
                   <Show when={runs().length > 0}>
@@ -1474,105 +1474,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </Show>
                       </header>
                       <Show when={tab() === "runs"}>
-                        <For each={(current().execution ?? current().definition.nodes).slice(0, runNodeLimit())}>
-                          {(n) => (
-                            <details class="automation-run-group" open>
-                              <summary>
-                                <NodeIcon kind={n.kind} size={20} /><strong>{n.title}</strong><Show when={n.origin}><small class="automation-run-origin">{n.assigned_item?.label || n.assigned_item?.id || n.origin}{n.iteration ? ` · ${n.iteration}` : ""}</small></Show>
-                                <span class="automation-run-count">
-                                  {
-                                    latestAttempts(current(), n.id).filter(
-                                      (a) => a.state === "completed",
-                                    ).length
-                                  }
-                                  /{latestAttempts(current(), n.id).length}
-                                </span><ChevronDown size={14} aria-hidden="true" />
-                              </summary>
-                              <For each={latestAttempts(current(), n.id)}>
-                                {(a) => (
-                                  <div class="automation-attempt">
-                                    <Show when={a.item}><span class="automation-attempt-item">{a.item?.label ?? a.item?.id}</span></Show>
-                                    <span
-                                      class="automation-status"
-                                      data-state={a.state}
-                                    >
-                                      {status(a.state)}
-                                    </span>
-                                    <small>
-                                      {t("attempt")} {a.number} · {t("basis")}{" "}
-                                      {a.context_revision}
-                                    </small>
-                                    <Show when={a.state === "unknown"}>
-                                      <p class="automation-unknown-help">
-                                        {t("unknownHelp")}
-                                      </p>
-                                    </Show>
-                                    <Show when={a.error}>
-                                      <code>{a.error}</code>
-                                    </Show>
-                                    <Show when={a.state === "review"}>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={!props.canWrite || busy()}
-                                        onClick={() =>
-                                          void action(async () => {
-                                            setRun(
-                                              await request<Run>(
-                                                `/runs/${current().id}/${current().definition.format === 2 ? "resume" : "approve"}`,
-                                                { attempt_id: a.id },
-                                              ),
-                                            );
-                                          })
-                                        }
-                                      >
-                                        {t(current().definition.format === 2 ? "flow.resume" : "approve")}
-                                      </Button>
-                                    </Show>
-                                    <Show when={a.thread_id}>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={busy()}
-                                        onClick={() =>
-                                          void action(async () => {
-                                            const receipt = await request(
-                                              `/runs/${current().id}/attempts/${a.id}/context`,
-                                            );
-                                            setReceipts((v) => ({
-                                              ...v,
-                                              [a.id]: receipt,
-                                            }));
-                                          })
-                                        }
-                                      >
-                                        {t("contextReceipt")}
-                                      </Button>
-                                      <Show when={receipts()[a.id]}>
-                                        <pre class="automation-receipt" tabIndex={0}>
-                                          {JSON.stringify(
-                                            receipts()[a.id],
-                                            null,
-                                            2,
-                                          )}
-                                        </pre>
-                                      </Show>
-                                    </Show>
-                                    <Show when={a.result !== undefined}>
-                                      <details class="automation-result-detail">
-                                        <summary>{t("result")}</summary>
-                                        <pre tabIndex={0}>
-                                          {JSON.stringify(a.result, null, 2)}
-                                        </pre>
-                                      </details>
-                                    </Show>
-                                  </div>
-                                )}
-                              </For>
-                            </details>
-                          )}
-                        </For>
-                        <Show when={(current().execution ?? current().definition.nodes).length > runNodeLimit()}><Button variant="ghost" onClick={() => setRunNodeLimit(value => value + 100)}>{t("expand")}</Button></Show>
+                        <Show when={current().id} keyed>{runID => <AutomationRunCanvas run={current()} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
+                          onFiles={() => setTab("artifacts")}
+                          onResume={attemptID => void action(async () => {
+                            const updated = await request<Run>(`/runs/${runID}/${current().definition.format === 2 ? "resume" : "approve"}`, { attempt_id: attemptID });
+                            if (!disposed && run()?.id === runID && updated.revision >= (run()?.revision ?? 0)) setRun(updated);
+                          })}
+                        />}</Show>
                       </Show>
                       <Show when={tab() === "context"}>
                         <div class="automation-context-list">

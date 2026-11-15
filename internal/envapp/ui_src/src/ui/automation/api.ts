@@ -1,6 +1,7 @@
 import { fetchSessionJSON } from '../services/sessionHTTP';
 export type FlowNode = {
   origin?: string;
+  groups?: string[];
   assigned_item?: { id: string; label?: string };
   iteration?: number;
   id: string;

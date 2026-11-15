@@ -20,6 +20,7 @@ declare module "vitest/browser" {
   }
 }
 import { AutomationWorkspace } from "./AutomationWorkspace";
+import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { AutomationRunFiles } from "./AutomationRunFiles";
 import { AutomationRunInput } from "./AutomationRunInput";
 import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
@@ -39,6 +40,8 @@ const state = vi.hoisted(() => ({
   creates: [] as { request_id: string; definition: Definition }[],
   issues: [] as { node_id?: string; field: string; code: string }[],
   run: undefined as Run | undefined,
+  runHistory: [] as Run[],
+  runMutationWait: undefined as Promise<void> | undefined,
   saveWait: undefined as Promise<void> | undefined,
   previewWait: undefined as Promise<void> | undefined,
   workflowWait: undefined as Promise<void> | undefined,
@@ -175,7 +178,15 @@ vi.mock("../services/sessionHTTP", () => ({
       return state.archived ? [] : [workflow];
     }
     if (path.endsWith("/run")) { if (state.runUnauthorized) throw new LocalApiError({ message: "Authorization required", status: 403, code: "AUTOMATION_UNAUTHORIZED" }); state.runRequest = JSON.parse(options.body!); return { ...state.run, id: "large", workflow_id: "flow", definition, status: "ready", scheduled_at: state.runRequest!.scheduled_at, attempts: [], artifacts: [], contributions: [] }; }
-    if (path.endsWith("/runs")) return state.run ? [state.run] : [];
+    if (/\/runs\/[^/]+\/(cancel|retry)$/.test(path)) {
+      const target = structuredClone(state.run!);
+      await state.runMutationWait;
+      state.run = { ...target, revision: target.revision + 1, status: path.endsWith("/cancel") ? "canceled" : "running" };
+      return state.run;
+    }
+    if (path.endsWith("/runs")) return state.run ? [state.run, ...state.runHistory] : [];
+    const historical = state.runHistory.find(item => path.endsWith(`/runs/${item.id}`));
+    if (historical) return historical;
     if (path.endsWith("/runs/large")) return state.run;
     if (path.endsWith("/runs/large/files")) {
       state.filePaths.push(JSON.parse(options.body!).path);
@@ -213,7 +224,7 @@ afterEach(() => {
   state.archived = false;
   state.creates = []; state.createWait = undefined; state.createError = false; state.flowerSurface = undefined;
   state.issues = [];
-  state.run = undefined;
+  state.run = undefined; state.runHistory = []; state.runMutationWait = undefined;
   state.saveWait = undefined;
   state.previewWait = undefined;
   state.workflowWait = undefined;
@@ -523,6 +534,24 @@ it("saves a zero-step draft, undoes the final removal, and adds a first step man
   expect(state.saved?.nodes).toHaveLength(1);
   expect(state.saved?.nodes[0].kind).toBe("tool");
 });
+it("inspects a saved run on a read-only canvas independent of the edited definition", async () => {
+  state.run = {
+    id: "large", workflow_id: "flow", definition_version: 1,
+    definition: { title: "Original flow", goal: "", model: "provider/model", working_directory: "/work", max_concurrent: 1, timeout_seconds: 600, allow_partial: false,
+      nodes: [{ id: "original", title: "Original task", kind: "task", instruction: "Keep the original evidence" }] },
+    status: "running", revision: 2, context_revision: 1, scheduled_at: "2026-11-15T12:00:00Z", contributions: [], artifacts: [],
+    attempts: [{ id: "a", node_id: "original", number: 1, state: "submitted", context_revision: 1 }],
+  };
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: /^Runs/ }).click();
+  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
+  await page.getByRole("menuitem").first().click();
+  await expect.poll(() => host.querySelectorAll(".automation-run-canvas .automation-node").length).toBe(1);
+  await page.getByRole("button", { name: "Original task", exact: true }).click();
+  await expect.element(page.getByText("Keep the original evidence", { exact: true })).toBeVisible();
+  expect(host.querySelectorAll(".automation-run-canvas .automation-port, .automation-run-canvas .automation-dock").length).toBe(0);
+  await expect.element(page.getByRole("button", { name: "Save", exact: true })).not.toBeInTheDocument();
+});
 it("keeps 500 parallel item identities inspectable with reachable controls", async () => {
   const definition: Definition = {
     title: "Cluster fleet",
@@ -566,15 +595,13 @@ it("keeps 500 parallel item identities inspectable with reachable controls", asy
   await page.getByRole("button", { name: /^Runs/ }).click();
   await page.getByRole("button", { name: "Runs", exact: true }).last().click();
   await page.getByRole("menuitem").first().click();
-  await expect
-    .poll(() => host.querySelectorAll(".automation-attempt").length)
-    .toBe(500);
-  expect(host.querySelector(".automation-attempt")?.textContent).toContain(
-    "Cluster 0",
-  );
-  expect(
-    host.querySelectorAll(".automation-attempt")[499].textContent,
-  ).toContain("Cluster 499");
+  await page.getByRole("button", { name: "Fleet", exact: true }).click();
+  await expect.poll(() => document.querySelectorAll(".automation-run-inspector .automation-attempt").length).toBe(1);
+  expect(document.querySelector(".automation-run-inspector .automation-attempt")?.textContent).toContain("Cluster 499");
+  await page.getByRole("button", { name: "Attempt", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Cluster 0 · Attempt 1 · Completed", exact: true }).click();
+  expect(document.querySelector(".automation-run-inspector .automation-attempt")?.textContent).toContain("Cluster 0");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await expect
     .element(page.getByRole("button", { name: "Stop run", exact: true }))
     .toBeVisible();
@@ -1141,7 +1168,7 @@ it("removes an invalid parallel item without retaining a hidden error", async ()
   await expect.poll(() => state.saved?.nodes[2].items).toEqual([]);
 });
 
-it("can undo layout while viewing run history and return to the restored canvas", async () => {
+it("retains layout history when returning from the read-only run view", async () => {
   const warnings = vi.spyOn(console, "warn");
   await mount(1200, true, false);
   const node = () =>
@@ -1154,8 +1181,9 @@ it("can undo layout while viewing run history and return to the restored canvas"
   );
   expect(node().style.cssText).not.toBe(before);
   await page.getByRole("button", { name: /^Runs/ }).click();
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Undo", exact: true })).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect(node().style.cssText).toBe(before);
   expect(
     warnings.mock.calls
@@ -1939,4 +1967,147 @@ it("does not publish after closing authorization while a starter is being persis
   release();
   await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
   expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
+});
+
+function runCanvasFixture(): Run {
+  const nodes: Definition["nodes"] = [
+    { id: "start", title: "Daily trigger", kind: "trigger", trigger: { mode: "manual", overlap: "skip", capacity: 1, queue_limit: 0 } },
+    { id: "fleet", title: "Inspect clusters", kind: "parallel", depends_on: ["start"], steps: [{ id: "inspect", title: "Inspect services", kind: "task" }] },
+    { id: "report", title: "Prepare the report", kind: "task", depends_on: ["fleet"], instruction: "Review the evidence and write the daily report.", references: [{ id: "ref", kind: "text", label: "Report requirements", value: "Keep the evidence links.", mode: "fixed" }] },
+  ];
+  return { id: "inspection", workflow_id: "flow", definition_version: 3, definition: { format: 2, title: "Daily inspection", goal: "Inspect the fleet", model: "provider/model", working_directory: "/work", max_concurrent: 4, timeout_seconds: 600, allow_partial: false, nodes },
+    execution: [...nodes,
+      { id: "east", title: "Inspect services", kind: "task", origin: "fleet/inspect", groups: ["fleet"], assigned_item: { id: "east", label: "East cluster" }, instruction: "Check service health and preserve the evidence." },
+      { id: "west", title: "Inspect services", kind: "loop", origin: "fleet/inspect", groups: ["fleet"], assigned_item: { id: "west", label: "West cluster" }, steps: [{ id: "check", title: "Check readiness", kind: "task" }] },
+      { id: "west-1", title: "Check readiness", kind: "task", origin: "fleet/inspect/check", groups: ["fleet", "west"], assigned_item: { id: "west", label: "West cluster" }, iteration: 1 },
+      { id: "west-2", title: "Check readiness", kind: "task", origin: "fleet/inspect/check", groups: ["fleet", "west"], assigned_item: { id: "west", label: "West cluster" }, iteration: 2 },
+    ], status: "running", revision: 4, context_revision: 3, scheduled_at: "2026-11-15T12:00:00Z", contributions: [], artifacts: [], workspace_ready: true,
+    attempts: [
+      { id: "a-start", node_id: "start", number: 1, state: "completed", context_revision: 1 },
+      { id: "a-fleet", node_id: "fleet", number: 1, state: "waiting", context_revision: 1 },
+      { id: "a-east", node_id: "east", number: 1, state: "completed", context_revision: 1, result: { summary: "All services are healthy.", files: ["east/inspection.json"] } },
+      { id: "a-west", node_id: "west", number: 1, state: "waiting", context_revision: 2 },
+      { id: "a-west-1", node_id: "west-1", number: 1, state: "completed", context_revision: 2 },
+      { id: "a-west-2", node_id: "west-2", number: 1, state: "submitted", context_revision: 3 },
+    ] };
+}
+async function mountRunCanvas(width = 1200) {
+  await page.viewport(width, 900);
+  host = document.createElement("div"); host.style.cssText = `width:${width}px;height:800px;display:flex;position:relative`;
+  document.body.append(host);
+  const [run, setRun] = createSignal(runCanvasFixture());
+  const resume = vi.fn(), files = vi.fn();
+  dispose = render(() => <AutomationRunCanvas run={run()} storageKey="run-acceptance" t={key => automationText("en-US", key)} busy={false} canWrite onResume={resume} onFiles={files} />, host);
+  return { run, setRun, resume, files };
+}
+it("keeps runtime scopes, iterations and viewport stable while progress updates", async () => {
+  const fixture = await mountRunCanvas();
+  await page.getByRole("button", { name: "Open block Inspect clusters", exact: true }).click();
+  expect(host.querySelectorAll(".automation-node")).toHaveLength(1);
+  await page.getByRole("button", { name: "Inspect services", exact: true }).click();
+  await expect.element(page.getByText("All services are healthy.", { exact: false })).toBeVisible();
+  const node = host.querySelector('[data-node-id="east"]');
+  const inspector = document.querySelector(".automation-run-inspector");
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  const zoom = host.querySelector(".automation-view-tools output")!.textContent;
+  fixture.setRun(value => ({ ...structuredClone(value), revision: value.revision + 1 }));
+  await expect.poll(() => host.querySelector('[data-node-id="east"]')).toBe(node);
+  expect(document.querySelector(".automation-run-inspector")).toBe(inspector);
+  expect(host.querySelector(".automation-view-tools output")!.textContent).toBe(zoom);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Execution item", exact: true }).click();
+  await page.getByRole("menuitem", { name: "West cluster · 0/1", exact: true }).click();
+  await page.getByRole("button", { name: "Open block Inspect services", exact: true }).click();
+  await page.getByRole("button", { name: "Execution item", exact: true }).click();
+  await page.getByRole("menuitem", { name: "West cluster · Iteration 2 · 0/1", exact: true }).click();
+  await page.getByRole("button", { name: "Check readiness", exact: true }).click();
+  expect(host.querySelector('.automation-node')?.getAttribute("data-state")).toBe("submitted");
+  fixture.setRun(value => ({ ...value, revision: value.revision + 1, attempts: value.attempts.map(attempt => attempt.id === "a-west-2" ? { ...attempt, state: "completed", result: "Recovered" } : attempt) }));
+  await expect.element(page.getByText("Recovered", { exact: true })).toBeVisible();
+  expect(host.querySelector('.automation-node')?.getAttribute("data-state")).toBe("completed");
+  expect(host.querySelector('.automation-run-progress')?.textContent).toContain("1 / 1");
+});
+it("allows inspection and navigation while refusing node, edge and reference edits", async () => {
+  const fixture = await mountRunCanvas();
+  const original = JSON.stringify(fixture.run());
+  const node = host.querySelector<HTMLElement>('[data-node-id="start"]')!;
+  const position = node.style.cssText;
+  await commands.automationGesture('[data-node-id="start"] .automation-node', 70, 40);
+  expect(node.style.cssText).toBe(position);
+  (node.querySelector("button") as HTMLButtonElement).focus();
+  await userEvent.keyboard("{ArrowRight}{Delete}{Backspace}");
+  expect(node.style.cssText).toBe(position);
+  expect(host.querySelectorAll('.automation-node')).toHaveLength(3);
+  expect(host.querySelectorAll('.automation-port, .automation-dock, .automation-design-trigger, .automation-node-menu')).toHaveLength(0);
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await expect.element(page.getByRole("menuitem", { name: "Work details", exact: true })).toBeVisible();
+  expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
+  await userEvent.keyboard("{Escape}");
+  const transfer = new DataTransfer(); transfer.setData("application/x-redeven-node", "task"); transfer.setData("text/plain", "New reference");
+  node.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: transfer }));
+  expect(JSON.stringify(fixture.run())).toBe(original);
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  expect(host.querySelector('.automation-view-tools output')?.textContent).not.toBe("100%");
+});
+it("retains failed attempts, supports review and shows unresolved work honestly", async () => {
+  const fixture = await mountRunCanvas();
+  fixture.setRun(value => ({ ...value, status: "failed", attempts: [...value.attempts,
+    { id: "old-report", node_id: "report", number: 1, state: "failed", invalidated: true, error: "Original failure", context_revision: 2 },
+    { id: "new-report", node_id: "report", number: 2, state: "review", context_revision: 3 },
+  ] }));
+  await page.getByRole("button", { name: "Prepare the report", exact: true }).click();
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  expect(fixture.resume).toHaveBeenCalledWith("new-report");
+  await page.getByRole("button", { name: "Attempt", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Attempt 1 · Failed/ }).click();
+  await expect.element(page.getByText("Original failure", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Resume", exact: true })).not.toBeInTheDocument();
+  fixture.setRun(value => ({ ...value, attempts: value.attempts.map(attempt => attempt.id === "new-report" ? { ...attempt, state: "unknown" } : attempt) }));
+  expect(host.querySelector('[data-node-id="report"] .automation-node')?.getAttribute("data-state")).toBe("unknown");
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  expect(fixture.files).toHaveBeenCalledOnce();
+});
+it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as const)("presents an accessible %s runtime canvas at %s pixels", async (theme, width) => {
+  await mountRunCanvas(width);
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  await page.screenshot({ path: `__screenshots__/run-canvas-${theme}-${width}.png` });
+  await page.getByRole("button", { name: "Open block Inspect clusters", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect services", exact: true }).click();
+  await settleFloatingWindows();
+  expect(host.scrollWidth).toBeLessThanOrEqual(width + 1);
+  const detail = document.querySelector<HTMLElement>('.automation-run-detail')!;
+  const files = page.getByRole('button', { name: 'Files', exact: true }).element();
+  detail.scrollTop = detail.scrollHeight;
+  expect(files.getBoundingClientRect().bottom).toBeLessThanOrEqual(document.querySelector(".automation-run-inspector")!.getBoundingClientRect().bottom + 1);
+  if (width > 1200) expect(detail.getBoundingClientRect().left).toBeGreaterThan(width / 2);
+
+  expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth + 1);
+  const violations = (await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations;
+  expect(violations.map(item => ({ id: item.id, targets: item.nodes.map(node => node.target) }))).toEqual([]);
+  await page.screenshot({ path: `__screenshots__/run-detail-${theme}-${width}.png` });
+});
+
+
+it.each(["cancel", "retry"] as const)("supports run %s and then inspects a separate historical snapshot", async command => {
+  const current = { ...runCanvasFixture(), id: "large", status: command === "cancel" ? "running" : "failed" };
+  const historical = { ...structuredClone(current), id: "previous", status: "completed", scheduled_at: "2026-11-14T12:00:00Z", definition: { ...current.definition, title: "Previous inspection" } };
+  state.run = current; state.runHistory = [historical];
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: /^Runs/ }).click();
+  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
+  await page.getByRole("menuitem").first().click();
+  let release!: () => void;
+  state.runMutationWait = new Promise<void>(resolve => { release = resolve; });
+  await page.getByRole("button", { name: command === "cancel" ? "Stop run" : "Retry", exact: true }).click();
+  await expect.poll(() => state.calls.some(path => path.endsWith(`/runs/large/${command}`))).toBe(true);
+  await expect.element(page.getByRole("button", { name: "Runs", exact: true }).last()).toBeDisabled();
+  release();
+  await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe(command === "cancel" ? "canceled" : "running");
+  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
+  await page.getByRole("menuitem").last().click();
+  await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Previous inspection");
+  await page.getByRole("button", { name: "Daily trigger", exact: true }).click();
+  await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe("completed");
+  await expect.element(page.getByRole("button", { name: "Stop run", exact: true })).not.toBeInTheDocument();
+  expect(document.querySelector(".automation-run-inspector")).not.toBeNull();
 });

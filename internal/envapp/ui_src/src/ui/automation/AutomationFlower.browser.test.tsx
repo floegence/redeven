@@ -1,5 +1,9 @@
 import "../../index.css";
 import "../flower-feature.css";
+import { createSignal } from "solid-js";
+import { createFlowerComposerDraftCoordinator } from "../../../../../flower_ui/src";
+import { AutomationRunCanvas } from "./AutomationRunCanvas";
+import type { Run } from "./api";
 import { render } from "solid-js/web";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, commands, userEvent } from "vitest/browser";
@@ -36,7 +40,7 @@ vi.mock("../pages/EnvAIPage", () => ({
     mounts++;
     const i18n = useI18n();
     const base = runtime;
-    const routed = { ...base, launchTurn: async (input: Parameters<FlowerSurfaceAdapter["launchTurn"]>[0]) => {
+    const routed = { ...base, get canMutate() { return !props.readOnly && base.canMutate !== false; }, launchTurn: async (input: Parameters<FlowerSurfaceAdapter["launchTurn"]>[0]) => {
       if (props.prepareTurnRoute) fixture.routes.push(await props.prepareTurnRoute(input.client_request_id));
       return base.launchTurn(input);
     } };
@@ -493,4 +497,90 @@ it("keeps a new starter ephemeral through typing and reopening, then binds its f
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await page.getByRole("button", { name: "Design with Flower", exact: true }).click();
   await expect.poll(() => document.querySelector<HTMLTextAreaElement>(".automation-flower-window textarea")?.value).toBe("Keep the next request");
+});
+
+it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { theme: "light", width: 390 }, { theme: "dark", width: 390 }])("inspects node execution through the canonical Flower transcript ($theme, $width)", async ({ theme, width }) => {
+  await page.viewport(width, 900);
+  localStorage.setItem("redeven_ui_language_preference", "en-US");
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  const stream = streamingFixture(32, 8);
+  stream.replace({ ...stream.current(), queue: [] });
+  stream.append("Final node evidence remains fully visible.");
+  const coordinator = createFlowerComposerDraftCoordinator();
+  const launch = vi.fn(stream.adapter.launchTurn), stop = vi.fn(stream.adapter.stopThread);
+  const runtime: FlowerSurfaceAdapter = { ...stream.adapter, canMutate: false, launchTurn: launch, stopThread: stop,
+    loadSettings: async () => withModelDirectoryFixture(await stream.adapter.loadSettings()),
+    loadModelDirectory: async () => withModelDirectoryFixture(await stream.adapter.loadSettings()).model_directory!,
+  };
+  const node = { id: "work", title: "Inspect cluster health", kind: "task" as const };
+  const [run, setRun] = createSignal<Run>({ id: "run", workflow_id: "flow", definition_version: 1, definition: { format: 2, title: "Inspection", goal: "Inspect", model: "fixture/model", working_directory: "/workspace", max_concurrent: 1, timeout_seconds: 600, allow_partial: false, nodes: [node] }, execution: [node], status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-15T12:00:00Z", artifacts: [], contributions: [], attempts: [{ id: "attempt", node_id: "work", number: 1, state: "submitted", context_revision: 1, thread_id: stream.thread.thread_id }] });
+  const host = document.createElement("div"); host.style.cssText = `width:${width}px;height:850px;display:flex;position:relative`; document.body.append(host);
+  const dispose = render(() => <AutomationRunCanvas run={run()} storageKey="flower-run" t={key => automationText("en-US", key)} busy={false} canWrite onResume={() => {}} onFiles={() => {}} renderFlower={surface => <FlowerSurface adapter={runtime} notify={vi.fn()} draftCoordinator={coordinator} presentation="companion" embeddedConversation={surface.embeddedConversation} engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} />} />, host);
+  onTestFinished(() => { dispose(); coordinator.dispose(); host.remove(); localStorage.clear(); document.documentElement.classList.remove("dark"); });
+  await page.getByRole("button", { name: "Inspect cluster health", exact: true }).click();
+  const transcript = () => document.querySelector<HTMLElement>(".automation-run-inspector .flower-chat-transcript")!;
+  const tail = () => [...document.querySelectorAll<HTMLElement>('[data-flower-message-id="streaming-tail"] p')].at(-1)!;
+  await expect.poll(() => tail()?.textContent).toContain("Final node evidence");
+  await expect.poll(() => document.querySelector('.automation-run-inspector')?.getAttribute('data-floating-presence')).toBe('open');
+  const assertTail = async () => {
+    expect(transcript().scrollHeight).toBeGreaterThan(transcript().clientHeight);
+    transcript().scrollTop = transcript().scrollHeight;
+    await expect.poll(() => tail().getBoundingClientRect().bottom - transcript().getBoundingClientRect().bottom).toBeLessThanOrEqual(1);
+    expect(transcript().clientHeight).toBeGreaterThan(150);
+    expect(transcript().getBoundingClientRect().bottom).toBeLessThanOrEqual(document.querySelector('.automation-run-inspector')!.getBoundingClientRect().bottom);
+  };
+  await assertTail();
+  expect(document.querySelectorAll('.automation-run-inspector [data-flower-activity-item-id]').length).toBeGreaterThan(0);
+  expect(document.querySelector('.automation-run-inspector textarea')).toBeNull();
+  const viewport = transcript();
+  setRun(value => ({ ...structuredClone(value), revision: 2 }));
+  await expect.poll(transcript).toBe(viewport);
+  stream.append("\n\nNew live work is visible in the same Flower transcript.");
+  await expect.poll(() => tail()?.textContent).toContain("New live work");
+  await assertTail();
+  const close = page.getByRole('button', { name: 'Close', exact: true }).last();
+  await close.click();
+  await expect.poll(() => document.querySelector('.automation-run-inspector')).toBeNull();
+  await page.getByRole('button', { name: 'Inspect cluster health', exact: true }).click();
+  await expect.poll(transcript).toBe(viewport);
+  await assertTail();
+  expect(launch).not.toHaveBeenCalled(); expect(stop).not.toHaveBeenCalled();
+  await page.screenshot({ path: `__screenshots__/run-flower-${theme}-${width}.png` });
+});
+
+it("keeps review actions with the canonical transcript and isolates historical attempt output", async () => {
+  await page.viewport(1440, 900);
+  const base = adapter();
+  const snapshots = [
+    thread({ thread_id: "old-attempt", messages: [{ id: "old-message", role: "assistant", content: "Original attempt evidence.", status: "complete", created_at_ms: 1 }], turns: [] }),
+    thread({ thread_id: "new-attempt", messages: [{ id: "new-message", role: "assistant", content: "Current attempt evidence.", status: "complete", created_at_ms: 2 }], turns: [] }),
+  ];
+  const load = vi.fn(async (id: string) => liveBootstrap(snapshots.find(item => item.thread_id === id)!));
+  const runtime: FlowerSurfaceAdapter = { ...base, canMutate: false, listThreads: async () => snapshots, loadThread: load };
+  const node = { id: "work", title: "Inspect service", kind: "task" as const };
+  const run: Run = { id: "run", workflow_id: "flow", definition_version: 1, definition: { format: 2, title: "Inspection", goal: "Inspect", model: "provider/model", working_directory: "/workspace", max_concurrent: 1, timeout_seconds: 600, allow_partial: false, nodes: [node] }, status: "running", revision: 3, context_revision: 2, scheduled_at: "2026-11-15T12:00:00Z", artifacts: [], contributions: [], attempts: [
+    { id: "old", node_id: "work", number: 1, state: "failed", invalidated: true, error: "The original attempt failed.", context_revision: 1, thread_id: "old-attempt" },
+    { id: "new", node_id: "work", number: 2, state: "review", context_revision: 2, thread_id: "new-attempt" },
+  ] };
+  const coordinator = createFlowerComposerDraftCoordinator(), resume = vi.fn();
+  const host = document.createElement("div"); host.style.cssText = "width:1440px;height:850px;display:flex;position:relative"; document.body.append(host);
+  const dispose = render(() => <AutomationRunCanvas run={run} storageKey="attempt-review" t={key => automationText("en-US", key)} busy={false} canWrite onResume={resume} onFiles={() => {}} renderFlower={surface => <FlowerSurface adapter={runtime} notify={vi.fn()} draftCoordinator={coordinator} presentation="companion" embeddedConversation={surface.embeddedConversation} engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} />} />, host);
+  onTestFinished(() => { dispose(); coordinator.dispose(); host.remove(); localStorage.clear(); });
+  await page.getByRole("button", { name: "Inspect service", exact: true }).click();
+  await expect.element(page.getByText("Current attempt evidence.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  expect(resume).toHaveBeenCalledWith("new");
+  await page.getByRole("button", { name: "Attempt", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Attempt 1 · Failed/ }).click();
+  await expect.element(page.getByText("Original attempt evidence.", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Current attempt evidence.", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("The original attempt failed.", { exact: true })).toBeVisible();
+  expect(document.querySelector(".automation-run-work-header .automation-status")?.getAttribute("data-state")).toBe("failed");
+  await expect.element(page.getByRole("button", { name: "Resume", exact: true })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Attempt", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Attempt 2/ }).click();
+  await expect.element(page.getByText("Current attempt evidence.", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Original attempt evidence.", { exact: true })).not.toBeInTheDocument();
+  expect(load.mock.calls.map(([id]) => id)).toEqual(["new-attempt", "old-attempt", "new-attempt"]);
+  expect(base.launchTurn).not.toHaveBeenCalled(); expect(base.stopThread).not.toHaveBeenCalled();
 });

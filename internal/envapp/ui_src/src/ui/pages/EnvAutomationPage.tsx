@@ -33,6 +33,7 @@ export default function EnvAutomationPage() {
         selectDirectory={(path, accept) => setSelect({ path, accept })}
         canWrite={canWrite()}
         storageKey={env.flowerScopeKey?.() ?? env.env_id()}
+        renderRunFlower={surface => <EnvAIPage draftCoordinator={drafts} readOnly presentation="companion" engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} embeddedConversation={surface.embeddedConversation} />}
         renderFlower={(surface) => (
           <EnvAIPage
             draftCoordinator={drafts}
