@@ -6,6 +6,7 @@ import { page, commands, userEvent } from "vitest/browser";
 import { FlowerSurface } from "../../../../../flower_ui/src";
 import type { FlowerSurfaceAdapter } from "../../../../../flower_ui/src/contracts/flowerSurfaceContracts";
 import { withModelDirectoryFixture } from "../../../../../flower_ui/testing/modelDirectoryFixture";
+import { streamingFixture } from "../../../../../flower_ui/testing/streamingFixture";
 import { createLocalizedFlowerSurfaceCopy } from "../../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy";
 import {
   adapter,
@@ -28,7 +29,7 @@ beforeEach(() => {
 });
 let runtime: FlowerSurfaceAdapter;
 let mounts = 0;
-const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank" }));
+const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank", designerThreadID: "news-design" }));
 vi.mock("../pages/EnvAIPage", () => ({
   EnvAIPage: (props: EnvAIPageProps) => {
     mounts++;
@@ -92,7 +93,7 @@ vi.mock("../services/sessionHTTP", () => ({
     if (path.endsWith("/workflows")) return [workflow];
     if (path.endsWith("/workflows/news")) return workflow;
     if (path.endsWith("/runs")) return [];
-    if (path.endsWith("/designer")) return { thread_id: "news-design" };
+    if (path.endsWith("/designer")) return { thread_id: fixture.designerThreadID };
     throw new Error(path);
   },
 }));
@@ -262,6 +263,97 @@ it.each(["light", "dark"])(
 
   },
 );
+
+it.each([
+  { theme: "light", width: 1440 },
+  { theme: "dark", width: 1440 },
+  { theme: "light", width: 390 },
+])("keeps the full transcript reachable above the composer ($theme, $width)", async ({ theme, width }) => {
+  await page.viewport(width, 900);
+  localStorage.setItem("redeven_ui_language_preference", "zh-CN");
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  const stream = streamingFixture(32, 8);
+  fixture.designerThreadID = stream.thread.thread_id;
+  stream.replace({ ...stream.current(), queue: [] });
+  stream.append("A complete final paragraph must remain reachable.");
+  runtime = {
+    ...stream.adapter,
+    loadSettings: async () => withModelDirectoryFixture(await stream.adapter.loadSettings()),
+    loadModelDirectory: async () => withModelDirectoryFixture(await stream.adapter.loadSettings()).model_directory!,
+  };
+  const host = document.createElement("div");
+  host.style.cssText = `width:${width}px;height:900px`;
+  document.body.append(host);
+  const dispose = render(() => <I18nProvider><EnvAutomationPage /></I18nProvider>, host);
+  onTestFinished(() => {
+    dispose(); host.remove(); localStorage.clear(); document.documentElement.classList.remove("dark");
+    fixture.designerThreadID = "news-design";
+  });
+  await page.getByRole("button", { name: /^新闻日报/ }).last().click();
+  await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+  await expect.poll(() => document.querySelector(".automation-flower-window")?.closest("[data-floating-presence]")?.getAttribute("data-floating-presence")).toBe("open");
+  const transcript = () => document.querySelector<HTMLElement>(".automation-flower-window .flower-chat-transcript")!;
+  const tail = () => [...document.querySelectorAll<HTMLElement>('[data-flower-message-id="streaming-tail"] p')].at(-1)!;
+  await expect.poll(() => transcript()?.getAttribute("data-flower-tail-preparing")).toBeNull();
+  await expect.poll(() => tail()?.textContent).toContain("A complete final paragraph");
+  await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
+  const assertReachable = async () => {
+    const viewport = transcript();
+    // A real scroll viewport, not an oversized child clipped by its host.
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight + 100);
+    viewport.scrollTop = viewport.scrollHeight;
+    await expect.poll(() => Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop)).toBeLessThanOrEqual(1);
+    await expect.poll(() => {
+      const composer = document.querySelector<HTMLElement>(".automation-flower-window .automation-flower-composer")!.getBoundingClientRect();
+      return viewport.getBoundingClientRect().bottom - composer.top;
+    }).toBeLessThanOrEqual(1);
+    await expect.poll(() => tail().getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom).toBeLessThanOrEqual(1);
+    expect(tail().getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top - 1);
+  };
+  await assertReachable();
+  const editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-window textarea")!;
+  const initialHeight = transcript().clientHeight;
+  const draft = Array.from({ length: 6 }, (_, index) => `Keep draft line ${index + 1}.`).join("\n");
+  await userEvent.fill(editor, draft);
+  await expect.poll(() => transcript().clientHeight).toBeLessThan(initialHeight);
+  await assertReachable();
+
+  stream.append("\n\nNew streamed output stays above the input.");
+  await expect.poll(() => tail()?.textContent).toContain("New streamed output");
+  await expect.poll(() => tail().getBoundingClientRect().bottom - transcript().getBoundingClientRect().bottom).toBeLessThanOrEqual(1);
+  const scrollCommands = commands as unknown as {
+    wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<{ before: number; after: number }>;
+  };
+  const wheel = await scrollCommands.wheelScrollRegion({ regionSelector: ".automation-flower-window .flower-chat-transcript", deltaY: -240, preserveScroll: true });
+  expect(wheel.after).toBeLessThan(wheel.before);
+  const readingOffset = transcript().scrollTop;
+  stream.append("\n\nFurther output must not interrupt reading.");
+  await expect.poll(() => tail()?.textContent).toContain("Further output");
+  expect(Math.abs(transcript().scrollTop - readingOffset)).toBeLessThanOrEqual(1);
+  await assertReachable();
+
+  if (width > 560) {
+    await commands.automationGesture('[role="dialog"]:has(> .automation-flower-window) [data-floe-floating-window-resize-handle="se"]', -100, -120);
+    await assertReachable();
+    await page.getByRole("button", { name: "展开", exact: true }).last().click();
+    await assertReachable();
+    await page.getByRole("button", { name: "还原", exact: true }).last().click();
+    await assertReachable();
+  }
+  await page.getByRole("button", { name: "关闭", exact: true }).last().click();
+  await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
+  await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+  await expect.poll(() => document.querySelector(".automation-flower-window")?.closest("[data-floating-presence]")?.getAttribute("data-floating-presence")).toBe("open");
+  expect(document.querySelector(".automation-flower-window textarea")).toBe(editor);
+  expect(editor.value).toBe(draft);
+  await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
+  await assertReachable();
+  await expect.poll(() => {
+    const rect = tail().getBoundingClientRect();
+    return tail().contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  }).toBe(true);
+  await page.screenshot({ path: `__screenshots__/transcript-bottom-${theme}-${width}.png` });
+});
 
 it.each([
   { theme: "light", width: 1440, history: false, reduced: false },

@@ -36,6 +36,8 @@
 .automation-flower-chat { display: flex; flex: 1; min-height: 0; min-width: 0; background: transparent; }
 .automation-flower-chat .flower-chat-main { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .automation-flower-conversation { flex: 1; min-height: 0; overflow: hidden; }
+/* Bound Flower's nested scroll viewport to the space above the composer. */
+.automation-flower-conversation > .flower-component-main { height: 100%; }
 .automation-flower-window .automation-flower-composer { padding: 0 12px 12px; }
 .automation-flower-window .flower-component-rail-resizer { display: none; }
 @media (max-width: 720px) {
