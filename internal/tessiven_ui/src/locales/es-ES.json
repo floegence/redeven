@@ -1,4 +1,5 @@
 {
+  "createUnavailable": "No se puede crear el lienzo. Restablece la conexión con permiso de escritura e inténtalo de nuevo.",
   "wrapLines": "Ajustar líneas",
   "findDocument": "Buscar en el documento",
   "copyDocument": "Copiar",

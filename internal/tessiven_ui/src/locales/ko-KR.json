@@ -1,4 +1,5 @@
 {
+  "createUnavailable": "지금은 캔버스를 만들 수 없습니다. 연결을 복구하고 쓰기 권한을 확인한 후 다시 시도하세요.",
   "wrapLines": "자동 줄 바꿈",
   "findDocument": "문서에서 찾기",
   "copyDocument": "복사",

@@ -3,7 +3,7 @@ type: UI Contract
 title: Tessiven canvas navigation, relationships and Flower reading
 tags: [ui, tessiven, graph]
 lifecycle: contract
-reviewed_at: "2026-11-14"
+reviewed_at: "2026-11-15"
 ---
 # Summary
 
@@ -20,9 +20,13 @@ Cards have a persistent accessible More control separate from Open. Cards and de
 Delete confirmation names the exact canvas and explains permanent removal of versions and Flower conversations, preserving real services and referenced files/directories. Cancel/Escape do nothing. Submission fixes target/version and blocks dismissal. Busy/stale failures remain in the dialog: settle work or cancel and review the latest version. Partial cleanup retains explicit retry across restart. Success returns the selected view to the library and releases cached Flower state; event invalidation also closes externally deleted canvases. [Storage lifecycle](../architecture/tessiven-canvas-contract.md#permanent-deletion) owns cleanup.
 
 ### Empty canvas prompts
-A fresh empty canvas shows one heading and compact example labels, without explanatory paragraphs or individual icons. Clicking fills and focuses the same composer with a complete localized editable prompt; it neither navigates nor sends. The visible prompt specifies generating, validating and saving to the current canvas, components, relationships and evidence/operation boundaries. No hidden expansion occurs on Send.
+New canvas opens a local composer draft, without creating a canvas, version or conversation. Returning/reopening retains that draft within the page lifetime; examples, references and empty sends never persist. No history/export/lifecycle actions appear before creation. Existing empty canvases are preserved.
 
-Illustrative architecture needs no repository/environment and claims no real resources. Connected-service prompts use authorized read-only discovery, mark uncertain relationships and request missing context. No example assumes the conversation directory is a project. Examples wrap/scroll above the measured composer. Explicit submission immediately hides heading/examples, leaving an empty graph; existing conversations never redisplay them while awaiting a saved graph.
+First explicit Send (or Goal submission) resolves the draft through the existing idempotent create endpoint. A stable local scope retains text/references across real identity assignment; no provisional canvas ID crosses the API. Frozen turn input and provisional settings receive the real canvas/context before canonical admission. Create retries keep one request/payload; admitted-turn retries use the canonical outbox. Late completion updates its original session without navigating another view.
+
+One heading and compact examples fill/focus the same composer without sending. Complete localized prompts name the current Tessiven canvas, components, relationships, validation/save and evidence/operation boundaries. Send performs no hidden prompt expansion.
+
+Illustrative architecture claims no real resources or required project directory. Connected-service examples use authorized read-only discovery and disclose uncertainty. Examples wrap above the measured composer. Submission hides them immediately, leaving the empty graph until saved content arrives; existing conversations never redisplay them.
 
 Reference directory is available in fresh/existing conversations. Flower's published picker and draft-reference owner retain text and working directory. Confirmation adds a removable normalized/deduplicated absolute directory without sending; cancel/failure adds nothing. Canvas, filesystem scope or interaction changes close stale pickers instead of retargeting them.
 
@@ -55,4 +59,4 @@ Rendered fixtures/dev-server HTTP success are not connected Env acceptance. Both
 
 # Evidence
 
-Env browser suites `tessiven-library`, `tessiven-directory-reference`, `tessiven-document` and `tessiven-lifecycle` verify editable prompt expansion, locale/size layouts, explicit submission, picker scope, unchanged work directory, source reading and lifecycle menus/confirmation/retry/readonly behavior. Desktop's `desktopShellServiceCanvasWindowIPC.ts` and main process own identity-only native request/ACK; native acceptance covers open/repeat/close/reopen and invalid rejection.
+Env browser suites `tessiven-deferred-creation`, `tessiven-library`, `tessiven-directory-reference`, `tessiven-document` and `tessiven-lifecycle` verify deferred persistence, identity/retry isolation, drafts/references, prompts/layouts, picker scope, source and lifecycle actions. Desktop's `desktopShellServiceCanvasWindowIPC.ts` and main process own identity-only native request/ACK; native acceptance covers open/repeat/close/reopen and invalid rejection.

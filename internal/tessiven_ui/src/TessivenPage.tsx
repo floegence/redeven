@@ -2,6 +2,7 @@ import type { JSX } from 'solid-js';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import {
   For,
+  batch,
   Show,
   createEffect,
   createMemo,
@@ -27,6 +28,9 @@ import {
   type CanvasFlowerSurfaceProps,
 } from './TessivenFlowerPanel';
 import { TessivenGraph, type GraphBrowseState } from './TessivenGraph';
+import type { FlowerEmbeddedConversation } from '../../flower_ui/src/FlowerSurface';
+import { tessivenFlowerIntent } from './flower';
+import type { ContextActionEnvelope } from '../../flower_ui/src/contextActionWire';
 import { toRenderVersion } from './presentation';
 import { TessivenIcon } from './TessivenIcon';
 import { TessivenDocumentDialog } from './TessivenDocumentDialog';
@@ -94,7 +98,9 @@ export function TessivenPage(props: {
     viewGeneration = 0,
     refreshGeneration = 0,
     disposed = false;
-  let creation: { request_id: string; title: string } | undefined;
+  const [editorID, setEditorID] = createSignal('');
+  let pendingDraftID: string | undefined;
+  const canCreate = () => !disposed && props.canWrite && props.ready !== false;
   let flowerSelectionNonce = 0;
   const historical = () =>
     browseHistory() ||
@@ -122,12 +128,15 @@ export function TessivenPage(props: {
       id: string;
       request: () => CanvasFlowerRequest;
       update: (value: CanvasFlowerRequest) => void;
+      prepareTurn?: FlowerEmbeddedConversation['prepareTurn'];
     }[]
   >([]);
 
-  const flowerRequest = createMemo<CanvasFlowerRequest | undefined>(previous =>
-    flowerSessions().find(session => session.id === canvas()?.id)?.request() ?? previous,
+  const flowerSession = createMemo<ReturnType<typeof flowerSessions>[number] | undefined>(previous =>
+    flowerSessions().find(session => session.id === editorID()) ?? (previous && flowerSessions().includes(previous) ? previous : undefined),
   );
+  const flowerRequest = () => flowerSession()?.request();
+  const canvasSession = (id: string | undefined) => flowerSessions().find(session => session.request().selection?.canvas_id === id && id !== undefined);
 
   function selectionLabels(value: Selection) {
     const doc = version()?.document;
@@ -158,9 +167,9 @@ export function TessivenPage(props: {
       flower_thread_id: canvas()?.flower_thread_id,
     };
     const existing = flowerSessions().find(
-      (session) => session.id === value.canvas_id,
+      (session) => session.request().selection?.canvas_id === value.canvas_id,
     );
-    if (existing) existing.update(next);
+    if (existing) existing.update({ ...next, scope: existing.request().scope });
     else {
       const [request, update] = createSignal(next);
       setFlowerSessions((sessions) => [
@@ -179,11 +188,11 @@ export function TessivenPage(props: {
     if (id && !canvas()?.deleting) void loadConversations(id).catch(cause => { if (!disposed && canvas()?.id === id) setError(message(cause)); });
   }));
   createEffect(on(() => [canvas()?.id, canvas()?.flower_thread_id] as const, ([id, threadID]) => {
-    const session = flowerSessions().find(item => item.id === id);
+    const session = canvasSession(id);
     if (session && session.request().flower_thread_id !== threadID) session.update({ ...session.request(), flower_thread_id: threadID });
   }));
   async function bindFlowerThread(canvasID: string, threadID: string) {
-    const session = flowerSessions().find(item => item.id === canvasID);
+    const session = canvasSession(canvasID);
     if (session?.request().flower_thread_id === threadID) return;
     try { await request('POST', `/canvases/${encodeURIComponent(canvasID)}/flower-thread`, { thread_id: threadID }); }
     catch (cause) { throw new Error(message(cause)); }
@@ -194,18 +203,19 @@ export function TessivenPage(props: {
     await loadConversations(canvasID);
   }
   const acceptFlowerRequest = (submitted: CanvasFlowerRequest, _threadID: string) => {
-    const session = flowerSessions().find(item => item.id === submitted.selection.canvas_id);
+    const session = flowerSessions().find(item => item.id === (submitted.scope ?? submitted.selection?.canvas_id));
     if (!session) return;
     const current = session.request();
+    if (!current.selection) return;
     if (current.nonce === submitted.nonce
-      && current.selection.version_id === submitted.selection.version_id
+      && (!submitted.selection || (current.selection.version_id === submitted.selection.version_id
       && current.selection.object_refs.length === submitted.selection.object_refs.length
-      && current.selection.object_refs.every((id, index) => id === submitted.selection.object_refs[index])) {
+      && current.selection.object_refs.every((id, index) => id === submitted.selection!.object_refs[index])))) {
       session.update({ ...current, selection: { ...current.selection, object_refs: [] }, labels: {}, prompt: undefined });
     }
     // Admission already selects the conversation. A delayed receipt must only
     // read current authority; posting it back could reactivate an older thread.
-    void request<Canvas>('GET', `/canvases/${encodeURIComponent(submitted.selection.canvas_id)}`).then(next => {
+    void request<Canvas>('GET', `/canvases/${encodeURIComponent(current.selection.canvas_id)}`).then(next => {
       if (disposed) return;
       setCanvas(previous => previous?.id === next.id ? next : previous);
       if (session.request().flower_thread_id !== next.flower_thread_id) session.update({ ...session.request(), flower_thread_id: next.flower_thread_id });
@@ -215,21 +225,20 @@ export function TessivenPage(props: {
   const ask = (prompt?: string) => {
     const value = selection();
     if (value) askSelection(value, prompt);
+    else if (editorID() && flowerSession()) flowerSession()!.update({ ...flowerRequest()!, prompt, nonce: ++flowerSelectionNonce });
   };
   const removeFlowerReference = (objectRef: string) => {
-    const session = flowerSessions().find(item => item.id === canvas()?.id);
-    if (!session) return;
+    const session = canvasSession(canvas()?.id);
+    if (!session?.request().selection) return;
     const previous = session.request();
-    const selection = { ...previous.selection, object_refs: previous.selection.object_refs.filter(id => id !== objectRef) };
+    const selection = { ...previous.selection!, object_refs: previous.selection!.object_refs.filter(id => id !== objectRef) };
     session.update({ ...previous, selection, labels: selectionLabels(selection), prompt: undefined });
   };
   createEffect(() => {
     const current = version();
     if (!current) return;
     untrack(() => {
-      const session = flowerSessions().find(
-        (item) => item.id === current.canvas_id,
-      );
+      const session = canvasSession(current.canvas_id);
       if (!session) {
         const [request, update] = createSignal<CanvasFlowerRequest>({
           selection: { canvas_id: current.canvas_id, version_id: current.number, object_refs: [] },
@@ -238,13 +247,13 @@ export function TessivenPage(props: {
         setFlowerSessions(sessions => [...sessions, { id: current.canvas_id, request, update }]);
         return;
       }
-      if (session.request().selection.version_id === current.number) return;
+      if (session.request().selection?.version_id === current.number) return;
       const previous = session.request();
       session.update({
         ...previous,
         prompt: undefined,
-        selection: { ...previous.selection, version_id: current.number },
-            labels: selectionLabels(previous.selection),
+        selection: { ...previous.selection!, version_id: current.number },
+            labels: selectionLabels(previous.selection!),
         flower_thread_id: currentCanvasFlowerThread(current.canvas_id),
       });
     });
@@ -310,8 +319,11 @@ export function TessivenPage(props: {
         ),
       ]);
       if (disposed || generation !== viewGeneration) return;
-      setCanvas(nextCanvas);
-      setVersion(nextVersion);
+      batch(() => {
+        setCanvas(nextCanvas);
+        setVersion(nextVersion);
+        setEditorID(canvasSession(nextCanvas.id)?.id ?? nextCanvas.id);
+      });
       setBrowseHistory(number !== undefined);
       setInstance(undefined);
       setDifferences(null);
@@ -358,7 +370,7 @@ export function TessivenPage(props: {
       if (disposed || view !== viewGeneration || refresh !== refreshGeneration) return;
       const code = cause && typeof cause === 'object' ? ((cause as { code?: string }).code ?? (cause as { error_code?: string }).error_code) : undefined;
       if (code === 'TESSIVEN_NOT_FOUND') {
-        setFlowerSessions(sessions => sessions.filter(session => session.id !== current.id));
+        setFlowerSessions(sessions => sessions.filter(session => session.request().selection?.canvas_id !== current.id));
         browseStates.delete(current.id);
         back();
       } else setError(message(cause));
@@ -404,26 +416,55 @@ export function TessivenPage(props: {
   function back() {
     viewGeneration++;
     setOpeningCanvas(false);
+    setEditorID('');
     setCanvas(undefined);
     setVersion(undefined);
     setError('');
   }
-  async function createCanvas() {
-    if (!props.canWrite) return;
-    creation ??= { request_id: secureRandomUUID(), title: props.t('untitled') };
-    await action(async () => {
-      const result = await request<SaveResult>('POST', '/canvases', creation);
-      creation = undefined;
-      if (disposed) return;
-      viewGeneration++;
+  function createCanvas() {
+    if (!props.canWrite || props.ready === false || busy()) return;
+    if (!pendingDraftID) {
+      const intent = { request_id: secureRandomUUID(), title: props.t('untitled') };
+      const id = `draft:${intent.request_id}`;
+      const [read, update] = createSignal<CanvasFlowerRequest>({ selection: null, scope: id, labels: {}, nonce: 0 });
+      let saved: SaveResult | undefined;
+      let creating: Promise<SaveResult> | undefined;
+      const prepareTurn: NonNullable<FlowerEmbeddedConversation['prepareTurn']> = async input => {
+        if (!canCreate()) throw new Error(props.t('createUnavailable'));
+        if (input.thread_id || input.tessiven_canvas_id) return input;
+        if (!saved) {
+          creating ??= request<SaveResult>('POST', '/canvases', intent);
+          try { saved = await creating; } finally { creating = undefined; }
+          if (!disposed) {
+            const selection = { canvas_id: saved.canvas.id, version_id: saved.version.number, object_refs: [] };
+            batch(() => {
+              update({ ...read(), selection });
+              if (editorID() === id) { setCanvas(saved!.canvas); setVersion(saved!.version); }
+            });
+            if (pendingDraftID === id) pendingDraftID = undefined;
+            void loadLibrary();
+          }
+        }
+        if (!canCreate()) throw new Error(props.t('createUnavailable'));
+        const context = tessivenFlowerIntent({ canvas_id: saved.canvas.id, version_id: saved.version.number, object_refs: [] }, props.t).context_action!;
+        return { ...input, tessiven_canvas_id: saved.canvas.id, context_action: {
+          ...context, context: [...context.context, ...((input.context_action as ContextActionEnvelope | undefined)?.context ?? [])],
+        } };
+      };
+      pendingDraftID = id;
+      setFlowerSessions(sessions => [...sessions, { id, request: read, update, prepareTurn }]);
+    }
+    viewGeneration++;
+    batch(() => {
       setOpeningCanvas(false);
-      setCanvas(result.canvas);
-      setVersion(result.version);
+      setCanvas(undefined);
+      setVersion(undefined);
+      setEditorID(pendingDraftID!);
       setBrowseHistory(false);
       setInstance(undefined);
       setDifferences(null);
       setLocate(undefined);
-      void loadLibrary();
+      setError('');
     });
   }
   async function archive(current = canvas()) {
@@ -450,7 +491,7 @@ export function TessivenPage(props: {
     try {
       await request('POST', `/canvases/${target.id}/delete`, { expected_version: target.latest_version });
       if (disposed) return;
-      setFlowerSessions(sessions => sessions.filter(session => session.id !== target.id));
+      setFlowerSessions(sessions => sessions.filter(session => session.request().selection?.canvas_id !== target.id));
       browseStates.delete(target.id);
       if (canvas()?.id === target.id) back();
       setDeleteTarget(undefined);
@@ -545,7 +586,7 @@ export function TessivenPage(props: {
       >
         <div class="tessiven-title">
           <Show
-            when={canvas() || archived()}
+            when={editorID() || archived()}
             fallback={<TessivenIcon kind="tessiven" />}
           >
             <button
@@ -563,7 +604,7 @@ export function TessivenPage(props: {
           <div class="tessiven-heading">
             <h1 title={version()?.document.metadata.title}>
               {version()?.document.metadata.title ??
-                (archived() ? props.t('showArchived') : 'Tessiven')}
+                (editorID() ? props.t('untitled') : archived() ? props.t('showArchived') : 'Tessiven')}
             </h1>
             <Show when={version()}>
               <button
@@ -583,7 +624,7 @@ export function TessivenPage(props: {
         </div>
         <div class="tessiven-actions">
  <Button size="sm" variant="ghost" onClick={()=>{setRuntimeRef(undefined);setRuntimesOpen(true);}}>{props.t('runtimePanel')}</Button>
-          <Show when={!canvas()}>
+          <Show when={!editorID()}>
             <label class="tessiven-search" data-floe-input-surface>
               <Search />
               <input
@@ -595,7 +636,7 @@ export function TessivenPage(props: {
             </label>
             <Button
               size="sm"
-              disabled={!props.canWrite || busy()}
+              disabled={!props.canWrite || props.ready === false || busy()}
               loading={busy()}
               onClick={() => void createCanvas()}
             >
@@ -695,10 +736,10 @@ export function TessivenPage(props: {
       <div class="tessiven-body">
         <main class="tessiven-content">
           <Show
-            when={!canvas()}
+            when={!editorID()}
             fallback={
               <div class="tessiven-workspace">
-                <Show when={version()} keyed>
+                <Show when={version()} keyed fallback={<div class="tessiven-canvas" role="region" aria-label={props.t('canvasLabel')} />}>
                   {(current) => (
                     <TessivenGraph
                       browseState={browseStates.get(current.canvas_id)}
@@ -772,10 +813,11 @@ export function TessivenPage(props: {
             </div>
           </Show>
         </main>
-        <Show when={flowerSessions().length > 0}>
+        <Show when={flowerRequest()}>
           <TessivenFlowerPanel
             request={flowerRequest()!}
-            initialComposer={emptyCanvas() && !flowerRequest()!.flower_thread_id}
+            initialComposer={(!flowerRequest()!.selection || emptyCanvas()) && !flowerRequest()!.flower_thread_id}
+            prepareTurn={flowerSession()?.prepareTurn}
             initialContent={<div class="tessiven-welcome-content">
               <div class="tessiven-welcome-mark"><TessivenIcon kind="tessiven" /></div>
               <h2>{props.t('emptyCanvasTitle')}</h2>
@@ -788,11 +830,11 @@ export function TessivenPage(props: {
               </div>
             </div>}
             onRemoveReference={removeFlowerReference}
-            visible={props.visible !== false && !!canvas() && !canvas()?.deleting}
+            visible={props.visible !== false && !!editorID() && !canvas()?.deleting}
             t={props.t}
             renderSurface={props.renderFlower}
             conversations={conversations()}
-            onSelectConversation={threadID => bindFlowerThread(flowerRequest()!.selection.canvas_id, threadID)}
+            onSelectConversation={threadID => bindFlowerThread(flowerRequest()!.selection!.canvas_id, threadID)}
             onAccepted={acceptFlowerRequest}
           />
         </Show>

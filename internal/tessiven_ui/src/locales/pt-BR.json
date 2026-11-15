@@ -1,4 +1,5 @@
 {
+  "createUnavailable": "Não foi possível criar a tela. Restabeleça a conexão com permissão de escrita e tente novamente.",
   "wrapLines": "Quebrar linhas",
   "findDocument": "Buscar no documento",
   "copyDocument": "Copiar",

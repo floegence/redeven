@@ -612,6 +612,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   /** Render HTML source links and code when the host already owns its live canvas. */
   htmlPreviews?: boolean;
   onSubmit?: () => void;
+  /** Resolve host-owned draft identity before persisting the canonical turn input. */
+  prepareTurn?: (input: FlowerTurnLaunchInput) => Promise<FlowerTurnLaunchInput>;
   /** Observe whether the canonical composer contains unsubmitted work. */
   onDraftPresence?: (present: boolean) => void;
   /** Host persistence observes the canonical draft without owning staging authority. */
@@ -5807,7 +5809,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           // A provisional thread may have been bound while this request waited.
           input = { ...input, thread_id: retained.input.thread_id ?? input.thread_id,
             ...(retained.input.thread_id ? { decision: null } : {}) };
-          setTransportOutbox(outbox => outbox.put({ ...retained, input, preparation: undefined }));
+          setTransportOutbox(outbox => outbox.put({ ...retained, input, preparation: undefined,
+            ...(retained.provisionalThreadSettings && input.tessiven_canvas_id ? { provisionalThreadSettings: {
+              ...retained.provisionalThreadSettings, tessiven_canvas_id: input.tessiven_canvas_id,
+            } } : {}),
+          }));
           try { await transportOutbox().flushPersistence(); }
           catch (error) { throw flowerTurnAdmissionError('not_sent', error); }
           if (surfaceDisposed || !transportOutbox().entries.has(entry.requestId)) return;
@@ -6696,6 +6702,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? { ...embeddedContext, context: [...embeddedContext.context, ...intentContext.context] }
       : intentContext ?? embeddedContext;
     const notifyEmbeddedAccepted = props.embeddedConversation?.onAccepted;
+    const prepareEmbeddedTurn = props.embeddedConversation?.prepareTurn;
     const launchCanvasID = props.embeddedConversation?.tessivenCanvasID;
     const launchAdapter = props.adapter;
     const capturedDecision = currentHandlerDecision();
@@ -6966,8 +6973,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             let storageGeneration: string | undefined;
             try { storageGeneration = await storageGenerationRequest; }
             catch (error) { storageGenerationRequest = undefined; throw error; }
-            return { ...launchInput, decision: admittedThreadID ? null : decision,
+            const preparedInput = { ...launchInput, decision: admittedThreadID ? null : decision,
               ...(storageGeneration ? { storage_generation: storageGeneration } : {}) };
+            return prepareEmbeddedTurn ? prepareEmbeddedTurn(preparedInput) : preparedInput;
           },
         });
         pendingAdmissionHandoffs.set(clientRequestID, {
@@ -8247,13 +8255,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const popupAttempt = !fromCommand ? goalPopupAttempt : undefined;
     const reasoning = serializeFlowerReasoningSelection(composerLaunchReasoningSelection());
     const notifyGoalAccepted = props.embeddedConversation?.onAccepted;
+    const prepareGoalTurn = props.embeddedConversation?.prepareTurn;
+    const notifyGoalSubmitted = props.embeddedConversation?.onSubmit;
     const newSettings = { ...(props.embeddedConversation?.tessivenCanvasID ? { tessiven_canvas_id: props.embeddedConversation.tessivenCanvasID } : {}), model_id: selectedComposerModelID(), working_dir: displayedWorkingDirectory(),
       permission_type: composerPermissionType() || defaultComposerPermissionType(),
       ...(reasoning ? { reasoning_selection: reasoning } : {}) };
     setGoalPreparingScopes(scopes => [...scopes, sessionKey]);
     try {
+      if (!threadID && prepareGoalTurn) notifyGoalSubmitted?.();
       const generation = await withFlowerRequestDeadline(() => adapter.resolveStorageGeneration?.() ?? Promise.resolve(''), copy().settings.dialog.catalog.retryTimedOut);
       if (surfaceDisposed) return;
+      if (!threadID && prepareGoalTurn) {
+        const prepared = await prepareGoalTurn({ client_request_id: requestID, storage_generation: generation, prompt: text });
+        if (surfaceDisposed) return;
+        if (prepared.tessiven_canvas_id) newSettings.tessiven_canvas_id = prepared.tessiven_canvas_id;
+      }
       const goalInput: FlowerGoalInput = { storage_generation: generation, client_request_id: requestID,
         ...(threadID ? { thread_id: threadID } : { new_thread: newSettings }),
         operation: operation === 'set' && fromCommand ? 'submit' : operation, expected_version: expectedVersion, ...(operation === 'set' ? { text } : {}) };

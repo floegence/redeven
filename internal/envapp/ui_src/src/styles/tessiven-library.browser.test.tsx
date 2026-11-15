@@ -202,7 +202,7 @@ it.each(['en-US', 'zh-CN', 'zh-TW'] as const)('keeps %s prompt examples readable
   }
 });
 
-it('creates immediately, delegates edits to Flower, and follows current versions without changing history', async () => {
+it('creates on submission, delegates edits to Flower, and follows current versions without changing history', async () => {
   let readPage = (): Readonly<Record<string, unknown>> => ({});
   await page.viewport(1200, 800);
   createHost();
@@ -294,11 +294,12 @@ it('creates immediately, delegates edits to Flower, and follows current versions
     )
     .toBeVisible();
   expect(document.querySelector('.tessiven-dialog')).toBeNull();
-  expect(readPage()).toMatchObject({ canvas_id: 'commerce', version: 1 });
+  expect(readPage().canvas_id).toBeUndefined();
+  expect(readPage().version).toBeUndefined();
   expect(readPage()).not.toHaveProperty('document');
   expect(
     request.mock.calls.filter(([method]) => method === 'POST'),
-  ).toHaveLength(1);
+  ).toHaveLength(0);
   const examples = page.getByRole('group', { name: 'Prompt examples', exact: true });
   await expect.element(examples).toBeVisible();
   const prompts = [...host.querySelectorAll<HTMLButtonElement>('.tessiven-prompt-examples button')];
@@ -311,7 +312,7 @@ it('creates immediately, delegates edits to Flower, and follows current versions
     await expect.element(page.getByRole('textbox')).toHaveValue(t(`${key}Prompt`));
     await expect.element(page.getByRole('textbox')).toHaveFocus();
     expect(ask).not.toHaveBeenCalled();
-    expect(request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1);
+    expect(request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
   }
   const editedPrompt = 'Draw a reference architecture with a web app and an API.';
   await page.getByRole('textbox').fill(editedPrompt);
@@ -321,6 +322,8 @@ it('creates immediately, delegates edits to Flower, and follows current versions
     .click();
   await expect.poll(() => ask.mock.calls.length).toBe(1);
   expect(ask.mock.calls[0]![0].prompt).toBe(editedPrompt);
+  expect(request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1);
+  expect(readPage()).toMatchObject({ canvas_id: 'commerce', version: 1 });
   await expect.element(examples).not.toBeInTheDocument();
   expect(host.querySelector('.tessiven-canvas-welcome')).toBeNull();
   expect(host.querySelector('.tessiven-canvas')).not.toBeNull();

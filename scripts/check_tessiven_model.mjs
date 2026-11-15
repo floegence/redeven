@@ -176,16 +176,26 @@ try {
   await expect(surface).toBeVisible();
   const before = await api('/_redeven_proxy/api/tessiven/canvases');
   const existing = new Set(before.canvases.map(canvas => canvas.id));
+  for (let visit = 0; visit < 3; visit++) {
+    await surface.getByRole('button', { name: 'New canvas', exact: true }).click();
+    await expect(surface.getByRole('heading', { level: 1 })).toHaveText('Untitled canvas');
+    assert.deepEqual((await api('/_redeven_proxy/api/tessiven/canvases')).canvases.map(canvas => canvas.id), before.canvases.map(canvas => canvas.id));
+    await surface.getByRole('button', { name: 'Canvases', exact: true }).click();
+  }
   await surface.getByRole('button', { name: 'New canvas', exact: true }).click();
-  let created;
-  await expect.poll(async () => {
-    created = (await api('/_redeven_proxy/api/tessiven/canvases')).canvases.filter(canvas => !existing.has(canvas.id));
-    return created.length;
-  }, { timeout: 30000 }).toBe(1);
-  report.canvasID = created[0].id;
-  await expect(surface.getByRole('heading', { level: 1 })).toHaveText('Untitled canvas');
+  await editor().fill('Retain this local canvas draft.');
+  await surface.getByRole('button', { name: 'Canvases', exact: true }).click();
+  await surface.getByRole('button', { name: 'New canvas', exact: true }).click();
+  await expect(editor()).toHaveValue('Retain this local canvas draft.');
+  assert.equal((await api('/_redeven_proxy/api/tessiven/canvases')).canvases.length, before.canvases.length);
+  report.assertions.push('Repeated New canvas visits and local drafts do not create persisted canvases');
+  await page.screenshot({ path: path.join(reportRoot, 'unsaved-canvas.png') });
   await phase('Creating a canvas through the product composer');
-  await submit(`Read redeven-tessiven and the current schema. Populate this selected canvas ${report.canvasID} with title Qualification topology. Use exactly one descriptive node id host, name Qualification host, runtimeRef local:local; one logical service id api, name Qualification API, kind api; and one instance id api-1, nodeRef host, serviceRef api, role standalone. This is an illustrative user-provided topology, not an observed live service. Do not add resource bindings, claim runtime health, use terminal commands, delegate or manage runtimes. Read the current version, validate and save one new immutable version to this same canvas. Report the saved version.`);
+  await submit(`Read redeven-tessiven and the current schema. Populate the current selected Tessiven canvas with title Qualification topology. Use exactly one descriptive node id host, name Qualification host, runtimeRef local:local; one logical service id api, name Qualification API, kind api; and one instance id api-1, nodeRef host, serviceRef api, role standalone. This is an illustrative user-provided topology, not an observed live service. Do not add resource bindings, claim runtime health, use terminal commands, delegate or manage runtimes. Read the current version, validate and save one new immutable version to this same canvas. Report the saved version.`);
+  const created = (await api('/_redeven_proxy/api/tessiven/canvases')).canvases.filter(canvas => !existing.has(canvas.id));
+  assert.equal(created.length, 1);
+  report.canvasID = created[0].id;
+  assert.equal(report.turns[0].detail.thread.tessiven_canvas_id, report.canvasID);
   const first = await api(canvasPath() + '/versions/latest');
   assert.equal(first.document.metadata.title, 'Qualification topology');
   assert.equal(first.document.nodes.length, 1);

@@ -1,4 +1,5 @@
 {
+  "createUnavailable": "現在キャンバスを作成できません。接続を復旧し、書き込み権限を確認して再試行してください。",
   "wrapLines": "行を折り返す",
   "findDocument": "ドキュメント内を検索",
   "copyDocument": "コピー",

@@ -43,7 +43,7 @@ function mount(transformed = false, overrides: Partial<FlowerSurfaceAdapter> = {
       await new Promise<void>(resolve => { wake = resolve; signal.addEventListener('abort', () => resolve(), { once: true }); });
     }
   } };
-  const accepted = vi.fn((submitted: CanvasFlowerRequest, threadID: string) => setRequest(previous => previous.selection.canvas_id === submitted.selection.canvas_id ? { ...previous, flower_thread_id: threadID } : previous));
+  const accepted = vi.fn((submitted: CanvasFlowerRequest, threadID: string) => setRequest(previous => previous.selection?.canvas_id === submitted.selection?.canvas_id ? { ...previous, flower_thread_id: threadID } : previous));
   const selected = vi.fn(async (threadID: string) => { if (selectionFailure) throw selectionFailure; setRequest(previous => ({ ...previous, flower_thread_id: threadID })); });
   dispose = render(() => <FloeConfigProvider><LayoutProvider>
     {graph && <TessivenGraph t={tessivenText('en-US')} historical={false} onAsk={() => {}} onInspect={() => {}}
@@ -64,7 +64,7 @@ function mount(transformed = false, overrides: Partial<FlowerSurfaceAdapter> = {
     conversations={[{ thread_id: 'earlier-canvas-thread', title: 'Earlier canvas conversation' }, { thread_id: request().flower_thread_id ?? 'canvas-thread', title: 'Current canvas conversation' }]}
     onSelectConversation={selected}
     onRemoveReference={id => setRequest(previous => ({ ...previous, selection: {
-      ...previous.selection, object_refs: previous.selection.object_refs.filter(ref => ref !== id),
+      ...previous.selection!, object_refs: previous.selection!.object_refs.filter(ref => ref !== id),
     } }))}
     renderSurface={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} />}
   /></LayoutProvider></FloeConfigProvider>, host);

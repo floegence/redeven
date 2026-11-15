@@ -1,4 +1,5 @@
 {
+  "createUnavailable": "Die Leinwand kann derzeit nicht erstellt werden. Stelle die Verbindung mit Schreibzugriff wieder her und versuche es erneut.",
   "wrapLines": "Zeilenumbruch",
   "findDocument": "Im Dokument suchen",
   "copyDocument": "Kopieren",

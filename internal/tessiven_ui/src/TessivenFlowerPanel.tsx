@@ -8,7 +8,9 @@ import { tessivenFlowerIntent } from './flower';
 import type { Selection, TessivenText } from './types';
 
 export type CanvasFlowerRequest = {
-  selection: Selection;
+  selection: Selection | null;
+  /** Local composer identity retained when a draft receives its canvas identity. */
+  scope?: string;
   labels: Record<string, string>;
   prompt?: string;
   nonce: number;
@@ -32,11 +34,12 @@ export function TessivenFlowerPanel(props: {
   conversations?: readonly { thread_id: string; title: string }[];
   onSelectConversation?: (threadID: string) => Promise<void>;
   onRemoveReference: (objectRef: string) => void;
+  prepareTurn?: FlowerEmbeddedConversation['prepareTurn'];
   onAccepted?: (request: CanvasFlowerRequest, threadID: string) => void;
 }) {
   const [boundary, setBoundary] = createSignal<HTMLDivElement>();
   const [initialComposerHeight, setInitialComposerHeight] = createSignal(120);
-  const canvasID = () => props.request.selection.canvas_id;
+  const canvasID = () => props.request.scope ?? props.request.selection!.canvas_id;
   const [startedCanvasIDs, setStartedCanvasIDs] = createSignal<Set<string>>(
     new Set(props.initialComposer && !props.request.flower_thread_id ? [] : [canvasID()]),
   );
@@ -134,11 +137,12 @@ export function TessivenFlowerPanel(props: {
     );
   };
   const embedded: FlowerEmbeddedConversation = {
-    get tessivenCanvasID() { return props.request.selection.canvas_id; },
-    get scope() { return `tessiven:${props.request.selection.canvas_id}`; },
+    get tessivenCanvasID() { return props.request.selection?.canvas_id; },
+    get scope() { return `tessiven:${canvasID()}`; },
+    get prepareTurn() { return props.prepareTurn; },
     get threadID() { return props.request.flower_thread_id; },
     get initialContextAction() { return contextAction(); },
-    get contextAction() { return props.request.selection.object_refs.length ? contextAction() : undefined; },
+    get contextAction() { return props.request.selection?.object_refs.length ? contextAction() : undefined; },
     get request() { return props.request.nonce ? props.request : undefined; },
     get onAccepted() {
       const request = props.request;
@@ -147,11 +151,11 @@ export function TessivenFlowerPanel(props: {
     },
     get placeholder() { return initialComposer() ? props.t('emptyCanvasPlaceholder') : ''; },
     get directoryReferencePicker() { return { label: props.t('referenceDirectory'), confirmText: props.t('addDirectoryReference') }; },
-    composerContext: <Show when={props.request.selection.object_refs.length > 0}>
+    composerContext: <Show when={!!props.request.selection?.object_refs.length}>
       <FlowerComposerContextReferences label={props.t('flowerReference')}>
-        <For each={props.request.selection.object_refs}>{objectRef => (
+        <For each={props.request.selection?.object_refs}>{objectRef => (
           <FlowerComposerContextReference label={props.request.labels[objectRef]}
-            title={`${props.request.labels[objectRef]} · ${props.t('version', { version: props.request.selection.version_id })}`}
+            title={`${props.request.labels[objectRef]} · ${props.t('version', { version: props.request.selection!.version_id })}`}
             icon={<Layers />} removeLabel={props.t('removeFlowerReference', { name: props.request.labels[objectRef] })}
             onRemove={() => props.onRemoveReference(objectRef)} />
         )}</For>

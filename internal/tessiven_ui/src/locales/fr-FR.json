@@ -1,4 +1,5 @@
 {
+  "createUnavailable": "Impossible de créer le canevas. Rétablissez la connexion avec un accès en écriture, puis réessayez.",
   "wrapLines": "Retour à la ligne",
   "findDocument": "Rechercher dans le document",
   "copyDocument": "Copier",

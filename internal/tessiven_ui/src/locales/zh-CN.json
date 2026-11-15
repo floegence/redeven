@@ -1,4 +1,5 @@
 {
+  "createUnavailable": "暂时无法创建画布，请恢复连接并确认写入权限后重试。",
   "wrapLines": "自动换行",
   "findDocument": "在文档中查找",
   "copyDocument": "复制",

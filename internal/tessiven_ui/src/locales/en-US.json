@@ -25,6 +25,7 @@
   "import": "Import",
   "export": "Export",
   "newCanvas": "New canvas",
+  "createUnavailable": "Canvas creation is unavailable. Reconnect with write access and retry.",
   "askFlower": "Ask Flower",
   "createWithFlowerPrompt": "Create a Tessiven canvas from the services and relationships I describe. First ask which system I want to map.",
   "history": "Versions",
