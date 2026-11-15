@@ -40,6 +40,7 @@ export default function EnvAutomationPage() {
             engaged={surface.engaged}
             transcriptVisible={surface.transcriptVisible}
             embeddedConversation={surface.embeddedConversation}
+            prepareTurnRoute={surface.prepareTurnRoute}
           />
         )}
       />

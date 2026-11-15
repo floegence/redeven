@@ -326,6 +326,37 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				v, e := g.automation.CreateRunWithInput(r.Context(), o, id, req.RequestID, req.Version, req.Purpose, req.ScheduledAt, req.Entry, req.Input)
 				writeAutomation(w, v, e)
 				return true
+			case "designer-turns":
+				if g.aiProvider == nil {
+					writeAutomation(w, nil, errors.New("Flower unavailable"))
+					return true
+				}
+				body, e := decodeAIUserTurnRequest(r.Body)
+				if e != nil || strings.TrimSpace(body.ThreadID) != "" {
+					writeAutomation(w, nil, automation.ErrInvalid)
+					return true
+				}
+				scope, capability, e := optionalUploadStagingHeaders(r)
+				if e != nil || strings.TrimSpace(body.StagingScopeID) != scope {
+					writeAutomation(w, nil, automation.ErrInvalid)
+					return true
+				}
+				body.StagingCapability = capability
+				svc, ctx, _, release, e := g.aiProvider.AcquireAIService(r.Context())
+				if release != nil {
+					defer release()
+				}
+				if e != nil {
+					writeAutomation(w, nil, e)
+					return true
+				}
+				result, e := svc.SendAutomationDesignerTurn(ctx, meta, id, body)
+				if e != nil {
+					writeAIUserTurnError(w, e)
+					return true
+				}
+				writeJSON(w, http.StatusAccepted, apiResp{OK: true, Data: result})
+				return true
 			case "designer":
 				var req struct{}
 				if e = decodePluginDraftJSON(r, &req); e != nil {

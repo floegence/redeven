@@ -8,6 +8,7 @@ import "./automation-flower.css";
 
 export type AutomationFlowerSurfaceProps = {
   embeddedConversation: FlowerEmbeddedConversation;
+  prepareTurnRoute: (requestID: string) => Promise<string>;
   engaged: boolean;
   transcriptVisible: boolean;
 };
@@ -23,7 +24,9 @@ export function AutomationFlowerPanel(props: {
   initialComposer: boolean;
   locale: RedevenLocale;
   t: (key: string) => string;
-  onChanged: () => void;
+  prepareTurnRoute: (requestID: string) => Promise<string>;
+  onChanged: NonNullable<FlowerEmbeddedConversation["onAccepted"]>;
+  onDraftPresence?: (present: boolean) => void;
   renderSurface: (props: AutomationFlowerSurfaceProps) => JSX.Element;
 }) {
   const [started, setStarted] = createSignal(!props.initialComposer);
@@ -72,6 +75,7 @@ export function AutomationFlowerPanel(props: {
   return (
     <div class="automation-flower-layer" data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true">
       {props.renderSurface({
+        prepareTurnRoute: props.prepareTurnRoute,
         get engaged() { return visible(); },
         get transcriptVisible() { return props.open && !initial(); },
         embeddedConversation: {
@@ -80,6 +84,7 @@ export function AutomationFlowerPanel(props: {
           get placeholder() { return copy().placeholder; },
           htmlPreviews: false,
           onAccepted: props.onChanged,
+          onDraftPresence: props.onDraftPresence,
           onSubmit: () => { setStarted(true); props.onOpenChange(true); },
           render: renderConversation,
         },

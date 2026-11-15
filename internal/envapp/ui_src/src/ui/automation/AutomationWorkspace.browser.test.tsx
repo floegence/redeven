@@ -33,6 +33,10 @@ const state = vi.hoisted(() => ({
   calls: [] as string[],
   plugin: false,
   archived: false,
+  createWait: undefined as Promise<void> | undefined,
+  createError: false,
+  flowerSurface: undefined as AutomationFlowerSurfaceProps | undefined,
+  creates: [] as { request_id: string; definition: Definition }[],
   issues: [] as { node_id?: string; field: string; code: string }[],
   run: undefined as Run | undefined,
   saveWait: undefined as Promise<void> | undefined,
@@ -162,6 +166,9 @@ vi.mock("../services/sessionHTTP", () => ({
     if (path.endsWith("/designer")) return { thread_id: "design-thread" };
     if (path.endsWith("/workflows")) {
       if (options.method === "POST") {
+        state.creates.push(JSON.parse(options.body!));
+        await state.createWait;
+        if (state.createError) throw new Error("Create response unavailable");
         state.saved = JSON.parse(options.body!).definition;
         return { ...workflow, definition: state.saved };
       }
@@ -185,6 +192,7 @@ vi.mock("../services/sessionHTTP", () => ({
 }));
 function renderTestFlower(surface: AutomationFlowerSurfaceProps) {
   state.flowerMounts++;
+  state.flowerSurface = surface;
   return surface.embeddedConversation.render({
     conversation: <p>Research sources, verify findings, then prepare the report.</p>,
     composer: <div class="automation-test-flower"><label>Message Flower<textarea rows={3} /></label></div>,
@@ -203,6 +211,7 @@ afterEach(() => {
   state.calls = [];
   state.plugin = false;
   state.archived = false;
+  state.creates = []; state.createWait = undefined; state.createError = false; state.flowerSurface = undefined;
   state.issues = [];
   state.run = undefined;
   state.saveWait = undefined;
@@ -788,6 +797,8 @@ it("creates from a template and filters workflows without an empty-state prompt"
   await expect
     .poll(() => host.querySelectorAll(".automation-node").length)
     .toBe(4);
+  expect(state.saved).toBeUndefined();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved?.nodes.filter((n) => n.kind === "parallel")).toHaveLength(
     1,
   );
@@ -797,7 +808,7 @@ it("keeps the Flower draft when switching from a blank start to manual canvas ed
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: /Blank workflow/ }).click();
   await expect.element(page.getByRole("heading", { name: "What would you like to automate?", exact: true })).toBeVisible();
-  expect(state.saved?.nodes).toEqual([]);
+  expect(state.saved).toBeUndefined();
   const editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
   await userEvent.fill(editor, "Retain my initial goal");
   await page.getByRole("button", { name: "Task", exact: true }).click();
@@ -1805,4 +1816,127 @@ it("keeps an expired or revoked existing grant rejected without republishing or 
   expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
   const intent = localStorage.getItem("acceptance:automation-pending-run:flow");
   expect(intent).not.toBeNull();
+});
+
+
+it("browses every starter repeatedly without persisting a workflow or designer", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  const before = state.calls.filter(path => path.endsWith("/designer")).length;
+  for (let repeat = 0; repeat < 2; repeat++) {
+    for (const kind of ["blank", "news", "inspection"] as const) {
+      await page.getByRole("button", { name: new RegExp(automationText("en-US", kind)) }).first().click();
+      await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Close", exact: true }).first().click();
+    }
+  }
+  expect(state.creates).toEqual([]);
+  expect(state.calls.filter(path => path.endsWith("/designer"))).toHaveLength(before);
+  expect(host.querySelectorAll(".automation-library-card")).toHaveLength(1);
+});
+
+it.each([1440, 900, 390])("contains long workflow cards within equal grid columns at %i", async width => {
+  await mount(width, true, false);
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("A very long workflow title ".repeat(30));
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("https://example.test/" + "unbroken".repeat(100));
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  const library = host.querySelector<HTMLElement>(".automation-library")!;
+  const grid = host.querySelector<HTMLElement>(".automation-grid")!;
+  const item = host.querySelector<HTMLElement>(".automation-library-card")!;
+  const card = item.querySelector<HTMLElement>(".automation-flow-card")!;
+  expect(card.getBoundingClientRect().width).toBeLessThanOrEqual(item.getBoundingClientRect().width + 1);
+  expect(card.getBoundingClientRect().right).toBeLessThanOrEqual(grid.getBoundingClientRect().right + 1);
+  expect(library.scrollWidth).toBeLessThanOrEqual(library.clientWidth + 1);
+});
+
+
+it("creates once when an edited starter is closed and preserves edits made during creation", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Edited starter");
+  let release!: () => void;
+  state.createWait = new Promise<void>(resolve => { release = resolve; });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => state.creates.length).toBe(1);
+  const canvas = host.querySelector(".automation-infinite");
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Edited during creation");
+  release();
+  await expect.element(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  expect(host.querySelector(".automation-infinite")).toBe(canvas);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.creates).toHaveLength(1);
+  expect(state.saved?.title).toBe("Edited during creation");
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Saved on return");
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  expect(state.creates).toHaveLength(2);
+  expect(state.saved?.title).toBe("Saved on return");
+});
+
+it("retries the same create intent after an uncertain response without losing later edits", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  state.createError = true;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.element(page.getByText("Create response unavailable", { exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Keep my later edit");
+  state.createError = false;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.creates).toHaveLength(2);
+  expect(state.creates[1]).toEqual(state.creates[0]);
+  await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Keep my later edit");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.title).toBe("Keep my later edit");
+});
+
+it("prepares concurrent first submissions once and refuses an abandoned starter route", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).first().click();
+  const route = state.flowerSurface!.prepareTurnRoute;
+  let release!: () => void;
+  state.createWait = new Promise<void>(resolve => { release = resolve; });
+  const first = route("first"), second = route("second");
+  await expect.poll(() => state.creates.length).toBe(1);
+  release();
+  expect(await first).toBe("/_redeven_proxy/api/automation/workflows/flow/designer-turns");
+  expect(await second).toBe(await first);
+  expect(state.creates).toHaveLength(1);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).first().click();
+  await expect(route("late")).rejects.toThrow();
+  expect(state.creates).toHaveLength(1);
+});
+
+it("creates the starter on an explicit run, then requires its normal authorization", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  expect(state.creates).toHaveLength(1);
+  expect(state.publishBody).toBeUndefined();
+  expect(state.runRequest).toBeUndefined();
+  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await expect.poll(() => state.runRequest).toBeDefined();
+  expect(state.creates).toHaveLength(1);
+});
+
+it("does not publish after closing authorization while a starter is being persisted", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  let release!: () => void;
+  state.createWait = new Promise<void>(resolve => { release = resolve; });
+  await page.getByRole("button", { name: "Publish & authorize", exact: true }).last().click();
+  await expect.poll(() => state.creates.length).toBe(1);
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  release();
+  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
+  expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
 });

@@ -3,6 +3,8 @@ package appserver
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redevplugin/v3/pkg/schedule"
 )
@@ -306,4 +310,80 @@ func (routeControlExecutor) Cancel(context.Context, automation.Owner, automation
 }
 func (routeControlExecutor) Tool(context.Context, automation.Owner, automation.Run, automation.Attempt, automation.Node) (json.RawMessage, error) {
 	return nil, automation.ErrInvalid
+}
+
+func TestAutomationDesignerTurnRoutePreservesOwnerAndAdmission(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	state := t.TempDir()
+	svc, err := ai.NewService(ai.Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: state, AgentHomeDir: state, Automation: store, Config: &config.AIConfig{CurrentModelID: "openai/test", Providers: []config.AIProvider{{ID: "openai", Type: "openai", BaseURL: "http://127.0.0.1:1/v1", Models: []config.AIProviderModel{{ModelName: "test"}}}}}, ResolveProviderAPIKey: func(string) (string, bool, error) { return "test", true, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := session.Meta{EndpointID: "env", NamespacePublicID: "namespace", UserPublicID: "owner", CanRead: true, CanWrite: true, CanExecute: true}
+	owner, _ := automation.OwnerFromSession(&meta)
+	flow, err := store.Create(t.Context(), owner, "designer-route", automation.Definition{Format: automation.FlowFormat, Title: "Design", Goal: "Plan work", Model: "openai/test", WorkingDirectory: state, MaxConcurrent: 1, TimeoutSeconds: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{automation: store, aiProvider: newStaticAIServiceProvider(svc), resolveSessionMeta: func(id string) (*session.Meta, bool) {
+		value := meta
+		value.ChannelID = id
+		if id == "other" {
+			value.UserPublicID = "other"
+		}
+		if id == "readonly" {
+			value.CanWrite = false
+		}
+		return &value, true
+	}}
+	call := func(channel, body string, headers map[string]string) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPost, automationAPI+"/workflows/"+flow.ID+"/designer-turns", strings.NewReader(body))
+		request.Header.Set("Origin", envOriginWithChannel(channel))
+		for key, value := range headers {
+			request.Header.Set(key, value)
+		}
+		response := httptest.NewRecorder()
+		if !server.handleAutomationAPI(response, request) {
+			t.Fatal("missing designer route")
+		}
+		return response
+	}
+	for _, item := range []struct {
+		channel, body string
+		code          int
+	}{
+		{"other", `{"create":{"client_request_id":"first"},"input":{"text":"Plan"}}`, 404},
+		{"readonly", `{"create":{"client_request_id":"first"},"input":{"text":"Plan"}}`, 403},
+		{"owner", `{"thread_id":"other-thread","client_request_id":"first","input":{"text":"Plan"}}`, 400},
+		{"owner", `{"create":{"client_request_id":"first"},"staging_scope_id":"untrusted","input":{"text":"Plan"}}`, 400},
+		{"owner", `{"unknown":true}`, 400},
+	} {
+		response := call(item.channel, item.body, nil)
+		if response.Code != item.code {
+			t.Fatalf("%s: %d %s", item.channel, response.Code, response.Body.String())
+		}
+	}
+	body := `{"create":{"client_request_id":"first","model_id":"openai/test"},"input":{"text":"Plan"}}`
+	response := call("owner", body, nil)
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("admission: %d %s", response.Code, response.Body.String())
+	}
+	var first struct{ Data ai.SendUserTurnResponse }
+	if err := json.Unmarshal(response.Body.Bytes(), &first); err != nil {
+		t.Fatal(err)
+	}
+	response = call("owner", body, nil)
+	var again struct{ Data ai.SendUserTurnResponse }
+	if err := json.Unmarshal(response.Body.Bytes(), &again); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusAccepted || first.Data.ThreadID == "" || first.Data.TurnID != again.Data.TurnID {
+		t.Fatalf("retry admission: %d %s", response.Code, response.Body.String())
+	}
 }

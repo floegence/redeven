@@ -216,6 +216,48 @@ func (s *Service) PrepareAutomationDesigner(ctx context.Context, meta *session.M
 	}
 	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: w.Definition.Model, WorkingDir: w.Definition.WorkingDirectory, PermissionType: string(FlowerPermissionApprovalRequired)})
 }
+
+// SendAutomationDesignerTurn binds a submitted pending composer to this workflow's
+// canonical designer. Merely opening a starter never needs a durable thread.
+func (s *Service) SendAutomationDesignerTurn(ctx context.Context, meta *session.Meta, id string, req SendUserTurnRequest) (SendUserTurnResponse, error) {
+	if err := requireRWX(meta); err != nil {
+		return SendUserTurnResponse{}, err
+	}
+	if req.StorageGeneration != s.storageGeneration {
+		return SendUserTurnResponse{}, ErrFlowerStorageRestored
+	}
+	if err := validateInlineTurnText(req.Input.Text); err != nil {
+		return SendUserTurnResponse{}, err
+	}
+	if req.ThreadID != "" || req.PluginDraftID != "" {
+		return SendUserTurnResponse{}, automation.ErrInvalid
+	}
+	if req.Create != nil {
+		if req.ClientRequestID != "" || req.Create.TessivenCanvasID != "" {
+			return SendUserTurnResponse{}, automation.ErrInvalid
+		}
+		req.ClientRequestID = req.Create.ClientRequestID
+		req.Create = nil
+	}
+	if !validClientRequestID(strings.TrimSpace(req.ClientRequestID)) {
+		return SendUserTurnResponse{}, automation.ErrInvalid
+	}
+	if strings.TrimSpace(req.Input.Text) == "" && len(req.Input.Attachments) == 0 && req.Input.ContextAction == nil {
+		return SendUserTurnResponse{}, automation.ErrInvalid
+	}
+	thread, err := s.PrepareAutomationDesigner(ctx, meta, id)
+	if err != nil {
+		return SendUserTurnResponse{}, err
+	}
+	if req.StagingScopeID != "" {
+		if _, err = s.BindDraftUploadStaging(ctx, meta, req.StagingScopeID, req.StagingCapability, req.ClientRequestID, thread.ThreadID); err != nil {
+			return SendUserTurnResponse{}, err
+		}
+	}
+	req.ThreadID = thread.ThreadID
+	return s.SendUserTurn(ctx, meta, req)
+}
+
 func (r *run) authorizeAutomationTool(ctx context.Context, name string) error {
 	if r == nil || r.host.automation == nil || r.sessionMeta == nil {
 		return nil

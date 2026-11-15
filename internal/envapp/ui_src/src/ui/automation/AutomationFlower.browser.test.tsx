@@ -16,6 +16,7 @@ import {
 import { I18nProvider, useI18n, type EnvAppTranslationKey } from "../i18n";
 import type { EnvAIPageProps } from "../pages/EnvAIPage";
 import EnvAutomationPage from "../pages/EnvAutomationPage";
+import type { Definition } from "./api";
 import { starterDefinition } from "./templates";
 import { automationText } from "./messages";
 
@@ -29,11 +30,16 @@ beforeEach(() => {
 });
 let runtime: FlowerSurfaceAdapter;
 let mounts = 0;
-const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank", designerThreadID: "news-design" }));
+const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank", designerThreadID: "news-design", creates: 0, designs: 0, routes: [] as string[], definition: undefined as Definition | undefined }));
 vi.mock("../pages/EnvAIPage", () => ({
   EnvAIPage: (props: EnvAIPageProps) => {
     mounts++;
     const i18n = useI18n();
+    const base = runtime;
+    const routed = { ...base, launchTurn: async (input: Parameters<FlowerSurfaceAdapter["launchTurn"]>[0]) => {
+      if (props.prepareTurnRoute) fixture.routes.push(await props.prepareTurnRoute(input.client_request_id));
+      return base.launchTurn(input);
+    } };
     return (
       <FlowerSurface
         draftCoordinator={props.draftCoordinator}
@@ -41,7 +47,7 @@ vi.mock("../pages/EnvAIPage", () => ({
         engaged={props.engaged}
         transcriptVisible={props.transcriptVisible}
         embeddedConversation={props.embeddedConversation}
-        adapter={runtime}
+        adapter={routed}
         notify={vi.fn()}
         copy={createLocalizedFlowerSurfaceCopy({
           locale: i18n.locale(),
@@ -72,8 +78,8 @@ vi.mock("../services/filesystemPicker", () => ({
 }));
 vi.mock("../services/sessionHTTP", () => ({
   fetchSessionHTTP: vi.fn(),
-  fetchSessionJSON: async (path: string) => {
-    const definition = starterDefinition(
+  fetchSessionJSON: async (path: string, options: { method: string; body?: string }) => {
+    const definition = fixture.definition ?? starterDefinition(
       fixture.starter,
       (key) => automationText("zh-CN", key),
       "provider/model",
@@ -90,10 +96,13 @@ vi.mock("../services/sessionHTTP", () => ({
         models: [{ id: "provider/model", label: "Research model" }],
         default_directory: "/work",
       };
-    if (path.endsWith("/workflows")) return [workflow];
+    if (path.endsWith("/workflows")) {
+      if (options.method === "POST") { fixture.creates++; fixture.definition = JSON.parse(options.body!).definition; return { ...workflow, definition: fixture.definition }; }
+      return [workflow];
+    }
     if (path.endsWith("/workflows/news")) return workflow;
     if (path.endsWith("/runs")) return [];
-    if (path.endsWith("/designer")) return { thread_id: fixture.designerThreadID };
+    if (path.endsWith("/designer")) { fixture.designs++; return { thread_id: fixture.designerThreadID }; }
     throw new Error(path);
   },
 }));
@@ -437,4 +446,51 @@ it.each([
   await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
   expect(editor.value).toBe("请保留每条新闻的原始来源。");
   expect(mounts).toBe(1);
+});
+
+
+it("keeps a new starter ephemeral through typing and reopening, then binds its first real Flower submission", async () => {
+  fixture.creates = fixture.designs = 0; fixture.routes = [];
+  await page.viewport(1440, 900);
+  localStorage.setItem("redeven_ui_language_preference", "en-US");
+  const snapshot = thread({ thread_id: "new-designer", messages: [], turns: [] });
+  const base = adapter();
+  runtime = {
+    ...base,
+    loadSettings: async () => withModelDirectoryFixture(await base.loadSettings()),
+    loadModelDirectory: async () => withModelDirectoryFixture(await base.loadSettings()).model_directory!,
+    listThreads: async () => [], loadThread: async () => liveBootstrap(snapshot),
+    launchTurn: vi.fn(async input => ({ client_request_id: input.client_request_id, thread_id: "new-designer" })),
+    connectLiveStream: async function* ({ signal }) { yield { schema_version: 3, kind: "ready", baseline_complete: true, summaries: [] }; if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true })); },
+  };
+  const host = document.createElement("div"); host.style.cssText = "width:1440px;height:900px"; document.body.append(host);
+  mounts = 0;
+  const dispose = render(() => <I18nProvider><EnvAutomationPage /></I18nProvider>, host);
+  onTestFinished(() => { dispose(); host.remove(); localStorage.clear(); fixture.routes = []; fixture.definition = undefined; });
+  await page.getByRole("button", { name: /Blank workflow/ }).first().click();
+  await expect.element(page.getByRole("heading", { name: "What would you like to automate?", exact: true })).toBeVisible();
+  let editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
+  await userEvent.fill(editor, "Keep my unsent workflow request");
+  expect(fixture.creates).toBe(0); expect(fixture.designs).toBe(0);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).first().click();
+  await expect.poll(() => document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")?.value).toBe("Keep my unsent workflow request");
+  expect(fixture.creates).toBe(0); expect(fixture.designs).toBe(0);
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Saved unsent workflow");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /^Saved unsent workflow/ }).click();
+  await expect.poll(() => document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")?.value).toBe("Keep my unsent workflow request");
+  expect(fixture.creates).toBe(1); expect(fixture.designs).toBe(0);
+  editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
+  await userEvent.click(editor); await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await expect.poll(() => vi.mocked(runtime.launchTurn).mock.calls.length).toBe(1);
+  expect(fixture.creates).toBe(1);
+  expect(fixture.routes).toEqual(["/_redeven_proxy/api/automation/workflows/news/designer-turns"]);
+  await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
+  expect(mounts).toBe(3);
+  await userEvent.fill(editor, "Keep the next request");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByRole("button", { name: "Design with Flower", exact: true }).click();
+  await expect.poll(() => document.querySelector<HTMLTextAreaElement>(".automation-flower-window textarea")?.value).toBe("Keep the next request");
 });

@@ -1,5 +1,6 @@
 import {
   For,
+  batch,
   Show,
   createEffect,
   createMemo,
@@ -68,7 +69,7 @@ import {
   type RunSummary,
   type Schedule,
 } from "./api";
-import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
+import { readUIStorageJSON, writeUIStorageJSON, resolveUIStorage, removeUIStorageItem } from "../services/uiStorage";
 import { fetchSessionHTTP } from "../services/sessionHTTP";
 import { LocalApiError, readApiJSONResponse } from "../services/localApi";
 import "./automation.css";
@@ -113,6 +114,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const setFlows = (items: Workflow[]) => setLibrary("items", reconcile(items, { key: "id" }));
   const [flow, setFlow] = createSignal<Workflow>(),
     [draft, setDraft] = createSignal<Definition>();
+  type StarterSession = { kind: Starter; request_id: string; definition?: Definition };
+  const [starterSession, setStarterSession] = createSignal<StarterSession>();
+  const [editorID, setEditorID] = createSignal("");
+  const [flowerMounted, setFlowerMounted] = createSignal(false);
+  let creation: Promise<Workflow> | undefined;
+  const starterKey = (kind: Starter) => `${props.storageKey}:automation-starter:${kind}`;
   const [scope, setScope] = createSignal<string[]>([]);
   const scopedNodes = (definition: Definition | undefined = draft()) => { let nodes = definition?.nodes ?? []; for (const id of scope()) nodes = nodes.find(node => node.id === id)?.steps ?? []; return nodes; };
   const enterBlock = (id: string) => { setScope([...scope(), id]); setSelected(""); setInspector(""); };
@@ -243,6 +250,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   let disposed = false,
     refreshSequence = 0,
     runSelectionSequence = 0;
+  const composerKey = (id: string) => `${props.storageKey}:automation-composer:${id}`;
   const cacheKey = (id: string) => `${props.storageKey}:automation-draft:${id}`;
   const fail = (e: unknown) =>
     setError(e instanceof Error ? e.message : t("loadError"));
@@ -270,7 +278,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (!disposed && !signal?.aborted) { setFlows(items); setLibraryError(""); }
   }
   async function refreshRuns(id = flow()?.id, signal?: AbortSignal) {
-    if (!id || !ready()) return;
+    if (!id || starterSession() || !ready()) return;
     const list = await request<RunSummary[]>(`/workflows/${id}/runs`, undefined, signal);
     if (flow()?.id !== id || disposed || signal?.aborted) return;
     setRuns(list);
@@ -305,12 +313,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     )
       setRun(value);
   }
-  async function open(item: Workflow) {
+  async function open(item: Workflow, starter?: StarterSession) {
+    setStarterSession(starter);
+    setEditorID(starter ? item.id : readUIStorageJSON(composerKey(item.id), item.id));
+    setFlowerMounted(false);
     setScope([]);
     const sequence = ++refreshSequence;
     runSelectionSequence++;
     setFlow(clone(item));
-    const cached = readUIStorageJSON(cacheKey(item.id), null) as {
+    const cached = (starter ? readUIStorageJSON(starterKey(starter.kind), null) : readUIStorageJSON(cacheKey(item.id), null)) as {
       revision?: number;
       definition?: Definition;
     } | null;
@@ -339,6 +350,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setConflict(!!cached?.revision && cached.revision !== item.revision);
     setReviewedWorkflow(undefined);
     setReviewedDraft(undefined);
+    if (starter) {
+      setInitialComposer(item.definition.nodes.length === 0);
+      setFlowerMounted(true);
+      setFlowerOpen(item.definition.nodes.length === 0);
+      return;
+    }
     const latest = await request<Workflow>(`/workflows/${item.id}`);
     if (sequence !== refreshSequence || disposed) return;
     const editedDuringOpen = JSON.stringify(draft()) !== openingDefinition;
@@ -360,11 +377,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   createEffect(() => {
     const current = flow(),
       value = draft();
-    if (current && value && dirty())
-      writeUIStorageJSON(cacheKey(current.id), {
-        revision: baseRevision(),
-        definition: value,
-      });
+    if (!current || !value) return;
+    const starter = starterSession();
+    if (starter) {
+      if (dirty() || starter.definition) writeUIStorageJSON(starterKey(starter.kind), { session: starter, definition: value });
+    } else if (dirty()) writeUIStorageJSON(cacheKey(current.id), { revision: baseRevision(), definition: value });
   });
   function edit(change: (d: Definition) => void) {
     const current = draft();
@@ -449,6 +466,28 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (Object.values(jsonErrors()).some(Boolean))
       throw new Error(t("parameters"));
     if (conflict()) throw new Error(t("conflict"));
+    const starter = starterSession();
+    if (starter) {
+      if (creation) return creation;
+      // Freeze the first create payload so an uncertain response retries the same intent.
+      const intent = { ...starter, definition: starter.definition ?? clone(value) };
+      setStarterSession(intent);
+      creation = (async () => {
+        const saved = await request<Workflow>("/workflows", { request_id: intent.request_id, definition: intent.definition });
+        if (!disposed && flow()?.id === current.id) {
+          writeUIStorageJSON(composerKey(saved.id), editorID());
+          batch(() => { setStarterSession(undefined); setFlow(saved); setBaseRevision(saved.revision); });
+          removeUIStorageItem(starterKey(intent.kind));
+          const layoutPrefix = `${props.storageKey}:automation-view:`;
+          for (const key of resolveUIStorage().keys().filter(key => key.startsWith(`${layoutPrefix}${editorID()}:`))) {
+            writeUIStorageJSON(key.replace(`${layoutPrefix}${editorID()}:`, `${layoutPrefix}${saved.id}:`), readUIStorageJSON(key, null));
+          }
+          await refreshList();
+        }
+        return saved;
+      })();
+      try { return await creation; } finally { creation = undefined; }
+    }
     let saved: Workflow;
     try {
       saved = await request<Workflow>(`/workflows/${current.id}/save`, {
@@ -502,7 +541,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   async function syncCurrent(signal?: AbortSignal) {
     const id = flow()?.id;
-    if (!id || !ready()) return;
+    if (!id || starterSession() || !ready()) return;
     const latest = await request<Workflow>(`/workflows/${id}`, undefined, signal);
     if (disposed || flow()?.id !== id || signal?.aborted) return;
     if (latest.revision === flow()?.revision) return;
@@ -516,22 +555,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     await refreshList(signal);
   }
   async function create(starter: Starter = "blank") {
-    const d = starterDefinition(
-      starter,
-      t,
-      options().models[0]?.id ?? "",
-      options().default_directory,
-    );
-    const pendingKey = `${props.storageKey}:automation-pending-create`;
-    const intent = (readUIStorageJSON(pendingKey, null) as {
-      request_id: string;
-      definition: Definition;
-    } | null) ?? { request_id: crypto.randomUUID(), definition: d };
-    writeUIStorageJSON(pendingKey, intent);
-    const result = await request<Workflow>("/workflows", intent);
-    writeUIStorageJSON(pendingKey, null);
-    await refreshList();
-    await open(result);
+    const definition = starterDefinition(starter, t, options().models[0]?.id ?? "", options().default_directory);
+    const retained = readUIStorageJSON(starterKey(starter), null) as { session: StarterSession } | null;
+    const session = retained?.session ?? { kind: starter, request_id: crypto.randomUUID() };
+    await open({ id: `starter:${session.request_id}`, revision: 0, published_version: 0, definition, created_at: "", updated_at: "" }, session);
+  }
+  async function closeEditor() {
+    if (starterSession() && dirty()) await save();
+    refreshSequence++;
+    batch(() => { setFlow(undefined); setDraft(undefined); setStarterSession(undefined); setPanel(""); setFlowerOpen(false); setFlowerMounted(false); });
   }
   function newNode(
     kind: FlowNode["kind"],
@@ -739,10 +771,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setSchedule(value);
   }
   async function publish() {
-    const owner = flow();
-    if (!owner || !props.canWrite) return;
+    if (!flow() || !props.canWrite) return;
     const reviewed = JSON.stringify(draft());
     const sequence = grantSequence;
+    if (starterSession()) await save();
+    if (disposed || sequence !== grantSequence || !props.canWrite) return;
+    if (reviewed !== JSON.stringify(draft())) throw new Error(t("dirty"));
+    const owner = flow()!;
     const continueRun = runAfterGrant();
     const tools = allowedTools().split(",").map(value => value.trim()).filter(Boolean);
     const expiresAt = new Date(`${expires()}T23:59:59`).toISOString();
@@ -778,6 +813,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     await refreshList();
   }
   async function runNow(provided?: { entry: string; input: unknown }) {
+    if (starterSession()) await save();
     const current = flow();
     if (!current) return;
     if (dirty()) {
@@ -821,7 +857,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   async function design() {
     if (initialComposer()) setTab("canvas");
-    if (thread()) {
+    if (starterSession() || thread() || editorID() !== flow()?.id) {
+      setFlowerMounted(true);
       setFlowerOpen(true);
       return;
     }
@@ -833,7 +870,28 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     );
     if (disposed || flow()?.id !== current.id) return;
     setThread(result.thread_id);
+    setFlowerMounted(true);
     setFlowerOpen(true);
+  }
+  const prepareTurnRoute = createMemo(() => { const owner = editorID(); return () => prepareDesignerTurn(owner); });
+  const designerAccepted = createMemo(() => {
+    const owner = editorID();
+    return (receipt: { thread_id: string }) => {
+      if (disposed || !flow() || editorID() !== owner) return;
+      setThread(receipt.thread_id);
+      removeUIStorageItem(composerKey(flow()!.id));
+      void syncCurrent().catch(fail);
+    };
+  });
+  async function prepareDesignerTurn(owner: string) {
+    if (editorID() !== owner || disposed || !ready() || !canEdit()) throw new Error(t("loadError"));
+    setBusy(true);
+    try {
+      let current = starterSession() || dirty() ? await save() : flow();
+      if (dirty()) current = await save();
+      if (!current || disposed || !ready() || !canEdit() || flow()?.id !== current.id) throw new Error(t("loadError"));
+      return `${base}/workflows/${current.id}/designer-turns`;
+    } finally { if (!disposed) setBusy(false); }
   }
   async function downloadArtifact(runID: string, artifactID: string) {
     const response = await fetchSessionHTTP(
@@ -1064,13 +1122,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             size="sm"
             aria-label={t("close")}
             disabled={busy()}
-            onClick={() => {
-              refreshSequence++;
-              setFlow(undefined);
-              setDraft(undefined);
-              setPanel("");
-              setFlowerOpen(false);
-            }}
+            onClick={() => void action(closeEditor)}
           >
             <ChevronLeft size={18} />
           </Button>
@@ -1127,7 +1179,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <Show when={!emptyDraft() || dirty()}><Button
               variant="ghost"
               size="sm"
-              disabled={busy() || !props.canWrite || !dirty() || conflict()}
+              disabled={busy() || !props.canWrite || (!dirty() && !starterSession()) || conflict()}
               onClick={() =>
                 void action(async () => {
                   await save();
@@ -1236,7 +1288,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               inert={tab() !== "canvas"}
             >
               <Show when={scope().length}><nav class="automation-block-breadcrumb"><Button variant="ghost" size="sm" onClick={() => { setScope(scope().slice(0, -1)); setSelected(""); setInspector(""); }}><ChevronLeft size={14} />{t("flow.backToFlow")}</Button><span>{scope().join(" / ")}</span></nav></Show>
-              <Show when={`${flow()!.id}:${scope().join("/")}`} keyed>{(_key) => <AutomationCanvas
+              <Show when={`${editorID()}:${scope().join("/")}`} keyed>{(_key) => <AutomationCanvas
                 active={tab() === "canvas"}
                 legacy={draft()?.format !== 2}
                 nested={scope().length > 0}
@@ -2169,11 +2221,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               </aside>
             </FloatingWindow>
           </Show>
-          <Show when={thread() && props.renderFlower}>
-            <AutomationFlowerPanel threadID={thread()} workflowID={flow()!.id}
+          <Show when={flowerMounted() && props.renderFlower}>
+            <AutomationFlowerPanel threadID={thread()} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}
-              onChanged={() => void syncCurrent().catch(fail)} renderSurface={props.renderFlower!} />
+              onDraftPresence={present => { const session = starterSession(); if (present && session) writeUIStorageJSON(starterKey(session.kind), { session, definition: draft() }); }}
+              onChanged={designerAccepted()} renderSurface={props.renderFlower!} />
           </Show>
           <Show when={displayedPanel()} keyed>
             <FloatingWindow

@@ -173,10 +173,12 @@
 }
 .automation-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 16px;
 }
 .automation-workspace .automation-flow-card {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -259,10 +261,15 @@
   margin-left: 9px;
 }
 .automation-card-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 20px 20px 16px;
 }
 .automation-card-copy strong {
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-size: 14px;
   font-weight: 570;
   letter-spacing: -0.01em;

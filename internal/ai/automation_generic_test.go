@@ -2,7 +2,10 @@ package ai
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -197,5 +200,82 @@ func TestAutomationDesignerReopenRetainsBoundThreadSettings(t *testing.T) {
 	next, err := svc.PrepareAutomationDesigner(t.Context(), meta, flow.ID)
 	if err != nil || next.ThreadID != first.ThreadID {
 		t.Fatal("bound designer replaced or rejected", err)
+	}
+}
+
+func TestAutomationDesignerSubmissionBindsPendingComposerAndAttachments(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "design", "Ready to design the workflow.")
+	}))
+	defer provider.Close()
+	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	store, err := automation.Open(filepath.Join(t.TempDir(), "workflow.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	opts.Automation = store
+	svc, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := testSendTurnMeta()
+	owner, _ := automation.OwnerFromSession(meta)
+	flow, err := store.Create(t.Context(), owner, "pending-designer", automation.Definition{Format: automation.FlowFormat, Title: "Pending starter", Goal: "Design", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 1, TimeoutSeconds: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requestID := "first-designer-submission"
+	uploadOwner, err := NewUploadOwner(meta.EndpointID, meta.UserPublicID, meta.ChannelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := svc.CreateUploadStagingScope(t.Context(), uploadOwner, requestID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, name := "Reference for the pending workflow.", "reference.txt"
+	upload, err := svc.SaveUpload(t.Context(), SaveUploadRequest{Owner: uploadOwner, StagingScopeID: scope.StagingScopeID, StagingCapability: scope.Capability, Reader: strings.NewReader(content), DisplayName: name, UploadRequestID: "designer-reference", ExpectedContentSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(content))), ExpectedSizeBytes: int64(len(content)), DisplayNameSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(name)))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), Create: &CreateThreadRequest{ClientRequestID: requestID}, StagingScopeID: scope.StagingScopeID, StagingCapability: scope.Capability, Input: RunInput{Text: "Use this reference", Attachments: []RunAttachmentIn{{AttachmentID: upload.AttachmentID}}}}
+	other := *meta
+	other.UserPublicID = "another-user"
+	if _, err = svc.SendAutomationDesignerTurn(t.Context(), &other, flow.ID, req); !errors.Is(err, automation.ErrNotFound) {
+		t.Fatalf("cross-owner: %v", err)
+	}
+	bad := req
+	bad.StorageGeneration = "stale"
+	if _, err = svc.SendAutomationDesignerTurn(t.Context(), meta, flow.ID, bad); !errors.Is(err, ErrFlowerStorageRestored) {
+		t.Fatalf("stale generation: %v", err)
+	}
+	if _, err = store.ThreadForWork(t.Context(), owner, flow.ID, "", ""); !errors.Is(err, automation.ErrNotFound) {
+		t.Fatalf("rejected preview created a designer: %v", err)
+	}
+	first, err := svc.SendAutomationDesignerTurn(t.Context(), meta, flow.ID, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := store.ThreadForWork(t.Context(), owner, flow.ID, "", "")
+	if err != nil || bound != first.ThreadID {
+		t.Fatalf("designer binding: %s %+v %v", bound, first, err)
+	}
+	if _, err = svc.OpenCanonicalLiveAttachmentForTurn(t.Context(), uploadOwner, first.ThreadID, first.TurnID, upload.AttachmentID); err != nil {
+		t.Fatalf("reference missing: %v", err)
+	}
+	again, err := svc.SendAutomationDesignerTurn(t.Context(), meta, flow.ID, req)
+	if err != nil || again.TurnID != first.TurnID {
+		t.Fatalf("duplicate admission: %+v %v", again, err)
+	}
+	changed := req
+	changed.Input.Text = "Different request"
+	if _, err = svc.SendAutomationDesignerTurn(t.Context(), meta, flow.ID, changed); !errors.Is(err, ErrTurnIdempotencyConflict) {
+		t.Fatalf("changed replay: %v", err)
+	}
+	continuation, err := svc.SendAutomationDesignerTurn(t.Context(), meta, flow.ID, SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), ClientRequestID: "designer-followup", Input: RunInput{Text: "Continue refining"}})
+	if err != nil || continuation.ThreadID != bound {
+		t.Fatalf("continuation: %+v %v", continuation, err)
 	}
 }
