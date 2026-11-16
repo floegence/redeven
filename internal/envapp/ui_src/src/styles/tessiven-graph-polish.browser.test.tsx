@@ -236,7 +236,7 @@ it.each([
       if (value) document.documentElement.style.setProperty(key, value);
     const current = await mount(locale, width, width === 390 ? 680 : 820);
     await document.fonts.ready;
-    await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+    await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
     const group = host.querySelector<HTMLElement>('.tessiven-group')!;
     expect(getComputedStyle(group).borderTopStyle).toBe('solid');
     expect(
@@ -252,7 +252,7 @@ it.each([
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
-    await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+    await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
     expect(host.scrollWidth).toBeLessThanOrEqual(width);
     for (const node of host.querySelectorAll<HTMLElement>('.tessiven-node'))
       expect(getComputedStyle(node).backgroundColor).not.toBe(

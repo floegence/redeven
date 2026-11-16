@@ -461,8 +461,8 @@
 .automation-inspector-window .automation-step-title { font-size: 18px; line-height: 1.5; letter-spacing: -.02em; }
 .automation-task-instruction { display: flex; flex-direction: column; gap: 10px; }
 .automation-task-instruction > span { font-size: 11px; color: var(--muted-foreground); }
-.automation-task-instruction .automation-prompt-editor { field-sizing: content; min-height: 120px; height: auto; max-height: none; resize: none; overflow: hidden; padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 13px; line-height: 1.8; }
-.automation-task-instruction .automation-prompt-editor:focus-visible { outline: none; box-shadow: 0 1px 0 var(--ring); }
+.automation-task-instruction .automation-prompt-editor { field-sizing: content; min-height: 120px; height: auto; max-height: none; resize: none; overflow: hidden; padding: 0; margin: 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; box-shadow: none; font-size: 13px; line-height: 1.8; }
+.automation-task-instruction .automation-prompt-editor:focus-visible { outline: none; border-bottom-color: var(--ring); }
 .automation-inspector-window .automation-control-editor { gap: 20px; }
 .automation-inspector-window .automation-references { padding: 14px 0 0; border-top: 1px solid var(--border); }
 .automation-inspector-window .automation-references .automation-property-label { min-height: 28px; }

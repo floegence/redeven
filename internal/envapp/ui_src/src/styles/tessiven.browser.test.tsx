@@ -647,7 +647,7 @@ describe('Tessiven real graph interactions', () => {
       for (const [name, value] of Object.entries(preset.semanticTokens ?? {}))
         if (value) document.documentElement.style.setProperty(name, value);
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+      await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
       const group = getComputedStyle(host.querySelector('.tessiven-group')!);
       const node = getComputedStyle(host.querySelector('.tessiven-node')!);
       expect(group.borderStyle, preset.name).toBe('solid');

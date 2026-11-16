@@ -49,7 +49,7 @@ it('matches main canvas colors in every theme with bounded paths and visible-onl
     document.documentElement.dataset.theme = preset.mode;
     for (const [key, value] of Object.entries(preset.semanticTokens ?? {})) if (value) document.documentElement.style.setProperty(key, value);
     await frames();
-    await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+    await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
     const groups = [...minimap.querySelectorAll('.floe-graph__minimap-groups')];
     expect(groups).toHaveLength(4);
     expect(new Set(groups.map(group => getComputedStyle(group).fill)).size).toBe(4);
