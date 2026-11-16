@@ -1,0 +1,20 @@
+@layer components {
+  [aria-controls='redeven-activity-more'][aria-current='page'] { color: var(--activity-bar-foreground-active); }
+  .activity-more-panel {
+    max-height: var(--floe-anchored-layer-max-height, calc(100dvh - 24px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    opacity: 1;
+    transform: translateX(0);
+    transition: opacity var(--floe-duration-fast) var(--floe-ease-out), transform var(--floe-duration-fast) var(--floe-ease-out);
+  }
+  .activity-more-panel[data-floating-presence='entering'],
+  .activity-more-panel[data-floating-presence='exiting'] { opacity: 0; transform: translateX(-4px); }
+  .activity-more-anchor[data-placement='left'] .activity-more-panel:not([data-floating-presence='open']) { transform: translateX(4px); }
+  .activity-more-open { min-height: 44px; }
+  .activity-more-row[data-active='true'] { background: var(--floe-state-selected); }
+  .activity-more-open:hover { background: var(--floe-state-hover); }
+  @media (pointer: coarse) { .activity-more-row > button:last-child { width: 44px; height: 44px; } }
+  @media (prefers-reduced-motion: reduce) { .activity-more-panel { transition: none; transform: none; } }
+  @media (forced-colors: active) { .activity-more-row[data-active='true'] { outline: 1px solid Highlight; outline-offset: -1px; } }
+}

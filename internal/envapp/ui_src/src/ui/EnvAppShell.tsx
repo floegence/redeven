@@ -44,6 +44,7 @@ import {
   Highlighter,
   LayoutDashboard,
   MoreHorizontal,
+  Pin,
   Refresh,
   Search,
   Settings,
@@ -61,6 +62,7 @@ import {
   ActivityBarHostApplicationsIcon,
   ActivityBarFolderIcon,
   ActivityBarMonitorIcon,
+  ActivityBarMoreIcon,
   ActivityBarPortsIcon,
   ActivityBarSettingsIcon,
   ActivityBarSwitchIcon,
@@ -120,6 +122,9 @@ import { createPluginInventoryRefresh } from './plugins/pluginInventoryRefresh';
 import { startPluginAutomaticUpdates } from './plugins/pluginAutomaticUpdates';
 import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
 import { PluginPanel } from './plugins/PluginPanel';
+import { ActivityMorePanel, type ActivityMoreEntry } from './ActivityMorePanel';
+import { activityBuiltinPinsStorageKey, loadActivityBuiltinPins, saveActivityBuiltinPins, type ActivityMorePage } from './services/activityBuiltinPins';
+import { FloatingContextMenu } from './widgets/FloatingContextMenu';
 import { createPluginPageNavigation } from './plugins/pluginPageNavigation';
 import {
   hasPluginPlacementPin,
@@ -1328,10 +1333,65 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     placement: 'activity',
     trigger: null,
   });
+  const [activityMoreOpen, setActivityMoreOpen] = createSignal(false);
+  const [activityMoreTrigger, setActivityMoreTrigger] = createSignal<HTMLButtonElement | null>(null);
+  const bindActivityMoreTrigger = (trigger: HTMLButtonElement | null) => {
+    if (trigger) { setActivityMoreTrigger(trigger); return; }
+    // The rail replaces its items when pins change. Keep the live panel mounted
+    // across the old ref's cleanup and the replacement trigger's mount.
+    queueMicrotask(() => {
+      if (!activityMoreTrigger()?.isConnected) setActivityMoreTrigger(null);
+    });
+  };
+  const builtinPinsKey = createMemo(() => activityBuiltinPinsStorageKey(String(envId() ?? 'default')));
+  const [builtinPins, setBuiltinPins] = createSignal<readonly ActivityMorePage[]>([]);
+  const [builtinPinMenu, setBuiltinPinMenu] = createSignal<{ page: ActivityMorePage; request: BarItemContextMenuRequest } | null>(null);
+  createEffect(() => setBuiltinPins(loadActivityBuiltinPins(builtinPinsKey())));
+  const setBuiltinPinned = (page: ActivityMorePage, pinned: boolean) => {
+    const next = pinned ? [...new Set([...builtinPins(), page])] : builtinPins().filter(id => id !== page);
+    setBuiltinPins(next);
+    saveActivityBuiltinPins(builtinPinsKey(), next);
+  };
+  const moreEntries = createMemo<readonly ActivityMoreEntry[]>(() => [
+    { id: 'codespaces', label: i18n.t('shell.nav.codespaces'), icon: ActivityBarCodespacesIcon },
+    ...(isLocalMode() ? [{ id: 'tessiven' as const, label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
+    { id: 'containers', label: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon },
+  ]);
+  const moreActiveID = () => !pluginPageOpen() && moreEntries().find(entry => entry.id === layout.sidebarActiveTab() && !builtinPins().includes(entry.id))?.id;
+  createEffect(() => {
+    const trigger = activityMoreTrigger();
+    if (!trigger) return;
+    // More is a stable disclosure, not another page. Mark its current contained
+    // destination without changing the identity of any navigation controls.
+    if (moreActiveID()) trigger.setAttribute('aria-current', 'page');
+    else trigger.removeAttribute('aria-current');
+  });
+  createEffect(() => {
+    if (layout.isMobile() || viewMode() !== 'activity' || settingsSession.present() || recoveryBlocking()) {
+      setActivityMoreOpen(false);
+      setBuiltinPinMenu(null);
+    }
+  });
+  createEffect(() => {
+    const trigger = activityMoreTrigger();
+    if (!trigger) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && activityMoreOpen()) {
+        event.preventDefault(); event.stopPropagation(); setActivityMoreOpen(false); return;
+      }
+      if (event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      updatePluginPanel({ open: false });
+      setActivityMoreOpen(true);
+    };
+    trigger.addEventListener('keydown', key);
+    onCleanup(() => trigger.removeEventListener('keydown', key));
+  });
   const [mobileNavigationPage, setMobileNavigationPage] = createSignal<'closed' | 'plugins' | MobileToolsPage>('closed');
   let mobileMoreTrigger: HTMLButtonElement | null = null;
   let afterMobileNavigationClose: (() => void) | undefined;
   const updatePluginPanel = (update: Partial<PluginPanelState>) => {
+    if (update.open) setActivityMoreOpen(false);
     if (layout.isMobile() && update.open !== undefined) {
       if (update.open) {
         afterMobileNavigationClose = undefined;
@@ -4816,6 +4876,14 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     items.push({id:'automation',icon:ActivityBarAutomationIcon,label:i18n.t('automation.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('automation')});
     items.push(pluginPanelItem);
+    if (!layout.isMobile()) items.push({
+      id: 'activity-more',
+      icon: iconProps => <ActivityBarMoreIcon {...iconProps} active={iconProps.active || Boolean(moreActiveID())} />,
+      label: i18n.t('shell.mobileTools.more'),
+      collapseBehavior: 'preserve', buttonRef: bindActivityMoreTrigger,
+      ariaExpanded: activityMoreOpen, ariaControls: 'redeven-activity-more', ariaHasPopup: 'dialog',
+      onClick: () => { updatePluginPanel({ open: false }); setActivityMoreOpen(open => !open); },
+    });
     if (!layout.isMobile()) {
       for (const tile of pinnedActivityPluginTiles()) {
         items.push({
@@ -4833,14 +4901,17 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         });
       }
     }
-    return items.map(item => {
+    return items.filter(item => layout.isMobile()
+      || !moreEntries().some(entry => entry.id === item.id && !builtinPins().includes(entry.id))).map(item => {
       if (!isBuiltinActivityPage(item.id)) return item;
+      const secondary = moreEntries().find(entry => entry.id === item.id);
       const activate = item.onClick ?? (() => activateActivitySurface(item.id as EnvActivitySurfaceId));
       // A page change includes its mobile sidebar state. Run the complete
       // action only after creation's save/close review accepts navigation.
-      return { ...item, onClick: () => {
-        if (pluginCreationOpen()) leavePluginCreation(activate); else activate();
-      } };
+      return { ...item,
+        onContextMenu: !layout.isMobile() && secondary ? (request: BarItemContextMenuRequest) => setBuiltinPinMenu({ page: secondary.id, request }) : item.onContextMenu,
+        onClick: () => { if (pluginCreationOpen()) leavePluginCreation(activate); else activate(); },
+      };
     }).map(item => !layout.isMobile() ? item : {
       ...item, onClick: () => {
         const activate = () => item.onClick?.();
@@ -5883,6 +5954,25 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     ><SettingsPanelContext.Provider value={settingsPanelHost}>
       <Show when={!standalone}>
         {renderPluginPanel()}
+        <ActivityMorePanel open={activityMoreOpen()} trigger={activityMoreTrigger()} entries={moreEntries()}
+          activeID={pluginPageOpen() ? '' : layout.sidebarActiveTab()} pins={builtinPins()}
+          onClose={() => setActivityMoreOpen(false)} onSetPinned={setBuiltinPinned}
+          onOpen={page => {
+            const activate = () => page === 'tessiven' ? openTessiven() : activateActivitySurface(page);
+            if (pluginCreationOpen()) leavePluginCreation(activate); else activate();
+          }} />
+        <Show when={builtinPinMenu()}>{menu => <FloatingContextMenu
+          x={menu().request.clientX} y={menu().request.clientY} focusAnchor={menu().request.trigger}
+          ariaLabel={moreEntries().find(entry => entry.id === menu().page)?.label ?? i18n.t('shell.mobileTools.more')}
+          contextMenuKind="activity-builtin-pin" portalScope="viewport" zIndex={ENV_APP_FLOATING_LAYER.pluginContextMenu}
+          restoreFocusOnEscape restoreFocusOnTab onDismiss={() => setBuiltinPinMenu(null)}
+          items={[{ id: 'unpin', kind: 'action', label: i18n.t('uiCopy.plugin.unpinFromActivityBar'), icon: Pin,
+            onSelect: () => {
+              setBuiltinPinned(menu().page, false);
+              setBuiltinPinMenu(null);
+              activityMoreTrigger()?.focus({ preventScroll: true });
+            },
+          }]} />}</Show>
       </Show>
       <PluginPinContextMenu
         request={pluginPinMenu()?.request ?? null}

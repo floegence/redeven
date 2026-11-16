@@ -1368,7 +1368,111 @@ beforeEach(() => {
   connectArtifactEntryMock.mockResolvedValue(null);
 });
 
+function seedBuiltinPins() {
+  const pins = JSON.stringify({ version: 1, pages: ['codespaces', 'tessiven', 'containers'] });
+  uiStorageItems.set('redeven.activity-builtin-pins:default', pins);
+  uiStorageItems.set('redeven.activity-builtin-pins:env_local', pins);
+}
+
 describe('EnvAppShell Activity Flower browser integration', () => {
+  it('folds secondary destinations into More and preserves the current page while pinning and unpinning', async () => {
+    testRealPluginCenter = true;
+    await page.viewport(1280, 800);
+    await mountShell();
+    const rail = () => document.querySelector<HTMLElement>('[data-floe-shell-slot=activity-bar]')!;
+    const more = () => rail().querySelector<HTMLButtonElement>('[aria-controls=redeven-activity-more]')!;
+    for (const name of ['Codespaces', 'Containers', 'Tessiven service canvas']) expect(rail().querySelector(`[aria-label="${name}"]`)).toBeNull();
+    await userEvent.click(more());
+    await expect.element(page.getByRole('dialog', { name: 'More', exact: true })).toBeVisible();
+    const panel = document.getElementById('redeven-activity-more')!;
+    const pin = page.getByRole('button', { name: 'Codespaces: Pin to Activity Bar', exact: true });
+    await pin.click();
+    await expect.poll(() => rail().querySelector('[aria-label=Codespaces]')).not.toBeNull();
+    expect(document.getElementById('redeven-activity-more')).toBe(panel);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Codespaces: Unpin from Activity Bar');
+    expect(more().getAttribute('aria-expanded')).toBe('true');
+    await page.elementLocator(panel).getByRole('button', { name: 'Codespaces', exact: true }).click();
+    await expect.poll(() => rail().querySelector('[aria-label=Codespaces]')?.getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(rail().querySelector('[aria-label=Codespaces]')!, { button: 'right' });
+    await page.getByRole('menuitem', { name: 'Unpin from Activity Bar', exact: true }).click();
+    await expect.poll(() => more().getAttribute('aria-current')).toBe('page');
+    expect(rail().querySelector('[aria-label=Codespaces]')).toBeNull();
+    expect(document.querySelector('[data-testid=activity-body-content]')?.getAttribute('data-active-id')).toBe('codespaces');
+    expect(document.activeElement).toBe(more());
+    await userEvent.click(more());
+    await page.getByRole('button', { name: 'Containers', exact: true }).click();
+    await expect.poll(() => document.querySelector('[data-testid=activity-body-content]')?.getAttribute('data-active-id')).toBe('containers');
+    expect(more().getAttribute('aria-current')).toBe('page');
+    await userEvent.click(more());
+    const activePanel = document.getElementById('redeven-activity-more');
+    await page.getByRole('button', { name: 'Containers: Pin to Activity Bar', exact: true }).click();
+    expect(document.getElementById('redeven-activity-more')).toBe(activePanel);
+    expect(more().getAttribute('aria-expanded')).toBe('true');
+    expect(more().getAttribute('aria-current')).toBeNull();
+    expect(rail().querySelector('[aria-label=Containers]')?.getAttribute('aria-pressed')).toBe('true');
+    await page.getByRole('button', { name: 'Containers: Unpin from Activity Bar', exact: true }).click();
+    expect(more().getAttribute('aria-current')).toBe('page');
+    expect(document.getElementById('redeven-activity-more')).toBe(activePanel);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Containers: Pin to Activity Bar');
+  });
+
+  it('keeps More keyboard focus, dismissal and pin persistence predictable', async () => {
+    testRealPluginCenter = true;
+    await page.viewport(1280, 800);
+    const fixture = await mountShell();
+    const more = () => document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] [aria-controls=redeven-activity-more]')!;
+    more().focus(); await userEvent.keyboard('{ArrowDown}');
+    await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('codespaces');
+    await userEvent.keyboard('{End}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('containers');
+    await userEvent.keyboard('{ArrowUp}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('tessiven');
+    await userEvent.keyboard('{Tab}'); expect(document.activeElement?.getAttribute('aria-label')).toBe('Tessiven service canvas: Pin to Activity Bar');
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => more().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(more());
+    await userEvent.click(more());
+    await page.getByRole('button', { name: 'File Browser', exact: true }).click();
+    await expect.poll(() => more().getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(more());
+    await page.getByRole('button', { name: 'Containers', exact: true }).click();
+    await expect.poll(() => more().getAttribute('aria-current')).toBe('page');
+    fixture.dispose(); fixture.host.remove();
+    await mountShell();
+    expect(document.querySelector('[data-testid=activity-body-content]')?.getAttribute('data-active-id')).toBe('containers');
+    expect(more().getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-floe-shell-slot=activity-bar] [aria-label="Tessiven service canvas"]')).not.toBeNull();
+    await userEvent.click(more());
+    expect(page.getByRole('button', { name: 'Tessiven service canvas: Unpin from Activity Bar', exact: true }).element().getAttribute('aria-pressed')).toBe('true');
+    more().focus(); await userEvent.keyboard('{Escape}');
+    expect(more().getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(more());
+    await openPluginPanel(document.querySelector('[data-floe-shell-slot=activity-bar] [aria-controls=redeven-plugin-switcher]')!);
+    expect(more().getAttribute('aria-expanded')).toBe('false');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(more());
+    await userEvent.click(document.querySelector('[data-floe-rail-icon=settings]')!.closest('button')!);
+    await expect.poll(() => more().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it.each(['light', 'dark'])('fits More beside the rail in the %s theme at a compact desktop height', async mode => {
+    testRealPluginCenter = true;
+    await page.viewport(1024, 600);
+    await mountShell();
+    document.documentElement.classList.add(mode);
+    document.documentElement.dataset.floeShellTheme = mode === 'light' ? 'porcelain-light' : 'graphite-dark';
+    await userEvent.click(document.querySelector('[data-floe-shell-slot=activity-bar] [aria-controls=redeven-activity-more]')!);
+    const panel = page.getByRole('dialog', { name: 'More', exact: true });
+    await expect.element(panel).toBeVisible();
+    const element = panel.element() as HTMLElement;
+    await expect.poll(() => getComputedStyle(element).opacity).toBe('1');
+    const bounds = element.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThan(40); expect(bounds.right).toBeLessThanOrEqual(1024);
+    expect(bounds.top).toBeGreaterThanOrEqual(0); expect(bounds.bottom).toBeLessThanOrEqual(600);
+    expect(element.scrollWidth).toBe(element.clientWidth);
+    await page.screenshot({ path: `__screenshots__/activity-more-${mode}.png` });
+  });
+
   it('previews plugins on hover without moving focus, crosses the panel gap and navigates only on click', async () => {
     await page.viewport(1280, 800);
     testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
@@ -1511,6 +1615,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   });
 
   it('fills every built-in Activity icon from real navigation state and keeps environment switching momentary', async () => {
+    seedBuiltinPins();
     testDesktopBridge = true;
     await page.viewport(1280, 800);
     const fixture = await mountShell();
@@ -1828,6 +1933,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   });
 
   it('keeps header context within the shell while Containers is active', async () => {
+    seedBuiltinPins();
     testRealFlowerLauncher = true; testRealFlowerPreview = true;
     await mountShell();
     await userEvent.click(document.querySelector('[data-floe-rail-icon="containers"]')!.closest('button')!);
@@ -1883,6 +1989,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   });
 
   it('right-clicks every navigation entry over Containers and previews exactly what is submitted', async () => {
+    seedBuiltinPins();
     testRealFlowerLauncher = true; testRealFlowerPreview = true;
     await page.viewport(1440, 900);
     const fixture = await mountShell();
@@ -2044,6 +2151,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   });
 
   it.each([['tessiven', 'Tessiven service canvas', false], ['tessiven', 'Tessiven service canvas', true], ['automation', 'Automations', false], ['automation', 'Automations', true]] as const)('hides the global Flower entry on %s (%s) from expanded=%s while retaining the draft and editor', async (activity, label, expanded) => {
+    seedBuiltinPins();
     const fixture = await mountShell();
     const surface = document.querySelector<HTMLElement>('[data-testid="env-ai-page"]')!;
     setInputValue(fixture.input, 'Retained global draft');
@@ -2817,7 +2925,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
   });
 
-  it.each(['saved', 'canceled'].flatMap(outcome => ['desktop-terminal', 'mobile-files', 'mobile-flower', 'mobile-terminal', 'pinned-plugin'].map(destination => ({ outcome, destination }))))('waits for creation persistence before $destination navigation: $outcome', async ({ outcome, destination }) => {
+  it.each(['saved', 'canceled'].flatMap(outcome => ['desktop-terminal', 'mobile-files', 'mobile-flower', 'mobile-terminal', 'pinned-plugin', 'more-codespaces'].map(destination => ({ outcome, destination }))))('waits for creation persistence before $destination navigation: $outcome', async ({ outcome, destination }) => {
     let finish!: () => void;
     const pending = new Promise<void>(resolve => { finish = resolve; });
     const navigate = vi.fn(async (commit: () => unknown) => {
@@ -2851,7 +2959,12 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.element(page.getByRole('button', { name: 'Return to creation history', exact: true })).toBeVisible();
     const label = destination === 'pinned-plugin' ? 'Pinned plugin' : destination === 'mobile-files' ? 'File Browser' : destination === 'mobile-flower' ? 'Flower' : 'Terminal';
     const rail = document.querySelector(mobile ? '[data-floe-shell-slot=mobile-tab-bar]' : '[data-floe-shell-slot=activity-bar]')!;
-    await page.elementLocator(rail).getByRole(mobile ? 'tab' : 'button', { name: label, exact: true }).click();
+    if (destination === 'more-codespaces') {
+      await userEvent.click(rail.querySelector('[aria-controls=redeven-activity-more]')!);
+      await expect.element(page.getByRole('dialog', { name: 'More', exact: true })).toBeVisible();
+      expect(navigate).not.toHaveBeenCalled();
+      await page.getByRole('button', { name: 'Codespaces', exact: true }).click();
+    } else await page.elementLocator(rail).getByRole(mobile ? 'tab' : 'button', { name: label, exact: true }).click();
     await expect.poll(() => navigate.mock.calls.length).toBe(1);
     expect(document.querySelector('[data-redeven-plugin-creation-page]')).not.toBeNull();
     expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');

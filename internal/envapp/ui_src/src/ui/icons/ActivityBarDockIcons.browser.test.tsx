@@ -9,7 +9,7 @@ import {
   ActivityBarFlowerIcon, ActivityBarFolderIcon, ActivityBarTerminalIcon,
   ActivityBarMonitorIcon, ActivityBarCodespacesIcon, ActivityBarPortsIcon,
   ActivityBarHostApplicationsIcon, ActivityBarContainersIcon, ActivityBarTessivenIcon,
-  ActivityBarPluginsIcon, ActivityBarSwitchIcon, ActivityBarSettingsIcon, ActivityBarAutomationIcon,
+  ActivityBarPluginsIcon, ActivityBarSwitchIcon, ActivityBarSettingsIcon, ActivityBarAutomationIcon, ActivityBarMoreIcon,
 } from './ActivityBarDockIcons';
 
 let dispose: (() => void) | undefined;
@@ -31,7 +31,7 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
   const icons = [ActivityBarFlowerIcon, ActivityBarFolderIcon, ActivityBarTerminalIcon,
     ActivityBarMonitorIcon, ActivityBarCodespacesIcon, ActivityBarPortsIcon,
     ActivityBarHostApplicationsIcon, ActivityBarContainersIcon, ActivityBarTessivenIcon,
-    ActivityBarPluginsIcon, ActivityBarSwitchIcon, ActivityBarSettingsIcon, ActivityBarAutomationIcon];
+    ActivityBarPluginsIcon, ActivityBarSwitchIcon, ActivityBarSettingsIcon, ActivityBarAutomationIcon, ActivityBarMoreIcon];
   const items = icons.map((icon, index) => ({ id: String(index), icon, label: 'Activity ' + index, collapseBehavior: 'preserve' as const }));
   const host = document.createElement('div'); document.body.append(host);
   const [active, setActive] = createSignal('0');

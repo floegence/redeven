@@ -47,6 +47,8 @@ export interface FloatingContextMenuProps {
   y: number;
   ariaLabel: string;
   focusAnchor?: HTMLElement | null;
+  /** Shell navigation menus share the viewport with global launchers. */
+  portalScope?: 'surface' | 'viewport';
   /** A toggle button shares the menu's pointer and focus boundary. */
   toggleAnchor?: HTMLElement | null;
   boundarySize?: Readonly<{ width: number; height: number }>;
@@ -203,6 +205,7 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
     <SurfaceFloatingLayer
       id={props.id}
       owner={props.focusAnchor}
+      portalScope={props.portalScope}
       layerRef={(element) => {
         menuEl = element;
         props.menuRef?.(element);

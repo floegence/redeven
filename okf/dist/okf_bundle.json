@@ -19731,7 +19731,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "desktop",
           "navigation",
@@ -19741,15 +19741,15 @@
         "title": "Activity navigation restoration",
         "type": "UI Contract"
       },
-      "body_length": 1176,
+      "body_length": 3388,
       "summary": "One Redeven Activity record selects the saved target before mounting and commits navigation/recency immediately. Legacy dynamic IDs remain pending until the current plugin directory can validate and migrate their stable target. Loading and cache authority follow [Env App resource snapshots](env-resource-cache.md).",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Local record and migration\n`activityNavigation` stores version 1 with a current target and `recentBuiltins`. Module placeholders read that same binding for view mode and layout; temporary lack of runtime metadata must not select a different preference store.\n\n## Dynamic Activity pages\nOnly plugin instance, plugin, and surface identifiers are persisted. Execution plans, admission credentials, temporary URLs, and management revisions are resolved through the current plugin opening flow and never saved in navigation.",
-          "char_count": 522
+          "body": "## Local record and migration\n`activityNavigation` stores version 1 with a current target and `recentBuiltins`. Module placeholders read that same binding for view mode and layout; temporary lack of runtime metadata must not select a different preference store.\n\n## Dynamic Activity pages\nOnly plugin instance, plugin, and surface identifiers are persisted. Execution plans, admission credentials, temporary URLs, and management revisions are resolved through the current plugin opening flow and never saved in navigation.\n\n## Secondary built-in destinations\nDesktop Activity groups Codespaces, Tessiven and Containers under a three-dot More entry, after Plugins. Tessiven retains its local-runtime availability. The compact viewport-anchored panel opens on click, Enter/Space or Arrow Down; rows open destinations, with independent accessible pin toggles. Opening the panel does not navigate or request creation leave review. Choosing a destination uses normal navigation, including pending draft persistence/cancellation.\n\nUnpinned current destinations fill the More glyph and mark its stable trigger with `aria-current`; pinned destinations select their individual rail entry. The disclosure keeps its identity through navigation, preserving other rail controls and hover/focus state. Pins use the renderer-scoped, environment-specific `redeven.activity-builtin-pins` version 1 record, initially empty. Changing pins never closes or replaces the current built-in page or modifies navigation history. All available destinations stay in More, including pinned ones. A pinned rail entry also offers Unpin through its context menu. Rail reconciliation preserves the open panel and focused pin control. Existing mobile navigation and Workbench placement remain independent.\n\nEscape restores the current More trigger; outside pointer/focus, window blur, visibility loss, Settings, recovery and leaving desktop Activity dismiss the panel. More and the plugin launcher are mutually exclusive. Arrow keys/Home/End navigate rows; Tab reaches each pin and can leave the nonmodal panel. Shared Floe placement, presence and icon geometry own clipping, transitions and rail selection; reduced motion and forced colors remain supported.",
+          "char_count": 2224
         },
         {
           "id": "boundaries",
@@ -19762,8 +19762,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts` - Source.",
-          "char_count": 82
+          "body": "- `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/services/activityBuiltinPins.test.ts` - Default, environment isolation and invalid-record handling.\n- `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.\n- `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Shared rail icon selection and theme readability.",
+          "char_count": 592
         }
       ],
       "evidence": [
@@ -19771,6 +19771,21 @@
           "id": "redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts:0:source.",
           "source": "redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts",
           "description": "Source."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/services/activityBuiltinPins.test.ts:0:default, environment isolation and invalid-record handling.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/services/activityBuiltinPins.test.ts",
+          "description": "Default, environment isolation and invalid-record handling."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx:0:real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx",
+          "description": "Real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx:0:shared rail icon selection and theme readability.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx",
+          "description": "Shared rail icon selection and theme readability."
         }
       ],
       "snippet": "One Redeven Activity record selects the saved target before mounting and commits navigation/recency immediately. Legacy dynamic IDs remain pending until the current plugin directory can validate and migrate their stable target. Loading and ",
@@ -25006,5 +25021,5 @@
       ]
     }
   ],
-  "source_sha256": "8ec4dc02644dde800cf8af07424d75c05a204ec48df692bcb5a0c73689b4100f"
+  "source_sha256": "fca9681be955039aaa7def7b91930402be3b2605d1c4ff1f9bf7a67422b8d625"
 }
