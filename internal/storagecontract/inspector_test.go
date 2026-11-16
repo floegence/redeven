@@ -109,3 +109,25 @@ func TestInspectorCloseCancelsTraversal(t *testing.T) {
 		t.Fatal("canceled scan claimed completion or restarted")
 	}
 }
+
+func TestInspectorInvalidationDuringScanRequiresFreshPass(t *testing.T) {
+	s := NewInspector(t.TempDir())
+	t.Cleanup(s.Close)
+	started, release := make(chan struct{}), make(chan struct{})
+	s.inspect = func(ctx context.Context, _ string, _ func(int, Entry)) {
+		close(started)
+		select {
+		case <-ctx.Done():
+		case <-release:
+		}
+	}
+	s.Read(false)
+	<-started
+	s.Invalidate()
+	close(release)
+	<-s.done
+	s.inspect = func(context.Context, string, func(int, Entry)) {}
+	if !s.Read(false).Scanning {
+		t.Fatal("cleanup invalidation was lost to an older scan")
+	}
+}

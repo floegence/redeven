@@ -4,10 +4,11 @@ import { ChevronRight, RefreshIcon, Database, Folder, Code, Terminal, Shield, Gl
 import { useI18n } from '../../i18n';
 import { fetchLocalApiJSON } from '../../services/localApi';
 import { CopyButton, SettingsSection } from './SettingsPrimitives';
-import { formatStorageBytes, orderStorageEntries, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
+import { formatStorageBytes, groupStorageEntries, orderStorageEntries, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
 import { FlowerIcon } from '../../icons/FlowerIcon';
 import { Dynamic } from 'solid-js/web';
 import './storage-overview.css';
+import { StorageTasks, StorageCaches } from './StorageManagement';
 
 const ownerIcon = (id: string) => {
   if (id === 'flower') return FlowerIcon;
@@ -21,7 +22,7 @@ const ownerIcon = (id: string) => {
   return Database;
 };
 
-export function StorageSettings(props: { canAdmin: boolean; active: boolean; scope: string; onManage: (destination: StorageDestination) => void }) {
+export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; active: boolean; scope: string; onManage: (destination: StorageDestination) => void }) {
   const i18n = useI18n();
   const [snapshot, setSnapshot] = createSignal<StorageSnapshot | null>(null);
   const [loading, setLoading] = createSignal(false);
@@ -67,9 +68,10 @@ export function StorageSettings(props: { canAdmin: boolean; active: boolean; sco
     const selected = expanded();
     if (!value) return;
     // Keep rows and focus in place during a scan or while inspecting a location.
-    if (!untrack(order).length || (!value.scanning && !selected)) setOrder(orderStorageEntries(value.entries).map(entry => entry.id));
+    if (!untrack(order).length || (!value.scanning && !selected)) setOrder(orderStorageEntries(groupStorageEntries(value.entries)).map(entry => entry.id));
   });
-  const byID = createMemo(() => new Map(snapshot()?.entries.map(entry => [entry.id, entry])));
+  const grouped = createMemo(() => groupStorageEntries(snapshot()?.entries ?? []));
+  const byID = createMemo(() => new Map(grouped().map(entry => [entry.id, entry])));
   const observed = createMemo<string[]>((previous) => order().filter(id => { const entry = byID().get(id); return !!entry && (entry.present || !entry.complete || (expanded() === id && previous.includes(id))); }), []);
   const absent = createMemo(() => order().filter(id => !observed().includes(id)));
   const max = createMemo(() => Math.max(1, ...[...byID().values()].filter(entry => entry.complete).map(entry => entry.bytes)));
@@ -87,6 +89,7 @@ export function StorageSettings(props: { canAdmin: boolean; active: boolean; sco
     const entry = () => byID().get(row.id)!;
     const open = () => expanded() === row.id;
     const detailID = createUniqueId();
+    const [tasksOpen, setTasksOpen] = createSignal(false);
     return <li class="storage-usage-row" data-expanded={open()}>
       <Button variant="ghost" class="storage-usage-main storage-usage-link" disabled={!allowed()} aria-expanded={open()} aria-controls={detailID}
         onClick={() => setExpanded(open() ? null : row.id)} aria-label={i18n.t('storage.viewDetails', { owner: label('owners', row.id) })}>
@@ -105,7 +108,7 @@ export function StorageSettings(props: { canAdmin: boolean; active: boolean; sco
             <div><dt>{i18n.t('storage.files')}</dt><dd>{entry().files.toLocaleString(i18n.locale())}</dd></div>
             <div><dt>{i18n.t('storage.folders')}</dt><dd>{entry().directories.toLocaleString(i18n.locale())}</dd></div>
           </dl>
-          <Show when={entry().parts?.length} fallback={<p class="storage-overview-note">{i18n.t(entry().present ? 'storage.noChildren' : 'storage.absent')}</p>}>
+          <Show when={row.id !== 'flower'}><Show when={entry().parts?.length} fallback={<p class="storage-overview-note">{i18n.t(entry().present ? 'storage.noChildren' : 'storage.absent')}</p>}>
             <div class="storage-parts"><For each={entry().parts}>{part => <div class="storage-part">
               <span class="storage-part-name" title={part.name}><Dynamic component={part.kind === 'directory' ? Folder : FileCode} /><span>{part.name}</span></span>
               <span class="storage-part-size">{bytes(part.bytes)}</span>
@@ -113,9 +116,15 @@ export function StorageSettings(props: { canAdmin: boolean; active: boolean; sco
             </div>}</For>
               <Show when={entry().other_count > 0}><div class="storage-part storage-part-other"><span>{i18n.t('storage.otherItems', { count: entry().other_count })}</span><span class="storage-part-size">{bytes(entry().other_bytes)}</span></div></Show>
             </div>
-          </Show>
+          </Show></Show>
         </Show>
-        <div class="storage-detail-location"><code>{entry().path}</code><CopyButton value={entry().path} /></div>
+        <Show when={row.id === 'flower'}>
+          <div class="storage-flower-locations"><For each={snapshot()?.entries.filter(item => item.id === 'flower' || item.id === 'task_files')}>{item => <div><div><strong>{i18n.t(item.id === 'flower' ? 'storage.conversationData' : 'storage.workingFiles')}</strong><span>{size(item)}</span></div><div class="storage-flower-location-path"><code>{item.path}</code><CopyButton value={item.path} /></div></div>}</For></div>
+          <Button variant="outline" class="storage-threads-disclosure" aria-expanded={tasksOpen()} onClick={() => setTasksOpen(!tasksOpen())}>{i18n.t('storage.workingFilesByThread')}<ChevronRight class="size-4" /></Button>
+          <Show when={tasksOpen()}><StorageTasks active={allowed()} scope={props.scope} canClean={!!props.canClean} onManage={props.onManage} onChanged={() => void load(true)} /></Show>
+        </Show>
+        <Show when={row.id === 'computer' || row.id === 'cache'}><StorageCaches owner={row.id as 'computer' | 'cache'} active={allowed()} scope={props.scope} canClean={!!props.canClean} onManage={props.onManage} onChanged={() => void load(true)} /></Show>
+        <Show when={row.id !== 'flower'}><div class="storage-detail-location"><code>{entry().path}</code><CopyButton value={entry().path} /></div></Show>
         <div class="storage-detail-footer"><span><Show when={entry().sampled_at}>{i18n.t('storage.updatedAt', { time: time(entry().sampled_at) })}</Show></span>
           <Show when={storageDestination(entry())}><Button size="sm" variant="outline" disabled={!allowed()} onClick={() => manage(entry())}>{i18n.t('storage.openOwner', { owner: label('owners', row.id) })}<ChevronRight class="size-3.5" /></Button></Show>
         </div>

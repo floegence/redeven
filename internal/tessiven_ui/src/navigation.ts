@@ -1,5 +1,7 @@
 export type TessivenOpenRequest = {
   canvasID: string;
+  /** View the exact owned conversation without changing the active binding. */
+  threadID?: string;
   version?: number;
   nonce: number;
 };

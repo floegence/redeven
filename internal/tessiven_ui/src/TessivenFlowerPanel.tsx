@@ -26,6 +26,7 @@ export type CanvasFlowerSurfaceProps = {
 /** Canvas placement only. Flower owns the composer, transcript and every operation. */
 export function TessivenFlowerPanel(props: {
   request: CanvasFlowerRequest;
+  focusThread?: Readonly<{ threadID?: string; nonce: number }>;
   visible: boolean;
   initialComposer?: boolean;
   initialContent?: JSX.Element;
@@ -62,6 +63,15 @@ export function TessivenFlowerPanel(props: {
     onCleanup(() => observer.disconnect());
   };
   const renderConversation = (parts: FlowerConversationParts) => {
+    // Read-only selection keeps the canvas binding and canonical drafts intact.
+    let consumedFocus: typeof props.focusThread;
+    createEffect(() => {
+      const focus = props.focusThread;
+      if (!props.visible || !focus?.threadID || consumedFocus === focus) return;
+      consumedFocus = focus;
+      setRepliesOpen(true);
+      parts.selectConversation?.(focus.threadID);
+    });
     let menuAnchor: HTMLSpanElement | undefined;
     const [switching, setSwitching] = createSignal(false);
     const [switchError, setSwitchError] = createSignal('');

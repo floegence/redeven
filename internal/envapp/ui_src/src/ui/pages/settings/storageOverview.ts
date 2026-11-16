@@ -12,7 +12,7 @@ export type StorageSnapshot = Readonly<{
 }>;
 export type StorageDestination = Readonly<
   { kind: 'settings'; section: SettingsSection } | { kind: 'surface'; surface: EnvSurfaceId }
-  | { kind: 'plugins' } | { kind: 'files'; path: string } | { kind: 'workbench' } | { kind: 'canvas' }
+  | { kind: 'thread'; threadID: string; tessivenCanvasID?: string } | { kind: 'plugins' } | { kind: 'files'; path: string } | { kind: 'workbench' } | { kind: 'canvas' }
 >;
 
 // IMPORTANT: Inventory grants no deletion or migration authority. Only explicit
@@ -25,7 +25,7 @@ export function storageDestination(entry: StorageEntry): StorageDestination | un
     case 'plugins': case 'plugin_drafts': return { kind: 'plugins' };
     case 'skills': return { kind: 'settings', section: 'extensions' };
     case 'computer': return { kind: 'settings', section: 'browser' };
-    case 'task_files': return { kind: 'files', path: entry.path };
+    case 'task_files': return { kind: 'surface', surface: 'ai' };
     case 'services': case 'service_registry': return { kind: 'surface', surface: 'ports' };
     case 'code': return { kind: 'surface', surface: 'codespaces' };
     case 'terminal': return { kind: 'settings', section: 'terminal' };
@@ -44,3 +44,24 @@ export function formatStorageBytes(bytes: number, locale: string): string {
   const power = Math.min(units.length - 1, bytes > 0 ? Math.floor(Math.log(bytes) / Math.log(1000)) : 0);
   return new Intl.NumberFormat(locale, { style: 'unit', unit: units[power], maximumFractionDigits: power === 0 ? 0 : 1 }).format(bytes / 1000 ** power);
 }
+
+// Physical placement remains unchanged; product accounting follows ownership.
+// An incomplete component makes the aggregate unavailable, never a partial sum.
+export function groupStorageEntries(entries: readonly StorageEntry[]): StorageEntry[] {
+  const components = entries.filter(entry => entry.id === 'flower' || entry.id === 'task_files');
+  const rest = entries.filter(entry => entry.id !== 'flower' && entry.id !== 'task_files');
+  if (!components.length) return rest;
+  const base = components.find(entry => entry.id === 'flower') ?? components[0];
+  const complete = components.every(entry => entry.complete);
+  return [...rest, { ...base, id: 'flower', complete,
+    present: components.some(entry => entry.present),
+    sampled_at: Math.min(...components.map(entry => entry.sampled_at)),
+    bytes: complete ? components.reduce((sum, entry) => sum + entry.bytes, 0) : 0,
+    files: complete ? components.reduce((sum, entry) => sum + entry.files, 0) : 0,
+    directories: complete ? components.reduce((sum, entry) => sum + entry.directories, 0) : 0,
+    parts: null, other_bytes: 0, other_count: 0,
+  }];
+}
+export type StorageTask = StorageEntry & Readonly<{ title: string; tessiven_canvas_id?: string; available: boolean; can_clean: boolean }>;
+export type StorageTaskPage = Readonly<{ entries: readonly StorageTask[]; next_cursor: string }>;
+export type StorageCache = Readonly<{ id: string; owner: string; name: string; state: 'ready' | 'in_use' | 'unavailable'; bytes: number; files: number }>;

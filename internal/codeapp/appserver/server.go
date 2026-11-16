@@ -3072,6 +3072,19 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/storage/tasks":
+		if _, ok := g.requirePermission(w, r, requiredPermissionAdmin); !ok {
+			return
+		}
+		acquireAI()
+		if !g.requireAIService(w, aiSvc) {
+			return
+		}
+		g.handleStorageTasks(w, r, aiSvc)
+		return
+	case r.URL.Path == "/_redeven_proxy/api/storage/caches":
+		g.handleStorageCaches(w, r)
+		return
 	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/storage":
 		g.handleStorageInventory(w, r)
 		return
@@ -5416,7 +5429,17 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if r.Method == http.MethodDelete {
-				if err := aiSvc.CleanTaskFiles(r.Context(), meta, threadID); err != nil {
+				err := aiSvc.CleanTaskFiles(r.Context(), meta, threadID)
+				g.storageMu.Lock()
+				if g.storageInspector != nil {
+					g.storageInspector.Invalidate()
+				}
+				g.storageMu.Unlock()
+				if errors.Is(err, ai.ErrThreadBusy) {
+					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "working files are in use", ErrorCode: "TASK_FILES_IN_USE"})
+					return
+				}
+				if err != nil {
 					writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
 					return
 				}

@@ -5,6 +5,8 @@ import { render } from 'solid-js/web';
 import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { liveBootstrap, thread } from '../ui/FlowerSurface.media.test-support';
+import type { TessivenOpenRequest } from '../../../../tessiven_ui/src/navigation';
 import { TessivenPage } from '../../../../tessiven_ui/src/TessivenPage';
 import { tessivenText } from '../../../../tessiven_ui/src/i18n';
 import type { Canvas, TessivenTransport, Version } from '../../../../tessiven_ui/src/types';
@@ -65,7 +67,7 @@ function mount(overrides: Partial<FlowerSurfaceAdapter> = {}, savedThread = '') 
     throw new Error(`Unexpected Tessiven path: ${path}`);
   });
   const transport = { request, subscribe: () => () => {} } as TessivenTransport;
-  const [openRequest, setOpenRequest] = createSignal({ canvasID: 'commerce', version: 2, nonce: 0 });
+  const [openRequest, setOpenRequest] = createSignal<TessivenOpenRequest>({ canvasID: 'commerce', version: 2, nonce: 0 });
   const base = { ...canvasFlowerAdapter(), ...overrides };
   const sent = vi.fn(async (input: Parameters<FlowerSurfaceAdapter['launchTurn']>[0]) => {
     const receipt = await base.launchTurn(input);
@@ -97,6 +99,7 @@ function mount(overrides: Partial<FlowerSurfaceAdapter> = {}, savedThread = '') 
   </LayoutProvider></FloeConfigProvider>, host);
   return {
     sent, request, canvases,
+    inspect: (threadID: string) => setOpenRequest(previous => ({ canvasID: 'commerce', threadID, nonce: previous.nonce + 1 })),
     bindings: () => request.mock.calls.filter(([method, path]) => method === 'POST' && path.endsWith('/flower-thread')),
     open: (canvasID: string, version = 2) => setOpenRequest(previous => ({ canvasID, version, nonce: previous.nonce + 1 })),
     push: (event: FlowerLiveStreamEnvelope) => { queued.push(event); wake(); },
@@ -284,4 +287,20 @@ it('reads the latest active conversation instead of reactivating a late receipt'
   await expect.poll(() => host.querySelector<HTMLElement>('[data-flower-selected-thread-id]')?.dataset.flowerSelectedThreadId).toBe('new-active-thread');
   expect(runtime.bindings()).toHaveLength(0);
   expect(runtime.canvases.get('commerce')?.flower_thread_id).toBe('new-active-thread');
+});
+
+it('inspects an exact canvas conversation without replacing its active binding or draft', async () => {
+  const loadThread = vi.fn(async (id: string) => liveBootstrap(thread({ thread_id: id, tessiven_canvas_id: 'commerce',
+    messages: [{ id: `${id}-answer`, role: 'assistant', content: `Answer for ${id}`, status: 'complete', created_at_ms: 1 }] }), 1));
+  const runtime = mount({ loadThread }, 'saved-canvas-thread');
+  await expect.element(page.getByText('Answer for saved-canvas-thread', { exact: true })).toBeVisible();
+  await editor().fill('Keep my current draft');
+  runtime.inspect('earlier-canvas-child');
+  await expect.element(page.getByText('Answer for earlier-canvas-child', { exact: true })).toBeVisible();
+  expect(runtime.bindings()).toHaveLength(0);
+  expect(runtime.canvases.get('commerce')?.flower_thread_id).toBe('saved-canvas-thread');
+  runtime.inspect('saved-canvas-thread');
+  await expect.element(page.getByText('Answer for saved-canvas-thread', { exact: true })).toBeVisible();
+  await expect.element(editor()).toHaveValue('Keep my current draft');
+  expect(runtime.bindings()).toHaveLength(0);
 });

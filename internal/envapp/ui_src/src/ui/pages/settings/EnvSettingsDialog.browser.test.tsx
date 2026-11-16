@@ -37,7 +37,8 @@ const snapshot: FlowerSettingsSnapshot = {
   model_profile: { schema_version: 1, current_model_id: 'openai/gpt-5.2', providers: [{ id: 'openai', name: 'OpenAI', type: 'openai', models: [{ model_name: 'gpt-5.2', context_window: 400000, input_modalities: ['text'] }] }] },
   provider_secrets: [{ provider_id: 'openai', provider_api_key_configured: true, web_search_api_key_configured: false }],
 };
-const storageNavigation = vi.hoisted(() => ({ plugins: vi.fn(), surface: vi.fn(), files: vi.fn(), workbench: vi.fn(), canvas: vi.fn() }));
+const storageTaskOwner = vi.hoisted(() => ({ canvasID: '' }));
+const storageNavigation = vi.hoisted(() => ({ thread: vi.fn(), plugins: vi.fn(), surface: vi.fn(), files: vi.fn(), workbench: vi.fn(), canvas: vi.fn() }));
 const terminals = vi.hoisted(() => ({ attach: vi.fn(), takeover: vi.fn(), configure: vi.fn(), getLayout: vi.fn(), putWidget: vi.fn(), stream: vi.fn(), refresh: vi.fn() }));
 const retention = { effective: { max_lines: 1000, max_bytes: 1048576 }, defaults: { max_lines: 1000, max_bytes: 1048576 }, overrides: null };
 const layout = { seq: 1, revision: 1, updated_at_unix_ms: 1, widgets: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', x: 0, y: 0, width: 600, height: 400, z_index: 1, created_at_unix_ms: 1 }], widget_states: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', revision: 1, updated_at_unix_ms: 1, state: { kind: 'terminal', session_ids: ['session-a'], font_size: 14, font_family_id: 'jetbrains' } }], sticky_notes: [], annotations: [], background_layers: [] };
@@ -55,7 +56,7 @@ const adapter = { runtime: { display_name: 'Test environment' }, computerManagem
   listSkills: async () => ({ skills: [], catalog_version: 1 }), listSkillSources: async () => ({ items: [] }), listMCP: async () => ({ servers: [] }),
 } };
 const env = {
-  openSurface: storageNavigation.surface, openFileBrowserAtPath: storageNavigation.files, setViewMode: storageNavigation.workbench,
+  openFlowerConversation: storageNavigation.thread, openSurface: storageNavigation.surface, openFileBrowserAtPath: storageNavigation.files, setViewMode: storageNavigation.workbench,
   env_id: () => 'one', flowerScopeKey: () => 'one:incarnation', env: () => ({ permissions: { can_admin: true, can_read: true, can_write: true, can_execute: true } }),
   settingsSeq: () => 0, settingsOrigin: () => fromFlower ? { kind: 'flower' } : null, returnFromSettingsOrigin: returnToFlower, settingsFocusSeq: () => session.revision(), settingsFocusSection: () => session.target()?.section,
   openSettings: (section: string, target?: { resource?: string }) => session.open({ section: section as never, ...target }), bumpSettingsSeq: changes,
@@ -74,12 +75,13 @@ vi.mock('./EnvSettingsPageContext', async original => {
 });
 vi.mock('./sections/ConnectionSection', () => ({ ConnectionSection: () => <p>Generic current connection</p> }));
 vi.mock('../../services/localApi', async original => ({ ...await original<object>(), fetchLocalApiJSON: async (url: string) => {
+  if (url.endsWith('/storage/tasks')) return { entries: [{ id: 'thread-storage', tessiven_canvas_id: storageTaskOwner.canvasID, title: 'Storage conversation', available: true, can_clean: true, complete: true, bytes: 100, files: 1 }], next_cursor: '' };
   if (url.endsWith('/storage')) return { scanning: false, completed: 5, sampled_at: 1794801600000, volume: { total: 1000000000000, free: 640000000000, used: 360000000000 }, entries: ['plugins', 'skills', 'flower', 'snapshots', 'task_files'].map(id => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes: 1000, present: true, complete: true, sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 1000, files: 12 }], other_bytes: 0, other_count: 0 })) };
   if (url.includes('history-retention?')) return retention;
   if (url.includes('history-retention')) return { supported: true, can_manage: true, defaults: { max_lines: 1000, max_bytes: 1048576 } };
   throw new Error(`Unexpected settings request: ${url}`);
 } }));
-beforeEach(async () => { fromFlower = false; writeStoredLanguagePreference('en-US'); vi.spyOn(console, 'warn'); await page.viewport(1440, 1000); terminals.getLayout.mockResolvedValue(layout); terminals.stream.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))); });
+beforeEach(async () => { fromFlower = false; storageTaskOwner.canvasID = ''; writeStoredLanguagePreference('en-US'); vi.spyOn(console, 'warn'); await page.viewport(1440, 1000); terminals.getLayout.mockResolvedValue(layout); terminals.stream.mockImplementation(({ signal }: { signal: AbortSignal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))); });
 afterEach(() => { dispose?.(); localStorage.clear(); document.body.replaceChildren(); window.history.replaceState({}, '', '/'); vi.clearAllMocks(); vi.restoreAllMocks(); });
 function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser' | 'appearance' | 'storage', contextualBrowser = false) {
   const host = document.createElement('div'); document.body.append(host);
@@ -400,10 +402,10 @@ it('keeps storage overview separate and opens exact owner destinations', async (
   await panel.getByRole('button', { name: 'Open Application plugins', exact: true }).click();
   expect(storageNavigation.plugins).toHaveBeenCalledOnce();
   expect(document.querySelector('button[aria-label="Manage Recovery snapshots"]')).toBeNull();
-  await panel.getByRole('button', { name: 'View Task working files storage' }).click();
-  await panel.getByRole('button', { name: 'Open Task working files', exact: true }).click();
+  await panel.getByRole('button', { name: 'View Flower storage' }).click();
+  await panel.getByRole('button', { name: 'Open Flower', exact: true }).click();
   expect(session.target()).toBeNull();
-  expect(storageNavigation.files).toHaveBeenCalledWith('/environment/task_files');
+  expect(storageNavigation.surface).toHaveBeenCalledWith('ai');
 });
 
 async function returnToCategory(width: number) {
@@ -515,7 +517,7 @@ it.each([1440, 320])('shows the path of a contextual browser owner without trans
 
 it.each([1440, 320])('renders storage in the actual retained dialog with one category title at %ipx', async width => {
   mount('storage'); await page.viewport(width, 900);
-  await expect.poll(() => document.querySelectorAll('.storage-usage-main').length).toBe(5);
+  await expect.poll(() => document.querySelectorAll('.storage-usage-main').length).toBe(4);
   expect(document.querySelector('[data-settings-card] h1')).toBeNull();
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   const list = dialog.querySelector<HTMLElement>('.storage-usage-group')!;
@@ -523,4 +525,24 @@ it.each([1440, 320])('renders storage in the actual retained dialog with one cat
   expect(list.getBoundingClientRect().right).toBeLessThanOrEqual(dialog.getBoundingClientRect().right);
   await expect.poll(() => getComputedStyle(dialog).opacity).toBe('1');
   await page.screenshot({ path: `../../../../dist/settings-refinement/storage-dialog-${width}.png` });
+});
+
+it('opens the exact Flower conversation from storage and closes Settings', async () => {
+  mount('storage');
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Open conversation: Storage conversation' }).click();
+  expect(storageNavigation.thread).toHaveBeenCalledWith('thread-storage');
+  expect(session.target()).toBeNull();
+});
+
+it('opens a storage conversation in its canvas owner without falling back to ordinary Flower', async () => {
+  storageTaskOwner.canvasID = 'commerce';
+  mount('storage');
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Open conversation: Storage conversation' }).click();
+  expect(storageNavigation.canvas).toHaveBeenCalledWith({ canvasID: 'commerce', threadID: 'thread-storage', nonce: expect.any(Number) });
+  expect(storageNavigation.thread).not.toHaveBeenCalled();
+  expect(session.target()).toBeNull();
 });

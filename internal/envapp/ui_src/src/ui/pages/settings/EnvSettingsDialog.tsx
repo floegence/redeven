@@ -1,3 +1,4 @@
+import type { TessivenOpenRequest } from '../../../../../../tessiven_ui/src/navigation';
 import { SettingsResourceHeaderContext, type SettingsResourceHeaderContent } from './SettingsResources';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { X } from '@floegence/floe-webapp-core/icons';
@@ -33,7 +34,7 @@ export function EnvSettingsDialog(props: {
   panels: readonly SettingsPanelRegistration[];
   pluginSettings?: PluginSettingsOwner;
   onOpenPluginCenter: () => void;
-  onOpenServiceCanvas: () => void;
+  onOpenServiceCanvas: (request?: TessivenOpenRequest) => void;
   onThemeSourceChange: (value: ThemeType) => boolean | Promise<boolean>;
   onShellThemeChange: (mode: FloeShellThemeMode, preset: string) => boolean | Promise<boolean>;
 }) {
@@ -90,12 +91,16 @@ export function EnvSettingsDialog(props: {
     appearance: () => <AppearanceSettings onThemeSourceChange={props.onThemeSourceChange} onShellThemeChange={props.onShellThemeChange} />,
     storage: () => {
       const ctx = useEnvSettingsPage();
-      return <StorageSettings canAdmin={ctx.canAdmin() && ctx.canInteract()} active={props.session.present() && target()?.section === 'storage'} scope={scope()} onManage={destination => {
+      return <StorageSettings canClean={ctx.canInteract() && !!env.env()?.permissions?.can_read && !!env.env()?.permissions?.can_write && !!env.env()?.permissions?.can_execute} canAdmin={ctx.canAdmin() && ctx.canInteract()} active={props.session.present() && target()?.section === 'storage'} scope={scope()} onManage={destination => {
         if (!ctx.canAdmin() || !ctx.canInteract() || !props.session.present() || target()?.section !== 'storage') return;
         if (destination.kind === 'settings') { props.session.open({ section: destination.section }); return; }
         if (destination.kind === 'plugins') { props.onOpenPluginCenter(); return; }
         props.session.close();
-        if (destination.kind === 'canvas') props.onOpenServiceCanvas();
+        if (destination.kind === 'thread') {
+          if (destination.tessivenCanvasID) props.onOpenServiceCanvas({ canvasID: destination.tessivenCanvasID, threadID: destination.threadID, nonce: Date.now() });
+          else env.openFlowerConversation(destination.threadID);
+        }
+        else if (destination.kind === 'canvas') props.onOpenServiceCanvas();
         else if (destination.kind === 'surface') env.openSurface(destination.surface);
         else if (destination.kind === 'files') env.openFileBrowserAtPath(destination.path);
         else env.setViewMode('workbench');

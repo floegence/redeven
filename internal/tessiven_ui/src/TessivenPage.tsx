@@ -1,3 +1,4 @@
+import type { TessivenOpenRequest } from './navigation';
 import { createFlowerAskScope } from "../../flower_ui/src/FlowerAskScope";
 import { Table2 } from 'lucide-solid';
 import type { JSX } from 'solid-js';
@@ -72,7 +73,7 @@ export function TessivenPage(props: {
     opening: { app_path: string; forward: unknown },
     runtime: string,
   ) => void | Promise<void>;
-  openRequest?: { canvasID: string; version?: number; nonce: number } | null;
+  openRequest?: TessivenOpenRequest | null;
 }) {
   const thumbnailLayoutEngine = createGraphLayoutEngine();
   onCleanup(() => thumbnailLayoutEngine.dispose());
@@ -103,6 +104,7 @@ export function TessivenPage(props: {
   const [busy, setBusy] = createSignal(false);
   const [loading, setLoading] = createSignal(true);
   const [openingCanvas, setOpeningCanvas] = createSignal(false);
+  const [conversationFocus, setConversationFocus] = createSignal<TessivenOpenRequest>();
   const [streamError, setStreamError] = createSignal(false);
   props.registerPageContext?.(() => ({ canvas_id: canvas()?.id, version: version()?.number, query: query(), archived: archived(), tag: tagFilter(), view: libraryView() }));
   let libraryGeneration = 0,
@@ -332,10 +334,11 @@ export function TessivenPage(props: {
       if (generation === libraryGeneration && !disposed) setLoading(false);
     }
   }
-  async function openCanvas(id: string, number?: number) {
+  async function openCanvas(id: string, number?: number, focus?: TessivenOpenRequest) {
     const generation = ++viewGeneration;
     setError('');
     setOpeningCanvas(true);
+    setConversationFocus(undefined);
     try {
       const [nextCanvas, nextVersion] = await Promise.all([
         request<Canvas>('GET', `/canvases/${encodeURIComponent(id)}`),
@@ -349,6 +352,7 @@ export function TessivenPage(props: {
         setCanvas(nextCanvas);
         setVersion(nextVersion);
         setEditorID(canvasSession(nextCanvas.id)?.id ?? nextCanvas.id);
+        setConversationFocus(focus);
       });
       setBrowseHistory(number !== undefined);
       setInstance(undefined);
@@ -437,9 +441,9 @@ export function TessivenPage(props: {
   let openedRequest: typeof props.openRequest;
   createEffect(() => {
     const target = props.openRequest;
-    if (props.ready === false || !target || (target.canvasID === openedRequest?.canvasID && target.version === openedRequest.version && target.nonce === openedRequest.nonce)) return;
+    if (props.ready === false || !target || (target.canvasID === openedRequest?.canvasID && target.version === openedRequest.version && target.threadID === openedRequest.threadID && target.nonce === openedRequest.nonce)) return;
     openedRequest = { ...target };
-    untrack(() => void openCanvas(target.canvasID, target.version));
+    untrack(() => void openCanvas(target.canvasID, target.version, target));
   });
   function back() {
     viewGeneration++;
@@ -866,6 +870,7 @@ export function TessivenPage(props: {
         <Show when={flowerRequest()}>
           <TessivenFlowerPanel
             request={flowerRequest()!}
+            focusThread={conversationFocus()?.canvasID === flowerRequest()?.selection?.canvas_id ? conversationFocus() : undefined}
             initialComposer={(!flowerRequest()!.selection || emptyCanvas()) && !flowerRequest()!.flower_thread_id}
             prepareTurn={flowerSession()?.prepareTurn}
             initialContent={<div class="tessiven-welcome-content">

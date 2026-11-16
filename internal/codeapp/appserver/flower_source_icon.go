@@ -43,13 +43,15 @@ type flowerIconFlight struct {
 	icon flowerSourceIcon
 }
 type flowerIconCache struct {
-	dir     string
-	client  *http.Client
-	now     func() time.Time
-	mu      sync.Mutex
-	flights map[string]*flowerIconFlight
-	icons   map[string]flowerSourceIcon
-	slots   chan struct{}
+	stateDir  string
+	storageMu sync.RWMutex
+	dir       string
+	client    *http.Client
+	now       func() time.Time
+	mu        sync.Mutex
+	flights   map[string]*flowerIconFlight
+	icons     map[string]flowerSourceIcon
+	slots     chan struct{}
 }
 
 func newFlowerIconCache(stateDir string) *flowerIconCache {
@@ -58,7 +60,7 @@ func newFlowerIconCache(stateDir string) *flowerIconCache {
 		dir = filepath.Join(stateDir, "cache", "flower-source-icons")
 	}
 	transport := &http.Transport{DialContext: dialFlowerIcon, TLSHandshakeTimeout: 3 * time.Second, ResponseHeaderTimeout: 3 * time.Second, MaxResponseHeaderBytes: 32 << 10, MaxIdleConns: 4, MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second}
-	return &flowerIconCache{dir: dir, now: time.Now, flights: make(map[string]*flowerIconFlight), icons: make(map[string]flowerSourceIcon), slots: make(chan struct{}, 4), client: &http.Client{Transport: transport, Timeout: 6 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+	return &flowerIconCache{stateDir: stateDir, dir: dir, now: time.Now, flights: make(map[string]*flowerIconFlight), icons: make(map[string]flowerSourceIcon), slots: make(chan struct{}, 4), client: &http.Client{Transport: transport, Timeout: 6 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if len(via) >= 3 {
 			return errors.New("too many icon redirects")
 		}
@@ -172,6 +174,8 @@ func (c *flowerIconCache) path(origin string) string {
 	return filepath.Join(c.dir, hex.EncodeToString(hash[:])+".json")
 }
 func (c *flowerIconCache) get(ctx context.Context, origin string) flowerSourceIcon {
+	c.storageMu.RLock()
+	defer c.storageMu.RUnlock()
 	now := c.now()
 	c.mu.Lock()
 	cached, exists := c.icons[origin]

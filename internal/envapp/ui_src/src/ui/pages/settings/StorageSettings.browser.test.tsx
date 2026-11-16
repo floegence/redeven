@@ -11,7 +11,7 @@ import { FloeProvider } from '@floegence/floe-webapp-core';
 import { StorageSettings } from './StorageSettings';
 import type { StorageEntry, StorageSnapshot } from './storageOverview';
 const request = vi.hoisted(() => vi.fn());
-vi.mock('../../services/localApi', () => ({ fetchLocalApiJSON: request }));
+vi.mock('../../services/localApi', async original => ({ ...await original<object>(), fetchLocalApiJSON: request }));
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
 afterEach(() => { dispose?.(); host?.remove(); request.mockReset(); localStorage.removeItem('storage-design-theme'); localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY); document.documentElement.classList.remove('dark'); });
@@ -24,9 +24,16 @@ function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'zh-T
   document.body.appendChild(host);
   const [allowed, setAllowed] = createSignal(canAdmin), [visible, setVisible] = createSignal(active), [scope, setScope] = createSignal('environment-a');
   const manage = vi.fn();
-  dispose = render(() => <I18nProvider><FloeProvider config={{ theme: { storageKey: 'storage-design-theme', defaultTheme: dark ? 'dark' : 'light' } }}><StorageSettings canAdmin={allowed()} active={visible()} scope={scope()} onManage={manage} /></FloeProvider></I18nProvider>, host);
+  dispose = render(() => <I18nProvider><FloeProvider config={{ theme: { storageKey: 'storage-design-theme', defaultTheme: dark ? 'dark' : 'light' } }}><StorageSettings canClean={allowed()} canAdmin={allowed()} active={visible()} scope={scope()} onManage={manage} /></FloeProvider></I18nProvider>, host);
   return { setAllowed, setVisible, setScope, manage };
 }
+it('accounts for task working files inside Flower', async () => {
+  request.mockResolvedValue(snapshot([entry('flower', 100), entry('task_files', 200)]));
+  mount();
+  await expect.element(page.getByRole('button', { name: 'View Flower storage' })).toBeVisible();
+  expect(host.querySelectorAll('.storage-usage-main')).toHaveLength(1);
+  expect(host.querySelector('.storage-usage-size')?.textContent).toBe('300 byte');
+});
 it('opens statistics before offering explicit feature navigation', async () => {
   request.mockResolvedValue(snapshot([entry('plugins'), entry('skills', 500)]));
   const { manage } = mount();
@@ -111,8 +118,8 @@ it('retains measurements and expansion after a failed refresh and offers retry',
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect.poll(() => host.querySelector('.storage-usage-size')?.textContent).toBe('500 byte');
 });
-it('keeps missing locations collapsed, and cache statistics never offer generic deletion or navigation', async () => {
-  request.mockResolvedValue(snapshot([entry('skills', 0, { present: false }), entry('cache', 50)]));
+it('keeps missing locations collapsed and exposes only owner-bound cache actions', async () => {
+  request.mockImplementation(async (url: string) => url.endsWith('/caches') ? { entries: [] } : snapshot([entry('skills', 0, { present: false }), entry('cache', 50)]));
   const { manage } = mount();
   await page.getByRole('button', { name: 'View Cache storage' }).click();
   expect(host.querySelector('details')?.open).toBe(false);
@@ -145,7 +152,7 @@ it.each(([320, 768, 1280] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW'
   await page.viewport(width, 1000);
   request.mockResolvedValue(snapshot([entry('flower', 7700000000), entry('plugins', 322400000, { path: '/very-long-environment-root/'.repeat(6) }), entry('task_files', 12000000), entry('configuration', 5700), entry('terminal', 300), entry('audit', 0, { present: false, complete: false })]));
   mount(true, true, locale, dark); host.style.width = '100%'; host.style.maxWidth = '800px';
-  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(6);
+  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(5);
   const group = host.querySelector<HTMLElement>('.storage-usage-group')!;
   expect(parseFloat(getComputedStyle(group).borderRadius)).toBeGreaterThan(0);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
@@ -159,4 +166,135 @@ it.each(([320, 768, 1280] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW'
     const result = await axe.run(host, { rules: { region: { enabled: false } } });
     expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
   }
+});
+
+it('loads scoped conversation titles on demand and opens the exact thread', async () => {
+  request.mockImplementation(async (url: string) => url.includes('/storage/tasks') ? { entries: [{ ...entry('thread-exact', 300), title: 'Release preparation', available: true, can_clean: true }], next_cursor: '' } : snapshot([entry('flower', 100), entry('task_files', 300)]));
+  const { manage } = mount();
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  expect(request).toHaveBeenCalledTimes(1);
+  await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Open conversation: Release preparation' }).click();
+  expect(manage).toHaveBeenCalledWith({ kind: 'thread', threadID: 'thread-exact' });
+  expect(host.querySelector('.storage-task-meta')?.textContent).toContain('thread-exact');
+});
+it('preserves the owning canvas when opening a working-file conversation', async () => {
+  request.mockImplementation(async (url: string) => url.includes('/storage/tasks') ? { entries: [{ ...entry('canvas-child', 300), title: 'Canvas research', available: true, can_clean: true, tessiven_canvas_id: 'commerce' }], next_cursor: '' } : snapshot([entry('flower'), entry('task_files')]));
+  const { manage } = mount();
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Open conversation: Canvas research' }).click();
+  expect(manage).toHaveBeenCalledWith({ kind: 'thread', threadID: 'canvas-child', tessivenCanvasID: 'commerce' });
+});
+it('confirms cache scope and refreshes capacity after owner cleanup', async () => {
+  let cleared = false;
+  request.mockImplementation(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/caches') && init.method === 'POST') { cleared = true; return { bytes: 500, files: 2 }; }
+    if (url.endsWith('/caches')) return { entries: [{ id: 'browser:browser-main', owner: 'computer', name: 'Research', state: 'ready', bytes: cleared ? 0 : 500, files: cleared ? 0 : 2 }] };
+    return snapshot([entry('computer', cleared ? 1000 : 1500)]);
+  });
+  mount();
+  await page.getByRole('button', { name: 'View Computer and browser storage' }).click();
+  await page.getByRole('button', { name: 'Clear cache', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Clear cache' });
+  await expect.element(dialog).toBeVisible();
+  expect(request.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(0);
+  await expect.element(dialog.getByText('Sign-ins, cookies, history, site data and downloads are kept.', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Clear cache', exact: true }).click();
+  await expect.element(page.getByText('Removed 500 byte. Storage is updating.', { exact: true })).toBeVisible();
+  expect(request.mock.calls.find(([, init]) => init.method === 'POST')?.[1].body).toBe(JSON.stringify({ id: 'browser:browser-main' }));
+  expect(request.mock.calls.some(([url]) => url === '/_redeven_proxy/api/storage?refresh=1')).toBe(true);
+  await expect.poll(() => host.querySelector('.storage-usage-size')?.textContent).toBe('1 kB');
+});
+it('routes busy browsers to their owner and never offers deletion of live caches', async () => {
+  request.mockImplementation(async (url: string) => url.endsWith('/caches') ? { entries: [{ id: 'browser:browser-main', owner: 'computer', name: 'Research', state: 'in_use', bytes: 500, files: 2 }] } : snapshot([entry('computer')]));
+  const { manage } = mount();
+  await page.getByRole('button', { name: 'View Computer and browser storage' }).click();
+  await page.getByRole('button', { name: 'Manage browsers', exact: true }).click();
+  expect(manage).toHaveBeenCalledWith({ kind: 'settings', section: 'browser' });
+  expect(host.textContent).not.toContain('Clear cache');
+});
+it('does not replay uncertain cleanup and requires current inspection before another action', async () => {
+  request.mockImplementation(async (url: string, init: RequestInit) => {
+    if (init.method === 'POST') throw new Error('lost response');
+    return url.endsWith('/caches') ? { entries: [{ id: 'source-icons', owner: 'cache', name: '', state: 'ready', bytes: 500, files: 2 }] } : snapshot([entry('cache')]);
+  });
+  mount();
+  await page.getByRole('button', { name: 'View Cache storage' }).click();
+  await page.getByRole('button', { name: 'Clear cache', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear cache', exact: true }).click();
+  await expect.element(page.getByRole('alert')).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Clear cache', exact: true })).toBeDisabled();
+  expect(request.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(1);
+  await page.getByRole('button', { name: 'Refresh caches', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'Clear cache', exact: true })).toBeEnabled();
+  expect(request.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(1);
+});
+it('cleans working files through the existing exact-thread owner after confirmation', async () => {
+  let cleared = false;
+  request.mockImplementation(async (url: string, init: RequestInit) => {
+    if (init.method === 'DELETE') { cleared = true; return {}; }
+    return url.includes('/storage/tasks') ? { entries: [{ ...entry('thread-exact', cleared ? 0 : 300, { files: cleared ? 0 : 3 }), title: 'Release preparation', available: true, can_clean: true }], next_cursor: '' } : snapshot([entry('flower', 100), entry('task_files', cleared ? 0 : 300)]);
+  });
+  mount();
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear working files', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear working files', exact: true }).click();
+  await expect.element(page.getByText('Working files cleared. Storage is updating.', { exact: true })).toBeVisible();
+  expect(request.mock.calls.find(([, init]) => init.method === 'DELETE')?.[0]).toBe('/_redeven_proxy/api/ai/threads/thread-exact/task-files');
+});
+it('preserves prior pages and retries a failed next page without duplicating thread rows', async () => {
+  let nextReads = 0;
+  request.mockImplementation(async (url: string) => {
+    if (url.includes('/storage/tasks?')) { if (++nextReads === 1) throw new Error('offline'); return { entries: [{ ...entry('thread-b'), title: 'Second', available: true, can_clean: false }], next_cursor: '' }; }
+    if (url.includes('/storage/tasks')) return { entries: [{ ...entry('thread-a'), title: 'First', available: true, can_clean: true }], next_cursor: 'thread-a' };
+    return snapshot([entry('flower'), entry('task_files')]);
+  });
+  mount();
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Load more', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'Open conversation: First' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'Open conversation: Second' })).toBeVisible();
+  expect(host.querySelectorAll('.storage-task-list > li')).toHaveLength(2);
+  await expect.element(page.getByRole('button', { name: 'Clear working files', exact: true }).last()).toBeDisabled();
+});
+it.each(['scope', 'permission', 'hidden'] as const)('fences late conversation detail reads after %s changes', async reason => {
+  let finish!: (value: unknown) => void;
+  request.mockImplementation(async (url: string) => url.includes('/storage/tasks') ? new Promise(resolve => { finish = resolve; }) : snapshot([entry('flower'), entry('task_files')]));
+  const control = mount();
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
+  await expect.poll(() => !!finish).toBe(true);
+  const signal = request.mock.calls.find(([url]) => url.includes('/storage/tasks'))?.[1].signal as AbortSignal;
+  if (reason === 'scope') control.setScope('other');
+  if (reason === 'permission') control.setAllowed(false);
+  if (reason === 'hidden') control.setVisible(false);
+  finish({ entries: [{ ...entry('private-id'), title: 'Private conversation', available: true, can_clean: true }], next_cursor: '' });
+  await Promise.resolve(); await Promise.resolve();
+  expect(signal.aborted).toBe(true);
+  expect(host.textContent).not.toContain('Private conversation');
+});
+it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-DE'] as const).map(locale => ({ width, locale, dark: width === 768 }))))('keeps management usable at $width / $locale', async ({ width, locale, dark }) => {
+  await page.viewport(width, 1100);
+  request.mockImplementation(async (url: string) => {
+    if (url.endsWith('/storage/tasks')) return { entries: [{ ...entry('thread-a-f65a573a-0a54-4e8a-876c-951ac5658522', 280000000), title: locale.startsWith('zh') ? '产品发布准备与网站交互设计' : 'Release preparation and product interaction design', available: true, can_clean: true }, { ...entry('thread-b', 1200000), title: 'Research', available: true, can_clean: false }], next_cursor: '' };
+    if (url.endsWith('/caches')) return { entries: [{ id: 'browser:browser-main', owner: 'computer', name: 'Research', state: 'ready', bytes: 840000000, files: 100 }, { id: 'browser:profile-other', owner: 'computer', name: 'Work', state: 'in_use', bytes: 78000000, files: 30 }] };
+    return snapshot([entry('flower', 4000000000), entry('task_files', 281200000), entry('computer', 1900000000)]);
+  });
+  mount(true, true, locale, dark); host.style.width = '100%'; host.style.maxWidth = '800px';
+  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(2);
+  await userEvent.click(host.querySelectorAll('.storage-usage-main')[0]);
+  await userEvent.click(host.querySelector('.storage-threads-disclosure')!);
+  await expect.poll(() => host.querySelectorAll('.storage-task-list > li').length).toBe(2);
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  await page.screenshot({ path: `../../../../dist/storage-management/flower-${width}-${locale}.png` });
+  await userEvent.click(host.querySelectorAll('.storage-usage-main')[1]);
+  await expect.poll(() => host.querySelectorAll('.storage-cache-list > li').length).toBe(2);
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  await page.screenshot({ path: `../../../../dist/storage-management/caches-${width}-${locale}.png` });
+  const result = await axe.run(host, { rules: { region: { enabled: false } } });
+  expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
 });

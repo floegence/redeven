@@ -19,13 +19,14 @@ type Snapshot struct {
 // wait for filesystem traversal, and simultaneous refreshes share the same scan.
 // It stores no database contents and never writes into an upstream-owned root.
 type Inspector struct {
-	mu       sync.Mutex
-	stateDir string
-	snapshot Snapshot
-	cancel   context.CancelFunc
-	done     chan struct{}
-	closed   bool
-	inspect  func(context.Context, string, func(int, Entry))
+	mu          sync.Mutex
+	stateDir    string
+	snapshot    Snapshot
+	cancel      context.CancelFunc
+	done        chan struct{}
+	closed      bool
+	invalidated bool
+	inspect     func(context.Context, string, func(int, Entry))
 }
 
 func NewInspector(stateDir string) *Inspector {
@@ -35,10 +36,11 @@ func NewInspector(stateDir string) *Inspector {
 func (s *Inspector) Read(refresh bool) Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.closed && !s.snapshot.Scanning && (refresh || s.snapshot.SampledAt == 0 || time.Since(time.UnixMilli(s.snapshot.SampledAt)) >= freshness) {
+	if !s.closed && !s.snapshot.Scanning && (refresh || s.invalidated || s.snapshot.SampledAt == 0 || time.Since(time.UnixMilli(s.snapshot.SampledAt)) >= freshness) {
 		ctx, cancel := context.WithCancel(context.Background())
 		s.cancel = cancel
 		s.done = make(chan struct{})
+		s.invalidated = false
 		s.snapshot.Scanning = true
 		s.snapshot.Completed = 0
 		go s.run(ctx, s.done)
@@ -81,3 +83,8 @@ func (s *Inspector) Close() {
 		<-done
 	}
 }
+
+// Invalidate marks measurements stale even when a scan was already active.
+// The next read after that scan starts a fresh pass; cleanup cannot coalesce
+// into an older traversal and leave pre-cleanup statistics marked fresh.
+func (s *Inspector) Invalidate() { s.mu.Lock(); s.invalidated = true; s.mu.Unlock() }
