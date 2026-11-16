@@ -395,6 +395,7 @@
       "needsProviderNotice": "選擇一次模型供應商、模型和 API 金鑰。Flower 使用歡迎頁與本機環境中相同的本機 AI 設定檔。",
       "openSettings": "開啟設定",
       "placeholder": "詢問 Flower...",
+      "composerPlaceholder": "Enter 傳送，{queueShortcut} 加入佇列",
       "fromSource": "來自 {source}",
       "modelLabel": "模型",
       "reasoningLabel": "推理等級",

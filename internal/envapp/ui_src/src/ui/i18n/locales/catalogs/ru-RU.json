@@ -5506,6 +5506,7 @@
       "toolPreparingChanges": "Подготовка изменений",
       "toolArgumentPreviewTooltip": "Это предварительное количество строк в подготавливаемых изменениях. Фактические изменения отображаются после завершения работы инструмента.",
       "placeholder": "Спросить Flower...",
+      "composerPlaceholder": "Enter — отправить, {queueShortcut} — в очередь",
       "fromSource": "От {source}",
       "modelLabel": "Модель",
       "reasoningLabel": "Рассуждение",

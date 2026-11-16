@@ -395,6 +395,7 @@
       "needsProviderNotice": "Wähle einmal einen Modellanbieter, ein KI-Modell und einen API-Schlüssel aus. Flower verwendet dasselbe lokale KI-Profil in der Willkommensansicht und der lokalen Umgebung.",
       "openSettings": "Einstellungen öffnen",
       "placeholder": "Flower etwas fragen...",
+      "composerPlaceholder": "Enter zum Senden, {queueShortcut} zum Einreihen",
       "fromSource": "Von {source}",
       "modelLabel": "Modell",
       "reasoningLabel": "Reasoning",

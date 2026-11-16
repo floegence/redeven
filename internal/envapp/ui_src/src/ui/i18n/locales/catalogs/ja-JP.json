@@ -5403,6 +5403,7 @@
       "toolPreparingChanges": "変更を準備中",
       "toolArgumentPreviewTooltip": "行数は準備中の変更のプレビューです。ツールの完了後に実際の変更が表示されます。",
       "placeholder": "Flower に質問...",
+      "composerPlaceholder": "Enterで送信、{queueShortcut}でキューに追加",
       "fromSource": "{source} から",
       "modelLabel": "モデル",
       "reasoningLabel": "推論",

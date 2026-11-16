@@ -38,9 +38,10 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 	}
 	if len(requests) > 0 {
 		raw, err := json.Marshal(struct {
-			Model   string
-			Options RunOptions
-		}{requests[0].Model, requests[0].Options})
+			Model          string
+			Options        RunOptions
+			SubmissionMode string `json:",omitempty"`
+		}{requests[0].Model, requests[0].Options, requests[0].SubmissionMode})
 		if err != nil {
 			return err
 		}

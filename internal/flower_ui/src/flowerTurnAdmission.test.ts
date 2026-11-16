@@ -8,6 +8,13 @@ import {
 } from './flowerTurnAdmission';
 
 describe('Flower turn admission', () => {
+  it.each(['steer', 'queue'] as const)('preserves %s intent in new and existing HTTP submissions', (submission_mode) => {
+    for (const thread_id of [undefined, 'thread']) {
+      const body = buildFlowerTurnHTTPBody({ launch: { client_request_id: 'key', prompt: 'input', thread_id, submission_mode }, modelID: 'provider/model', attachmentIDs: [] });
+      expect(body.submission_mode).toBe(submission_mode);
+    }
+  });
+
   it('preserves the original storage generation and typed rejection on transport retries', () => {
     const launch = { client_request_id: 'old-request', prompt: 'Preserve my input', storage_generation: 'a'.repeat(32) };
     const body = buildFlowerTurnHTTPBody({ launch, modelID: 'deepseek/chat', attachmentIDs: [] });

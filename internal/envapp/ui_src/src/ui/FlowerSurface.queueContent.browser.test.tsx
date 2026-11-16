@@ -138,7 +138,7 @@ describe('Flower queued content', () => {
   const picker = surface.querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(picker, 'files', { configurable: true, value: [new File([await imageBlob()], 'new.png', { type: 'image/png' })] }); picker.dispatchEvent(new Event('change', { bubbles: true }));
   await waitFor(() => !!surface.querySelector('[data-attachment-status="staged_ready"]'));
-  (surface.querySelector('[data-flower-primary-action="send"]') as HTMLButtonElement).click();
+  surface.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
   await waitFor(() => launch.mock.calls.length === 1);
   const request = launch.mock.calls[0]![0];
   expect(request.attachment_ids).toEqual(['new-new.png']);

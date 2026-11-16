@@ -488,6 +488,7 @@ export type FlowerSurfaceCopy = Readonly<{
     needsProviderNotice: string;
     openSettings: string;
     placeholder: string;
+    composerPlaceholder: (queueShortcut: string) => string;
     inputHistoryPosition: (position: number, total: number) => string;
     inputHistoryCleared: string;
     fromSource: (source: string) => string;
@@ -1003,6 +1004,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     needsProviderNotice: 'Choose a provider, model, and API key once. Flower uses the same Local AI Profile from Welcome and Local Environment.',
     openSettings: 'Open Settings',
     placeholder: 'Ask Flower...',
+    composerPlaceholder: (queueShortcut) => `Enter to send, ${queueShortcut} to queue`,
     inputHistoryPosition: (position, total) => `Previous input ${position} of ${total}. Use Up or Down to browse, or Escape to clear.`,
     inputHistoryCleared: 'Returned to empty input.',
     fromSource: (source) => `From ${source}`,

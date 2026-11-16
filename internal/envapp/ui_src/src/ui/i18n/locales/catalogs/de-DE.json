@@ -5403,6 +5403,7 @@
       "toolPreparingChanges": "Änderungen werden vorbereitet",
       "toolArgumentPreviewTooltip": "Diese Zeilenzahlen zeigen eine Vorschau der vorbereiteten Änderungen. Die tatsächlichen Änderungen werden nach Abschluss des Werkzeugs angezeigt.",
       "placeholder": "Flower etwas fragen...",
+      "composerPlaceholder": "Enter zum Senden, {queueShortcut} zum Einreihen",
       "fromSource": "Von {source}",
       "modelLabel": "Modell",
       "reasoningLabel": "Reasoning",

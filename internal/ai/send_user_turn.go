@@ -37,6 +37,7 @@ type typedSendOperation struct {
 }
 
 type SendUserTurnRequest struct {
+	SubmissionMode     string `json:"submission_mode,omitempty"`
 	automationInternal bool
 	// Set only by the authenticated product draft route.
 	PluginDraftID     string               `json:"-"`
@@ -89,6 +90,13 @@ func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req Send
 	}
 	if err := requireRWX(meta); err != nil {
 		return SendUserTurnResponse{}, err
+	}
+	switch req.SubmissionMode {
+	case "", "queue":
+		req.SubmissionMode = ""
+	case "steer":
+	default:
+		return SendUserTurnResponse{}, errors.New("invalid submission_mode")
 	}
 	if req.StorageGeneration != s.storageGeneration {
 		return SendUserTurnResponse{}, ErrFlowerStorageRestored
@@ -337,16 +345,10 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if err := s.persistExecutionAuthority(ctx, meta, req.ThreadID, executionKey, "", req.Options.PermissionType, req); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
-	s.floretEffects.put(identity.ThreadID(req.ThreadID), executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect})
-	commands, ok := s.threadRuntime.(flruntime.ThreadCommandService)
-	if !ok {
-		return finish(SendUserTurnResponse{}, errors.New("published Floret command acknowledgment is unavailable"))
+	if req.SubmissionMode != "steer" {
+		s.floretEffects.put(identity.ThreadID(req.ThreadID), executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect})
 	}
-	result, err := commands.SendAck(ctx, flruntime.SendInput{
-		ThreadID:   identity.ThreadID(req.ThreadID),
-		Input:      turnInput,
-		RequestKey: flruntime.RequestKey(executionKey),
-	})
+	result, err := s.admitTypedUserInput(ctx, req, turnInput)
 	if err != nil {
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
 		return finish(SendUserTurnResponse{}, err)
@@ -457,26 +459,68 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 	if err != nil {
 		return SendUserTurnResponse{}, false, nil
 	}
-	reader, ok := typed.(flruntime.ThreadSendReader)
-	if !ok {
-		return SendUserTurnResponse{}, false, errors.New("floret send lookup is unavailable")
+	// The existing authorization record freezes the submitted routing intent.
+	// A transport retry cannot switch an accepted queue command into steering.
+	if s.threadsDB != nil {
+		authority, readErr := s.threadsDB.GetExecutionAuthority(ctx, requestID)
+		if readErr != nil {
+			return SendUserTurnResponse{}, false, readErr
+		}
+		if authority != nil {
+			var frozen struct {
+				SubmissionMode string `json:",omitempty"`
+			}
+			if authority.ExecutionConfigJSON != "" {
+				if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {
+					return SendUserTurnResponse{}, false, err
+				}
+			}
+			if frozen.SubmissionMode != req.SubmissionMode {
+				return SendUserTurnResponse{}, true, ErrTurnIdempotencyConflict
+			}
+		}
 	}
-	original, found, err := reader.LookupSend(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(threadID), RequestKey: flruntime.RequestKey(requestID)})
+	var original flruntime.UserInput
+	var found bool
+	if req.SubmissionMode == "steer" {
+		reader, ok := typed.(flruntime.ThreadSteeringReader)
+		if !ok {
+			return SendUserTurnResponse{}, false, errors.New("published Floret steering lookup is unavailable")
+		}
+		original, found, err = reader.LookupSteer(ctx, flruntime.LookupSteerInput{ThreadID: identity.ThreadID(threadID), RequestKey: flruntime.RequestKey(requestID)})
+	} else {
+		reader, ok := typed.(flruntime.ThreadSendReader)
+		if !ok {
+			return SendUserTurnResponse{}, false, errors.New("floret send lookup is unavailable")
+		}
+		original, found, err = reader.LookupSend(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(threadID), RequestKey: flruntime.RequestKey(requestID)})
+	}
 	if err != nil || !found {
 		return SendUserTurnResponse{}, false, err
 	}
 	if err := s.validateTypedSendReplay(meta, req.Input, original); err != nil {
 		return SendUserTurnResponse{}, true, err
 	}
-	commands, ok := typed.(flruntime.ThreadCommandService)
-	if !ok {
-		return SendUserTurnResponse{}, false, errors.New("published Floret command acknowledgment is unavailable")
-	}
-	ack, err := commands.SendAck(ctx, flruntime.SendInput{ThreadID: identity.ThreadID(threadID), RequestKey: flruntime.RequestKey(requestID), Input: original})
+	ack, err := s.admitTypedUserInput(ctx, req, original)
 	if err != nil {
 		return SendUserTurnResponse{}, false, err
 	}
 	return sendUserTurnReceipt(requestID, ack), true, nil
+}
+
+func (s *Service) admitTypedUserInput(ctx context.Context, req SendUserTurnRequest, input flruntime.UserInput) (flruntime.ThreadCommandAck, error) {
+	if req.SubmissionMode == "steer" {
+		commands, ok := s.threadRuntime.(flruntime.ThreadSteeringCommandService)
+		if !ok {
+			return flruntime.ThreadCommandAck{}, errors.New("published Floret steering acknowledgment is unavailable")
+		}
+		return commands.SteerAck(ctx, flruntime.SteerInput{ThreadID: identity.ThreadID(req.ThreadID), RequestKey: flruntime.RequestKey(req.ClientRequestID), Input: input})
+	}
+	commands, ok := s.threadRuntime.(flruntime.ThreadCommandService)
+	if !ok {
+		return flruntime.ThreadCommandAck{}, errors.New("published Floret command acknowledgment is unavailable")
+	}
+	return commands.SendAck(ctx, flruntime.SendInput{ThreadID: identity.ThreadID(req.ThreadID), RequestKey: flruntime.RequestKey(req.ClientRequestID), Input: input})
 }
 
 func (s *Service) validateTypedSendReplay(meta *session.Meta, input RunInput, original flruntime.UserInput) error {

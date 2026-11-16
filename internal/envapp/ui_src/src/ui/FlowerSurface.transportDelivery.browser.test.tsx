@@ -64,7 +64,7 @@ async function setup(options: { generation?: Promise<string> | (() => Promise<st
   await waitFor(() => Boolean(editor()) && !editor().disabled
     && !runtime.querySelector('main')?.hasAttribute('data-flower-pending-thread-id'));
   const type = (text: string) => { editor().value = text; editor().dispatchEvent(new Event('input', { bubbles: true })); };
-  const submit = () => (runtime.querySelector('[data-flower-primary-action="send"]') as HTMLButtonElement).click();
+  const submit = () => editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
   const emit = (current: FlowerRuntimeCurrentView) => {
     authoritative = { thread: applyFlowerRuntimeCurrentView(authoritative.thread, current), current };
     queued.push({ schema_version: 3, kind: 'thread.batch', thread_id: current.thread_id, current }); wake();

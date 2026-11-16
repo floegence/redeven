@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -12,6 +12,24 @@ One immutable transport outbox captures ordinary submitted text and resources be
 # Contract
 
 ## Submission
+Ordinary conversation Enter and Send submit immediate guidance through published
+Floret `SteerAck`: an idle thread starts normally, while an active thread keeps
+its task and execution identity and applies the instruction at the steering
+boundary. Command+Enter on macOS (Ctrl+Enter elsewhere) explicitly uses queued
+`SendAck`. Shift+Enter inserts a newline; IME composition never submits. The
+localized ordinary placeholder explains Send and the platform queue shortcut.
+Structured answers, approval decisions, slash commands and inline message edits
+retain their own submission contracts.
+
+The frozen outbox request carries `submission_mode` through both host HTTP
+adapters. Omission retains queued admission for non-composer callers and earlier
+persisted requests. Existing execution authorization freezes mode alongside
+configuration; a retry cannot change mode. `LookupSteer` supplies original
+canonical input after application, cancellation or restart. Live steering items
+confirm the same outbox request before or after its HTTP receipt. Steering
+submissions appear in the transcript; explicitly queued work uses the queue dock
+while the thread is busy. No host-owned steering lifecycle is introduced.
+
 Core commands reject missing, duplicate, invalid or conflicting IDs; only the legacy RPC adapter may fill a missing one. [Goals](../ai/flower-goals.md) share the outbox. Empty-thread creation retains text/reference/attachment authority; first Send binds staged resources to the authorized canonical thread. Unknown effect outcomes are terminal with safe explanation and no replay action.
 
 Canonical context-prefix drift maps to `floret_context_prefix_drift`, with localized context-restoration guidance and explicit Retry after canonical confirmation. Saved results remain visible. Floret owns retry history and completed host-work admission; the product neither repairs history nor replays tools. Browser recovery tests cover the specific message, user action and uncertain retry timeout.

@@ -178,3 +178,87 @@ func TestServerQueueCommandsPreserveCanonicalInputAndPublicProjection(t *testing
 		})
 	}
 }
+
+func TestServerComposerSteeringAndQueueIntent(t *testing.T) {
+	started := make(chan struct{}, 4)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		started <- struct{}{}
+		<-r.Context().Done()
+	}))
+	defer provider.Close()
+	dir := t.TempDir()
+	svc, err := ai.NewService(ai.Options{
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: dir, AgentHomeDir: dir, Shell: "/bin/sh",
+		Config: &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Type: "openai", BaseURL: provider.URL,
+			Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}},
+		ResolveProviderAPIKey:        func(string) (string, bool, error) { return "fixture", true, nil },
+		ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: time.Minute, FirstOutputTimeout: time.Minute, IdleTimeout: time.Minute},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = svc.Close() }()
+	meta := session.Meta{ChannelID: "composer-steering", EndpointID: "env_local", NamespacePublicID: "namespace", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
+	srv, origin := newAIReadinessTestServer(t, newStaticAIServiceProvider(svc), meta)
+	thread, err := svc.CreateThread(t.Context(), &meta, "Queue command", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := svc.SendUserTurn(t.Context(), &meta, ai.SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "active", Input: ai.RunInput{Text: "Active work"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("active provider did not start")
+	}
+	path := "/_redeven_proxy/api/ai/threads/" + thread.ThreadID + "/turns"
+	send := func(key, mode, text string) *httptest.ResponseRecorder {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"client_request_id": key, "submission_mode": mode, "input": map[string]any{"text": text}})
+		return serveAIReadinessTestRequest(srv, origin, http.MethodPost, path, body)
+	}
+	queued := send("queue", "queue", "Later request")
+	if queued.Code != http.StatusAccepted || !strings.Contains(queued.Body.String(), `"kind":"queued"`) {
+		t.Fatalf("queue=%d %s", queued.Code, queued.Body.String())
+	}
+	guided := send("guide", "steer", "Immediate guidance")
+	if guided.Code != http.StatusAccepted {
+		t.Fatalf("steer=%d %s", guided.Code, guided.Body.String())
+	}
+	var response struct {
+		Data ai.SendUserTurnResponse `json:"data"`
+	}
+	if err := json.Unmarshal(guided.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Data.RunID != active.RunID || response.Data.TurnID != active.TurnID || strings.Contains(guided.Body.String(), `"current"`) {
+		t.Fatalf("receipt=%s", guided.Body.String())
+	}
+	detail, err := svc.GetFlowerThreadDetail(t.Context(), &meta, thread.ThreadID)
+	if err != nil || len(detail.Current.Queue) != 1 || detail.Current.Queue[0].Input.Text != "Later request" {
+		t.Fatalf("queue=%+v %v", detail, err)
+	}
+	found := false
+	for _, item := range detail.Current.Items {
+		if item.Kind == flruntime.ThreadItemSteering && item.Text == "Immediate guidance" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing canonical steering: %+v", detail.Current)
+	}
+	if replay := send("guide", "steer", "Immediate guidance"); replay.Code != http.StatusAccepted {
+		t.Fatalf("replay=%d %s", replay.Code, replay.Body.String())
+	}
+	if conflict := send("guide", "queue", "Immediate guidance"); conflict.Code != http.StatusConflict {
+		t.Fatalf("mode conflict=%d %s", conflict.Code, conflict.Body.String())
+	}
+	if invalid := send("invalid", "interrupt", "Invalid"); invalid.Code != http.StatusBadRequest {
+		t.Fatalf("invalid=%d %s", invalid.Code, invalid.Body.String())
+	}
+}

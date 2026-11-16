@@ -645,7 +645,7 @@ export type FlowerConversationParts = Readonly<{
   conversationBusy?: Accessor<boolean>;
   /** Canonical content, including pending interactions, for an embedding surface's empty state. */
   hasConversationContent?: Accessor<boolean>;
-  submit: (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope }>) => Promise<void>;
+  submit: (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope; submissionMode?: 'steer' | 'queue' }>) => Promise<void>;
   canSubmit: (fallbackPrompt?: string) => boolean;
   /** Queue an independent message with only its explicit context, preserving the composer. */
   submitMessage?: (input: Readonly<{ prompt: string; context?: ContextActionEnvelope; files?: readonly File[] }>) => Promise<boolean>;
@@ -6662,7 +6662,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     void refreshActiveSubagentDetail(true);
   };
 
-  const launchChatTurn = async (promptInput: string, intentContext?: ContextActionEnvelope) => {
+  const launchChatTurn = async (promptInput: string, intentContext?: ContextActionEnvelope, submissionMode: 'steer' | 'queue' = 'steer') => {
     if (pendingThreadSelection()) return;
     // Preserve focus ownership while preparing this immutable submission.
     const focusOwner = typeof document === 'undefined' ? null : document.activeElement;
@@ -6707,8 +6707,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const launchCanvasID = props.embeddedConversation?.tessivenCanvasID;
     const launchAdapter = props.adapter;
     const capturedDecision = currentHandlerDecision();
-    const presentation: 'composer' | 'queue' = selectedThreadHasActiveTurnEvidence()
-      || visibleTransportOutbox().some(entry => entry.delivery !== 'failed' && !entry.terminalError) ? 'queue' : 'composer';
+    const presentation: 'composer' | 'queue' = submissionMode === 'queue' && (selectedThreadHasActiveTurnEvidence()
+      || visibleTransportOutbox().some(entry => entry.delivery !== 'failed' && !entry.terminalError)) ? 'queue' : 'composer';
     const frozenModelID = selectedComposerModelID();
     const frozenPermissionType = composerPermissionType();
     const frozenReasoningSelection = serializeFlowerReasoningSelection(composerLaunchReasoningSelection());
@@ -6937,6 +6937,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           } : undefined;
         const admittedThreadID = selectedID || scopeBinding.threadID;
         const launchInput: FlowerTurnLaunchInput = {
+          submission_mode: submissionMode,
           client_request_id: clientRequestID,
           thread_id: admittedThreadID || undefined,
           ...(!admittedThreadID && launchCanvasID ? { tessiven_canvas_id: launchCanvasID } : {}),
@@ -7147,7 +7148,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return requestThreadStop(stoppingThreadID);
   };
 
-  const submitChat = async (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope }>) => {
+  const submitChat = async (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope; submissionMode?: 'steer' | 'queue' }>) => {
     if (pendingThreadSelection()) return;
     if (composerTakingBackQueuedTurn()) return;
     composerHistory.reset();
@@ -7194,7 +7195,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     launchChatTurnInFlight.add(sessionKey);
     setPreparingSendRevision(revision => revision + 1);
     try {
-      await launchChatTurn(promptInput, intent?.context);
+      await launchChatTurn(promptInput, intent?.context, intent?.submissionMode);
     } finally {
       launchChatTurnInFlight.delete(sessionKey);
       setPreparingSendRevision(revision => revision + 1);
@@ -8041,7 +8042,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!outbox.length) return canonical.length === previous.length && canonical.every((entry, index) => entry === previous[index]) ? previous : canonical;
     const keys = new Set(canonical.map(entry => entry.key));
     const prior = new Map(previous.map(entry => [entry.key, entry]));
-    const pending = outbox.filter(entry => !keys.has(`message:user:${entry.requestId}`)).map(entry => {
+    const pending = outbox.filter(entry => !keys.has(`message:user:${entry.requestId}`) && !keys.has(`message:steer:${entry.requestId}`)).map(entry => {
       const id = `user:${entry.requestId}`;
       const key = `message:${id}`;
       const retained = prior.get(key);
@@ -8554,7 +8555,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (shouldSubmitOnEnterKeydown(event)) {
       event.preventDefault();
-      void submitChat();
+      void submitChat({ submissionMode: event.metaKey || event.ctrlKey ? 'queue' : 'steer' });
     }
   };
 
@@ -9875,7 +9876,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (goalCommand()) return copy().chat.goalEmpty;
     if (selectedThreadReadOnly()) return selectedThreadReadOnlyDisplay();
     if (surfaceWarmupActive() && !selectedInputRequest()) return copy().chat.warmupComposerPlaceholder;
-    if (!selectedInputRequest()) return copy().chat.placeholder;
+    if (!selectedInputRequest()) return copy().chat.composerPlaceholder(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter' : 'Ctrl+Enter');
     const question = activeInputQuestion();
     if (!question || !questionAllowsText(question)) {
       return chatCopyValue('inputRequestChoicePlaceholder', 'Choose an option to continue.');

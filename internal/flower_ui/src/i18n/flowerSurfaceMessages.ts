@@ -91,6 +91,7 @@ export const flowerSurfaceEnUS = {
     needsProviderNotice: 'Choose a provider, model, and API key once. Flower uses the same Local AI Profile from Welcome and Local Environment.',
     openSettings: 'Open Settings',
     placeholder: 'Ask Flower...',
+    composerPlaceholder: 'Enter to send, {queueShortcut} to queue',
     inputHistoryPosition: "Previous input {position} of {total}. Use Up or Down to browse, or Escape to clear.",
     inputHistoryCleared: "Returned to empty input.",
     fromSource: 'From {source}',

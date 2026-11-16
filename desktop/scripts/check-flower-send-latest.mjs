@@ -43,6 +43,8 @@ try {
     await page.waitForFunction(() => window.navigationFixture.historyRequests.some(input => input.item_ids));
     await page.locator('[data-flower-message-id="history-150"]').waitFor({ state: 'attached' });
     const editor = page.locator('.flower-composer textarea');
+    assert.equal(await editor.getAttribute('placeholder'), locale === 'zh-CN'
+      ? 'Enter 发送，⌘+Enter 加入队列' : 'Enter to send, ⌘+Enter to queue');
     await editor.fill('continue');
     const readsBeforeSend = await page.evaluate(() => {
       const before = window.navigationFixture.historyRequests.length;
@@ -64,9 +66,10 @@ try {
     await page.evaluate(() => window.navigationFixture.growSentReply());
     await page.locator('[data-flower-message-id="sent-growth"]').waitFor();
     await bottom();
-    const facts = await page.evaluate(() => ({ sends: window.navigationFixture.turnRequests.length,
+    const facts = await page.evaluate(() => ({ sends: window.navigationFixture.turnRequests.length, submissionMode: window.navigationFixture.turnRequests[0]?.submission_mode,
       reads: window.navigationFixture.historyRequests, streams: window.navigationFixture.streams }));
     assert.equal(facts.sends, 1);
+    assert.equal(facts.submissionMode, 'steer');
     assert.equal(facts.streams, 1);
     assert.ok(facts.reads.length - readsBeforeSend <= 2, JSON.stringify({ readsBeforeSend, reads: facts.reads }));
     assert.equal(facts.reads.at(-1).item_ids, undefined);

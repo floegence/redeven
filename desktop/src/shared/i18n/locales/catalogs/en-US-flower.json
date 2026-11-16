@@ -127,6 +127,7 @@
     "needsProviderNotice": "Choose a provider, model, and API key once. Flower uses the same Local AI Profile from Welcome and Local Environment.",
     "openSettings": "Open Settings",
     "placeholder": "Ask Flower...",
+    "composerPlaceholder": "Enter to send, {queueShortcut} to queue",
     "fromSource": "From {source}",
     "modelLabel": "Model",
     "reasoningLabel": "Reasoning",

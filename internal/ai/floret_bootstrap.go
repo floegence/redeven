@@ -193,15 +193,18 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 	}
 	options := RunOptions{NoUserInteraction: strings.TrimSpace(settings.ParentThreadID) != "", PermissionType: authority.PermissionType}
 	modelID := settings.ModelID
+	submissionMode := ""
 	if authority.ExecutionConfigJSON != "" {
 		var execution struct {
-			Model   string
-			Options RunOptions
+			Model          string
+			Options        RunOptions
+			SubmissionMode string
 		}
 		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &execution); err != nil {
 			return floretEffectRequest{}, err
 		}
 		options = execution.Options
+		submissionMode = execution.SubmissionMode
 		if execution.Model != "" {
 			modelID = execution.Model
 		}
@@ -215,7 +218,7 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 	}
 	return floretEffectRequest{meta: meta, req: SendUserTurnRequest{
 		ClientRequestID: request.RequestKey, ThreadID: request.ThreadID.String(), Model: modelID,
-		Input: canonicalInput, Options: options,
+		Input: canonicalInput, Options: options, SubmissionMode: submissionMode,
 	}}, nil
 }
 

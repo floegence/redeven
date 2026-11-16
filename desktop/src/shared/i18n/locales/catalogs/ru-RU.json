@@ -402,6 +402,7 @@
       "needsProviderNotice": "Один раз выберите поставщика моделей, модель и API-ключ. Flower использует тот же локальный профиль ИИ в приветствии и локальной среде.",
       "openSettings": "Открыть настройки",
       "placeholder": "Спросить Flower...",
+      "composerPlaceholder": "Enter — отправить, {queueShortcut} — в очередь",
       "fromSource": "От {source}",
       "modelLabel": "Модель",
       "reasoningLabel": "Рассуждение",

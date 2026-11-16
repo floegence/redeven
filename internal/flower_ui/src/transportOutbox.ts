@@ -176,9 +176,10 @@ function matchingEntries(
   if (!threadId || entries.size === 0) return [];
   const confirmed = new Set<string>();
   for (const item of current.items ?? []) {
-    if (item.kind !== 'user') continue;
+    if (item.kind !== 'user' && item.kind !== 'steering') continue;
     const id = clean(item.id);
-    if (id.startsWith('user:')) confirmed.add(id.slice('user:'.length));
+    const prefix = item.kind === 'steering' ? 'steer:' : 'user:';
+    if (id.startsWith(prefix)) confirmed.add(id.slice(prefix.length));
   }
   for (const queued of current.queue ?? []) confirmed.add(clean(queued.request_key));
   const matched: TransportOutboxEntry[] = [];

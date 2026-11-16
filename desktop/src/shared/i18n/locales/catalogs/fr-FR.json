@@ -395,6 +395,7 @@
       "needsProviderNotice": "Choisissez une fois un fournisseur de modèles, un modèle d’IA et une clé API. Flower utilise le même profil d’IA local dans l’accueil et l’environnement local.",
       "openSettings": "Ouvrir les paramètres",
       "placeholder": "Demandez à Flower…",
+      "composerPlaceholder": "Entrée pour envoyer, {queueShortcut} pour mettre en file",
       "fromSource": "Depuis {source}",
       "modelLabel": "Modèle",
       "reasoningLabel": "Raisonnement",

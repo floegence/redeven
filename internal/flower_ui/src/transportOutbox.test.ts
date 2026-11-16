@@ -9,6 +9,19 @@ afterEach(() => {
 });
 
 describe('TransportOutbox', () => {
+  it('confirms canonical steering before the HTTP receipt without crossing threads', () => {
+    let outbox = createTransportOutbox().put({ requestId: 'guide', threadId: 'thread',
+      input: { client_request_id: 'guide', thread_id: 'thread', prompt: 'Guide now', submission_mode: 'steer' },
+      attachmentLabels: [], createdAtMs: Date.now(), delivery: 'unknown' });
+    const current = { thread_id: 'other', view_version: 1, activity: 'active' as const,
+      items: [{ id: 'steer:guide', ordinal: 1, kind: 'steering' as const, text: 'Guide now' }] };
+    outbox = outbox.reconcile(current).outbox;
+    expect(outbox.entries.has('guide')).toBe(true);
+    outbox = outbox.reconcile({ ...current, thread_id: 'thread' }).outbox;
+    expect(outbox.entries.has('guide')).toBe(false);
+    outbox.dispose();
+  });
+
   it('does not bind repair and ordinary new conversations to each other', () => {
     let pending = createTransportOutbox();
     for (const [id, desktopRepair] of [['repair', true], ['ordinary', false]] as const) pending = pending.put({

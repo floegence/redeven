@@ -5403,6 +5403,7 @@
       "toolPreparingChanges": "Préparation des modifications",
       "toolArgumentPreviewTooltip": "Ces nombres de lignes donnent un aperçu des modifications en cours de préparation. Les modifications réelles sont affichées une fois l’outil terminé.",
       "placeholder": "Demandez à Flower…",
+      "composerPlaceholder": "Entrée pour envoyer, {queueShortcut} pour mettre en file",
       "fromSource": "Depuis {source}",
       "modelLabel": "Modèle",
       "reasoningLabel": "Raisonnement",

@@ -395,6 +395,7 @@
       "needsProviderNotice": "プロバイダー、モデル、API キーを一度設定してください。Flower は Welcome とローカル環境で同じ Local AI Profile を使用します。",
       "openSettings": "設定を開く",
       "placeholder": "Flower に質問...",
+      "composerPlaceholder": "Enterで送信、{queueShortcut}でキューに追加",
       "fromSource": "{source} から",
       "modelLabel": "モデル",
       "reasoningLabel": "推論",

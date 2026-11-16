@@ -79,6 +79,41 @@ function mount(embedded: boolean) {
 
 const editor = () => page.getByRole('textbox').last();
 for (const embedded of [false, true]) {
+  it.each([
+    { name: 'Enter', keys: {}, mode: 'steer' },
+    { name: 'Command+Enter', keys: { metaKey: true }, mode: 'queue' },
+    { name: 'Control+Enter', keys: { ctrlKey: true }, mode: 'queue' },
+  ])('sends $name as $mode with the frozen draft', async ({ keys, mode }) => {
+    await page.viewport(1200, 800);
+    const runtime = mount(embedded);
+    await expect.element(editor()).toBeVisible();
+    await editor().fill('Start work');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
+    runtime.accept();
+    await expect.element(editor()).toHaveValue('');
+    await editor().fill('Change the direction');
+    document.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...keys }));
+    await expect.poll(() => runtime.sent.mock.calls.length).toBe(2);
+    expect(runtime.sent.mock.calls[1][0]).toMatchObject({ prompt: 'Change the direction', submission_mode: mode });
+    if (mode === 'steer') {
+      expect(document.querySelector('[data-flower-pending-message]')?.textContent).toContain('Change the direction');
+      expect(document.querySelector('[data-flower-queued-turn-dock-id]')).toBeNull();
+      const key = runtime.sent.mock.calls[1][0].client_request_id;
+      runtime.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'canvas-thread', current: {
+        thread_id: 'canvas-thread', view_version: 2, activity: 'active', turn_id: 'turn', run_id: 'run',
+        run_progress: { phase: 'waiting_response' }, queue: [], interactions: [], items: [
+          { id: `user:${runtime.sent.mock.calls[0][0].client_request_id}`, ordinal: 1, kind: 'user', turn_id: 'turn', run_id: 'run', text: 'Start work' },
+          { id: `steer:${key}`, ordinal: 2, kind: 'steering', turn_id: 'turn', run_id: 'run', text: 'Change the direction', steering: { status: 'applied' } },
+        ],
+      } });
+      await expect.poll(() => document.querySelectorAll('[data-flower-pending-message]').length).toBe(0);
+      expect(document.querySelector(`[data-flower-message-id="steer:${key}"]`)?.textContent).toContain('Change the direction');
+
+    }
+
+  });
+
   it(`preserves edits made before ordinary admission in ${embedded ? 'canvas replies' : 'full Flower'}`, async () => {
     await page.viewport(1200, 800);
     const runtime = mount(embedded);
@@ -106,7 +141,7 @@ for (const embedded of [false, true]) {
     await expect.element(editor()).toHaveValue('');
     runtime.pausePreparation();
     await editor().fill('Queued A');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    document.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
     const rows = () => [...document.querySelectorAll<HTMLElement>('[data-flower-queued-turn-dock-id]')];
     await expect.poll(() => rows().length).toBe(1);
     const firstRow = rows()[0];
@@ -114,7 +149,7 @@ for (const embedded of [false, true]) {
     expect(firstRow.querySelector('.animate-spin, .motion-safe\\:animate-spin')).toBeNull();
     await expect.element(editor()).toHaveValue('');
     await editor().fill('Queued B');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    document.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
     await expect.poll(() => rows().length).toBe(2);
     expect(rows().map(row => row.querySelector('.flower-queued-turn-label')?.textContent)).toEqual(['Queued A', 'Queued B']);
     expect(runtime.sent).toHaveBeenCalledTimes(1);
@@ -232,6 +267,7 @@ it('keeps pending delivery scoped to the originating canvas while another canvas
 });
 
 for (const embedded of [false, true]) {
+
   it.each([1200, 390])(`keeps Send geometry and accessible loading stable in ${embedded ? 'canvas replies' : 'full Flower'} at %s px`, async width => {
     await page.viewport(width, 800);
     const runtime = mount(embedded);
@@ -259,3 +295,25 @@ for (const embedded of [false, true]) {
     if (width === 390) await page.screenshot({ element: host, path: `__screenshots__/flower-send-button-${embedded ? 'canvas' : 'full'}-narrow.png` });
   });
 }
+
+it('keeps Shift+Enter and IME input unsent and explains shortcuts at desktop and narrow sizes', async () => {
+  const runtime = mount(false);
+  await expect.element(editor()).toBeVisible();
+  const field = document.querySelector('textarea')!;
+  expect(field.placeholder).toContain('Enter to send');
+  expect(field.placeholder).toContain(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter to queue' : 'Ctrl+Enter to queue');
+  for (const width of [1200, 390]) {
+    await page.viewport(width, 800);
+    await page.screenshot({ element: document.querySelector<HTMLElement>('.flower-chat-bottom-dock')!, path: `__screenshots__/flower-send-shortcuts-${width}.png` });
+    expect(field.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+  }
+  await editor().fill('Keep composing');
+  for (const modifiers of [{ shiftKey: true }, { isComposing: true }, { keyCode: 229 }]) {
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...modifiers }));
+  }
+  expect(runtime.sent).not.toHaveBeenCalled();
+  expect(field.value).toBe('Keep composing');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
+  expect(runtime.sent.mock.calls[0][0]).toMatchObject({ submission_mode: 'steer' });
+});

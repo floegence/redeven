@@ -395,6 +395,7 @@
       "needsProviderNotice": "选择模型提供商、模型和 API 密钥一次。Flower 使用欢迎页和本地环境中相同的本地 AI 配置文件。",
       "openSettings": "打开设置",
       "placeholder": "询问Flower...",
+      "composerPlaceholder": "Enter 发送，{queueShortcut} 加入队列",
       "fromSource": "来自 {source}",
       "modelLabel": "模型",
       "reasoningLabel": "推理等级",

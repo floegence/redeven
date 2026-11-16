@@ -5403,6 +5403,7 @@
       "toolPreparingChanges": "正在準備變更",
       "toolArgumentPreviewTooltip": "行數為待套用變更的預覽，工具完成後顯示實際變更。",
       "placeholder": "詢問 Flower...",
+      "composerPlaceholder": "Enter 傳送，{queueShortcut} 加入佇列",
       "fromSource": "來自 {source}",
       "modelLabel": "模型",
       "reasoningLabel": "推理等級",

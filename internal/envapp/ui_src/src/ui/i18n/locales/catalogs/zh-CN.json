@@ -5403,6 +5403,7 @@
       "toolPreparingChanges": "正在准备修改",
       "toolArgumentPreviewTooltip": "行数为待应用修改的预览，工具完成后显示实际改动。",
       "placeholder": "询问Flower...",
+      "composerPlaceholder": "Enter 发送，{queueShortcut} 加入队列",
       "fromSource": "来自 {source}",
       "modelLabel": "模型",
       "reasoningLabel": "推理等级",

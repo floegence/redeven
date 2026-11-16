@@ -5403,6 +5403,7 @@
       "toolPreparingChanges": "Preparando alterações",
       "toolArgumentPreviewTooltip": "Estas contagens de linhas mostram uma prévia das alterações em preparação. As alterações reais são exibidas quando a ferramenta termina.",
       "placeholder": "Perguntar ao Flower...",
+      "composerPlaceholder": "Enter para enviar, {queueShortcut} para colocar na fila",
       "fromSource": "De {source}",
       "modelLabel": "Modelo",
       "reasoningLabel": "Raciocínio",
