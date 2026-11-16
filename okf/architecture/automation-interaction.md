@@ -25,7 +25,7 @@ The library separates publication state (draft, published, unpublished changes) 
 
 # Boundaries
 
-Conflicts retain drafts and require saved-version review; replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls never regress run revision. Local state grants no execution authority.
+Conflicts retain drafts and require saved-version review; replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls never regress run revision. Pending actions retain disabled controls and an accessible status without a page-wide loading line; errors stay actionable. Local state grants no execution authority.
 
 # Evidence
 

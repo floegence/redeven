@@ -2617,7 +2617,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       </Show>
       <Show when={busy()}>
         <div
-          class="automation-progress"
+          class="sr-only"
           role="status"
           aria-label={t("waiting")}
         />

@@ -306,7 +306,8 @@ it("preserves input typed while a previous save is in flight", async () => {
     .poll(() => state.saved?.nodes[0].instruction)
     .toBe("Newer local instruction");
 });
-it("preserves input typed while the workflow is opening", async () => {
+it.each(["light", "dark"])("preserves input without a visual progress bar while the workflow is opening in %s", async theme => {
+  document.documentElement.classList.toggle("dark", theme === "dark");
   let release!: () => void;
   state.workflowWait = new Promise<void>((resolve) => {
     release = resolve;
@@ -314,6 +315,12 @@ it("preserves input typed while the workflow is opening", async () => {
   await mount();
   const field = page.getByRole("textbox", { name: "Instruction", exact: true });
   await field.fill("Typed before loading completed");
+  await expect.element(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  const status = page.getByRole("status", { name: "Waiting", exact: true }).element();
+  expect(status.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+  expect(status.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+  expect(getComputedStyle(status).animationName).toBe("none");
+  await page.screenshot({ path: `__screenshots__/canvas-entry-${theme}.png` });
   release();
   await expect
     .element(page.getByRole("button", { name: "Save", exact: true }))

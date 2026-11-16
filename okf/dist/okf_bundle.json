@@ -10164,7 +10164,7 @@
         "title": "Automation canvas and run inspection",
         "type": "Interaction Contract"
       },
-      "body_length": 7349,
+      "body_length": 7473,
       "summary": "Automation uses a Flower-first infinite canvas for generic task/control graphs. Progressive settings and real run files share the product's existing Floe surfaces. [Workflow execution](automation-workflows.md) owns the runtime and authorization contract.",
       "sections": [
         {
@@ -10178,8 +10178,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Conflicts retain drafts and require saved-version review; replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls never regress run revision. Local state grants no execution authority.",
-          "char_count": 229
+          "body": "Conflicts retain drafts and require saved-version review; replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits; polls never regress run revision. Pending actions retain disabled controls and an accessible status without a page-wide loading line; errors stay actionable. Local state grants no execution authority.",
+          "char_count": 353
         },
         {
           "id": "evidence",
@@ -25180,5 +25180,5 @@
       ]
     }
   ],
-  "source_sha256": "3e9e0f8ed18b1c7676fc391fff88d7efe42dab1c05c0389e62a129ec8636a305"
+  "source_sha256": "b9d3c6eef44a0317517b97f2e49d89ab55dee1ab4ba84dd554d9abbc9a7b42f8"
 }
