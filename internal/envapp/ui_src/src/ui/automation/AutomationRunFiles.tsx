@@ -1,16 +1,15 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { Button, Dropdown } from "@floegence/floe-webapp-core/ui";
+import { Button } from "@floegence/floe-webapp-core/ui";
 import {
   ArrowUp,
-  ChevronDown,
   Download,
   FileText,
   Folder,
   FolderOpen,
   RefreshCw,
 } from "lucide-solid";
-import { base, request, type Run, type RunSummary } from "./api";
+import { base, request, type Run } from "./api";
 import { fetchSessionHTTP } from "../services/sessionHTTP";
 
 type Entry = {
@@ -22,10 +21,8 @@ type Entry = {
 export function AutomationRunFiles(props: {
   ready?: boolean;
   onPreview?: (path: string) => void;
-  runs: RunSummary[];
   run?: Run;
   t: (key: string) => string;
-  onSelect: (id: string) => void;
   onOpen?: (path: string) => void;
 }) {
   const [path, setPath] = createSignal("");
@@ -119,26 +116,6 @@ export function AutomationRunFiles(props: {
       <header>
         <h2>{props.t("flow.files")}</h2>
         <div>
-          <Show when={props.runs.length}>
-            <Dropdown
-              triggerAriaLabel={props.t("runs")}
-              trigger={
-                <>
-                  <span>
-                    {props.run
-                      ? new Date(props.run.scheduled_at).toLocaleString()
-                      : props.t("runs")}
-                  </span>
-                  <ChevronDown size={13} />
-                </>
-              }
-              items={props.runs.map((run) => ({
-                id: run.id,
-                label: new Date(run.scheduled_at).toLocaleString(),
-              }))}
-              onSelect={props.onSelect}
-            />
-          </Show>
           <Button
             variant="ghost"
             size="icon"

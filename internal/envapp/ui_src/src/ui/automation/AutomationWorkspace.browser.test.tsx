@@ -45,6 +45,9 @@ const state = vi.hoisted(() => ({
   run: undefined as Run | undefined,
   runHistory: [] as Run[],
   runMutationWait: undefined as Promise<void> | undefined,
+  runSelectionWait: undefined as Promise<void> | undefined,
+  historyWait: undefined as Promise<void> | undefined,
+  historyFailure: false,
   saveWait: undefined as Promise<void> | undefined,
   previewWait: undefined as Promise<void> | undefined,
   workflowWait: undefined as Promise<void> | undefined,
@@ -187,10 +190,17 @@ vi.mock("../services/sessionHTTP", () => ({
       state.run = { ...target, revision: target.revision + 1, status: path.endsWith("/cancel") ? "canceled" : "running" };
       return state.run;
     }
-    if (path.endsWith("/runs")) return state.run ? [state.run, ...state.runHistory] : [];
+    if (/\/workflows\/[^/]+\/runs(?:\?|$)/.test(path)) {
+      await state.historyWait;
+      if (state.historyFailure) throw new Error("History temporarily unavailable");
+      const all = state.run ? [state.run, ...state.runHistory] : [];
+      const cursor = new URL(path, "http://test").searchParams.get("before");
+      const offset = cursor ? all.findIndex(run => run.id === cursor) + 1 : 0;
+      return { items: all.slice(offset, offset + 50), next_cursor: all.length > offset + 50 ? all[offset + 49].id : undefined };
+    }
     const historical = state.runHistory.find(item => path.endsWith(`/runs/${item.id}`));
     if (historical) return historical;
-    if (path.endsWith("/runs/large")) return state.run;
+    if (path.endsWith("/runs/large")) { const value = structuredClone(state.run); await state.runSelectionWait; return value; }
     if (path.endsWith("/runs/large/files")) {
       state.filePaths.push(JSON.parse(options.body!).path);
       return state.fileCount
@@ -556,8 +566,7 @@ it("inspects a saved run on a read-only canvas independent of the edited definit
   };
   await mount(1200, true, false);
   await page.getByRole("button", { name: /^Runs/ }).click();
-  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
-  await page.getByRole("menuitem").first().click();
+  await page.getByRole("button", { name: /large/ }).click();
   await expect.poll(() => host.querySelectorAll(".automation-run-canvas .automation-node").length).toBe(1);
   await page.getByRole("button", { name: "Original task", exact: true }).click();
   await expect.element(page.getByText("Keep the original evidence", { exact: true })).toBeVisible();
@@ -605,8 +614,7 @@ it("keeps 500 parallel item identities inspectable with reachable controls", asy
   };
   await mount();
   await page.getByRole("button", { name: /^Runs/ }).click();
-  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
-  await page.getByRole("menuitem").first().click();
+  await page.getByRole("button", { name: /large/ }).click();
   await page.getByRole("button", { name: "Fleet", exact: true }).click();
   await expect.poll(() => document.querySelectorAll(".automation-run-inspector .automation-attempt").length).toBe(1);
   expect(document.querySelector(".automation-run-inspector .automation-attempt")?.textContent).toContain("Cluster 499");
@@ -663,9 +671,9 @@ it("downloads retained reports through the environment session transport", async
     clicked.push(this.href);
   });
   await mount();
-  await page.getByRole("button", { name: "Artifacts", exact: true }).click();
   await page.getByRole("button", { name: "Runs", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Completed/ }).click();
+  await page.getByRole("button", { name: /large/ }).click();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByText("Download HTML", { exact: true }).click();
   await expect
     .poll(() => state.downloads)
@@ -1037,8 +1045,7 @@ it.each(["light", "dark"])(
       .last()
       .click();
     await page.getByRole("button", { name: /^运行记录/ }).click();
-    await page.getByRole("button", { name: "运行记录", exact: true }).last().click();
-    await page.getByRole("menuitem").first().click();
+    await page.getByRole("button", { name: /large/ }).click();
     await settleFloatingWindows();
     await page.screenshot({
       path: `__screenshots__/redesign-runs-${theme}.png`,
@@ -1617,7 +1624,7 @@ it("shows large run directories in batches and retains the visible batch on refr
   const [run, setRun] = createSignal<Run>({ id: "large", workflow_id: "flow", definition_version: 1, definition, status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-10T16:00:00Z", directory: "/runs/flow/large", workspace_ready: true, attempts: [], artifacts: [], contributions: [] });
   state.fileCount = 501;
   host = document.createElement("div"); document.body.append(host);
-  dispose = render(() => <AutomationRunFiles runs={[]} run={run()} t={key => automationText("en-US", key)} onSelect={() => {}} />, host);
+  dispose = render(() => <AutomationRunFiles run={run()} t={key => automationText("en-US", key)} />, host);
   await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(200);
   await page.getByRole("button", { name: "Show more files", exact: true }).click();
   await expect.poll(() => host.querySelectorAll(".automation-file-row").length).toBe(400);
@@ -1639,7 +1646,7 @@ it("retains the selected run directory across status refresh and waits for works
   const definition = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
   const [run, setRun] = createSignal<Run>({ id: "large", workflow_id: "flow", definition_version: 1, definition, status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-10T16:00:00Z", directory: "/runs/flow/large", attempts: [], artifacts: [], contributions: [] });
   host = document.createElement("div"); document.body.append(host);
-  dispose = render(() => <AutomationRunFiles runs={[]} run={run()} t={key => automationText("en-US", key)} onSelect={() => {}} />, host);
+  dispose = render(() => <AutomationRunFiles run={run()} t={key => automationText("en-US", key)} />, host);
   expect(state.filePaths).toEqual([]);
   setRun(value => ({ ...value, workspace_ready: true }));
   await expect.element(page.getByRole("button", { name: "outputs", exact: true })).toBeVisible();
@@ -2106,17 +2113,16 @@ it.each(["cancel", "retry"] as const)("supports run %s and then inspects a separ
   state.run = current; state.runHistory = [historical];
   await mount(1200, true, false);
   await page.getByRole("button", { name: /^Runs/ }).click();
-  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
-  await page.getByRole("menuitem").first().click();
+  await page.getByRole("button", { name: /large/ }).click();
   let release!: () => void;
   state.runMutationWait = new Promise<void>(resolve => { release = resolve; });
   await page.getByRole("button", { name: command === "cancel" ? "Stop run" : "Retry", exact: true }).click();
   await expect.poll(() => state.calls.some(path => path.endsWith(`/runs/large/${command}`))).toBe(true);
-  await expect.element(page.getByRole("button", { name: "Runs", exact: true }).last()).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: command === "cancel" ? "Stop run" : "Retry", exact: true })).toBeDisabled();
   release();
   await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe(command === "cancel" ? "canceled" : "running");
-  await page.getByRole("button", { name: "Runs", exact: true }).last().click();
-  await page.getByRole("menuitem").last().click();
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
+  await page.getByRole("button", { name: /previous/ }).click();
   await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Previous inspection");
   await page.getByRole("button", { name: "Daily trigger", exact: true }).click();
   await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe("completed");
@@ -2234,4 +2240,109 @@ it("keeps connection hit targets usable when the canvas is zoomed out", async ()
   expect(document.elementFromPoint(point.x, point.y + 6)).toBe(hit);
   await commands.automationEdgeClick(0, "right");
   await expect.element(page.getByRole("menuitem", { name: "Remove connection", exact: true })).toBeVisible();
+});
+
+
+it("opens Runs as a history list and scopes context and files to the chosen instance", async () => {
+  state.run = { ...runCanvasFixture(), id: "large" };
+  state.runHistory = [{ ...structuredClone(state.run), id: "previous", status: "completed", scheduled_at: "2026-11-14T12:00:00Z" }];
+  await mount(1200, true, false);
+  await expect.element(page.getByRole("button", { name: "Shared context", exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Files", exact: true })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: /^Runs/ }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-history-row").length).toBe(2);
+  expect(host.querySelector(".automation-run-canvas")).toBeNull();
+  await page.getByRole("button", { name: /large/ }).click();
+  await expect.poll(() => host.querySelector(".automation-run-canvas")).not.toBeNull();
+  await page.getByRole("button", { name: "Shared context", exact: true }).click();
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-history-row").length).toBe(2);
+  await expect.element(page.getByRole("button", { name: "Shared context", exact: true })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: /previous/ }).click();
+  await expect.poll(() => host.querySelector(".automation-run-canvas")).not.toBeNull();
+  await page.getByRole("button", { name: /^Runs/ }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-history-row").length).toBe(2);
+});
+
+
+it("pages through every run and restores the list position and focused row", async () => {
+  state.run = { ...runCanvasFixture(), id: "large" };
+  state.runHistory = Array.from({ length: 116 }, (_, i) => ({ ...structuredClone(state.run!), id: `history-${i}`, scheduled_at: new Date(Date.UTC(2026, 10, 14, 12, 0, -i)).toISOString(), status: "completed" }));
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-history-row").length).toBe(50);
+  await page.getByRole("button", { name: "Older", exact: true }).click();
+  await expect.element(page.getByText("Page 2", { exact: true })).toBeVisible();
+  const row = page.getByRole("button", { name: /history-80 / });
+  row.element().scrollIntoView({ block: "center" });
+  const scroll = host.querySelector(".automation-history-scroll")!;
+  const position = scroll.scrollTop;
+  await row.click();
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
+  expect(scroll.scrollTop).toBe(position);
+  expect(document.activeElement?.getAttribute("data-run-id")).toBe("history-80");
+  await page.getByRole("button", { name: "Older", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-history-row").length).toBe(17);
+  await expect.element(page.getByRole("button", { name: /history-115 / })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Older", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Newer", exact: true }).click();
+  await expect.element(page.getByText("Page 2", { exact: true })).toBeVisible();
+});
+
+it("keeps loading and failed history distinct from an empty list and recovers on refresh", async () => {
+  let release!: () => void;
+  state.historyWait = new Promise<void>(resolve => { release = resolve; });
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await expect.element(page.getByText("Loading runs…", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("No runs yet", { exact: true })).not.toBeInTheDocument();
+  state.historyFailure = true; release();
+  await expect.element(page.getByText("History temporarily unavailable", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("No runs yet", { exact: true })).not.toBeInTheDocument();
+  state.historyFailure = false;
+  await page.getByRole("button", { name: "Refresh", exact: true }).last().click();
+  await expect.element(page.getByText("No runs yet", { exact: true })).toBeVisible();
+});
+
+it("fences late instance loads and mutations when navigating to a different run", async () => {
+  state.run = { ...runCanvasFixture(), id: "large" };
+  state.runHistory = [{ ...structuredClone(state.run), id: "previous", status: "completed", scheduled_at: "2026-11-14T12:00:00Z" }];
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  let loaded!: () => void;
+  state.runSelectionWait = new Promise<void>(resolve => { loaded = resolve; });
+  await page.getByRole("button", { name: /large/ }).click();
+  await page.getByRole("button", { name: /previous/ }).click();
+  loaded();
+  await expect.poll(() => host.querySelector(".automation-run-identity code")?.textContent).toBe("previous");
+  state.runSelectionWait = undefined;
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
+  await page.getByRole("button", { name: /large/ }).click();
+  let mutated!: () => void;
+  state.runMutationWait = new Promise<void>(resolve => { mutated = resolve; });
+  await page.getByRole("button", { name: "Stop run", exact: true }).click();
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
+  await page.getByRole("button", { name: /previous/ }).click();
+  mutated();
+  await expect.poll(() => state.run?.status).toBe("canceled");
+  expect(host.querySelector(".automation-run-identity code")?.textContent).toBe("previous");
+  expect(host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe("completed");
+});
+
+it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as const)("presents clear %s run history and scoped details at %s pixels", async (theme, width) => {
+  state.run = { ...runCanvasFixture(), id: "large", directory: "/runs/flow/large", contributions: [{ id: "context-1", created_at: "2026-11-15T12:00:00Z", revision: 3, basis: 2, node_id: "report", kind: "finding", text: "Both clusters were inspected. The west cluster is still processing its second verification." }] };
+  state.runHistory = ["completed", "failed", "canceled", "partial", "completed"].map((status, i) => ({ ...structuredClone(state.run!), id: `run-202611${14 - i}-inspection`, status, scheduled_at: new Date(Date.UTC(2026, 10, 14 - i, 9, 0, 0)).toISOString() }));
+  await mount(width, true, false);
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await page.screenshot({ path: `__screenshots__/history-list-${theme}-${width}.png` });
+  for (const target of ["list", "execution", "context", "files"]) {
+    if (target === "execution") await page.getByRole("button", { name: /large/ }).click();
+    if (target === "context") await page.getByRole("button", { name: "Shared context", exact: true }).click();
+    if (target === "files") await page.getByRole("button", { name: "Files", exact: true }).click();
+    expect(host.scrollWidth).toBeLessThanOrEqual(width + 1);
+    const results = await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
+    expect(results.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
+    await page.screenshot({ path: `__screenshots__/history-${target}-${theme}-${width}.png` });
+  }
 });

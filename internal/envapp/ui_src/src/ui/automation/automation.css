@@ -878,7 +878,7 @@
   border-color: var(--border);
 }
 .automation-field [aria-invalid="true"] {
-  border-color: var(--destructive);
+  border-color: var(--error);
 }
 .automation-field input:disabled,
 .automation-field textarea:disabled,
@@ -1047,18 +1047,24 @@
   background: currentColor;
 }
 .automation-status[data-state="completed"] {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--primary) 9%, var(--background));
+  color: color-mix(in srgb, var(--success) 80%, var(--foreground));
+  background: color-mix(in srgb, var(--success) 9%, var(--background));
 }
 .automation-status[data-state="failed"],
 .automation-status[data-state="unknown"],
 .automation-status[data-state="blocked"] {
-  color: var(--destructive);
-  background: color-mix(in srgb, var(--destructive) 8%, var(--background));
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--background));
 }
 .automation-status[data-state="running"],
 .automation-status[data-state="submitted"] {
-  color: var(--primary);
+  color: var(--info);
+  background: color-mix(in srgb, var(--info) 8%, var(--background));
+}
+.automation-status[data-state="partial"],
+.automation-status[data-state="review"] {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 8%, var(--background));
 }
 .automation-run-group {
   border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
@@ -1198,7 +1204,7 @@
   background: var(--card);
 }
 .automation-validation button {
-  color: var(--destructive);
+  color: var(--error);
   font-size: 10px;
 }
 .automation-error {
@@ -1211,8 +1217,8 @@
   gap: 12px;
   justify-content: space-between;
   align-items: center;
-  border: 1px solid color-mix(in srgb, var(--destructive) 45%, var(--border));
-  color: var(--destructive);
+  border: 1px solid color-mix(in srgb, var(--error) 45%, var(--border));
+  color: var(--error);
   background: var(--card);
   box-shadow: var(--automation-shadow);
   border-radius: 10px;
@@ -1297,7 +1303,7 @@
   .automation-tabs {
     padding: 4px 8px 8px;
     gap: 2px;
-    justify-content: space-between;
+    justify-content: flex-start;
   }
   .automation-tabs > button {
     font-size: 10px;

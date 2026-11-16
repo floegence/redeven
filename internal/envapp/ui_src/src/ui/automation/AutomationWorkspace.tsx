@@ -71,6 +71,7 @@ import {
   type FlowNode,
   type Run,
   type RunSummary,
+  type RunHistory,
   type Schedule,
 } from "./api";
 import { readUIStorageJSON, writeUIStorageJSON, resolveUIStorage, removeUIStorageItem } from "../services/uiStorage";
@@ -88,6 +89,7 @@ import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationControlEditor } from "./AutomationControlEditor";
 import { AutomationRunInput } from "./AutomationRunInput";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
+import { AutomationRunHistory } from "./AutomationRunHistory";
 import { AutomationRunFiles } from "./AutomationRunFiles";
 import { AutomationArtifacts } from "./AutomationArtifacts";
 import { AutomationFlowerPanel, type AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
@@ -156,9 +158,18 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [reviewedDraft, setReviewedDraft] = createSignal<{ definition: Definition; revision: number }>();
   const [selected, setSelected] = createSignal(""),
     [search, setSearch] = createSignal(""),
-    [tab, setTab] = createSignal("canvas");
-  const [runs, setRuns] = createSignal<RunSummary[]>([]),
-    [run, setRun] = createSignal<Run>(),
+    [tab, setTab] = createSignal<"canvas" | "runs">("canvas");
+  const [runs, setRuns] = createStore<RunSummary[]>([]);
+  const [runPage, setRunPage] = createSignal("execution");
+  const [historyCursors, setHistoryCursors] = createSignal<string[]>([""]);
+  const [nextRunCursor, setNextRunCursor] = createSignal("");
+  const [historyLoaded, setHistoryLoaded] = createSignal(false);
+  const [historyLoading, setHistoryLoading] = createSignal(false);
+  const [historyError, setHistoryError] = createSignal("");
+  const [openingRun, setOpeningRun] = createSignal("");
+  let historyRequestSequence = 0;
+  let historyList: HTMLDivElement | undefined;
+  const [run, setRun] = createSignal<Run>(),
     [error, setError] = createSignal(""),
     [busy, setBusy] = createSignal(false);
   const [panel, setPanel] = createSignal<
@@ -285,39 +296,82 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   async function refreshRuns(id = flow()?.id, signal?: AbortSignal) {
     if (!id || starterSession() || !ready()) return;
-    const list = await request<RunSummary[]>(`/workflows/${id}/runs`, undefined, signal);
-    if (flow()?.id !== id || disposed || signal?.aborted) return;
-    setRuns(list);
+    if (!historyLoading()) {
+      const sequence = ++historyRequestSequence;
+      const cursor = historyCursors().at(-1) ?? "";
+      setHistoryLoading(true);
+      try {
+        const page = await request<RunHistory>(`/workflows/${id}/runs${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`, undefined, signal);
+        if (flow()?.id !== id || disposed || signal?.aborted || sequence !== historyRequestSequence) return;
+        setRuns(reconcile(page.items, { key: "id" }));
+        setNextRunCursor(page.next_cursor ?? "");
+        setHistoryLoaded(true);
+        setHistoryError("");
+      } catch (error) {
+        if (!disposed && !signal?.aborted && sequence === historyRequestSequence && flow()?.id === id)
+          setHistoryError(error instanceof Error ? error.message : t("loadError"));
+      } finally {
+        if (sequence === historyRequestSequence) setHistoryLoading(false);
+      }
+    }
     const active = run();
-    if (
-      active &&
-      list.find((r) => r.id === active.id)?.revision !== active.revision
-    ) {
+    if (active && runs.find(r => r.id === active.id)?.revision !== active.revision) {
       const updated = await request<Run>(`/runs/${active.id}`, undefined, signal);
-      if (
-        !disposed &&
-        !signal?.aborted &&
-        flow()?.id === id &&
-        run()?.id === active.id &&
-        updated.revision >= (run()?.revision ?? 0)
-      )
-        setRun(updated);
+      if (!disposed && !signal?.aborted && flow()?.id === id && run()?.id === active.id && updated.revision >= (run()?.revision ?? 0)) setRun(updated);
     }
   }
+  async function changeHistoryPage(direction: -1 | 1) {
+    if (!ready() || historyLoading()) return;
+    if (direction === 1 && nextRunCursor()) setHistoryCursors(value => [...value, nextRunCursor()]);
+    else if (direction === -1 && historyCursors().length > 1) setHistoryCursors(value => value.slice(0, -1));
+    else return;
+    setHistoryLoaded(false);
+    setNextRunCursor("");
+    setHistoryError("");
+    if (historyList) historyList.scrollTop = 0;
+    await refreshRuns();
+  }
+  function showHistory() {
+    const previous = run()?.id || openingRun();
+    setError("");
+    runSelectionSequence++;
+    setOpeningRun("");
+    setRun(undefined);
+    setRequirement("");
+    setRunPage("execution");
+    setTab("runs");
+    queueMicrotask(() => historyList?.querySelector<HTMLButtonElement>(`[data-run-id="${CSS.escape(previous)}"]`)?.focus({ preventScroll: true }));
+  }
   async function selectRun(id: string) {
+    if (!ready()) return;
     const sequence = ++runSelectionSequence;
-    if (!id) {
-      setRun(undefined);
-      return;
-    }
     const workflow = flow()?.id;
-    const value = await request<Run>(`/runs/${id}`);
-    if (
-      !disposed &&
-      sequence === runSelectionSequence &&
-      flow()?.id === workflow
-    )
-      setRun(value);
+    setOpeningRun(id);
+    setError("");
+    try {
+      const value = await request<Run>(`/runs/${id}`);
+      if (!disposed && sequence === runSelectionSequence && flow()?.id === workflow) {
+        setRequirement("");
+        setRunPage("execution");
+        setRun(value);
+        setTab("runs");
+      }
+    } catch (error) {
+      if (!disposed && sequence === runSelectionSequence && flow()?.id === workflow) fail(error);
+    } finally {
+      if (sequence === runSelectionSequence) setOpeningRun("");
+    }
+  }
+  async function updateRun(command: string, payload: unknown = {}) {
+    const current = run();
+    const sequence = runSelectionSequence;
+    if (!current) return;
+    try {
+      const updated = await request<Run>(`/runs/${current.id}/${command}`, payload);
+      if (!disposed && sequence === runSelectionSequence && run()?.id === current.id && updated.revision >= (run()?.revision ?? 0)) setRun(updated);
+    } catch (error) {
+      if (!disposed && sequence === runSelectionSequence && run()?.id === current.id) throw error;
+    }
   }
   async function open(item: Workflow, starter?: StarterSession) {
     setStarterSession(starter);
@@ -348,7 +402,16 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setJSONDrafts({});
     setJSONErrors({});
     setRun(undefined);
+    historyRequestSequence++;
     setRuns([]);
+    setHistoryCursors([""]);
+    setNextRunCursor("");
+    setHistoryLoaded(false);
+    setHistoryLoading(false);
+    setHistoryError("");
+    setOpeningRun("");
+    setRequirement("");
+    setRunPage("execution");
     setThread("");
     setPanel("");
     setIssues([]);
@@ -857,6 +920,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const value = await request<Run>(`/workflows/${current.id}/run`, intent);
     writeUIStorageJSON(pendingKey, null);
     setRunInputOpen(false);
+    if (disposed || flow()?.id !== current.id) return;
+    runSelectionSequence++;
+    setOpeningRun("");
+    setRequirement("");
+    setRunPage("execution");
     setRun(value);
     setTab("runs");
     await refreshRuns();
@@ -872,7 +940,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const context = flowerPageContextSnapshot({ environmentID: "", environmentName: "", capturedAtMs: Date.now(),
       pageID: current?.id ?? owner, pageName: label || t("canvas"),
       state: { surface: "automation_workflow_designer", workflow_id: starterSession() ? undefined : current?.id, revision: baseRevision(),
-        tab: tab(), run_id: tab() === "runs" || tab() === "context" ? run()?.id : undefined,
+        tab: tab(), run_id: tab() === "runs" ? run()?.id : undefined,
         scope: [...scope()], subject: subject ?? { kind: "workflow", id: current?.id }, selection,
         title: definition?.title, goal: definition?.goal,
         nodes: subject?.kind === "node" ? nodes.filter(node => node.id === subject.id)
@@ -1139,7 +1207,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         { id: "delete", label: t("delete"), tone: "danger", disabled: !props.canWrite },
                       ]} onSelect={id => {
                         if (id === "delete") { setArchiveTarget(clone(item)); return; }
-                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "runs") { setTab("runs"); if (item.activity) await selectRun(item.activity.id); } });
+                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "runs") showHistory(); });
                       }} /></div>
                     </article>
                   )}
@@ -1193,7 +1261,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <Redo2 size={15} />
           </Button>
           </Show>
-          <Show when={!emptyDraft() || dirty()}><span class="automation-version">
+          <Show when={tab() === "canvas" && (!emptyDraft() || dirty())}><span class="automation-version">
             {tab() === "runs" && run() ? `v${run()!.definition_version}` : dirty()
               ? t("dirty")
               : flow()?.published_version
@@ -1271,43 +1339,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         </Show>
         <Show when={!emptyDraft()}>
         <nav class="automation-tabs" aria-label={t("workflow")}>
-          <For each={["canvas", "runs", "context", "artifacts"]}>
-            {(value) => (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-current={tab() === value ? "page" : undefined}
-                onClick={() => setTab(value)}
-              >
-                {value === "canvas" ? (
-                  <Layers size={14} />
-                ) : value === "runs" ? (
-                  <History size={14} />
-                ) : value === "context" ? (
-                  <FlowerIcon size={14} />
-                ) : (
-                  <FileText size={14} />
-                )}
-                {t(value === "artifacts" && draft()?.format === 2 ? "flow.files" : value)}
-                <Show when={value === "runs"}>
-                  <span>{runs().length}</span>
-                </Show>
-              </Button>
-            )}
+          <For each={["canvas", "runs"] as const}>
+            {value => <Button variant="ghost" size="sm" aria-current={tab() === value ? "page" : undefined}
+              onClick={() => { showHistory(); setTab(value); }}>
+              {value === "canvas" ? <Layers size={14} /> : <History size={14} />}{t(value)}
+            </Button>}
           </For>
-          <Show when={tab() !== "canvas" && tab() !== "runs"}>
-            {" "}
-            <Button
-              variant="ghost"
-              size="sm"
-              class="automation-flower-toggle"
-              disabled={busy() || !props.canWrite || !!flow()?.plugin}
-              onClick={() => void action(design)}
-            >
-              <FlowerIcon size={16} />
-              {t("flower")}
-            </Button>
-          </Show>
         </nav>
         </Show>
         <div
@@ -1377,233 +1414,66 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 flowerDisabled={flowerDisabled()}
               />}</Show>
             </div>
-            <Show when={tab() === "runs" || tab() === "context"}>
-              <section class="automation-results" classList={{ "automation-run-results": tab() === "runs" }}>
-                <header class="automation-run-picker">
-                  <h2>{t(tab())}</h2>
-                  <Show when={runs().length > 0}>
-                    <div class="automation-result-actions">
-                      <Dropdown triggerAriaLabel={t("runs")} disabled={busy()}
-                        triggerClass="automation-delivery-run-trigger" align="end"
-                        trigger={<><History size={14} /><span>{run() ? new Date(run()!.scheduled_at).toLocaleString(i18n.locale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : t("runs")}</span><ChevronDown size={13} /></>}
-                        items={runs().map((r) => ({ id: r.id, label: `${new Date(r.scheduled_at).toLocaleString(i18n.locale())} · ${status(r.status)} · v${r.definition_version}` }))}
-                        value={run()?.id} onSelect={(id) => void action(() => selectRun(id))} />
-                      <Button variant="ghost" size="icon" aria-label={t("refresh")} title={t("refresh")}
-                        onClick={() => void action(() => refreshRuns())}><RefreshCw size={15} /></Button>
+            <section class="automation-run-results" hidden={tab() !== "runs"} inert={tab() !== "runs"}>
+              <div class="automation-history-scroll" ref={historyList} hidden={!!run()} inert={!!run()}>
+                <AutomationRunHistory runs={runs} locale={i18n.locale()} t={t} loaded={historyLoaded()} loading={historyLoading()} error={historyError()}
+                  opening={openingRun()} ready={ready()} page={historyCursors().length - 1} hasNext={!!nextRunCursor()} canRun={props.canWrite && !busy()}
+                  onOpen={id => void selectRun(id)} onRefresh={() => void refreshRuns().catch(fail)} onPage={direction => void changeHistoryPage(direction).catch(fail)} onRun={() => void action(runNow)} />
+              </div>
+              <Show when={run()}>{current => <>
+                <header class="automation-run-header">
+                  <Button variant="ghost" size="sm" class="automation-run-back" onClick={showHistory}><ChevronLeft size={16} />{t("history.back")}</Button>
+                  <div class="automation-run-identity"><time dateTime={current().scheduled_at}>{new Date(current().scheduled_at).toLocaleString(i18n.locale(), { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><code title={current().id}>{current().id}</code></div>
+                  <span class="automation-status" data-state={current().status}>{status(current().status)}</span>
+                  <span class="automation-run-version" title={t("pinnedVersion")}>v{current().definition_version}</span>
+                  <div class="automation-run-actions">
+                    <Button variant="ghost" size="icon" aria-label={t("refresh")} disabled={!ready() || historyLoading()} onClick={() => void refreshRuns().catch(fail)}><RefreshCw size={15} /></Button>
+                    <Show when={!terminal(current().status)}><Button variant="ghost" size="sm" disabled={busy() || !props.canWrite} onClick={() => void action(() => updateRun("cancel"))}><Pause size={14} />{t("stop")}</Button></Show>
+                    <Show when={current().status === "failed" || current().status === "partial"}><Button variant="secondary" size="sm" disabled={busy() || !props.canWrite} onClick={() => void action(() => updateRun("retry"))}>{i18n.t("common.actions.retry")}</Button></Show>
+                  </div>
+                </header>
+                <nav class="automation-run-tabs" aria-label={t("history.instance")}>
+                  <For each={["execution", "context", "files"]}>{value => <Button variant="ghost" size="sm" aria-current={runPage() === value ? "page" : undefined} onClick={() => setRunPage(value)}>
+                    {value === "execution" ? <Layers size={14} /> : value === "context" ? <FlowerIcon size={14} /> : <FileText size={14} />}
+                    {t(value === "execution" ? "history.process" : value === "files" ? "flow.files" : "context")}
+                  </Button>}</For>
+                </nav>
+                <Show when={current().id} keyed>{runID => <>
+                  <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
+                    <AutomationRunCanvas run={current()} active={tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
+                      onFiles={() => setRunPage("files")} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
+                  </div>
+                  <Show when={runPage() === "context"}>
+                    <section class="automation-run-context" aria-label={t("context")}>
+                      <header><h2>{t("context")}</h2><span>{t("basis")} {current().context_revision}</span></header>
+                      <Show when={current().contributions.length} fallback={<div class="automation-context-empty"><FlowerIcon size={26} /><h3>{t("history.emptyContext")}</h3><p>{t("history.contextHint")}</p></div>}>
+                        <div class="automation-context-list"><For each={current().contributions}>{c => <article classList={{ "automation-invalidated": c.invalidated }}>
+                          <header><strong>{(current().execution ?? current().definition.nodes).find(n => n.id === c.node_id)?.title ?? c.node_id ?? t("requirement")}</strong><span>r{c.revision} ← r{c.basis}</span><Show when={c.invalidated}><span>{t("invalidated")}</span></Show></header>
+                          <p>{c.text}</p><Show when={c.data !== undefined}><details class="automation-result-detail"><summary>{t("result")}</summary><pre tabIndex={0}>{JSON.stringify(c.data, null, 2)}</pre></details></Show>
+                        </article>}</For></div>
+                      </Show>
+                      <Show when={!terminal(current().status) && props.canWrite}>
+                        <form class="automation-context-compose" onSubmit={event => { event.preventDefault(); void action(async () => {
+                          const text = requirement();
+                          await updateRun("contribute", { id: crypto.randomUUID(), text, basis: current().context_revision });
+                          if (run()?.id === runID && requirement() === text) setRequirement("");
+                        }); }}>
+                          <Field label={t("requirement")}><textarea rows={3} value={requirement()} onInput={e => setRequirement(e.currentTarget.value)} /></Field>
+                          <Button type="submit" variant="secondary" size="sm" disabled={!requirement().trim() || busy()}>{t("contribute")}</Button>
+                        </form>
+                      </Show>
+                    </section>
+                  </Show>
+                  <Show when={runPage() === "files"}>
+                    <div class="automation-run-file-view">
+                      <Show when={current().definition.format === 2} fallback={<AutomationArtifacts run={current()} locale={i18n.locale()} busy={busy()} t={t} onDownload={(id, artifactID) => void action(() => downloadArtifact(id, artifactID))} />}>
+                        <AutomationRunFiles ready={ready()} onPreview={props.previewFile} run={current()} t={t} onOpen={props.openFiles} />
+                      </Show>
                     </div>
                   </Show>
-                </header>
-                <Show
-                  when={run()}
-                  fallback={
-                    <Show
-                      when={runs().length}
-                      fallback={
-                        <div class="automation-empty">
-                          <History size={28} />
-                          <h2>{t("noRuns")}</h2>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={!props.canWrite || busy()}
-                            onClick={() => void action(runNow)}
-                          >
-                            <Play size={14} />
-                            {t("run")}
-                          </Button>
-                        </div>
-                      }
-                    >
-                      <div class="automation-run-list">
-                        <For each={runs()}>
-                          {(r) => (
-                            <Button
-                              variant="ghost"
-                              class="automation-run-row"
-                              onClick={() => void action(() => selectRun(r.id))}
-                            >
-                              <History size={17} />
-                              <span>
-                                <strong>
-                                  {new Date(r.scheduled_at).toLocaleString(
-                                    i18n.locale(),
-                                  )}
-                                </strong>
-                                <small>v{r.definition_version}</small>
-                              </span>
-                              <span
-                                class="automation-status"
-                                data-state={r.status}
-                              >
-                                {status(r.status)}
-                              </span>
-                              <ArrowRight size={15} />
-                            </Button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-                  }
-                >
-                  {(current) => (
-                    <>
-                      <header class="automation-run-header">
-                        <span
-                          class="automation-status"
-                          data-state={current().status}
-                        >
-                          {status(current().status)}
-                        </span>
-                        <time
-                          dateTime={current().scheduled_at}
-                          title={current().id}
-                        >
-                          {new Date(current().scheduled_at).toLocaleString(
-                            i18n.locale(),
-                          )}
-                        </time>
-                        <span>
-                          {t("basis")} {current().context_revision}
-                        </span>
-                        <Show when={!terminal(current().status)}>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={busy() || !props.canWrite}
-                            onClick={() =>
-                              void action(async () => {
-                                setRun(
-                                  await request<Run>(
-                                    `/runs/${current().id}/cancel`,
-                                    {},
-                                  ),
-                                );
-                              })
-                            }
-                          >
-                            <Pause size={14} />
-                            {t("stop")}
-                          </Button>
-                        </Show>
-                        <Show
-                          when={
-                            current().status === "failed" ||
-                            current().status === "partial"
-                          }
-                        >
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={busy() || !props.canWrite}
-                            onClick={() =>
-                              void action(async () => {
-                                setRun(
-                                  await request<Run>(
-                                    `/runs/${current().id}/retry`,
-                                    {},
-                                  ),
-                                );
-                              })
-                            }
-                          >
-                            {i18n.t("common.actions.retry")}
-                          </Button>
-                        </Show>
-                      </header>
-                      <Show when={tab() === "runs"}>
-                        <Show when={current().id} keyed>{runID => <AutomationRunCanvas run={current()} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
-                          onFiles={() => setTab("artifacts")}
-                          onResume={attemptID => void action(async () => {
-                            const updated = await request<Run>(`/runs/${runID}/${current().definition.format === 2 ? "resume" : "approve"}`, { attempt_id: attemptID });
-                            if (!disposed && run()?.id === runID && updated.revision >= (run()?.revision ?? 0)) setRun(updated);
-                          })}
-                        />}</Show>
-                      </Show>
-                      <Show when={tab() === "context"}>
-                        <div class="automation-context-list">
-                          <For each={current().contributions}>
-                            {(c) => (
-                              <article
-                                classList={{
-                                  "automation-invalidated": c.invalidated,
-                                }}
-                              >
-                                <header>
-                                  <strong>
-                                    {(current().execution ?? current().definition.nodes).find(
-                                      (n) => n.id === c.node_id,
-                                    )?.title ??
-                                      c.node_id ??
-                                      t("requirement")}
-                                  </strong>
-                                  <span>
-                                    r{c.revision} ← r{c.basis}
-                                  </span>
-                                  <Show when={c.invalidated}>
-                                    <span>{t("invalidated")}</span>
-                                  </Show>
-                                </header>
-                                <p>{c.text}</p>
-                                <Show when={c.data !== undefined}>
-                                  <details class="automation-result-detail">
-                                    <summary>{t("result")}</summary>
-                                    <pre tabIndex={0}>{JSON.stringify(c.data, null, 2)}</pre>
-                                  </details>
-                                </Show>
-                              </article>
-                            )}
-                          </For>
-                        </div>
-                        <Show when={!terminal(current().status)}>
-                          <Field label={t("requirement")}>
-                            <textarea
-                              rows={3}
-                              value={requirement()}
-                              onInput={(e) =>
-                                setRequirement(e.currentTarget.value)
-                              }
-                            />
-                          </Field>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={
-                              !props.canWrite || !requirement().trim() || busy()
-                            }
-                            onClick={() =>
-                              void action(async () => {
-                                setRun(
-                                  await request<Run>(
-                                    `/runs/${current().id}/contribute`,
-                                    {
-                                      id: crypto.randomUUID(),
-                                      text: requirement(),
-                                      basis: current().context_revision,
-                                    },
-                                  ),
-                                );
-                                setRequirement("");
-                              })
-                            }
-                          >
-                            {t("contribute")}
-                          </Button>
-                        </Show>
-                      </Show>
-
-                    </>
-                  )}
-                </Show>
-              </section>
-            </Show>
-            <Show when={tab() === "artifacts"}>
-              <Show when={draft()?.format === 2} fallback={<AutomationArtifacts runs={runs()} run={run()} locale={i18n.locale()}
-                busy={busy()} canDesign={props.canWrite && !flow()?.plugin}
-                t={t} onSelectRun={(id) => void action(() => selectRun(id))}
-                onRefresh={() => void action(() => refreshRuns())}
-                onDesign={() => void action(design)}
-                onDownload={(runID, artifactID) => void action(() => downloadArtifact(runID, artifactID))} />}><AutomationRunFiles ready={ready()} onPreview={props.previewFile} runs={runs()} run={run()} t={t} onSelect={id => void action(() => selectRun(id))} onOpen={props.openFiles} /></Show>
-            </Show>
+                </>}</Show>
+              </>}</Show>
+            </section>
           </main>
           <Show when={displayedInspector()} keyed>
             <FloatingWindow

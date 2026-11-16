@@ -202,6 +202,8 @@ export type RunSummary = Pick<
   'id' | 'status' | 'definition_version' | 'revision' | 'scheduled_at'
 >;
 
+export type RunHistory = { items: RunSummary[]; next_cursor?: string };
+
 export function referenceFromText(raw: string): FlowReference | undefined {
   const value = raw.trim();
   if (!value || value.length > 65536) return undefined;

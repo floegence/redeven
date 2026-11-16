@@ -502,3 +502,53 @@ func TestWorkflowOverviewProjectsActiveAndLatestRunsWithoutChangingDraft(t *test
 		t.Fatal(overview, err)
 	}
 }
+
+func TestRunHistoryDoesNotHideOlderInstances(t *testing.T) {
+	s, _, first := fixture(t, []Node{agent("one")})
+	for i := 0; i < 116; i++ {
+		if _, err := s.CreateRun(t.Context(), testOwner, first.WorkflowID, fmt.Sprintf("history-%d", i), 1, "test", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen := map[string]bool{}
+	cursor := ""
+	for pageNumber := 0; pageNumber < 3; pageNumber++ {
+		page, err := s.RunSummaries(t.Context(), testOwner, first.WorkflowID, cursor)
+		if err != nil || len(page.Items) == 0 || len(page.Items) > 50 {
+			t.Fatal(page, err)
+		}
+		for _, row := range page.Items {
+			if seen[row.ID] {
+				t.Fatalf("duplicate instance %s", row.ID)
+			}
+			seen[row.ID] = true
+		}
+		if pageNumber == 0 {
+			// Concurrent creation must not shift the next page or duplicate an instance.
+			if _, err := s.CreateRun(t.Context(), testOwner, first.WorkflowID, "new-arrival", 1, "test", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cursor = page.NextCursor
+		if pageNumber < 2 && cursor == "" {
+			t.Fatal("history truncated")
+		}
+	}
+	if len(seen) != 117 || !seen[first.ID] || cursor != "" {
+		t.Fatal("incomplete history", len(seen), cursor)
+	}
+	if _, err := s.RunSummaries(t.Context(), Owner{"other", "env"}, first.WorkflowID, first.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatal("owner boundary", err)
+	}
+	other, err := s.Create(t.Context(), testOwner, "other-history", first.Definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RunSummaries(t.Context(), testOwner, other.ID, first.ID); !errors.Is(err, ErrInvalid) {
+		t.Fatal("foreign cursor accepted", err)
+	}
+	empty, err := s.RunSummaries(t.Context(), testOwner, other.ID, "")
+	if err != nil || empty.Items == nil || len(empty.Items) != 0 || empty.NextCursor != "" {
+		t.Fatal(empty, err)
+	}
+}

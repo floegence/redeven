@@ -9,7 +9,7 @@ import type { Run } from "./api";
 import "./automation-run.css";
 
 export function AutomationRunCanvas(props: {
-  run: Run; storageKey: string; t: (key: string) => string;
+  active?: boolean; run: Run; storageKey: string; t: (key: string) => string;
   busy: boolean; canWrite: boolean;
   onResume: (attemptID: string) => void;
   onFiles: () => void;
@@ -47,8 +47,8 @@ export function AutomationRunCanvas(props: {
     const thread = threadID();
     if (!thread) return undefined;
     return untrack(() => props.renderFlower?.({
-      get engaged() { return !!selected(); },
-      get transcriptVisible() { return !!selected(); },
+      get engaged() { return props.active !== false && !!selected(); },
+      get transcriptVisible() { return props.active !== false && !!selected(); },
       embeddedConversation: {
         get scope() { return `automation-run:${props.run.id}:${thread}`; },
         threadID: thread,
@@ -67,12 +67,12 @@ export function AutomationRunCanvas(props: {
       <span class="automation-run-progress" aria-label={props.t("runView.progress")}><span>{progress().finished}<span> / {progress().total} {props.t("runView.settled")}</span></span><progress aria-label={props.t("runView.progress")} max={Math.max(1, progress().total)} value={progress().finished} /></span>
     </div>
     <div class="automation-run-stage">
-      <Show when={`${props.run.id}:${block() ?? "root"}:${group()?.id ?? ""}`} keyed>{key => <AutomationCanvas active inspect canEdit={false} nodes={nodes()} selected={selected()} storageKey={`${props.storageKey}:automation-run-view:${key}`} t={props.t}
+      <Show when={`${props.run.id}:${block() ?? "root"}:${group()?.id ?? ""}`} keyed>{key => <AutomationCanvas active={props.active !== false} inspect canEdit={false} nodes={nodes()} selected={selected()} storageKey={`${props.storageKey}:automation-run-view:${key}`} t={props.t}
         status={id => graph().state(id)} progress={id => { const value = graph().progressFor(id); return value.total > 1 ? `${value.finished}/${value.total}` : undefined; }} blockCount={id => executionGroups(graph().children.get(id) ?? []).length}
         onSelect={choose} onEdit={choose} onOpenBlock={openBlock} onAdd={noop} onDuplicate={noop} onRemove={noop} onConnect={noop} onUndo={noop} onRedo={noop} onControl={noop} onLayoutChange={noop} onFlower={noop} flowerDisabled />}</Show>
       <Show when={!nodes().length}><div class="automation-run-unexpanded"><Layers size={24} /><p>{props.t("runView.unexpanded")}</p><Button variant="ghost" size="sm" onClick={() => setScope(previous => previous.slice(0, -1))}><ChevronLeft size={14} />{props.t("flow.backToFlow")}</Button></div></Show>
     </div>
-    <Show when={inspected()}><FloatingWindow open={!!selected() && !!current()} onOpenChange={open => { if (!open) choose(""); }} boundary={boundary()} title={current()?.title ?? props.t("runView.details")} titleIcon={<NodeIcon kind={current()?.kind ?? "task"} size={18} />}
+    <Show when={inspected()}><FloatingWindow open={props.active !== false && !!selected() && !!current()} onOpenChange={open => { if (!open) choose(""); }} boundary={boundary()} title={current()?.title ?? props.t("runView.details")} titleIcon={<NodeIcon kind={current()?.kind ?? "task"} size={18} />}
       defaultPosition={{ x: Math.max(12, (boundary()?.clientWidth ?? 1200) - 580), y: 64 }} defaultSize={{ width: 560, height: 640 }} minSize={{ width: 300, height: 280 }} compactBelow={620} viewportInsets={{ top: 56, bottom: 70, left: 12, right: 12 }} labels={{ close: props.t("close"), maximize: props.t("expand"), restore: props.t("restore") }} class="automation-run-inspector" zIndex={20}
       footer={<Show when={props.run.workspace_ready || props.run.artifacts.length}><Button variant="ghost" size="sm" onClick={props.onFiles}><FileText size={14} />{props.t(props.run.definition.format === 2 ? "flow.files" : "artifacts")}</Button></Show>}>
       <Show when={current()}><div class="automation-run-work">

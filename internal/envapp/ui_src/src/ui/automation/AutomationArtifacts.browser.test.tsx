@@ -48,13 +48,11 @@ it.each(["light", "dark"])("presents the %s empty delivery page without executio
   await page.viewport(1200, 850);
   if (theme === "dark") document.documentElement.classList.add("dark");
   mountHost();
-  const design = vi.fn();
-  dispose = render(() => <AutomationArtifacts runs={[]} locale="zh-CN" busy={false} canDesign t={t} onSelectRun={() => {}} onRefresh={() => {}} onDesign={design} onDownload={() => {}} />, host);
+  dispose = render(() => <AutomationArtifacts run={{ ...completedRun(), artifacts: [] }} locale="zh-CN" busy={false} t={t} onDownload={() => {}} />, host);
   await expect.element(page.getByRole("heading", { name: t("noArtifacts") })).toBeVisible();
   await expect.element(page.getByRole("button", { name: t("run"), exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: t("runs"), exact: true })).not.toBeInTheDocument();
-  await page.getByRole("button", { name: t("flower"), exact: true }).click();
-  expect(design).toHaveBeenCalledOnce();
+  await expect.element(page.getByRole("button", { name: t("flower"), exact: true })).not.toBeInTheDocument();
   const results = await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
   expect(results.violations).toEqual([]);
   await page.screenshot({ element: host, path: `__screenshots__/delivery-empty-${theme}.png` });
@@ -72,7 +70,7 @@ it.each(["light", "dark"])("retains %s document selection during refresh and iso
   initial.artifacts[0].content = '<!doctype html><html lang="zh-CN"><style>body{font:15px/1.8 system-ui;padding:32px;color:#242424;background:#faf9f6}small{color:#67675f}h1{font-size:30px}article{border-top:1px solid #ddd8ca;padding:16px 0}</style><small>2026.11.10 · 每日精选</small><h1>今日科技日报</h1><p>从原始资料中整理值得关注的进展。</p><article><h2>开源生态持续演进</h2><p>本节呈现已经核验的主要进展、影响与原始来源。</p></article><article><h2>人工智能研究动态</h2><p>本节保留研究结论及其适用范围，便于进一步阅读。</p></article></html>';
   const [run, setRun] = createSignal(initial);
   const download = vi.fn();
-  dispose = render(() => <AutomationArtifacts runs={[run()]} run={run()} locale="zh-CN" busy={false} canDesign t={t} onSelectRun={() => {}} onRefresh={() => {}} onDesign={() => {}} onDownload={download} />, host);
+  dispose = render(() => <AutomationArtifacts run={run()} locale="zh-CN" busy={false} t={t} onDownload={download} />, host);
   const iframe = host.querySelector("iframe")!;
   expect(iframe.getAttribute("sandbox")).toBe("");
   expect(iframe.referrerPolicy).toBe("no-referrer");

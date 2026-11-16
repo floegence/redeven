@@ -836,24 +836,50 @@ type RunSummary struct {
 	ScheduledAt       time.Time `json:"scheduled_at"`
 }
 
-func (s *Store) RunSummaries(ctx context.Context, o Owner, id string) ([]RunSummary, error) {
+type RunHistory struct {
+	Items      []RunSummary `json:"items"`
+	NextCursor string       `json:"next_cursor,omitempty"`
+}
+
+// RunSummaries pages by immutable insertion order. New runs cannot shift older pages.
+func (s *Store) RunSummaries(ctx context.Context, o Owner, id, before string) (RunHistory, error) {
+	page := RunHistory{Items: []RunSummary{}}
 	if _, err := s.Get(ctx, o, id); err != nil {
-		return nil, err
+		return page, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT json_object('id',id,'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE workflow_id=? AND owner_user=? AND owner_env=? ORDER BY rowid DESC LIMIT 100`, id, o.User, o.Environment)
+	var cursor int64
+	if before != "" {
+		err := s.db.QueryRowContext(ctx, "SELECT rowid FROM runs WHERE id=? AND workflow_id=? AND owner_user=? AND owner_env=?", before, id, o.User, o.Environment).Scan(&cursor)
+		if errors.Is(err, sql.ErrNoRows) {
+			return page, ErrInvalid
+		}
+		if err != nil {
+			return page, err
+		}
+	}
+	query := `SELECT json_object('id',id,'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE workflow_id=? AND owner_user=? AND owner_env=?`
+	args := []any{id, o.User, o.Environment}
+	if before != "" {
+		query += " AND rowid<?"
+		args = append(args, cursor)
+	}
+	rows, err := s.db.QueryContext(ctx, query+" ORDER BY rowid DESC LIMIT 51", args...)
 	if err != nil {
-		return nil, err
+		return page, err
 	}
 	defer rows.Close()
-	out := []RunSummary{}
 	for rows.Next() {
 		v, err := decodeRow[RunSummary](rows)
 		if err != nil {
-			return nil, err
+			return page, err
 		}
-		out = append(out, v)
+		if len(page.Items) == 50 {
+			page.NextCursor = page.Items[49].ID
+			break
+		}
+		page.Items = append(page.Items, v)
 	}
-	return out, rows.Err()
+	return page, rows.Err()
 }
 
 // WorkflowOverview projects current execution facts without persisting duplicate state.

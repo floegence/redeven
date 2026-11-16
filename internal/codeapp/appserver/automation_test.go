@@ -146,6 +146,30 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		t.Fatal(response.Code, response.Body.String())
 	}
 	originalReceipt := response.Body.String()
+	var history struct {
+		Data automation.RunHistory `json:"data"`
+	}
+	response = call("GET", "/workflows/"+flow.ID+"/runs", nil)
+	if err := json.Unmarshal(response.Body.Bytes(), &history); err != nil || response.Code != 200 || len(history.Data.Items) != 1 {
+		t.Fatal("run history envelope", response.Code, response.Body.String(), err)
+	}
+	if strings.Contains(response.Body.String(), "attempts") || strings.Contains(response.Body.String(), "contributions") {
+		t.Fatal("history includes full instance payload")
+	}
+	for _, query := range []string{"?owner=foreign", "?before=", "?before=one&before=two", "?before=%xx"} {
+		if got := call("GET", "/workflows/"+flow.ID+"/runs"+query, nil); got.Code != 400 {
+			t.Fatal("unsupported history query accepted", query, got.Code)
+		}
+	}
+	cursor := history.Data.Items[0].ID
+	response = call("GET", "/workflows/"+flow.ID+"/runs?before="+cursor, nil)
+	if err := json.Unmarshal(response.Body.Bytes(), &history); err != nil || response.Code != 200 || len(history.Data.Items) != 0 || history.Data.Items == nil {
+		t.Fatal("cursor ignored", response.Body.String(), err)
+	}
+	if got := call("GET", "/workflows/"+flow.ID+"/runs?before=missing", nil); got.Code != 400 {
+		t.Fatal("invalid cursor accepted", got.Code)
+	}
+
 	cadence := map[string]any{"kind": "interval", "interval_ms": 3600000}
 	if got := call("POST", "/workflows/"+flow.ID+"/schedule-preview", map[string]any{"cadence": cadence}); got.Code != 200 {
 		t.Fatal(got.Code, got.Body.String())

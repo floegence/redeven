@@ -1,22 +1,16 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { Button, Dropdown } from "@floegence/floe-webapp-core/ui";
-import { ArrowRight, ChevronDown, Download, FileText, History, RefreshCw } from "lucide-solid";
+import { Button } from "@floegence/floe-webapp-core/ui";
+import { ChevronDown, Download, FileText } from "lucide-solid";
 import type { RedevenLocale } from "../i18n";
-import { FlowerIcon } from "../icons/FlowerIcon";
-import { reportDocument, type Artifact, type Run, type RunSummary } from "./api";
+import { reportDocument, type Artifact, type Run } from "./api";
 import { automationArtifactMessages } from "./automationArtifactMessages";
 import "./automation-artifacts.css";
 
 export type AutomationArtifactsProps = {
-  runs: RunSummary[];
   run?: Run;
   locale: RedevenLocale;
   busy: boolean;
-  canDesign: boolean;
   t: (key: string) => string;
-  onSelectRun: (id: string) => void;
-  onRefresh: () => void;
-  onDesign: () => void;
   onDownload: (runID: string, artifactID: string) => void;
 };
 
@@ -49,7 +43,6 @@ export function AutomationArtifacts(props: AutomationArtifactsProps) {
   const date = (value: string) => new Date(value).toLocaleString(props.locale, {
     month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
   });
-  const runLabel = (run: RunSummary) => `${date(run.scheduled_at)} · ${props.t(`states.${run.status}`)}`;
   const finished = () => ["completed", "failed", "partial", "canceled"].includes(props.run?.status ?? "");
   return (
     <section class="automation-delivery" aria-label={props.t("artifacts")}>
@@ -58,50 +51,12 @@ export function AutomationArtifacts(props: AutomationArtifactsProps) {
           <h2>{props.t("artifacts")}</h2>
           <p>{copy().introduction}</p>
         </div>
-        <Show when={props.runs.length > 0}>
-          <div class="automation-delivery-actions">
-            <Dropdown
-              triggerAriaLabel={props.t("runs")}
-              triggerClass="automation-delivery-run-trigger"
-              trigger={<><History size={14} /><span>{props.run ? date(props.run.scheduled_at) : copy().selectRun}</span><ChevronDown size={13} /></>}
-              value={props.run?.id}
-              items={props.runs.map((run) => ({ id: run.id, label: runLabel(run) }))}
-              onSelect={props.onSelectRun}
-              disabled={props.busy}
-              align="end"
-            />
-            <Button variant="ghost" size="icon" aria-label={props.t("refresh")} title={props.t("refresh")} disabled={props.busy} onClick={props.onRefresh}>
-              <RefreshCw size={15} />
-            </Button>
-          </div>
-        </Show>
       </header>
-      <Show when={!props.run && props.runs.length > 0}>
-        <div class="automation-delivery-runs">
-          <h3>{copy().selectRun}</h3>
-          <For each={props.runs}>
-            {(run) => (
-              <Button variant="ghost" class="automation-delivery-run" disabled={props.busy} onClick={() => props.onSelectRun(run.id)}>
-                <span class="automation-delivery-run-icon"><History size={17} /></span>
-                <span><strong>{date(run.scheduled_at)}</strong><small>{props.t("pinnedVersion")} {run.definition_version}</small></span>
-                <span class="automation-status" data-state={run.status}>{props.t(`states.${run.status}`)}</span>
-                <ArrowRight size={15} />
-              </Button>
-            )}
-          </For>
-        </div>
-      </Show>
-      <Show when={props.run || !props.runs.length}>
         <Show when={selectedArtifact()} fallback={
           <div class="automation-delivery-empty">
             <DeliveryIllustration />
             <h3>{props.t("noArtifacts")}</h3>
             <p>{!props.run ? copy().emptyDescription : finished() ? copy().finishedDescription : copy().pendingDescription}</p>
-            <Show when={props.canDesign}>
-              <Button variant="secondary" size="sm" disabled={props.busy} onClick={props.onDesign}>
-                <FlowerIcon size={16} />{props.t("flower")}<ArrowRight size={14} />
-              </Button>
-            </Show>
           </div>
         }>
           {(artifact) => (
@@ -140,7 +95,6 @@ export function AutomationArtifacts(props: AutomationArtifactsProps) {
             </div>
           )}
         </Show>
-      </Show>
     </section>
   );
 }

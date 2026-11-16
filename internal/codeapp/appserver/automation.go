@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -64,8 +65,12 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, automationAPI+"/"), "/")
 	if r.URL.RawQuery != "" {
-		writeAutomation(w, nil, automation.ErrInvalid)
-		return true
+		query, parseErr := url.ParseQuery(r.URL.RawQuery)
+		isHistory := r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "workflows" && parts[2] == "runs"
+		if !isHistory || parseErr != nil || len(query) != 1 || len(query["before"]) != 1 || query.Get("before") == "" {
+			writeAutomation(w, nil, automation.ErrInvalid)
+			return true
+		}
 	}
 	if len(parts) == 1 && parts[0] == "options" && r.Method == http.MethodGet {
 		if g.aiProvider == nil {
@@ -211,7 +216,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			return true
 		}
 		if len(parts) == 3 && parts[2] == "runs" && r.Method == http.MethodGet {
-			v, e := g.automation.RunSummaries(r.Context(), o, id)
+			v, e := g.automation.RunSummaries(r.Context(), o, id, r.URL.Query().Get("before"))
 			writeAutomation(w, v, e)
 			return true
 		}
