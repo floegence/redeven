@@ -83,6 +83,7 @@
   "objectMenu": "Object actions",
   "canvasMenu": "Canvas actions",
   "logicalGroup": "Logical group",
+  "businessLayer": "Layer {number}",
   "nodeCount": "Nodes: {count}",
   "selectedNode": "Node",
   "expandNodes": "Show runtime nodes",

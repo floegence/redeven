@@ -26,7 +26,7 @@ import {
 import { Button, Dropdown, SurfaceFloatingLayer } from '@floegence/floe-webapp-core/ui';
 import { ChevronDown, ChevronUp, Link, ExternalLink, Layers, Maximize, Minus, Plus, MoreHorizontal } from '@floegence/floe-webapp-core/icons';
 import '@floegence/floe-webapp-core/graph.css';
-import { projectCanvas, projectLayoutOptions, type NodeServiceScope, type Projection, type Card } from './projection';
+import { projectCanvas, projectLayoutOptions, canvasRoutingOptions, hostedKinds, authoredLayer, type NodeServiceScope, type Projection, type Card } from './projection';
 import { TessivenIcon } from './TessivenIcon';
 import { projectOverviewConnections, projectNodeConnections } from './connections';
 import { TessivenRelationDetails } from './TessivenRelationDetails';
@@ -192,7 +192,7 @@ export function TessivenGraph(props: {
   const [renderedProjection, setRenderedProjection] = createSignal<Projection>();
   const projection = () => renderedProjection() ?? requestedProjection();
   const groupTones = createMemo(() => new Map(
-    (props.version.view.model.groups ?? []).map((group, index) => [group.id, index % 4]),
+    (props.version.view.model.groups ?? []).map(group => [group.id, ((authoredLayer(props.version.view.model, group.id) ?? 1) - 1) % 4]),
   ));
   const resourceTone = (kind: string) => ['domain', 'cdn', 'load_balancer'].includes(kind) ? 'network' : 'storage';
   const minimapStyle = (node: GraphLayoutNode) => {
@@ -307,7 +307,7 @@ export function TessivenGraph(props: {
       .then(async (geometry) => {
         if (id !== generation) return;
         const overview = projectOverviewConnections(projected);
-        const edges = await engine.route(geometry, overview.edges, {}, { signal: controller.signal });
+        const edges = await engine.route(geometry, overview.edges, canvasRoutingOptions, { signal: controller.signal });
         if (id !== generation || controller.signal.aborted) return;
         const next = { ...geometry, edges };
         routeCache.clear();
@@ -366,7 +366,7 @@ export function TessivenGraph(props: {
     const controller = new AbortController(), revision = generation;
     setRoutingPending(true);
     onCleanup(() => controller.abort());
-    void engine.route(geometry, current.edges, {}, { signal: controller.signal }).then(routes => {
+    void engine.route(geometry, current.edges, canvasRoutingOptions, { signal: controller.signal }).then(routes => {
       if (controller.signal.aborted || revision !== generation) return;
       routeCache.set(key, routes);
       if (routeCache.size > 32) routeCache.delete(routeCache.keys().next().value!);
@@ -673,6 +673,7 @@ export function TessivenGraph(props: {
     );
     const groupCard = () => {
       const card = () => current() as Extract<Card, { kind: 'group' }>;
+      const layer = () => authoredLayer(props.version.view.model, node.id);
       return (
         <section
           class="tessiven-group"
@@ -681,9 +682,14 @@ export function TessivenGraph(props: {
         >
           <header>
             <span class="tessiven-group-mark">
-              <Layers aria-hidden="true" />
+              <Show when={layer()} fallback={<Layers aria-hidden="true" />}>
+                <span role="img" aria-label={props.t('businessLayer', { number: layer()! })}>{String(layer()).padStart(2, '0')}</span>
+              </Show>
             </span>
-            <strong title={card().group.name}>{card().group.name}</strong>
+            <span class="tessiven-group-heading">
+              <small>{props.t('logicalGroup')}</small>
+              <strong title={card().group.name}>{card().group.name}</strong>
+            </span>
             <button
               class="tessiven-group-toggle"
               onClick={() => toggle(node.id)}
@@ -706,7 +712,7 @@ export function TessivenGraph(props: {
                 card().expanded &&
                 projection().groupRelations.get(node.id)?.length
               }
-              fallback={<span>{props.t('logicalGroup')}</span>}
+              fallback={<span>{hostedKinds(card().instances, services()).map(kind => props.t(`kind.${kind}`)).join(' · ')}</span>}
             >
               <button
                 type="button"
@@ -751,6 +757,7 @@ export function TessivenGraph(props: {
     };
     const nodeCard = () => {
       const card = () => current() as Extract<Card, { kind: 'node' }>;
+      const kinds = createMemo(() => hostedKinds(card().instances, services()));
       return (
         <section
           class="tessiven-node"
@@ -762,7 +769,11 @@ export function TessivenGraph(props: {
             <TessivenIcon kind="node" />
             <span>
               <strong>{card().node.name}</strong>
-              <small>{card().node.id}</small>
+              <small class="tessiven-node-responsibilities">
+                <Show when={kinds().length} fallback={props.t('redevenRuntime')}>
+                  <For each={kinds()}>{kind => <span data-kind={kind}>{props.t(`kind.${kind}`)}</span>}</For>
+                </Show>
+              </small>
             </span>
             <Show
               when={

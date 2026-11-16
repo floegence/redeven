@@ -3,6 +3,7 @@ import type {
   GraphNode,
   GraphEdge,
   GraphLayoutOptions,
+  GraphRoutingOptions,
 } from '@floegence/floe-webapp-core/graph';
 import { createRelationIndex, summarizeRelations, relationPreviewLimit, relationSectionHeight, type RelationDetail, type RelationSummary } from './relations';
 import type {
@@ -385,6 +386,22 @@ export function projectLayoutLayers(
     .filter(layer => layer.length > 0);
 }
 
+/** Keep arrow approaches clear of rounded cards; shared with previews and focused routes. */
+export const canvasRoutingOptions: GraphRoutingOptions = { edgeClearance: 24, edgeAnchorInset: 24 };
+
+/** Declared responsibilities only; physical host identity is never inferred from names. */
+export function hostedKinds(instances: readonly Instance[], services: ReadonlyMap<string, BusinessService>): string[] {
+  return [...new Set(instances.flatMap(instance => {
+    const service = services.get(instance.serviceRef);
+    return service ? [service.kind] : [];
+  }))];
+}
+
+export function authoredLayer(document: RenderModel, id: string): number | undefined {
+  const index = document.presentation?.layers?.findIndex(layer => layer.includes(id));
+  return index !== undefined && index >= 0 ? index + 1 : undefined;
+}
+
 /** Product geometry budgets shared by the full canvas and its preview. */
 export function projectLayoutOptions(
   document: RenderModel,
@@ -392,14 +409,16 @@ export function projectLayoutOptions(
   positionMode: GraphLayoutOptions['positionMode'] = 'preferred',
 ): GraphLayoutOptions {
   const visibleGroups = new Set(projection.graph.nodes.filter(node => node.kind === 'group').map(node => node.id));
+  const hasNodeSelector = [...projection.cards.values()].some(card => card.kind === 'group' && card.expanded && card.aggregated);
   return {
     groupLayouts: Object.fromEntries(Object.entries(document.presentation?.groupLayouts ?? {})
       .filter(([id]) => visibleGroups.has(id))),
     direction: document.presentation?.direction ?? 'RIGHT',
     layers: projectLayoutLayers(document, projection),
     aspectRatio: 1.6,
-    spacing: 32,
-    groupPadding: { top: 108, right: 20, bottom: 20, left: 20 },
+    ...canvasRoutingOptions,
+    spacing: 64,
+    groupPadding: { top: hasNodeSelector ? 160 : 112, right: 32, bottom: 32, left: 32 },
     positions: projectPositions(document, projection),
     positionMode,
   };

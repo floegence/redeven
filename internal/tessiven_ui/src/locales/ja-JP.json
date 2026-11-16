@@ -83,6 +83,7 @@
   "objectMenu": "オブジェクトの操作",
   "canvasMenu": "キャンバスの操作",
   "logicalGroup": "論理グループ",
+  "businessLayer": "レイヤー {number}",
   "nodeCount": "ノード数：{count}",
   "selectedNode": "ノード",
   "expandNodes": "ランタイムノードを表示",

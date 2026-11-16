@@ -83,6 +83,7 @@
   "objectMenu": "Objektaktionen",
   "canvasMenu": "Arbeitsflächenaktionen",
   "logicalGroup": "Logische Gruppe",
+  "businessLayer": "Ebene {number}",
   "nodeCount": "Knoten: {count}",
   "selectedNode": "Knoten",
   "expandNodes": "Laufzeitknoten anzeigen",

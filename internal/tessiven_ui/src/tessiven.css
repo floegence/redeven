@@ -16,7 +16,7 @@
   --ts-group-2: color-mix(in oklab, var(--ts-icon-blue) 5%, var(--card));
   --ts-group-3: color-mix(in oklab, var(--ts-icon-purple) 5%, var(--card));
   --ts-group: var(--ts-group-0);
-  --ts-group-line: color-mix(in oklab, var(--border) 85%, var(--foreground));
+  --ts-group-line: color-mix(in oklab, var(--border) 65%, var(--foreground));
   --ts-network: #b3cbb3;
   --ts-storage: #e5bda5;
   --ts-glyph: #765597;
@@ -257,12 +257,16 @@
   color: var(--foreground);
   font-size: 24px;
 }
-.tessiven-thumbnail-host { border-top: 2px solid var(--border); }
 .tessiven-thumbnail-group {
-  border-style: solid;
+  border-style: dashed;
   border-color: var(--ts-group-line);
-  background: color-mix(in srgb, var(--ts-group) 38%, var(--card));
+  background: var(--ts-group);
 }
+.tessiven-thumbnail-group .tessiven-thumbnail-header { background: transparent; }
+.tessiven-thumbnail-group[data-tone='1'] { --ts-group: var(--ts-group-1); }
+.tessiven-thumbnail-group[data-tone='2'] { --ts-group: var(--ts-group-2); }
+.tessiven-thumbnail-group[data-tone='3'] { --ts-group: var(--ts-group-3); }
+
 .tessiven-thumbnail-header {
   display: flex;
   align-items: center;
@@ -746,27 +750,29 @@
 .tessiven-canvas .floe-graph__minimap-viewport {
   fill: transparent;
 }
+.tessiven .floe-graph__minimap-groups { stroke-dasharray: 3 2; }
 .tessiven-group-mark {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
   flex: none;
-  border: 1px solid var(--ts-line);
-  border-radius: 8px;
-  color: var(--ts-icon-slate);
-  background: color-mix(in oklab, var(--card) 70%, transparent);
+  border: 1px dashed var(--ts-group-line);
+  border-radius: 6px;
+  color: var(--ts-muted);
+  background: transparent;
+  font: 600 11px/1 var(--font-mono, monospace);
 }
 .tessiven-group-mark svg { width: 15px; height: 15px; }
 .tessiven-group {
   color: var(--ts-ink);
   height: 100%;
-  border: 1px solid var(--ts-group-line);
-  border-radius: 14px;
+  border: 1px dashed var(--ts-group-line);
+  border-radius: 10px;
   background: var(--ts-group);
   padding: 14px 18px;
   box-sizing: border-box;
-  box-shadow: 0 2px 5px rgb(0 0 0 / 3%), 0 10px 24px rgb(0 0 0 / 3%);
+  box-shadow: none;
   transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 .tessiven-group[data-expanded='true'] {
@@ -788,7 +794,16 @@
   gap: 8px;
   height: 30px;
 }
+.tessiven-group-heading { min-width: 0; flex: 1; }
+.tessiven-group-heading > small {
+  display: block;
+  color: var(--ts-muted);
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: .06em;
+}
 .tessiven-group > header strong {
+  display: block;
   font-size: 14px;
   font-weight: 600;
   min-width: 0;
@@ -831,8 +846,11 @@
   justify-content: space-between;
   color: var(--ts-muted);
   font-size: 10px;
-  margin: 8px 0 12px;
+  gap: 12px;
+  margin: 12px 0;
 }
+.tessiven-group-caption > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tessiven-group-caption > span:last-child { flex: none; }
 .tessiven-group-services {
   display: flex;
   flex-direction: column;
@@ -1053,9 +1071,11 @@
   text-overflow: ellipsis;
 }
 .tessiven-node > header small {
-  font: 10px/1.4 var(--font-mono, monospace);
+  font: 10px/1.4 var(--font-sans, sans-serif);
   color: var(--ts-muted);
 }
+.tessiven-node-responsibilities { display: block; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; white-space: nowrap; }
+.tessiven-node-responsibilities > span { display: inline-block; margin-right: 8px; vertical-align: middle; }
 .tessiven-node > header button {
   font-size: 20px;
   padding: 3px;
@@ -1121,6 +1141,9 @@
 .tessiven-canvas [data-selected='true'] > :is(.tessiven-group, .tessiven-node, .tessiven-resource) {
   border-color: var(--ts-linked);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ts-linked) 55%, transparent), 0 8px 24px rgb(0 0 0 / 5%);
+}
+.tessiven-canvas [data-selected='true'] > .tessiven-group {
+  box-shadow: none;
 }
 .tessiven-node-body {
   padding: 8px 10px;
@@ -1307,7 +1330,7 @@
 .tessiven-unplaced[data-placement="missing"] small {
   color: var(--ts-icon-amber);
 }
-.tessiven :is([data-kind='web'], [data-kind='workload']) {
+.tessiven :is([data-kind='api'], [data-kind='web'], [data-kind='workload']) {
   --ts-glyph: var(--ts-icon-blue);
 }
 .tessiven :is([data-kind='worker'], [data-kind='queue'], [data-kind='scheduler'],

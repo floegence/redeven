@@ -83,6 +83,7 @@
   "objectMenu": "Ações do objeto",
   "canvasMenu": "Ações da tela",
   "logicalGroup": "Grupo lógico",
+  "businessLayer": "Camada {number}",
   "nodeCount": "Nós: {count}",
   "selectedNode": "Nó",
   "expandNodes": "Mostrar nós de execução",

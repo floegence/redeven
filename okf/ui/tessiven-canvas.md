@@ -7,21 +7,21 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Published Floe owns graph mechanics; Tessiven supplies topology,document navigation,lifecycle and Flower context. Saved-document reads change neither revision nor authority. Adapters preserve identity/selection and failures stay visible without route substitution. Canvas-owned conversations retain canonical execution and independent drafts.
+Floe owns graph mechanics; Tessiven owns topology, navigation, lifecycle and scoped Flower context. Reads preserve revision/authority; failures remain visible without route substitution. Logical boundaries and declared responsibilities distinguish structure from entities.
 
 # Contract
 
 ## Canvas surfaces
 
-[Scoped operations](../ai/tessiven-runtime-operations.md) owns environments. Distinct responsibilities use distinct icons,repeated instances share. Cards/rows/details expose More,keyboard/pointer open,pins,tags,archive/restore,confirmed Delete. Published controls/view preference and lazy KeepAlive retain visited views,inactive unfocusable,preview suspension local,keyed rows,readonly/disconnect no mutation. Pins separate top section with direct unpin/focus retention. Tags suggestions/add/remove/Save/error,Cancel discards;filters survive mode,archive reversible.
+[Scoped operations](../ai/tessiven-runtime-operations.md) owns environments. Responsibilities use distinct icons. Cards/rows/details expose More, keyboard/pointer open, pins/tags, archive/restore and confirmed Delete. Published controls/view preference and lazy KeepAlive retain visited views,inactive unfocusable,preview suspension local,keyed rows,readonly/disconnect no mutation. Pins separate top section with direct unpin/focus retention. Tags suggestions/add/remove/Save/error,Cancel discards;filters survive mode,archive reversible.
 
-Delete names permanent versions/conversations and retained services/references. Cancel/Escape no effect,submit freezes version/target/disables dismissal. Busy/stale requires settlement/review;partial cleanup retry survives restart. Success releases Flower cache/library;external deletion invalidates. [Storage lifecycle](../architecture/tessiven-canvas-contract.md#permanent-deletion) owns effects.
+Delete identifies removed versions/chats and retained services/references. Cancel/Escape no effect,submit freezes version/target/disables dismissal. Busy/stale requires settlement/review;partial cleanup retry survives restart. Success releases Flower cache/library;external deletion invalidates. [Storage lifecycle](../architecture/tessiven-canvas-contract.md#permanent-deletion) owns effects.
 
 New canvas is local draft until explicit Send/Goal;examples/references/empty input create nothing. Reopen retains lifetime draft,precreation has no history/export/lifecycle,existing empty canvases preserved. Idempotent create freezes request/payload,assigns real canvas/context to frozen turn/settings before canonical admission,no provisional API ID. Local scope retains input;create retries vs canonical outbox stay distinct,late receipt never navigates another session. Examples fill/focus only,localized Tessiven/components/relations/validation/evidence boundaries,no hidden prompt expansion. Illustration claims no resources/required project directory;connected examples use authorized discovery/uncertainty. Examples wrap above measured composer,hide at submission until saved graph,never return for existing chat. Directory picker adds normalized deduped removable absolute ref without cwd/text/send;scope/interaction changes close rather than retarget.
 
 ## Navigation and rendering
 
-Canvas/thumbnail share upstream layout/visibility;positions order within rank,isolated positioned nodes included in fit. Listing/events/deeplinks await auth;reconnect neither replays navigation nor clears selection/queues mutation. Root overview has one directed connector/endpoint pair;host focus retains internal relations,no group self-loop. Expand/collapse never saves. Floe animates bounds/routes together, retains focus/selection, reverses from painted geometry and honors reduced motion. Tessiven reads cards reactively and uses theme surfaces.
+Canvas/thumbnail share layout/visibility; positions order within rank and fit includes isolated nodes. Listing/events/deeplinks await auth;reconnect neither replays navigation nor clears selection/queues mutation. Root overview has one directed connector/endpoint pair;host focus retains internal relations,no group self-loop. Expand/collapse never saves. Floe animates bounds/routes together, retains focus/selection, reverses from painted geometry and honors reduced motion. Cards read reactively. Logical groups use dashed, shadow-free boundaries; entities use solid neutral cards without color strips. Authored layers supply numbers/tones; declared service kinds supply responsibility text and service icons, never inferred host types. Headers avoid duplicate service glyphs. Canvas/preview share corner inset 24, obstacle clearance 24, spacing 64 and side padding 32.
 
 ## Document reading
 
@@ -29,7 +29,7 @@ View exact saved YAML lazily in themed read-only viewer with lines/guides/fold/f
 
 ## Relationship summaries
 
-Aggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. No raw-count expansion of all headers,hover/focus popups or100-reference truncation.
+Aggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. No raw-count header expansion, hover/focus popups or reference truncation.
 
 ## Flower replies
 
@@ -37,12 +37,12 @@ One themed title/transcript/composer,end padding preserves choices/actions outsi
 
 # Boundaries
 
-iOS shares TessivenGraph/Floe and validates canvas/version/object messages. Ask focuses without sending;failure no fallback route. Shared groupLayouts mapper,no extra engine/menu/router. Scene navigation never edits topology,culling never drops inspectable model,canonical indexes/Sets bound aggregation. Native hosts share exact callbacks/styles.
+iOS shares TessivenGraph/Floe and validates canvas/version/object messages. Ask focuses without sending;failure no fallback route. Shared groupLayouts mapper,no extra engine/menu/router. Navigation preserves topology; culling retains the inspectable model; indexes bound aggregation. Native hosts share callbacks/styles.
 
 ### Product verification
 
-Dev-server rendering is not connected Env proof. Both hosts must send/stream/menus;check_tessiven_model.mjs and TestE2E_TessivenRealProviderCreateEditRestart cover actual provider create/edit/history/reload/narrow/dark/restart/context receipts. Native process management requires separate real-service/authority/unknown checks. Remove credentials,keep source profiles unchanged.
+Dev rendering is not connected Env proof. Both hosts require send/stream/menu checks; model/E2E qualification covers provider create/edit/history/reload/narrow/dark/restart/context receipts. Native process management requires separate real-service/authority/unknown checks. Remove credentials,keep source profiles unchanged.
 
 # Evidence
 
-Tessiven graph-polish/organization/deferred/library/reference/document/lifecycle browser suites and Desktop service-canvas IPC cover exact identity/drafts/geometry/retries/native open-close-invalid paths.
+Graph-polish, arrow-clearance and lifecycle browser suites verify visual hierarchy, geometry, motion and identity; Desktop IPC verifies native open/close/invalid paths.

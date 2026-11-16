@@ -238,7 +238,9 @@ it.each([
     await document.fonts.ready;
     await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
     const group = host.querySelector<HTMLElement>('.tessiven-group')!;
-    expect(getComputedStyle(group).borderTopStyle).toBe('solid');
+    expect(getComputedStyle(group).borderTopStyle).toBe('dashed');
+    expect(getComputedStyle(group).boxShadow).toBe('none');
+    expect([...host.querySelectorAll('.tessiven-group-mark')].map(mark => mark.textContent)).toEqual(['01', '02', '03']);
     expect(
       group.querySelector('header strong')!.scrollWidth,
     ).toBeLessThanOrEqual(group.querySelector('header strong')!.clientWidth);
@@ -254,10 +256,15 @@ it.each([
     );
     await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
     expect(host.scrollWidth).toBeLessThanOrEqual(width);
-    for (const node of host.querySelectorAll<HTMLElement>('.tessiven-node'))
-      expect(getComputedStyle(node).backgroundColor).not.toBe(
-        'rgba(0, 0, 0, 0)',
-      );
+    for (const node of host.querySelectorAll<HTMLElement>('.tessiven-node')) {
+      expect(getComputedStyle(node).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(getComputedStyle(node).borderTopStyle).toBe('solid');
+      const header = getComputedStyle(node.querySelector('header')!);
+      expect(header.boxShadow).toBe('none');
+      expect(header.borderTopWidth).toBe('0px');
+    }
+    expect([...host.querySelectorAll('[data-node-id="app"] .tessiven-node-responsibilities [data-kind]')].map(el => el.getAttribute('data-kind'))).toEqual(['api']);
+    expect(host.querySelector('[data-node-id="db"] .tessiven-node-responsibilities')!.textContent).toBe(current.t('kind.database') + current.t('kind.cache'));
     await page.screenshot({
       element: host,
       path: `../../.vitest-attachments/graph-polish-${theme}-${width}-expanded.png`,

@@ -83,6 +83,7 @@
   "objectMenu": "객체 작업",
   "canvasMenu": "캔버스 작업",
   "logicalGroup": "논리 그룹",
+  "businessLayer": "계층 {number}",
   "nodeCount": "노드: {count}",
   "selectedNode": "노드",
   "expandNodes": "런타임 노드 표시",

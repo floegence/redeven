@@ -4,8 +4,9 @@ import {
   type GraphLayoutEngine,
   type GraphLayoutNode,
 } from '@floegence/floe-webapp-core/graph';
-import { projectCanvas, projectLayoutOptions } from './projection';
+import { projectCanvas, projectLayoutOptions, canvasRoutingOptions, authoredLayer, hostedKinds } from './projection';
 import { projectOverviewConnections } from './connections';
+import { Layers } from '@floegence/floe-webapp-core/icons';
 import { TessivenIcon } from './TessivenIcon';
 import type { RenderModel, TessivenText } from './types';
 
@@ -25,7 +26,7 @@ export function TessivenThumbnail(props: {
   const [layout] = createResource(projection, async (projected) => {
     try {
       const geometry = await props.engine.layout(projected.graph, { ...projectLayoutOptions(props.model, projected), routing: 'none' });
-      const edges = await props.engine.route(geometry, projectOverviewConnections(projected).edges);
+      const edges = await props.engine.route(geometry, projectOverviewConnections(projected).edges, canvasRoutingOptions);
       return { ...geometry, edges };
     } catch {
       return undefined;
@@ -39,18 +40,24 @@ export function TessivenThumbnail(props: {
     if (card.kind === 'node' || card.kind === 'group') {
       const hosted = [...new Set(card.instances.map(instance => instance.serviceRef))]
         .flatMap(id => services().has(id) ? [services().get(id)!] : []);
+      const kinds = hostedKinds(card.instances, services());
+      const layer = authoredLayer(props.model, node.id);
       return (
         <div
           class="tessiven-thumbnail-host"
           classList={{ 'tessiven-thumbnail-group': card.kind === 'group' }}
+          data-tone={((layer ?? 1) - 1) % 4}
         >
           <div class="tessiven-thumbnail-header">
-            <TessivenIcon kind={card.kind === 'group' ? 'tessiven' : 'node'} />
+            <Show when={card.kind === 'group'} fallback={<TessivenIcon kind="node" />}>
+              <span class="tessiven-group-mark"><Show when={layer} fallback={<Layers />}>{String(layer).padStart(2, '0')}</Show></span>
+            </Show>
             <strong>{node.label}</strong>
           </div>
           <Show when={card.kind === 'group'}>
-            <small>{props.t('nodeCount', { count: card.kind === 'group' ? card.nodes.length : 0 })}</small>
+            <small>{props.t('logicalGroup')} · {props.t('nodeCount', { count: card.kind === 'group' ? card.nodes.length : 0 })}</small>
           </Show>
+          <Show when={card.kind === 'node'}><small>{kinds.map(kind => props.t(`kind.${kind}`)).join(' · ')}</small></Show>
           <Show when={card.kind !== 'group' || !card.expanded}>
             <For each={hosted.slice(0, 4)}>
               {(service) => (

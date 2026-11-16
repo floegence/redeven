@@ -588,6 +588,8 @@ describe('Tessiven real graph interactions', () => {
       .toBe(1);
     const select = host.querySelector('select')!;
     expect(select.options).toHaveLength(16);
+    const member = host.querySelector('.tessiven-node')!.getBoundingClientRect();
+    expect(member.top - select.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(24 * member.width / 280);
     select.value = 'node-15';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await expect
@@ -637,7 +639,7 @@ describe('Tessiven real graph interactions', () => {
     expect(Number.parseFloat(node.style.left)).toBeLessThan(1000);
     expect(Number.parseFloat(node.style.top)).toBeLessThan(1000);
   });
-  it('preserves solid hierarchy across every published theme', async () => {
+  it('distinguishes logical boundaries from entity cards across every published theme', async () => {
     mount();
     await expect
       .poll(() => host.querySelectorAll('.tessiven-node').length)
@@ -650,7 +652,8 @@ describe('Tessiven real graph interactions', () => {
       await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
       const group = getComputedStyle(host.querySelector('.tessiven-group')!);
       const node = getComputedStyle(host.querySelector('.tessiven-node')!);
-      expect(group.borderStyle, preset.name).toBe('solid');
+      expect(group.borderStyle, preset.name).toBe('dashed');
+      expect(node.borderStyle, preset.name).toBe('solid');
       expect(node.backgroundColor, preset.name).not.toBe(group.backgroundColor);
       expect(
         getComputedStyle(host.querySelector('.tessiven-resource-name')!)

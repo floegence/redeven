@@ -92,6 +92,15 @@ it('previews shared physical hosts inside each logical group with full inventori
       .toEqual(['NameNode','ZooKeeper']);
   }
   expect(host.querySelector('.tessiven-preview-placeholder')).toBeNull();
+  for (const group of host.querySelectorAll('.tessiven-thumbnail-group'))
+    expect(getComputedStyle(group).borderTopStyle).toBe('dashed');
+  for (const node of host.querySelectorAll('.tessiven-thumbnail-host:not(.tessiven-thumbnail-group)')) {
+    const style = getComputedStyle(node);
+    expect(style.borderTopStyle).toBe('solid');
+    expect(style.borderTopColor).toBe(style.borderRightColor);
+    expect(style.borderTopWidth).toBe(style.borderRightWidth);
+    expect(getComputedStyle(node.querySelector('.tessiven-thumbnail-header')!).boxShadow).toBe('none');
+  }
   expect(host.querySelectorAll('[data-preview-edge]')).toHaveLength(1);
 });
 

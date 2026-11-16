@@ -83,6 +83,7 @@
   "objectMenu": "Actions de l’objet",
   "canvasMenu": "Actions du canevas",
   "logicalGroup": "Groupe logique",
+  "businessLayer": "Couche {number}",
   "nodeCount": "Nœuds : {count}",
   "selectedNode": "Nœud",
   "expandNodes": "Afficher les nœuds d’exécution",

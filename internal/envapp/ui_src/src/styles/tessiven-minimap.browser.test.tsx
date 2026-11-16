@@ -30,6 +30,7 @@ const painted = (color: string) => {
 it('matches main canvas colors in every theme with bounded paths and visible-only geometry', async () => {
   await page.viewport(1380, 860);
   const version = sharedHostsVersion('mixed');
+  version.document.presentation = { ...version.document.presentation, layers: version.document.groups!.map(group => [group.id]) };
   version.document.resources = [
     { id: 'network', name: 'External gateway', kind: 'load_balancer', endpoint: 'https://example.test' },
     { id: 'storage', name: 'Object storage', kind: 'object_store', endpoint: 's3://example' },
@@ -52,6 +53,7 @@ it('matches main canvas colors in every theme with bounded paths and visible-onl
     await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
     const groups = [...minimap.querySelectorAll('.floe-graph__minimap-groups')];
     expect(groups).toHaveLength(4);
+    expect(groups.every(group => getComputedStyle(group).strokeDasharray === '3px, 2px')).toBe(true);
     expect(new Set(groups.map(group => getComputedStyle(group).fill)).size).toBe(4);
     for (let tone = 0; tone < groups.length; tone++) {
       const card = host.querySelector(`.tessiven-group[data-tone="${tone}"]`)!;

@@ -83,6 +83,7 @@
   "objectMenu": "Acciones del objeto",
   "canvasMenu": "Acciones del lienzo",
   "logicalGroup": "Grupo lógico",
+  "businessLayer": "Capa {number}",
   "nodeCount": "Nodos: {count}",
   "selectedNode": "Nodo",
   "expandNodes": "Mostrar nodos de ejecución",

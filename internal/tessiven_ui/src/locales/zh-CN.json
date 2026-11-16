@@ -83,6 +83,7 @@
   "objectMenu": "对象操作",
   "canvasMenu": "画布操作",
   "logicalGroup": "逻辑分组",
+  "businessLayer": "第 {number} 层",
   "nodeCount": "节点：{count}",
   "selectedNode": "节点",
   "expandNodes": "显示运行时节点",

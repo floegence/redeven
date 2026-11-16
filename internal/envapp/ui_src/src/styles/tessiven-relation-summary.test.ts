@@ -29,7 +29,7 @@ describe('node pool relationship summaries', () => {
     expect(first.internalRelations.get('host-0')?.map(item => item.relation.id)).toEqual(['host-0-agent-call', 'host-0-ui-call']);
     expect(last.internalRelations.get('host-99')?.map(item => item.relation.id)).toEqual(['host-99-agent-call', 'host-99-ui-call']);
     expect(first.internalRelations.has('pool')).toBe(false);
-    expect(projectLayoutOptions(document, first).groupPadding?.top).toBe(108);
+    expect(projectLayoutOptions(document, first).groupPadding?.top).toBe(160);
   });
 
   it('separates endpoint identity, direction, protocol, granularity and locality without losing evidence', () => {

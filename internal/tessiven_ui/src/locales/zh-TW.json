@@ -83,6 +83,7 @@
   "objectMenu": "物件操作",
   "canvasMenu": "畫布操作",
   "logicalGroup": "邏輯群組",
+  "businessLayer": "第 {number} 層",
   "nodeCount": "節點：{count}",
   "selectedNode": "節點",
   "expandNodes": "顯示執行階段節點",

@@ -83,6 +83,7 @@
   "objectMenu": "Действия с объектом",
   "canvasMenu": "Действия с холстом",
   "logicalGroup": "Логическая группа",
+  "businessLayer": "Слой {number}",
   "nodeCount": "Узлы: {count}",
   "selectedNode": "Узел",
   "expandNodes": "Показать узлы среды выполнения",
