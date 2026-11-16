@@ -1,6 +1,7 @@
 import type { RedevenLocale } from "../i18n";
 export const automationMessages = {
   "en-US": {
+    askFlower: "Ask Flower", connectionActions: "Connection actions", removeConnection: "Remove connection",
     runView: {"details": "Work details", "iteration": "Iteration", "path": "Execution path", "overview": "Overview", "instance": "Execution item", "progress": "Execution progress", "settled": "finished", "unexpanded": "This block has not expanded yet.", "notStarted": "This step has not started."},
     flow: {
       enabled: "Enabled",
@@ -266,6 +267,7 @@ export const automationMessages = {
     pinnedVersion: "Pinned version",
   },
   "ko-KR": {
+    askFlower: "Flower에 질문", connectionActions: "연결 작업", removeConnection: "연결 삭제",
     runView: {"details": "작업 상세", "iteration": "반복", "path": "실행 경로", "overview": "개요", "instance": "실행 항목", "progress": "실행 진행률", "settled": "종료", "unexpanded": "이 블록은 아직 펼쳐지지 않았습니다.", "notStarted": "이 단계는 아직 시작되지 않았습니다."},
     flow: {
       enabled: "활성화됨",
@@ -530,6 +532,7 @@ export const automationMessages = {
     pinnedVersion: "고정 버전",
   },
   "es-ES": {
+    askFlower: "Preguntar a Flower", connectionActions: "Acciones de conexión", removeConnection: "Eliminar conexión",
     runView: {"details": "Detalles del trabajo", "iteration": "Iteración", "path": "Ruta de ejecución", "overview": "Vista general", "instance": "Elemento de ejecución", "progress": "Progreso de ejecución", "settled": "finalizados", "unexpanded": "Este bloque aún no se ha desplegado.", "notStarted": "Este paso aún no ha comenzado."},
     flow: {
       enabled: "Activado",
@@ -799,6 +802,7 @@ export const automationMessages = {
     pinnedVersion: "Versión fijada",
   },
   "ja-JP": {
+    askFlower: "Flower に質問", connectionActions: "接続の操作", removeConnection: "接続を削除",
     runView: {"details": "作業の詳細", "iteration": "反復", "path": "実行パス", "overview": "概要", "instance": "実行項目", "progress": "実行の進捗", "settled": "終了", "unexpanded": "このブロックはまだ展開されていません。", "notStarted": "このステップはまだ開始されていません。"},
     flow: {
       enabled: "有効",
@@ -1064,6 +1068,7 @@ export const automationMessages = {
     pinnedVersion: "固定バージョン",
   },
   "zh-CN": {
+    askFlower: "询问 Flower", connectionActions: "连线操作", removeConnection: "移除连线",
     runView: {"details": "工作详情", "iteration": "轮次", "path": "执行路径", "overview": "流程总览", "instance": "执行项", "progress": "执行进度", "settled": "已结束", "unexpanded": "此区块尚未展开执行。", "notStarted": "此步骤尚未开始。"},
     flow: {
       enabled: "已启用",
@@ -1326,6 +1331,7 @@ export const automationMessages = {
     pinnedVersion: "固定版本",
   },
   "pt-BR": {
+    askFlower: "Perguntar ao Flower", connectionActions: "Ações da conexão", removeConnection: "Remover conexão",
     runView: {"details": "Detalhes do trabalho", "iteration": "Iteração", "path": "Caminho de execução", "overview": "Visão geral", "instance": "Item de execução", "progress": "Progresso da execução", "settled": "finalizados", "unexpanded": "Este bloco ainda não foi expandido.", "notStarted": "Esta etapa ainda não começou."},
     flow: {
       enabled: "Ativado",
@@ -1591,6 +1597,7 @@ export const automationMessages = {
     pinnedVersion: "Versão fixada",
   },
   "de-DE": {
+    askFlower: "Flower fragen", connectionActions: "Verbindungsaktionen", removeConnection: "Verbindung entfernen",
     runView: {"details": "Arbeitsdetails", "iteration": "Durchlauf", "path": "Ausführungspfad", "overview": "Übersicht", "instance": "Ausführungselement", "progress": "Ausführungsfortschritt", "settled": "beendet", "unexpanded": "Dieser Block wurde noch nicht entfaltet.", "notStarted": "Dieser Schritt wurde noch nicht gestartet."},
     flow: {
       enabled: "Aktiviert",
@@ -1860,6 +1867,7 @@ export const automationMessages = {
     pinnedVersion: "Fixierte Version",
   },
   "fr-FR": {
+    askFlower: "Demander à Flower", connectionActions: "Actions sur la connexion", removeConnection: "Supprimer la connexion",
     runView: {"details": "Détails du travail", "iteration": "Itération", "path": "Chemin d’exécution", "overview": "Vue d’ensemble", "instance": "Élément exécuté", "progress": "Progression de l’exécution", "settled": "terminés", "unexpanded": "Ce bloc n’a pas encore été développé.", "notStarted": "Cette étape n’a pas encore commencé."},
     flow: {
       enabled: "Activé",
@@ -2128,6 +2136,7 @@ export const automationMessages = {
     pinnedVersion: "Version fixée",
   },
   "zh-TW": {
+    askFlower: "詢問 Flower", connectionActions: "連線操作", removeConnection: "移除連線",
     runView: {"details": "工作詳情", "iteration": "回合", "path": "執行路徑", "overview": "流程總覽", "instance": "執行項目", "progress": "執行進度", "settled": "已結束", "unexpanded": "此區塊尚未展開執行。", "notStarted": "此步驟尚未開始。"},
     flow: {
       enabled: "已啟用",
@@ -2390,6 +2399,7 @@ export const automationMessages = {
     pinnedVersion: "固定版本",
   },
   "ru-RU": {
+    askFlower: "Спросить Flower", connectionActions: "Действия со связью", removeConnection: "Удалить связь",
     runView: {"details": "Подробности работы", "iteration": "Итерация", "path": "Путь выполнения", "overview": "Обзор", "instance": "Элемент выполнения", "progress": "Ход выполнения", "settled": "завершено", "unexpanded": "Этот блок ещё не развёрнут.", "notStarted": "Этот шаг ещё не начат."},
     flow: {
       enabled: "Включён",

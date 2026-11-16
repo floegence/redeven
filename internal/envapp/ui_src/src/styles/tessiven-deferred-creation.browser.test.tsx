@@ -1,3 +1,4 @@
+import { GlobalFlowerContextMenu } from "../../../../flower_ui/src/GlobalFlowerContextMenu";
 import '../index.css';
 import '../ui/flower-feature.css';
 import { createSignal } from 'solid-js';
@@ -12,9 +13,11 @@ import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { CanvasFlowerTestSurface, canvasFlowerAdapter } from './tessiven-flower.test-support';
 
+const genericAsk = vi.fn();
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
 beforeEach(async () => {
+  genericAsk.mockClear();
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.deleteDatabase('redeven-flower-transport');
     request.onsuccess = () => resolve(); request.onerror = () => reject(request.error);
@@ -76,9 +79,10 @@ function mount(options: {
   const [canWrite, setCanWrite] = createSignal(true);
   const [openRequest, setOpenRequest] = createSignal<{ canvasID: string; nonce: number }>();
   dispose = render(() => <FloeProvider config={{ storage: { enabled: false } }}>
+    <GlobalFlowerContextMenu label="Ask Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
     <TessivenPage canWrite={canWrite()} t={tessivenText('en-US')} transport={{ request, subscribe: () => () => {} } as TessivenTransport}
       openRequest={openRequest()} registerPageContext={read => { readPage = read; }}
-      renderFlower={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} />} onOpenService={() => {}} />
+      renderFlower={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} />} onOpenService={() => {}} /></GlobalFlowerContextMenu>
   </FloeProvider>, host);
   return { request, launchTurn, canvases, creationIDs, setCanWrite, readPage: () => readPage(),
     open: (canvasID: string) => setOpenRequest({ canvasID, nonce: Date.now() }),
@@ -218,4 +222,26 @@ it('binds an explicit first Goal submission to the created canvas', async () => 
   expect(manageGoal.mock.calls[0][0]).toMatchObject({ operation: 'submit', new_thread: { tessiven_canvas_id: 'canvas-1' } });
   expect(runtime.launchTurn).not.toHaveBeenCalled();
   expect(host.querySelector('.tessiven-canvas-welcome')).toBeNull();
+});
+
+
+it('keeps fallback Ask Flower in the embedded canvas draft and never launches the general assistant', async () => {
+  const runtime = mount();
+  await newCanvas();
+  await editor().fill('Keep my unsent architecture question.');
+  await page.getByRole('button', { name: 'Canvases', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+  await expect.poll(() => document.activeElement?.tagName).toBe('TEXTAREA');
+  await expect.element(editor()).toHaveValue('Keep my unsent architecture question.');
+  expect(runtime.creates()).toHaveLength(0);
+  expect(runtime.launchTurn).not.toHaveBeenCalled();
+  expect(genericAsk).not.toHaveBeenCalled();
+  await send();
+  await expect.poll(() => runtime.launchTurn.mock.calls.length).toBe(1);
+  await editor().fill('Follow up within this canvas.');
+  await page.getByRole('button', { name: 'Canvases', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+  await expect.element(editor()).toHaveValue('Follow up within this canvas.');
+  expect(runtime.launchTurn).toHaveBeenCalledTimes(1);
+  expect(genericAsk).not.toHaveBeenCalled();
 });

@@ -1,3 +1,7 @@
+import { createFlowerAskScope } from "../../../../../flower_ui/src/FlowerAskScope";
+import type { FlowerEmbeddedConversation } from "../../../../../flower_ui/src/FlowerSurface";
+import { flowerPageContextSnapshot } from "../../../../../flower_ui/src/flowerPageContext";
+import type { CanvasSubject } from "./AutomationCanvas";
 import {
   For,
   batch,
@@ -120,6 +124,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [starterSession, setStarterSession] = createSignal<StarterSession>();
   const [editorID, setEditorID] = createSignal("");
   const [flowerMounted, setFlowerMounted] = createSignal(false);
+  const [flowerRequest, setFlowerRequest] = createSignal<FlowerEmbeddedConversation["request"]>();
+  let flowerRequestNonce = 0;
   let creation: Promise<Workflow> | undefined;
   const starterKey = (kind: Starter) => `${props.storageKey}:automation-starter:${kind}`;
   const [scope, setScope] = createSignal<string[]>([]);
@@ -317,6 +323,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setStarterSession(starter);
     setEditorID(starter ? item.id : readUIStorageJSON(composerKey(item.id), item.id));
     setFlowerMounted(false);
+    setFlowerRequest(undefined);
     setScope([]);
     const sequence = ++refreshSequence;
     runSelectionSequence++;
@@ -854,6 +861,35 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setTab("runs");
     await refreshRuns();
   }
+  const flowerDisabled = () => busy() || !ready() || !props.canWrite || !!flow()?.plugin || !props.renderFlower;
+  function prepareAsk(subject?: CanvasSubject, selection = "") {
+    const owner = editorID();
+    const current = flow();
+    const definition = draft();
+    const nodes = scopedNodes();
+    const label = subject?.kind === "node" ? nodes.find(node => node.id === subject.id)?.title
+      : subject?.kind === "edge" ? `${nodes.find(node => node.id === subject.source)?.title ?? subject.source} → ${nodes.find(node => node.id === subject.target)?.title ?? subject.target}` : definition?.title;
+    const context = flowerPageContextSnapshot({ environmentID: "", environmentName: "", capturedAtMs: Date.now(),
+      pageID: current?.id ?? owner, pageName: label || t("canvas"),
+      state: { surface: "automation_workflow_designer", workflow_id: starterSession() ? undefined : current?.id, revision: baseRevision(),
+        tab: tab(), run_id: tab() === "runs" || tab() === "context" ? run()?.id : undefined,
+        scope: [...scope()], subject: subject ?? { kind: "workflow", id: current?.id }, selection,
+        title: definition?.title, goal: definition?.goal,
+        nodes: subject?.kind === "node" ? nodes.filter(node => node.id === subject.id)
+          : subject?.kind === "edge" ? nodes.filter(node => node.id === subject.source || node.id === subject.target) : nodes.map(({ id, title, kind, depends_on }) => ({ id, title, kind, depends_on })),
+      } });
+    return async () => {
+      if (disposed || editorID() !== owner || flowerDisabled()) return;
+      await action(async () => {
+        await design();
+        if (disposed || editorID() !== owner || !flowerOpen() || !ready() || !canEdit()) return;
+        setFlowerRequest({ nonce: ++flowerRequestNonce, context });
+      });
+    };
+  }
+  const askScope = createFlowerAskScope(() => flow() ? {
+    disabled: flowerDisabled(), prepare: request => prepareAsk(undefined, request.selection),
+  } : undefined);
   async function design() {
     if (initialComposer()) setTab("canvas");
     if (starterSession() || thread() || editorID() !== flow()?.id) {
@@ -861,7 +897,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       setFlowerOpen(true);
       return;
     }
-    const current = dirty() ? await save() : flow();
+    const current = flow();
     if (!current) return;
     const result = await request<{ thread_id: string }>(
       `/workflows/${current.id}/designer`,
@@ -965,7 +1001,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     </label>
   );
   return (
-    <div class="automation-workspace" data-automation-workspace>
+    <div ref={askScope} class="automation-workspace" data-automation-workspace>
       <Show
         when={flow()}
         fallback={
@@ -1337,7 +1373,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   canvasControl = control;
                 }}
                 onFlower={() => void action(design)}
-                flowerDisabled={busy() || !props.canWrite || !!flow()?.plugin}
+                prepareAsk={prepareAsk}
+                flowerDisabled={flowerDisabled()}
               />}</Show>
             </div>
             <Show when={tab() === "runs" || tab() === "context"}>
@@ -2130,7 +2167,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </FloatingWindow>
           </Show>
           <Show when={flowerMounted() && props.renderFlower}>
-            <AutomationFlowerPanel threadID={thread()} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
+            <AutomationFlowerPanel threadID={thread()} request={flowerRequest()} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}
               onDraftPresence={present => { const session = starterSession(); if (present && session) writeUIStorageJSON(starterKey(session.kind), { session, definition: draft() }); }}

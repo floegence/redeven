@@ -16,6 +16,7 @@ export type AutomationFlowerSurfaceProps = {
 /** Canvas placement over one canonical Flower surface and its retained composer. */
 export function AutomationFlowerPanel(props: {
   threadID: string;
+  request?: FlowerEmbeddedConversation["request"];
   workflowID: string;
   open: boolean;
   canvasActive: boolean;
@@ -81,6 +82,7 @@ export function AutomationFlowerPanel(props: {
         embeddedConversation: {
           get scope() { return `automation:${props.workflowID}`; },
           get threadID() { return props.threadID; },
+          get request() { return props.request; },
           get placeholder() { return copy().placeholder; },
           htmlPreviews: false,
           onAccepted: props.onChanged,

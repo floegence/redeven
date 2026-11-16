@@ -1,3 +1,4 @@
+import { createFlowerAskScope } from "../../../../../flower_ui/src/FlowerAskScope";
 import '../../index.css';
 import { createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
@@ -98,4 +99,34 @@ it('keeps portal dialog body and title within their own context boundary', async
     expect(submitted.mock.lastCall![0].state).toBeUndefined();
   }
   registry.dispose();
+});
+
+
+it('routes scoped requests through their captured embedded owner and keeps unavailable scopes local', async () => {
+  const generic = vi.fn(), embedded = vi.fn();
+  const [label, setLabel] = createSignal('Original object');
+  const [disabled, setDisabled] = createSignal(false);
+  const Canvas = () => {
+    const scope = createFlowerAskScope(() => ({ disabled: disabled(), prepare: request => {
+      const frozen = { label: label(), selection: request.selection };
+      return () => embedded(frozen);
+    } }));
+    return <section ref={scope}><button>Embedded object</button></section>;
+  };
+  const host = document.createElement('div'); document.body.append(host);
+  dispose = render(() => <GlobalFlowerContextMenu label="Ask Flower" editingLabels={labels} onError={vi.fn()} prepare={() => generic}>
+    <Canvas /><button>Ordinary page</button>
+  </GlobalFlowerContextMenu>, host);
+  await page.getByRole('button', { name: 'Embedded object' }).click({ button: 'right' });
+  setLabel('Changed after opening');
+  await page.getByRole('menuitem', { name: 'Ask Flower' }).click();
+  expect(embedded).toHaveBeenCalledWith({ label: 'Original object', selection: '' });
+  expect(generic).not.toHaveBeenCalled();
+  setDisabled(true);
+  await page.getByRole('button', { name: 'Embedded object' }).click({ button: 'right' });
+  await expect.element(page.getByRole('menuitem', { name: 'Ask Flower' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  await page.getByRole('button', { name: 'Ordinary page' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ask Flower' }).click();
+  expect(generic).toHaveBeenCalledOnce();
 });

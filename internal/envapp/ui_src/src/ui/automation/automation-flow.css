@@ -100,7 +100,7 @@
 }
 .automation-edges .automation-edge-hit {
   stroke: transparent;
-  stroke-width: 18px;
+  stroke-width: var(--automation-edge-hit-width);
   pointer-events: stroke;
   cursor: pointer;
   outline: none;
@@ -377,7 +377,7 @@
 .automation-edges g:focus-visible {
   outline: none;
 }
-.automation-edges g:focus-visible .automation-edge-line {
+.automation-edges g:is(.is-selected, :focus-visible) .automation-edge-line {
   stroke: var(--primary);
   stroke-width: 2.5px;
 }

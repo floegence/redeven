@@ -1,4 +1,5 @@
-import type { JSX } from 'solid-js';
+import { onCleanup, type JSX } from 'solid-js';
+import { createFlowerAskScopes, FlowerAskScopes } from './FlowerAskScope';
 import { ContextMenuActions, type ContextMenuRequest, type ContextMenuEditingLabels } from '@floegence/floe-webapp-core/ui';
 import { FlowerContextMenuIcon } from './icons/FlowerSoftAuraIcon';
 
@@ -11,10 +12,15 @@ export function GlobalFlowerContextMenu(props: {
   prepare: (request: ContextMenuRequest) => () => void;
   children: JSX.Element;
 }) {
-  return <ContextMenuActions enabled={props.enabled} label={props.label} zIndex={5100} portalScope="viewport"
+  const scopes = createFlowerAskScopes();
+  onCleanup(() => scopes.dispose());
+  return <FlowerAskScopes.Provider value={scopes}><ContextMenuActions enabled={props.enabled} label={props.label} zIndex={5100} portalScope="viewport"
     editing={{ labels: props.editingLabels, onError: props.onError }}
-    actions={request => [{ id: 'assistant.ask.flower', label: props.label, disabled: props.disabled,
-      icon: () => <FlowerContextMenuIcon />, onSelect: props.prepare(request) }]}>
+    actions={request => {
+      const owner = scopes.captureTarget(request.target)?.value;
+      return [{ id: 'assistant.ask.flower', label: props.label, disabled: owner ? owner.disabled : props.disabled,
+        icon: () => <FlowerContextMenuIcon />, onSelect: owner ? owner.prepare(request) : props.prepare(request) }];
+    }}>
     {props.children}
-  </ContextMenuActions>;
+  </ContextMenuActions></FlowerAskScopes.Provider>;
 }

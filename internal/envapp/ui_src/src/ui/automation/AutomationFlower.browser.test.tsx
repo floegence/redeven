@@ -1,5 +1,9 @@
+import { GlobalFlowerContextMenu } from "../../../../../flower_ui/src/GlobalFlowerContextMenu";
 import "../../index.css";
 import "../flower-feature.css";
+import { FlowerContextSource } from "../../../../../flower_ui/src/FlowerContextSource";
+import { AIReadinessBoundary } from "../flower/AIReadinessBoundary";
+import type { AIReadinessController, AIReadinessSnapshot } from "../flower/aiReadiness";
 import { createSignal } from "solid-js";
 import { createFlowerComposerDraftCoordinator } from "../../../../../flower_ui/src";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
@@ -34,6 +38,12 @@ beforeEach(() => {
 });
 let runtime: FlowerSurfaceAdapter;
 let mounts = 0;
+const genericAsk = vi.fn();
+function AutomationHost() {
+  return <GlobalFlowerContextMenu label="询问 Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
+    <EnvAutomationPage />
+  </GlobalFlowerContextMenu>;
+}
 const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank", designerThreadID: "news-design", creates: 0, designs: 0, routes: [] as string[], definition: undefined as Definition | undefined }));
 vi.mock("../pages/EnvAIPage", () => ({
   EnvAIPage: (props: EnvAIPageProps) => {
@@ -44,8 +54,13 @@ vi.mock("../pages/EnvAIPage", () => ({
       if (props.prepareTurnRoute) fixture.routes.push(await props.prepareTurnRoute(input.client_request_id));
       return base.launchTurn(input);
     } };
+    const ready = (): AIReadinessSnapshot => ({ state: "ready", reason_code: "", retryable: false, safe_to_retry: false });
+    const controller: AIReadinessController = { snapshot: ready, loading: () => false, retryPending: () => false,
+      busyStartedAt: () => null, startupElapsedMs: () => null, longStartupReadySequence: () => 0,
+      refresh: async () => ready(), retry: async () => ready(), stop: async () => ready(), resume: async () => ready(), pause: () => {}, dispose: () => {} };
     return (
-      <FlowerSurface
+      <FlowerContextSource id="flower:conversation" pageID="ai" pageName="Flower" mode="overlay">
+      <AIReadinessBoundary controller={controller} embedded presentation="companion" onOpenUpdate={() => {}} onOpenPermissions={() => {}} onReviewIssues={() => {}} canRetryGeneration focusEnabled={props.engaged ?? true} renderContent={() => <FlowerSurface
         draftCoordinator={props.draftCoordinator}
         presentation={props.presentation}
         engaged={props.engaged}
@@ -59,7 +74,7 @@ vi.mock("../pages/EnvAIPage", () => ({
           tn: (key, count, params) =>
             i18n.tn(key as EnvAppTranslationKey, count, params),
         })}
-      />
+      />} /></FlowerContextSource>
     );
   },
 }));
@@ -163,7 +178,7 @@ it.each(["light", "dark"])(
     const dispose = render(
       () => (
         <I18nProvider>
-          <EnvAutomationPage />
+          <AutomationHost />
         </I18nProvider>
       ),
       host,
@@ -184,6 +199,12 @@ it.each(["light", "dark"])(
     await expect
       .element(page.getByText("日报流程已经准备好了。", { exact: true }))
       .toBeVisible();
+    // Exercise the actual Environment context/readiness nesting, not a direct child surface.
+    const surface = host.querySelector<HTMLElement>(".automation-flower-layer .flower-surface-embedded")!;
+    expect(getComputedStyle(surface).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    const graph = host.querySelector<HTMLElement>(".automation-infinite")!;
+    const graphBounds = graph.getBoundingClientRect();
+    expect(document.elementFromPoint(graphBounds.right - 100, graphBounds.top + 100)?.closest(".automation-infinite")).toBe(graph);
     // The workflow title is another textbox; the retained Flower editor is the textarea.
     const editor = document.querySelector<HTMLTextAreaElement>(
       ".automation-flower-window textarea",
@@ -248,9 +269,28 @@ it.each(["light", "dark"])(
       .last()
       .click();
     await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
-    await page
-      .getByRole("button", { name: "用 Flower 设计", exact: true })
-      .click();
+    const target = host.querySelector<HTMLButtonElement>(".automation-node")!;
+    const nodeID = target.closest<HTMLElement>("[data-node-id]")!.dataset.nodeId!;
+    await userEvent.click(target, { button: "right" });
+    await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
+    await expect.poll(() => document.activeElement).toBe(editor);
+    await expect.poll(() => document.querySelector("[data-reference-kind=page_context]")?.textContent).toContain(target.getAttribute("aria-label"));
+    expect(genericAsk).not.toHaveBeenCalled();
+    await userEvent.click(document.querySelector<HTMLButtonElement>(".flower-composer-reference-chip-remove")!);
+    await page.getByRole("button", { name: "关闭", exact: true }).last().click();
+    await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
+    await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+    expect(document.querySelector("[data-reference-kind=page_context]")).toBeNull();
+    expect(editor.value).toContain("重点关注开源");
+    await page.getByRole("button", { name: "关闭", exact: true }).last().click();
+    await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
+    await userEvent.click(target, { button: "right" });
+    await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
+    await expect.poll(() => document.querySelector("[data-reference-kind=page_context]")?.textContent).toContain(target.getAttribute("aria-label"));
+    await expect.poll(() => document.querySelector(".automation-flower-window")?.closest("[data-floating-presence]")?.getAttribute("data-floating-presence")).toBe("open");
+    await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
+    await page.screenshot({ path: `__screenshots__/canvas-scoped-ask-${theme}.png` });
+    expect(vi.mocked(base.launchTurn)).not.toHaveBeenCalled();
     expect(document.querySelector(".automation-flower-window textarea")).toBe(
       editor,
     );
@@ -264,6 +304,10 @@ it.each(["light", "dark"])(
     expect(vi.mocked(base.launchTurn).mock.calls[0][0].thread_id).toBe(
       "news-design",
     );
+    const sent = vi.mocked(base.launchTurn).mock.calls[0][0];
+    expect((sent.context_action as { context: unknown[] })?.context).toEqual([expect.objectContaining({ kind: "text_snapshot", content: expect.stringContaining(`subject.id: ${nodeID}`) })]);
+    expect(JSON.stringify(sent.context_action)).toContain("workflow_id: news");
+    expect(fixture.routes.at(-1)).toBe("/_redeven_proxy/api/automation/workflows/news/designer-turns");
     await page.getByRole("button", { name: "关闭", exact: true }).last().click();
     await page.getByRole("button", { name: "流程设置", exact: true }).click();
     await page.getByRole("button", { name: "工作目录", exact: true }).click();
@@ -297,7 +341,7 @@ it.each([
   const host = document.createElement("div");
   host.style.cssText = `width:${width}px;height:900px`;
   document.body.append(host);
-  const dispose = render(() => <I18nProvider><EnvAutomationPage /></I18nProvider>, host);
+  const dispose = render(() => <I18nProvider><AutomationHost /></I18nProvider>, host);
   onTestFinished(() => {
     dispose(); host.remove(); localStorage.clear(); document.documentElement.classList.remove("dark");
     fixture.designerThreadID = "news-design";
@@ -399,7 +443,7 @@ it.each([
   host.style.cssText = `width:${width}px;height:900px`;
   document.body.append(host);
   mounts = 0;
-  const dispose = render(() => <I18nProvider><EnvAutomationPage /></I18nProvider>, host);
+  const dispose = render(() => <I18nProvider><AutomationHost /></I18nProvider>, host);
   onTestFinished(() => {
     dispose(); host.remove(); localStorage.clear(); document.documentElement.classList.remove("dark"); fixture.starter = "news";
   });
@@ -469,11 +513,18 @@ it("keeps a new starter ephemeral through typing and reopening, then binds its f
   };
   const host = document.createElement("div"); host.style.cssText = "width:1440px;height:900px"; document.body.append(host);
   mounts = 0;
-  const dispose = render(() => <I18nProvider><EnvAutomationPage /></I18nProvider>, host);
+  const dispose = render(() => <I18nProvider><AutomationHost /></I18nProvider>, host);
   onTestFinished(() => { dispose(); host.remove(); localStorage.clear(); fixture.routes = []; fixture.definition = undefined; });
   await page.getByRole("button", { name: /Blank workflow/ }).first().click();
   await expect.element(page.getByRole("heading", { name: "What would you like to automate?", exact: true })).toBeVisible();
   let editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
+  await expect.poll(() => document.querySelector("[data-reference-kind=page_context]")).not.toBeNull();
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).first().click();
+  await expect.poll(() => document.querySelector("[data-reference-kind=page_context]")).not.toBeNull();
+  editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
   await userEvent.fill(editor, "Keep my unsent workflow request");
   expect(fixture.creates).toBe(0); expect(fixture.designs).toBe(0);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
@@ -492,7 +543,7 @@ it("keeps a new starter ephemeral through typing and reopening, then binds its f
   expect(fixture.creates).toBe(1);
   expect(fixture.routes).toEqual(["/_redeven_proxy/api/automation/workflows/news/designer-turns"]);
   await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
-  expect(mounts).toBe(3);
+  expect(mounts).toBe(4);
   await userEvent.fill(editor, "Keep the next request");
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await page.getByRole("button", { name: "Design with Flower", exact: true }).click();

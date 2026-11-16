@@ -4,7 +4,7 @@
   z-index: 24;
   pointer-events: none;
 }
-.automation-flower-layer > .flower-surface-embedded {
+.automation-flower-layer .flower-surface-embedded {
   display: block;
   height: 100%;
   min-height: 0;

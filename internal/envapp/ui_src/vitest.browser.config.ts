@@ -164,6 +164,19 @@ export default mergeConfig(viteConfig, defineConfig({
           if (cancel) await page.keyboard.press('Escape');
           await page.mouse.up();
         },
+        automationEdgeClick: async ({ page }, index = 0, button: 'left' | 'right' = 'left') => {
+          const frame = await frameForSelector(page, '.automation-canvas');
+          const canvas = frame.locator('.automation-canvas').first();
+          const bounds = await canvas.boundingBox();
+          const point = await canvas.evaluate((element, index) => {
+            const path = element.querySelectorAll<SVGPathElement>('.automation-edge-hit')[index];
+            const point = path.getPointAtLength(path.getTotalLength() * 0.3).matrixTransform(path.getScreenCTM()!);
+            const rect = element.getBoundingClientRect();
+            return { x: (point.x - rect.x) / rect.width, y: (point.y - rect.y) / rect.height };
+          }, index);
+          if (!bounds) throw new Error('Automation canvas unavailable');
+          await page.mouse.click(bounds.x + point.x * bounds.width, bounds.y + point.y * bounds.height, { button });
+        },
         automationConnect: async ({ page }, sourceID: string, targetID: string, cancel = false) => {
           const frame = await frameForSelector(page, '.automation-canvas');
           const source = await frame.locator(`[data-node-id="${sourceID}"] .automation-port-out`).boundingBox();

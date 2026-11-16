@@ -603,7 +603,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   initialContextAction?: ContextActionEnvelope;
   /** Explicit references selected by the user for the current composer. */
   contextAction?: ContextActionEnvelope;
-  request?: Readonly<{ nonce: number; prompt?: string }>;
+  /** Explicit host request: retain the draft, replace its page reference, then focus. */
+  request?: Readonly<{ nonce: number; prompt?: string; context?: FlowerPageContextSnapshot }>;
   placeholder?: string;
   emptyContent?: JSX.Element;
   composerContext?: JSX.Element;
@@ -7487,15 +7488,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!id || id === previous || id === selectedThreadID()) return;
     untrack(() => selectThread(id));
   }, { defer: true }));
-  createEffect(on(() => props.embeddedConversation?.request?.nonce, (nonce, previousNonce) => {
-    const request = props.embeddedConversation?.request;
-    if (!nonce || nonce === previousNonce || !request) return;
+  let consumedEmbeddedRequest: { scope: string; nonce: number } | undefined;
+  createEffect(() => {
+    const embedded = props.embeddedConversation;
+    const request = embedded?.request;
+    if (!embedded || !request?.nonce || (consumedEmbeddedRequest?.scope === embedded.scope && consumedEmbeddedRequest.nonce === request.nonce)
+      || !surfaceEngaged() || pendingThreadSelection()) return;
+    const operation = currentComposerDraftOperation();
+    if (draftSubmissionActive(reactiveDraftSnapshotFor(operation.sessionKey).value)) return;
+    consumedEmbeddedRequest = { scope: embedded.scope, nonce: request.nonce };
     untrack(() => {
-      if (request.prompt !== undefined) updateComposerSessionText(currentComposerSessionKey(), request.prompt);
+      if (request.context) {
+        const reference = { ...request.context, kind: 'page_context' as const, local_id: secureRandomUUID() };
+        const result = operation.session.mutate(value => ({ ...value,
+          references: [...value.references.filter(item => item.kind !== 'page_context'), reference],
+        }));
+        updateComposerSessionDraft(operation.sessionKey, draft => ({ ...draft, references: result.snapshot.value.references }));
+      }
+      if (request.prompt !== undefined) updateComposerSessionText(operation.sessionKey, request.prompt);
       returnToChat();
       requestComposerFocus();
     });
-  }));
+  });
 
   const updateTranscriptNearBottom = () => {
     const direction = transcriptScroll.onScroll();
@@ -10391,7 +10405,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const notify = props.embeddedConversation?.onDraftChange;
     untrack(() => notify?.(snapshot));
   });
-  createEffect(() => props.embeddedConversation?.onDraftPresence?.(composerChatDraftHasRawText() || composerHasAttachments() || composerHasExplicitReferences()));
+  createEffect(() => props.embeddedConversation?.onDraftPresence?.(composerChatDraftHasRawText() || composerHasAttachments() || composerHasReferences()));
   const composerSlashCommand = createMemo(() => {
     if (goalCommand()) return { kind: 'intent' as const, command: '/goal' as const, operation: 'set' as const, text: goalCommand()!.text };
     if (composerHistoryBrowsing()) return { kind: 'none' as const };

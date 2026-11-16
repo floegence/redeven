@@ -1,3 +1,4 @@
+import { createFlowerAskScope } from "../../flower_ui/src/FlowerAskScope";
 import type { JSX } from 'solid-js';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import {
@@ -227,6 +228,19 @@ export function TessivenPage(props: {
     if (value) askSelection(value, prompt);
     else if (editorID() && flowerSession()) flowerSession()!.update({ ...flowerRequest()!, prompt, nonce: ++flowerSelectionNonce });
   };
+  const askScope = createFlowerAskScope(() => editorID() ? {
+    disabled: !props.canWrite || props.ready === false || props.visible === false,
+    prepare: () => {
+      const owner = editorID();
+      const value = selection();
+      const frozen = value ? { ...value, object_refs: [...value.object_refs] } : undefined;
+      return () => {
+        if (disposed || editorID() !== owner || !props.canWrite || props.ready === false || props.visible === false) return;
+        if (frozen) askSelection(frozen);
+        else ask();
+      };
+    },
+  } : undefined);
   const removeFlowerReference = (objectRef: string) => {
     const session = canvasSession(canvas()?.id);
     if (!session?.request().selection) return;
@@ -577,7 +591,7 @@ export function TessivenPage(props: {
       day: 'numeric',
     });
   return (
-    <section class="tessiven" aria-label="Tessiven">
+    <section ref={askScope} class="tessiven" aria-label="Tessiven">
       <header
         class={`tessiven-toolbar redeven-resource-header${props.standalone ? ' tessiven-toolbar--standalone' : ''}`}
         data-redeven-desktop-titlebar-drag-region={props.standalone ? 'true' : undefined}

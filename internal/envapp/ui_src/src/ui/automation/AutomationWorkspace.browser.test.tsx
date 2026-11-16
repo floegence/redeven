@@ -9,6 +9,7 @@ import { automationText } from "./messages";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
+    automationEdgeClick: (index?: number, button?: "left" | "right") => Promise<void>;
     automationConnect: (sourceID: string, targetID: string, cancel?: boolean) => Promise<void>;
     automationGesture: (
       selector: string,
@@ -19,6 +20,7 @@ declare module "vitest/browser" {
     automationDrop: (label: string) => Promise<void>;
   }
 }
+import { GlobalFlowerContextMenu } from "../../../../../flower_ui/src/GlobalFlowerContextMenu";
 import { AutomationWorkspace } from "./AutomationWorkspace";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { AutomationRunFiles } from "./AutomationRunFiles";
@@ -28,6 +30,7 @@ import type { Workflow, Definition, Schedule, Run } from "./api";
 import axe from "axe-core";
 import { LocalApiError } from "../services/localApi";
 const state = vi.hoisted(() => ({
+  genericAsk: 0,
   saved: undefined as Definition | undefined,
   revision: 1,
   schedule: undefined as Schedule | undefined,
@@ -216,6 +219,7 @@ afterEach(() => {
   dispose?.();
   host?.remove();
   localStorage.clear();
+  state.genericAsk = 0;
   state.saved = undefined;
   state.revision = 1;
   state.schedule = undefined;
@@ -244,12 +248,13 @@ async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, s
   document.body.append(host);
   dispose = render(
     () => (
+      <GlobalFlowerContextMenu label="Ask Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => () => { state.genericAsk++; }}>
       <AutomationWorkspace
         canWrite={typeof canWrite === "function" ? canWrite() : canWrite}
         storageKey="acceptance"
         previewFile={path => state.previews.push(path)}
         renderFlower={renderTestFlower}
-      />
+      /></GlobalFlowerContextMenu>
     ),
     host,
   );
@@ -2110,4 +2115,116 @@ it.each(["cancel", "retry"] as const)("supports run %s and then inspects a separ
   await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe("completed");
   await expect.element(page.getByRole("button", { name: "Stop run", exact: true })).not.toBeInTheDocument();
   expect(document.querySelector(".automation-run-inspector")).not.toBeNull();
+});
+
+
+it("opens node and connection menus, removes the dependency, and restores it with undo", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Research", exact: true }).click({ button: "right" });
+  await expect.element(page.getByRole("menuitem", { name: "Ask Flower", exact: true })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  const hit = host.querySelector<SVGPathElement>(".automation-edge-hit")!;
+  const point = hit.getPointAtLength(hit.getTotalLength() * 0.3).matrixTransform(hit.getScreenCTM()!);
+  expect(document.elementFromPoint(point.x, point.y)).toBe(hit);
+  await commands.automationEdgeClick(0, "right");
+  await expect.element(page.getByRole("menuitem", { name: "Remove connection", exact: true })).toBeVisible();
+  await page.screenshot({ path: "__screenshots__/automation-connection-menu.png" });
+  await page.getByRole("menuitem", { name: "Remove connection", exact: true }).click();
+  expect(host.querySelectorAll(".automation-edge-hit")).toHaveLength(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(host.querySelectorAll(".automation-edge-hit")).toHaveLength(1);
+  await commands.automationEdgeClick();
+  await userEvent.keyboard("{Delete}");
+  expect(host.querySelectorAll(".automation-edge-hit")).toHaveLength(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved?.nodes.find(node => node.id === "render")?.depends_on).toEqual([]);
+  expect(state.genericAsk).toBe(0);
+});
+
+it("routes a canvas-level Ask Flower to the workflow designer without submitting", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Unsaved workflow title");
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Ask Flower", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Message Flower", exact: true })).toBeVisible();
+  expect(state.genericAsk).toBe(0);
+  expect(state.flowerSurface?.embeddedConversation.scope).toBe("automation:flow");
+  expect(state.flowerSurface?.embeddedConversation.threadID).toBe("design-thread");
+  expect(state.saved).toBeUndefined();
+  expect(state.flowerSurface?.embeddedConversation.request?.context?.content).toContain("Unsaved workflow title");
+});
+
+
+it("keeps edge and node selection exclusive and captures the exact connection for Flower", async () => {
+  await mount(1200, true, false);
+  await commands.automationEdgeClick();
+  await page.getByRole("button", { name: "Research", exact: true }).click({ button: "right" });
+  await userEvent.keyboard("{Escape}");
+  await userEvent.keyboard("{Delete}");
+  expect(host.querySelector('[data-node-id="research"]')).toBeNull();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(host.querySelectorAll(".automation-node")).toHaveLength(2);
+  await commands.automationEdgeClick(0, "right");
+  await page.getByRole("menuitem", { name: "Ask Flower", exact: true }).click();
+  await expect.poll(() => state.flowerSurface?.embeddedConversation.request?.context?.content).toContain("subject.kind: edge");
+  const context = state.flowerSurface!.embeddedConversation.request!.context!.content;
+  expect(context).toContain("subject.source: research"); expect(context).toContain("subject.target: render");
+  expect(state.genericAsk).toBe(0);
+});
+
+
+it("removes nested condition connections without retaining branch metadata and undoes the exact edit", async () => {
+  state.saved = { ...starterDefinition("blank", key => automationText("en-US", key), "provider/model", "/work"),
+    title: "Morning research", nodes: [
+      { id: "research", title: "Research", kind: "parallel", steps: [
+        { id: "condition", title: "Check evidence", kind: "condition" },
+        { id: "task", title: "Publish evidence", kind: "task", depends_on: ["condition"], branches: { condition: "false" } },
+      ] },
+      { id: "render", title: "Report", kind: "task", depends_on: ["research"] },
+    ] };
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Open block Research", exact: true }).click();
+  await commands.automationEdgeClick(0, "right");
+  await page.getByRole("menuitem", { name: "Remove connection", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].steps![1]).toMatchObject({ depends_on: [], branches: {} });
+  expect(state.saved.nodes[1].depends_on).toEqual(["research"]);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].steps![1]).toMatchObject({ depends_on: ["condition"], branches: { condition: "false" } });
+});
+
+it("keeps read-only connection actions disabled for both menus and keyboard", async () => {
+  await mount(1200, false, false);
+  await commands.automationEdgeClick(0, "right");
+  await expect.element(page.getByRole("menuitem", { name: "Remove connection", exact: true })).toBeDisabled();
+  await expect.element(page.getByRole("menuitem", { name: "Ask Flower", exact: true })).toBeDisabled();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.keyboard("{Delete}");
+  expect(host.querySelectorAll(".automation-edge-hit")).toHaveLength(1);
+  expect(state.saved).toBeUndefined();
+});
+
+
+it("freezes workflow facts when the node menu opens", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Research", exact: true }).click({ button: "right" });
+  // A subsequent in-memory edit must not change the context captured by this menu.
+  const title = host.querySelector<HTMLInputElement>('input[aria-label="Workflow"]')!;
+  expect(title).not.toBeNull();
+  title.value = "Later title"; title.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  await page.getByRole("menuitem", { name: "Ask Flower", exact: true }).click();
+  await expect.poll(() => state.flowerSurface?.embeddedConversation.request?.context?.content).toContain("title: Morning research");
+  expect(state.flowerSurface?.embeddedConversation.request?.context?.content).not.toContain("Later title");
+});
+
+
+it("keeps connection hit targets usable when the canvas is zoomed out", async () => {
+  await mount(1200, true, false);
+  for (let index = 0; index < 3; index++) await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  const hit = host.querySelector<SVGPathElement>(".automation-edge-hit")!;
+  const point = hit.getPointAtLength(hit.getTotalLength() * 0.3).matrixTransform(hit.getScreenCTM()!);
+  expect(document.elementFromPoint(point.x, point.y + 6)).toBe(hit);
+  await commands.automationEdgeClick(0, "right");
+  await expect.element(page.getByRole("menuitem", { name: "Remove connection", exact: true })).toBeVisible();
 });

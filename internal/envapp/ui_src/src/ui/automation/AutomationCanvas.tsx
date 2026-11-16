@@ -51,6 +51,7 @@ export function FlowThumbnail(props: { nodes: FlowNode[] }) {
   );
 }
 export type Point = { x: number; y: number };
+export type CanvasSubject = { kind: "node"; id: string } | { kind: "edge"; source: string; target: string };
 type View = Point & { scale: number };
 export type CanvasControl = {
   positions: () => Record<string, Point>;
@@ -87,6 +88,7 @@ export function AutomationCanvas(props: {
   onControl: (control: CanvasControl | undefined) => void;
   onLayoutChange: (previous: Record<string, Point>) => void;
   onFlower: () => void;
+  prepareAsk?: (subject?: CanvasSubject) => () => void;
   flowerDisabled: boolean;
 }) {
   const editable = () => props.canEdit && !props.inspect;
@@ -114,6 +116,10 @@ export function AutomationCanvas(props: {
   const [linkPreview, setLinkPreview] = createSignal<Point>();
   const [linkTarget, setLinkTarget] = createSignal("");
   const [selectedEdge, setSelectedEdge] = createSignal<{ source: string; target: string }>();
+  createEffect(() => {
+    const edge = selectedEdge();
+    if (edge && (props.selected || !dependencies(props.nodes.find(node => node.id === edge.target)).includes(edge.source))) setSelectedEdge(undefined);
+  });
   let linkDrag: { pointer: number; element: HTMLElement; x: number; y: number; moved: boolean } | undefined;
   let suppressLinkClick = false;
   const validLink = (source: string, target: string) => source !== target && !descendants(props.nodes, target).has(source) && !dependencies(props.nodes.find(n => n.id === target)).includes(source) && props.nodes.find(n => n.id === target)?.kind !== "trigger";
@@ -154,9 +160,11 @@ export function AutomationCanvas(props: {
   }
   const [menu, setMenu] = createSignal<{
     id?: string;
+    edge?: { source: string; target: string };
+    ask?: () => void;
     x: number;
     y: number;
-    owner: HTMLElement;
+    owner: HTMLElement | SVGElement;
     point: Point;
   }>();
   let host!: HTMLDivElement, menuElement: HTMLDivElement | undefined;
@@ -289,7 +297,7 @@ export function AutomationCanvas(props: {
   const dismiss = (restore = false) => {
     const owner = menu()?.owner;
     setMenu(undefined);
-    if (restore) owner?.focus();
+    if (restore) (owner?.isConnected ? owner : host)?.focus({ preventScroll: true });
   };
   onMount(() => {
     const outside = (event: PointerEvent) => {
@@ -298,15 +306,18 @@ export function AutomationCanvas(props: {
     document.addEventListener("pointerdown", outside, true);
     onCleanup(() => document.removeEventListener("pointerdown", outside, true));
   });
-  const openMenu = (event: MouseEvent | KeyboardEvent, id?: string) => {
+  const openMenu = (event: MouseEvent | KeyboardEvent, id?: string, edge?: { source: string; target: string }) => {
     event.preventDefault();
     event.stopPropagation();
-    const owner = event.currentTarget as HTMLElement,
+    const owner = event.currentTarget as HTMLElement | SVGElement,
       bounds = owner.getBoundingClientRect();
     const x = event instanceof MouseEvent ? event.clientX : bounds.left + 24,
       y = event instanceof MouseEvent ? event.clientY : bounds.top + 24;
-    if (id) props.onSelect(id);
-    setMenu({ id, x, y, owner, point: world(x, y) });
+    props.onSelect(id ?? "");
+    setSelectedEdge(edge);
+    setLinkSource("");
+    const ask = props.prepareAsk?.(edge ? { kind: "edge", ...edge } : id ? { kind: "node", id } : undefined);
+    setMenu({ id, edge, ask, x, y, owner, point: world(x, y) });
     requestAnimationFrame(() =>
       menuElement
         ?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')
@@ -410,10 +421,14 @@ export function AutomationCanvas(props: {
         }}
         onCanvasContextMenu={(event) => {
           if (props.inspect) return;
+          props.onSelect("");
+          setSelectedEdge(undefined);
+          setLinkSource("");
           setMenu({
             x: event.clientX,
             y: event.clientY,
             point: { x: event.worldX, y: event.worldY },
+            ask: props.prepareAsk?.(),
             owner: host,
           });
           requestAnimationFrame(() =>
@@ -423,15 +438,17 @@ export function AutomationCanvas(props: {
           );
         }}
       >
-        <svg class="automation-edges">
+        {viewport => <>
+        <svg class="automation-edges" style={{ "--automation-edge-hit-width": `${18 / viewport().scale}px` }}>
           <For each={points()}>{target => <For each={dependencies(target.node)}>{id => {
             const source = () => points().find(p => p.node.id === id);
             const path = () => source() ? curve({ x: source()!.x + WIDTH, y: source()!.y + HEIGHT / 2 }, { x: target.x, y: target.y + HEIGHT / 2 }) : "";
             const chosen = () => selectedEdge()?.source === id && selectedEdge()?.target === target.node.id;
-            return <Show when={source()}><g classList={{ "is-selected": chosen() }} role={props.inspect ? undefined : "button"} tabindex={props.inspect ? undefined : "0"} aria-label={`${source()!.node.title} → ${target.node.title}`} data-floe-canvas-interactive="true" onPointerDown={event => { event.stopPropagation(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); } if ((event.key === "Delete" || event.key === "Backspace") && editable()) { event.preventDefault(); event.stopPropagation(); props.onDisconnect?.(id, target.node.id); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } }}>
+            return <Show when={source()}><g classList={{ "is-selected": chosen() }} role={props.inspect ? undefined : "button"} tabindex={props.inspect ? undefined : "0"} aria-label={`${source()!.node.title} → ${target.node.title}`} aria-pressed={props.inspect ? undefined : chosen()} data-floe-canvas-interactive="true" onContextMenu={event => openMenu(event, undefined, { source: id, target: target.node.id })}
+              onPointerDown={event => { event.stopPropagation(); if (event.button !== 0) return; dismiss(); props.onSelect(""); setLinkSource(""); setSelectedEdge({ source: id, target: target.node.id }); event.currentTarget.focus({ preventScroll: true }); }} onKeyDown={event => {
+                if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openMenu(event, undefined, { source: id, target: target.node.id }); if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onSelect(""); setSelectedEdge({ source: id, target: target.node.id }); } if ((event.key === "Delete" || event.key === "Backspace") && editable()) { event.preventDefault(); event.stopPropagation(); props.onDisconnect?.(id, target.node.id); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } }}>
               <path d={path()} class="automation-edge-line" data-state={props.inspect ? props.status(target.node.id) : undefined} classList={{ "is-selected": chosen() || props.selected === id || props.selected === target.node.id }} />
               <path d={path()} class="automation-edge-hit" />
-              <rect x={(source()!.x + WIDTH + target.x) / 2 - 12} y={(source()!.y + target.y) / 2 + HEIGHT / 2 - 12} width="24" height="24" fill="transparent" pointer-events="all" />
               <Show when={target.node.branches?.[id]}><text x={(source()!.x + WIDTH + target.x) / 2} y={(source()!.y + target.y) / 2 + HEIGHT / 2 - 9}>{props.t(target.node.branches?.[id] === "true" ? "flow.matches" : "flow.otherwise")}</text></Show>
             </g></Show>;
           }}</For>}</For>
@@ -467,6 +484,7 @@ export function AutomationCanvas(props: {
                       suppressClick = false;
                       return;
                     }
+                    setSelectedEdge(undefined);
                     props.onEdit(id);
                   }}
                   onContextMenu={(event) => openMenu(event, id)}
@@ -516,6 +534,7 @@ export function AutomationCanvas(props: {
                     event.stopPropagation();
                     suppressClick = false;
                     props.onSelect(id);
+                    setSelectedEdge(undefined);
                     dismiss();
                     drag = {
                       id,
@@ -602,6 +621,7 @@ export function AutomationCanvas(props: {
             );
           }}
         </For>
+        </>}
       </InfiniteCanvas>
       <Show when={linkSource()}>
         <div class="automation-canvas-hint" role="status">
@@ -678,18 +698,19 @@ export function AutomationCanvas(props: {
         {(m) => (
           <SurfaceFloatingLayer
             position={{ x: m().x, y: m().y }}
-            owner={m().owner}
+            owner={m().owner instanceof HTMLElement ? m().owner as HTMLElement : host}
             boundary={host}
             estimatedSize={{ width: 216, height: 260 }}
             class="automation-context-menu"
             role="menu"
-            aria-label={props.t("stepActions")}
+            aria-label={props.t(m().edge ? "connectionActions" : "stepActions")}
             layerRef={(element) => {
               menuElement = element;
             }}
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
+              if (event.key === "Escape" || event.key === "Tab") {
                 event.preventDefault();
+                event.stopPropagation();
                 dismiss(true);
               }
               if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
@@ -715,10 +736,28 @@ export function AutomationCanvas(props: {
               }
             }}
           >
+            <Show when={m().ask && !props.inspect}>
+              <Button variant="ghost" role="menuitem" disabled={props.flowerDisabled} onClick={() => {
+                const target = m();
+                dismiss();
+                target.ask?.();
+              }}><FlowerIcon size={15} />{props.t("askFlower")}</Button>
+            </Show>
+            <Show when={m().edge}>
+              <For each={[m().edge!.source, m().edge!.target]}>{id => <Button variant="ghost" role="menuitem" onClick={() => { setSelectedEdge(undefined); props.onEdit(id); dismiss(); }}>
+                <SlidersHorizontal size={15} />{props.nodes.find(node => node.id === id)?.title ?? id}
+              </Button>}</For>
+              <Show when={!props.inspect}><Button variant="ghost-destructive" role="menuitem" disabled={!editable() || !props.onDisconnect} onClick={() => {
+                const edge = m().edge!;
+                props.onDisconnect?.(edge.source, edge.target);
+                setSelectedEdge(undefined); dismiss(); host.focus({ preventScroll: true });
+              }}><Trash2 size={15} />{props.t("removeConnection")}</Button></Show>
+            </Show>
+            <Show when={!m().edge}>
             <Show
               when={m().id}
               fallback={
-                <For each={kinds()}>
+                <For each={props.inspect ? [] : kinds()}>
                   {(kind) => (
                     <Button
                       variant="ghost"
@@ -783,6 +822,7 @@ export function AutomationCanvas(props: {
                 <Trash2 size={15} />
                 {props.t("remove")}
               </Button></Show>
+            </Show>
             </Show>
           </SurfaceFloatingLayer>
         )}
