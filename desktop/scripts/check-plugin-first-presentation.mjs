@@ -96,6 +96,23 @@ await session.run(async () => {
         sha256: inspection.inspected_hashes.package_sha256,
         pluginInstanceID: receipt.execution.plugin_instance_id, outcome: receipt.mutation_outcome });
     }
+    for (const installed of report.packages) {
+      let plugin = (await request('/_redevplugin/api/plugins/catalog/query', {})).plugins
+        .find(value => value.plugin_instance_id === installed.pluginInstanceID);
+      assert.ok(plugin, 'Installed public package appears in the authoritative catalog');
+      for (const permission of plugin.security_summary?.permissions ?? []) {
+        const granted = await request('/_redevplugin/api/plugins/permissions/grant', {
+          plugin_instance_id: plugin.plugin_instance_id, permission_id: permission.permission_id,
+          expected_policy_revision: plugin.policy_revision, expected_management_revision: plugin.management_revision,
+          expected_revoke_epoch: plugin.revoke_epoch,
+        });
+        assert.ok(granted.revisions, 'Permission grant supplies authoritative revisions');
+        plugin = { ...plugin, ...granted.revisions };
+      }
+      await waitFor(async () => (await request('/_redevplugin/api/plugins/catalog/query', {})).plugins
+        .some(value => value.plugin_instance_id === installed.pluginInstanceID && value.action_state?.can_open),
+      30000, 'Installed plugin can open after declared permission review');
+    }
     await page.reload();
     Object.assign(report, await verifyPluginFirstPresentation(page, evidence));
   } catch (error) {

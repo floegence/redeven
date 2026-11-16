@@ -30,8 +30,9 @@ packages and a second bridge. Mock containers alone do not qualify integration.
 ## First presentation qualification
 
 `desktop/scripts/check-plugin-first-presentation.mjs` uses a verified bundle,
-public Weather/Mind Map packages and isolated state. It holds real module or
-initial-data requests, changes theme during opening, samples revealed frames,
+public Weather/Mind Map packages and isolated state. It holds a module response
+or one original initialization bridge message, then forwards unchanged to the
+real Host/Worker over session HTTP. It changes theme during opening, samples frames,
 and checks retained DOM/input across modes and fresh identity after close.
 Reports bind package hashes and bundle identity; supervised cleanup is required.
 

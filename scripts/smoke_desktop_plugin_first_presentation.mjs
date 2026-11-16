@@ -5,7 +5,9 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 // Acceptance observes the real isolated plugin from the browser driver. Product
-// code never reads its DOM, intercepts its bridge or substitutes its resources.
+// code never reads its DOM or substitutes its resources. Restoration cases hold
+// one original bridge request in the test driver, then deliver it unchanged to
+// the real Host/Worker; session HTTP travels over the encrypted carrier.
 export async function verifyPluginFirstPresentation(page, reportRoot) {
   const cases = [];
   const definitions = [
@@ -48,7 +50,7 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
         await page.evaluate(value => window.redevenDesktopTheme.setSource(value), colorScheme);
         await page.reload();
         await switchMode('Activity');
-        await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
+        await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().press('ArrowDown');
         const tile = page.locator('[data-plugin-panel-tile]').filter({ hasText: plugin.name });
         await tile.waitFor();
         let release;
@@ -58,17 +60,37 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
         let finished;
         const handled = new Promise(resolve => { finished = resolve; });
         let intercepted = false;
-        const pattern = delayKind === 'module' ? '**/assets/index-*.js' : '**/_redevplugin/api/plugins/rpc';
+        const pattern = '**/assets/index-*.js';
+        let restoringFrame;
         const handler = async route => {
           const request = route.request();
-          const matches = delayKind === 'module'
-            ? new URL(request.url()).hostname.endsWith('.localhost')
-            : request.postDataJSON()?.method === plugin.method;
-          if (!matches || intercepted) return route.continue();
+          if (!new URL(request.url()).hostname.endsWith('.localhost') || intercepted) return route.continue();
           intercepted = true;
-          requested();
-          try { await released; await route.continue(); }
-          finally { finished(); }
+          if (delayKind === 'restoration') {
+            restoringFrame = request.frame();
+            await restoringFrame.evaluate(method => {
+              const original = MessagePort.prototype.postMessage;
+              MessagePort.prototype.postMessage = function(message, ...args) {
+                if (message?.type === 'redevplugin.bridge.call' && message.request?.method === method
+                    && !window.__heldInitialRequest) {
+                  MessagePort.prototype.postMessage = original;
+                  window.__heldInitialRequest = () => Reflect.apply(original, this, [message, ...args]);
+                  return;
+                }
+                return Reflect.apply(original, this, [message, ...args]);
+              };
+            }, plugin.method);
+            await route.continue();
+            finished();
+            try {
+              await restoringFrame.waitForFunction(() => Boolean(window.__heldInitialRequest), null, { timeout: 10000 });
+              requested();
+            } catch { /* The case owns the bounded missing-request diagnostic. */ }
+          } else {
+            requested();
+            try { await released; await route.continue(); }
+            finally { finished(); }
+          }
         };
         if (delayKind !== 'none') await page.route(pattern, handler);
         try {
@@ -81,7 +103,7 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
               if (!element.isConnected) return;
               const iframe = element.querySelector('iframe');
               window.__pluginHostFrames.push({ time: Date.now(), opening: Boolean(element.querySelector('[data-plugin-surface-opening]')),
-                revealed: Boolean(iframe && iframe.style.opacity === '1' && !iframe.inert) });
+                revealed: Boolean(iframe && getComputedStyle(iframe).opacity === '1' && !iframe.inert) });
               if (window.__pluginHostFrames.length < 1200) requestAnimationFrame(sample);
             };
             requestAnimationFrame(sample);
@@ -108,6 +130,7 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
             await page.screenshot({ path: path.join(reportRoot, `${plugin.name}-${colorScheme}-${delayKind}-waiting.png`) });
           }
           release();
+          if (restoringFrame) await restoringFrame.evaluate(() => { window.__heldInitialRequest(); delete window.__heldInitialRequest; });
           await surfaceWindow.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
           const iframe = await surfaceWindow.locator('iframe').elementHandle();
           const frame = await iframe.contentFrame();
@@ -164,7 +187,7 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
           await page.screenshot({ path: path.join(reportRoot, `${plugin.name}-${colorScheme}-${delayKind}-ready.png`) });
           await surfaceWindow.getByRole('button', { name: 'Close', exact: true }).click();
           await page.locator(selector).waitFor({ state: 'detached' });
-          await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
+          await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().press('ArrowDown');
           await page.locator('[data-plugin-panel-tile]').filter({ hasText: plugin.name }).click();
           const reopened = page.locator(selector).filter({ visible: true });
           await reopened.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
@@ -179,6 +202,7 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
           throw new Error(`${plugin.name}, ${colorScheme}, ${delayKind}: ${error.message}`, { cause: error });
         } finally {
           release();
+          if (restoringFrame) await restoringFrame.evaluate(() => { window.__heldInitialRequest?.(); delete window.__heldInitialRequest; }).catch(() => {});
           if (intercepted) await handled;
           if (delayKind !== 'none') await page.unroute(pattern, handler);
         }
