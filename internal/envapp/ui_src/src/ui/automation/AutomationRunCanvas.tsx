@@ -1,14 +1,16 @@
-import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
+import { For, Show, Suspense, createEffect, createMemo, createSignal, type JSX } from "solid-js";
 import { Button, FloatingWindow } from "@floegence/floe-webapp-core/ui";
 import { FileText, Layers } from "lucide-solid";
 import { AutomationCanvas, NodeIcon } from "./AutomationCanvas";
+import { AutomationRunOutputs } from "./AutomationRunOutputs";
 import { AutomationChoice } from "./AutomationChoice";
-import { executionGroups, runGraph } from "./runView";
+import { executionGroups, runGraph, nodeSummary, attemptDuration } from "./runView";
 import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import type { Run } from "./api";
 import "./automation-run.css";
 
 export function AutomationRunCanvas(props: {
+  ready?: boolean; onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void;
   active?: boolean; run: Run; storageKey: string; t: (key: string) => string;
   busy: boolean; canWrite: boolean;
   onResume: (attemptID: string) => void;
@@ -40,21 +42,18 @@ export function AutomationRunCanvas(props: {
     if (closing && graph().byID.get(selected())?.groups?.includes(id)) choose("");
   };
   createEffect(() => { if (selected() && !graph().byID.has(selected())) choose(""); });
-  const threadID = createMemo(() => attempt()?.thread_id);
-  // Flower owns its transcript outside the floating window's presence lifecycle.
-  const flower = createMemo(() => {
-    const thread = threadID();
-    if (!thread) return undefined;
-    return untrack(() => props.renderFlower?.({
-      get engaged() { return props.active !== false && !!selected(); },
-      get transcriptVisible() { return props.active !== false && !!selected(); },
-      embeddedConversation: {
-        get scope() { return `automation-run:${props.run.id}:${thread}`; },
-        threadID: thread,
-        render: parts => <><div class="automation-run-flower flower-surface flower-surface-companion"><div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}><div class="automation-flower-conversation">{parts.conversation}</div></div></div>{parts.actionOverlays}</>,
-      },
-    }));
-  });
+  const threadID = createMemo<string>(previous => attempt()?.thread_id || previous, "");
+  // One Flower owner per run: its canonical thread cache handles selection and history.
+  // Keep async readiness inside the inspector, never the surrounding page boundary.
+  const flower = <Suspense fallback={<div class="automation-run-reading" role="status">{props.t("runView.loading")}</div>}><Show when={!!threadID()}>{_ready => props.renderFlower?.({
+    get engaged() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },
+    get transcriptVisible() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },
+    embeddedConversation: {
+      get scope() { return `automation-run:${props.run.id}`; },
+      get threadID() { return threadID(); },
+      render: parts => <><div class="automation-run-flower flower-surface flower-surface-companion"><div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}><div class="automation-flower-conversation">{parts.conversation}</div></div></div>{parts.actionOverlays}</>,
+    },
+  })}</Show></Suspense>;
   const noop = () => {};
   return <div class="automation-run-canvas" ref={setBoundary}>
     <div class="automation-run-navigation">
@@ -62,6 +61,7 @@ export function AutomationRunCanvas(props: {
     </div>
     <div class="automation-run-stage">
       <AutomationCanvas active={props.active !== false} inspect canEdit={false} nodes={nodes()} expanded={expanded()} selected={selected()} storageKey={`${props.storageKey}:automation-run-view:${props.run.id}:root:`} t={props.t}
+        summary={id => nodeSummary(props.run, id)} detail={id => attemptDuration(graph().latest.get(id)?.at(-1))}
         status={id => graph().state(id)} progress={id => { const value = graph().progressFor(id); return value.total > 1 ? `${value.finished}/${value.total}` : undefined; }} blockCount={id => groupsFor(id).length}
         renderBlockControls={id => <Show when={groupsFor(id).length}><AutomationChoice label={`${props.t("runView.instance")} · ${graph().byID.get(id)?.title}`} value={groupFor(id)?.id ?? ""} items={groupsFor(id).map(item => ({ id: item.id, label: `${groupLabel(item)} · ${graph().progress(item.nodes).finished}/${graph().progress(item.nodes).total}` }))} onChange={group => {
           setChosenGroups(previous => ({ ...previous, [id]: group }));
@@ -69,6 +69,7 @@ export function AutomationRunCanvas(props: {
         }} /><span class="automation-status" data-state={graph().state(id)}>{props.t(`states.${graph().state(id)}`)}</span></Show>}
         onSelect={choose} onEdit={choose} onOpenBlock={openBlock} onAdd={noop} onDuplicate={noop} onRemove={noop} onConnect={noop} onUndo={noop} onRedo={noop} onControl={noop} onLayoutChange={noop} onFlower={noop} flowerDisabled />
     </div>
+    <AutomationRunOutputs active={props.active} run={props.run} ready={props.ready} t={props.t} onPreview={props.onPreview} onOpenDirectory={props.onOpenDirectory} onFiles={props.onFiles} />
     <Show when={inspected()}><FloatingWindow open={props.active !== false && !!selected() && !!current()} onOpenChange={open => { if (!open) choose(""); }} boundary={boundary()} title={current()?.title ?? props.t("runView.details")} titleIcon={<NodeIcon kind={current()?.kind ?? "task"} size={18} />}
       defaultPosition={{ x: Math.max(12, (boundary()?.clientWidth ?? 1200) - 580), y: 64 }} defaultSize={{ width: 560, height: 640 }} minSize={{ width: 300, height: 280 }} compactBelow={620} viewportInsets={{ top: 56, bottom: 70, left: 12, right: 12 }} labels={{ close: props.t("close"), maximize: props.t("expand"), restore: props.t("restore") }} class="automation-run-inspector" zIndex={20}
       footer={<Show when={props.run.workspace_ready || props.run.artifacts.length}><Button variant="ghost" size="sm" onClick={props.onFiles}><FileText size={14} />{props.t(props.run.definition.format === 2 ? "flow.files" : "artifacts")}</Button></Show>}>
@@ -97,7 +98,7 @@ export function AutomationRunCanvas(props: {
             </div>}</Show>
           </aside>
         }><div class="automation-run-flower-layer" data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true">
-          {flower()}
+          {flower}
         </div></Show>
       </div></Show>
     </FloatingWindow></Show>

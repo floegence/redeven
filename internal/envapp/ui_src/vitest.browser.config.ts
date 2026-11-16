@@ -164,6 +164,30 @@ export default mergeConfig(viteConfig, defineConfig({
           if (cancel) await page.keyboard.press('Escape');
           await page.mouse.up();
         },
+        automationDragTrace: async ({ page }, selector: string, dx: number, dy: number) => {
+          const frame = await frameForSelector(page, selector);
+          const element = frame.locator(selector).first();
+          const rect = await element.boundingBox();
+          if (!rect) throw new Error('Missing drag target');
+          const x = rect.x + rect.width / 2, y = rect.y + 20;
+          await page.mouse.move(x, y); await page.mouse.down();
+          const samples = [];
+          for (let step = 1; step <= 20; step++) {
+            const sx = dx * step / 20, sy = dy * step / 20;
+            await page.mouse.move(x + sx, y + sy);
+            const now = (await element.boundingBox())!;
+            samples.push({ x: now.x - rect.x - sx, y: now.y - rect.y - sy });
+          }
+          await page.mouse.up();
+          const end = (await element.boundingBox())!;
+          samples.push({ x: end.x - rect.x - dx, y: end.y - rect.y - dy });
+          return samples;
+        },
+        automationWheel: async ({ page }, selector: string, delta: number) => {
+          const frame = await frameForSelector(page, selector);
+          await frame.locator(selector).first().hover();
+          await page.mouse.wheel(0, delta);
+        },
         automationEdgeClick: async ({ page }, index = 0, button: 'left' | 'right' = 'left') => {
           const frame = await frameForSelector(page, '.automation-canvas');
           const canvas = frame.locator('.automation-canvas').first();

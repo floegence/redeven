@@ -1191,7 +1191,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               <div class="automation-grid">
                 <For each={filtered()}>
                   {(item) => (
-                    <article class="automation-library-card">
+                    <article class="automation-library-card" onContextMenu={event => {
+                      event.preventDefault(); event.stopPropagation();
+                      event.currentTarget.querySelector<HTMLElement>(".automation-card-menu")?.click();
+                    }} onKeyDown={event => { if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
+                      event.preventDefault(); event.stopPropagation();
+                      event.currentTarget.querySelector<HTMLElement>(".automation-card-menu")?.click();
+                    } }}>
                     <Button
                       variant="ghost"
                       class="automation-flow-card"
@@ -1225,12 +1231,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     </Button>
                     <div class="automation-card-actions"><Dropdown trigger={<Ellipsis size={17} />} triggerAriaLabel={`${authorizationCopy().actions}: ${item.definition.title}`} triggerClass="automation-card-menu" align="end"
                       disabled={!ready() || busy()} items={[
-                        { id: "edit", label: authorizationCopy().edit },
+                        { id: "edit", label: authorizationCopy().edit, icon: () => <SlidersHorizontal size={15} /> },
+                        { id: "run", label: t("run"), icon: () => <Play size={15} />, disabled: !props.canWrite },
+                        { id: "flower", label: t("askFlower"), icon: () => <FlowerIcon size={15} />, disabled: !props.canWrite || !!item.plugin || !props.renderFlower },
+                        { id: "settings", label: t("settings"), icon: () => <SlidersHorizontal size={15} /> },
                         { id: "runs", label: t("runs"), disabled: !item.activity },
                         { id: "delete", label: t("delete"), tone: "danger", disabled: !props.canWrite },
                       ]} onSelect={id => {
                         if (id === "delete") { setArchiveTarget(clone(item)); return; }
-                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "runs") showHistory(); });
+                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "runs") showHistory(); else if (id === "run") await runNow(); else if (id === "flower") await design(); else if (id === "settings") setInspector("workflow"); });
                       }} /></div>
                     </article>
                   )}
@@ -1438,7 +1447,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 <Show when={current().id} keyed>{runID => <>
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
                     <AutomationRunCanvas run={current()} active={tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
-                      onFiles={() => setRunPage("files")} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
+                      ready={ready()} onPreview={props.previewFile} onOpenDirectory={props.openFiles} onFiles={() => setRunPage("files")} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
                   <Show when={runPage() === "context"}>
                     <section class="automation-run-context" aria-label={t("context")}>

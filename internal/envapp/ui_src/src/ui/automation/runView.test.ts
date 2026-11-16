@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { attemptState, executionGroups, runGraph } from "./runView";
+import { attemptState, executionGroups, runGraph, nodeSummary, attemptDuration } from "./runView";
 import type { FlowNode, Run } from "./api";
 const task = (id: string): FlowNode => ({ id, kind: "task", title: id });
 const run = (execution: FlowNode[]): Run => ({ id: "run", workflow_id: "flow", definition_version: 1, definition: { title: "Snapshot", goal: "", model: "m", working_directory: "/", max_concurrent: 1, timeout_seconds: 60, allow_partial: false, nodes: [task("edited")] }, execution, status: "running", revision: 1, context_revision: 1, scheduled_at: "2026-11-15T00:00:00Z", attempts: [], contributions: [], artifacts: [] });
@@ -29,4 +29,18 @@ it("reports mixed legacy item outcomes and skips without hiding incomplete work"
   expect(attemptState(values)).toBe("submitted");
   expect(attemptState([])).toBe("pending");
   expect(attemptState([values[1]])).toBe("skipped");
+});
+
+it("uses current evidence and explicit summaries without inventing a result", () => {
+  const value = run([task("work")]);
+  value.attempts = [{ id: "old", node_id: "work", number: 1, state: "failed", error: "Old failure", invalidated: true, context_revision: 1 }, { id: "now", node_id: "work", number: 2, state: "completed", result: { summary: "Verified all services" }, context_revision: 1 }];
+  expect(nodeSummary(value, "work")).toBe("Verified all services");
+  value.attempts[1].result = { arbitrary: "Do not invent a summary" };
+  expect(nodeSummary(value, "work")).toBe("");
+  value.contributions = [{ id: "evidence", node_id: "work", kind: "finding", text: "Published observation", revision: 2, basis: 1, created_at: "2026-11-16T00:00:00Z" }];
+  expect(nodeSummary(value, "work")).toBe("Published observation");
+  value.contributions[0].invalidated = true;
+  expect(nodeSummary(value, "work")).toBe("");
+  expect(attemptDuration({ ...value.attempts[1], started_at: "2026-11-16T00:00:00Z", finished_at: "2026-11-16T00:01:05Z" })).toBe("1:05");
+  expect(attemptDuration({ ...value.attempts[1], started_at: "bad", finished_at: "bad" })).toBe("");
 });

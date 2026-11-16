@@ -34,3 +34,22 @@ it("expands in place, contains children, moves downstream work and restores the 
   expect(layoutCanvas(graph.nodes, positions, new Set())).toEqual(before);
   expect(before.find(item => item.node.id === "parallel/task")!.visible).toBe(false);
 });
+
+it("keeps manual translations independent of overlap and carries nested content with its parent", () => {
+  const graph = editorCanvasGraph(nodes), expanded = new Set(["parallel"]);
+  const before = layoutCanvas(graph.nodes, {}, expanded);
+  const parent = before.find(item => item.node.id === "parallel")!;
+  for (const distance of [10, 200, 500, -400]) {
+    const after = layoutCanvas(graph.nodes, { parallel: { x: parent.base.x + distance, y: parent.base.y + 20 } }, expanded);
+    for (const point of before) {
+      const next = after.find(item => item.node.id === point.node.id)!;
+      const moved = point.node.id === "parallel" || point.ancestors.includes("parallel");
+      expect(next.x - point.x).toBe(moved ? distance : 0);
+      expect(next.y - point.y).toBe(moved ? 20 : 0);
+    }
+  }
+  const child = before.find(item => item.node.id === "parallel/task")!;
+  const moved = layoutCanvas(graph.nodes, { [child.node.id]: { x: child.base.x + 350, y: child.base.y + 90 } }, expanded);
+  expect(moved.find(item => item.node.id === child.node.id)!.x - child.x).toBe(350);
+  expect(moved.find(item => item.node.id === "parallel")!.x).toBe(parent.x);
+});

@@ -47,3 +47,21 @@ export function executionGroups(nodes: FlowNode[]) {
   }
   return [...groups.values()];
 }
+
+/** Display only explicit receipt summaries or published contributions; never infer business results. */
+export function nodeSummary(run: Run, nodeID: string): string {
+  const latest = latestAttempts(run, nodeID);
+  const failure = latest.find(attempt => attempt.error)?.error;
+  if (failure) return failure;
+  const receipt = latest.at(-1)?.result;
+  if (typeof receipt === "string") return receipt;
+  if (receipt && typeof receipt === "object" && "summary" in receipt && typeof receipt.summary === "string") return receipt.summary;
+  const contribution = [...run.contributions].reverse().find(item => item.node_id === nodeID && !item.invalidated && item.text);
+  return contribution?.text ?? "";
+}
+export function attemptDuration(attempt: Attempt | undefined): string {
+  if (!attempt?.started_at || !attempt.finished_at) return "";
+  const seconds = Math.round((Date.parse(attempt.finished_at) - Date.parse(attempt.started_at)) / 1000);
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  return seconds < 60 ? `0:${String(seconds).padStart(2, "0")}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}

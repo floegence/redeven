@@ -10,6 +10,8 @@ import { automationText } from "./messages";
 declare module "vitest/browser" {
   interface BrowserCommands {
     automationEdgeClick: (index?: number, button?: "left" | "right") => Promise<void>;
+    automationDragTrace: (selector: string, dx: number, dy: number) => Promise<{x:number;y:number}[]>;
+    automationWheel: (selector: string, delta: number) => Promise<void>;
     automationConnect: (sourceID: string, targetID: string, cancel?: boolean) => Promise<void>;
     automationGesture: (
       selector: string,
@@ -23,6 +25,7 @@ declare module "vitest/browser" {
 import { GlobalFlowerContextMenu } from "../../../../../flower_ui/src/GlobalFlowerContextMenu";
 import { AutomationWorkspace } from "./AutomationWorkspace";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
+import { AutomationRunOutputs } from "./AutomationRunOutputs";
 import { AutomationRunFiles } from "./AutomationRunFiles";
 import { AutomationRunInput } from "./AutomationRunInput";
 import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
@@ -205,7 +208,7 @@ vi.mock("../services/sessionHTTP", () => ({
       state.filePaths.push(JSON.parse(options.body!).path);
       return state.fileCount
         ? Array.from({ length: state.fileCount }, (_, i) => ({ path: `result-${String(i).padStart(4, "0")}.txt`, directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }))
-        : [{ path: "outputs", directory: true, size: 0, modified: "2026-11-10T16:07:00Z" }, { path: "outputs/report.html", directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }];
+        : [...(JSON.parse(options.body!).path === "outputs" ? [] : [{ path: "outputs", directory: true, size: 0, modified: "2026-11-10T16:07:00Z" }]), { path: "outputs/report.html", directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }];
     }
     if (path.endsWith("/workflows/flow")) {
       await state.workflowWait;
@@ -569,7 +572,7 @@ it("inspects a saved run on a read-only canvas independent of the edited definit
   await page.getByRole("button", { name: /large/ }).click();
   await expect.poll(() => host.querySelectorAll(".automation-run-canvas .automation-node").length).toBe(1);
   await page.getByRole("button", { name: "Original task", exact: true }).click();
-  await expect.element(page.getByText("Keep the original evidence", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Original task", exact: true }).getByText("Keep the original evidence", { exact: true })).toBeVisible();
   expect(host.querySelectorAll(".automation-run-canvas .automation-port, .automation-run-canvas .automation-dock").length).toBe(0);
   await expect.element(page.getByRole("button", { name: "Save", exact: true })).not.toBeInTheDocument();
 });
@@ -1062,7 +1065,7 @@ it.each(["light", "dark"])(
       ).violations.map((v) => v.id),
     ).toEqual([]);
     await page.getByRole("button", { name: "文件", exact: true }).click();
-    await expect.element(page.getByText("report.html", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "report.html", exact: true })).toBeVisible();
     await page.screenshot({
       path: `__screenshots__/redesign-artifacts-${theme}.png`,
     });
@@ -1556,7 +1559,7 @@ it("collects typed manual input and previews actual run files", async () => {
   await page.getByRole("dialog", { name: "Run now", exact: true }).getByRole("button", { name: "Run now", exact: true }).click();
   expect(state.runRequest).toMatchObject({ entry: "start", input: { topic: "Energy policy", limit: 3 } });
   await page.getByRole("button", { name: "Files", exact: true }).click();
-  await expect.element(page.getByText("report.html", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "report.html", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "report.html", exact: true }).click();
   expect(state.previews).toEqual(["/runs/flow/large/outputs/report.html"]);
 });
@@ -2024,7 +2027,7 @@ it("keeps runtime scopes, iterations and viewport stable while progress updates"
   await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();
   expect(host.querySelectorAll(".automation-node-wrap:not(.is-hidden) > .automation-node")).toHaveLength(4);
   await page.getByRole("button", { name: "Inspect services", exact: true }).click();
-  await expect.element(page.getByText("All services are healthy.", { exact: false })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Inspect services", exact: true }).getByText("All services are healthy.", { exact: false })).toBeVisible();
   const node = host.querySelector('[data-node-id="east"]');
   const inspector = document.querySelector(".automation-run-inspector");
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
@@ -2043,7 +2046,7 @@ it("keeps runtime scopes, iterations and viewport stable while progress updates"
   await page.getByRole("button", { name: "Check readiness", exact: true }).click();
   expect(host.querySelector('[data-node-id="west-2"] .automation-node')?.getAttribute("data-state")).toBe("submitted");
   fixture.setRun(value => ({ ...value, revision: value.revision + 1, attempts: value.attempts.map(attempt => attempt.id === "a-west-2" ? { ...attempt, state: "completed", result: "Recovered" } : attempt) }));
-  await expect.element(page.getByText("Recovered", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Check readiness", exact: true }).getByText("Recovered", { exact: true })).toBeVisible();
   expect(host.querySelector('[data-node-id="west-2"] .automation-node')?.getAttribute("data-state")).toBe("completed");
   expect(host.querySelector('.automation-run-progress')?.textContent).toContain("1 / 3");
 });
@@ -2060,7 +2063,7 @@ it("allows inspection and navigation while refusing node, edge and reference edi
   expect(host.querySelectorAll('.automation-node')).toHaveLength(3);
   expect(host.querySelectorAll('.automation-port, .automation-dock, .automation-design-trigger, .automation-node-menu')).toHaveLength(0);
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
-  await expect.element(page.getByRole("menuitem", { name: "Work details", exact: true })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "View work", exact: true })).toBeVisible();
   expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
   await userEvent.keyboard("{Escape}");
   const transfer = new DataTransfer(); transfer.setData("application/x-redeven-node", "task"); transfer.setData("text/plain", "New reference");
@@ -2473,4 +2476,51 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
   const results = await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
   expect(results.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
   await page.screenshot({ path: `__screenshots__/inline-inspector-tail-${theme}-${width}.png` });
+});
+
+ it("keeps an expanded block attached to the pointer while crossing other nodes", async () => {
+  state.saved = { ...starterDefinition("blank", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", nodes: [
+    { id: "research", kind: "parallel", title: "Inspect regions", steps: [{ id: "east", kind: "task", title: "Inspect east" }] },
+    { id: "render", kind: "task", title: "Continue", depends_on: ["research"] },
+  ] };
+  await mount(1440, true, false);
+  await page.getByRole("button", { name: "Expand block Inspect regions", exact: true }).click();
+  await settleFloatingWindows();
+  const samples = await commands.automationDragTrace('[data-node-id="research"] > .automation-node', 450, 40);
+  expect(Math.max(...samples.map(p => Math.hypot(p.x,p.y)))).toBeLessThan(2);
+});
+
+it.each(["mouse", "keyboard"])("offers workflow management from the card %s context menu", async input => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  const card = page.getByRole("button", { name: /^Morning research/ });
+  if (input === "mouse") await card.click({ button: "right" });
+  else { (card.element() as HTMLElement).focus(); await userEvent.keyboard("{Shift>}{F10}{/Shift}"); }
+  for (const label of ["Edit workflow", "Run now", "Ask Flower", "Workflow settings", "Runs", "Delete workflow"])
+    await expect.element(page.getByRole("menuitem", { name: label, exact: true })).toBeVisible();
+  expect(state.genericAsk).toBe(0);
+  await page.getByRole("menuitem", { name: "Delete workflow", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(state.archived).toBe(false);
+});
+
+it("shows bounded final outputs on the canvas and opens the selected real file", async () => {
+  state.run = { ...runCanvasFixture(), id: "large", directory: "/runs/large", workspace_ready: true };
+  state.fileCount = 20;
+  const preview = vi.fn(), files = vi.fn();
+  const [run, setRun] = createSignal(state.run);
+  host = document.createElement("div"); document.body.append(host);
+  dispose = render(() => <AutomationRunOutputs run={run()} t={key => automationText("en-US", key)} onPreview={preview} onFiles={files} />, host);
+  await expect.poll(() => host.querySelectorAll(".automation-output-file").length).toBe(6);
+  const first = host.querySelector<HTMLButtonElement>(".automation-output-file")!;
+  await userEvent.click(first);
+  expect(preview).toHaveBeenCalledWith("/runs/large/result-0000.txt");
+  await page.getByRole("button", { name: "Show more files", exact: true }).click();
+  expect(files).toHaveBeenCalledTimes(1);
+  await userEvent.click(host.querySelector<HTMLButtonElement>(".automation-output-heading")!);
+  expect(host.querySelector(".automation-output-content")?.hasAttribute("inert")).toBe(true);
+  setRun({ ...state.run, revision: 3 });
+  expect(host.querySelector(".automation-output-content")?.hasAttribute("inert")).toBe(true);
+  setRun({ ...state.run, id: "other", workspace_ready: false });
+  await expect.element(page.getByText("No output files yet", { exact: true })).toBeVisible();
 });

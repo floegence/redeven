@@ -80,6 +80,8 @@ export type Contribution = {
   created_at: string;
 };
 export type Attempt = {
+  started_at?: string;
+  finished_at?: string;
   invalidated?: boolean;
   id: string;
   node_id: string;
