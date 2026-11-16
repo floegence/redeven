@@ -8488,7 +8488,56 @@
     "cacheInUse": "Detén este navegador administrado antes de borrar su caché.",
     "manageBrowsers": "Administrar navegadores",
     "browserCleanupScope": "Elimina recursos web en caché, código compilado y cachés gráficas de este perfil administrado. Conserva las sesiones, las cookies, el historial, los datos de sitios y las descargas.",
-    "iconCleanupScope": "Elimina los iconos de sitios web en caché. Se descargarán de nuevo cuando se necesiten."
+    "iconCleanupScope": "Elimina los iconos de sitios web en caché. Se descargarán de nuevo cuando se necesiten.",
+    "help": {
+      "about": "Acerca de {label}",
+      "keyframes": "Capturas de pantalla e imágenes conservadas por Flower a partir de acciones del equipo, lecturas y recortes. El historial, los reintentos y las ramas de conversación pueden necesitarlas. Limpiar la caché del navegador las conserva; el mantenimiento automático solo elimina una imagen tras confirmar que ninguna conversación la referencia.",
+      "browser": "Software del navegador y archivos auxiliares para la navegación administrada. Son necesarios y se conservan al limpiar la caché.",
+      "profiles": "Perfiles administrados con sesiones, cookies, historial, datos de sitios y descargas. Solo se limpian las cachés regenerables indicadas abajo.",
+      "browserDatabase": "Base de datos conservada de una implementación anterior del navegador. El entorno de ejecución actual no la modifica ni la incluye en la limpieza segura de caché.",
+      "browserExtension": "Archivos de extensiones conservados en una ubicación de instalación anterior. La limpieza de caché no los elimina ni comprueba si un navegador aún los usa.",
+      "finder": "Metadatos de visualización de carpetas del Finder de macOS, no contenido de conversaciones. Esta página no permite borrar archivos arbitrarios.",
+      "ownedItem": "Datos gestionados por {owner}. El nombre de un archivo o carpeta no indica si es seguro borrarlo. Use las acciones de limpieza de la función responsable.",
+      "files": "Número de archivos y enlaces simbólicos, incluidos los de subcarpetas. No se recorren los destinos de enlaces.",
+      "folders": "Número de subcarpetas, sin incluir esta ubicación ni los destinos de enlaces.",
+      "otherItems": "Tamaño combinado de los elementos directos restantes tras los doce mayores. Ya está incluido en el total de esta ubicación.",
+      "inspect": "Muestra la última medición completa. Actualizar mide en segundo plano y mantiene visibles los valores anteriores. Las carpetas grandes pueden tardar más.",
+      "permission": "La limpieza requiere permisos de administrador, lectura, escritura y ejecución.",
+      "owners": {
+        "configuration": "Configuración e identidad necesarias para reconocer y configurar este entorno.",
+        "credentials": "Credenciales de conexiones y proveedores de modelos. Gestione estos datos desde sus ajustes.",
+        "flower": "Datos de conversaciones y archivos de trabajo de Flower. Los archivos de trabajo se pueden limpiar sin borrar el historial.",
+        "plugins": "Plugins de aplicaciones instalados, sus datos y recursos de creación. Gestione las instalaciones desde los plugins.",
+        "skills": "Paquetes de habilidades administrados y su configuración. Se excluyen las habilidades compartidas externas.",
+        "computer": "Software, perfiles y registros del navegador, e imágenes conservadas por Flower. Solo se limpian las cachés indicadas.",
+        "task_files": "Archivos temporales y de preparación de Flower. Límpielos por conversación cuando termine el trabajo activo.",
+        "services": "Archivos gestionados por Web Services. No incluye datos externos de servicios ni volúmenes de contenedores.",
+        "service_registry": "Registros de servicios y estado de reenvío para localizar y abrir servicios.",
+        "code": "Software del editor CodeSpace y herramientas administradas. Se excluyen los proyectos externos.",
+        "notes": "Notas guardadas en este entorno.",
+        "tessiven": "Lienzos de Tessiven, versiones y registros relacionados.",
+        "automation": "Definiciones de automatizaciones, programaciones y registros de ejecución.",
+        "workbench": "Diseños, widgets y estado del espacio de trabajo de Workbench.",
+        "terminal": "Ajustes del terminal y datos de sesiones conservados. Gestione la retención desde los ajustes del terminal.",
+        "favorites": "Directorios favoritos. No incluye el contenido de los directorios marcados.",
+        "read_state": "Posiciones de lectura y estado de no leído de las conversaciones.",
+        "plugin_drafts": "Borradores de plugins y su estado. Gestione los borradores desde el historial de creación.",
+        "snapshots": "Material de recuperación gestionado por los diagnósticos de Flower, no caché desechable del navegador.",
+        "cache": "Datos regenerables. Solo se eliminan aquí las cachés con una acción explícita de limpieza.",
+        "runtime": "Estado de coordinación y procesos. Los servicios activos pueden necesitar estos registros.",
+        "audit": "Registros de auditoría de operaciones y accesos, no cachés del navegador.",
+        "diagnostics": "Registros para investigar problemas. La función de diagnóstico gestiona su retención."
+      },
+      "kinds": {
+        "identity": "Ajustes o identidad necesarios para el entorno, no cachés desechables.",
+        "persistent": "Datos que se conservan tras reiniciar. Elimínelos desde la función responsable.",
+        "mixed": "Contiene datos conservados y archivos regenerables. Limpiar la caché no elimina todo el contenido.",
+        "working": "Archivos temporales con una acción de limpieza. El trabajo activo debe terminar primero.",
+        "recovery": "Material de recuperación. Gestione su conservación desde los diagnósticos de Flower.",
+        "cache": "Datos regenerables. Su limpieza requiere una acción admitida de la función responsable.",
+        "logs": "Registros operativos. La etiqueta por sí sola no garantiza que sea seguro borrarlos."
+      }
+    }
   },
   "automation": {
     "title": "Automatizaciones"

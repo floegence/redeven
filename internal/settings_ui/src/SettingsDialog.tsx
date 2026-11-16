@@ -30,9 +30,10 @@ function RetainedSettingsDialog(props: SettingsDialogProps) {
   // and content creates two control owners and duplicates controlled popups.
   const header = children(() => props.header);
   const Header = header() === undefined ? undefined : createRetainedContent(() => <div class="redeven-unified-settings-dialog-header">{header()}</div>);
+  // Nested help and inputs consume Escape before the retained settings dialog.
   return <FlowerContextDialog globalZIndex={props.globalZIndex} open={props.open} onOpenChange={open => { if (!open) props.onClose(); }} onPresenceChange={props.onPresenceChange}
         title={props.title} closeLabel={props.closeLabel} header={Header ? <Header /> : undefined} closeOnBackdropClick={props.closeOnBackdropClick ?? false}
-        class="redeven-unified-settings-dialog" contentClass="redeven-unified-settings-dialog-content">
+        escapeKeyPhase="bubble" class="redeven-unified-settings-dialog" contentClass="redeven-unified-settings-dialog-content">
         <Content />
       </FlowerContextDialog>;
 }

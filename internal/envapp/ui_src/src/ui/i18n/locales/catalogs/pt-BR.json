@@ -8488,7 +8488,56 @@
     "cacheInUse": "Pare este navegador gerenciado antes de limpar o cache.",
     "manageBrowsers": "Gerenciar navegadores",
     "browserCleanupScope": "Remove recursos da web, código compilado e caches gráficos deste perfil gerenciado. Logins, cookies, histórico, dados de sites e downloads são mantidos.",
-    "iconCleanupScope": "Remove ícones de sites em cache. Eles serão baixados novamente quando necessário."
+    "iconCleanupScope": "Remove ícones de sites em cache. Eles serão baixados novamente quando necessário.",
+    "help": {
+      "about": "Sobre {label}",
+      "keyframes": "Capturas de tela e imagens preservadas pelo Flower, incluindo ações no computador, leituras e recortes. O histórico, novas tentativas e ramificações de conversas podem precisar delas. Limpar o cache do navegador as preserva; a manutenção automática só remove uma imagem após confirmar que nenhuma conversa a referencia.",
+      "browser": "Software do navegador e arquivos auxiliares para navegação gerenciada. São necessários e permanecem ao limpar o cache.",
+      "profiles": "Perfis gerenciados com sessões, cookies, histórico, dados de sites e downloads. Apenas os caches regeneráveis listados abaixo são limpos.",
+      "browserDatabase": "Banco de dados preservado de uma implementação anterior do navegador. O ambiente de execução atual não o altera nem o inclui na limpeza segura do cache.",
+      "browserExtension": "Arquivos de extensão preservados em um local de instalação anterior. A limpeza do cache não os remove nem verifica se algum navegador ainda usa esse local.",
+      "finder": "Metadados de exibição de pastas do Finder do macOS, não conteúdo de conversas. Esta página não permite excluir arquivos arbitrários.",
+      "ownedItem": "Dados gerenciados por {owner}. O nome de um arquivo ou pasta não indica se a exclusão é segura. Use as ações de limpeza da função responsável.",
+      "files": "Número de arquivos e links simbólicos, incluindo subpastas. Os destinos dos links não são examinados.",
+      "folders": "Número de subpastas, sem incluir este local nem os destinos dos links.",
+      "otherItems": "Tamanho combinado dos itens diretos restantes após os doze maiores. Já está incluído no total deste local.",
+      "inspect": "Mostra a última medição concluída. Atualizar mede em segundo plano e mantém os valores anteriores visíveis. Pastas grandes podem demorar mais.",
+      "permission": "A limpeza exige permissões de administrador, leitura, gravação e execução.",
+      "owners": {
+        "configuration": "Configurações e identidade necessárias para reconhecer e configurar este ambiente.",
+        "credentials": "Credenciais salvas de conexões e provedores de modelos. Gerencie-as nas configurações correspondentes.",
+        "flower": "Dados de conversas e arquivos de trabalho do Flower. Os arquivos podem ser limpos sem excluir o histórico.",
+        "plugins": "Plugins de aplicativos instalados, seus dados e recursos de criação. Gerencie instalações pela função de plugins.",
+        "skills": "Pacotes de habilidades gerenciados e configurações. Habilidades compartilhadas externas são excluídas.",
+        "computer": "Software, perfis e registros do navegador, além de imagens do Flower. Apenas os caches indicados podem ser limpos aqui.",
+        "task_files": "Arquivos temporários e de preparação do Flower. Limpe por conversa após o término do trabalho ativo.",
+        "services": "Arquivos gerenciados pelo Web Services. Não inclui dados externos de serviços nem volumes de contêineres.",
+        "service_registry": "Registros de serviços e estado de encaminhamento usados para localizar e abrir serviços.",
+        "code": "Software do editor CodeSpace e ferramentas gerenciadas. Projetos externos são excluídos.",
+        "notes": "Notas salvas neste ambiente.",
+        "tessiven": "Telas do Tessiven, versões e registros relacionados.",
+        "automation": "Definições de automações, agendamentos e registros de execução.",
+        "workbench": "Layouts, widgets e estado do espaço de trabalho do Workbench.",
+        "terminal": "Configurações do terminal e dados de sessões retidos. Gerencie a retenção nas configurações do terminal.",
+        "favorites": "Diretórios favoritos salvos, sem incluir o conteúdo dos diretórios referenciados.",
+        "read_state": "Posições de leitura e estado de não lido das conversas.",
+        "plugin_drafts": "Rascunhos de plugins e seu estado. Gerencie-os pelo histórico de criação.",
+        "snapshots": "Material de recuperação gerenciado pelos diagnósticos do Flower, não cache descartável do navegador.",
+        "cache": "Dados regeneráveis. Apenas caches com uma ação explícita de limpeza podem ser removidos aqui.",
+        "runtime": "Coordenação de execução e estado dos processos. Serviços ativos podem precisar desses registros.",
+        "audit": "Registros de auditoria de operações e acessos, não caches do navegador.",
+        "diagnostics": "Registros para investigar problemas. A função de diagnóstico gerencia a retenção."
+      },
+      "kinds": {
+        "identity": "Configurações ou identidade necessárias ao ambiente, não caches descartáveis.",
+        "persistent": "Dados preservados após reiniciar. Remova pela função responsável.",
+        "mixed": "Contém dados preservados e arquivos regeneráveis. Limpar o cache não remove todo o conteúdo.",
+        "working": "Arquivos temporários com ação de limpeza. O trabalho ativo deve terminar primeiro.",
+        "recovery": "Material de recuperação. Gerencie nos diagnósticos do Flower.",
+        "cache": "Dados regeneráveis. A limpeza ainda exige uma ação compatível da função responsável.",
+        "logs": "Registros operacionais. A classificação por si só não garante uma exclusão segura."
+      }
+    }
   },
   "automation": {
     "title": "Automações"

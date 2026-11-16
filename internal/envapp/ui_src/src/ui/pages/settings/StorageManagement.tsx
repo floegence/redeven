@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { fetchLocalApiJSON, LocalApiError } from '../../services/localApi';
 import { DownloadContext } from '../../downloads/DownloadContext';
 import { ConfirmDialog } from '../../primitives/EnvAppModal';
+import { StorageHelp } from './StorageHelp';
 import { CopyButton } from './SettingsPrimitives';
 import { formatStorageBytes, type StorageCache, type StorageDestination, type StorageTask, type StorageTaskPage } from './storageOverview';
 
@@ -63,12 +64,12 @@ export function StorageTasks(props: ManagementProps) {
   };
   const title = (item: StorageTask) => item.available ? item.title || i18n.t('storage.untitledThread') : i18n.t('storage.threadUnavailable');
   return <div class="storage-management">
-    <div class="storage-detail-heading"><h4>{i18n.t('storage.conversations')}</h4><Button size="icon" variant="ghost" icon={RefreshIcon} aria-label={i18n.t('storage.refreshThreads')} disabled={loading() || cleaning()} onClick={() => void load()} /></div>
+    <div class="storage-detail-heading"><h4><StorageHelp label={i18n.t('storage.conversations')} content={i18n.t('storage.workingCleanupScope')} active={props.active} /></h4><Button size="icon" variant="ghost" icon={RefreshIcon} aria-label={i18n.t('storage.refreshThreads')} disabled={loading() || cleaning()} onClick={() => void load()} /></div>
     <Show when={outcome()}><p role={outcome() === 'success' ? 'status' : 'alert'} class="storage-management-message">{i18n.t(outcome() === 'success' ? 'storage.workingCleaned' : outcome() === 'busy' ? 'flowerSurface.taskFiles.busy' : 'storage.cleanupUnconfirmed')}</p></Show>
     <Show when={failed()}><div role="alert" class="storage-error"><span>{i18n.t('storage.threadLoadFailed')}</span><Button size="sm" variant="outline" disabled={loading()} onClick={() => void load(retryMore)}>{i18n.t('common.actions.retry')}</Button></div></Show>
     <ul class="storage-task-list"><For each={items()}>{item => <li>
       <div class="storage-task-heading"><Button variant="ghost" class="storage-task-open" disabled={!item.available || !props.active} onClick={() => props.onManage({ kind: 'thread', threadID: item.id, ...(item.tessiven_canvas_id ? { tessivenCanvasID: item.tessiven_canvas_id } : {}) })} aria-label={i18n.t('storage.openThread', { title: title(item) })}><span>{title(item)}</span><ChevronRight /></Button><span>{item.complete ? formatStorageBytes(item.bytes, i18n.locale()) : i18n.t('storage.unavailable')}</span></div>
-      <div class="storage-task-meta"><code title={item.id}>{item.id}</code><CopyButton value={item.id} /><Show when={item.available && item.complete && item.files > 0}><Button size="sm" variant="ghost" disabled={!props.canClean || !item.can_clean || downloading(item.id) || cleaning() || loading()} onClick={() => setSelected(item)}>{i18n.t('storage.clearWorkingFiles')}</Button></Show></div>
+      <div class="storage-task-meta"><code title={item.id}>{item.id}</code><CopyButton value={item.id} /><Show when={item.available && item.complete && item.files > 0}><span class="storage-clean-action"><Button size="sm" variant="ghost" disabled={!props.canClean || !item.can_clean || downloading(item.id) || cleaning() || loading()} onClick={() => setSelected(item)}>{i18n.t('storage.clearWorkingFiles')}</Button><StorageHelp iconOnly label={`${i18n.t('storage.clearWorkingFiles')} · ${title(item)}`} active={props.active} content={i18n.t(!props.canClean ? 'storage.help.permission' : !item.can_clean || downloading(item.id) ? 'flowerSurface.taskFiles.busy' : cleaning() || loading() ? 'storage.loading' : 'storage.workingCleanupScope')} /></span></Show></div>
       <Show when={props.canClean && item.available && (!item.can_clean || downloading(item.id)) && item.files > 0}><p class="storage-overview-note">{i18n.t('flowerSurface.taskFiles.busy')}</p></Show>
     </li>}</For></ul>
     <Show when={loading()}><p role="status" class="storage-overview-note">{i18n.t('storage.loading')}</p></Show>
@@ -120,15 +121,15 @@ export function StorageCaches(props: ManagementProps & { owner: 'computer' | 'ca
     } finally { if (current === epoch) { setCleaning(false); setSelected(null); } }
   };
   return <div class="storage-management storage-cache-management">
-    <div class="storage-detail-heading"><h4>{i18n.t('storage.removableCaches')}</h4><Button size="icon" variant="ghost" icon={RefreshIcon} disabled={loading() || cleaning()} aria-label={i18n.t('storage.refreshCaches')} onClick={() => void load()} /></div>
+    <div class="storage-detail-heading"><h4><StorageHelp label={i18n.t('storage.removableCaches')} content={i18n.t(props.owner === 'computer' ? 'storage.browserCleanupScope' : 'storage.iconCleanupScope')} active={props.active} /></h4><Button size="icon" variant="ghost" icon={RefreshIcon} disabled={loading() || cleaning()} aria-label={i18n.t('storage.refreshCaches')} onClick={() => void load()} /></div>
     <p class="storage-overview-note">{i18n.t(props.owner === 'computer' ? 'storage.browserCleanupScope' : 'storage.iconCleanupScope')}</p>
     <Show when={outcome()}><p role={unknown() ? 'alert' : 'status'} class="storage-management-message">{outcome()}</p></Show>
     <Show when={failed()}><div role="alert" class="storage-error"><span>{i18n.t('storage.cacheLoadFailed')}</span><Button size="sm" variant="outline" disabled={loading()} onClick={() => void load()}>{i18n.t('common.actions.retry')}</Button></div></Show>
     <ul class="storage-cache-list"><For each={items()}>{item => <li>
-      <div><strong>{name(item)}</strong><span>{item.state === 'unavailable' ? i18n.t('storage.unavailable') : formatStorageBytes(item.bytes, i18n.locale())}</span>
+      <div><strong><StorageHelp label={name(item)} content={i18n.t(item.state === 'unavailable' ? 'storage.cacheLoadFailed' : item.state === 'in_use' ? 'storage.cacheInUse' : props.owner === 'computer' ? 'storage.browserCleanupScope' : 'storage.iconCleanupScope')} active={props.active} /></strong><span>{item.state === 'unavailable' ? i18n.t('storage.unavailable') : formatStorageBytes(item.bytes, i18n.locale())}</span>
         <Show when={item.state === 'in_use'}><p>{i18n.t('storage.cacheInUse')}</p></Show>
       </div>
-      <Show when={item.state === 'ready' && item.files > 0}><Button size="sm" variant="outline" disabled={!props.canClean || cleaning() || loading() || unknown()} onClick={() => setSelected(item)}>{i18n.t('storage.clearCache')}</Button></Show>
+      <Show when={item.state === 'ready' && item.files > 0}><span class="storage-clean-action"><Button size="sm" variant="outline" disabled={!props.canClean || cleaning() || loading() || unknown()} onClick={() => setSelected(item)}>{i18n.t('storage.clearCache')}</Button><StorageHelp iconOnly label={`${i18n.t('storage.clearCache')} · ${name(item)}`} active={props.active} content={i18n.t(!props.canClean ? 'storage.help.permission' : unknown() ? 'storage.cleanupUnconfirmed' : cleaning() || loading() ? 'storage.loading' : props.owner === 'computer' ? 'storage.browserCleanupScope' : 'storage.iconCleanupScope')} /></span></Show>
       <Show when={item.state === 'in_use'}><Button size="sm" variant="outline" onClick={() => props.onManage({ kind: 'settings', section: 'browser' })}>{i18n.t('storage.manageBrowsers')}</Button></Show>
     </li>}</For></ul>
     <Show when={loading()}><p role="status" class="storage-overview-note">{i18n.t('storage.loading')}</p></Show>

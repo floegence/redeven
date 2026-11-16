@@ -8488,7 +8488,56 @@
     "cacheInUse": "Arrêtez ce navigateur géré avant de vider son cache.",
     "manageBrowsers": "Gérer les navigateurs",
     "browserCleanupScope": "Supprime les ressources web, le code compilé et les caches graphiques de ce profil géré. Les connexions, cookies, historique, données de sites et téléchargements sont conservés.",
-    "iconCleanupScope": "Supprime les icônes de sites web en cache. Elles seront téléchargées à nouveau si nécessaire."
+    "iconCleanupScope": "Supprime les icônes de sites web en cache. Elles seront téléchargées à nouveau si nécessaire.",
+    "help": {
+      "about": "À propos de {label}",
+      "keyframes": "Captures d’écran et images conservées par Flower lors d’actions sur l’ordinateur, de lectures d’images et de recadrages. L’historique, les nouvelles tentatives et les branches de conversation peuvent en avoir besoin. Vider le cache du navigateur les conserve ; la maintenance automatique ne supprime une image qu’après avoir confirmé qu’aucune conversation ne la référence.",
+      "browser": "Logiciel du navigateur et fichiers associés à la navigation gérée. Ces éléments nécessaires sont conservés lors du nettoyage du cache.",
+      "profiles": "Profils gérés contenant connexions, cookies, historique, données de sites et téléchargements. Seuls les caches régénérables ci-dessous sont supprimés.",
+      "browserDatabase": "Base de données conservée d’une ancienne implémentation du navigateur. Le moteur actuel la laisse intacte ; elle est exclue du nettoyage sécurisé du cache.",
+      "browserExtension": "Fichiers d’extension conservés à un ancien emplacement d’installation. Le nettoyage du cache ne les supprime pas et ne vérifie pas si un navigateur les utilise encore.",
+      "finder": "Métadonnées d’affichage des dossiers du Finder de macOS, sans contenu de conversation. Cette page ne permet pas de supprimer des fichiers arbitraires.",
+      "ownedItem": "Données gérées par {owner}. Le nom d’un fichier ou dossier ne garantit pas qu’on puisse le supprimer sans risque. Utilisez les actions de nettoyage de la fonction responsable.",
+      "files": "Nombre de fichiers et de liens symboliques, sous-dossiers inclus. Les cibles des liens ne sont pas parcourues.",
+      "folders": "Nombre de sous-dossiers, hors emplacement lui-même et cibles des liens.",
+      "otherItems": "Taille cumulée des éléments directs restants après les douze plus volumineux. Déjà comprise dans le total de cet emplacement.",
+      "inspect": "Affiche la dernière mesure terminée. Actualiser lance une mesure en arrière-plan en conservant les valeurs précédentes. Les gros dossiers peuvent prendre plus de temps.",
+      "permission": "Le nettoyage nécessite les droits d’administration, de lecture, d’écriture et d’exécution.",
+      "owners": {
+        "configuration": "Paramètres et identité nécessaires à la reconnaissance et à la configuration de cet environnement.",
+        "credentials": "Identifiants des connexions et fournisseurs de modèles. À gérer depuis leurs paramètres.",
+        "flower": "Conversations et fichiers de travail de Flower. Ces fichiers peuvent être nettoyés sans supprimer l’historique.",
+        "plugins": "Plugins d’application installés, données et ressources de création. Gérez les installations depuis les plugins.",
+        "skills": "Paquets de compétences gérés et paramètres. Les compétences partagées externes sont exclues.",
+        "computer": "Logiciel, profils et registres du navigateur, ainsi qu’images conservées par Flower. Seuls les caches indiqués peuvent être supprimés ici.",
+        "task_files": "Fichiers temporaires et de préparation de Flower. À nettoyer par conversation après la fin du travail actif.",
+        "services": "Fichiers gérés par Web Services, hors données de services externes et volumes de conteneurs.",
+        "service_registry": "Registres de services et état des redirections permettant de trouver et d’ouvrir les services.",
+        "code": "Logiciel de l’éditeur CodeSpace et outils gérés, hors fichiers de projets externes.",
+        "notes": "Notes enregistrées dans cet environnement.",
+        "tessiven": "Canevas Tessiven, versions et registres associés.",
+        "automation": "Définitions d’automatisations, planifications et historiques d’exécution.",
+        "workbench": "Dispositions, widgets et état de l’espace de travail Workbench.",
+        "terminal": "Paramètres du terminal et sessions conservées. Gérez la conservation depuis les paramètres du terminal.",
+        "favorites": "Dossiers favoris, sans le contenu des dossiers référencés.",
+        "read_state": "Positions de lecture et état non lu des conversations.",
+        "plugin_drafts": "Brouillons de plugins et leur état. À gérer dans l’historique de création.",
+        "snapshots": "Données de récupération gérées par les diagnostics Flower, pas un cache de navigateur jetable.",
+        "cache": "Données régénérables. Seuls les caches dotés d’une action explicite de nettoyage sont supprimables ici.",
+        "runtime": "Coordination de l’exécution et état des processus. Les services actifs peuvent encore en avoir besoin.",
+        "audit": "Journaux d’audit des opérations et accès, pas des caches de navigateur.",
+        "diagnostics": "Données de diagnostic pour rechercher des problèmes. Leur conservation relève de la fonction de diagnostic."
+      },
+      "kinds": {
+        "identity": "Paramètres ou identité nécessaires à l’environnement, pas un cache jetable.",
+        "persistent": "Données conservées après redémarrage. À supprimer depuis la fonction responsable.",
+        "mixed": "Mélange de données conservées et de fichiers régénérables. Vider le cache ne supprime pas tout.",
+        "working": "Fichiers temporaires avec action de nettoyage. Attendez la fin du travail actif.",
+        "recovery": "Données conservées pour la récupération. À gérer dans les diagnostics Flower.",
+        "cache": "Données régénérables. Le nettoyage nécessite une action prise en charge.",
+        "logs": "Journaux de fonctionnement. Ce libellé seul ne garantit pas une suppression sans risque."
+      }
+    }
   },
   "automation": {
     "title": "Automatisations"

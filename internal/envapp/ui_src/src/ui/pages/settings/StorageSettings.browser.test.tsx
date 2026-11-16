@@ -123,7 +123,7 @@ it('keeps missing locations collapsed and exposes only owner-bound cache actions
   const { manage } = mount();
   await page.getByRole('button', { name: 'View Cache storage' }).click();
   expect(host.querySelector('details')?.open).toBe(false);
-  expect(host.querySelector('.storage-detail-footer button')).toBeNull();
+  expect(host.querySelector('.storage-detail-footer > button')).toBeNull();
   expect(manage).not.toHaveBeenCalled();
   await userEvent.click(host.querySelector('details > summary')!);
   await page.getByRole('button', { name: 'View Managed skills storage' }).click();
@@ -297,4 +297,66 @@ it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-
   await page.screenshot({ path: `../../../../dist/storage-management/caches-${width}-${locale}.png` });
   const result = await axe.run(host, { rules: { region: { enabled: false } } });
   expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
+});
+
+it('explains retained keyframes with keyboard and click help without offering cache deletion', async () => {
+  request.mockImplementation(async (url: string) => url.endsWith('/caches') ? { entries: [] } : snapshot([entry('computer', 1600000000, { kind: 'mixed', parts: [{ name: 'keyframes', kind: 'directory', bytes: 1600000000, files: 20 }] })]));
+  mount();
+  await page.getByRole('button', { name: 'View Computer and browser storage' }).click();
+  const help = page.getByRole('button', { name: 'About keyframes', exact: true });
+  await help.click();
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Screenshots');
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('no conversation references');
+  expect(request.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+  expect(host.querySelector('.storage-detail')).not.toBeNull();
+  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="About keyframes"]')!;
+  expect(document.getElementById(trigger.getAttribute('aria-describedby')!)?.textContent).toContain('Screenshots');
+  trigger.blur(); trigger.focus();
+  await expect.element(page.getByRole('tooltip')).toBeVisible();
+});
+
+it.each(['hidden', 'access', 'scope'] as const)('dismisses storage explanations on %s changes', async reason => {
+  request.mockResolvedValue(snapshot([entry('computer', 100, { kind: 'mixed', parts: [{ name: 'keyframes', kind: 'directory', bytes: 100, files: 1 }] })]));
+  const controls = mount();
+  await page.getByRole('button', { name: 'View Computer and browser storage' }).click();
+  await page.getByRole('button', { name: 'About keyframes', exact: true }).click();
+  await expect.element(page.getByRole('tooltip')).toBeVisible();
+  if (reason === 'hidden') controls.setVisible(false);
+  if (reason === 'access') controls.setAllowed(false);
+  if (reason === 'scope') controls.setScope('other');
+  await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+  expect(controls.manage).not.toHaveBeenCalled();
+});
+it('does not infer removability from an unrecognized directory name', async () => {
+  request.mockResolvedValue(snapshot([entry('plugins', 100, { parts: [{ name: 'keyframes', kind: 'directory', bytes: 100, files: 1 }] })]));
+  mount();
+  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  await page.getByRole('button', { name: 'About keyframes', exact: true }).click();
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('A file or folder name alone does not show whether deletion is safe');
+  await expect.element(page.getByRole('tooltip')).not.toHaveTextContent('Screenshots');
+});
+it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-DE'] as const).map(locale => ({ width, locale }))))('keeps storage explanations readable at $width in $locale', async ({ width, locale }) => {
+  await page.viewport(width, 900);
+  request.mockImplementation(async (url: string) => url.endsWith('/caches') ? { entries: [] } : snapshot([entry('computer', 2400000000, { kind: 'mixed', parts: [
+    { name: 'keyframes', kind: 'directory', bytes: 1600000000, files: 20 }, { name: 'browser', kind: 'directory', bytes: 800000000, files: 30 },
+  ] })]));
+  mount(true, true, locale, width === 768); host.style.width = '100%'; host.style.maxWidth = '800px';
+  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(1);
+  await userEvent.click(host.querySelector<HTMLButtonElement>('.storage-usage-main')!);
+  await userEvent.click(host.querySelector<HTMLButtonElement>('.storage-part-name .storage-help')!);
+  await expect.element(page.getByRole('tooltip')).toBeVisible();
+  const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+  await expect.poll(() => tooltip.getAttribute('data-floating-presence')).toBe('open');
+  await expect.poll(() => tooltip.getBoundingClientRect().width).toBeGreaterThan(100);
+  const bounds = tooltip.getBoundingClientRect();
+  expect(bounds.left).toBeGreaterThanOrEqual(0); expect(bounds.right).toBeLessThanOrEqual(width);
+  expect(bounds.top).toBeGreaterThanOrEqual(0); expect(bounds.bottom).toBeLessThanOrEqual(900);
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  await page.screenshot({ path: `../../../../dist/storage-explanations/keyframes-${width}-${locale}.png` });
+  if (locale === 'en-US') {
+    const result = await axe.run(host, { rules: { region: { enabled: false } } });
+    expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
+  }
 });

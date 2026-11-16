@@ -546,3 +546,16 @@ it('opens a storage conversation in its canvas owner without falling back to ord
   expect(storageNavigation.thread).not.toHaveBeenCalled();
   expect(session.target()).toBeNull();
 });
+
+it('dismisses a storage explanation with Escape while retaining Settings and its detail', async () => {
+  mount('storage');
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'About Storage breakdown', exact: true }).click();
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Flower conversation data');
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
+  expect(session.target()?.section).toBe('storage');
+  await expect.element(page.getByRole('region', { name: 'Storage details for Flower' })).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  expect(session.target()).toBeNull();
+});

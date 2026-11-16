@@ -8,6 +8,8 @@ import { formatStorageBytes, groupStorageEntries, orderStorageEntries, storageDe
 import { FlowerIcon } from '../../icons/FlowerIcon';
 import { Dynamic } from 'solid-js/web';
 import './storage-overview.css';
+import { StorageHelp, storagePartHelp } from './StorageHelp';
+import { Tooltip } from '../../primitives/Tooltip';
 import { StorageTasks, StorageCaches } from './StorageManagement';
 
 const ownerIcon = (id: string) => {
@@ -90,7 +92,9 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
     const open = () => expanded() === row.id;
     const detailID = createUniqueId();
     const [tasksOpen, setTasksOpen] = createSignal(false);
+    const ownerHelp = () => i18n.t(`storage.help.owners.${row.id}` as Parameters<typeof i18n.t>[0]);
     return <li class="storage-usage-row" data-expanded={open()}>
+      <Tooltip content={ownerHelp()} disabled={!allowed()} anchorClass="storage-owner-hint" class="storage-help-tooltip">
       <Button variant="ghost" class="storage-usage-main storage-usage-link" disabled={!allowed()} aria-expanded={open()} aria-controls={detailID}
         onClick={() => setExpanded(open() ? null : row.id)} aria-label={i18n.t('storage.viewDetails', { owner: label('owners', row.id) })}>
         <span class="storage-usage-icon" data-owner={row.id}><Dynamic component={ownerIcon(row.id)} /></span>
@@ -99,33 +103,33 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
           <Show when={entry().complete && entry().present && entry().bytes > 0}><span class="storage-usage-track" aria-hidden="true"><span style={{ width: `${entry().bytes / max() * 100}%` }} /></span></Show>
         </span>
         <span class="storage-usage-action"><ChevronRight aria-hidden="true" /></span>
-      </Button>
+      </Button></Tooltip>
       <Show when={open()}><section id={detailID} class="storage-detail" aria-label={i18n.t('storage.detailsFor', { owner: label('owners', row.id) })}>
-        <div class="storage-detail-heading"><h3>{i18n.t('storage.breakdown')}</h3><span>{label('kinds', entry().kind)}</span></div>
+        <div class="storage-detail-heading"><h3><StorageHelp label={i18n.t('storage.breakdown')} content={ownerHelp()} active={allowed()} /></h3><StorageHelp label={label('kinds', entry().kind)} content={i18n.t(`storage.help.kinds.${entry().kind}` as Parameters<typeof i18n.t>[0])} active={allowed()} /></div>
         <Show when={entry().complete && !pending(entry())} fallback={<p class="storage-overview-note">{i18n.t(pending(entry()) ? 'storage.pendingDetail' : 'storage.unavailableDetail')}</p>}>
           <dl class="storage-detail-metrics">
-            <div><dt>{i18n.t('storage.fileSize')}</dt><dd>{bytes(entry().bytes)}</dd></div>
-            <div><dt>{i18n.t('storage.files')}</dt><dd>{entry().files.toLocaleString(i18n.locale())}</dd></div>
-            <div><dt>{i18n.t('storage.folders')}</dt><dd>{entry().directories.toLocaleString(i18n.locale())}</dd></div>
+            <div><dt><StorageHelp label={i18n.t('storage.fileSize')} content={i18n.t('storage.measurementNote')} active={allowed()} /></dt><dd>{bytes(entry().bytes)}</dd></div>
+            <div><dt><StorageHelp label={i18n.t('storage.files')} content={i18n.t('storage.help.files')} active={allowed()} /></dt><dd>{entry().files.toLocaleString(i18n.locale())}</dd></div>
+            <div><dt><StorageHelp label={i18n.t('storage.folders')} content={i18n.t('storage.help.folders')} active={allowed()} /></dt><dd>{entry().directories.toLocaleString(i18n.locale())}</dd></div>
           </dl>
           <Show when={row.id !== 'flower'}><Show when={entry().parts?.length} fallback={<p class="storage-overview-note">{i18n.t(entry().present ? 'storage.noChildren' : 'storage.absent')}</p>}>
             <div class="storage-parts"><For each={entry().parts}>{part => <div class="storage-part">
-              <span class="storage-part-name" title={part.name}><Dynamic component={part.kind === 'directory' ? Folder : FileCode} /><span>{part.name}</span></span>
+              <span class="storage-part-name"><Dynamic component={part.kind === 'directory' ? Folder : FileCode} /><StorageHelp label={part.name} content={i18n.t(storagePartHelp(row.id, part.name), { owner: label('owners', row.id) })} active={allowed()} /></span>
               <span class="storage-part-size">{bytes(part.bytes)}</span>
               <span class="storage-part-track" aria-hidden="true"><span style={{ width: `${part.bytes / Math.max(1, entry().bytes) * 100}%` }} /></span>
             </div>}</For>
-              <Show when={entry().other_count > 0}><div class="storage-part storage-part-other"><span>{i18n.t('storage.otherItems', { count: entry().other_count })}</span><span class="storage-part-size">{bytes(entry().other_bytes)}</span></div></Show>
+              <Show when={entry().other_count > 0}><div class="storage-part storage-part-other"><StorageHelp label={i18n.t('storage.otherItems', { count: entry().other_count })} content={i18n.t('storage.help.otherItems')} active={allowed()} /><span class="storage-part-size">{bytes(entry().other_bytes)}</span></div></Show>
             </div>
           </Show></Show>
         </Show>
         <Show when={row.id === 'flower'}>
-          <div class="storage-flower-locations"><For each={snapshot()?.entries.filter(item => item.id === 'flower' || item.id === 'task_files')}>{item => <div><div><strong>{i18n.t(item.id === 'flower' ? 'storage.conversationData' : 'storage.workingFiles')}</strong><span>{size(item)}</span></div><div class="storage-flower-location-path"><code>{item.path}</code><CopyButton value={item.path} /></div></div>}</For></div>
+          <div class="storage-flower-locations"><For each={snapshot()?.entries.filter(item => item.id === 'flower' || item.id === 'task_files')}>{item => <div><div><strong><StorageHelp label={i18n.t(item.id === 'flower' ? 'storage.conversationData' : 'storage.workingFiles')} content={i18n.t(item.id === 'flower' ? 'storage.help.kinds.persistent' : 'storage.workingCleanupScope')} active={allowed()} /></strong><span>{size(item)}</span></div><div class="storage-flower-location-path"><code>{item.path}</code><CopyButton value={item.path} /></div></div>}</For></div>
           <Button variant="outline" class="storage-threads-disclosure" aria-expanded={tasksOpen()} onClick={() => setTasksOpen(!tasksOpen())}>{i18n.t('storage.workingFilesByThread')}<ChevronRight class="size-4" /></Button>
           <Show when={tasksOpen()}><StorageTasks active={allowed()} scope={props.scope} canClean={!!props.canClean} onManage={props.onManage} onChanged={() => void load(true)} /></Show>
         </Show>
         <Show when={row.id === 'computer' || row.id === 'cache'}><StorageCaches owner={row.id as 'computer' | 'cache'} active={allowed()} scope={props.scope} canClean={!!props.canClean} onManage={props.onManage} onChanged={() => void load(true)} /></Show>
         <Show when={row.id !== 'flower'}><div class="storage-detail-location"><code>{entry().path}</code><CopyButton value={entry().path} /></div></Show>
-        <div class="storage-detail-footer"><span><Show when={entry().sampled_at}>{i18n.t('storage.updatedAt', { time: time(entry().sampled_at) })}</Show></span>
+        <div class="storage-detail-footer"><span><Show when={entry().sampled_at}><StorageHelp label={i18n.t('storage.updatedAt', { time: time(entry().sampled_at) })} content={i18n.t('storage.help.inspect')} active={allowed()} /></Show></span>
           <Show when={storageDestination(entry())}><Button size="sm" variant="outline" disabled={!allowed()} onClick={() => manage(entry())}>{i18n.t('storage.openOwner', { owner: label('owners', row.id) })}<ChevronRight class="size-3.5" /></Button></Show>
         </div>
       </section></Show>
@@ -135,17 +139,17 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
     <div class="storage-overview">
       <Show when={!props.canAdmin} fallback={<>
         <div class="storage-overview-heading"><div><h2>{i18n.t('storage.usage')}</h2></div>
-          <Button size="icon" variant="ghost" icon={RefreshIcon} disabled={!allowed() || loading() || (!!snapshot()?.scanning && !failed())} aria-label={i18n.t('storage.inspect')} onClick={() => void load(true)} />
+          <Tooltip content={i18n.t('storage.help.inspect')} disabled={!allowed()} class="storage-help-tooltip"><Button size="icon" variant="ghost" icon={RefreshIcon} disabled={!allowed() || loading() || (!!snapshot()?.scanning && !failed())} aria-label={i18n.t('storage.inspect')} onClick={() => void load(true)} /></Tooltip>
         </div>
         <div class="storage-capacity">
-          <div class="storage-capacity-top"><span class="storage-capacity-icon"><Database /></span><span>{i18n.t('storage.diskCapacity')}</span></div>
+          <div class="storage-capacity-top"><span class="storage-capacity-icon"><Database /></span><StorageHelp label={i18n.t('storage.diskCapacity')} content={i18n.t('storage.diskScope')} active={allowed()} /></div>
           <Show when={snapshot()?.volume} fallback={<p class="storage-overview-note">{i18n.t(snapshot() ? 'storage.unavailable' : 'storage.loading')}</p>}>{volume => <>
             <div class="storage-capacity-values"><div><strong>{bytes(volume().free)}</strong><span>{i18n.t('storage.available')}</span></div><span>{i18n.t('storage.diskTotal', { size: bytes(volume().total) })}</span></div>
             <div class="storage-capacity-track" aria-hidden="true"><span style={{ width: `${Math.min(100, volume().used / Math.max(1, volume().total) * 100)}%` }} /></div>
           </>}</Show>
           <p>{i18n.t('storage.diskScope')}</p>
         </div>
-        <div class="storage-list-heading"><h3>{i18n.t('storage.environmentData')}</h3><span role="status">
+        <div class="storage-list-heading"><h3><StorageHelp label={i18n.t('storage.environmentData')} content={i18n.t('storage.scope')} active={allowed()} /></h3><span role="status">
           {failed() ? i18n.t('storage.paused') : snapshot()?.scanning ? i18n.t('storage.progress', { count: snapshot()!.completed, total: snapshot()!.entries.length })
             : snapshot()?.sampled_at ? i18n.t('storage.updatedAt', { time: time(snapshot()!.sampled_at) }) : loading() ? i18n.t('storage.loading') : ''}
         </span></div>

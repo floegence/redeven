@@ -8488,7 +8488,56 @@
     "cacheInUse": "Diesen verwalteten Browser vor dem Leeren des Caches stoppen.",
     "manageBrowsers": "Browser verwalten",
     "browserCleanupScope": "Entfernt zwischengespeicherte Webressourcen, kompilierten Code und Grafik-Caches dieses verwalteten Profils. Anmeldungen, Cookies, Verlauf, Websitedaten und Downloads bleiben erhalten.",
-    "iconCleanupScope": "Entfernt zwischengespeicherte Website-Symbole. Sie werden bei Bedarf erneut heruntergeladen."
+    "iconCleanupScope": "Entfernt zwischengespeicherte Website-Symbole. Sie werden bei Bedarf erneut heruntergeladen.",
+    "help": {
+      "about": "Über {label}",
+      "keyframes": "Von Flower gespeicherte Bildschirmaufnahmen und Bildkopien aus Computeraktionen, Bildabrufen und Zuschnitten. Verlauf, Wiederholungen und Gesprächsabzweigungen können sie weiterhin benötigen. Die Browser-Cache-Bereinigung behält sie; die automatische Medienwartung entfernt Bilder erst, wenn kein Gespräch mehr darauf verweist.",
+      "browser": "Installierte Browsersoftware und Hilfsdateien für verwaltete Browser. Diese erforderliche Software bleibt beim Leeren des Caches erhalten.",
+      "profiles": "Verwaltete Browserprofile mit Anmeldungen, Cookies, Verlauf, Websitedaten und Downloads. Nur die unten aufgeführten erneuerbaren Caches werden geleert.",
+      "browserDatabase": "Datenbank einer älteren Browserimplementierung. Die aktuelle Laufzeit lässt sie unverändert; sie gehört nicht zur sicheren Cache-Bereinigung.",
+      "browserExtension": "Erweiterungsdateien an einem früheren Installationsort. Die Cache-Bereinigung entfernt sie nicht und prüft nicht, ob ein Browser diesen Ort noch nutzt.",
+      "finder": "Anzeigeeinstellungen für Ordner aus macOS Finder, keine Gesprächsinhalte. Diese Seite erlaubt kein beliebiges Löschen von Dateien.",
+      "ownedItem": "Von {owner} verwaltete Daten. Der Datei- oder Ordnername sagt nicht aus, ob Löschen sicher ist. Verwenden Sie die Bereinigung der zuständigen Funktion.",
+      "files": "Anzahl der Dateien und symbolischen Links einschließlich Unterordnern. Linkziele werden nicht untersucht.",
+      "folders": "Anzahl der Unterordner. Der Speicherort selbst und Linkziele zählen nicht mit.",
+      "otherItems": "Gesamtgröße der übrigen direkten Einträge nach den zwölf größten. Bereits in der Gesamtgröße dieses Speicherorts enthalten.",
+      "inspect": "Zeigt die letzte abgeschlossene Messung. Aktualisieren misst im Hintergrund und lässt bisherige Werte sichtbar. Große Ordner können länger dauern.",
+      "permission": "Zum Bereinigen sind Administrator-, Lese-, Schreib- und Ausführungsrechte erforderlich.",
+      "owners": {
+        "configuration": "Einstellungen und Identität zur Erkennung und Konfiguration dieser Umgebung.",
+        "credentials": "Gespeicherte Zugangsdaten für Verbindungen und Modellanbieter. Über die jeweiligen Einstellungen verwalten.",
+        "flower": "Flower-Gesprächsdaten und Arbeitsdateien. Arbeitsdateien lassen sich unabhängig vom Gesprächsverlauf bereinigen.",
+        "plugins": "Installierte Anwendungs-Plugins, deren Daten und Erstellungsressourcen. Installationen über die Plugin-Verwaltung ändern.",
+        "skills": "Verwaltete Skill-Pakete und Einstellungen. Geteilte Skills außerhalb der Umgebung sind ausgeschlossen.",
+        "computer": "Browsersoftware, Profile, Verbindungsdaten und gespeicherte Flower-Bilder. Nur ausdrücklich aufgeführte Caches lassen sich hier leeren.",
+        "task_files": "Temporäre Arbeits- und Bereitstellungsdateien von Flower. Nach Abschluss laufender Aufgaben pro Gespräch bereinigen.",
+        "services": "Von Web Services verwaltete Dateien. Externe Servicedaten und Container-Volumes sind ausgeschlossen.",
+        "service_registry": "Registrierungen und Weiterleitungszustand zum Finden und Öffnen von Diensten.",
+        "code": "CodeSpace-Editorsoftware und verwaltete Werkzeuge. Externe Projektdateien sind ausgeschlossen.",
+        "notes": "In dieser Umgebung gespeicherte Notizen.",
+        "tessiven": "Tessiven-Canvases, Versionen und zugehörige Produktdaten.",
+        "automation": "Automatisierungsdefinitionen, Zeitpläne und Ausführungsdaten.",
+        "workbench": "Gespeicherte Workbench-Layouts, Widgets und Arbeitsbereichszustände.",
+        "terminal": "Terminaleinstellungen und gespeicherte Sitzungsdaten. Aufbewahrung über die Terminaleinstellungen verwalten.",
+        "favorites": "Gespeicherte Ordnerfavoriten. Inhalte der referenzierten Ordner zählen nicht mit.",
+        "read_state": "Lesepositionen und Ungelesen-Status für die Gesprächsoberfläche.",
+        "plugin_drafts": "Plugin-Entwürfe und deren Produktzustand. Über den Erstellungsverlauf verwalten.",
+        "snapshots": "Von der Flower-Diagnose verwaltete Wiederherstellungsdaten, kein entbehrlicher Browser-Cache.",
+        "cache": "Erneuerbare Daten. Nur Caches mit ausdrücklicher Bereinigungsaktion lassen sich hier entfernen.",
+        "runtime": "Laufzeitkoordination und Prozesszustand. Aktive Dienste können diese Daten benötigen.",
+        "audit": "Protokolle zu Vorgängen und Zugriffen, keine Browser-Caches.",
+        "diagnostics": "Diagnosedaten zur Fehlersuche. Die Diagnosefunktion verwaltet ihre Aufbewahrung."
+      },
+      "kinds": {
+        "identity": "Benötigte Einstellungen oder Identität, kein entbehrlicher Cache.",
+        "persistent": "Produktdaten, die Neustarts überdauern. Über die zuständige Funktion entfernen.",
+        "mixed": "Enthält dauerhafte Daten und erneuerbare Dateien. Cache-Leeren entfernt nicht den gesamten Inhalt.",
+        "working": "Temporäre Arbeitsdateien mit Bereinigungsaktion. Laufende Aufgaben müssen zuerst enden.",
+        "recovery": "Aufbewahrte Wiederherstellungsdaten. Über die Flower-Diagnose verwalten.",
+        "cache": "Erneuerbare Daten. Bereinigung erfordert dennoch eine unterstützte Aktion.",
+        "logs": "Betriebsprotokolle. Diese Bezeichnung allein bedeutet nicht, dass Löschen sicher ist."
+      }
+    }
   },
   "automation": {
     "title": "Automatisierungen"
