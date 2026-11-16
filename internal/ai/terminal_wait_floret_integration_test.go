@@ -177,3 +177,70 @@ func TestTerminalReadPublishedFloretRepeatSafety(t *testing.T) {
 		})
 	}
 }
+
+func TestSteeringYieldsTerminalObservationsWithoutStoppingProcess(t *testing.T) {
+	for _, mode := range []string{"exec", "read"} {
+		t.Run(mode, func(t *testing.T) {
+			process := newTerminalReadWaitTestProcess(4)
+			defer func() {
+				process.mu.Lock()
+				process.status = terminalProcessStatusSuccess
+				process.cond.Broadcast()
+				process.mu.Unlock()
+			}()
+			started := make(chan struct{})
+			observed := make(chan terminalProcessSnapshot, 1)
+			tool := fltools.Define[map[string]any](fltools.Definition{Name: "observe", InputSchema: fltools.StrictObject(nil, nil), Permission: fltools.PermissionSpec{Mode: fltools.PermissionAllow}}, nil, nil, func(ctx context.Context, inv fltools.Invocation[map[string]any]) (fltools.Result, error) {
+				close(started)
+				var snapshot terminalProcessSnapshot
+				var err error
+				if mode == "exec" {
+					snapshot, err = process.WaitForYieldContext(ctx, 10000)
+				} else {
+					snapshot, err = process.ReadAfter(ctx, terminalProcessReadRequest{AfterSeq: 4, WaitMS: 10000, MaxBytes: terminalProcessModelReadBytes})
+				}
+				observed <- snapshot
+				return fltools.Result{Text: "current progress"}, err
+			})
+			gateway := florettest.NewScriptedGateway(flprovider.Identity{Provider: "test", Model: "yield", StateCompatibilityKey: "yield"}, flprovider.Capabilities{Reasoning: flprovider.ReasoningUnsupported},
+				florettest.Step{Events: []flprovider.Event{{Type: flprovider.EventToolCalls, ToolCalls: []flprovider.ToolCall{{ID: "observe", Name: "observe", Args: "{}"}}}, {Type: flprovider.EventDone, Reason: "tool_calls"}}},
+				florettest.Step{Events: []flprovider.Event{{Type: flprovider.EventDelta, Text: "guided"}, {Type: flprovider.EventDone, Reason: "stop"}}})
+			agent, err := flruntime.NewAgent(flconfig.AgentConfig{Profile: flconfig.AgentProfile{ID: "yield", Name: "Yield"}, SystemPrompt: "Observe work.", Context: flconfig.ContextPolicy{ContextWindowTokens: flconfig.DefaultContextWindowTokens}}, gateway, flruntime.WithAgentTools(tool), flruntime.WithAgentEffectAuthorization(floretAllowTestEffect))
+			if err != nil {
+				t.Fatal(err)
+			}
+			host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.Memory()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = host.Shutdown(context.Background()) })
+			service, err := host.ThreadService(flruntime.AgentFactoryFunc(func(context.Context, flruntime.AgentRequest) (*flruntime.Agent, error) { return agent, nil }))
+			if err != nil {
+				t.Fatal(err)
+			}
+			thread, err := service.Create(t.Context(), flruntime.CreateThreadInput{RequestKey: "create"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = service.Send(t.Context(), flruntime.SendInput{ThreadID: thread.ThreadID, RequestKey: "start", Input: flruntime.UserInput{Text: "observe"}}); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-started:
+			case <-time.After(5 * time.Second):
+				t.Fatal("tool did not start")
+			}
+			if _, err = service.(flruntime.ThreadSteeringCommandService).SteerAck(t.Context(), flruntime.SteerInput{ThreadID: thread.ThreadID, RequestKey: "guide", Input: flruntime.UserInput{Text: "new direction"}}); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case snapshot := <-observed:
+				if snapshot.Status != terminalProcessStatusRunning || process.terminationRequested {
+					t.Fatalf("steering stopped process: %+v", snapshot)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("terminal observation did not yield promptly")
+			}
+		})
+	}
+}

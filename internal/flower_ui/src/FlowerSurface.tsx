@@ -954,13 +954,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		setThreadCache((cache) => cache.select(trimString(threadID) || null));
 	};
   const [queuedTurnReorder, setQueuedTurnReorder] = createSignal<FlowerQueuedTurnReorderState | null>(null);
-  const queuedTurnSendInFlight = new Map<string, string>();
-  const [queuedTurnSendRevision, setQueuedTurnSendRevision] = createSignal(0);
-  const queuedTurnSendPending = (threadID: string, queueID?: string): boolean => {
-    queuedTurnSendRevision();
-    const pendingQueueID = queuedTurnSendInFlight.get(trimString(threadID));
-    return Boolean(pendingQueueID && (!queueID || pendingQueueID === trimString(queueID)));
-  };
+  const queuedTurnSendPending = (threadID: string, queueID?: string): boolean => transportOutbox().forThread(trimString(threadID))
+    .some(entry => Boolean(entry.queuedTurn) && (!queueID || entry.queuedTurn!.queue_id === queueID));
   // Reactive state updates are batched. Keep a synchronous guard as well so
   // Enter repeat and a same-tick click cannot admit the same draft twice.
   const launchChatTurnInFlight = new Set<string>();
@@ -2161,13 +2156,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return transportOutbox().forThread(trimString(selectedThreadID()) || pendingDraftKey());
   });
   const selectedQueueDockRows = createMemo<readonly FlowerQueueDockRow[]>(() => {
-    const canonical = selectedQueuedTurns().map(turn => ({ requestKey: trimString(turn.request_key) || trimString(turn.queue_id), canonical: turn }));
+    const promoting = new Set(visibleTransportOutbox().flatMap(entry => entry.queuedTurn ? [entry.queuedTurn.queue_id] : []));
+    const canonical = selectedQueuedTurns().filter(turn => !promoting.has(turn.queue_id)).map(turn => ({ requestKey: trimString(turn.request_key) || trimString(turn.queue_id), canonical: turn }));
     const confirmed = new Set(canonical.map(row => row.requestKey));
     return [...canonical, ...visibleTransportOutbox().filter(entry => !confirmed.has(entry.requestId)
       && (entry.presentation !== 'composer' || Boolean(entry.operation)))
       .map(entry => ({ requestKey: entry.requestId, transport: entry }))];
   });
-  const selectedComposerPendingSend = createMemo(() => visibleTransportOutbox().find(entry =>
+  const selectedComposerPendingSend = createMemo(() => !selectedThreadID() && visibleTransportOutbox().find(entry =>
     entry.presentation === 'composer' && !entry.terminalError
     && entry.delivery !== 'accepted' && entry.delivery !== 'failed' && entry.delivery !== 'unknown'));
   const consumeSubmittedComposerDraft = (entry: TransportOutboxEntry, scopeKey: string, restoredTextRevision?: number) => {
@@ -4338,30 +4334,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const queueID = trimString(turn.queue_id);
     const adapter = props.adapter;
     if (!adapter.sendQueuedTurnNow || !threadID || !queueID || queuedTurnSendBlocked(threadID)) return;
-    const requestEpoch = liveTransport.connectionEpoch();
-    queuedTurnSendInFlight.set(threadID, queueID);
-    setQueuedTurnSendRevision((value) => value + 1);
+    const requestID = `send-queue-now:${queueID}`;
+    const queuedTurn = JSON.parse(JSON.stringify(turn)) as FlowerQueuedTurn;
     setQueuedTurnReorder(null);
-    transcriptScroll.startFollowing();
+    followLatestThread();
+    setTransportOutbox(outbox => outbox.put({
+      requestId: requestID, threadId: threadID, presentation: 'composer', queuedTurn,
+      input: { client_request_id: requestID, thread_id: threadID, prompt: queuedTurn.prompt, submission_mode: 'steer', context_action: queuedTurn.context_action },
+      attachmentLabels: turn.attachments?.map(attachment => attachment.name) ?? [],
+      createdAtMs: Date.now(), delivery: 'pending',
+    }));
     scrollTranscriptToBottom({ smooth: false });
     requestTranscriptAnimationFrame(() => scrollTranscriptToBottom({ smooth: false }));
-    try {
-      await withFlowerRequestDeadline(() => adapter.sendQueuedTurnNow!(threadID, queueID), copy().chat.syncTimeout);
-      if (requestEpoch === liveTransport.connectionEpoch()) await requestThreadDetail(threadID, 'user_action', true, true);
-      if (requestEpoch === liveTransport.connectionEpoch() && selectedThreadID() === threadID) requestComposerFocus();
-    } catch (error) {
-      try {
-        if (requestEpoch === liveTransport.connectionEpoch()) await requestThreadDetail(threadID, 'background_refresh', true, true);
-      } catch (recoveryError) {
-        reportThreadDetailDiagnostic(threadID, 'request_or_mapping', 'background_refresh', recoveryError);
-      }
-      notifyThreadActionError(getErrorMessage(error));
-    } finally {
-      if (queuedTurnSendInFlight.get(threadID) === queueID) {
-        queuedTurnSendInFlight.delete(threadID);
-        setQueuedTurnSendRevision((value) => value + 1);
-      }
-    }
+    requestComposerFocus();
   };
   const setThreadDetailLoading = (threadID: string, loading: boolean) => {
     setThreadDetailLoadingIDs((current) => {
@@ -5778,7 +5763,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (entry.delivery !== 'unknown') setTransportOutbox(outbox => outbox.put({ ...entry, delivery: 'failed', deliveryError: copy().chat.goalUnavailable }));
         continue;
       }
-      if (!entry.operation && !props.adapter.launchTurn) continue;
+      if (entry.queuedTurn && !props.adapter.sendQueuedTurnNow) continue;
+      if (!entry.operation && !entry.queuedTurn && !props.adapter.launchTurn) continue;
       if ((entry.input.attachment_ids?.length ?? 0) > 0 && !trimString(entry.input.staging_scope?.capability)) continue;
       if (!entry.desktopRepair && isPendingDraftKey(entry.threadId) && !pendingAdmissionHandoffs.has(entry.requestId)) {
         pendingAdmissionHandoffs.set(entry.requestId, {
@@ -5820,6 +5806,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           try { await transportOutbox().flushPersistence(); }
           catch (error) { throw flowerTurnAdmissionError('not_sent', error); }
           if (surfaceDisposed || !transportOutbox().entries.has(entry.requestId)) return;
+        }
+        if (entry.queuedTurn) {
+          await withFlowerRequestDeadline(() => adapter.sendQueuedTurnNow!(entry.threadId, entry.queuedTurn!.queue_id), copy().chat.syncTimeout);
+          if (surfaceDisposed) return;
+          setTransportOutbox(outbox => {
+            const retained = outbox.entries.get(entry.requestId);
+            return retained ? outbox.put({ ...retained, delivery: 'accepted' }) : outbox;
+          });
+          if (requestEpoch === liveTransport.connectionEpoch()) await requestThreadDetail(entry.threadId, 'user_action', true, true);
+          return;
         }
         if (entry.operation === 'goal') {
           if (!entry.goalInput) throw flowerTurnAdmissionError('not_sent', new Error('Goal request is unavailable.'));
@@ -5872,7 +5868,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           deliveryErrorCode: error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined }));
         if (retained.parentThreadId) {
           if (activeSubagentID() === retained.threadId) void refreshActiveSubagentDetail();
-        } else if (!isPendingDraftKey(retained.threadId)) void requestThreadDetail(retained.threadId, 'background_refresh', true).catch(() => undefined);
+        } else if ((!entry.queuedTurn || requestEpoch === liveTransport.connectionEpoch()) && !isPendingDraftKey(retained.threadId)) void requestThreadDetail(retained.threadId, 'background_refresh', true).catch(() => undefined);
       }).finally(() => {
         outboxResendInFlight.delete(entry.requestId);
         if (!surfaceDisposed) setOutboxRetryTick(tick => tick + 1);
@@ -8050,7 +8046,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const retained = prior.get(key);
       const content = entry.input.prompt;
       if (retained?.type === 'message' && !retained.message.turn_id && retained.message.content === content) return retained;
-      const blocks: FlowerRenderableMessageBlock[] = entry.draftAttachments?.map((attachment, index) => {
+      const attachments = entry.queuedTurn?.attachments?.map(attachment => ({ ...attachment, admitted: attachment, staged: undefined })) ?? entry.draftAttachments;
+      const blocks: FlowerRenderableMessageBlock[] = attachments?.map((attachment, index) => {
         const url = attachment.admitted?.url ?? (attachment.staged ? `staged:${attachment.staged.attachment_id}` : undefined);
         const key = `${id}:block:${index}`;
         if (attachment.mime_type.startsWith('image/')) return {
@@ -8061,7 +8058,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }) ?? [];
       if (content) blocks.push({ type: 'content', key: `${id}:content`, block_index: blocks.length, block_type: 'markdown', content });
       return { type: 'message', key, blocks, message: { id, role: 'user', content, status: 'sending',
-        created_at_ms: entry.createdAtMs, context_action: entry.input.context_action } } satisfies FlowerTimelineEntry;
+        created_at_ms: entry.createdAtMs, context_action: entry.input.context_action, references: entry.queuedTurn?.references } } satisfies FlowerTimelineEntry;
     });
     const next = [...canonical, ...pending];
     return next.length === previous.length && next.every((entry, index) => entry === previous[index]) ? previous : next;
@@ -8648,7 +8645,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const failed = () => entry().delivery === 'failed';
     const settled = () => entry().delivery === 'accepted';
     const recoveryCopy = () => Boolean(entry().terminalError);
-    const localRecoveryCopy = () => recoveryCopy() || unknown() && entry().operation === 'goal';
+    const localRecoveryCopy = () => recoveryCopy() || Boolean(entry().queuedTurn) || unknown() && entry().operation === 'goal';
     const mutableUnsent = () => { outboxRetryTick(); return (!unknown() || recoveryCopy() || entry().operation === 'goal') && !settled() && !outboxResendInFlight.has(entry().requestId); };
     const emptyDraft = () => { const value = reactiveDraftSnapshotFor(entry().threadId).value; return !value.text && !value.references.length && !value.attachments.length; };
     return <>
@@ -8659,7 +8656,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show when={(failed() || unknown()) && !entry().operation}><button type="button" class="flower-queued-turn-action" aria-label={copy().chat.restoredInputCopy} title={copy().chat.restoredInputCopy}
         onClick={() => void writeClipboardText(entry().draftText ?? entry().input.prompt, copy().chat.restoredInputCopy).catch(error => notifyThreadActionError(getErrorMessage(error)))}><Copy aria-hidden="true" /></button></Show>
       <Show when={mutableUnsent()}>
-        <Show when={!entry().operation && !entry().desktopRepair}><button type="button" class="flower-queued-turn-action" aria-label={copy().chat.restoreSend} title={copy().chat.restoreSend}
+        <Show when={!entry().operation && !entry().desktopRepair && !entry().queuedTurn}><button type="button" class="flower-queued-turn-action" aria-label={copy().chat.restoreSend} title={copy().chat.restoreSend}
           disabled={!emptyDraft()}
           onClick={() => restoreUnsentOutboxEntry(entry())}><Pencil aria-hidden="true" /></button></Show>
         <button type="button" class="flower-queued-turn-action flower-queued-turn-delete" aria-label={localRecoveryCopy() ? copy().chat.removeRecoveryCopy : copy().chat.deleteUnsent}
@@ -13213,6 +13210,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {pending().delivery === 'failed' ? copy().chat.sendFailed : pending().delivery === 'unknown' ? copy().chat.sendUnknown
                       : pending().delivery === 'accepted' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending}
                   </span>}</Show>
+                  <Show when={message().steering?.status !== 'applied' && message().steering}>{(steering) => <span class="flower-message-steering-status" data-flower-steering-status={steering().status}>
+                    <span role="status">{subagentsCopy().input[steering().status]}</span>
+                    <Show when={steering().status === 'cancelled'}>
+                      <span>{steering().reason === 'effect_outcome_unknown' ? subagentsCopy().input.unknown
+                        : steering().reason === 'stopped' ? subagentsCopy().input.stopped : subagentsCopy().input.ended}</span>
+                      <Show when={steering().reason === 'stopped' && activeSubagentID() === thread()?.thread_id && props.adapter.canMutate !== false && props.adapter.operateSubagentInput}>
+                        <Button size="sm" variant="outline" disabled={subagentInputCommand(message().id)?.busy}
+                          aria-busy={subagentInputCommand(message().id)?.busy}
+                          onClick={() => void operateSubagentInput('resend_steering', message().id)}>{subagentsCopy().input.resend}</Button>
+                      </Show>
+                    </Show>
+                    <Show when={activeSubagentID() === thread()?.thread_id && subagentInputCommand(message().id)?.error}>
+                      <span role="alert">{subagentInputCommand(message().id)?.error}</span>
+                    </Show>
+                  </span>}</Show>
                 </div>
               </Show>
               <Show when={pendingDelivery() && (pendingDelivery()!.delivery === 'failed' || pendingDelivery()!.delivery === 'unknown' || pendingDelivery()!.terminalError) ? pendingDelivery() : undefined}>{pending =>
@@ -13413,27 +13425,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     receiptReading: ReturnType<typeof createParentEventReading> = parentEventReading,
   ) => {
     switch (entry().type) {
-      case 'message': {
-        const message = () => (entry() as Extract<FlowerTimelineEntry, { type: 'message' }>).message;
-        return <>
-          {messageEntry(() => entry() as Extract<FlowerTimelineEntry, { type: 'message' }>, viewportScope, thread, media)}
-          <Show when={message().steering?.status !== 'applied' && message().steering}>{(steering) => <div class="flower-steering-status" data-flower-steering-status={steering().status}>
-            <span role="status">{subagentsCopy().input[steering().status]}</span>
-            <Show when={steering().status === 'cancelled'}>
-              <span>{steering().reason === 'effect_outcome_unknown' ? subagentsCopy().input.unknown
-                : steering().reason === 'stopped' ? subagentsCopy().input.stopped : subagentsCopy().input.ended}</span>
-              <Show when={steering().reason === 'stopped' && activeSubagentID() === thread()?.thread_id && props.adapter.canMutate !== false && props.adapter.operateSubagentInput}>
-                <Button size="sm" variant="outline" disabled={subagentInputCommand(message().id)?.busy}
-                  aria-busy={subagentInputCommand(message().id)?.busy}
-                  onClick={() => void operateSubagentInput('resend_steering', message().id)}>{subagentsCopy().input.resend}</Button>
-              </Show>
-            </Show>
-            <Show when={activeSubagentID() === thread()?.thread_id && subagentInputCommand(message().id)?.error}>
-              <span role="alert">{subagentInputCommand(message().id)?.error}</span>
-            </Show>
-          </div>}</Show>
-        </>;
-      }
+      case 'message':
+        return messageEntry(() => entry() as Extract<FlowerTimelineEntry, { type: 'message' }>, viewportScope, thread, media);
       case 'queued_turn':
         return queuedTurnEntry(() => entry() as Extract<FlowerTimelineEntry, { type: 'queued_turn' }>);
       case 'context_compaction':

@@ -13,15 +13,39 @@ The immutable transport outbox captures text/resources before asynchronous stora
 
 ## Submission
 
+Queue **Send now** atomically consumes exact canonical input through `SteerQueued`,
+guiding the active task without Stop or a replacement turn; idle starts normally.
+The host preserves queued execution configuration for idle admission, uses
+`LookupSteer` for consumed-command replay, and releases original preparation after
+confirmed consumption.
+
+Published Floret v7.116.0 withdraws pending authorization on steering, preserves
+already dispatched tools through confirmed settlement, and retains Stop, host
+restrictions and deadlines. Terminal execution/read waits use `tools.YieldSignal`
+to return progress promptly; existing terminal ownership retains running work.
+
 Enter/Send uses SteerAck: idle starts,active applies guidance at steering boundary retaining task/execution. Cmd+Enter(macOS)/Ctrl+Enter queues SendAck; Shift+Enter newline,IME never submits. Localized placeholder explains both. Structured answers/approvals/slash/inline edits retain separate contracts. Frozen submission_mode crosses both host adapters/authority; omitted means queued for old/noncomposer callers,retry cannot change it. LookupSteer recovers canonical input after application/cancel/restart; live items confirm same outbox before/after receipt. Steering appears transcript,queued busy work in dock,no host lifecycle mirror.
 
 Core rejects missing/duplicate/invalid/conflicting IDs; only legacy RPC may fill missing. Goals share outbox. Empty-thread Send binds staged resources to authorized root. Unknown effect outcome is terminal with explanation/no replay. Context drift maps floret_context_prefix_drift with localized restoration/explicit Retry after canonical confirmation,saved results retained; Floret owns history/host-work,no product repair/replay.
 
 ### Immediate send feedback
 
+Active-thread guidance can be captured repeatedly before preparation or HTTP
+settles. One ordered outbox sends frozen requests; live confirmation releases the
+next request before a late receipt. Ordinary/steering admission shares a stable
+render identity, preserving the message DOM. Steering status uses existing user
+metadata; applied messages carry no extra delivery label.
+
+Queue Send now uses this same outbox and normal transcript row immediately. Its
+canonical dock row stays hidden while transport remains. Retain queue identity
+and display references/attachments; never dispatch promotion through new-message
+launch. Accepted messages remain until canonical echo; unknown delivery retries
+the exact command. Dismissing a failed local copy reveals any canonical queue
+item that remains. Send now uses the same latest-reading transition as Send.
+
 Capture text/ref/attachments before IndexedDB/HTTP,immediately render pending row and consume only captured draft. New edits persist. Request-key row/section survives receipt/live/history ordering; reserve image geometry/use staged authorized preview. Failed/unknown freezes command;5xx is not rejection/new-key authority. Send/Latest shares bounded-tail transition superseding history/anchor/item interests; reuse current interest and existing viewport owner. Running status alone cannot reclaim reading; immediate completion reveals output. Pre-admission read cannot satisfy confirmation. Live-first wins late receipt/error; later navigation/native reading/selection supersedes delayed preparation/follow. New drafts/overlapping identities persist,read recovery never resubmits.
 
-Composer failures stay under original row with durable recovery,no duplicate dock; queue failures stay dock. Localize unavailable workspace without private paths. Retry same identity,copy/restore/remove never submit. Agent preparation binds persisted authority,no second write/lifecycle; full model history is execution prerequisite,not paint prerequisite.
+Composer failures stay under original row with durable recovery,no duplicate dock; explicit queued submissions retain dock failures; Send now recovery stays in its transcript row. Localize unavailable workspace without private paths. Retry same identity,copy/restore/remove never submit. Agent preparation binds persisted authority,no second write/lifecycle; full model history is execution prerequisite,not paint prerequisite.
 
 ### Restored data and preserved inputs
 

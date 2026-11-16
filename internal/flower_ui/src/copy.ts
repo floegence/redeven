@@ -1184,7 +1184,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     queueTakeBackUnknown: "Message restored to the input box. Queue removal could not be confirmed; check the queue before sending.",
     queueTakeBackConflict: "This queued message has already started or changed. Refresh and try again.",
     queuedSendNow: 'Send now',
-    queuedSendNowDescription: 'Stop the current reply and send this queued message now',
+    queuedSendNowDescription: 'Send this message now to guide the current task',
     queuedDelete: 'Delete queued message',
     scrollToLatest: 'Scroll to latest',
     runtimeRestartedDivider: 'Redeven runtime restarted',

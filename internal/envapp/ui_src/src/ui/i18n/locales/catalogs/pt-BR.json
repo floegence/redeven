@@ -5655,7 +5655,7 @@
       "sendPreparationRecoveryDescription": "Esta mensagem não foi enviada antes da reinicialização. Restaure-a no campo de entrada e envie-a novamente.",
       "pendingQueued": "Na fila",
       "queuedSendNow": "Enviar agora",
-      "queuedSendNowDescription": "Parar a resposta atual e enviar esta mensagem em fila agora",
+      "queuedSendNowDescription": "Enviar esta mensagem agora para orientar a tarefa atual",
       "queuedDelete": "Excluir mensagem da fila",
       "scrollToLatest": "Rolar para o mais recente",
       "runErrorTitle": "O Flower não conseguiu concluir esta resposta.",

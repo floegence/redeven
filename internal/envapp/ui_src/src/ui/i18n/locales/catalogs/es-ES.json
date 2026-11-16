@@ -5655,7 +5655,7 @@
       "sendPreparationRecoveryDescription": "Este mensaje no se envió antes del reinicio. Restáuralo en el campo de entrada y envíalo de nuevo.",
       "pendingQueued": "En cola",
       "queuedSendNow": "Enviar ahora",
-      "queuedSendNowDescription": "Detener la respuesta actual y enviar ahora este mensaje en cola",
+      "queuedSendNowDescription": "Enviar este mensaje ahora para orientar la tarea actual",
       "queuedDelete": "Eliminar mensaje en cola",
       "scrollToLatest": "Ir a lo más reciente",
       "runErrorTitle": "Flower no pudo completar esta respuesta.",

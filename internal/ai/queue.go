@@ -71,8 +71,8 @@ func (s *Service) PromoteQueuedInput(ctx context.Context, meta *session.Meta, th
 	return result, err
 }
 
-// SendQueuedInputNow ends the active response gracefully and starts the selected
-// queued input through Floret; the product layer does not copy or resubmit it.
+// SendQueuedInputNow consumes the selected canonical input as same-task steering.
+// Floret owns queue consumption, execution identity and idempotent admission.
 func (s *Service) SendQueuedInputNow(ctx context.Context, meta *session.Meta, threadID, queueID string) (flruntime.ThreadView, error) {
 	if s == nil {
 		return flruntime.ThreadView{}, errors.New("nil service")
@@ -92,13 +92,51 @@ func (s *Service) SendQueuedInputNow(ctx context.Context, meta *session.Meta, th
 		return flruntime.ThreadView{}, err
 	}
 	defer unlockCanvas()
-	controller, ok := s.threadRuntime.(flruntime.ThreadQueueController)
+	controller, ok := s.threadRuntime.(flruntime.ThreadSteeringController)
 	if !ok {
 		return flruntime.ThreadView{}, errors.New("queue sending is unavailable")
 	}
-	return controller.SendQueuedNow(ctxOrBackground(ctx), flruntime.PromoteQueuedInput{
-		ThreadID: identity.ThreadID(threadID), QueueItemID: queueID, RequestKey: flruntime.RequestKey("send-queue-now:" + queueID),
+	reader, ok := s.threadRuntime.(flruntime.ThreadSteeringReader)
+	if !ok {
+		return flruntime.ThreadView{}, errors.New("steering lookup is unavailable")
+	}
+	id, key := identity.ThreadID(threadID), flruntime.RequestKey("send-queue-now:"+queueID)
+	input, found, err := reader.LookupSteer(ctxOrBackground(ctx), flruntime.LookupSteerInput{ThreadID: id, RequestKey: key})
+	if err != nil {
+		return flruntime.ThreadView{}, err
+	}
+	var originalKey string
+	if !found {
+		view, err := s.threadRuntime.View(ctxOrBackground(ctx), id)
+		if err != nil {
+			return flruntime.ThreadView{}, err
+		}
+		for _, queued := range view.Queue {
+			if queued.ID == queueID {
+				input, found, originalKey = queued.Input, true, string(queued.RequestKey)
+				break
+			}
+		}
+		if !found {
+			return flruntime.ThreadView{}, flruntime.ErrRequestConflict
+		}
+		// An idle promotion may start a turn. Preserve the queued execution
+		// configuration under its new command key before canonical admission.
+		authority, err := s.threadsDB.GetExecutionAuthority(ctxOrBackground(ctx), originalKey)
+		if err != nil {
+			return flruntime.ThreadView{}, err
+		}
+		if err := s.persistExecutionAuthorityRecord(ctx, authority, string(key), ""); err != nil {
+			return flruntime.ThreadView{}, err
+		}
+	}
+	result, err := controller.SteerQueued(ctxOrBackground(ctx), flruntime.SteerQueuedInput{
+		ThreadID: id, QueueItemID: queueID, ExpectedInput: input, RequestKey: key,
 	})
+	if err == nil && originalKey != "" && s.floretEffects != nil {
+		s.floretEffects.drop(id, originalKey)
+	}
+	return result, err
 }
 
 func (s *Service) ReorderQueue(ctx context.Context, meta *session.Meta, threadID string, req ReorderQueueRequest) error {

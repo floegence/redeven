@@ -52,12 +52,12 @@ describe('Flower input history', () => {
       tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
     });
     const editor = await selectComposer(renderSurfaceWithAdapterProps(historyAdapter(), { copy }));
-    expect(editor.placeholder).toBe('询问Flower...');
+    expect(editor.placeholder).toMatch(/^Enter 发送，(?:⌘|Ctrl)\+Enter 加入队列$/u);
     press(editor, 'ArrowUp');
     expect(editor.value).toBe('Latest input');
     press(editor, 'Escape');
     expect(editor.value).toBe('');
-    expect(editor.placeholder).toBe('询问Flower...');
+    expect(editor.placeholder).toMatch(/^Enter 发送，(?:⌘|Ctrl)\+Enter 加入队列$/u);
   });
 
   it('recalls only user text, traverses both ends and never sends implicitly', async () => {

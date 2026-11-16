@@ -647,7 +647,7 @@
       "pendingQueueAdmission": "Pendiente de entrar en la cola",
       "pendingQueued": "En cola",
       "queuedSendNow": "Enviar ahora",
-      "queuedSendNowDescription": "Detener la respuesta actual y enviar ahora este mensaje en cola",
+      "queuedSendNowDescription": "Enviar este mensaje ahora para orientar la tarea actual",
       "queuedDelete": "Eliminar mensaje en cola",
       "scrollToLatest": "Ir a lo más reciente",
       "runErrorTitle": "Flower no pudo completar esta respuesta.",

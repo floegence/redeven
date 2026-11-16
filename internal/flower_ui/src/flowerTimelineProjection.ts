@@ -117,6 +117,12 @@ function activityRenderableKey(threadID: string, messageID: string, block: Flowe
   })}`;
 }
 
+// User admission may become either an ordinary message or same-task steering.
+// Keep the render identity independent from that canonical admission decision.
+function messageRenderID(message: FlowerChatMessage): string {
+  return message.role === 'user' && message.id.startsWith('steer:') ? `user:${message.id.slice(6)}` : message.id;
+}
+
 function contentBlocksFromMessage(threadID: string, message: FlowerChatMessage): readonly FlowerRenderableMessageBlock[] {
   const projectedBlocks = (message.blocks ?? []).flatMap((block, index): readonly FlowerRenderableMessageBlock[] => {
     if (block.type === 'tool-call-preview') {
@@ -130,22 +136,22 @@ function contentBlocksFromMessage(threadID: string, message: FlowerChatMessage):
       return [{ type: 'activity', key: activityRenderableKey(threadID, message.id, block), block_index: index, block }];
     }
     if (block.type === 'input-response') {
-      return [{ type: 'input_response', key: `${message.id}:block:${index}`, block_index: index, block }];
+      return [{ type: 'input_response', key: `${messageRenderID(message)}:block:${index}`, block_index: index, block }];
     }
     if (block.type === 'image') {
       return [{
-        type: 'image', key: `${message.id}:block:${index}`, block_index: index,
+        type: 'image', key: `${messageRenderID(message)}:block:${index}`, block_index: index,
         src: block.src, ...(block.alt ? { alt: block.alt } : {}),
       }];
     }
     if (block.type === 'file') {
       return [{
-        type: 'file', key: `${message.id}:block:${index}`, block_index: index,
+        type: 'file', key: `${messageRenderID(message)}:block:${index}`, block_index: index,
         name: block.name, size: block.size, mimeType: block.mimeType, url: block.url,
       }];
     }
     const content = String(block.content ?? '');
-    return content.trim() || message.live || message.body_pending?.kind === 'text' ? [{ type: 'content', key: `${message.id}:block:${index}`, block_index: index, block_type: block.type, get content() { return String((message.blocks?.[index] as { content?: string })?.content ?? ''); }, get sources() { return (message.blocks?.[index] as { sources?: readonly FlowerCitationSource[] })?.sources; } }] : [];
+    return content.trim() || message.live || message.body_pending?.kind === 'text' ? [{ type: 'content', key: `${messageRenderID(message)}:block:${index}`, block_index: index, block_type: block.type, get content() { return String((message.blocks?.[index] as { content?: string })?.content ?? ''); }, get sources() { return (message.blocks?.[index] as { sources?: readonly FlowerCitationSource[] })?.sources; } }] : [];
   });
   // Attachments do not represent the independent canonical message body.
   if (projectedBlocks.some(block => block.type !== 'image' && block.type !== 'file')) return projectedBlocks;
@@ -154,7 +160,7 @@ function contentBlocksFromMessage(threadID: string, message: FlowerChatMessage):
   return content.trim() || message.live || message.body_pending?.kind === 'text'
     ? [...projectedBlocks, {
       type: 'content',
-      key: `${message.id}:content`,
+      key: `${messageRenderID(message)}:content`,
       block_index: message.blocks?.length ?? 0,
       block_type: 'markdown',
       get content() { return String(message.content ?? ''); },
@@ -304,7 +310,7 @@ function messageSegmentEntry(
   const activity = blocks.find((block) => block.type === 'activity' || block.type === 'tool_preview');
   return {
     type: 'message',
-    key: activity?.key ?? (totalSegments <= 1 ? `message:${message.id}` : `message:${message.id}:segment:${segmentIndex}`),
+    key: activity?.key ?? (totalSegments <= 1 ? `message:${messageRenderID(message)}` : `message:${messageRenderID(message)}:segment:${segmentIndex}`),
     message,
     blocks,
   };

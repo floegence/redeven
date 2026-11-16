@@ -19,7 +19,7 @@ import (
 )
 
 func TestServerQueueCommandsPreserveCanonicalInputAndPublicProjection(t *testing.T) {
-	for _, action := range []string{"edit", "edit-content", "promote", "send-now"} {
+	for _, action := range []string{"edit", "edit-content", "promote", "send-now", "send-now-idle"} {
 		t.Run(action, func(t *testing.T) {
 			started := make(chan struct{}, 4)
 			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +77,7 @@ func TestServerQueueCommandsPreserveCanonicalInputAndPublicProjection(t *testing
 			if busy.Code != http.StatusConflict {
 				t.Fatalf("active promote status=%d body=%s", busy.Code, busy.Body.String())
 			}
-			if action == "promote" {
+			if action == "promote" || action == "send-now-idle" {
 				if err := svc.CancelThread(&meta, thread.ThreadID); err != nil {
 					t.Fatal(err)
 				}
@@ -97,6 +97,9 @@ func TestServerQueueCommandsPreserveCanonicalInputAndPublicProjection(t *testing
 				}
 			}
 			method, body, commandPath, wantStatus := http.MethodPost, []byte(nil), path+"/"+action, http.StatusAccepted
+			if action == "send-now-idle" {
+				commandPath = path + "/send-now"
+			}
 			if action == "edit" || action == "edit-content" {
 				method, commandPath, wantStatus = http.MethodPatch, path, http.StatusOK
 				body = []byte(`{"client_request_id":"edit","expected_text":"Chosen queued input","text":"Edited chosen input"}`)
@@ -134,12 +137,12 @@ func TestServerQueueCommandsPreserveCanonicalInputAndPublicProjection(t *testing
 					t.Fatalf("stale edit status=%d", stale.Code)
 				}
 			} else {
-				if payload.Data.TurnID.String() == active.TurnID || len(payload.Data.Queue) != 1 || payload.Data.Queue[0].ID != first.QueueID {
+				if (payload.Data.TurnID.String() == active.TurnID) != (action == "send-now") || len(payload.Data.Queue) != 1 || payload.Data.Queue[0].ID != first.QueueID {
 					t.Fatalf("selected queue admission=%+v", payload.Data)
 				}
 				found := false
 				for _, item := range payload.Data.Items {
-					if item.Kind == flruntime.ThreadItemUser && item.Text == "Chosen queued input" {
+					if (item.Kind == flruntime.ThreadItemUser || item.Kind == flruntime.ThreadItemSteering) && item.Text == "Chosen queued input" {
 						found = len(item.References) == 1 && item.References[0].ResourceRef == ""
 					}
 				}

@@ -64,6 +64,12 @@ const writingPencilMotion: FlowerToolMotionRecipe = {
 const terminalCommandIcon: FlowerToolMotionRecipe = { icon: 'square-terminal', cycle: 1350, tracks: [] };
 
 export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> = {
+  tool_output_search: { icon: 'search', cycle: 2400, tracks: [] },
+  automation_read_definition: { icon: 'file-text', cycle: 2400, tracks: [] },
+  automation_save_definition: writingPencilMotion,
+  automation_read_context: { icon: 'file-text', cycle: 2400, tracks: [] },
+  automation_contribute: writingPencilMotion,
+  automation_submit_result: { icon: 'message-square-text', cycle: 2300, tracks: [] },
   plugin_author_get_status: { icon: 'file-text', cycle: 2400, tracks: [] },
   plugin_author_initialize: writingPencilMotion,
   plugin_author_rename: writingPencilMotion,

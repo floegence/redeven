@@ -3953,6 +3953,8 @@
 }
 
 .flower-message-action-row-user {
+  flex-wrap: wrap;
+  justify-content: flex-end;
   max-width: min(78%, var(--flower-chat-user-bubble-width));
   align-self: flex-end;
   padding: 0 0.16rem;
@@ -12593,8 +12595,8 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-subagent-input-row { padding-top: 0.75rem; min-width: 0; }
 .flower-subagent-input-row p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8125rem; }
 .flower-subagent-input-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
-.flower-steering-status { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.75rem; font-size: 0.75rem; color: var(--muted-foreground); }
-.flower-subagent-input-row [role='alert'], .flower-steering-status [role='alert'] { color: var(--destructive); }
+.flower-message-steering-status { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 0.3rem; font-size: 0.6875rem; color: var(--muted-foreground); }
+.flower-subagent-input-row [role='alert'], .flower-message-steering-status [role='alert'] { color: var(--destructive); }
 
 /* Measured request input and independent visible character distribution. */
 .flower-composer-context-tooltip {

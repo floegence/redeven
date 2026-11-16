@@ -16,6 +16,7 @@ import (
 
 	"github.com/creack/pty"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/processenv"
 	"github.com/floegence/redeven/internal/runtimeservice"
@@ -462,6 +463,29 @@ func (p *terminalProcess) Snapshot() terminalProcessSnapshot {
 	return snapshot
 }
 
+// terminalObservationContext bounds only the observation wait. The caller's
+// context remains authoritative for process cancellation and output reads.
+func terminalObservationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	signal := fltools.YieldSignal(ctx)
+	if signal == nil {
+		return ctx, func() {}
+	}
+	waitCtx, cancel := context.WithCancel(ctx)
+	select {
+	case <-signal:
+		cancel()
+	default:
+		go func() {
+			select {
+			case <-signal:
+				cancel()
+			case <-waitCtx.Done():
+			}
+		}()
+	}
+	return waitCtx, cancel
+}
+
 func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessReadRequest) (terminalProcessSnapshot, error) {
 	if p == nil {
 		return terminalProcessSnapshot{}, errors.New("terminal process not found")
@@ -486,6 +510,8 @@ func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessRead
 		return terminalProcessSnapshot{}, err
 	}
 	deadline := time.Now().Add(time.Duration(waitMS) * time.Millisecond)
+	waitCtx, finishWait := terminalObservationContext(ctx)
+	defer finishWait()
 	if waitMS > 0 && p.outputReadWouldWaitLocked(req.AfterSeq) {
 		wake := func() {
 			p.mu.Lock()
@@ -496,9 +522,9 @@ func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessRead
 		// Neither changes the process lifecycle or grants permission to replay it.
 		timer := time.AfterFunc(time.Until(deadline), wake)
 		defer timer.Stop()
-		stopCancellation := context.AfterFunc(ctx, wake)
+		stopCancellation := context.AfterFunc(waitCtx, wake)
 		defer stopCancellation()
-		for p.outputReadWouldWaitLocked(req.AfterSeq) && ctx.Err() == nil && time.Now().Before(deadline) {
+		for p.outputReadWouldWaitLocked(req.AfterSeq) && waitCtx.Err() == nil && time.Now().Before(deadline) {
 			p.cond.Wait()
 		}
 	}
@@ -532,7 +558,9 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 	}
 	yieldMS = effectiveTerminalProcessYieldMS(yieldMS)
 	deadline := time.Now().Add(time.Duration(yieldMS) * time.Millisecond)
-	stopWake := context.AfterFunc(ctx, func() {
+	waitCtx, finishWait := terminalObservationContext(ctx)
+	defer finishWait()
+	stopWake := context.AfterFunc(waitCtx, func() {
 		p.mu.Lock()
 		p.cond.Broadcast()
 		p.mu.Unlock()
@@ -549,7 +577,7 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 			return snapshot, errors.Join(err, readErr)
 		}
 		remaining := time.Until(deadline)
-		if remaining <= 0 {
+		if remaining <= 0 || waitCtx.Err() != nil {
 			break
 		}
 		timer := time.AfterFunc(remaining, func() {

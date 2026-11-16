@@ -5655,7 +5655,7 @@
       "sendPreparationRecoveryDescription": "此消息在重启前尚未发送。请恢复到输入框后重新提交。",
       "pendingQueued": "已排队",
       "queuedSendNow": "立即发送",
-      "queuedSendNowDescription": "停止当前回复并立即发送此排队消息",
+      "queuedSendNowDescription": "立即发送此消息，引导当前任务",
       "queuedDelete": "删除排队消息",
       "scrollToLatest": "滚动到最新",
       "runErrorTitle": "Flower 未能完成这次回复。",

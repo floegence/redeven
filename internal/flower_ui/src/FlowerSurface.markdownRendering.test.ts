@@ -124,7 +124,8 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(composerAnchorIndex).toBeGreaterThan(statusLaneIndex);
     expect(src).toContain('flower-composer-command-menu');
     expect(src).not.toContain('manualCompactThread');
-    expect(composerIndex).toBeGreaterThan(composerAnchorIndex);
+    expect(composerIndex).toBeGreaterThan(src.indexOf('const composerInputSurface ='));
+    expect(src.indexOf('{composerInputSurface()}', composerAnchorIndex)).toBeGreaterThan(composerAnchorIndex);
     expect(composerActionsIndex).toBeGreaterThan(composerIndex);
     expect(compactContextIndicatorIndex).toBeGreaterThanOrEqual(0);
     expect(contextIndicatorIndex).toBe(-1);
@@ -191,7 +192,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
     const scrollButtonIndex = src.indexOf('flower-scroll-to-latest-button', floatIndex);
     const dockTrackIndex = src.indexOf('flower-chat-bottom-dock-track', scrollButtonIndex);
     const statusLaneIndex = src.indexOf('<Show when={!props.embeddedConversation}>{progressLane()}</Show>', dockTrackIndex);
-    const composerIndex = src.indexOf('flower-composer p-3', statusLaneIndex);
+    const composerIndex = src.indexOf('{composerInputSurface()}', statusLaneIndex);
 
     expect(dockIndex).toBeGreaterThanOrEqual(0);
     expect(floatIndex).toBeGreaterThan(dockIndex);

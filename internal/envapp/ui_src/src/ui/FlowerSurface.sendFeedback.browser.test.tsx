@@ -99,6 +99,7 @@ for (const embedded of [false, true]) {
     if (mode === 'steer') {
       expect(document.querySelector('[data-flower-pending-message]')?.textContent).toContain('Change the direction');
       expect(document.querySelector('[data-flower-queued-turn-dock-id]')).toBeNull();
+      const pendingRow = document.querySelector('[data-flower-pending-message]');
       const key = runtime.sent.mock.calls[1][0].client_request_id;
       runtime.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'canvas-thread', current: {
         thread_id: 'canvas-thread', view_version: 2, activity: 'active', turn_id: 'turn', run_id: 'run',
@@ -109,6 +110,7 @@ for (const embedded of [false, true]) {
       } });
       await expect.poll(() => document.querySelectorAll('[data-flower-pending-message]').length).toBe(0);
       expect(document.querySelector(`[data-flower-message-id="steer:${key}"]`)?.textContent).toContain('Change the direction');
+      expect(document.querySelector(`[data-flower-message-id="steer:${key}"]`)).toBe(pendingRow);
 
     }
 
@@ -128,6 +130,42 @@ for (const embedded of [false, true]) {
     await expect.poll(() => document.querySelector('.flower-composer-submit')?.getAttribute('aria-busy')).not.toBe('true');
     await expect.element(editor()).toHaveValue('Newer draft');
     expect(runtime.sent.mock.calls[0][0].prompt).toBe('Original request');
+  });
+
+  it(`shows successive guidance immediately while delivery waits in ${embedded ? 'canvas replies' : 'full Flower'}`, async () => {
+    await page.viewport(1200, 800);
+    const runtime = mount(embedded);
+    await expect.element(editor()).toBeVisible();
+    await editor().fill('Start work');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
+    runtime.accept();
+    await expect.element(editor()).toHaveValue('');
+    runtime.pausePreparation();
+    for (const text of ['Guidance A', 'Guidance B']) {
+      await editor().fill(text);
+      document.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await expect.element(editor()).toHaveValue('');
+    }
+    const pending = () => [...document.querySelectorAll<HTMLElement>('[data-flower-pending-message]')];
+    expect(pending().map(row => row.querySelector('.flower-message-bubble')?.textContent?.trim())).toEqual(['Guidance A', 'Guidance B']);
+    expect(runtime.sent).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-flower-queued-turn-dock-id]')).toBeNull();
+    runtime.resumePreparation();
+    await expect.poll(() => runtime.sent.mock.calls.length).toBe(2);
+    const key = runtime.sent.mock.calls[1][0].client_request_id;
+    runtime.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'canvas-thread', current: {
+      thread_id: 'canvas-thread', view_version: 2, activity: 'active', turn_id: 'turn', run_id: 'run', run_progress: { phase: 'waiting_response' }, queue: [], interactions: [], items: [
+        { id: `user:${runtime.sent.mock.calls[0][0].client_request_id}`, ordinal: 1, kind: 'user', turn_id: 'turn', run_id: 'run', text: 'Start work' },
+        { id: `steer:${key}`, ordinal: 2, kind: 'steering', turn_id: 'turn', run_id: 'run', text: 'Guidance A', steering: { status: 'pending' } },
+      ],
+    } });
+    await expect.poll(() => runtime.sent.mock.calls.length).toBe(3);
+    expect(runtime.sent.mock.calls.slice(1).map(([input]) => [input.prompt, input.submission_mode])).toEqual([['Guidance A', 'steer'], ['Guidance B', 'steer']]);
+    expect(pending()).toHaveLength(1);
+    const status = document.querySelector('[data-flower-steering-status="pending"]');
+    expect(status?.closest('.flower-message-action-row-user')).not.toBeNull();
+    await page.screenshot({ element: host, path: `__screenshots__/flower-steering-${embedded ? 'canvas' : 'full'}.png` });
   });
 
   it(`captures successive queued drafts before preparation or HTTP settles in ${embedded ? 'canvas replies' : 'full Flower'}`, async () => {

@@ -1,5 +1,6 @@
 import type {
   FlowerGoalInput,
+  FlowerQueuedTurn,
   FlowerPermissionType,
   FlowerReasoningSelection,
   FlowerRuntimeCurrentView,
@@ -20,6 +21,8 @@ export type TransportOutboxProvisionalThreadSettings = Readonly<{
 export type TransportOutboxEntry = Readonly<{
   /** Submission feedback only; canonical current decides execution and queue admission. */
   presentation?: 'composer' | 'queue';
+  /** Display snapshot for consuming an existing queue item; never resubmitted as new input. */
+  queuedTurn?: FlowerQueuedTurn;
   /** Captured input cannot dispatch until the transport owner completes preparation. */
   preparation?: 'pending';
   operation?: 'context_compaction' | 'goal';

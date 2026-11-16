@@ -647,7 +647,7 @@
       "pendingQueueAdmission": "キューへの追加待ち",
       "pendingQueued": "キュー済み",
       "queuedSendNow": "今すぐ送信",
-      "queuedSendNowDescription": "現在の返信を停止して、この待機中のメッセージを今すぐ送信",
+      "queuedSendNowDescription": "このメッセージを今すぐ送信して、現在のタスクに指示を追加",
       "queuedDelete": "キュー内のメッセージを削除",
       "scrollToLatest": "最新へスクロール",
       "runErrorTitle": "Flower はこの返信を完了できませんでした。",

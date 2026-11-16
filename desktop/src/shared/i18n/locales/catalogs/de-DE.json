@@ -647,7 +647,7 @@
       "pendingQueueAdmission": "Wartet auf Aufnahme in die Warteschlange",
       "pendingQueued": "In Warteschlange",
       "queuedSendNow": "Jetzt senden",
-      "queuedSendNowDescription": "Aktuelle Antwort stoppen und diese wartende Nachricht jetzt senden",
+      "queuedSendNowDescription": "Diese Nachricht jetzt senden, um die aktuelle Aufgabe zu lenken",
       "queuedDelete": "Nachricht aus Warteschlange löschen",
       "scrollToLatest": "Zum neuesten scrollen",
       "runErrorTitle": "Flower konnte diese Antwort nicht abschließen.",

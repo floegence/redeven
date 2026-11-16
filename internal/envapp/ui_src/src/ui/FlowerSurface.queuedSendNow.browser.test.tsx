@@ -6,10 +6,17 @@ import { page } from 'vitest/browser';
 import { FlowerSurface, createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
 import type { FlowerLiveStreamEnvelope, FlowerSurfaceAdapter, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { adapter, liveBootstrap, renderSurfaceWithAdapter, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
-beforeEach(() => page.viewport(1280, 900));
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('redeven-flower-transport');
+    request.onsuccess = () => resolve(); request.onerror = () => reject(request.error);
+  });
+});
 const disposers: (() => void)[] = [];
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); });
 
@@ -26,12 +33,18 @@ function queuedThread(status: 'idle' | 'running' | 'waiting_user' | 'waiting_app
 }
 
 function sentView(value: ReturnType<typeof queuedThread>, version = 2): FlowerThreadView {
-  return liveBootstrap(thread({
+  const view = liveBootstrap(thread({
     ...value,
     status: 'running', active_run_id: 'run-send-now',
     run_progress: { run_id: 'run-send-now', turn_id: 'turn-send-now', phase: 'preparing' },
     queued_turns: [value.queued_turns![1]!], queued_turn_count: 1,
   }), version);
+  const current: FlowerThreadView['current'] = { ...view.current, items: [...view.current.items ?? [], {
+    id: 'steer:send-queue-now:queued-first', kind: 'steering', ordinal: 100,
+    turn_id: view.current.turn_id!, run_id: view.current.run_id!, text: 'Send the first task',
+    steering: { status: 'applied' },
+  }] };
+  return { current, thread: applyFlowerRuntimeCurrentView(view.thread, current) };
 }
 
 function mount(
@@ -59,6 +72,13 @@ async function open(runtime: HTMLElement, threadID = 'queued-send') {
 
 function sendButton(runtime: HTMLElement, queueID = 'queued-first') {
   return runtime.querySelector<HTMLButtonElement>(`[data-flower-queued-turn-dock-id="${queueID}"] .flower-queued-turn-send`)!;
+}
+
+function pendingMessage(runtime: HTMLElement) {
+  return runtime.querySelector<HTMLElement>('[data-flower-pending-message="send-queue-now:queued-first"]');
+}
+function recovery(runtime: HTMLElement) {
+  return runtime.querySelector<HTMLElement>('[data-flower-transport-outbox-id="send-queue-now:queued-first"]');
 }
 
 function reactiveSurface(initial: FlowerSurfaceAdapter) {
@@ -124,12 +144,14 @@ describe('Flower queued send now', () => {
     const deleteSecond = runtime.querySelector<HTMLButtonElement>('[data-flower-queued-turn-dock-id="queued-second"] [data-flower-queued-turn-delete]')!;
     first.click(); first.click();
     await waitFor(() => calls.mock.calls.length === 1);
-    expect(first.getAttribute('aria-busy')).toBe('true');
+    expect(first.isConnected).toBe(false);
+    expect(pendingMessage(runtime)?.textContent).toContain('Send the first task');
     expect(second).toBeDisabled();
     expect(deleteSecond).toBeDisabled();
-    const row = first.closest('[data-flower-queued-turn-dock-id]')!;
+    const row = pendingMessage(runtime);
     resolve(sentView(value));
-    await waitFor(() => !row.isConnected);
+    await waitFor(() => !pendingMessage(runtime));
+    expect(runtime.querySelector('[data-flower-message-id="steer:send-queue-now:queued-first"]')).toBe(row);
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
@@ -143,14 +165,14 @@ describe('Flower queued send now', () => {
     await open(runtime);
     const rows = [...runtime.querySelectorAll('[data-flower-queued-turn-dock-id]')];
     sendButton(runtime).click();
-    await waitFor(() => sendButton(runtime).getAttribute('aria-busy') === 'true');
+    await waitFor(() => Boolean(pendingMessage(runtime)));
     const dataTransfer = new DataTransfer();
     (rows[0] as HTMLElement).dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }));
     (rows[1] as HTMLElement).dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer, clientY: 999 }));
     (runtime.querySelector('[data-flower-queued-turn-dock-id="queued-second"] [data-flower-queued-turn-delete]') as HTMLButtonElement).click();
     expect(reorder).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
-    expect([...runtime.querySelectorAll('[data-flower-queued-turn-dock-id]')]).toEqual(rows);
+    expect([...runtime.querySelectorAll('[data-flower-queued-turn-dock-id]')]).toEqual(rows.slice(1));
     resolve(sentView(value));
   });
 
@@ -162,7 +184,7 @@ describe('Flower queued send now', () => {
     const { runtime } = mount(first, () => pending, { listThreads: vi.fn(async () => [first, second]), loadThread: vi.fn(async id => liveBootstrap(id === second.thread_id ? second : first, 1)) });
     await open(runtime, first.thread_id);
     sendButton(runtime).click();
-    await waitFor(() => sendButton(runtime).getAttribute('aria-busy') === 'true');
+    await waitFor(() => Boolean(pendingMessage(runtime)));
     await waitFor(() => Boolean(runtime.querySelector(`[data-thread-id="${second.thread_id}"] button`)));
     (runtime.querySelector(`[data-thread-id="${second.thread_id}"] button`) as HTMLButtonElement).click();
     await waitFor(() => runtime.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === second.thread_id);
@@ -177,7 +199,7 @@ describe('Flower queued send now', () => {
     expect(document.activeElement).toBe(retainedFocus);
   });
 
-  it.each(['rejected', 'unknown'] as const)('refreshes the frozen thread after a %s send and keeps the queue visible', async failureKind => {
+  it.each(['rejected', 'unknown'] as const)('refreshes after a %s send and keeps inline recovery without a duplicate queue row', async failureKind => {
     const value = queuedThread('running');
     const refreshed = { ...value, queued_turns: value.queued_turns!.slice(0, 1), queued_turn_count: 1 };
     const loadThread = vi.fn(async () => liveBootstrap(loadThread.mock.calls.length > 1 ? refreshed : value, loadThread.mock.calls.length > 1 ? 3 : 1));
@@ -186,7 +208,9 @@ describe('Flower queued send now', () => {
     sendButton(runtime).click();
     await waitFor(() => calls.mock.calls.length === 1);
     await waitFor(() => loadThread.mock.calls.length >= 2);
-    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')).not.toBeNull();
+    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')).toBeNull();
+    expect(pendingMessage(runtime)?.textContent).toContain('Send the first task');
+    expect(recovery(runtime)?.getAttribute('data-flower-transport-delivery')).toBe(failureKind === 'unknown' ? 'unknown' : 'failed');
     expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-second"]')).toBeNull();
   });
 
@@ -206,13 +230,14 @@ describe('Flower queued send now', () => {
     } });
     await open(runtime);
     sendButton(runtime).click();
-    await waitFor(() => sendButton(runtime).getAttribute('aria-busy') === 'true');
+    await waitFor(() => Boolean(pendingMessage(runtime)));
     envelopes.push({ schema_version: 3, kind: 'thread.batch', thread_id: value.thread_id, current: sentView(value, 2).current }); wake();
-    await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]') === null);
+    await waitFor(() => !pendingMessage(runtime));
+    expect(runtime.querySelectorAll('[data-flower-message-id="steer:send-queue-now:queued-first"]').length).toBe(1);
     resolve(sentView(value, 3));
   });
 
-  it('waits for canonical current to remove a queue entry after an HTTP acknowledgement', async () => {
+  it('retains the visible message until canonical current arrives after acknowledgement', async () => {
     const value = queuedThread('running');
     const envelopes: FlowerLiveStreamEnvelope[] = [];
     let wake = () => {};
@@ -225,12 +250,12 @@ describe('Flower queued send now', () => {
       }
     } });
     await open(runtime);
-    const row = runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]');
     sendButton(runtime).click();
-    await waitFor(() => calls.mock.calls.length === 1 && !sendButton(runtime).hasAttribute('aria-busy'));
-    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')).toBe(row);
+    const row = pendingMessage(runtime);
+    await waitFor(() => calls.mock.calls.length === 1 && Boolean(pendingMessage(runtime)?.textContent?.includes('Received, syncing')));
+    expect(pendingMessage(runtime)).toBe(row);
     envelopes.push({ schema_version: 3, kind: 'thread.batch', thread_id: value.thread_id, current: sentView(value, 2).current }); wake();
-    await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]') === null);
+    await waitFor(() => !pendingMessage(runtime));
   });
 
   it('retries an unknown result with the same queue identity after refreshing canonical detail', async () => {
@@ -242,12 +267,11 @@ describe('Flower queued send now', () => {
     });
     await open(runtime);
     sendButton(runtime).click();
-    await waitFor(() => calls.mock.calls.length === 1 && !sendButton(runtime).hasAttribute('aria-busy'));
-    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')).not.toBeNull();
-    sendButton(runtime).click();
+    await waitFor(() => recovery(runtime)?.getAttribute('data-flower-transport-delivery') === 'unknown');
+    recovery(runtime)!.querySelector<HTMLButtonElement>('[aria-label="Retry send"]')!.click();
     await waitFor(() => calls.mock.calls.length === 2);
     expect(calls.mock.calls[1]).toEqual(calls.mock.calls[0]);
-    await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]') === null);
+    await waitFor(() => !pendingMessage(runtime));
   });
 
   it('discards an old connection HTTP result after the adapter reconnects', async () => {
@@ -260,12 +284,12 @@ describe('Flower queued send now', () => {
     const { runtime, replaceAdapter } = reactiveSurface(original);
     await open(runtime);
     sendButton(runtime).click();
-    await waitFor(() => sendButton(runtime).getAttribute('aria-busy') === 'true');
+    await waitFor(() => Boolean(pendingMessage(runtime)));
     replaceAdapter({ ...original, loadThread: vi.fn(async () => liveBootstrap(updated, 3)), connectLiveStream: canonicalStream(updated, 3) });
-    await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')?.textContent?.includes('New connection:') === true);
+    await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-second"]')?.textContent?.includes('New connection:') === true);
     resolve(sentView(value, 4));
-    await waitFor(() => !sendButton(runtime).hasAttribute('aria-busy'));
-    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')?.textContent).toContain('New connection:');
+    await waitFor(() => Boolean(pendingMessage(runtime)?.textContent?.includes('Received, syncing')));
+    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-second"]')?.textContent).toContain('New connection:');
   });
 
   it('does not refresh an obsolete connection after a command failure', async () => {
@@ -278,17 +302,17 @@ describe('Flower queued send now', () => {
     const { runtime, replaceAdapter } = reactiveSurface(original);
     await open(runtime);
     sendButton(runtime).click();
-    await waitFor(() => sendButton(runtime).getAttribute('aria-busy') === 'true');
+    await waitFor(() => Boolean(pendingMessage(runtime)));
     const updated = { ...value, queued_turns: value.queued_turns!.map(turn => ({ ...turn, prompt: `New connection: ${turn.prompt}` })) };
     const loadNew = vi.fn(async () => liveBootstrap(updated, 3));
     replaceAdapter({ ...original, loadThread: loadNew, connectLiveStream: canonicalStream(updated, 3) });
-    await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')?.textContent?.includes('New connection:') === true);
+    await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-second"]')?.textContent?.includes('New connection:') === true);
     loadOriginal.mockClear(); loadNew.mockClear();
     reject(flowerTurnAdmissionError('unknown', new Error('Response lost after reconnect')));
-    await waitFor(() => !sendButton(runtime).hasAttribute('aria-busy'));
+    await waitFor(() => recovery(runtime)?.getAttribute('data-flower-transport-delivery') === 'unknown');
     expect(loadOriginal).not.toHaveBeenCalled();
     expect(loadNew).not.toHaveBeenCalled();
-    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')).not.toBeNull();
+    expect(pendingMessage(runtime)?.textContent).toContain('Send the first task');
   });
 });
 
@@ -299,8 +323,8 @@ it('keeps an acknowledged send settled when its detail refresh fails and retries
   const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [value], loadThread, sendQueuedTurnNow });
   await open(runtime); sendButton(runtime).click();
   await waitFor(() => sendQueuedTurnNow.mock.calls.length === 1 && Boolean(runtime.querySelector('.flower-thread-sync-error')));
-  expect(sendButton(runtime)).toBeEnabled();
+  expect(pendingMessage(runtime)?.textContent).toContain('Received, syncing');
   runtime.querySelector<HTMLButtonElement>('.flower-thread-sync-error button')!.click();
-  await waitFor(() => runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]') === null);
+  await waitFor(() => !pendingMessage(runtime));
   expect(sendQueuedTurnNow).toHaveBeenCalledTimes(1);
 });
