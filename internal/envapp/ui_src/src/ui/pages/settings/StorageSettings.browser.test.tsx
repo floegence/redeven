@@ -27,12 +27,28 @@ function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'zh-T
   dispose = render(() => <I18nProvider><FloeProvider config={{ theme: { storageKey: 'storage-design-theme', defaultTheme: dark ? 'dark' : 'light' } }}><StorageSettings canClean={allowed()} canAdmin={allowed()} active={visible()} scope={scope()} onManage={manage} /></FloeProvider></I18nProvider>, host);
   return { setAllowed, setVisible, setScope, manage };
 }
-it('accounts for task working files inside Flower', async () => {
-  request.mockResolvedValue(snapshot([entry('flower', 100), entry('task_files', 200)]));
+it('accounts for conversation data, retained images and working files inside Flower', async () => {
+  request.mockResolvedValue(snapshot([entry('flower', 100), entry('flower_media', 150, { path: '/environment/computer/keyframes' }), entry('task_files', 200), entry('computer', 40)]));
   mount();
-  await expect.element(page.getByRole('button', { name: 'View Flower storage' })).toBeVisible();
-  expect(host.querySelectorAll('.storage-usage-main')).toHaveLength(1);
-  expect(host.querySelector('.storage-usage-size')?.textContent).toBe('300 byte');
+  const flower = page.getByRole('button', { name: 'View Flower storage' });
+  await expect.element(flower).toHaveTextContent('450 byte');
+  await expect.element(page.getByRole('button', { name: 'View Computer and browser storage' })).toHaveTextContent('40 byte');
+  expect(host.querySelectorAll('.storage-usage-main')).toHaveLength(2);
+  await flower.click();
+  expect(host.querySelectorAll('.storage-flower-locations > div')).toHaveLength(3);
+  expect(host.querySelector('[data-storage-component="flower_media"]')?.textContent).toContain('150 byte');
+  expect(host.querySelector('[data-storage-component="flower_media"] code')?.textContent).toBe('/environment/computer/keyframes');
+});
+it.each(['pending', 'unavailable'] as const)('does not present a partial Flower total when images are %s', async state => {
+  request.mockResolvedValue(snapshot([entry('flower', 100), entry('flower_media', 0, { complete: false, sampled_at: state === 'pending' ? 0 : 42 }), entry('task_files', 200), entry('computer', 40)]));
+  mount();
+  const flower = page.getByRole('button', { name: 'View Flower storage' });
+  await expect.element(flower).toHaveTextContent(state === 'pending' ? 'Waiting' : 'Unavailable');
+  await expect.element(page.getByRole('button', { name: 'View Computer and browser storage' })).toHaveTextContent('40 byte');
+  await flower.click();
+  expect(host.querySelector('[data-storage-component="flower"]')?.textContent).toContain('100 byte');
+  expect(host.querySelector('[data-storage-component="flower_media"]')?.textContent).toContain(state === 'pending' ? 'Waiting' : 'Unavailable');
+  expect(host.querySelector('.storage-detail-metrics')).toBeNull();
 });
 it('opens statistics before offering explicit feature navigation', async () => {
   request.mockResolvedValue(snapshot([entry('plugins'), entry('skills', 500)]));
@@ -300,28 +316,30 @@ it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-
 });
 
 it('explains retained keyframes with keyboard and click help without offering cache deletion', async () => {
-  request.mockImplementation(async (url: string) => url.endsWith('/caches') ? { entries: [] } : snapshot([entry('computer', 1600000000, { kind: 'mixed', parts: [{ name: 'keyframes', kind: 'directory', bytes: 1600000000, files: 20 }] })]));
+  request.mockResolvedValue(snapshot([entry('flower_media', 1600000000, { path: '/environment/computer/keyframes' })]));
   mount();
-  await page.getByRole('button', { name: 'View Computer and browser storage' }).click();
-  const help = page.getByRole('button', { name: 'About keyframes', exact: true });
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  const help = page.getByRole('button', { name: 'About Screenshots and images', exact: true });
   await help.click();
   await expect.element(page.getByRole('tooltip')).toHaveTextContent('Screenshots');
   await expect.element(page.getByRole('tooltip')).toHaveTextContent('no conversation references');
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Counted under Flower');
+  expect(host.querySelector('.storage-cache-management')).toBeNull();
   expect(request.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true);
   await userEvent.keyboard('{Escape}');
   await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
   expect(host.querySelector('.storage-detail')).not.toBeNull();
-  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="About keyframes"]')!;
+  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="About Screenshots and images"]')!;
   expect(document.getElementById(trigger.getAttribute('aria-describedby')!)?.textContent).toContain('Screenshots');
   trigger.blur(); trigger.focus();
   await expect.element(page.getByRole('tooltip')).toBeVisible();
 });
 
 it.each(['hidden', 'access', 'scope'] as const)('dismisses storage explanations on %s changes', async reason => {
-  request.mockResolvedValue(snapshot([entry('computer', 100, { kind: 'mixed', parts: [{ name: 'keyframes', kind: 'directory', bytes: 100, files: 1 }] })]));
+  request.mockResolvedValue(snapshot([entry('flower_media', 100, { path: '/environment/computer/keyframes' })]));
   const controls = mount();
-  await page.getByRole('button', { name: 'View Computer and browser storage' }).click();
-  await page.getByRole('button', { name: 'About keyframes', exact: true }).click();
+  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'About Screenshots and images', exact: true }).click();
   await expect.element(page.getByRole('tooltip')).toBeVisible();
   if (reason === 'hidden') controls.setVisible(false);
   if (reason === 'access') controls.setAllowed(false);
@@ -339,13 +357,16 @@ it('does not infer removability from an unrecognized directory name', async () =
 });
 it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-DE'] as const).map(locale => ({ width, locale }))))('keeps storage explanations readable at $width in $locale', async ({ width, locale }) => {
   await page.viewport(width, 900);
-  request.mockImplementation(async (url: string) => url.endsWith('/caches') ? { entries: [] } : snapshot([entry('computer', 2400000000, { kind: 'mixed', parts: [
-    { name: 'keyframes', kind: 'directory', bytes: 1600000000, files: 20 }, { name: 'browser', kind: 'directory', bytes: 800000000, files: 30 },
-  ] })]));
+  request.mockImplementation(async (url: string) => url.endsWith('/caches') ? { entries: [] } : snapshot([
+    entry('flower', 240000000, { path: '/environment/ai' }),
+    entry('flower_media', 1600000000, { path: '/environment/computer/keyframes' }),
+    entry('task_files', 12000000, { path: '/environment/task-files' }),
+    entry('computer', 800000000, { kind: 'mixed', parts: [{ name: 'browser', kind: 'directory', bytes: 800000000, files: 30 }] }),
+  ]));
   mount(true, true, locale, width === 768); host.style.width = '100%'; host.style.maxWidth = '800px';
-  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(1);
+  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(2);
   await userEvent.click(host.querySelector<HTMLButtonElement>('.storage-usage-main')!);
-  await userEvent.click(host.querySelector<HTMLButtonElement>('.storage-part-name .storage-help')!);
+  await userEvent.click(host.querySelector<HTMLButtonElement>('[data-storage-component="flower_media"] .storage-help')!);
   await expect.element(page.getByRole('tooltip')).toBeVisible();
   const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
   await expect.poll(() => tooltip.getAttribute('data-floating-presence')).toBe('open');

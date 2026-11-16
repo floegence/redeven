@@ -144,3 +144,87 @@ func TestInventoryBreakdownAccountsForAllChildrenWithoutAnotherScan(t *testing.T
 		}
 	}
 }
+
+func TestInventoryAssignsRetainedImagesToFlowerWithoutDuplicateComputerBytes(t *testing.T) {
+	root := t.TempDir()
+	for name, size := range map[string]int{
+		"ai/threads.sqlite": 10, "task-files/thread-a/output": 20,
+		"computer/keyframes/image.png": 100, "computer/keyframes/crops/crop.png": 50,
+		"computer/browser/chrome": 30, "computer/profiles/keyframes": 7, "computer/keyframes-extra/keep": 3,
+	} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, make([]byte, size), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries := map[string]Entry{}
+	var total int64
+	for _, entry := range Inventory(t.Context(), root) {
+		entries[entry.ID] = entry
+		total += entry.Bytes
+	}
+	media, ok := entries["flower_media"]
+	if !ok || !media.Complete || !media.Present || media.Bytes != 150 || media.Files != 2 || media.Directories != 1 || media.Path != filepath.Join(root, "computer", "keyframes") {
+		t.Fatalf("missing Flower-owned image measurement: %+v", media)
+	}
+	computer := entries["computer"]
+	if !computer.Complete || computer.Bytes != 40 || computer.Files != 3 || computer.Directories != 3 || len(computer.Parts) != 3 {
+		t.Fatalf("computer counted another owner's images: %+v", computer)
+	}
+	for _, part := range computer.Parts {
+		if part.Name == "keyframes" {
+			t.Fatalf("media leaked into browser breakdown: %+v", part)
+		}
+	}
+	if total != 220 {
+		t.Fatalf("duplicated or lost bytes: %d", total)
+	}
+}
+
+func TestInventoryKeepsComputerIndependentOfUnavailableFlowerMedia(t *testing.T) {
+	for _, state := range []string{"missing", "symlink", "unreadable"} {
+		t.Run(state, func(t *testing.T) {
+			if state == "unreadable" && os.Geteuid() == 0 {
+				t.Skip("root bypasses filesystem permissions")
+			}
+			root := t.TempDir()
+			computer := filepath.Join(root, "computer")
+			if err := os.MkdirAll(computer, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(computer, "browser.sqlite"), []byte("legacy"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			media := filepath.Join(computer, "keyframes")
+			if state == "symlink" {
+				if err := os.Symlink(t.TempDir(), media); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if state == "unreadable" {
+				if err := os.Mkdir(media, 0000); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod(media, 0700) })
+			}
+			found := false
+			for _, entry := range Inventory(t.Context(), root) {
+				if entry.ID == "computer" && (!entry.Complete || entry.Bytes != 6 || entry.Files != 1 || len(entry.Parts) != 1) {
+					t.Fatalf("media blocked browser statistics: %+v", entry)
+				}
+				if entry.ID == "flower_media" {
+					found = true
+					if entry.Complete != (state == "missing") || entry.Bytes != 0 || entry.Files != 0 {
+						t.Fatalf("unsafe media measurement: %+v", entry)
+					}
+				}
+			}
+			if !found {
+				t.Fatal("Flower media location is missing")
+			}
+		})
+	}
+}

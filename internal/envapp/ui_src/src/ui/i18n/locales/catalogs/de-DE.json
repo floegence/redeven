@@ -8491,7 +8491,7 @@
     "iconCleanupScope": "Entfernt zwischengespeicherte Website-Symbole. Sie werden bei Bedarf erneut heruntergeladen.",
     "help": {
       "about": "Über {label}",
-      "keyframes": "Von Flower gespeicherte Bildschirmaufnahmen und Bildkopien aus Computeraktionen, Bildabrufen und Zuschnitten. Verlauf, Wiederholungen und Gesprächsabzweigungen können sie weiterhin benötigen. Die Browser-Cache-Bereinigung behält sie; die automatische Medienwartung entfernt Bilder erst, wenn kein Gespräch mehr darauf verweist.",
+      "keyframes": "Wird unter Flower erfasst; computer/keyframes ist das Speicherverzeichnis. Von Flower gespeicherte Bildschirmaufnahmen und Bildkopien aus Computeraktionen, Bildabrufen und Zuschnitten. Verlauf, Wiederholungen und Gesprächsabzweigungen können sie weiterhin benötigen. Die Browser-Cache-Bereinigung behält sie; die automatische Medienwartung entfernt Bilder erst, wenn kein Gespräch mehr darauf verweist.",
       "browser": "Installierte Browsersoftware und Hilfsdateien für verwaltete Browser. Diese erforderliche Software bleibt beim Leeren des Caches erhalten.",
       "profiles": "Verwaltete Browserprofile mit Anmeldungen, Cookies, Verlauf, Websitedaten und Downloads. Nur die unten aufgeführten erneuerbaren Caches werden geleert.",
       "browserDatabase": "Datenbank einer älteren Browserimplementierung. Die aktuelle Laufzeit lässt sie unverändert; sie gehört nicht zur sicheren Cache-Bereinigung.",
@@ -8506,10 +8506,10 @@
       "owners": {
         "configuration": "Einstellungen und Identität zur Erkennung und Konfiguration dieser Umgebung.",
         "credentials": "Gespeicherte Zugangsdaten für Verbindungen und Modellanbieter. Über die jeweiligen Einstellungen verwalten.",
-        "flower": "Flower-Gesprächsdaten und Arbeitsdateien. Arbeitsdateien lassen sich unabhängig vom Gesprächsverlauf bereinigen.",
+        "flower": "Flower-Unterhaltungsdaten, aufbewahrte Screenshots und Bilder sowie Arbeitsdateien. Arbeitsdateien lassen sich separat löschen, ohne den Unterhaltungsverlauf zu entfernen.",
         "plugins": "Installierte Anwendungs-Plugins, deren Daten und Erstellungsressourcen. Installationen über die Plugin-Verwaltung ändern.",
         "skills": "Verwaltete Skill-Pakete und Einstellungen. Geteilte Skills außerhalb der Umgebung sind ausgeschlossen.",
-        "computer": "Browsersoftware, Profile, Verbindungsdaten und gespeicherte Flower-Bilder. Nur ausdrücklich aufgeführte Caches lassen sich hier leeren.",
+        "computer": "Browsersoftware, Profile und Verbindungsdaten. Screenshots und Bilder von Flower werden unter Flower erfasst. Hier lassen sich nur die ausdrücklich aufgeführten Caches leeren.",
         "task_files": "Temporäre Arbeits- und Bereitstellungsdateien von Flower. Nach Abschluss laufender Aufgaben pro Gespräch bereinigen.",
         "services": "Von Web Services verwaltete Dateien. Externe Servicedaten und Container-Volumes sind ausgeschlossen.",
         "service_registry": "Registrierungen und Weiterleitungszustand zum Finden und Öffnen von Diensten.",
@@ -8537,7 +8537,8 @@
         "cache": "Erneuerbare Daten. Bereinigung erfordert dennoch eine unterstützte Aktion.",
         "logs": "Betriebsprotokolle. Diese Bezeichnung allein bedeutet nicht, dass Löschen sicher ist."
       }
-    }
+    },
+    "retainedImages": "Screenshots und Bilder"
   },
   "automation": {
     "title": "Automatisierungen"

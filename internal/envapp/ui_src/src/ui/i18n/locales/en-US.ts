@@ -22,7 +22,7 @@ export const enUS = defineDictionary({
   storage: {
     help: {
   "about": "About {label}",
-  "keyframes": "Screenshots and image snapshots retained by Flower, including computer actions, image reads and crops. Conversation history, retries and forks may still need them. Browser cache cleanup keeps them; automatic media maintenance removes an image only after confirming that no conversation references it.",
+  "keyframes": "Counted under Flower; computer/keyframes is its physical directory. Screenshots and image snapshots retained by Flower, including computer actions, image reads and crops. Conversation history, retries and forks may still need them. Browser cache cleanup keeps them; automatic media maintenance removes an image only after confirming that no conversation references it.",
   "browser": "Installed browser runtime and supporting files used by managed browsing. These are required software, not web caches; Clear cache keeps them.",
   "profiles": "Managed browser profiles, including sign-ins, cookies, history, site data and downloads. Clear cache removes only the regenerable caches listed below.",
   "browserDatabase": "Database retained from an older browser implementation. The current runtime leaves it untouched; it is excluded from safe cache cleanup.",
@@ -37,10 +37,10 @@ export const enUS = defineDictionary({
   "owners": {
     "configuration": "Environment settings and identity. These files are required to recognize and configure this environment.",
     "credentials": "Saved credentials for configured connections and model providers. Manage them through their settings, not by deleting files.",
-    "flower": "Flower conversation data and task working files. Working files can be cleared separately without deleting conversation history.",
+    "flower": "Flower conversation data, retained screenshots and images, and task working files. Working files can be cleared separately without deleting conversation history.",
     "plugins": "Installed application plugins, their data and authoring resources. Manage installations through the plugin owner.",
     "skills": "Managed skill packages and their configuration. Shared skills outside this environment are excluded.",
-    "computer": "Browser software, profiles, connection records and retained Flower images. Only the explicitly listed caches can be cleared here.",
+    "computer": "Browser software, profiles and connection records. Flower screenshots and images are counted under Flower. Only the explicitly listed caches can be cleared here.",
     "task_files": "Scratch and staging files for Flower conversations. Clear them from the corresponding conversation after active work finishes.",
     "services": "Files managed by Web Services. External service data and container volumes are outside this measurement.",
     "service_registry": "Saved web-service registration and forwarding state used to find and open services.",
@@ -69,6 +69,7 @@ export const enUS = defineDictionary({
     "logs": "Operational records. A log label alone does not establish that deletion is safe."
   }
 },
+    retainedImages: "Screenshots and images",
     conversationData: "Conversation data",
     workingFiles: "Working files",
     workingFilesByThread: "Working files by conversation",

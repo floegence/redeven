@@ -78,7 +78,7 @@ func TaskFilesPage(ctx context.Context, stateDir, cursor string) (TaskPage, erro
 			return out, err
 		}
 		entry := Entry{ID: name, Path: filepath.Join(stateDir, "task-files", name), Kind: "working"}
-		measure(ctx, tasks, name, &entry)
+		measure(ctx, tasks, name, &entry, nil)
 		out.Entries = append(out.Entries, entry)
 	}
 	return out, ctx.Err()

@@ -21,7 +21,7 @@ export function storageDestination(entry: StorageEntry): StorageDestination | un
   switch (entry.id) {
     case 'configuration': return { kind: 'settings', section: 'config' };
     case 'credentials': return { kind: 'settings', section: 'ai' };
-    case 'flower': case 'read_state': return { kind: 'surface', surface: 'ai' };
+    case 'flower': case 'flower_media': case 'read_state': return { kind: 'surface', surface: 'ai' };
     case 'plugins': case 'plugin_drafts': return { kind: 'plugins' };
     case 'skills': return { kind: 'settings', section: 'extensions' };
     case 'computer': return { kind: 'settings', section: 'browser' };
@@ -47,9 +47,12 @@ export function formatStorageBytes(bytes: number, locale: string): string {
 
 // Physical placement remains unchanged; product accounting follows ownership.
 // An incomplete component makes the aggregate unavailable, never a partial sum.
+export function isFlowerStorageEntry(entry: StorageEntry): boolean {
+  return entry.id === 'flower' || entry.id === 'task_files' || entry.id === 'flower_media';
+}
 export function groupStorageEntries(entries: readonly StorageEntry[]): StorageEntry[] {
-  const components = entries.filter(entry => entry.id === 'flower' || entry.id === 'task_files');
-  const rest = entries.filter(entry => entry.id !== 'flower' && entry.id !== 'task_files');
+  const components = entries.filter(isFlowerStorageEntry);
+  const rest = entries.filter(entry => !isFlowerStorageEntry(entry));
   if (!components.length) return rest;
   const base = components.find(entry => entry.id === 'flower') ?? components[0];
   const complete = components.every(entry => entry.complete);

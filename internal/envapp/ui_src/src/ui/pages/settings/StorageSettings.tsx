@@ -4,7 +4,7 @@ import { ChevronRight, RefreshIcon, Database, Folder, Code, Terminal, Shield, Gl
 import { useI18n } from '../../i18n';
 import { fetchLocalApiJSON } from '../../services/localApi';
 import { CopyButton, SettingsSection } from './SettingsPrimitives';
-import { formatStorageBytes, groupStorageEntries, orderStorageEntries, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
+import { formatStorageBytes, groupStorageEntries, isFlowerStorageEntry, orderStorageEntries, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
 import { FlowerIcon } from '../../icons/FlowerIcon';
 import { Dynamic } from 'solid-js/web';
 import './storage-overview.css';
@@ -123,7 +123,10 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
           </Show></Show>
         </Show>
         <Show when={row.id === 'flower'}>
-          <div class="storage-flower-locations"><For each={snapshot()?.entries.filter(item => item.id === 'flower' || item.id === 'task_files')}>{item => <div><div><strong><StorageHelp label={i18n.t(item.id === 'flower' ? 'storage.conversationData' : 'storage.workingFiles')} content={i18n.t(item.id === 'flower' ? 'storage.help.kinds.persistent' : 'storage.workingCleanupScope')} active={allowed()} /></strong><span>{size(item)}</span></div><div class="storage-flower-location-path"><code>{item.path}</code><CopyButton value={item.path} /></div></div>}</For></div>
+          <div class="storage-flower-locations"><For each={snapshot()?.entries.filter(isFlowerStorageEntry)}>{item => <div data-storage-component={item.id}><div><strong>
+            <StorageHelp label={i18n.t(item.id === 'flower' ? 'storage.conversationData' : item.id === 'flower_media' ? 'storage.retainedImages' : 'storage.workingFiles')}
+              content={i18n.t(item.id === 'flower' ? 'storage.help.kinds.persistent' : item.id === 'flower_media' ? 'storage.help.keyframes' : 'storage.workingCleanupScope')} active={allowed()} />
+          </strong><span>{size(item)}</span></div><div class="storage-flower-location-path"><code>{item.path}</code><CopyButton value={item.path} /></div></div>}</For></div>
           <Button variant="outline" class="storage-threads-disclosure" aria-expanded={tasksOpen()} onClick={() => setTasksOpen(!tasksOpen())}>{i18n.t('storage.workingFilesByThread')}<ChevronRight class="size-4" /></Button>
           <Show when={tasksOpen()}><StorageTasks active={allowed()} scope={props.scope} canClean={!!props.canClean} onManage={props.onManage} onChanged={() => void load(true)} /></Show>
         </Show>

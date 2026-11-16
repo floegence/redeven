@@ -8491,7 +8491,7 @@
     "iconCleanupScope": "Supprime les icônes de sites web en cache. Elles seront téléchargées à nouveau si nécessaire.",
     "help": {
       "about": "À propos de {label}",
-      "keyframes": "Captures d’écran et images conservées par Flower lors d’actions sur l’ordinateur, de lectures d’images et de recadrages. L’historique, les nouvelles tentatives et les branches de conversation peuvent en avoir besoin. Vider le cache du navigateur les conserve ; la maintenance automatique ne supprime une image qu’après avoir confirmé qu’aucune conversation ne la référence.",
+      "keyframes": "Comptabilisé dans Flower ; computer/keyframes est son répertoire sur disque. Captures d’écran et images conservées par Flower lors d’actions sur l’ordinateur, de lectures d’images et de recadrages. L’historique, les nouvelles tentatives et les branches de conversation peuvent en avoir besoin. Vider le cache du navigateur les conserve ; la maintenance automatique ne supprime une image qu’après avoir confirmé qu’aucune conversation ne la référence.",
       "browser": "Logiciel du navigateur et fichiers associés à la navigation gérée. Ces éléments nécessaires sont conservés lors du nettoyage du cache.",
       "profiles": "Profils gérés contenant connexions, cookies, historique, données de sites et téléchargements. Seuls les caches régénérables ci-dessous sont supprimés.",
       "browserDatabase": "Base de données conservée d’une ancienne implémentation du navigateur. Le moteur actuel la laisse intacte ; elle est exclue du nettoyage sécurisé du cache.",
@@ -8506,10 +8506,10 @@
       "owners": {
         "configuration": "Paramètres et identité nécessaires à la reconnaissance et à la configuration de cet environnement.",
         "credentials": "Identifiants des connexions et fournisseurs de modèles. À gérer depuis leurs paramètres.",
-        "flower": "Conversations et fichiers de travail de Flower. Ces fichiers peuvent être nettoyés sans supprimer l’historique.",
+        "flower": "Données des conversations Flower, captures et images conservées, et fichiers de travail. Les fichiers de travail peuvent être effacés séparément sans supprimer l’historique des conversations.",
         "plugins": "Plugins d’application installés, données et ressources de création. Gérez les installations depuis les plugins.",
         "skills": "Paquets de compétences gérés et paramètres. Les compétences partagées externes sont exclues.",
-        "computer": "Logiciel, profils et registres du navigateur, ainsi qu’images conservées par Flower. Seuls les caches indiqués peuvent être supprimés ici.",
+        "computer": "Logiciel du navigateur, profils et données de connexion. Les captures et images de Flower sont comptabilisées dans Flower. Seuls les caches explicitement répertoriés peuvent être vidés ici.",
         "task_files": "Fichiers temporaires et de préparation de Flower. À nettoyer par conversation après la fin du travail actif.",
         "services": "Fichiers gérés par Web Services, hors données de services externes et volumes de conteneurs.",
         "service_registry": "Registres de services et état des redirections permettant de trouver et d’ouvrir les services.",
@@ -8537,7 +8537,8 @@
         "cache": "Données régénérables. Le nettoyage nécessite une action prise en charge.",
         "logs": "Journaux de fonctionnement. Ce libellé seul ne garantit pas une suppression sans risque."
       }
-    }
+    },
+    "retainedImages": "Captures et images"
   },
   "automation": {
     "title": "Automatisations"

@@ -8491,7 +8491,7 @@
     "iconCleanupScope": "Remove ícones de sites em cache. Eles serão baixados novamente quando necessário.",
     "help": {
       "about": "Sobre {label}",
-      "keyframes": "Capturas de tela e imagens preservadas pelo Flower, incluindo ações no computador, leituras e recortes. O histórico, novas tentativas e ramificações de conversas podem precisar delas. Limpar o cache do navegador as preserva; a manutenção automática só remove uma imagem após confirmar que nenhuma conversa a referencia.",
+      "keyframes": "Contabilizado em Flower; computer/keyframes é o diretório no disco. Capturas de tela e imagens preservadas pelo Flower, incluindo ações no computador, leituras e recortes. O histórico, novas tentativas e ramificações de conversas podem precisar delas. Limpar o cache do navegador as preserva; a manutenção automática só remove uma imagem após confirmar que nenhuma conversa a referencia.",
       "browser": "Software do navegador e arquivos auxiliares para navegação gerenciada. São necessários e permanecem ao limpar o cache.",
       "profiles": "Perfis gerenciados com sessões, cookies, histórico, dados de sites e downloads. Apenas os caches regeneráveis listados abaixo são limpos.",
       "browserDatabase": "Banco de dados preservado de uma implementação anterior do navegador. O ambiente de execução atual não o altera nem o inclui na limpeza segura do cache.",
@@ -8506,10 +8506,10 @@
       "owners": {
         "configuration": "Configurações e identidade necessárias para reconhecer e configurar este ambiente.",
         "credentials": "Credenciais salvas de conexões e provedores de modelos. Gerencie-as nas configurações correspondentes.",
-        "flower": "Dados de conversas e arquivos de trabalho do Flower. Os arquivos podem ser limpos sem excluir o histórico.",
+        "flower": "Dados de conversas do Flower, capturas de tela e imagens preservadas e arquivos de trabalho. Os arquivos de trabalho podem ser apagados separadamente sem excluir o histórico das conversas.",
         "plugins": "Plugins de aplicativos instalados, seus dados e recursos de criação. Gerencie instalações pela função de plugins.",
         "skills": "Pacotes de habilidades gerenciados e configurações. Habilidades compartilhadas externas são excluídas.",
-        "computer": "Software, perfis e registros do navegador, além de imagens do Flower. Apenas os caches indicados podem ser limpos aqui.",
+        "computer": "Programa do navegador, perfis e registros de conexão. As capturas de tela e imagens do Flower são contabilizadas em Flower. Apenas os caches listados explicitamente podem ser limpos aqui.",
         "task_files": "Arquivos temporários e de preparação do Flower. Limpe por conversa após o término do trabalho ativo.",
         "services": "Arquivos gerenciados pelo Web Services. Não inclui dados externos de serviços nem volumes de contêineres.",
         "service_registry": "Registros de serviços e estado de encaminhamento usados para localizar e abrir serviços.",
@@ -8537,7 +8537,8 @@
         "cache": "Dados regeneráveis. A limpeza ainda exige uma ação compatível da função responsável.",
         "logs": "Registros operacionais. A classificação por si só não garante uma exclusão segura."
       }
-    }
+    },
+    "retainedImages": "Capturas de tela e imagens"
   },
   "automation": {
     "title": "Automações"

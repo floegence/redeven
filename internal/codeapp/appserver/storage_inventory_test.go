@@ -66,6 +66,15 @@ func TestStorageInventoryPublishesBreakdownAndRetainsCachedValues(t *testing.T) 
 	if err := os.WriteFile(file, []byte("private-media"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	for name, content := range map[string]string{"computer/keyframes/image": "image", "computer/browser/program": "browser"} {
+		path := filepath.Join(srv.stateDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	read := func(refresh bool) storagecontract.Snapshot {
 		t.Helper()
 		target := "/_redeven_proxy/api/storage"
@@ -99,6 +108,16 @@ func TestStorageInventoryPublishesBreakdownAndRetainsCachedValues(t *testing.T) 
 	flower := completed.Entries[2]
 	if flower.ID != "flower" || !flower.Complete || flower.Bytes != 13 || flower.Files != 1 || len(flower.Parts) != 1 || flower.Parts[0].Name != "media" {
 		t.Fatalf("wire breakdown: %+v", flower)
+	}
+	locations := map[string]storagecontract.Entry{}
+	for _, entry := range completed.Entries {
+		locations[entry.ID] = entry
+	}
+	if media := locations["flower_media"]; !media.Complete || media.Bytes != 5 || media.Path != filepath.Join(srv.stateDir, "computer", "keyframes") {
+		t.Fatalf("wire Flower image ownership: %+v", media)
+	}
+	if computer := locations["computer"]; !computer.Complete || computer.Bytes != 7 || len(computer.Parts) != 1 || computer.Parts[0].Name != "browser" {
+		t.Fatalf("wire browser statistics overlap Flower: %+v", computer)
 	}
 	if err := os.WriteFile(file, []byte("changed"), 0600); err != nil {
 		t.Fatal(err)

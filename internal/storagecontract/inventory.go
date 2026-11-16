@@ -44,6 +44,7 @@ func Entries(stateDir string) []Entry {
 		{"configuration", "config.json", "identity", "environment"},
 		{"credentials", "secrets.json", "identity", "environment"},
 		{"flower", "ai", "persistent", "environment"},
+		{"flower_media", "computer/keyframes", "persistent", "environment"},
 		{"plugins", "apps/plugins", "persistent", "environment"},
 		{"skills", SkillsRelative, "persistent", "environment"},
 		{"computer", "computer", "mixed", "environment"},
@@ -82,6 +83,14 @@ func Inventory(ctx context.Context, stateDir string) []Entry {
 // earlier measurements; cancellation never publishes an unfinished location.
 func Inspect(ctx context.Context, stateDir string, publish func(int, Entry)) {
 	entries := Entries(stateDir)
+	// Declared nested locations belong exclusively to their own measurement.
+	// Physical placement must not duplicate a product owner's bytes or scan.
+	locations := make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		if relative, err := filepath.Rel(stateDir, entry.Path); err == nil {
+			locations[filepath.Clean(relative)] = struct{}{}
+		}
+	}
 	root, err := os.OpenRoot(stateDir)
 	if err == nil {
 		defer root.Close()
@@ -93,7 +102,7 @@ func Inspect(ctx context.Context, stateDir string, publish func(int, Entry)) {
 		if err == nil {
 			relative, relErr := filepath.Rel(stateDir, entry.Path)
 			if relErr == nil {
-				measure(ctx, root, filepath.ToSlash(relative), &entry)
+				measure(ctx, root, filepath.ToSlash(relative), &entry, locations)
 			}
 		}
 		if ctx.Err() != nil {
@@ -104,7 +113,7 @@ func Inspect(ctx context.Context, stateDir string, publish func(int, Entry)) {
 	}
 }
 
-func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) {
+func measure(ctx context.Context, root *os.Root, relative string, entry *Entry, locations map[string]struct{}) {
 	cursor := ""
 	for _, part := range strings.Split(relative, "/") {
 		cursor = filepath.Join(cursor, part)
@@ -174,6 +183,9 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) 
 					return
 				}
 				childPath := filepath.Join(name, child.Name())
+				if _, separatelyOwned := locations[childPath]; separatelyOwned {
+					continue
+				}
 				beforeBytes, beforeFiles := entry.Bytes, entry.Files
 				walk(childPath, child, depth+1)
 				if depth == 0 {

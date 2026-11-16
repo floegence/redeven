@@ -7,7 +7,6 @@ import { useI18n, type EnvAppTranslationKey } from '../../i18n';
 export function storagePartHelp(owner: string, name: string): EnvAppTranslationKey {
   if (owner === 'computer') {
     switch (name) {
-      case 'keyframes': return 'storage.help.keyframes';
       case 'browser': return 'storage.help.browser';
       case 'profiles': return 'storage.help.profiles';
       case 'browser.sqlite': case 'browser.sqlite-wal': case 'browser.sqlite-shm': return 'storage.help.browserDatabase';

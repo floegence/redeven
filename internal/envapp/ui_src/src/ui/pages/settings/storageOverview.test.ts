@@ -5,6 +5,7 @@ it('routes only declared owners and preserves plugin independence and opaque sto
   expect(storageDestination(entry('plugins'))).toEqual({ kind: 'plugins' });
   expect(storageDestination(entry('snapshots'))).toBeUndefined();
   expect(storageDestination(entry('task_files'))).toEqual({ kind: 'surface', surface: 'ai' });
+  expect(storageDestination(entry('flower_media'))).toEqual({ kind: 'surface', surface: 'ai' });
   for (const id of ['cache', 'runtime', 'audit', 'diagnostics', 'unknown']) expect(storageDestination(entry(id))).toBeUndefined();
 });
 it('orders without mutating the server response and uses appropriate size units', () => {
@@ -16,11 +17,15 @@ it('orders without mutating the server response and uses appropriate size units'
 });
 
 it('groups physical Flower locations without duplicate totals or partial numbers', () => {
-  const source = [entry('flower', 20), entry('task_files', 30), entry('plugins', 5)];
+  const source = [entry('flower', 20), entry('task_files', 30), entry('flower_media', 40), entry('plugins', 5), entry('computer', 10)];
   const grouped = groupStorageEntries(source);
-  expect(grouped).toHaveLength(2);
-  expect(grouped.find(item => item.id === 'flower')?.bytes).toBe(50);
+  expect(grouped).toHaveLength(3);
+  expect(grouped.find(item => item.id === 'flower')?.bytes).toBe(90);
+  expect(grouped.find(item => item.id === 'computer')?.bytes).toBe(10);
+  expect(grouped.reduce((sum, item) => sum + item.bytes, 0)).toBe(105);
   expect(source[0].bytes).toBe(20);
   const partial = groupStorageEntries([source[0], { ...source[1], complete: false }]).find(item => item.id === 'flower')!;
   expect(partial.complete).toBe(false); expect(partial.bytes).toBe(0);
+  const pendingMedia = groupStorageEntries([source[0], source[1], { ...source[2], complete: false, sampled_at: 0 }]).find(item => item.id === 'flower')!;
+  expect(pendingMedia.complete).toBe(false); expect(pendingMedia.bytes).toBe(0); expect(pendingMedia.sampled_at).toBe(0);
 });
