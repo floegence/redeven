@@ -1,6 +1,8 @@
 import { createFlowerAskScope } from "../../flower_ui/src/FlowerAskScope";
+import { Table2 } from 'lucide-solid';
 import type { JSX } from 'solid-js';
-import { secureRandomUUID } from '@floegence/floe-webapp-core';
+import { createStore, reconcile } from 'solid-js/store';
+import { secureRandomUUID, usePersisted } from '@floegence/floe-webapp-core';
 import {
   For,
   batch,
@@ -12,7 +14,7 @@ import {
   onCleanup,
   untrack,
 } from 'solid-js';
-import { Button, Dialog, Dropdown } from '@floegence/floe-webapp-core/ui';
+import { Button, Dialog, Dropdown, SegmentedControl, Select } from '@floegence/floe-webapp-core/ui';
 import { createGraphLayoutEngine } from '@floegence/floe-webapp-core/graph';
 import {
   ArrowLeft,
@@ -22,6 +24,8 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+  Grid,
+  Tag as TagIcon,
 } from '@floegence/floe-webapp-core/icons';
 import {
   TessivenFlowerPanel,
@@ -35,7 +39,8 @@ import type { ContextActionEnvelope } from '../../flower_ui/src/contextActionWir
 import { toRenderVersion } from './presentation';
 import { TessivenIcon } from './TessivenIcon';
 import { TessivenDocumentDialog } from './TessivenDocumentDialog';
-import { TessivenLibraryCard } from './TessivenLibraryCard';
+import { TessivenLibrary, type LibraryAction } from './TessivenLibrary';
+import { TessivenTagsDialog } from './TessivenTagsDialog';
 import { compareDocuments, type Difference } from './projection';
 import { TessivenResourceDialog } from './TessivenResourceDialog';
 import { TessivenRuntimesDialog } from './TessivenRuntimesDialog';
@@ -51,7 +56,7 @@ import type {
 } from './types';
 import './tessiven.css';
 
-type Library = { canvases: Canvas[]; next_cursor?: string };
+type Library = { canvases: Canvas[]; tags?: string[]; next_cursor?: string };
 
 export function TessivenPage(props: {
   registerPageContext?: (read: () => Readonly<Record<string, unknown>>) => void;
@@ -71,7 +76,12 @@ export function TessivenPage(props: {
 }) {
   const thumbnailLayoutEngine = createGraphLayoutEngine();
   onCleanup(() => thumbnailLayoutEngine.dispose());
-  const [library, setLibrary] = createSignal<Library>({ canvases: [] });
+  const [libraryState, setLibrary] = createStore<Library>({ canvases: [] });
+  const library = () => libraryState;
+  const [libraryView, setLibraryView] = usePersisted<string>('tessiven.library.view', 'cards');
+  const [tagFilter, setTagFilter] = createSignal('');
+  const [tagTarget, setTagTarget] = createSignal<Canvas>();
+  const [tagError, setTagError] = createSignal('');
   const browseStates = new Map<string, GraphBrowseState>();
   const [query, setQuery] = createSignal('');
   const [archived, setArchived] = createSignal(false);
@@ -94,7 +104,7 @@ export function TessivenPage(props: {
   const [loading, setLoading] = createSignal(true);
   const [openingCanvas, setOpeningCanvas] = createSignal(false);
   const [streamError, setStreamError] = createSignal(false);
-  props.registerPageContext?.(() => ({ canvas_id: canvas()?.id, version: version()?.number, query: query(), archived: archived() }));
+  props.registerPageContext?.(() => ({ canvas_id: canvas()?.id, version: version()?.number, query: query(), archived: archived(), tag: tagFilter(), view: libraryView() }));
   let libraryGeneration = 0,
     viewGeneration = 0,
     refreshGeneration = 0,
@@ -277,6 +287,7 @@ export function TessivenPage(props: {
   }
   const message = (cause: unknown) => {
     const code = cause && typeof cause === 'object' ? ((cause as { code?: string }).code ?? (cause as { error_code?: string }).error_code) : undefined;
+    if (code === 'TESSIVEN_ORGANIZATION_CONFLICT') return props.t('organizationConflict');
     if (code === 'TESSIVEN_CONVERSATION_BUSY') return props.t('conversationBusy');
     if (code === 'TESSIVEN_DELETING') return props.t('deletingNotice');
     if (code === 'TESSIVEN_CONVERSATION_INACTIVE') return props.t('conversationInactive');
@@ -300,16 +311,17 @@ export function TessivenPage(props: {
     const search = new URLSearchParams({
       query: query(),
       archived: String(archived()),
+      ...(tagFilter() ? { tag: tagFilter() } : {}),
     });
     if (append && library().next_cursor)
       search.set('cursor', library().next_cursor!);
     try {
       const result = await request<Library>('GET', `/canvases?${search}`);
       if (generation === libraryGeneration && !disposed) {
-        setLibrary((previous) => ({
+        setLibrary(reconcile({
           ...result,
           canvases: append
-            ? [...previous.canvases, ...result.canvases]
+            ? [...new Map([...library().canvases, ...result.canvases].map(item => [item.id, item])).values()]
             : result.canvases,
         }));
       }
@@ -417,6 +429,8 @@ export function TessivenPage(props: {
     if (props.ready === false) return;
     query();
     archived();
+    tagFilter();
+    libraryGeneration++;
     const timer = setTimeout(() => void loadLibrary(), 150);
     onCleanup(() => clearTimeout(timer));
   });
@@ -491,6 +505,35 @@ export function TessivenPage(props: {
       if (canvas()?.id === current.id) back();
       await loadLibrary();
     });
+  }
+  async function organize(current: Canvas, patch: { pinned?: boolean; tags?: string[] }) {
+    let updated: Canvas;
+    try { updated = await request<Canvas>('POST', `/canvases/${encodeURIComponent(current.id)}/organization`, {
+      expected_revision: current.organization?.revision ?? 0, ...patch,
+    }); } catch (cause) { await loadLibrary(); throw cause; }
+    if (disposed) return;
+    if (canvas()?.id === updated.id) setCanvas(updated);
+    await loadLibrary();
+  }
+  function libraryAction(actionID: LibraryAction, current: Canvas) {
+    if (actionID === 'open') { void openCanvas(current.id); return; }
+    if (!props.canWrite || props.ready === false || busy()) return;
+    if (actionID === 'delete') { confirmDelete(current); return; }
+    if (current.deleting) return;
+    if (actionID === 'archive') void archive(current);
+    if (actionID === 'pin') void action(() => organize(current, { pinned: !current.organization?.pinned }));
+    if (actionID === 'tags') {
+      setTagError('');
+      setTagTarget({ ...current, organization: current.organization ? { ...current.organization, tags: [...current.organization.tags] } : undefined });
+    }
+  }
+  async function saveTags(tags: string[]) {
+    const target = tagTarget();
+    if (!target || !props.canWrite || props.ready === false || busy()) return;
+    setBusy(true); setTagError('');
+    try { await organize(target, { tags }); if (!disposed) setTagTarget(undefined); }
+    catch (cause) { if (!disposed) setTagError(message(cause)); }
+    finally { if (!disposed) setBusy(false); }
   }
   function confirmDelete(current: Canvas) {
     setDeleteError('');
@@ -671,6 +714,7 @@ export function TessivenPage(props: {
               onSelect={() => {
                 setArchived(!archived());
                 setQuery('');
+                setTagFilter('');
               }}
             />
           </Show>
@@ -775,6 +819,13 @@ export function TessivenPage(props: {
             }
           >
             <div class="tessiven-library" aria-busy={loading() || openingCanvas()}>
+              <div class="tessiven-library-controls">
+                <div class="tessiven-tag-filter"><TagIcon aria-hidden="true" /><Select ariaLabel={props.t('filterTags')} value={tagFilter()} onChange={setTagFilter} class="tessiven-tag-select"
+                  options={[{ value: '', label: props.t('allTags') }, ...Array.from(new Set([...(library().tags ?? []), ...(tagFilter() ? [tagFilter()] : [])])).map(tag => ({ value: tag, label: tag }))]}
+                  search={{ label: props.t('filterTags'), placeholder: props.t('filterTags') }} /></div>
+                <SegmentedControl size="sm" class="tessiven-library-views" aria-label={props.t('libraryView')} value={libraryView() === 'table' ? 'table' : 'cards'} onChange={setLibraryView}
+                  options={[{ value: 'cards', label: props.t('cardView'), icon: Grid }, { value: 'table', label: props.t('tableView'), icon: Table2 }]} />
+              </div>
               <Show when={openingCanvas()}><span class="sr-only" role="status">{props.t('loading')}</span></Show>
               <Show
                 when={!loading()}
@@ -790,30 +841,15 @@ export function TessivenPage(props: {
                     <div class="tessiven-empty">
                       <Search />
                       <h3>
-                        {props.t(query() ? 'noMatches' : 'emptyLibraryTitle')}
+                        {props.t(query() || tagFilter() ? 'noMatches' : 'emptyLibraryTitle')}
                       </h3>
-                      <p>{props.t(query() ? 'searchHint' : 'emptyLibrary')}</p>
+                      <p>{props.t(query() || tagFilter() ? 'searchHint' : 'emptyLibrary')}</p>
                     </div>
                   }
                 >
-                  <div class="tessiven-library-grid">
-                    <For each={library().canvases}>
-                      {(item) => (
-                        <TessivenLibraryCard
-                          canvas={item}
-                          transport={props.transport}
-                          t={props.t}
-                          locale={props.locale}
-                          layoutEngine={thumbnailLayoutEngine}
-                          onOpen={() => void openCanvas(item.id)}
-                          canWrite={props.canWrite}
-                          busy={busy()}
-                          onArchive={() => void archive(item)}
-                          onDelete={() => confirmDelete(item)}
-                        />
-                      )}
-                    </For>
-                  </div>
+                  <TessivenLibrary canvases={library().canvases} view={libraryView()} t={props.t} locale={props.locale}
+                    transport={props.transport} layoutEngine={thumbnailLayoutEngine} canWrite={props.canWrite && props.ready !== false}
+                    busy={busy()} visible={props.visible !== false && !editorID()} onAction={libraryAction} />
                   <Show when={library().next_cursor}>
                     <Button
                       variant="ghost"
@@ -853,6 +889,8 @@ export function TessivenPage(props: {
           />
         </Show>
       </div>
+      <TessivenTagsDialog target={tagTarget()} suggestions={library().tags ?? []} t={props.t} visible={props.visible !== false}
+        canWrite={props.canWrite && props.ready !== false} busy={busy()} error={tagError()} onClose={() => setTagTarget(undefined)} onSave={tags => void saveTags(tags)} />
       <Dialog
         open={props.visible !== false && !!deleteTarget()}
         onOpenChange={open => { if (!open && !busy()) setDeleteTarget(undefined); }}

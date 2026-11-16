@@ -268,7 +268,7 @@ func (s *Service) Presentation(ctx context.Context, id string, number int64, for
 	}
 	defer tx.Rollback()
 	var result PresentationSnapshot
-	err = scanCanvas(tx.QueryRowContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id,EXISTS(SELECT 1 FROM canvas_deletions d WHERE d.canvas_id=canvases.id AND d.state='deleting') FROM canvases WHERE id=?`, id), &result.Canvas)
+	err = scanCanvas(tx.QueryRowContext(ctx, canvasSelect+` WHERE c.id=?`, id), &result.Canvas)
 	if err != nil {
 		return result, notFound(err)
 	}

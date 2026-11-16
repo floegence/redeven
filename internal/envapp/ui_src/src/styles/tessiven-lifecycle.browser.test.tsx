@@ -45,7 +45,7 @@ async function mount({ locale = 'en-US', width = 1100, canWrite = true, detail =
 
 it('archives from a card, restores from the archive and does not open the canvas', async () => {
   const { t, request } = await mount();
-  await page.getByRole('button', { name: t('canvasActionsFor', { title: 'Commerce' }) }).click();
+  await page.getByRole('button', { name: 'Commerce', exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: t('archive'), exact: true }).click();
   await expect.element(page.getByRole('button', { name: 'Commerce', exact: true })).not.toBeInTheDocument();
   expect(request.mock.calls.some(([method, path]) => method === 'GET' && path === '/canvases/canvas')).toBe(false);

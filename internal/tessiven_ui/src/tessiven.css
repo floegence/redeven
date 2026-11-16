@@ -180,17 +180,17 @@
 }
 .tessiven-library-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 320px));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 20px;
 }
 .tessiven-library-card {
   position: relative;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--card);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 3%);
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
@@ -198,8 +198,8 @@
 }
 .tessiven-library-card:hover {
   border-color: color-mix(in srgb, var(--foreground) 22%, var(--border));
-  box-shadow: 0 12px 28px rgb(0 0 0 / 11%);
-  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  transform: translateY(-2px);
 }
 .tessiven-library-card > button {
   position: relative;
@@ -382,7 +382,7 @@
   position: absolute;
   inset: auto 0 0;
   z-index: 2;
-  padding: 28px 16px 10px;
+  padding: 28px 18px 14px;
   color: var(--foreground);
   background: linear-gradient(
     to bottom,
@@ -1688,12 +1688,9 @@
     font-size: 13px;
     max-width: 35vw;
   }
-  .tessiven-actions {
-    gap: 4px;
-  }
-  .tessiven-actions .tessiven-search {
-    width: 128px;
-  }
+  .tessiven-actions { gap: 4px; width: 100%; flex-wrap: wrap; }
+  .tessiven-actions > button:first-child { margin-right: auto; }
+  .tessiven-actions .tessiven-search { order: 1; width: 100%; }
   .tessiven-library {
     padding: 16px;
   }
@@ -2042,3 +2039,62 @@
 .tessiven-delete-dialog { max-width: min(440px, calc(100vw - 24px)); }
 .tessiven-delete-scope { color: var(--muted-foreground); font-size: 13px; line-height: 1.6; }
 .tessiven-delete-dialog .tessiven-error { margin-top: 12px; }
+
+/* Library chrome follows one spacing and surface scale in both views. */
+.tessiven-library-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.tessiven-tag-filter { position: relative; width: 200px; max-width: 48%; }
+.tessiven-tag-filter > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--muted-foreground); z-index: 1; pointer-events: none; }
+.tessiven-tag-select { width: 100%; padding-left: 32px; }
+.tessiven-library-views { flex: none; }
+.tessiven-library-grid .tessiven-library-card > button { height: 306px; }
+.tessiven-library-grid .tessiven-card-preview { padding: 26px 20px 112px; }
+.tessiven-card-title > svg { opacity: 0.35; }
+.tessiven-library-card:is(:hover, :focus-within) .tessiven-card-title > svg { opacity: 0.9; }
+.tessiven-card-pin { position: absolute; top: 14px; right: 54px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--ts-glyph-accent); background: color-mix(in srgb, var(--card) 88%, transparent); }
+.tessiven-card-pin svg { width: 14px; height: 14px; }
+.tessiven-library-tags { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.tessiven-card-information .tessiven-card-tags { margin-top: 9px; min-height: 21px; flex-wrap: nowrap; overflow: hidden; }
+.tessiven-library-tags .tessiven-library-tag { min-width: 0; max-width: 140px; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--muted) 46%, var(--card)); color: color-mix(in srgb, var(--muted-foreground) 80%, var(--foreground)); font-size: 11px; font-weight: 450; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tessiven-tag-overflow, .tessiven-card-tags > span:last-child:not(.tessiven-library-tag) { font-size: 11px; color: var(--muted-foreground); flex: none; }
+.tessiven-pin { width: 13px; height: 13px; flex: none; color: var(--ts-glyph-accent); }
+.tessiven-library-table { min-width: 0; }
+.tessiven-library-table table { min-width: 660px; }
+.tessiven-library-table th { padding-top: 12px; padding-bottom: 12px; font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
+.tessiven-library-table td { padding-top: 12px; padding-bottom: 12px; }
+.tessiven-table-title-cell { width: 42%; }
+.tessiven-table-title { display: flex; align-items: center; gap: 12px; text-align: left; max-width: 440px; min-width: 200px; width: 100%; }
+.tessiven-table-mark { display: grid; place-items: center; flex: none; width: 34px; height: 38px; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--muted) 30%, var(--card)); }
+.tessiven-table-mark .tessiven-icon { width: 19px; height: 19px; }
+.tessiven-table-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tessiven-table-name-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tessiven-table-name strong { font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tessiven-table-description { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 11px; font-weight: 400; }
+.tessiven-library-table time { white-space: nowrap; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tessiven-table-version { color: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tessiven-table-actions { width: 56px; position: sticky; right: 0; background: var(--background); }
+.tessiven-library-table tr:hover .tessiven-table-actions { background: color-mix(in srgb, var(--muted) 50%, var(--background)); }
+.tessiven-library-table th.tessiven-table-actions { font-size: 0; }
+.tessiven-library-context-anchor { z-index: 5200; }
+.tessiven-context-trigger { display: block; width: 1px; height: 1px; }
+.tessiven-tag-editor { border: 0; padding: 0; min-width: 0; }
+.tessiven-tags-dialog { max-width: min(440px, calc(100vw - 24px)); }
+.tessiven-edit-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.tessiven-edit-tags > span { max-width: 100%; overflow-wrap: anywhere; padding: 5px 9px; gap: 5px; border-radius: 6px; }
+.tessiven-edit-tags .floe-tag__label { display: flex; align-items: center; min-width: 0; }
+.tessiven-edit-tag-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tessiven-edit-tags button { display: inline-flex; flex: none; align-items: center; margin-left: 6px; padding: 2px; border-radius: 3px; }
+.tessiven-edit-tags button:hover { background: var(--muted); }
+.tessiven-edit-tags svg { width: 12px; height: 12px; }
+.tessiven-tag-input { display: flex; gap: 8px; }
+.tessiven-tag-input input { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--background); border-radius: 7px; padding: 9px 11px; font-size: 13px; }
+.tessiven-tag-input svg { width: 16px; height: 16px; }
+.tessiven-tag-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.tessiven-tag-suggestions button { display: flex; align-items: center; max-width: 100%; gap: 4px; color: var(--muted-foreground); font-size: 12px; padding: 5px 8px; border: 1px dashed var(--border); border-radius: 6px; }
+.tessiven-tag-suggestions button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tessiven-tag-suggestions button:hover { color: var(--foreground); background: var(--muted); border-style: solid; }
+.tessiven-tag-suggestions svg { width: 12px; height: 12px; flex: none; }
+@media (max-width: 600px) {
+  .tessiven-library-controls { gap: 8px; margin-bottom: 18px; }
+  .tessiven-table-title { max-width: 250px; }
+  .tessiven-library-table td.tessiven-table-actions { box-shadow: -1px 0 color-mix(in srgb, var(--border) 65%, transparent); }
+}

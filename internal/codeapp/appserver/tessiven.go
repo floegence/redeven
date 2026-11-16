@@ -116,11 +116,11 @@ func (g *Server) handleTessivenAPI(w http.ResponseWriter, r *http.Request) bool 
 		switch r.Method {
 		case http.MethodGet:
 			q := r.URL.Query()
-			if len(q.Get("query")) > 512 || len(q.Get("cursor")) > 128 {
+			if len(q.Get("query")) > 512 || len(q.Get("cursor")) > 512 {
 				writeTessivenError(w, tessiven.ErrInvalidRequest)
 				return true
 			}
-			result, err := g.tessiven.List(r.Context(), q.Get("query"), q.Get("cursor"), q.Get("archived") == "true")
+			result, err := g.tessiven.List(r.Context(), q.Get("query"), q.Get("cursor"), q.Get("archived") == "true", q.Get("tag"))
 			writeTessivenResult(w, result, err)
 			return true
 		case http.MethodPost:
@@ -212,6 +212,17 @@ func (g *Server) handleTessivenAPI(w http.ResponseWriter, r *http.Request) bool 
 					}
 					err = svc.DeleteTessivenCanvas(leaseCtx, meta, id, req.ExpectedVersion)
 					writeTessivenResult(w, map[string]bool{"deleted": err == nil}, err)
+					return true
+				}
+			case "organization":
+				if r.Method == http.MethodPost {
+					var req tessiven.OrganizationRequest
+					if err := decodeTessivenJSON(r, &req); err != nil {
+						writeTessivenError(w, err)
+						return true
+					}
+					result, err := g.tessiven.Organize(r.Context(), id, req)
+					writeTessivenResult(w, result, err)
 					return true
 				}
 			case "archive":
@@ -310,6 +321,8 @@ func writeTessivenError(w http.ResponseWriter, err error) {
 		status, code, message, data = 422, "TESSIVEN_VALIDATION", err.Error(), validation
 	case errors.Is(err, tessiven.ErrNotFound):
 		status, code, message = 404, "TESSIVEN_NOT_FOUND", err.Error()
+	case errors.Is(err, tessiven.ErrOrganizationConflict):
+		status, code, message = 409, "TESSIVEN_ORGANIZATION_CONFLICT", err.Error()
 	case errors.Is(err, tessiven.ErrConflict):
 		status, code, message = 409, "TESSIVEN_VERSION_CONFLICT", err.Error()
 	case errors.Is(err, tessiven.ErrFlowerThreadInactive):
@@ -385,8 +398,12 @@ func tessivenQueryAllowed(method, path, raw string) bool {
 				if len(list[0]) > 512 {
 					return false
 				}
+			case "tag":
+				if len(list[0]) > 192 {
+					return false
+				}
 			case "cursor":
-				if len(list[0]) > 128 {
+				if len(list[0]) > 512 {
 					return false
 				}
 			case "archived":

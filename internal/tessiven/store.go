@@ -32,15 +32,16 @@ var (
 )
 
 type Canvas struct {
-	ID             string `json:"id"`
-	Title          string `json:"title"`
-	Description    string `json:"description"`
-	LatestVersion  int64  `json:"latest_version"`
-	Archived       bool   `json:"archived"`
-	Deleting       bool   `json:"deleting,omitempty"`
-	CreatedAt      int64  `json:"created_at"`
-	UpdatedAt      int64  `json:"updated_at"`
-	FlowerThreadID string `json:"flower_thread_id,omitempty"`
+	Organization   *Organization `json:"organization,omitempty"`
+	ID             string        `json:"id"`
+	Title          string        `json:"title"`
+	Description    string        `json:"description"`
+	LatestVersion  int64         `json:"latest_version"`
+	Archived       bool          `json:"archived"`
+	Deleting       bool          `json:"deleting,omitempty"`
+	CreatedAt      int64         `json:"created_at"`
+	UpdatedAt      int64         `json:"updated_at"`
+	FlowerThreadID string        `json:"flower_thread_id,omitempty"`
 }
 type Version struct {
 	CanvasID     string         `json:"canvas_id"`
@@ -74,6 +75,7 @@ type SaveResult struct {
 }
 type Library struct {
 	Canvases   []Canvas `json:"canvases"`
+	Tags       []string `json:"tags"`
 	NextCursor string   `json:"next_cursor,omitempty"`
 }
 type Service struct {
@@ -167,31 +169,21 @@ func (s *Service) publish() {
 	}
 }
 
-func (s *Service) List(ctx context.Context, query, cursor string, archived bool) (Library, error) {
-	result := Library{Canvases: []Canvas{}}
-	rows, err := s.db.QueryContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id,EXISTS(SELECT 1 FROM canvas_deletions d WHERE d.canvas_id=canvases.id AND d.state='deleting') FROM canvases WHERE archived=? AND id>? AND (instr(lower(title),lower(?))>0 OR instr(lower(description),lower(?))>0) ORDER BY id LIMIT 101`, archived, cursor, query, query)
-	if err != nil {
-		return result, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var c Canvas
-		if err = scanCanvas(rows, &c); err != nil {
-			return result, err
-		}
-		result.Canvases = append(result.Canvases, c)
-	}
-	if len(result.Canvases) > 100 {
-		result.Canvases = result.Canvases[:100]
-		result.NextCursor = result.Canvases[99].ID
-	}
-	return result, rows.Err()
-}
-
 type scanner interface{ Scan(...any) error }
 
 func scanCanvas(row scanner, c *Canvas) error {
-	return row.Scan(&c.ID, &c.Title, &c.Description, &c.LatestVersion, &c.Archived, &c.CreatedAt, &c.UpdatedAt, &c.FlowerThreadID, &c.Deleting)
+	var organization Organization
+	var tags string
+	if err := row.Scan(&c.ID, &c.Title, &c.Description, &c.LatestVersion, &c.Archived, &c.CreatedAt, &c.UpdatedAt, &c.FlowerThreadID, &c.Deleting, &organization.Revision, &organization.Pinned, &tags); err != nil {
+		return err
+	}
+	if organization.Revision > 0 {
+		if err := json.Unmarshal([]byte(tags), &organization.Tags); err != nil {
+			return err
+		}
+		c.Organization = &organization
+	}
+	return nil
 }
 func notFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
@@ -201,7 +193,7 @@ func notFound(err error) error {
 }
 func (s *Service) Canvas(ctx context.Context, id string) (Canvas, error) {
 	var c Canvas
-	err := scanCanvas(s.db.QueryRowContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id,EXISTS(SELECT 1 FROM canvas_deletions d WHERE d.canvas_id=canvases.id AND d.state='deleting') FROM canvases WHERE id=?`, id), &c)
+	err := scanCanvas(s.db.QueryRowContext(ctx, canvasSelect+` WHERE c.id=?`, id), &c)
 	return c, notFound(err)
 }
 func readVersionSource(ctx context.Context, q interface {
@@ -354,7 +346,7 @@ func (s *Service) save(ctx context.Context, req SaveRequest, source, fingerprint
 		}
 		c.ID = uuid.NewString()
 	} else {
-		err = scanCanvas(tx.QueryRowContext(ctx, `SELECT id,title,description,latest_version,archived,created_at,updated_at,flower_thread_id,EXISTS(SELECT 1 FROM canvas_deletions d WHERE d.canvas_id=canvases.id AND d.state='deleting') FROM canvases WHERE id=?`, c.ID), &c)
+		err = scanCanvas(tx.QueryRowContext(ctx, canvasSelect+` WHERE c.id=?`, c.ID), &c)
 		if err != nil {
 			return SaveResult{}, notFound(err)
 		}

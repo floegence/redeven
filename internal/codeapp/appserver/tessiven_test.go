@@ -268,3 +268,46 @@ func TestTessivenDeleteEmptyCanvasRequiresWriteAndRemovesHistory(t *testing.T) {
 		t.Fatalf("retry: %d %s", r.Code, r.Body.String())
 	}
 }
+
+func TestTessivenLibraryOrganizationPermissionsAndFilters(t *testing.T) {
+	svc, err := tessiven.Open(filepath.Join(t.TempDir(), "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	saved, err := svc.Create(t.Context(), "organization-http", "Business")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cap := config.PermissionSet{Read: true, Write: true}
+	srv := &Server{tessiven: svc, localPermissionCap: &cap}
+	route := tessivenAPIBase + "/canvases/" + saved.Canvas.ID + "/organization"
+	call := func(body string) int { return performWorkbenchLayoutRequest(t, srv, http.MethodPost, route, body).Code }
+	cap.Write = false
+	if code := call(`{"expected_revision":0,"pinned":true}`); code != 403 {
+		t.Fatalf("write protection: %d", code)
+	}
+	cap.Write = true
+	for _, body := range []string{`{}`, `{"expected_revision":0,"tags":[""]}`, `{"expected_revision":0,"pinned":true,"unknown":1}`} {
+		if code := call(body); code != 400 {
+			t.Fatalf("invalid metadata: %d %s", code, body)
+		}
+	}
+	if code := call(`{"expected_revision":0,"pinned":true,"tags":["architecture"]}`); code != 200 {
+		t.Fatalf("organize: %d", code)
+	}
+	if code := call(`{"expected_revision":0,"pinned":false}`); code != 409 {
+		t.Fatalf("concurrent metadata: %d", code)
+	}
+	response := performWorkbenchLayoutRequest(t, srv, http.MethodGet, tessivenAPIBase+"/canvases?tag=architecture", "")
+	result := decodeWorkbenchLayoutResponse[tessiven.Library](t, response)
+	if len(result.Canvases) != 1 || result.Canvases[0].ID != saved.Canvas.ID || !result.Canvases[0].Organization.Pinned {
+		t.Fatalf("filter: %+v", result)
+	}
+	for _, query := range []string{"tag=a&tag=b", "cursor=invalid", "tag=" + strings.Repeat("a", 49)} {
+		response := performWorkbenchLayoutRequest(t, srv, http.MethodGet, tessivenAPIBase+"/canvases?"+query, "")
+		if response.Code != 400 {
+			t.Fatalf("query %s: %d", query, response.Code)
+		}
+	}
+}

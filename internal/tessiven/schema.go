@@ -9,9 +9,11 @@ import (
 )
 
 const schemaKind = "tessiven_canvas_library"
-const schemaVersion = 4
+const schemaVersion = 5
 
 const canvasSchemaV1 = `CREATE TABLE canvases (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, latest_version INTEGER NOT NULL CHECK(latest_version > 0), archived INTEGER NOT NULL CHECK(archived IN (0,1)), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`
+
+const organizationSchema = `CREATE TABLE canvas_organization (canvas_id TEXT PRIMARY KEY REFERENCES canvases(id) ON DELETE CASCADE, revision INTEGER NOT NULL CHECK(revision > 0), pinned INTEGER NOT NULL CHECK(pinned IN (0,1)), tags TEXT NOT NULL CHECK(json_valid(tags) AND json_type(tags)='array'))`
 
 const flowerThreadsSchema = `CREATE TABLE flower_threads (thread_id TEXT PRIMARY KEY, canvas_id TEXT NOT NULL REFERENCES canvases(id), created_at INTEGER NOT NULL)`
 
@@ -29,10 +31,11 @@ var schemaStatements = []string{
 	flowerThreadsSchema,
 	canvasDeletionsSchema,
 	deletionThreadsSchema,
+	organizationSchema,
 }
 
 func schemaSpec() sqliteutil.Spec {
-	return sqliteutil.Spec{Kind: schemaKind, CurrentVersion: schemaVersion, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA foreign_keys=ON", "PRAGMA busy_timeout=3000"}, ValidateExisting: validateExistingSchema, Initialize: initializeSchema, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: migrateToV2}, {FromVersion: 2, ToVersion: 3, Apply: migrateToV3}, {FromVersion: 3, ToVersion: 4, Apply: migrateToV4}}, Verify: verifySchema}
+	return sqliteutil.Spec{Kind: schemaKind, CurrentVersion: schemaVersion, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA foreign_keys=ON", "PRAGMA busy_timeout=3000"}, ValidateExisting: validateExistingSchema, Initialize: initializeSchema, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: migrateToV2}, {FromVersion: 2, ToVersion: 3, Apply: migrateToV3}, {FromVersion: 3, ToVersion: 4, Apply: migrateToV4}, {FromVersion: 4, ToVersion: 5, Apply: migrateToV5}}, Verify: verifySchema}
 }
 func migrateToV2(tx *sql.Tx) error {
 	if err := verifySchemaVersion(tx, 1); err != nil {
@@ -65,6 +68,15 @@ func migrateToV4(tx *sql.Tx) error {
 		}
 	}
 	return verifySchemaVersion(tx, 4)
+}
+func migrateToV5(tx *sql.Tx) error {
+	if err := verifySchemaVersion(tx, 4); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(organizationSchema); err != nil {
+		return err
+	}
+	return verifySchemaVersion(tx, 5)
 }
 func initializeSchema(tx *sql.Tx) error {
 	for _, statement := range schemaStatements {
@@ -100,6 +112,9 @@ func verifySchema(tx *sql.Tx) error {
 func verifySchemaVersion(tx *sql.Tx, version int) error {
 	expected := map[string]bool{}
 	for index, statement := range schemaStatements {
+		if statement == organizationSchema && version < 5 {
+			continue
+		}
 		if (statement == canvasDeletionsSchema || statement == deletionThreadsSchema) && version < 4 {
 			continue
 		}
@@ -194,6 +209,31 @@ func verifySchemaVersion(tx *sql.Tx, version int) error {
 			return fmt.Errorf("tessiven deletion conversation plan is incomplete")
 		}
 
+	}
+	if version >= 5 {
+		rows, err := tx.Query(`SELECT tags FROM canvas_organization`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var tags string
+			if err := rows.Scan(&tags); err != nil {
+				return err
+			}
+			if err := verifyOrganizationTags(tags); err != nil {
+				return err
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM canvas_organization o LEFT JOIN canvases c ON c.id=o.canvas_id WHERE c.id IS NULL`).Scan(&invalid); err != nil {
+			return err
+		}
+		if invalid != 0 {
+			return fmt.Errorf("tessiven organization owner is missing")
+		}
 	}
 	return nil
 }

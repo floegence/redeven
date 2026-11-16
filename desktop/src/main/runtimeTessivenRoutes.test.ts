@@ -14,6 +14,7 @@ describe('Tessiven Desktop request authority', () => {
       `${base}/schema?version=v1.0.0`,
       `${base}/events`,
       `${base}/canvases?query=commerce&archived=false`,
+      `${base}/canvases?tag=architecture&cursor=${"a".repeat(256)}`,
       `${base}/canvases/canvas/versions/12`,
       `${base}/canvases/canvas/flower-threads`,
     ]) {
@@ -24,6 +25,8 @@ describe('Tessiven Desktop request authority', () => {
     expect(runtimeFlowerMethodAllowed(`${base}/canvases/c/delete`, 'POST')).toBe(true);
     expect(runtimeFlowerMethodAllowed(`${base}/canvases/c/delete`, 'GET')).toBe(false);
     expect(() => runtimeFlowerPath(`${base}/canvases/c/delete?target=remote`)).toThrow();
+    expect(runtimeFlowerMethodAllowed(`${base}/canvases/c/organization`, 'POST')).toBe(true);
+    expect(runtimeFlowerMethodAllowed(`${base}/canvases/c/organization`, 'GET')).toBe(false);
     expect(runtimeFlowerMethodAllowed(`${base}/resources`, 'POST')).toBe(true);
     expect(runtimeFlowerMethodAllowed(`${base}/canvases`, 'POST')).toBe(true);
     expect(runtimeFlowerMethodAllowed(`${base}/canvases/canvas/flower-threads`, 'POST')).toBe(false);
@@ -44,6 +47,10 @@ describe('Tessiven Desktop request authority', () => {
       `${base}/canvases/c/versions/0`,
       `${base}/canvases/c/flower-threads?target=remote`,
       `${base}/host`,
+      `${base}/canvases/c/organization?target=remote`,
+      `${base}/canvases?tag=a&tag=b`,
+      `${base}/canvases?tag=${"a".repeat(49)}`,
+      `${base}/canvases?cursor=${"a".repeat(513)}`,
       `${base}/presentation-contract?target=remote`,
       `${base}/canvases/c/versions/1/presentation?format=v1&target=remote`,
       `${base}/canvases/c/versions/1/presentation?format=v1&format=v2`,

@@ -50,7 +50,8 @@ export const TESSIVEN_RUNTIME_ROUTES = [
     methods: ['GET', 'POST'],
     allowsQuery: query({
       query: (value) => value.length <= 512,
-      cursor: (value) => value.length <= 128,
+      cursor: (value) => value.length <= 512,
+      tag: value => Array.from(value).length <= 48,
       archived: (value) => value === 'true' || value === 'false',
     }),
   },
@@ -83,7 +84,7 @@ export const TESSIVEN_RUNTIME_ROUTES = [
   },
   {
     path: new RegExp(
-      `^${TESSIVEN_RUNTIME_BASE}/canvases/${canvas}/(archive|delete)$`,
+      `^${TESSIVEN_RUNTIME_BASE}/canvases/${canvas}/(archive|delete|organization)$`,
     ),
     methods: ['POST'],
     allowsQuery: noQuery,

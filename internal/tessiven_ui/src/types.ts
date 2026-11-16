@@ -116,6 +116,7 @@ export type RenderVersion = {
   view: CanvasPresentation;
 };
 export type Canvas = {
+  organization?: { revision: number; pinned: boolean; tags: string[] };
   id: string;
   title: string;
   description: string;

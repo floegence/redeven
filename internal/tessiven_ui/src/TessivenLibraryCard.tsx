@@ -1,6 +1,6 @@
-import { For, Show, createResource, createUniqueId, onCleanup } from 'solid-js';
-import { Dropdown } from '@floegence/floe-webapp-core/ui';
-import { ArrowRight, MoreHorizontal } from '@floegence/floe-webapp-core/icons';
+import { For, Show, createResource, createUniqueId, onCleanup, type JSX } from 'solid-js';
+import { Tag } from '@floegence/floe-webapp-core/ui';
+import { ArrowRight, Pin } from '@floegence/floe-webapp-core/icons';
 import {
   createGraphLayoutEngine,
   type GraphLayoutEngine,
@@ -17,10 +17,7 @@ export function TessivenLibraryCard(props: {
   locale?: string;
   layoutEngine?: GraphLayoutEngine;
   onOpen: () => void;
-  canWrite?: boolean;
-  busy?: boolean;
-  onArchive?: () => void;
-  onDelete?: () => void;
+  actions?: JSX.Element;
 }) {
   const descriptionID = createUniqueId();
   const layoutEngine = props.layoutEngine ?? createGraphLayoutEngine();
@@ -47,7 +44,7 @@ export function TessivenLibraryCard(props: {
   const description = () =>
     props.canvas.description || preview()?.document.metadata.description;
   return (
-    <article class="tessiven-library-card">
+    <article class="tessiven-library-card" data-tessiven-canvas={props.canvas.id}>
       <button
         type="button"
         onClick={props.onOpen}
@@ -81,10 +78,16 @@ export function TessivenLibraryCard(props: {
         <Show when={preview()?.source === 'example'}>
           <span class="tessiven-preview-badge">{props.t('example')}</span>
         </Show>
+        <Show when={props.canvas.organization?.pinned}>
+          <span class="tessiven-card-pin" title={props.t('pinned')} aria-label={props.t('pinned')}><Pin /></span>
+        </Show>
         <div class="tessiven-card-information">
           <div class="tessiven-card-title">
             <h3 title={props.canvas.title}>{props.canvas.title}</h3>
             <ArrowRight aria-hidden="true" />
+          </div>
+          <div class="tessiven-library-tags tessiven-card-tags"><For each={props.canvas.organization?.tags.slice(0, 3)}>{tag => <Tag size="sm" class="tessiven-library-tag" title={tag}>{tag}</Tag>}</For>
+              <Show when={(props.canvas.organization?.tags.length ?? 0) > 3}><span title={props.canvas.organization?.tags.slice(3).join(', ')}>+{props.canvas.organization!.tags.length - 3}</span></Show>
           </div>
           <div class="tessiven-card-meta">
             <span>
@@ -118,18 +121,7 @@ export function TessivenLibraryCard(props: {
           </div>
         </div>
       </button>
-      <Show when={props.onArchive || props.onDelete}>
-        <div class="tessiven-card-actions">
-          <Dropdown align="end" triggerClass="tessiven-icon-button" trigger={<MoreHorizontal />}
-            triggerAriaLabel={props.t('canvasActionsFor', { title: props.canvas.title })}
-            items={[
-              { id: 'archive', label: props.t(props.canvas.archived ? 'unarchive' : 'archive'), disabled: !props.canWrite || props.busy || props.canvas.deleting },
-              { id: 'lifecycle-separator', label: '', separator: true },
-              { id: 'delete', label: props.t(props.canvas.deleting ? 'retryDelete' : 'deleteCanvas'), tone: 'danger', disabled: !props.canWrite || props.busy },
-            ]}
-            onSelect={id => id === 'archive' ? props.onArchive?.() : props.onDelete?.()} />
-        </div>
-      </Show>
+      <Show when={props.actions}><div class="tessiven-card-actions">{props.actions}</div></Show>
     </article>
   );
 }
