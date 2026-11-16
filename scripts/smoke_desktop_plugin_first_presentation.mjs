@@ -8,6 +8,10 @@ import { pathToFileURL } from 'node:url';
 // code never reads its DOM, intercepts its bridge or substitutes its resources.
 export async function verifyPluginFirstPresentation(page, reportRoot) {
   const cases = [];
+  const definitions = [
+    { name: 'Weather', method: 'weather.state.load', root: '.weather-app', ready: '#weather-query' },
+    { name: 'Mind Map', method: 'mindmap.workspace.load', root: '.mind-map-app', ready: '.mind-map-app:not(.is-starting) canvas' },
+  ];
   const switchMode = async name => {
     await page.getByRole('tab', { name, exact: true }).filter({ visible: true }).evaluate(node => node.click());
     await page.getByRole('tab', { name, exact: true, selected: true }).filter({ visible: true }).waitFor();
@@ -17,66 +21,167 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
   const network = await page.context().newCDPSession(page);
   await network.send('Network.enable');
   await network.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await page.context().addInitScript(() => {
+    window.__pluginPresentationFrames = [];
+    const sample = () => {
+      const app = document.querySelector('.weather-app, .mind-map-app');
+      if (app && window.__pluginPresentationFrames.length < 600) {
+        const rect = app.getBoundingClientRect();
+        window.__pluginPresentationFrames.push({
+          time: Date.now(), dark: document.documentElement.classList.contains('dark'),
+          starting: app.classList.contains('weather-starting') || app.classList.contains('is-starting'),
+          x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+          content: Array.from(app.querySelectorAll('.onboarding, .forecast-dashboard, .document-sidebar, canvas')).map(node => {
+            const bounds = node.getBoundingClientRect();
+            return { tag: node.tagName, x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+          }),
+        });
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
   try {
-    for (const colorScheme of ['dark', 'light']) {
-      await page.evaluate(value => window.redevenDesktopTheme.setSource(value), colorScheme);
-      for (const delayed of [false, true]) {
+    for (const plugin of definitions) for (const colorScheme of ['dark', 'light']) {
+      for (const delayKind of ['none', 'module', 'restoration']) {
+        console.log(`[plugin-first-presentation] ${plugin.name}: ${colorScheme}, ${delayKind}`);
+        await page.evaluate(value => window.redevenDesktopTheme.setSource(value), colorScheme);
         await page.reload();
         await switchMode('Activity');
-        await page.locator('[aria-controls="redeven-plugin-switcher"]').click();
-        const tile = page.locator('[data-plugin-panel-tile]').filter({ hasText: 'Weather' });
+        await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
+        const tile = page.locator('[data-plugin-panel-tile]').filter({ hasText: plugin.name });
         await tile.waitFor();
-        let moduleFinished;
-        const finished = new Promise(resolve => { moduleFinished = resolve; });
-        let heldModule = false;
-        let releaseModule;
-        const released = new Promise(resolve => { releaseModule = resolve; });
-        let requestedModule;
-        const requested = new Promise(resolve => { requestedModule = resolve; });
-        const modulePattern = '**/assets/index-*.js';
-        if (delayed) await page.route(modulePattern, async route => {
-          if (!new URL(route.request().url()).hostname.endsWith('.localhost')) return route.continue();
-          heldModule = true; requestedModule(); await released;
-          try { await route.continue(); } finally { moduleFinished(); }
-        });
+        let release;
+        const released = new Promise(resolve => { release = resolve; });
+        let requested;
+        const held = new Promise(resolve => { requested = resolve; });
+        let finished;
+        const handled = new Promise(resolve => { finished = resolve; });
+        let intercepted = false;
+        const pattern = delayKind === 'module' ? '**/assets/index-*.js' : '**/_redevplugin/api/plugins/rpc';
+        const handler = async route => {
+          const request = route.request();
+          const matches = delayKind === 'module'
+            ? new URL(request.url()).hostname.endsWith('.localhost')
+            : request.postDataJSON()?.method === plugin.method;
+          if (!matches || intercepted) return route.continue();
+          intercepted = true;
+          requested();
+          try { await released; await route.continue(); }
+          finally { finished(); }
+        };
+        if (delayKind !== 'none') await page.route(pattern, handler);
         try {
           await tile.click();
-          const window = page.locator(selector);
-          await window.waitFor();
-          assert.equal(await window.locator('[data-plugin-quick-pin]').count(), 0);
-          if (delayed) {
-            await Promise.race([requested, new Promise((_, reject) => setTimeout(() => reject(new Error('No cold application module request')), 10000))]);
-            await page.waitForTimeout(250);
-            assert.equal(await window.locator('[data-plugin-surface-opening]').count(), 1, 'retain one waiting surface while the module is held');
-            assert.deepEqual(await window.locator('iframe').evaluate(frame => ({ opacity: frame.style.opacity, inert: frame.inert })), { opacity: '0', inert: true });
-            await page.screenshot({ path: path.join(reportRoot, `${colorScheme}-cold-waiting.png`) });
+          const surfaceWindow = page.locator(selector).filter({ visible: true });
+          await surfaceWindow.waitFor();
+          await surfaceWindow.evaluate(element => {
+            window.__pluginHostFrames = [];
+            const sample = () => {
+              if (!element.isConnected) return;
+              const iframe = element.querySelector('iframe');
+              window.__pluginHostFrames.push({ time: Date.now(), opening: Boolean(element.querySelector('[data-plugin-surface-opening]')),
+                revealed: Boolean(iframe && iframe.style.opacity === '1' && !iframe.inert) });
+              if (window.__pluginHostFrames.length < 1200) requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+          });
+          assert.equal(await surfaceWindow.locator('[data-plugin-quick-pin]').count(), 0);
+          let expectedTheme = colorScheme;
+          if (delayKind !== 'none') {
+            let timer;
+            try { await Promise.race([held, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`No held ${delayKind} request for ${plugin.name}`)), 10000); })]); }
+            finally { clearTimeout(timer); }
+            const waiting = await surfaceWindow.evaluate(async element => {
+              const samples = [];
+              for (let index = 0; index < 8; index++) {
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                const iframe = element.querySelector('iframe');
+                samples.push({ opening: element.querySelectorAll('[data-plugin-surface-opening]').length,
+                  opacity: iframe.style.opacity, inert: iframe.inert });
+              }
+              return samples;
+            });
+            assert.ok(waiting.every(sample => sample.opening === 1 && sample.opacity === '0' && sample.inert));
+            expectedTheme = colorScheme === 'dark' ? 'light' : 'dark';
+            await page.evaluate(value => window.redevenDesktopTheme.setSource(value), expectedTheme);
+            await page.screenshot({ path: path.join(reportRoot, `${plugin.name}-${colorScheme}-${delayKind}-waiting.png`) });
           }
-          releaseModule();
-          await window.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
-          const frame = await (await window.locator('iframe').elementHandle()).contentFrame();
-          const presentation = await frame.evaluate(() => ({
-            mounted: Boolean(document.getElementById('app')?.childElementCount),
-            theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-          }));
-          assert.deepEqual(presentation, { mounted: true, theme: colorScheme });
-          const search = frame.locator('input[name="query"]');
-          await search.fill('Retained query');
-          const surface = await window.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id');
+          release();
+          await surfaceWindow.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
+          const iframe = await surfaceWindow.locator('iframe').elementHandle();
+          const frame = await iframe.contentFrame();
+          await frame.locator(plugin.ready).waitFor();
+          const presentation = await frame.evaluate(async ({ root, expectedTheme }) => {
+            const element = document.querySelector(root);
+            window.__retainedPluginRoot = element;
+            const samples = [];
+            for (let index = 0; index < 8; index++) {
+              await new Promise(resolve => requestAnimationFrame(resolve));
+              const rect = element.getBoundingClientRect();
+              samples.push({ mounted: element.isConnected, theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+                starting: element.classList.contains('weather-starting') || element.classList.contains('is-starting'),
+                x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+                content: Array.from(element.querySelectorAll('.onboarding, .forecast-dashboard, .document-sidebar, canvas')).map(node => {
+                  const bounds = node.getBoundingClientRect();
+                  return { tag: node.tagName, x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
+                }) });
+            }
+            return { expectedTheme, samples, startupFrames: window.__pluginPresentationFrames };
+          }, { root: plugin.root, expectedTheme });
+          assert.ok(presentation.samples.every(sample => sample.mounted && !sample.starting && sample.theme === expectedTheme));
+          assert.ok(presentation.samples.every(sample => ['x', 'y', 'width', 'height'].every(key => sample[key] === presentation.samples[0][key])), 'revealed application geometry stays stable');
+          assert.ok(presentation.samples.every(sample => JSON.stringify(sample.content) === JSON.stringify(presentation.samples[0].content)), 'revealed content geometry stays stable');
+          const hostFrames = await page.evaluate(() => window.__pluginHostFrames);
+          const firstReveal = hostFrames.find(sample => sample.revealed && !sample.opening);
+          assert.ok(firstReveal, 'observe an actual revealed host frame');
+          const visibleFrames = presentation.startupFrames.filter(sample => sample.time >= firstReveal.time);
+          assert.ok(visibleFrames.length >= 3);
+          assert.ok(visibleFrames.every(sample => !sample.starting && sample.dark === (expectedTheme === 'dark')), 'no loading or wrong-theme application frame after host reveal');
+          assert.ok(visibleFrames.every(sample => JSON.stringify(sample.content) === JSON.stringify(presentation.samples[0].content)), 'content geometry is stable from the first revealed frame');
+          presentation.hostFrames = hostFrames;
+          const surface = await surfaceWindow.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id');
+          if (plugin.name === 'Weather') await frame.locator('#weather-query').fill('Retained query');
+          else {
+            await frame.locator('canvas').focus();
+            await frame.locator('canvas').press('F2');
+            await frame.getByRole('textbox', { name: 'Topic', exact: true }).fill('Retained idea');
+            await frame.getByRole('textbox', { name: 'Topic', exact: true }).press('Enter');
+          }
           await switchMode('Workbench');
           await switchMode('Activity');
-          assert.equal(await window.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id'), surface);
-          assert.equal(await search.inputValue(), 'Retained query');
-          await page.screenshot({ path: path.join(reportRoot, `${colorScheme}-${delayed ? 'delayed' : 'cold'}-ready.png`) });
-          await window.getByRole('button', { name: 'Close', exact: true }).click();
-          await window.waitFor({ state: 'detached' });
-          await page.locator('[aria-controls="redeven-plugin-switcher"]').click();
-          await page.locator('[data-plugin-panel-tile]').filter({ hasText: 'Weather' }).click();
-          await window.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
-          assert.notEqual(await window.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id'), surface);
-          await window.getByRole('button', { name: 'Close', exact: true }).click();
-          await window.waitFor({ state: 'detached' });
-          cases.push({ colorScheme, delayed, presentation, retainedAcrossModes: true, freshReopen: true, headerPin: false });
-        } finally { releaseModule(); if (heldModule) await finished; if (delayed) await page.unroute(modulePattern); }
+          assert.equal(await surfaceWindow.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id'), surface);
+          assert.equal(await iframe.evaluate(element => element.isConnected), true);
+          assert.equal(await frame.evaluate(root => document.querySelector(root) === window.__retainedPluginRoot, plugin.root), true);
+          assert.equal(await surfaceWindow.locator('[data-plugin-surface-opening]').count(), 0);
+          if (plugin.name === 'Weather') assert.equal(await frame.locator('#weather-query').inputValue(), 'Retained query');
+          else {
+            await frame.locator('canvas').focus();
+            await frame.locator('canvas').press('F2');
+            assert.equal(await frame.getByRole('textbox', { name: 'Topic', exact: true }).inputValue(), 'Retained idea');
+            await frame.getByRole('textbox', { name: 'Topic', exact: true }).press('Escape');
+          }
+          await page.screenshot({ path: path.join(reportRoot, `${plugin.name}-${colorScheme}-${delayKind}-ready.png`) });
+          await surfaceWindow.getByRole('button', { name: 'Close', exact: true }).click();
+          await page.locator(selector).waitFor({ state: 'detached' });
+          await page.locator('[aria-controls="redeven-plugin-switcher"]').filter({ visible: true }).first().click();
+          await page.locator('[data-plugin-panel-tile]').filter({ hasText: plugin.name }).click();
+          const reopened = page.locator(selector).filter({ visible: true });
+          await reopened.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
+          assert.notEqual(await reopened.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id'), surface);
+          const freshFrame = await (await reopened.locator('iframe').elementHandle()).contentFrame();
+          await freshFrame.locator(plugin.ready).waitFor();
+          if (plugin.name === 'Weather') assert.equal(await freshFrame.locator('#weather-query').inputValue(), '');
+          await reopened.getByRole('button', { name: 'Close', exact: true }).click();
+          await page.locator(selector).waitFor({ state: 'detached' });
+          cases.push({ plugin: plugin.name, colorScheme, delayKind, presentation, retainedAcrossModes: true, freshReopen: true });
+        } catch (error) {
+          throw new Error(`${plugin.name}, ${colorScheme}, ${delayKind}: ${error.message}`, { cause: error });
+        } finally {
+          release();
+          if (intercepted) await handled;
+          if (delayKind !== 'none') await page.unroute(pattern, handler);
+        }
       }
     }
     return { passed: true, cases };
@@ -96,7 +201,7 @@ async function main() {
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   try {
     const page = browser.contexts().flatMap(context => context.pages()).find(page => page.url().startsWith('http') && page.url().includes('/_redeven_proxy/env/'));
-    assert(page, 'Open the task-owned Desktop environment with released Weather installed');
+    assert(page, 'Open the task-owned Desktop environment with released Weather and Mind Map installed');
     await fs.mkdir(reportRoot, { recursive: true });
     const report = await verifyPluginFirstPresentation(page, reportRoot);
     await fs.writeFile(path.join(reportRoot, 'first-presentation.json'), JSON.stringify(report, null, 2) + '\n');

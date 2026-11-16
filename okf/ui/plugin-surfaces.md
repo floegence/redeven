@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin discovery, placement and layout continuity
 tags: [ui, plugins, activity, workbench, plugin-center]
 lifecycle: contract
-reviewed_at: "2026-11-14"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -31,13 +31,13 @@ Center and creation open independent owner-bound windows in both modes; retain p
 
 Without a page owner, Workbench opens exact canvas widget; Activity follows target's current pin from its first launch. Sidebar and Launcher share the pinned page path, never redirect to an older window. That ordinary window stays mounted/hidden while its pinned page is selected and reappears elsewhere. Unpinned targets open windows above current page without resetting remembered built-in page. Only latest pending navigation may select; queued opens cannot reverse later selection, leave-return or mode change. Pins cannot alter Center/creation/widget ownership.
 
-Allocate slots only for visible placement/document; unopened hidden layouts need no iframe/authority/open/revoke. Once opening starts, hiding retains slot/drafts/selection/undo/work. Concurrent opens capture context revision and deliver later changes once. Windows use openSurfaceInSlot. Failure replaces iframe with local recovery; timeout offers Retry. Restart restores shortcuts/built-in page. Equal metadata preserves container; instance/surface/management revision/runtime generation retires lease. Cold opening has one themed accessible wait then ready/recovery. Released 3.23.2 waits for replacement parser/module graph/SDK context; host adds no timers/paint inspection.
+Allocate slots only for visible placement/document; unopened hidden layouts need no iframe/authority/open/revoke. Once opening starts, hiding retains slot/drafts/selection/undo/work. The owned slot receives the latest context throughout opening and after reveal; identical context fingerprints send nothing. Windows use openSurfaceInSlot. Failure replaces iframe with local recovery; timeout offers Retry. Restart restores shortcuts/built-in page. Equal metadata preserves container; instance/surface/management revision/runtime generation retires lease. Cold opening has one themed accessible wait then ready/recovery. ReDevPlugin 3.29.0 separates bridge readiness from explicit application presentation. Opted-in packages require `surface.presentation.v1`; they restore data/drafts or render a stable error before `present()`. Upstream reveals only after parser completion, application commitment and acknowledgement of the latest delivered context revision. No host timers, paint/DOM polling or post-reveal context replay. The existing 10-second deadline and cancellation remain authoritative; hidden documents need no animation frame to finish initialization.
 
 Stable component functions and published Floe retained views preserve sibling/document identity through metadata/order. Assert inner document/draft as well as container; no reparenting or second keep-alive stack.
 
 ### Workbench and teardown
 
-Overlays cannot forward input, guess focus or create bridges. One abort-aware FIFO confirmation starts on Cancel; hidden/retired/revoked surfaces cannot approve and retired surfaces cannot download. Shell retains/uploads no export bytes.
+Overlays cannot forward input, guess focus or create bridges. One abort-aware FIFO confirmation starts on Cancel. Visible opening/ready placements may confirm initialization; hidden, terminally failed, retired or revoked owners cannot approve. Retired surfaces cannot download. Shell retains/uploads no export bytes.
 
 ## Layout continuity
 

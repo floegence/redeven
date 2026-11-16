@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
-import type { PluginBridgeError, PluginSurfaceHost, PluginSurfaceOpeningProgress } from '@floegence/redevplugin-ui';
+import { PluginSurfaceSlot, type PluginBridgeError, type PluginSurfaceHost, type PluginSurfaceOpeningProgress } from '@floegence/redevplugin-ui';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PluginConfirmationQueue } from './PluginConfirmationQueue';
+import { createPluginConfirmationQueue, type PluginConfirmationQueue } from './PluginConfirmationQueue';
 import { PluginSurfaceBody } from './PluginSurfaceFrame';
 import { PluginSurfaceContainer, type PluginSurfaceResolution } from './PluginSurfaceContainer';
 import type { PluginSurfacePlacementCoordinator } from './pluginPlatform';
@@ -27,8 +27,11 @@ const target: PluginSurfaceLaunchTarget = {
 };
 
 let dispose: (() => void) | undefined;
+function observeContext() { return vi.spyOn(PluginSurfaceSlot.prototype, 'updateContext'); }
+let contextUpdates: ReturnType<typeof observeContext>;
 
 beforeEach(() => {
+  contextUpdates = observeContext();
   Object.defineProperty(document, 'hidden', { configurable: true, value: false });
   Object.defineProperty(navigator, 'clipboard', { configurable: true, get: () => undefined });
 });
@@ -225,14 +228,14 @@ describe('PluginSurfaceBody', () => {
     expect(initial.revision).toBeGreaterThan(1);
     resolveOpen(host);
     await flushAsync();
-    expect(host.updateContext).not.toHaveBeenCalled();
+    expect(contextUpdates).not.toHaveBeenCalled();
     document.documentElement.classList.remove('dark');
     await flushAsync();
-    expect(host.updateContext).toHaveBeenCalledOnce();
-    expect(host.updateContext).toHaveBeenCalledWith(expect.objectContaining({ revision: initial.revision + 1 }));
+    expect(contextUpdates).toHaveBeenCalledOnce();
+    expect(contextUpdates).toHaveBeenCalledWith(expect.objectContaining({ revision: initial.revision + 1 }));
   });
 
-  it('publishes context changes made during a deferred first opening once on readiness', async () => {
+  it('delivers the latest context before the opening surface can reveal', async () => {
     const mount = document.createElement('div');
     document.body.append(mount);
     const host = createHost();
@@ -247,11 +250,42 @@ describe('PluginSurfaceBody', () => {
     const initial = vi.mocked(coordinator.open).mock.calls[0]![2]!.surfaceContext!;
     document.documentElement.classList.add('dark');
     await flushAsync();
-    expect(host.updateContext).not.toHaveBeenCalled();
+    expect(contextUpdates).toHaveBeenCalledOnce();
     resolveOpen(host);
     await flushAsync();
-    expect(host.updateContext).toHaveBeenCalledOnce();
-    expect(host.updateContext).toHaveBeenCalledWith(expect.objectContaining({ revision: initial.revision + 1, appearance: expect.objectContaining({ color_scheme: 'dark' }) }));
+    expect(contextUpdates).toHaveBeenCalledOnce();
+    expect(contextUpdates).toHaveBeenCalledWith(expect.objectContaining({ revision: initial.revision + 1, appearance: expect.objectContaining({ color_scheme: 'dark' }) }));
+  });
+
+  it('allows initialization confirmation only while its opening placement remains visible and valid', async () => {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    const coordinator = createCoordinator(createHost());
+    vi.mocked(coordinator.open).mockImplementation(() => new Promise(() => {}));
+    const confirmationQueue = createPluginConfirmationQueue();
+    const [visible, setVisible] = createSignal(true);
+    dispose = render(() => <PluginSurfaceBody coordinator={coordinator} confirmationQueue={confirmationQueue}
+      target={target} visible={visible()} onRetirementError={vi.fn()} />, mount);
+    await flushAsync();
+    const confirm = vi.mocked(coordinator.open).mock.calls[0]![2]!.confirm!;
+    const intent = { requestId: 'initialization', method: 'metrics.initialize', params: {},
+      requestHash: 'sha256:request', planHash: 'sha256:plan', plan: {},
+      confirmationTokenId: 'confirmation_initialization', signal: new AbortController().signal };
+    const first = Promise.resolve(confirm(intent));
+    expect(confirmationQueue.active()?.intent.requestId).toBe('initialization');
+    expect(mount.querySelector('[data-plugin-surface-opening]')).not.toBeNull();
+    confirmationQueue.approveActive(confirmationQueue.active()!.id);
+    await expect(first).resolves.toEqual({ confirmed: true });
+    const second = Promise.resolve(confirm({ ...intent, requestId: 'hidden-initialization' }));
+    setVisible(false);
+    await expect(second).resolves.toEqual({ confirmed: false });
+    expect(confirmationQueue.active()).toBeUndefined();
+    await expect(Promise.resolve(confirm(intent))).resolves.toEqual({ confirmed: false });
+    setVisible(true);
+    vi.mocked(coordinator.open).mock.calls[0]![2]!.onError!(
+      Object.assign(new Error('initialization failed'), { errorCode: 'PLUGIN_BRIDGE_DISPOSED' }) as PluginBridgeError,
+    );
+    await expect(Promise.resolve(confirm(intent))).resolves.toEqual({ confirmed: false });
   });
 
   it('captures a fresh initial context for an explicit retry after authoritative inventory', async () => {
@@ -274,7 +308,7 @@ describe('PluginSurfaceBody', () => {
     const retried = vi.mocked(coordinator.open).mock.calls[1]![2]!.surfaceContext!;
     expect(retried.appearance.color_scheme).toBe('dark');
     expect(retried.revision).toBeGreaterThan(1);
-    expect(replacement.updateContext).not.toHaveBeenCalled();
+    expect(contextUpdates).not.toHaveBeenCalled();
     expect(refreshInventory).toHaveBeenCalledTimes(2);
   });
 
@@ -293,7 +327,7 @@ describe('PluginSurfaceBody', () => {
       vi.mocked(coordinator.setVisible).mockImplementation(() => { throw failure; });
       expect(() => setVisible(false)).not.toThrow();
     } else {
-      vi.mocked(host.updateContext).mockImplementation(() => { throw failure; });
+      contextUpdates.mockImplementation(() => { throw failure; });
       document.documentElement.classList.add('dark');
     }
     await flushAsync();
@@ -465,7 +499,7 @@ describe('PluginSurfaceBody', () => {
     document.documentElement.classList.add('dark');
     await flushAsync();
 
-    expect(host.updateContext).toHaveBeenCalledWith(expect.objectContaining({
+    expect(contextUpdates).toHaveBeenCalledWith(expect.objectContaining({
       revision: 2,
       appearance: expect.objectContaining({ color_scheme: 'dark' }),
     }));
@@ -473,7 +507,7 @@ describe('PluginSurfaceBody', () => {
 
     document.documentElement.dataset.floeShellTheme = 'classic-dark';
     await flushAsync();
-    expect(host.updateContext).toHaveBeenCalledTimes(1);
+    expect(contextUpdates).toHaveBeenCalledTimes(1);
   });
 
   it('defers initial hidden work and follows placement visibility after first opening', async () => {

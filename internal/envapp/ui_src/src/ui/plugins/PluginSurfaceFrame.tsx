@@ -87,7 +87,8 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
     displayName: props.target.displayName,
     pluginInstanceID: props.target.pluginInstanceID,
     surfaceID: props.target.surfaceID,
-    canConfirm: () => mounted && Boolean(host()) && props.visible && pageVisible(),
+    canConfirm: () => mounted && (loadState() === 'opening' || loadState() === 'ready')
+      && !firstTerminalError && props.visible && pageVisible(),
   };
 
   const recordTerminalError = (ownedSlot: PluginSurfaceSlot, error: unknown): Readonly<{
@@ -121,12 +122,11 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
   const publishContext = () => {
     const ownedSlot = slot;
     if (!ownedSlot || firstTerminalError) return;
-    try { host()?.updateContext(currentSurfaceContext); }
+    try { ownedSlot.updateContext(currentSurfaceContext); }
     catch (error) { failSurface(ownedSlot, error); }
   };
 
   const openFreshSurface = () => {
-    const initialSurfaceContextRevision = currentSurfaceContext.revision;
     setLoadState('opening');
     setErrorMessage('');
     setErrorCode('');
@@ -158,9 +158,6 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
       if (!mounted || slot !== ownedSlot || firstTerminalError) return;
       openedHost.element.dataset.pluginSurfaceIframe = '';
       setHost(openedHost);
-      if (currentSurfaceContext.revision > initialSurfaceContextRevision) {
-        openedHost.updateContext(currentSurfaceContext);
-      }
       setLoadState('ready');
     }).catch((error: unknown) => {
       recordTerminalError(ownedSlot, error);

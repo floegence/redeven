@@ -3,7 +3,7 @@ type: Release Contract
 title: Plugin integration gate
 tags: [release, plugin, integration, ui]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -11,11 +11,29 @@ Plugin gate checks released ReDevPlugin Host/market against Redeven authority, p
 
 # Contract
 
-The focused plugin gate covers:
+The focused gate checks authenticated Host construction, owner/session mapping,
+origin/CSRF/action policy, runtime path/target/hash/health/lease replay, storage,
+network, events and canonical AppServer/Local UI delegation.
 
-- Host construction, authenticated owner/session mapping, direct authorization,   explicit origin/CSRF/action policy, and stable observability; - market release install/update and exact publisher/plugin/instance identity,   market preview digests, stable progress, and no duplicate package parser; - public HTTPS URL, GitHub Release, and local `.redevplugin`   inspect-confirm-install admission, process-local TTL inspection identity,   strict source provenance, exact owner/session/bytes/hash revalidation,   enabled install state with no implicit grants, permission-attention handling   for missing access, and no durable receipt/query lifecycle; - runtime path/target/hash, ProcessManager health, persistent lease replay, and   Host storage/network/Event services; - canonical AppServer route reservation/delegation and Local UI access checks; - generated UI lifecycle DTOs, management revisions, production Plugin entry,   generic permission requirements, exact inventory-key selection, full external   security and source-provenance review, exact generic permission ids, FIFO   confirmation, and close-before-placement lifecycle; - Shell-root multi-window Activity chrome, standard `redeven.plugin` Workbench   persistence, released interaction ownership, exact-surface close   reconciliation, and cross-placement serialization; - static absence of legacy proxy/bootstrap/base64 package and copied platform   paths.
+Package checks bind exact publisher/plugin/instance, source provenance, inspected
+bytes/hash and owner/session. Public URL, GitHub and upload share inspect-review
+admission and released durable install receipts/query reconciliation. Installation
+enables the package but grants no permissions; unknown effects never replay.
+Market previews and progress consume verified facts, never a second parser.
 
-Mock containers do not satisfy this check.
+UI checks cover generated DTOs/revisions, generic permission IDs and review,
+FIFO confirmation, close-before-placement, Shell-root Activity windows, persisted
+Workbench widgets, exact-surface reconciliation and cross-placement ordering.
+The dependency scan rejects copied platform code, legacy proxy/bootstrap/base64
+packages and a second bridge. Mock containers alone do not qualify integration.
+
+## First presentation qualification
+
+`desktop/scripts/check-plugin-first-presentation.mjs` uses a verified bundle,
+public Weather/Mind Map packages and isolated state. It holds real module or
+initial-data requests, changes theme during opening, samples revealed frames,
+and checks retained DOM/input across modes and fresh identity after close.
+Reports bind package hashes and bundle identity; supervised cleanup is required.
 
 ## Native retained-state qualification
 
