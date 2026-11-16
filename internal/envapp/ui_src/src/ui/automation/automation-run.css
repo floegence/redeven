@@ -1,10 +1,12 @@
 .automation-run-canvas { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
-.automation-run-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 20px; flex: none; background: var(--background); }
+.automation-run-navigation { position: absolute; z-index: 5; top: 16px; right: 20px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; max-width: calc(100% - 40px); padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
+.automation-run-navigation-nested { left: 20px; right: auto; width: min(560px, calc(100% - 40px)); }
+.automation-run-navigation-nested .automation-run-breadcrumb { flex-basis: 100%; }
 .automation-run-breadcrumb { display: flex; align-items: center; min-width: 0; gap: 2px; overflow: auto; color: var(--muted-foreground); flex: 1; }
 .automation-run-breadcrumb > * { flex-shrink: 0; }
 .automation-run-breadcrumb button { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.automation-run-instance { width: min(240px, 100%); }
-.automation-run-progress { display: flex; gap: 6px; flex-direction: column; font-size: 11px; font-variant-numeric: tabular-nums; min-width: 100px; }
+.automation-run-instance { flex: 1; min-width: 0; }
+.automation-run-progress { margin-left: auto; display: flex; gap: 6px; flex-direction: column; font-size: 11px; font-variant-numeric: tabular-nums; min-width: 100px; }
 .automation-run-progress > span > span { color: var(--muted-foreground); }
 .automation-run-progress progress { appearance: none; border: none; width: 100%; height: 3px; background: var(--muted); border-radius: 2px; overflow: hidden; }
 .automation-run-progress progress::-webkit-progress-bar { background: var(--muted); }
@@ -32,9 +34,8 @@
 .automation-run-detail pre { max-width: 100%; margin: 0; padding: 12px; border-radius: 8px; background: var(--muted); font-size: 11px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .automation-run-detail details > summary { cursor: pointer; font-size: 12px; padding: 5px 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
-  .automation-run-navigation { padding: 8px 12px; gap: 8px; }
-  .automation-run-breadcrumb { flex-basis: 100%; }
-  .automation-run-progress { margin-left: auto; }
+  .automation-run-navigation { top: 12px; right: 12px; max-width: calc(100% - 24px); gap: 8px; }
+  .automation-run-navigation-nested { left: 12px; right: auto; width: calc(100% - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .automation-run-progress progress::-webkit-progress-value { transition: none; }
@@ -84,16 +85,35 @@
 .automation-history-error { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 12px; padding: 12px 0; color: var(--error); }
 .automation-history-error p { margin: 0; overflow-wrap: anywhere; }
 .automation-history-pending { color: var(--muted-foreground); font-size: 12px; padding: 28px 0; }
-.automation-run-results > .automation-run-header { display: flex; flex: none; align-items: center; gap: 14px; padding: 18px 24px 14px; margin: 0; }
-.automation-run-back { color: var(--muted-foreground); margin-left: -8px; }
-.automation-run-identity { display: flex; flex-direction: column; min-width: 0; gap: 5px; }
-.automation-run-identity time { font-size: 13px; font-weight: 550; font-variant-numeric: tabular-nums; }
-.automation-run-identity code { max-width: 300px; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted-foreground); }
-.automation-run-version { color: var(--muted-foreground); }
-.automation-run-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.automation-run-tabs { display: flex; align-items: center; gap: 8px; padding: 0 24px 12px; border-bottom: 1px solid var(--border); flex: none; overflow-x: auto; }
-.automation-run-tabs button { flex: none; color: var(--muted-foreground); }
-.automation-run-tabs button[aria-current="page"] { color: var(--foreground); background: var(--muted); }
+/* One identity band and one content navigation, aligned with the product shell. */
+.automation-run-chrome { flex: none; min-width: 0; background: var(--background); }
+.automation-run-header { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 20px; }
+.automation-run-back { color: var(--muted-foreground); flex: none; }
+.automation-run-header h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 550; letter-spacing: -.015em; }
+.automation-run-identity { display: flex; flex: none; align-items: center; gap: 14px; padding-left: 16px; border-left: 1px solid var(--border); }
+.automation-run-identity time { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.automation-run-identity time > span { color: var(--muted-foreground); opacity: .5; }
+.automation-run-actions { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; color: var(--muted-foreground); }
+.automation-run-section-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+.automation-run-tabs { display: flex; align-items: stretch; gap: 20px; flex: 1; min-width: 0; overflow-x: auto; }
+.automation-run-tabs button { position: relative; flex: none; height: 40px; padding: 0 2px; border-radius: 0; font-size: 12px; font-weight: 450; color: var(--muted-foreground); background: transparent; }
+.automation-run-tabs button:hover { color: var(--foreground); background: transparent; }
+.automation-run-tabs button::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; border-radius: 2px 2px 0 0; background: transparent; transition: background-color 140ms ease; }
+.automation-run-tabs button[aria-current="page"] { color: var(--foreground); }
+.automation-run-tabs button[aria-current="page"]::after { background: var(--foreground); }
+.automation-run-tabs button:focus-visible { outline-offset: -3px; }
+.automation-run-open-workflow { flex: none; gap: 6px; color: var(--muted-foreground); font-size: 11px; }
+.automation-run-metadata { width: 340px; padding: 12px 16px 18px; }
+.automation-run-metadata > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.automation-run-metadata h2 { font-size: 13px; font-weight: 550; margin: 0; }
+.automation-run-metadata > header button { width: 28px; height: 28px; color: var(--muted-foreground); margin-right: -6px; }
+.automation-run-metadata dl { display: flex; flex-direction: column; gap: 16px; margin: 0; font-size: 12px; }
+.automation-run-metadata dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.automation-run-metadata dt { color: var(--muted-foreground); flex-shrink: 0; }
+.automation-run-metadata dd { margin: 0; text-align: right; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.automation-run-metadata dl > .automation-run-metadata-id { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.automation-run-metadata-id dd { text-align: left; user-select: text; }
+.automation-run-metadata-id code { font-size: 11px; line-height: 1.7; }
 .automation-run-execution { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .automation-run-context { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 28px max(24px, calc((100% - 900px) / 2)); }
 .automation-run-context > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 28px; }
@@ -109,6 +129,11 @@
 .automation-context-compose .automation-field { margin: 0; }
 .automation-context-compose > button { align-self: flex-end; }
 .automation-run-file-view > .automation-run-files { max-width: 1100px; margin: 0 auto; }
+@media (min-width: 601px) and (max-width: 960px) {
+  .automation-run-header { flex-wrap: wrap; gap: 6px 12px; }
+  .automation-run-header h1 { flex: 1; }
+  .automation-run-identity { order: 1; width: 100%; border: 0; padding: 0 0 4px 40px; }
+}
 @media (max-width: 600px) {
   .automation-history { padding: 20px 12px 28px; }
   .automation-history-heading { margin-bottom: 16px; padding: 0 4px; }
@@ -116,17 +141,21 @@
   .automation-history-columns { font-size: 10px; }
   .automation-history-time { flex-direction: column; gap: 4px; font-size: 12px; }
   .automation-history-pagination { gap: 8px; justify-content: space-between; }
-  .automation-run-results > .automation-run-header { gap: 10px; padding: 12px 16px; }
-  .automation-run-back { width: calc(100% + 8px); justify-content: flex-start; }
-  .automation-run-identity { flex: 1; }
-  .automation-run-identity time { font-size: 12px; }
-  .automation-run-identity code { max-width: 180px; }
-  .automation-run-actions { margin-left: 0; }
-  .automation-run-tabs { padding: 0 12px 10px; gap: 4px; }
+  .automation-run-header { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px 8px; padding: 8px 12px 4px; }
+  .automation-run-header h1 { font-size: 13px; }
+  .automation-run-actions { grid-column: 3; grid-row: 1; }
+  .automation-run-actions > button { gap: 4px; padding-inline: 6px; }
+  .automation-run-actions button { min-width: 28px; }
+  .automation-run-identity { grid-column: 2 / -1; grid-row: 2; padding: 0 0 4px; border: 0; gap: 12px; }
+  .automation-run-identity time { font-size: 11px; }
+  .automation-run-section-bar { padding: 0 16px; gap: 8px; }
+  .automation-run-tabs { gap: 18px; }
   .automation-run-tabs button { font-size: 11px; }
+  .automation-run-open-workflow { width: 28px; padding: 0; }
+  .automation-run-open-workflow > span { display: none; }
   .automation-run-context { padding: 20px 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .automation-history-row { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .automation-history-row, .automation-run-tabs button::after { transition: none; } }
 
 .automation-history-spinner { color: var(--muted-foreground); animation: automation-history-spin 1s linear infinite; }
 @keyframes automation-history-spin { to { transform: rotate(360deg); } }

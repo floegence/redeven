@@ -17,7 +17,6 @@ import { createStore, reconcile } from "solid-js/store";
 import {
   Plus,
   Play,
-  Pause,
   Clock,
   Search,
   ArrowRight,
@@ -38,7 +37,6 @@ import {
   Sun,
   Timer,
   Repeat2,
-  RefreshCw,
   Ellipsis,
 } from "lucide-solid";
 import {
@@ -89,6 +87,7 @@ import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationControlEditor } from "./AutomationControlEditor";
 import { AutomationRunInput } from "./AutomationRunInput";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
+import { AutomationRunHeader } from "./AutomationRunHeader";
 import { AutomationRunHistory } from "./AutomationRunHistory";
 import { AutomationRunFiles } from "./AutomationRunFiles";
 import { AutomationArtifacts } from "./AutomationArtifacts";
@@ -1219,6 +1218,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </>
         }
       >
+        <Show when={tab() === "runs" && run()} fallback={<>
         <header class="automation-toolbar" classList={{ "automation-toolbar-empty": emptyDraft() }}>
           <Button
             variant="ghost"
@@ -1347,6 +1347,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </For>
         </nav>
         </Show>
+        </>}>{current => <AutomationRunHeader run={current()} locale={i18n.locale()} t={t} page={runPage()} onPage={setRunPage}
+          onBack={showHistory} onWorkflow={() => { showHistory(); setTab("canvas"); }}
+          ready={ready()} busy={busy()} canWrite={props.canWrite} refreshing={historyLoading()} terminal={terminal(current().status)}
+          onRefresh={() => void refreshRuns().catch(fail)} onStop={() => void action(() => updateRun("cancel"))}
+          onRetry={() => void action(() => updateRun("retry"))} />}</Show>
         <div
           ref={setBoundary}
           class="automation-body"
@@ -1421,23 +1426,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   onOpen={id => void selectRun(id)} onRefresh={() => void refreshRuns().catch(fail)} onPage={direction => void changeHistoryPage(direction).catch(fail)} onRun={() => void action(runNow)} />
               </div>
               <Show when={run()}>{current => <>
-                <header class="automation-run-header">
-                  <Button variant="ghost" size="sm" class="automation-run-back" onClick={showHistory}><ChevronLeft size={16} />{t("history.back")}</Button>
-                  <div class="automation-run-identity"><time dateTime={current().scheduled_at}>{new Date(current().scheduled_at).toLocaleString(i18n.locale(), { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><code title={current().id}>{current().id}</code></div>
-                  <span class="automation-status" data-state={current().status}>{status(current().status)}</span>
-                  <span class="automation-run-version" title={t("pinnedVersion")}>v{current().definition_version}</span>
-                  <div class="automation-run-actions">
-                    <Button variant="ghost" size="icon" aria-label={t("refresh")} disabled={!ready() || historyLoading()} onClick={() => void refreshRuns().catch(fail)}><RefreshCw size={15} /></Button>
-                    <Show when={!terminal(current().status)}><Button variant="ghost" size="sm" disabled={busy() || !props.canWrite} onClick={() => void action(() => updateRun("cancel"))}><Pause size={14} />{t("stop")}</Button></Show>
-                    <Show when={current().status === "failed" || current().status === "partial"}><Button variant="secondary" size="sm" disabled={busy() || !props.canWrite} onClick={() => void action(() => updateRun("retry"))}>{i18n.t("common.actions.retry")}</Button></Show>
-                  </div>
-                </header>
-                <nav class="automation-run-tabs" aria-label={t("history.instance")}>
-                  <For each={["execution", "context", "files"]}>{value => <Button variant="ghost" size="sm" aria-current={runPage() === value ? "page" : undefined} onClick={() => setRunPage(value)}>
-                    {value === "execution" ? <Layers size={14} /> : value === "context" ? <FlowerIcon size={14} /> : <FileText size={14} />}
-                    {t(value === "execution" ? "history.process" : value === "files" ? "flow.files" : "context")}
-                  </Button>}</For>
-                </nav>
                 <Show when={current().id} keyed>{runID => <>
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
                     <AutomationRunCanvas run={current()} active={tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}

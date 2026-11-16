@@ -2123,7 +2123,7 @@ it.each(["cancel", "retry"] as const)("supports run %s and then inspects a separ
   await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe(command === "cancel" ? "canceled" : "running");
   await page.getByRole("button", { name: "Back to runs", exact: true }).click();
   await page.getByRole("button", { name: /previous/ }).click();
-  await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Previous inspection");
+  await expect.element(page.getByRole("heading", { name: "Previous inspection", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Daily trigger", exact: true }).click();
   await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe("completed");
   await expect.element(page.getByRole("button", { name: "Stop run", exact: true })).not.toBeInTheDocument();
@@ -2260,7 +2260,7 @@ it("opens Runs as a history list and scopes context and files to the chosen inst
   await expect.element(page.getByRole("button", { name: "Shared context", exact: true })).not.toBeInTheDocument();
   await page.getByRole("button", { name: /previous/ }).click();
   await expect.poll(() => host.querySelector(".automation-run-canvas")).not.toBeNull();
-  await page.getByRole("button", { name: /^Runs/ }).click();
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
   await expect.poll(() => host.querySelectorAll(".automation-history-row").length).toBe(2);
 });
 
@@ -2314,7 +2314,7 @@ it("fences late instance loads and mutations when navigating to a different run"
   await page.getByRole("button", { name: /large/ }).click();
   await page.getByRole("button", { name: /previous/ }).click();
   loaded();
-  await expect.poll(() => host.querySelector(".automation-run-identity code")?.textContent).toBe("previous");
+  await expect.poll(() => host.querySelector(".automation-run-chrome")?.getAttribute("data-run-id")).toBe("previous");
   state.runSelectionWait = undefined;
   await page.getByRole("button", { name: "Back to runs", exact: true }).click();
   await page.getByRole("button", { name: /large/ }).click();
@@ -2325,7 +2325,7 @@ it("fences late instance loads and mutations when navigating to a different run"
   await page.getByRole("button", { name: /previous/ }).click();
   mutated();
   await expect.poll(() => state.run?.status).toBe("canceled");
-  expect(host.querySelector(".automation-run-identity code")?.textContent).toBe("previous");
+  expect(host.querySelector(".automation-run-chrome")?.getAttribute("data-run-id")).toBe("previous");
   expect(host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe("completed");
 });
 
@@ -2336,13 +2336,54 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
   document.documentElement.classList.toggle("dark", theme === "dark");
   await page.getByRole("button", { name: "Runs", exact: true }).click();
   await page.screenshot({ path: `__screenshots__/history-list-${theme}-${width}.png` });
-  for (const target of ["list", "execution", "context", "files"]) {
+  for (const target of ["list", "execution", "context", "files", "metadata"]) {
     if (target === "execution") await page.getByRole("button", { name: /large/ }).click();
     if (target === "context") await page.getByRole("button", { name: "Shared context", exact: true }).click();
     if (target === "files") await page.getByRole("button", { name: "Files", exact: true }).click();
+    if (target === "metadata") {
+      await page.getByRole("button", { name: "Run details", exact: true }).click();
+      await settleFloatingWindows();
+      const panel = page.getByRole("dialog", { name: "Run details", exact: true }).element();
+      await expect.poll(() => panel.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+      expect(panel.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+    }
     expect(host.scrollWidth).toBeLessThanOrEqual(width + 1);
     const results = await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
     expect(results.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
     await page.screenshot({ path: `__screenshots__/history-${target}-${theme}-${width}.png` });
   }
+});
+
+it("discloses the selected run metadata with keyboard access and returns to the retained workflow draft", async () => {
+  state.run = { ...runCanvasFixture(), id: "large" };
+  const historical = { ...structuredClone(state.run), id: "run_c1351513c248172c5c1c55d32a08524", status: "completed", definition_version: 12, scheduled_at: "2025-11-14T12:35:09Z", definition: { ...state.run.definition, title: "Historical inspection" } };
+  state.runHistory = [historical];
+  await mount(1200, true, false);
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("My unsaved workflow title");
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(historical.id) }).click();
+  await expect.element(page.getByRole("heading", { name: "Historical inspection", exact: true })).toBeVisible();
+  expect(host.querySelector(".automation-run-chrome code")).toBeNull();
+  const details = page.getByRole("button", { name: "Run details", exact: true });
+  (details.element() as HTMLButtonElement).focus();
+  await userEvent.keyboard("{Enter}");
+  const panel = page.getByRole("dialog", { name: "Run details", exact: true });
+  await expect.element(panel).toBeVisible();
+  await expect.element(panel.getByText(historical.id, { exact: true })).toBeVisible();
+  await expect.element(panel.getByText("v12", { exact: true })).toBeVisible();
+  expect(panel.element().querySelector("time")?.dateTime).toBe(historical.scheduled_at);
+  expect(panel.element().querySelector("time")?.textContent).toContain("2025");
+  await expect.element(panel.getByRole("button", { name: "Close", exact: true })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(details).toHaveFocus();
+  await expect.element(panel).not.toBeInTheDocument();
+  await details.click();
+  await page.getByRole("button", { name: "Shared context", exact: true }).click();
+  await expect.element(panel).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Open workflow", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("My unsaved workflow title");
+  expect(state.saved).toBeUndefined();
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  expect(host.querySelector(".automation-run-canvas")).toBeNull();
+  expect(host.querySelectorAll(".automation-history-row")).toHaveLength(2);
 });

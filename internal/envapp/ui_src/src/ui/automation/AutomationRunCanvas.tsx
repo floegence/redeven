@@ -58,11 +58,11 @@ export function AutomationRunCanvas(props: {
   });
   const noop = () => {};
   return <div class="automation-run-canvas" ref={setBoundary}>
-    <div class="automation-run-navigation">
-      <nav class="automation-run-breadcrumb" aria-label={props.t("runView.path")}>
+    <div class="automation-run-navigation" classList={{ "automation-run-navigation-nested": !!block() }}>
+      <Show when={block()}><nav class="automation-run-breadcrumb" aria-label={props.t("runView.path")}>
         <Button variant="ghost" size="sm" onClick={() => { setScope([]); choose(""); }} aria-current={!block() ? "location" : undefined}><Layers size={14} />{props.t("runView.overview")}</Button>
         <For each={scope().map(entry => entry.block)}>{(id, index) => <><ChevronRight size={12} /><Button variant="ghost" size="sm" onClick={() => { setScope(scope().slice(0, index() + 1)); choose(""); }} aria-current={index() === scope().length - 1 ? "location" : undefined}>{graph().byID.get(id)?.title}</Button></>}</For>
-      </nav>
+      </nav></Show>
       <Show when={groups().length > 0}><div class="automation-run-instance"><AutomationChoice label={props.t("runView.instance")} value={group()?.id ?? ""} items={groups().map(item => ({ id: item.id, label: `${groupLabel(item)} · ${graph().progress(item.nodes).finished}/${graph().progress(item.nodes).total}` }))} onChange={id => { setScope(previous => previous.map((entry, index) => index === previous.length - 1 ? { ...entry, group: id } : entry)); choose(""); }} /></div></Show>
       <span class="automation-run-progress" aria-label={props.t("runView.progress")}><span>{progress().finished}<span> / {progress().total} {props.t("runView.settled")}</span></span><progress aria-label={props.t("runView.progress")} max={Math.max(1, progress().total)} value={progress().finished} /></span>
     </div>
