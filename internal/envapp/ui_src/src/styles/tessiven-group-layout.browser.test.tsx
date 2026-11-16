@@ -38,6 +38,7 @@ it('keeps a DOWN architecture with a row-packed peer pool across compact reflows
     onRenderState={value => { state = value; }} />, host);
   const ready = async () => {
     await expect.poll(() => state, { timeout: 20000 }).toBe('rendered');
+    await expect.poll(() => host.querySelector('[data-layout-moving="true"]')).toBeNull();
     await page.getByRole('button', { name: 'Fit canvas', exact: true }).hover();
     await expect.poll(() => host.querySelectorAll('.floe-graph__edge').length).toBe(0);
   };

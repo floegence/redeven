@@ -527,7 +527,7 @@ describe('Tessiven real graph interactions', () => {
     await userEvent.click(object('second').querySelector('.tessiven-group-toggle')!);
     await expect.poll(() => object('second').style.height).not.toBe(secondHeight);
     expect(position('second')).toEqual(groupPosition);
-    expect(host.querySelector('[data-graph-object="node-2"]')).toBeNull();
+    await expect.poll(() => host.querySelector('[data-graph-object="node-2"]')).toBeNull();
   });
   it('renders the complete Hadoop topology with automatic layout', async () => {
     const document = structuredClone(hadoopDocument) as Version['document'];
@@ -646,9 +646,11 @@ describe('Tessiven real graph interactions', () => {
       document.documentElement.classList.toggle('dark', preset.mode === 'dark');
       for (const [name, value] of Object.entries(preset.semanticTokens ?? {}))
         if (value) document.documentElement.style.setProperty(name, value);
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
       const group = getComputedStyle(host.querySelector('.tessiven-group')!);
       const node = getComputedStyle(host.querySelector('.tessiven-node')!);
-      expect(group.borderStyle, preset.name).toBe('dashed');
+      expect(group.borderStyle, preset.name).toBe('solid');
       expect(node.backgroundColor, preset.name).not.toBe(group.backgroundColor);
       expect(
         getComputedStyle(host.querySelector('.tessiven-resource-name')!)
@@ -675,7 +677,7 @@ describe('Tessiven real graph interactions', () => {
         getComputedStyle(host.querySelector('.tessiven-node>header')!)
           .backgroundColor,
         preset.name,
-      ).toMatch(/rgb\((73|81), (73|81), (73|81)\)/);
+      ).not.toMatch(/rgb\((73|81), (73|81), (73|81)\)/);
     }
     for (const name of ['porcelain-light', 'porcelain-dark']) {
       const preset = builtInShellThemePresets.find((p) => p.name === name)!;

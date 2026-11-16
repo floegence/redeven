@@ -81,6 +81,7 @@ it('gives every schema kind a distinct, unframed silhouette in every theme and h
   expect(new Set(icons.map(signature)).size).toBe(kinds.length);
   for (const preset of builtInShellThemePresets) {
     theme(preset); await frames();
+    await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
     for (const icon of icons) {
       const style = getComputedStyle(icon);
       expect(style.borderTopWidth).toBe('0px');

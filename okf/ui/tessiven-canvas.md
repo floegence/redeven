@@ -21,7 +21,7 @@ New canvas is local draft until explicit Send/Goal;examples/references/empty inp
 
 ## Navigation and rendering
 
-Canvas/thumbnail share upstream layout/visibility;positions order within rank,isolated positioned nodes included in fit. Listing/events/deeplinks await auth;reconnect neither replays navigation nor clears selection/queues mutation. Root overview has one directed connector/endpoint pair;host focus retains internal relations,no group self-loop. Expand/collapse reflows once/preserves selection/enclosing group,never saves.
+Canvas/thumbnail share upstream layout/visibility;positions order within rank,isolated positioned nodes included in fit. Listing/events/deeplinks await auth;reconnect neither replays navigation nor clears selection/queues mutation. Root overview has one directed connector/endpoint pair;host focus retains internal relations,no group self-loop. Expand/collapse never saves. Floe animates bounds/routes together, retains focus/selection, reverses from painted geometry and honors reduced motion. Tessiven reads cards reactively and uses theme surfaces.
 
 ## Document reading
 
@@ -45,4 +45,4 @@ Dev-server rendering is not connected Env proof. Both hosts must send/stream/men
 
 # Evidence
 
-tessiven organization/deferred/library/reference/document/lifecycle browser suites and Desktop service-canvas IPC cover exact identity/drafts/geometry/retries/native open-close-invalid paths.
+Tessiven graph-polish/organization/deferred/library/reference/document/lifecycle browser suites and Desktop service-canvas IPC cover exact identity/drafts/geometry/retries/native open-close-invalid paths.

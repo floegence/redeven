@@ -282,7 +282,8 @@ describe('shared host canvas interactions', () => {
     await expect.poll(() => host.querySelectorAll('.tessiven-group').length).toBe(2);
     const group = host.querySelector<HTMLElement>('[data-graph-object="hdfs"] .tessiven-group')!;
     const toggle = group.querySelector<HTMLButtonElement>('.tessiven-group-toggle')!;
-    expect(toggle.textContent).toContain('Expand group');
+    expect(toggle.getAttribute('aria-label')).toBe('Expand group');
+    expect(toggle.getAttribute('title')).toBe('Expand group');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     for (const theme of builtInShellThemePresets) {
       applyTheme(theme);
@@ -292,7 +293,7 @@ describe('shared host canvas interactions', () => {
     }
     await userEvent.click(toggle);
     await expect.poll(() => host.querySelector('[data-graph-object="hdfs"] .tessiven-group-toggle')?.getAttribute('aria-expanded')).toBe('true');
-    expect(host.querySelector('[data-graph-object="hdfs"] .tessiven-group-toggle')?.textContent).toContain('Collapse group');
+    expect(host.querySelector('[data-graph-object="hdfs"] .tessiven-group-toggle')?.getAttribute('aria-label')).toBe('Collapse group');
   });
 
   it('locates an instance in its own logical group on a shared host', async () => {

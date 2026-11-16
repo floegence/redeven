@@ -728,7 +728,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.23, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.28, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
             "section_count": 3
           },
           {
@@ -10602,7 +10602,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.",
-        "reviewed_at": "2026-11-13",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "architecture",
           "dependencies",
@@ -10613,7 +10613,7 @@
         "type": "Frontend Contract"
       },
       "body_length": 4457,
-      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.23, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.28, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
       "sections": [
         {
           "id": "contract",
@@ -10649,7 +10649,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.23, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Flo",
+      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.28, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Flo",
       "links": [
         {
           "label": "Flower citations",
@@ -24641,15 +24641,15 @@
         "title": "Tessiven canvas navigation, relationships and Flower reading",
         "type": "UI Contract"
       },
-      "body_length": 4992,
+      "body_length": 5134,
       "summary": "Published Floe owns graph mechanics; Tessiven supplies topology,document navigation,lifecycle and Flower context. Saved-document reads change neither revision nor authority. Adapters preserve identity/selection and failures stay visible without route substitution. Canvas-owned conversations retain canonical execution and independent drafts.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Canvas surfaces\n\n[Scoped operations](../ai/tessiven-runtime-operations.md) owns environments. Distinct responsibilities use distinct icons,repeated instances share. Cards/rows/details expose More,keyboard/pointer open,pins,tags,archive/restore,confirmed Delete. Published controls/view preference and lazy KeepAlive retain visited views,inactive unfocusable,preview suspension local,keyed rows,readonly/disconnect no mutation. Pins separate top section with direct unpin/focus retention. Tags suggestions/add/remove/Save/error,Cancel discards;filters survive mode,archive reversible.\n\nDelete names permanent versions/conversations and retained services/references. Cancel/Escape no effect,submit freezes version/target/disables dismissal. Busy/stale requires settlement/review;partial cleanup retry survives restart. Success releases Flower cache/library;external deletion invalidates. [Storage lifecycle](../architecture/tessiven-canvas-contract.md#permanent-deletion) owns effects.\n\nNew canvas is local draft until explicit Send/Goal;examples/references/empty input create nothing. Reopen retains lifetime draft,precreation has no history/export/lifecycle,existing empty canvases preserved. Idempotent create freezes request/payload,assigns real canvas/context to frozen turn/settings before canonical admission,no provisional API ID. Local scope retains input;create retries vs canonical outbox stay distinct,late receipt never navigates another session. Examples fill/focus only,localized Tessiven/components/relations/validation/evidence boundaries,no hidden prompt expansion. Illustration claims no resources/required project directory;connected examples use authorized discovery/uncertainty. Examples wrap above measured composer,hide at submission until saved graph,never return for existing chat. Directory picker adds normalized deduped removable absolute ref without cwd/text/send;scope/interaction changes close rather than retarget.\n\n## Navigation and rendering\n\nCanvas/thumbnail share upstream layout/visibility;positions order within rank,isolated positioned nodes included in fit. Listing/events/deeplinks await auth;reconnect neither replays navigation nor clears selection/queues mutation. Root overview has one directed connector/endpoint pair;host focus retains internal relations,no group self-loop. Expand/collapse reflows once/preserves selection/enclosing group,never saves.\n\n## Document reading\n\nView exact saved YAML lazily in themed read-only viewer with lines/guides/fold/find/default wrap/toggle. Find Escape precedes dialog. Filename binds canvas/version;copy/export original bytes,plain source readable while loading,clipboard errors visible,no revision writes.\n\n## Relationship summaries\n\nAggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. No raw-count expansion of all headers,hover/focus popups or100-reference truncation.\n\n## Flower replies\n\nOne themed title/transcript/composer,end padding preserves choices/actions outside fade. Many chats/one active root;More new/history(active)/settings/children/available Computer/files. Desktop exact query-free flower-threads GET. Activate history before composer,new draft activates only on admission. Preserve drafts/copy/export/fork. Busy root/child blocks switching/new;409 retains selection/error without cancellation. Live metadata owns activation,late receipt refreshes not reposts. Never expose canvas chat through stale ordinary IDs/live receipts;existing content waits metadata,provisional receipt retains submitted owner. Canonical messages/tools/input/approval/errors,existing canvas opens combined window.",
-          "char_count": 3651
+          "body": "## Canvas surfaces\n\n[Scoped operations](../ai/tessiven-runtime-operations.md) owns environments. Distinct responsibilities use distinct icons,repeated instances share. Cards/rows/details expose More,keyboard/pointer open,pins,tags,archive/restore,confirmed Delete. Published controls/view preference and lazy KeepAlive retain visited views,inactive unfocusable,preview suspension local,keyed rows,readonly/disconnect no mutation. Pins separate top section with direct unpin/focus retention. Tags suggestions/add/remove/Save/error,Cancel discards;filters survive mode,archive reversible.\n\nDelete names permanent versions/conversations and retained services/references. Cancel/Escape no effect,submit freezes version/target/disables dismissal. Busy/stale requires settlement/review;partial cleanup retry survives restart. Success releases Flower cache/library;external deletion invalidates. [Storage lifecycle](../architecture/tessiven-canvas-contract.md#permanent-deletion) owns effects.\n\nNew canvas is local draft until explicit Send/Goal;examples/references/empty input create nothing. Reopen retains lifetime draft,precreation has no history/export/lifecycle,existing empty canvases preserved. Idempotent create freezes request/payload,assigns real canvas/context to frozen turn/settings before canonical admission,no provisional API ID. Local scope retains input;create retries vs canonical outbox stay distinct,late receipt never navigates another session. Examples fill/focus only,localized Tessiven/components/relations/validation/evidence boundaries,no hidden prompt expansion. Illustration claims no resources/required project directory;connected examples use authorized discovery/uncertainty. Examples wrap above measured composer,hide at submission until saved graph,never return for existing chat. Directory picker adds normalized deduped removable absolute ref without cwd/text/send;scope/interaction changes close rather than retarget.\n\n## Navigation and rendering\n\nCanvas/thumbnail share upstream layout/visibility;positions order within rank,isolated positioned nodes included in fit. Listing/events/deeplinks await auth;reconnect neither replays navigation nor clears selection/queues mutation. Root overview has one directed connector/endpoint pair;host focus retains internal relations,no group self-loop. Expand/collapse never saves. Floe animates bounds/routes together, retains focus/selection, reverses from painted geometry and honors reduced motion. Tessiven reads cards reactively and uses theme surfaces.\n\n## Document reading\n\nView exact saved YAML lazily in themed read-only viewer with lines/guides/fold/find/default wrap/toggle. Find Escape precedes dialog. Filename binds canvas/version;copy/export original bytes,plain source readable while loading,clipboard errors visible,no revision writes.\n\n## Relationship summaries\n\nAggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. No raw-count expansion of all headers,hover/focus popups or100-reference truncation.\n\n## Flower replies\n\nOne themed title/transcript/composer,end padding preserves choices/actions outside fade. Many chats/one active root;More new/history(active)/settings/children/available Computer/files. Desktop exact query-free flower-threads GET. Activate history before composer,new draft activates only on admission. Preserve drafts/copy/export/fork. Busy root/child blocks switching/new;409 retains selection/error without cancellation. Live metadata owns activation,late receipt refreshes not reposts. Never expose canvas chat through stale ordinary IDs/live receipts;existing content waits metadata,provisional receipt retains submitted owner. Canonical messages/tools/input/approval/errors,existing canvas opens combined window.",
+          "char_count": 3780
         },
         {
           "id": "boundaries",
@@ -24662,8 +24662,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "tessiven organization/deferred/library/reference/document/lifecycle browser suites and Desktop service-canvas IPC cover exact identity/drafts/geometry/retries/native open-close-invalid paths.",
-          "char_count": 191
+          "body": "Tessiven graph-polish/organization/deferred/library/reference/document/lifecycle browser suites and Desktop service-canvas IPC cover exact identity/drafts/geometry/retries/native open-close-invalid paths.",
+          "char_count": 204
         }
       ],
       "snippet": "Published Floe owns graph mechanics; Tessiven supplies topology,document navigation,lifecycle and Flower context. Saved-document reads change neither revision nor authority. Adapters preserve identity/selection and failures stay visible wit",
@@ -25006,5 +25006,5 @@
       ]
     }
   ],
-  "source_sha256": "3635451af55fd140bf983b13b1d8d7ac0e6aab8ccea20d733618af54abbeca74"
+  "source_sha256": "de176fea0ff12c078a37c3a2457b325581b2607a489b0989b2bd404fa2d84b82"
 }

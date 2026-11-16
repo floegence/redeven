@@ -1,6 +1,8 @@
 import {
   For,
   Show,
+  Switch,
+  Match,
   createEffect,
   createMemo,
   createSignal,
@@ -24,7 +26,7 @@ import {
 import { Button, Dropdown, SurfaceFloatingLayer } from '@floegence/floe-webapp-core/ui';
 import { ChevronDown, ChevronUp, Link, ExternalLink, Layers, Maximize, Minus, Plus, MoreHorizontal } from '@floegence/floe-webapp-core/icons';
 import '@floegence/floe-webapp-core/graph.css';
-import { projectCanvas, projectLayoutOptions, type NodeServiceScope, type Projection } from './projection';
+import { projectCanvas, projectLayoutOptions, type NodeServiceScope, type Projection, type Card } from './projection';
 import { TessivenIcon } from './TessivenIcon';
 import { projectOverviewConnections, projectNodeConnections } from './connections';
 import { TessivenRelationDetails } from './TessivenRelationDetails';
@@ -114,7 +116,6 @@ export function TessivenGraph(props: {
   const [visibleRoutes, setVisibleRoutes] = createSignal<readonly GraphLayoutEdge[]>([]);
   const [routingPending, setRoutingPending] = createSignal(false);
   const routeCache = new Map<string, readonly GraphLayoutEdge[]>();
-  let displayedEdges = new Set<string>();
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
   let pointerPressed = false;
   const [popup, setPopup] = createSignal<{
@@ -197,13 +198,13 @@ export function TessivenGraph(props: {
   const minimapStyle = (node: GraphLayoutNode) => {
     const card = projection().cards.get(node.id);
     if (card?.kind === 'group') return {
-      fill: `color-mix(in oklab, var(--ts-group-${groupTones().get(node.id) ?? 0}) 82%, var(--background))`,
+      fill: card.expanded ? `color-mix(in oklab, var(--ts-group-${groupTones().get(node.id) ?? 0}) 45%, var(--background))` : `var(--ts-group-${groupTones().get(node.id) ?? 0})`,
       stroke: 'var(--ts-group-line)',
     };
     if (card?.kind === 'resource') {
       const color = `--ts-${resourceTone(card.resource.kind)}`;
       return {
-        fill: `color-mix(in oklab, var(${color}) 43%, var(--card))`,
+        fill: 'color-mix(in oklab, var(--muted) 30%, var(--card))',
         stroke: `color-mix(in oklab, var(${color}) 70%, var(--foreground))`,
       };
     }
@@ -372,18 +373,6 @@ export function TessivenGraph(props: {
       batch(() => { setVisibleRoutes(routes); setRoutingPending(false); setError(''); });
     }).catch((cause: unknown) => {
       if (!controller.signal.aborted && revision === generation) { setRoutingPending(false); setError(String(cause)); }
-    });
-  });
-  createEffect(() => {
-    const next = new Set(visibleRoutes().map(edge => edge.id));
-    const entering = new Set([...next].filter(id => !displayedEdges.has(id)));
-    displayedEdges = next;
-    if (!entering.size || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    queueMicrotask(() => {
-      if (!host?.isConnected) return;
-      for (const element of host.querySelectorAll<SVGElement>('.floe-graph__edges > g'))
-        if (entering.has(element.dataset.graphObject!))
-          element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
     });
   });
   function retainConnections() { clearTimeout(leaveTimer); leaveTimer = undefined; }
@@ -679,48 +668,64 @@ export function TessivenGraph(props: {
     node: GraphLayoutNode,
     context: GraphNodeRenderContext,
   ) => {
-    const card = projection().cards.get(node.id);
-    if (!card) return null;
-    if (card.kind === 'group')
+    const current = createMemo<Card | undefined>(
+      (previous) => projection().cards.get(node.id) ?? previous,
+    );
+    const groupCard = () => {
+      const card = () => current() as Extract<Card, { kind: 'group' }>;
       return (
         <section
           class="tessiven-group"
           data-tone={groupTones().get(node.id) ?? 0}
-          data-expanded={card.expanded}
+          data-expanded={card().expanded}
         >
           <header>
-            <span class="tessiven-group-mark" />
-            <strong>{card.group.name}</strong>
-            <span class="tessiven-count">{card.nodes.length}</span>
+            <span class="tessiven-group-mark">
+              <Layers aria-hidden="true" />
+            </span>
+            <strong title={card().group.name}>{card().group.name}</strong>
             <button
               class="tessiven-group-toggle"
               onClick={() => toggle(node.id)}
-              aria-label={props.t(card.expanded ? 'collapse' : 'expand')}
-              aria-expanded={card.expanded}
+              aria-label={props.t(card().expanded ? 'collapse' : 'expand')}
+              aria-expanded={card().expanded}
+              title={props.t(card().expanded ? 'collapse' : 'expand')}
             >
               <ChevronDown aria-hidden="true" />
-              <span>{props.t(card.expanded ? 'collapse' : 'expand')}</span>
             </button>
             <button
               onClick={context.openMenu}
               aria-label={props.t('objectMenu')}
             >
-              ⋯
+              <MoreHorizontal aria-hidden="true" />
             </button>
           </header>
           <div class="tessiven-group-caption">
-            <Show when={card.expanded && projection().groupRelations.get(node.id)?.length} fallback={<span>{props.t('logicalGroup')}</span>}>
-              <button type="button" class="tessiven-pool-relations" onClick={event => openSummary(event, node.id)}>
-                <Link aria-hidden="true" />{props.t('poolRelationPatterns', { count: projection().groupRelations.get(node.id)!.length })}
+            <Show
+              when={
+                card().expanded &&
+                projection().groupRelations.get(node.id)?.length
+              }
+              fallback={<span>{props.t('logicalGroup')}</span>}
+            >
+              <button
+                type="button"
+                class="tessiven-pool-relations"
+                onClick={(event) => openSummary(event, node.id)}
+              >
+                <Link aria-hidden="true" />
+                {props.t('poolRelationPatterns', {
+                  count: projection().groupRelations.get(node.id)!.length,
+                })}
               </button>
             </Show>
-            <span>{props.t('nodeCount', { count: card.nodes.length })}</span>
+            <span>{props.t('nodeCount', { count: card().nodes.length })}</span>
           </div>
-          <Show when={card.expanded && card.aggregated}>
+          <Show when={card().expanded && card().aggregated}>
             <label class="tessiven-node-selector">
               <span>{props.t('selectedNode')}</span>
               <select
-                value={card.selectedNode}
+                value={card().selectedNode}
                 onChange={(event) =>
                   setSelectedNodes((previous) => ({
                     ...previous,
@@ -728,7 +733,7 @@ export function TessivenGraph(props: {
                   }))
                 }
               >
-                <For each={card.nodes}>
+                <For each={card().nodes}>
                   {(member, index) => (
                     <option value={member.id}>
                       #{index() + 1} · {member.name}
@@ -738,31 +743,52 @@ export function TessivenGraph(props: {
               </select>
             </label>
           </Show>
-          <Show when={!card.expanded}>
-            {serviceInventory(node.id, card.instances, 8, true)}
+          <Show when={!card().expanded}>
+            {serviceInventory(node.id, card().instances, 8, true)}
           </Show>
         </section>
       );
-    if (card.kind === 'node')
+    };
+    const nodeCard = () => {
+      const card = () => current() as Extract<Card, { kind: 'node' }>;
       return (
-        <section class="tessiven-node" data-node-id={card.node.id} data-group-id={card.group?.id} data-linked={linkedNode() === card.node.id}>
+        <section
+          class="tessiven-node"
+          data-node-id={card().node.id}
+          data-group-id={card().group?.id}
+          data-linked={linkedNode() === card().node.id}
+        >
           <header>
             <TessivenIcon kind="node" />
             <span>
-              <strong>{card.node.name}</strong>
-              <small>{card.node.id}</small>
+              <strong>{card().node.name}</strong>
+              <small>{card().node.id}</small>
             </span>
-            <Show when={(projection().memberships.get(card.node.id)?.length ?? 0) > 1}>
-              <span class="tessiven-shared-host" role="img" aria-label={props.t('sharedHost', { count: projection().memberships.get(card.node.id)!.length })}>
+            <Show
+              when={
+                (projection().memberships.get(card().node.id)?.length ?? 0) > 1
+              }
+            >
+              <span
+                class="tessiven-shared-host"
+                role="img"
+                aria-label={props.t('sharedHost', {
+                  count: projection().memberships.get(card().node.id)!.length,
+                })}
+              >
                 <Link aria-hidden="true" />
-                <span>{props.t('sharedHostBadge', { count: projection().memberships.get(card.node.id)!.length })}</span>
+                <span>
+                  {props.t('sharedHostBadge', {
+                    count: projection().memberships.get(card().node.id)!.length,
+                  })}
+                </span>
               </span>
             </Show>
             <button
               onClick={context.openMenu}
               aria-label={props.t('objectMenu')}
             >
-              ⋯
+              <MoreHorizontal aria-hidden="true" />
             </button>
           </header>
           <div class="tessiven-node-body">
@@ -772,80 +798,134 @@ export function TessivenGraph(props: {
               onContextMenu={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                show(rowEvent(event, node.id), [card.node.id], true);
+                show(rowEvent(event, node.id), [card().node.id], true);
               }}
               onClick={(event) => {
                 event.stopPropagation();
-                if (props.onInspectRuntime) props.onInspectRuntime(card.node.runtimeRef);
-                else show(rowEvent(event, node.id), [card.node.id]);
+                if (props.onInspectRuntime)
+                  props.onInspectRuntime(card().node.runtimeRef);
+                else show(rowEvent(event, node.id), [card().node.id]);
               }}
             >
               <span class="tessiven-runtime-mark">r.</span>
               <span>{props.t('redevenRuntime')}</span>
               <small>
-                {props.t(`state.${card.node.observation?.state ?? 'unknown'}`)}
+                {props.t(
+                  `state.${card().node.observation?.state ?? 'unknown'}`,
+                )}
               </small>
             </button>
             <div class="tessiven-node-caption">
               {props.t('hostedServices')}
-              <span>{card.instances.length}</span>
+              <span>{card().instances.length}</span>
             </div>
-            {serviceInventory(node.id, card.instances)}
+            {serviceInventory(node.id, card().instances)}
           </div>
         </section>
       );
-    if (card.kind === 'object')
-      return (
-        <section class="tessiven-resource tessiven-generic-object" data-resource="storage">
-          <header><span>{card.object.kind}</span><button onClick={context.openMenu} aria-label={props.t('objectMenu')}>⋯</button></header>
-          <div class="tessiven-resource-name"><TessivenIcon kind="tessiven" /><span><strong>{card.object.name}</strong><small>{card.object.id}</small></span></div>
-          <Show when={card.object.description}><p>{card.object.description}</p></Show>
-          <dl class="tessiven-object-facts"><For each={card.object.facts?.slice(0, 3)}>{fact => <div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>}</For></dl>
-        </section>
-      );
-    if (card.kind === 'resource')
+    };
+    const objectCard = () => {
+      const card = () => current() as Extract<Card, { kind: 'object' }>;
       return (
         <section
-          class="tessiven-resource"
-          data-resource={resourceTone(card.resource.kind)}
+          class="tessiven-resource tessiven-generic-object"
+          data-resource="storage"
         >
           <header>
-            <span>{props.t(`kind.${card.resource.kind}`)}</span>
+            <span>{card().object.kind}</span>
             <button
               onClick={context.openMenu}
               aria-label={props.t('objectMenu')}
             >
-              ⋯
+              <MoreHorizontal aria-hidden="true" />
             </button>
           </header>
           <div class="tessiven-resource-name">
-            <TessivenIcon kind={card.resource.kind} />
+            <TessivenIcon kind="tessiven" />
             <span>
-              <strong>{card.resource.name}</strong>
+              <strong>{card().object.name}</strong>
+              <small>{card().object.id}</small>
+            </span>
+          </div>
+          <Show when={card().object.description}>
+            <p>{card().object.description}</p>
+          </Show>
+          <dl class="tessiven-object-facts">
+            <For each={card().object.facts?.slice(0, 3)}>
+              {(fact) => (
+                <div>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              )}
+            </For>
+          </dl>
+        </section>
+      );
+    };
+    const resourceCard = () => {
+      const card = () => current() as Extract<Card, { kind: 'resource' }>;
+      return (
+        <section
+          class="tessiven-resource"
+          data-resource={resourceTone(card().resource.kind)}
+        >
+          <header>
+            <span>{props.t(`kind.${card().resource.kind}`)}</span>
+            <button
+              onClick={context.openMenu}
+              aria-label={props.t('objectMenu')}
+            >
+              <MoreHorizontal aria-hidden="true" />
+            </button>
+          </header>
+          <div class="tessiven-resource-name">
+            <TessivenIcon kind={card().resource.kind} />
+            <span>
+              <strong title={card().resource.name}>
+                {card().resource.name}
+              </strong>
               <small>{props.t('externalResource')}</small>
             </span>
           </div>
           <footer>
             <span>{props.t('endpoint')}</span>
-            <code>{card.resource.endpoint ?? '—'}</code>
+            <code>{card().resource.endpoint ?? '—'}</code>
           </footer>
         </section>
       );
+    };
+    const serviceCard = () => {
+      const card = () => current() as Extract<Card, { kind: 'service' }>;
+      return (
+        <section
+          class="tessiven-unplaced"
+          data-placement={card().instanceCount ? 'hosted' : 'missing'}
+        >
+          <TessivenIcon kind={card().service.kind} name={card().service.name} />
+          <strong>{card().service.name}</strong>
+          <small>
+            {card().instanceCount
+              ? `${props.t('collection.instances')} · ${card().instanceCount}`
+              : props.t('unplacedService')}
+          </small>
+          <button onClick={context.openMenu} aria-label={props.t('objectMenu')}>
+            <MoreHorizontal aria-hidden="true" />
+          </button>
+        </section>
+      );
+    };
     return (
-      <section class="tessiven-unplaced" data-placement={card.instanceCount ? 'hosted' : 'missing'}>
-        <TessivenIcon kind={card.service.kind} name={card.service.name} />
-        <strong>{card.service.name}</strong>
-        <small>
-          {card.instanceCount
-            ? `${props.t('collection.instances')} · ${card.instanceCount}`
-            : props.t('unplacedService')}
-        </small>
-        <button onClick={context.openMenu} aria-label={props.t('objectMenu')}>
-          ⋯
-        </button>
-      </section>
+      <Switch>
+        <Match when={current()?.kind === 'group'}>{groupCard()}</Match>
+        <Match when={current()?.kind === 'node'}>{nodeCard()}</Match>
+        <Match when={current()?.kind === 'object'}>{objectCard()}</Match>
+        <Match when={current()?.kind === 'resource'}>{resourceCard()}</Match>
+        <Match when={current()?.kind === 'service'}>{serviceCard()}</Match>
+      </Switch>
     );
   };
+
   const renderDetails = (refs: string[], event: GraphObjectEvent): JSX.Element => (
                 <For each={refs.slice(0, 30)}>
                   {(id) => {
@@ -1060,6 +1140,7 @@ export function TessivenGraph(props: {
         </div>
       </Show>
       <GraphCanvas
+        animateLayout
         layout={shownLayout()}
         highlight={null}
         viewport={viewport()}

@@ -6,17 +6,17 @@
   color: var(--ts-ink);
   background: var(--background);
   font-size: 13px;
-  --ts-line: color-mix(in oklab, var(--border) 80%, var(--foreground));
-  --ts-ink: oklch(from var(--foreground) min(l, 0.38) c h);
-  --ts-muted: color-mix(in oklab, var(--ts-ink) 85%, var(--background));
-  --ts-header: #494949;
-  --ts-node: color-mix(in oklab, var(--card) 97%, var(--background));
-  --ts-group-0: #e0ded8;
-  --ts-group-1: #e2d7bf;
-  --ts-group-2: #cbd0e1;
-  --ts-group-3: #dfcedc;
+  --ts-line: color-mix(in oklab, var(--border) 88%, var(--foreground));
+  --ts-ink: var(--foreground);
+  --ts-muted: color-mix(in oklab, var(--muted-foreground) 86%, var(--foreground));
+  --ts-header: color-mix(in oklab, var(--muted) 35%, var(--card));
+  --ts-node: var(--card);
+  --ts-group-0: color-mix(in oklab, var(--ts-icon-slate) 5%, var(--card));
+  --ts-group-1: color-mix(in oklab, var(--ts-icon-amber) 5%, var(--card));
+  --ts-group-2: color-mix(in oklab, var(--ts-icon-blue) 5%, var(--card));
+  --ts-group-3: color-mix(in oklab, var(--ts-icon-purple) 5%, var(--card));
   --ts-group: var(--ts-group-0);
-  --ts-group-line: color-mix(in oklab, #647f9c 82%, var(--foreground));
+  --ts-group-line: color-mix(in oklab, var(--border) 85%, var(--foreground));
   --ts-network: #b3cbb3;
   --ts-storage: #e5bda5;
   --ts-glyph: #765597;
@@ -32,21 +32,11 @@
   --ts-icon-bronze: #8a5c35;
   --ts-icon-slate: #426b91;
   --ts-linked: #557492;
-  --ts-linked-surface: color-mix(in oklab, var(--ts-linked) 14%, var(--ts-node));
-  --ts-linked-header: color-mix(in oklab, var(--ts-linked) 80%, var(--ts-header));
+  --ts-linked-surface: color-mix(in oklab, var(--ts-linked) 4%, var(--ts-node));
+  --ts-linked-header: color-mix(in oklab, var(--ts-linked) 9%, var(--ts-header));
 }
 :root[data-theme='dark'] .tessiven,
 .dark .tessiven {
-  --ts-ink: oklch(from var(--foreground) max(l, 0.88) c h);
-  --ts-header: #515151;
-  --ts-node: oklch(
-    from var(--card) clamp(0.33, calc(l + 0.09), 0.44) min(c, 0.025) h
-  );
-  --ts-group-0: #20272f;
-  --ts-group-1: #393329;
-  --ts-group-2: #2d3142;
-  --ts-group-3: #382e39;
-  --ts-group-line: color-mix(in oklab, #8495ad 78%, var(--foreground));
   --ts-network: #284336;
   --ts-storage: #503b30;
   --ts-glyph: #b49acb;
@@ -61,7 +51,7 @@
   --ts-icon-bronze: #d0b391;
   --ts-icon-slate: #9fb9d5;
   --ts-linked: #a4bed5;
-  --ts-linked-header: color-mix(in oklab, var(--ts-linked) 30%, var(--ts-header));
+  --ts-linked-header: color-mix(in oklab, var(--ts-linked) 9%, var(--ts-header));
 }
 .tessiven button,
 .tessiven select,
@@ -267,9 +257,9 @@
   color: var(--foreground);
   font-size: 24px;
 }
-.tessiven-thumbnail-host { border-top: 4px solid var(--ts-glyph); }
+.tessiven-thumbnail-host { border-top: 2px solid var(--border); }
 .tessiven-thumbnail-group {
-  border-style: dashed;
+  border-style: solid;
   border-color: var(--ts-group-line);
   background: color-mix(in srgb, var(--ts-group) 38%, var(--card));
 }
@@ -279,7 +269,7 @@
   gap: 12px;
   padding: 12px 16px;
   background: var(--ts-header);
-  color: #f8f7f4;
+  color: var(--ts-ink);
   font-size: 24px;
 }
 .tessiven-thumbnail-header strong {
@@ -757,21 +747,31 @@
   fill: transparent;
 }
 .tessiven-group-mark {
-  width: 13px;
-  height: 12px;
-  border: 1.5px dashed var(--ts-group-line);
-  border-radius: 2px;
-  display: inline-block;
-  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 1px solid var(--ts-line);
+  border-radius: 8px;
+  color: var(--ts-icon-slate);
+  background: color-mix(in oklab, var(--card) 70%, transparent);
 }
+.tessiven-group-mark svg { width: 15px; height: 15px; }
 .tessiven-group {
   color: var(--ts-ink);
   height: 100%;
-  border: 1.8px dashed var(--ts-group-line);
-  border-radius: 12px;
-  background: color-mix(in oklab, var(--ts-group) 82%, var(--background));
+  border: 1px solid var(--ts-group-line);
+  border-radius: 14px;
+  background: var(--ts-group);
   padding: 14px 18px;
   box-sizing: border-box;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 3%), 0 10px 24px rgb(0 0 0 / 3%);
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.tessiven-group[data-expanded='true'] {
+  background: color-mix(in oklab, var(--ts-group) 45%, var(--background));
+  box-shadow: none;
 }
 .tessiven-group[data-tone='1'] {
   --ts-group: var(--ts-group-1);
@@ -790,44 +790,40 @@
 }
 .tessiven-group > header strong {
   font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
   flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tessiven-group > header button {
-  width: 24px;
-  height: 24px;
-  font-size: 17px;
-  color: var(--ts-muted);
-}
-.tessiven-group > header .tessiven-group-toggle {
-  width: auto;
-  min-width: 0;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
   height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 8px;
-  border-radius: 5px;
-  background: color-mix(in oklab, var(--ts-group-line) 18%, var(--background));
+  border-radius: 7px;
+  color: var(--ts-muted);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.tessiven-group > header button > svg { width: 16px; height: 16px; }
+.tessiven-group > header .tessiven-group-toggle {
+  background: color-mix(in oklab, var(--card) 70%, transparent);
+  border: 1px solid var(--border);
   color: var(--ts-ink);
-  font-size: 10px;
-  font-weight: 650;
-  transition: background-color 140ms ease, color 140ms ease;
 }
 .tessiven-group-toggle > svg {
   width: 14px;
   height: 14px;
   flex: none;
-  transition: transform 140ms ease;
+  transition: transform 240ms cubic-bezier(.2, .75, .25, 1);
 }
 .tessiven-group-toggle[aria-expanded='true'] > svg {
   transform: rotate(180deg);
 }
 .tessiven-group-toggle:hover {
-  background: color-mix(in oklab, var(--ts-group-line) 28%, var(--background));
+  background: var(--muted);
   color: var(--foreground);
 }
 .tessiven-group-caption {
@@ -843,6 +839,13 @@
   gap: 5px;
 }
 .tessiven-group-services .tessiven-service { margin-bottom: 0; }
+.tessiven-group[data-expanded='false'] > :is(.tessiven-service-inventory, .tessiven-local-relations) {
+  animation: tessiven-group-summary-enter 180ms ease-out 60ms both;
+}
+@keyframes tessiven-group-summary-enter {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .tessiven-service-inventory { position: relative; }
 .tessiven-service-self-link {
   position: absolute;
@@ -905,9 +908,9 @@
   height: 27px;
   box-sizing: border-box;
   padding: 0 7px;
-  border: 1px solid color-mix(in srgb, var(--border) 78%, var(--ts-glyph));
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--ts-glyph) 7%, var(--card));
+  background: color-mix(in srgb, var(--card) 65%, transparent);
   color: var(--ts-ink);
   text-align: left;
 }
@@ -1019,19 +1022,20 @@
   color: var(--ts-ink);
   height: 100%;
   box-sizing: border-box;
-  border: 1px solid color-mix(in oklab, var(--ts-node) 70%, var(--foreground));
-  border-radius: 8px;
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
   background: var(--ts-node);
   overflow: visible;
   box-shadow:
-    0 2px 3px rgb(25 30 38 / 10%),
-    0 7px 14px rgb(25 30 38 / 4%);
+    0 2px 4px rgb(0 0 0 / 4%),
+    0 8px 20px rgb(0 0 0 / 4%);
 }
 .tessiven-node > header {
   height: 60px;
-  border-radius: 7px 7px 0 0;
+  border-radius: 11px 11px 0 0;
+  border-bottom: 1px solid var(--border);
   background: var(--ts-header);
-  color: #f4f4f4;
+  color: var(--ts-ink);
   display: flex;
   gap: 12px;
   align-items: center;
@@ -1050,7 +1054,7 @@
 }
 .tessiven-node > header small {
   font: 10px/1.4 var(--font-mono, monospace);
-  color: #dedede;
+  color: var(--ts-muted);
 }
 .tessiven-node > header button {
   font-size: 20px;
@@ -1063,7 +1067,7 @@
 .tessiven-node[data-linked='true'] {
   background: var(--ts-linked-surface);
   border-color: var(--ts-linked);
-  box-shadow: 0 0 0 2px var(--ts-linked), 0 7px 14px rgb(25 30 38 / 10%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ts-linked) 50%, transparent), 0 8px 20px rgb(0 0 0 / 6%);
 }
 .tessiven-node[data-linked='true'] > header {
   background: var(--ts-linked-header);
@@ -1079,8 +1083,8 @@
   max-width: 94px;
   padding: 4px 6px;
   border-radius: 5px;
-  background: rgb(255 255 255 / 16%);
-  color: #fff;
+  background: var(--muted);
+  color: var(--ts-muted);
   font-size: 9px;
   font-weight: 650;
   line-height: 1.2;
@@ -1096,6 +1100,28 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tessiven-node > header > button,
+.tessiven-resource > header > button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: none;
+  border-radius: 7px;
+  color: var(--ts-muted);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.tessiven-node > header > button svg,
+.tessiven-resource > header > button svg { width: 16px; height: 16px; }
+.tessiven :is(.tessiven-group, .tessiven-node, .tessiven-resource) > header > button:hover {
+  background: var(--muted);
+  color: var(--ts-ink);
+}
+.tessiven-canvas [data-selected='true'] > :is(.tessiven-group, .tessiven-node, .tessiven-resource) {
+  border-color: var(--ts-linked);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ts-linked) 55%, transparent), 0 8px 24px rgb(0 0 0 / 5%);
+}
 .tessiven-node-body {
   padding: 8px 10px;
 }
@@ -1107,9 +1133,9 @@
   gap: 6px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 10px;
-  background: var(--ts-node);
+  background: color-mix(in oklab, var(--muted) 30%, var(--card));
 }
 .tessiven-runtime small {
   margin-left: auto;
@@ -1136,10 +1162,11 @@
   width: 100%;
   padding: 6px 9px;
   margin-bottom: 5px;
-  border-radius: 5px;
-  background: color-mix(in oklab, var(--ts-glyph) 6%, var(--card));
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--muted) 40%, var(--card));
   text-align: left;
-  border: 0;
+  border: 1px solid color-mix(in oklab, var(--border) 65%, transparent);
+  transition: background-color 160ms ease, border-color 160ms ease;
 }
 .tessiven-service > span:first-of-type {
   flex: 1;
@@ -1154,8 +1181,7 @@
   text-overflow: ellipsis;
 }
 .tessiven-service small {
-  font: 9px/1.5 var(--font-mono, monospace);
-  letter-spacing: 0.4px;
+  font: 10px/1.5 var(--font-sans, sans-serif);
   color: var(--ts-muted);
   display: block;
   overflow: hidden;
@@ -1167,7 +1193,8 @@
   background: color-mix(in oklab, var(--ts-glyph) 10%, var(--card));
 }
 .tessiven-service:hover {
-  background: color-mix(in oklab, var(--ts-glyph) 13%, var(--card));
+  background: var(--muted);
+  border-color: var(--ts-line);
 }
 .tessiven-service[data-relation-endpoint] {
   background: color-mix(in oklab, var(--ts-linked) 16%, var(--card));
@@ -1193,9 +1220,9 @@
 .tessiven-resource {
   color: var(--ts-ink);
   height: 100%;
-  border: 1px solid
-    color-mix(in oklab, var(--resource-stock) 70%, var(--foreground));
-  border-radius: 7px;
+  border: 1px solid var(--ts-line);
+  border-radius: 12px;
+  background: var(--card);
   overflow: hidden;
   box-shadow: 0 2px 3px rgb(0 0 0 / 8%);
   --resource-stock: var(--ts-storage);
@@ -1209,10 +1236,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 14px;
-  background: color-mix(in oklab, var(--resource-stock) 93%, var(--background));
+  background: var(--ts-header);
+  color: var(--ts-muted);
   font-size: 10px;
-  border-bottom: 1px solid
-    color-mix(in oklab, var(--resource-stock) 80%, var(--foreground));
+  border-bottom: 1px solid var(--border);
 }
 .tessiven-resource > header button {
   font-size: 17px;
@@ -1223,7 +1250,7 @@
   align-items: center;
   gap: 12px;
   padding: 0 15px;
-  background: color-mix(in oklab, var(--resource-stock) 20%, var(--card));
+  background: var(--card);
 }
 .tessiven-resource-name > span {
   min-width: 0;
@@ -1245,9 +1272,8 @@
 .tessiven-resource footer {
   height: 50px;
   padding: 8px 14px;
-  background: color-mix(in oklab, var(--resource-stock) 43%, var(--card));
-  border-top: 1px solid
-    color-mix(in oklab, var(--resource-stock) 80%, var(--foreground));
+  background: color-mix(in oklab, var(--muted) 30%, var(--card));
+  border-top: 1px solid var(--border);
   box-sizing: border-box;
 }
 .tessiven-resource footer > span {
@@ -1975,6 +2001,12 @@
   .tessiven-flower-output .tessiven-flower-composer { width: 100%; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .tessiven-group[data-expanded='false'] > :is(.tessiven-service-inventory, .tessiven-local-relations) { animation: none; }
+  .tessiven-group,
+  .tessiven-service,
+  .tessiven-group > header > button,
+  .tessiven-resource > header > button,
+  .tessiven-node > header > button,
   .tessiven-group-toggle,
   .tessiven-group-toggle > svg,
   .tessiven-node,
