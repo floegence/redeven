@@ -140,7 +140,7 @@ it.each([
     expect(getComputedStyle(pin).borderWidth).toBe('0px');
     expect(getComputedStyle(pin).boxShadow).toBe('none');
     expect(pin.getAttribute('aria-pressed')).toBe(String(pinned));
-    expect(getComputedStyle(pin.querySelector('svg')!).fill === 'none').toBe(!pinned);
+    expect(getComputedStyle(pin.querySelector('[data-flower-pin-head]')!).fill === 'none').toBe(!pinned);
     expect(pin.getBoundingClientRect().width).toBeGreaterThanOrEqual(width < 640 ? 44 : 32);
   };
   await expectUnframedPin(cardPin, false);

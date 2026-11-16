@@ -1473,6 +1473,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(bounds.top).toBeGreaterThanOrEqual(0); expect(bounds.bottom).toBeLessThanOrEqual(600);
     expect(element.scrollWidth).toBe(element.clientWidth);
     await page.screenshot({ path: `__screenshots__/activity-more-${mode}.png` });
+    await page.getByRole('button', { name: 'Codespaces: Pin to Activity Bar', exact: true }).click();
+    await page.screenshot({ element, path: `__screenshots__/activity-more-pinned-${mode}.png` });
   });
 
   it('previews plugins on hover without moving focus, crosses the panel gap and navigates only on click', async () => {

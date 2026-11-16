@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js';
 import { Button, SurfaceAnchoredLayer, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
-import { Pin } from '@floegence/floe-webapp-core/icons';
+import { PinIcon } from './icons/PinIcon';
 import { useI18n } from './i18n';
 import type { ActivityMorePage } from './services/activityBuiltinPins';
 import { ENV_APP_FLOATING_LAYER } from './utils/envAppLayers';
@@ -90,7 +90,7 @@ export function ActivityMorePanel(props: {
             <Button variant="ghost" size="icon" type="button" class={`mr-1 h-8 w-8 shrink-0 ${pinned() ? 'text-primary' : 'text-muted-foreground'}`}
               aria-label={`${entry.label}: ${pinLabel(pinned())}`} title={pinLabel(pinned())} aria-pressed={pinned()}
               onClick={() => props.onSetPinned(entry.id, !pinned())}>
-              <Pin class={`h-3.5 w-3.5 ${pinned() ? 'fill-current' : ''}`} />
+              <PinIcon class="h-4 w-4" pinned={pinned()} />
             </Button>
           </div>;
         }}</For>

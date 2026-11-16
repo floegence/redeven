@@ -45,8 +45,8 @@ export function ActivityBarAutomationIcon(props: ActivityRailIconProps) {
 
 export function ActivityBarMoreIcon(props: ActivityRailIconProps) {
   return <ActivityRailGlyph {...props} identity="more"
-    shape={() => <rect x="3.75" y="5.75" width="16.5" height="12.5" rx="4" />}
-    detail={() => <g fill="currentColor" stroke="none"><circle cx="7.5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="16.5" cy="12" r="1" /></g>} />;
+    shape={() => <g fill="currentColor" fill-opacity="1" stroke="none"><circle cx="6" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18" cy="12" r="1.5" /></g>}
+    outline={() => null} />;
 }
 
 /** Preserve the product's five-petal artwork inside Floe's navigation frame. */

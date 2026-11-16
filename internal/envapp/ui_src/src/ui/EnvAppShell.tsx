@@ -44,7 +44,6 @@ import {
   Highlighter,
   LayoutDashboard,
   MoreHorizontal,
-  Pin,
   Refresh,
   Search,
   Settings,
@@ -123,6 +122,7 @@ import { startPluginAutomaticUpdates } from './plugins/pluginAutomaticUpdates';
 import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
 import { PluginPanel } from './plugins/PluginPanel';
 import { ActivityMorePanel, type ActivityMoreEntry } from './ActivityMorePanel';
+import { PinIcon } from './icons/PinIcon';
 import { activityBuiltinPinsStorageKey, loadActivityBuiltinPins, saveActivityBuiltinPins, type ActivityMorePage } from './services/activityBuiltinPins';
 import { FloatingContextMenu } from './widgets/FloatingContextMenu';
 import { createPluginPageNavigation } from './plugins/pluginPageNavigation';
@@ -5973,7 +5973,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           ariaLabel={moreEntries().find(entry => entry.id === menu().page)?.label ?? i18n.t('shell.mobileTools.more')}
           contextMenuKind="activity-builtin-pin" portalScope="viewport" zIndex={ENV_APP_FLOATING_LAYER.pluginContextMenu}
           restoreFocusOnEscape restoreFocusOnTab onDismiss={() => setBuiltinPinMenu(null)}
-          items={[{ id: 'unpin', kind: 'action', label: i18n.t('uiCopy.plugin.unpinFromActivityBar'), icon: Pin,
+          items={[{ id: 'unpin', kind: 'action', label: i18n.t('uiCopy.plugin.unpinFromActivityBar'), icon: PinIcon,
             onSelect: () => {
               setBuiltinPinned(menu().page, false);
               setBuiltinPinMenu(null);

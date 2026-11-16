@@ -1,7 +1,7 @@
 import { createSignal, type JSX } from 'solid-js';
 import { cn, useNotification } from '@floegence/floe-webapp-core';
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { Pin } from '@floegence/floe-webapp-core/icons';
+import { PinIcon } from '../icons/PinIcon';
 import { useI18n } from '../i18n';
 import type { PluginPinPlacement } from './pluginDockPins';
 
@@ -49,6 +49,6 @@ export function PluginPinButton(props: {
     on:pointerdown={(event) => event.stopPropagation()}
     on:click={(event) => { event.stopPropagation(); void toggle(); }}
   >
-    <Pin class={cn('h-3.5 w-3.5', props.pinned && 'fill-current')} />
+    <PinIcon class="h-4 w-4" pinned={props.pinned} />
   </Button>;
 }

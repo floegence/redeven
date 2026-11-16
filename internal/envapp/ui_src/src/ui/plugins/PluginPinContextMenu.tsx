@@ -1,6 +1,7 @@
 import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { BarItemContextMenuRequest } from '@floegence/floe-webapp-core/layout';
-import { Info, Pin } from '@floegence/floe-webapp-core/icons';
+import { Info } from '@floegence/floe-webapp-core/icons';
+import { PinIcon } from '../icons/PinIcon';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { FloatingContextMenu, type FloatingContextMenuItem } from '../widgets/FloatingContextMenu';
 
@@ -51,7 +52,7 @@ export function PluginPinContextMenu(props: PluginPinContextMenuProps): JSX.Elem
       id: 'plugin-pin-toggle',
       kind: 'action',
       label: props.pinLabel,
-      icon: Pin,
+      icon: PinIcon,
       disabled: busy(),
       onSelect: () => void selectPin(),
     },
