@@ -66,7 +66,7 @@ export function presentActivityFlowerSummary(
     return {
       visualText,
       accessibleText,
-      task: { title: title || copy.untitled, statusLabel: copy.status.failed, additionalCount },
+      task: { title: title || copy.untitled, ...(reason ? { detail: reason } : {}), statusLabel: copy.status.failed, additionalCount },
       presentationStatus: 'failed',
       progressKind: presence.priority_thread_progress_kind ?? 'error',
       ...(presence.priority_thread_id ? { targetThreadID: presence.priority_thread_id } : {}),

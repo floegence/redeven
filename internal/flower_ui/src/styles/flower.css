@@ -940,7 +940,6 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 0.3125rem;
-  max-width: 45%;
   min-width: 0;
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
@@ -1166,13 +1165,13 @@
   padding: 0;
 }
 
-.flower-surface-companion-collapsed .flower-companion-collapsed-thread-switcher[data-flower-companion-task-entry='true'] {
+.flower-surface-companion-collapsed .flower-companion-collapsed-thread-switcher[data-flower-companion-compact-switcher='true'] {
   flex: 0 0 2.5rem;
   width: 2.5rem;
   max-width: 2.5rem;
 }
 
-.flower-surface-companion-collapsed .flower-companion-thread-trigger[data-flower-companion-task-entry='true'] {
+.flower-surface-companion-collapsed .flower-companion-thread-trigger[data-flower-companion-compact-switcher='true'] {
   width: 100%;
   justify-content: center;
 }

@@ -832,6 +832,7 @@ vi.mock('./pages/EnvAIPage', () => ({
               data-flower-companion-ephemeral-kind={props.companionSummary?.ephemeralKind}
               data-testid="activity-flower-presence-summary"
               data-task-title={props.companionSummary?.task?.title}
+              data-task-detail={props.companionSummary?.task?.detail}
               data-task-status={props.companionSummary?.task?.statusLabel}
               title={props.companionSummary?.accessibleText}
               aria-label={props.companionSummary?.accessibleText}
@@ -3524,6 +3525,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       throw new Error('Unread Flower failure did not render.');
     }
     expect(failure.textContent).toContain('rate limiting');
+    expect(failure.dataset.taskDetail).toBe('The selected AI provider is rate limiting this request.');
     expect(failure.classList.contains('flower-companion-collapsed-summary-failed')).toBe(true);
     expect(getComputedStyle(failure).animationName).toContain('flower-companion-failure-arrive');
     expect(announcement.getAttribute('role')).toBe('status');

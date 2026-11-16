@@ -1,5 +1,6 @@
 # Redeven OKF Update Log
 
+- 2026-11-16: Corrected collapsed Flower observability: deduplicate selected/task titles only by exact thread identity and keep actionable failure reasons directly visible.
 - 2026-11-16: Collapsed Flower presents one task title with separate status/count and a compact conversation switcher; documented narrow-footer and accessible interaction guarantees.
 - 2026-11-16: Adopt Floret v7.116.0 tool-preserving steering and terminal observation
   yield. Align queue Send now with same-task guidance; retain immediate normal

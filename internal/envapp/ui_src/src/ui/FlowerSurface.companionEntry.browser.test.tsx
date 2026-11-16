@@ -134,6 +134,62 @@ async function closeWithEscape(fixture: Fixture) {
 }
 
 describe('Flower companion entry with the published shell', () => {
+  it.each([
+    { targetThreadID: 'thread-idle', title: 'Background review' },
+    { targetThreadID: 'thread-idle', title: 'Workspace review' },
+    { targetThreadID: undefined, title: 'Workspace review' },
+  ])('retains selected identity when task identity is $targetThreadID with title $title', async ({ targetThreadID, title }) => {
+    const fixture = mountCompanion(thread({ thread_id: 'thread-selected', title: 'Workspace review' }), {
+      visualText: `Working on ${title}`, accessibleText: `Working on ${title}`, running: true,
+      priorityStatus: 'running', targetThreadID,
+      task: { title, statusLabel: 'Working', additionalCount: 1 },
+    });
+    await waitFor(() => Boolean(fixture.mount.querySelector('[data-companion-frame-ready="true"]'))
+      && fixture.mount.querySelector('main')?.dataset.flowerSelectedThreadLoading === 'false');
+    const switcher = fixture.mount.querySelector<HTMLButtonElement>('.flower-companion-collapsed-thread-switcher button')!;
+    const entry = fixture.mount.querySelector<HTMLButtonElement>('.flower-companion-collapsed-summary')!;
+    expect(switcher.textContent).toContain('Workspace review');
+    expect(entry.querySelector('.flower-companion-collapsed-summary-text')?.textContent).toBe(title);
+    expect(switcher.querySelector('span')!.getBoundingClientRect().width).toBeGreaterThan(40);
+    await page.screenshot({ element: fixture.mount.querySelector('[data-floe-bottom-bar-companion]')!,
+      path: `__screenshots__/FlowerSurface.companionEntry.browser.test.tsx/entry-distinct-${targetThreadID ?? 'unknown'}-${title.replaceAll(' ', '-')}.png` });
+    switcher.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => fixture.phase() === 'expanded' && Boolean(fixture.mount.querySelector('[role="listbox"]')));
+    expect(fixture.mount.querySelector('main')?.dataset.flowerSelectedThreadId).toBe('thread-selected');
+    expect(fixture.surfaceAdapter.launchTurn).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true].flatMap(terminal => [false, true].map(background => ({ terminal, background }))))(
+    'shows failure detail beside the selected identity with terminal=$terminal and background=$background', async ({ terminal, background }) => {
+      const selected = thread({ thread_id: 'thread-selected', title: 'Run checks' });
+      const reason = 'Model connection interrupted';
+      const targetThreadID = background ? 'thread-idle' : selected.thread_id;
+      const fixture = mountCompanion(selected, {
+        visualText: `Flower failed: ${reason}`, accessibleText: `Run checks failed: ${reason}`, running: false,
+        priorityStatus: 'failed', progressKind: 'error', targetThreadID,
+        task: { title: selected.title, detail: reason, statusLabel: 'Failed', additionalCount: 0 },
+      }, undefined, { width: terminal ? 280 : 360, terminal });
+      await waitFor(() => Boolean(fixture.mount.querySelector('[data-companion-frame-ready="true"]'))
+        && fixture.mount.querySelector('main')?.dataset.flowerSelectedThreadLoading === 'false');
+      const shell = fixture.mount.querySelector<HTMLElement>('[data-floe-bottom-bar-companion]')!;
+      const switcher = fixture.mount.querySelector<HTMLButtonElement>('.flower-companion-collapsed-thread-switcher button')!;
+      const entry = fixture.mount.querySelector<HTMLButtonElement>('.flower-companion-collapsed-summary')!;
+      const detail = entry.querySelector<HTMLElement>('.flower-companion-collapsed-summary-text')!;
+      expect(switcher.textContent).toContain('Run checks');
+      expect(detail.textContent).toBe(reason);
+      expect(detail.getBoundingClientRect().width).toBeGreaterThan(85);
+      expect(entry.getBoundingClientRect().bottom).toBeLessThanOrEqual(shell.getBoundingClientRect().bottom);
+      await page.screenshot({ element: shell,
+        path: `__screenshots__/FlowerSurface.companionEntry.browser.test.tsx/entry-failure-detail-${terminal ? 'terminal' : 'activity'}-${background ? 'background' : 'selected'}.png` });
+      entry.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => fixture.phase() === 'expanded');
+      expect(fixture.requestOpen).toHaveBeenCalledExactlyOnceWith(targetThreadID);
+      expect(fixture.surfaceAdapter.launchTurn).not.toHaveBeenCalled();
+    },
+  );
+
   it('preserves task identity and focus cues under reduced motion and forced colors', async () => {
     const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference'; forcedColors: 'active' | 'none' }) => Promise<void> };
     await media.emulateMediaPreferences({ reducedMotion: 'reduce', forcedColors: 'active' });
@@ -197,6 +253,13 @@ describe('Flower companion entry with the published shell', () => {
         if (locale === 'en-US' || locale === 'zh-CN') {
           await page.screenshot({ element: shell, path: `__screenshots__/FlowerSurface.companionEntry.browser.test.tsx/entry-${locale}-${width === 390 ? 'dark' : 'light'}.png` });
         }
+        fixture.setSummary({ ...summary, targetThreadID: 'thread-idle' });
+        expect(switcher.textContent).toContain(title);
+        expect(subject.textContent).toBe(title);
+        expect(status.lastElementChild!.scrollWidth).toBeLessThanOrEqual(status.lastElementChild!.clientWidth);
+        expect(subject.getBoundingClientRect().width).toBeGreaterThan(60);
+        expect(shell.scrollWidth).toBeLessThanOrEqual(shell.clientWidth);
+        fixture.setSummary(summary);
       }
       switcher.focus();
       await userEvent.keyboard('{Enter}');

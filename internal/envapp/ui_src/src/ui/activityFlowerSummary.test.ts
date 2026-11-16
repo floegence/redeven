@@ -56,7 +56,7 @@ describe('presentActivityFlowerSummary', () => {
       { showLiveProgress: false }).task).toEqual({ title: 'Untitled chat', statusLabel: 'Queued', additionalCount: 1 });
     expect(presentActivityFlowerSummary(presence({ priority_status: 'failed', priority_count: 3,
       priority_thread_title: 'Run checks', priority_thread_progress: 'Connection interrupted' }), copy)).toMatchObject({
-      task: { title: 'Run checks', statusLabel: 'Failed', additionalCount: 2 },
+      task: { title: 'Run checks', detail: 'Connection interrupted', statusLabel: 'Failed', additionalCount: 2 },
       accessibleText: 'Failed / Run checks / +2. Connection interrupted',
     });
   });
@@ -183,7 +183,7 @@ describe('presentActivityFlowerSummary', () => {
     }), copy)).toEqual({
       visualText: 'failed / The model connection was interrupted.',
       accessibleText: 'failed / Run integration checks. The model connection was interrupted.',
-      task: { title: 'Run integration checks', statusLabel: 'Failed', additionalCount: 0 },
+      task: { title: 'Run integration checks', detail: 'The model connection was interrupted.', statusLabel: 'Failed', additionalCount: 0 },
       presentationStatus: 'failed',
       progressKind: 'error',
       targetThreadID: 'thread-failed',
