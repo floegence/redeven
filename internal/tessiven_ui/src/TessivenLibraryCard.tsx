@@ -1,4 +1,4 @@
-import { For, Show, createResource, createUniqueId, onCleanup, type JSX } from 'solid-js';
+import { For, Show, Suspense, createResource, createUniqueId, onCleanup, type JSX } from 'solid-js';
 import { Tag } from '@floegence/floe-webapp-core/ui';
 import { ArrowRight, Pin } from '@floegence/floe-webapp-core/icons';
 import {
@@ -43,6 +43,12 @@ export function TessivenLibraryCard(props: {
     );
   const description = () =>
     props.canvas.description || preview()?.document.metadata.description;
+  const placeholder = (loading: boolean, available = false) => (
+    <div class="tessiven-preview-placeholder" classList={{ 'tessiven-preview-placeholder--loading': loading }}>
+      <TessivenIcon kind="tessiven" />
+      <span>{props.t(loading ? 'previewLoading' : available ? 'previewEmpty' : 'previewUnavailable')}</span>
+    </div>
+  );
   return (
     <article class="tessiven-library-card" data-tessiven-canvas={props.canvas.id}>
       <button
@@ -51,33 +57,22 @@ export function TessivenLibraryCard(props: {
         aria-label={props.canvas.title}
         aria-describedby={descriptionID}
       >
+        {/* Preview I/O and layout must not suspend the surrounding page. */}
         <div class="tessiven-card-preview" aria-hidden="true">
-          <Show
-            when={preview() && hasObjects()}
-            fallback={
-              <div
-                class="tessiven-preview-placeholder"
-                classList={{ 'tessiven-preview-placeholder--loading': preview.loading }}
-              >
-                <TessivenIcon kind="tessiven" />
-                <span>
-                  {props.t(
-                    preview.loading
-                      ? 'previewLoading'
-                      : preview()
-                        ? 'previewEmpty'
-                        : 'previewUnavailable',
-                  )}
-                </span>
-              </div>
-            }
-          >
-            <TessivenThumbnail model={toRenderModel(preview()!.document)} t={props.t} engine={layoutEngine} />
-          </Show>
+          <Suspense fallback={placeholder(true)}>
+            <Show
+              when={preview() && hasObjects()}
+              fallback={placeholder(preview.loading, !!preview())}
+            >
+              <TessivenThumbnail model={toRenderModel(preview()!.document)} t={props.t} engine={layoutEngine} />
+            </Show>
+          </Suspense>
         </div>
-        <Show when={preview()?.source === 'example'}>
-          <span class="tessiven-preview-badge">{props.t('example')}</span>
-        </Show>
+        <Suspense>
+          <Show when={preview()?.source === 'example'}>
+            <span class="tessiven-preview-badge">{props.t('example')}</span>
+          </Show>
+        </Suspense>
         <Show when={props.canvas.organization?.pinned}>
           <span class="tessiven-card-pin" title={props.t('pinned')} aria-label={props.t('pinned')}><Pin /></span>
         </Show>
@@ -102,21 +97,23 @@ export function TessivenLibraryCard(props: {
           </div>
           <div class="tessiven-card-reveal" id={descriptionID}>
             <div>
-              <Show when={description()}>
-                <p>{description()}</p>
-              </Show>
-              <Show when={preview()}>
-                <dl class="tessiven-card-counts">
-                  <For each={['nodes', 'services', 'relations'] as const}>
-                    {(kind) => (
-                      <div>
-                        <dt>{props.t(`collection.${kind}`)}</dt>
-                        <dd>{preview()?.document[kind]?.length ?? 0}</dd>
-                      </div>
-                    )}
-                  </For>
-                </dl>
-              </Show>
+              <Suspense fallback={<Show when={props.canvas.description}><p>{props.canvas.description}</p></Show>}>
+                <Show when={description()}>
+                  <p>{description()}</p>
+                </Show>
+                <Show when={preview()}>
+                  <dl class="tessiven-card-counts">
+                    <For each={['nodes', 'services', 'relations'] as const}>
+                      {(kind) => (
+                        <div>
+                          <dt>{props.t(`collection.${kind}`)}</dt>
+                          <dd>{preview()?.document[kind]?.length ?? 0}</dd>
+                        </div>
+                      )}
+                    </For>
+                  </dl>
+                </Show>
+              </Suspense>
             </div>
           </div>
         </div>

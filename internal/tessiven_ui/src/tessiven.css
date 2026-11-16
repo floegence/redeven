@@ -2046,6 +2046,9 @@
 .tessiven-tag-filter > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--muted-foreground); z-index: 1; pointer-events: none; }
 .tessiven-tag-select { width: 100%; padding-left: 32px; }
 .tessiven-library-views { flex: none; }
+/* KeepAliveStack retains views; the active library view owns its natural height. */
+.tessiven-library-content { height: auto; }
+.tessiven-library-view { position: relative; inset: auto; }
 .tessiven-library-grid .tessiven-library-card > button { height: 306px; }
 .tessiven-library-grid .tessiven-card-preview { padding: 26px 20px 112px; }
 .tessiven-card-title > svg { opacity: 0.35; }

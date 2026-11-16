@@ -1,4 +1,5 @@
-import { For, Show, createEffect, createSignal } from 'solid-js';
+import { For, Show, createEffect, createSignal, on } from 'solid-js';
+import { KeepAliveStack } from '@floegence/floe-webapp-core/layout';
 import { DataTable, Dropdown, SurfaceFloatingLayer, Tag, type DropdownItem } from '@floegence/floe-webapp-core/ui';
 import { ArchiveIcon, ArrowRight, MoreHorizontal, Pin, Tag as TagIcon, Trash } from '@floegence/floe-webapp-core/icons';
 import type { GraphLayoutEngine } from '@floegence/floe-webapp-core/graph';
@@ -16,6 +17,7 @@ export function TessivenLibrary(props: {
   const [context, setContext] = createSignal<{ id: string; owner: HTMLElement; x: number; y: number }>();
   const current = () => props.canvases.find(canvas => canvas.id === context()?.id);
   createEffect(() => { if (!props.visible || !current()) setContext(undefined); });
+  createEffect(on(() => props.view, () => setContext(undefined), { defer: true }));
   const items = (canvas: Canvas): DropdownItem[] => {
     const disabled = !props.canWrite || props.busy || canvas.deleting;
     return [
@@ -45,10 +47,12 @@ export function TessivenLibrary(props: {
     <Show when={(canvas.organization?.tags.length ?? 0) > 3}><span class="tessiven-tag-overflow" title={canvas.organization?.tags.slice(3).join(', ')}>+{canvas.organization!.tags.length - 3}</span></Show>
   </div>;
   return <div onContextMenu={showContext} onKeyDown={showContext}>
-    <Show when={props.view === 'table'} fallback={<div class="tessiven-library-grid"><For each={props.canvases}>{canvas =>
+    <KeepAliveStack class="tessiven-library-content" activeId={props.view === 'table' ? 'table' : 'cards'} views={[
+      { id: 'cards', class: 'tessiven-library-view', render: () => <div class="tessiven-library-grid"><For each={props.canvases}>{canvas =>
       <TessivenLibraryCard canvas={canvas} transport={props.transport} t={props.t} locale={props.locale} layoutEngine={props.layoutEngine}
         onOpen={() => props.onAction('open', canvas)} actions={actions(canvas)} />
-    }</For></div>}>
+    }</For></div> },
+      { id: 'table', class: 'tessiven-library-view', render: () =>
       <DataTable rows={props.canvases} rowKey={canvas => canvas.id} ariaLabel={props.t('libraryTitle')} class="tessiven-library-table" columns={[
         { id: 'title', header: props.t('canvasTitle'), class: 'tessiven-table-title-cell', cell: canvas => <button class="tessiven-table-title" data-tessiven-canvas={canvas.id} onClick={() => props.onAction('open', canvas)} aria-label={canvas.title}>
           <span class="tessiven-table-mark" aria-hidden="true"><TessivenIcon kind="tessiven" /></span>
@@ -61,8 +65,8 @@ export function TessivenLibrary(props: {
         { id: 'version', header: props.t('versionColumn'), cell: canvas => <span class="tessiven-table-version" aria-label={props.t('version', { version: canvas.latest_version })}>v{canvas.latest_version}</span> },
         { id: 'updated', header: props.t('updatedColumn'), cell: canvas => <time dateTime={new Date(canvas.updated_at).toISOString()}>{new Date(canvas.updated_at).toLocaleDateString(props.locale, { month: 'short', day: 'numeric' })}</time> },
         { id: 'actions', header: props.t('canvasMenu'), cell: actions, class: 'tessiven-table-actions' },
-      ]} />
-    </Show>
+      ]} /> },
+    ]} />
     <Show when={context()} keyed>{origin => <SurfaceFloatingLayer owner={origin.owner} position={origin} estimatedSize={{ width: 1, height: 1 }} class="tessiven-library-context-anchor">
       <Dropdown open trigger={<span />} triggerClass="tessiven-context-trigger" triggerAriaLabel={props.t('canvasMenu')}
         items={() => current() ? items(current()!) : []}

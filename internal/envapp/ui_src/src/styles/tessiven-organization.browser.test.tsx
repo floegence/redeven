@@ -3,7 +3,7 @@ import '../ui/flower-feature.css';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { render } from 'solid-js/web';
-import { createSignal } from 'solid-js';
+import { Suspense, createSignal } from 'solid-js';
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
 import axe from 'axe-core';
@@ -30,6 +30,8 @@ async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = 
   let notify = () => {};
   let fail = false;
   let wait: Promise<void> | undefined;
+  let previewWait: Promise<void> | undefined;
+  let pageFallbacks = 0;
   let genericAsk = 0;
   const [writable, setWritable] = createSignal(canWrite);
   const t = tessivenText(locale);
@@ -54,6 +56,7 @@ async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = 
     if (path.endsWith('/delete')) { records = records.filter(item => item.id !== record.id); return { deleted: true }; }
     if (path.endsWith('/flower-threads')) return { threads: [] };
     if (!path.includes('/versions/')) return structuredClone(record);
+    await previewWait;
     return { canvas_id: record.id, number: record.latest_version, digest: 'fixture', document_yaml: '', created_at: 1, source: 'flower', summary: '', document: {
       apiVersion: 'redeven.io/tessiven/v1.1.0', kind: 'ServiceCanvas', metadata: { title: record.title },
       nodes: [{ id: 'app', name: 'app-01', runtimeRef: 'local:app' }, { id: 'db', name: 'data-01', runtimeRef: 'local:data' }],
@@ -64,19 +67,81 @@ async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = 
   });
   dispose = render(() => <FloeProvider config={{ storage: { namespace: 'tessiven-organization-test', enabled: true }, theme: { defaultTheme: dark ? 'dark' : 'light', shellPresets: builtInShellThemePresets, defaultShellPreset: { light: 'porcelain-light', dark: 'classic-dark' } } }}>
     <GlobalFlowerContextMenu label="Ask Flower" editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }} prepare={() => () => { genericAsk++; }} onError={error => { throw error; }}>
+      <Suspense fallback={<div ref={() => { pageFallbacks++; }} data-page-replaced />}>
       <TessivenPage t={t} locale={locale} canWrite={writable()} transport={{ request, subscribe: changed => { notify = changed; return () => {}; } } as TessivenTransport}
         renderFlower={() => <div />} onOpenService={() => {}} />
+      </Suspense>
     </GlobalFlowerContextMenu>
   </FloeProvider>, host);
   await expect.element(page.getByRole('button', { name: 'Commerce / Production', exact: true })).toBeVisible();
   if (view === 'table') await page.getByRole('radio', { name: t('tableView'), exact: true }).click();
   return { t, host, request, setWritable, refresh: () => notify(), genericAsk: () => genericAsk,
     fail: (value: boolean) => { fail = value; }, defer: (value: Promise<void> | undefined) => { wait = value; },
-    records: () => records,
+    records: () => records, pageFallbacks: () => pageFallbacks,
+    deferPreviews: (value: Promise<void> | undefined) => { previewWait = value; },
   };
 }
 const entry = (title: string) => page.getByRole('button', { name: title, exact: true });
 const context = async (title: string) => entry(title).click({ button: 'right' });
+
+it('keeps the page visible when cards need cold previews', async () => {
+  const first = await mount({ view: 'table' });
+  await expect.poll(() => Object.keys(localStorage).some(key => key.includes('tessiven.library.view') && localStorage.getItem(key)?.includes('table'))).toBe(true);
+  dispose?.(); first.host.remove();
+  const current = await mount();
+  expect(current.request.mock.calls.some(([, path]) => path.includes('/versions/'))).toBe(false);
+  const toolbar = current.host.querySelector('.tessiven-toolbar');
+  let release!: () => void;
+  current.deferPreviews(new Promise<void>(resolve => { release = resolve; }));
+  try {
+    await page.getByRole('radio', { name: current.t('cardView'), exact: true }).click();
+    await expect.poll(() => current.request.mock.calls.filter(([, path]) => path.includes('/versions/')).length).toBe(3);
+    expect(current.host.querySelector('[data-page-replaced]')).toBeNull();
+    expect(current.host.querySelector('.tessiven-toolbar')).toBe(toolbar);
+    await expect.element(entry('Commerce / Production')).toBeVisible();
+    await page.getByRole('radio', { name: current.t('tableView'), exact: true }).click();
+    await expect.element(page.getByRole('table')).toBeVisible();
+  } finally { release(); }
+  await page.getByRole('radio', { name: current.t('cardView'), exact: true }).click();
+  await expect.poll(() => current.host.querySelectorAll('.tessiven-thumbnail').length).toBe(3);
+  expect(current.pageFallbacks()).toBe(0);
+});
+
+it('reuses painted cards and table rows through repeated view switches', async () => {
+  const current = await mount();
+  await expect.poll(() => current.host.querySelectorAll('.tessiven-thumbnail').length).toBe(3);
+  const card = entry('Commerce / Production').element();
+  const thumbnails = [...current.host.querySelectorAll('.tessiven-thumbnail')];
+  const requests = current.request.mock.calls.length;
+  const fallbacks = current.pageFallbacks();
+  await page.getByRole('radio', { name: current.t('tableView'), exact: true }).click();
+  const row = entry('Commerce / Production').element();
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('radio', { name: current.t('cardView'), exact: true }).click();
+    expect(entry('Commerce / Production').element()).toBe(card);
+    expect([...current.host.querySelectorAll('.tessiven-thumbnail')]).toEqual(thumbnails);
+    await page.getByRole('radio', { name: current.t('tableView'), exact: true }).click();
+    expect(entry('Commerce / Production').element()).toBe(row);
+  }
+  expect(current.request.mock.calls).toHaveLength(requests);
+  expect(current.pageFallbacks()).toBe(fallbacks);
+});
+
+it('refreshes a retained preview when its saved version changes', async () => {
+  const current = await mount();
+  await expect.poll(() => current.host.querySelectorAll('.tessiven-thumbnail').length).toBe(3);
+  const card = entry('Commerce / Production').element();
+  await page.getByRole('radio', { name: current.t('tableView'), exact: true }).click();
+  current.records()[0].latest_version = 4;
+  current.refresh();
+  await expect.poll(() => current.request.mock.calls.some(([, path]) => path === '/canvases/commerce/versions/4')).toBe(true);
+  await page.getByRole('radio', { name: current.t('cardView'), exact: true }).click();
+  expect(entry('Commerce / Production').element()).toBe(card);
+  await expect.element(page.getByText(current.t('version', { version: 4 }), { exact: true })).toBeVisible();
+  expect(current.request.mock.calls.filter(([, path]) => path === '/canvases/commerce/versions/3')).toHaveLength(1);
+  expect(current.request.mock.calls.filter(([, path]) => path === '/canvases/commerce/versions/4')).toHaveLength(1);
+  expect(current.pageFallbacks()).toBe(0);
+});
 
 it.each(['cards', 'table'])('pins and unpins through the %s context menu without opening a canvas', async view => {
   const { t, host, request, refresh, genericAsk } = await mount({ view });
