@@ -27,10 +27,4 @@ Redeven owns compiler preparation, target packaging, cache isolation and product
 
 # Evidence
 
-November 4, 2026: three deterministic cases reproduced pruning of open Zig archives. Namespace-limited pruning preserved tool/Cargo/source/manifest/unknown owners while retiring obsolete release assets.
-
-Unmocked Desktop update built checksummed published 3.15.0 from empty per-target caches on macOS ARM64 with concurrent 100-ms pruning, validated static PIE/signature/evidence, installed and reached runtime_ready on native AMD64 Linux and ARM64 Docker. Repeat builds verified cache reuse; offline/refused/canceled paths preserved installed bytes/processes and removed transient tools. These are production-method tests, not GUI clicks.
-
-Native Worker filesystem/HTTP/WS/TCP/UDP and cancellation/isolation checks passed; emulated AMD64 containment/inventory failed and cannot substitute. Published 3.15.0 duplicate TCP-close revocation remained unaccepted despite resource closure; [performance evidence](redevplugin-performance-qualification.md) retains it. Later published Floe 0.90.4 browser/Desktop/integration and ordinary hooks passed after rebase.
-
-Owners: scripts/prepare_redevplugin_build_toolchain.mjs, scripts/redevplugin_build_toolchain.test.mjs and desktop/src/main/runtimePackageCache.test.ts. Git retains exact timings, counts and failures.
+November4 three regressions reproduced pruning open Zig archives. Namespace-scoped repair preserved tool/Cargo/source/manifest/unknown owners. Actual Desktop methods built checksummed3.15.0 from empty target caches during100ms pruning,verified staticPIE/signatures,reached nativeAMD64Linux/ARM64Docker readiness,then reused cache;offline/refused/canceled retained installs and cleaned tools. These were not GUI clicks. Native I/O/isolation passed,but emulatedAMD64 containment failed and3.15.0 duplicateTCP-close remained unaccepted; [performance](redevplugin-performance-qualification.md) retains limits. prepare_redevplugin_build_toolchain.mjs,its tests and runtimePackageCache.test.ts own checks; Git retains timings/failures.

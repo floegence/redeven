@@ -6,21 +6,37 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 )
 
 // IMPORTANT: Complete each location without an entry or time cutoff. Bound
 // memory with directory batches and honor cancellation throughout. It never
 // opens databases, follows symlinks, changes permissions or grants deletion.
 // Cleanup belongs to each live owner, never a generic RemoveAll endpoint.
+// Part describes an immediate child, measured during the same traversal.
+type Part struct {
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	Bytes int64  `json:"bytes"`
+	Files int64  `json:"files"`
+}
+
 type Entry struct {
-	ID       string `json:"id"`
-	Path     string `json:"path"`
-	Kind     string `json:"kind"`
-	Backup   string `json:"backup"`
-	Bytes    int64  `json:"bytes"`
-	Complete bool   `json:"complete"`
-	Present  bool   `json:"present"`
+	SampledAt   int64  `json:"sampled_at"`
+	Files       int64  `json:"files"`
+	Directories int64  `json:"directories"`
+	Parts       []Part `json:"parts"`
+	OtherBytes  int64  `json:"other_bytes"`
+	OtherCount  int    `json:"other_count"`
+	ID          string `json:"id"`
+	Path        string `json:"path"`
+	Kind        string `json:"kind"`
+	Backup      string `json:"backup"`
+	Bytes       int64  `json:"bytes"`
+	Complete    bool   `json:"complete"`
+	Present     bool   `json:"present"`
 }
 
 func Entries(stateDir string) []Entry {
@@ -58,22 +74,34 @@ func Entries(stateDir string) []Entry {
 
 func Inventory(ctx context.Context, stateDir string) []Entry {
 	entries := Entries(stateDir)
+	Inspect(ctx, stateDir, func(index int, entry Entry) { entries[index] = entry })
+	return entries
+}
+
+// Inspect publishes only finished locations. A slow location never withholds
+// earlier measurements; cancellation never publishes an unfinished location.
+func Inspect(ctx context.Context, stateDir string, publish func(int, Entry)) {
+	entries := Entries(stateDir)
 	root, err := os.OpenRoot(stateDir)
-	if err != nil {
-		return entries
+	if err == nil {
+		defer root.Close()
 	}
-	defer root.Close()
-	for i := range entries {
-		relative, err := filepath.Rel(stateDir, entries[i].Path)
-		if err != nil {
-			continue
+	for i, entry := range entries {
+		if ctx.Err() != nil {
+			return
+		}
+		if err == nil {
+			relative, relErr := filepath.Rel(stateDir, entry.Path)
+			if relErr == nil {
+				measure(ctx, root, filepath.ToSlash(relative), &entry)
+			}
 		}
 		if ctx.Err() != nil {
-			break
+			return
 		}
-		measure(ctx, root, filepath.ToSlash(relative), &entries[i])
+		entry.SampledAt = time.Now().UnixMilli()
+		publish(i, entry)
 	}
-	return entries
 }
 
 func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) {
@@ -102,8 +130,8 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) 
 		return
 	}
 	entry.Complete = true
-	var walk func(string, os.FileInfo)
-	walk = func(name string, info os.FileInfo) {
+	var walk func(string, os.FileInfo, int)
+	walk = func(name string, info os.FileInfo, depth int) {
 		if ctx.Err() != nil {
 			entry.Complete = false
 			return
@@ -112,10 +140,14 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) 
 		// are ordinary directory entries and do not make a full scan partial.
 		if info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
 			entry.Bytes += info.Size()
+			entry.Files++
 			return
 		}
 		if !info.IsDir() {
 			return
+		}
+		if depth > 0 {
+			entry.Directories++
 		}
 		directory, err := root.Open(name)
 		if err != nil {
@@ -133,19 +165,37 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) 
 				entry.Complete = false
 				return
 			}
-			children, err := directory.ReadDir(128)
+			// Readdir stats relative to the already opened directory. Avoid
+			// resolving every ancestor again through Root.Lstat for every file.
+			children, err := directory.Readdir(128)
 			for _, child := range children {
 				if ctx.Err() != nil {
 					entry.Complete = false
 					return
 				}
 				childPath := filepath.Join(name, child.Name())
-				childInfo, statErr := root.Lstat(childPath)
-				if statErr != nil {
-					entry.Complete = false
-					continue
+				beforeBytes, beforeFiles := entry.Bytes, entry.Files
+				walk(childPath, child, depth+1)
+				if depth == 0 {
+					kind := "file"
+					if child.IsDir() {
+						kind = "directory"
+					} else if child.Mode()&os.ModeSymlink != 0 {
+						kind = "symlink"
+					}
+					entry.Parts = append(entry.Parts, Part{Name: child.Name(), Kind: kind, Bytes: entry.Bytes - beforeBytes, Files: entry.Files - beforeFiles})
+					sort.Slice(entry.Parts, func(i, j int) bool {
+						if entry.Parts[i].Bytes == entry.Parts[j].Bytes {
+							return entry.Parts[i].Name < entry.Parts[j].Name
+						}
+						return entry.Parts[i].Bytes > entry.Parts[j].Bytes
+					})
+					if len(entry.Parts) > 12 {
+						entry.OtherBytes += entry.Parts[12].Bytes
+						entry.OtherCount++
+						entry.Parts = entry.Parts[:12]
+					}
 				}
-				walk(childPath, childInfo)
 			}
 			if err == io.EOF {
 				return
@@ -156,10 +206,15 @@ func measure(ctx context.Context, root *os.Root, relative string, entry *Entry) 
 			}
 		}
 	}
-	walk(relative, info)
+	walk(relative, info, 0)
 	// An unreadable or changing location is unavailable, never a displayed
 	// lower-bound number that could be mistaken for completed accounting.
 	if !entry.Complete {
 		entry.Bytes = 0
+		entry.Files = 0
+		entry.Directories = 0
+		entry.Parts = nil
+		entry.OtherBytes = 0
+		entry.OtherCount = 0
 	}
 }

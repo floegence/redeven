@@ -8,25 +8,16 @@ retention_reason: "Keeps historical product failures and platform qualification 
 ---
 # Summary
 
-Published product runs separately qualify office interaction, reconnect, physical locks and capture formats. Keep failed latency, frame, authority and setup outcomes with their original versions. Later successes cover named fixtures only; physical IME, acoustic output, photons and cross-product parity remain limited.
+Published office,reconnect,physical-lock and capture-format runs have separate scope. Retain failed latency/frame/authority/setup alongside later repairs. Named fixtures do not certify physical IME,acoustic output,photons,hotplug or product parity. Git/private run records retain original hardware,source hashes,tables and failures.
 
 # Contract
 
-[Viewer](../architecture/remote-desktop-viewer.md), [media](../architecture/remote-desktop-media.md) and [SSH deployment](../architecture/remote-desktop-ssh-deployment.md) own current authority. Generation/mode/lock/failed decode revokes input until fresh paint. Native command IDs prevent naïve client ordinal correlation. Preserve embedded cursors on macOS/Wayland; X11 readback/scaling/IPC/upload remain CPU-visible. Input receipts and command acceptance never establish pixels, application completion or exit. Physical/Unicode routes retain explicit OS consent and no permanent display-policy changes.
-
-# Boundaries
-
-Named hardware/workloads only: no universal GPU/zero-copy/WAN/photon/RustDesk/NoMachine claim. Assisted textarea Unicode is not human IME; synthetic composition/device emulation is not physical-device evidence. Restore units/records byte-exact and remove only owned processes/state/keys/tunnels/containers; keep host services. Untested lock/hotplug/audio/first-time TCC or complete Desktop I/O remain unqualified.
+[Viewer](../architecture/remote-desktop-viewer.md),[media](../architecture/remote-desktop-media.md),[SSH](../architecture/remote-desktop-ssh-deployment.md) own current authority: generation/mode/lock/decode revoke input until fresh paint; receipts do not prove pixels/exit. Retain embedded Mac/Wayland cursors,explicit OS consent,no permanent display changes. Restore units/records exactly and clean only owned resources,not host services.
 
 # Evidence
 
-Retained historical evidence is source-bound. Git history and named private records preserve complete tables, hardware/source identities and original failures.
+Native0.22.6–7 Mac/X11 office/recovery passed alongside low FPS,slow input,KEYFRAME_REQUIRED/reconnect failures;Wayland loss required fresh Portal,acoustics/udesk24 performance unqualified.0.22.10/Floe0.81.6 improved paired X11 tails but initial NVENC SPS failed;no photons/parity.0.22.32–34 physical udesk26/Orange lock/Unicode/generation passed,receipt/cursor/DRM regressions/tails remained;unpaired cursor cannot claim70% gain. Orange AFBC repair retained strict format/grant rules;5Hz lock contribution unmeasured. October11 actual Desktop/Env ten socket recoveries passed;wrong password stayed locked,black-lock intervals/real IME/complete Orange/parity unqualified.0.22.37 release/Viewer passed but missing MPP blocked setup;idle/SSH failures/tails remained. October17 consumer7230cf1ae40316efed23c6ff572d03656aded6cc,native0.23.3/Swift0.22.27 qualified named pixels/input;Portal repair0.23.4 followed unpublished failed candidates,excluding audio/latency/hotplug/first TCC.
 
-- Native 0.22.6–0.22.7: Mac/X11 office, queue/input and later audio/reconnect checks passed; low FPS, slow input, KEYFRAME_REQUIRED and original reconnect failures remain. Wayland stream loss revoked authority until fresh Portal admission. Acoustic output and udesk24 performance were not qualified.
-- Native 0.22.10/Floe 0.81.6 improved paired X11 input/drag tails on i7-14700KF/RTX4090D; initial NVENC SPS failure remains. Physical Unix/DRM tests exclude SSH/browser and prove neither photon latency nor RustDesk parity.
-- Native 0.22.32–0.22.34: physical udesk26/Orange attachment, stale rejection, Unicode, lock and generation checks passed. Receipt/DRM/cursor regressions and Orange tails remain; unpaired cursor samples establish no 70% gain. Orange legacy AFBC pixels were repaired without driver/grant changes; unsupported formats still reject. Five-Hz idle scanout's lock-latency contribution was not measured.
-- October 11 actual udesk26 Desktop/Env workflow passed picture/input, assisted Unicode, unlock, switching and ten socket-loss recoveries. Wrong password stayed locked. Black-lock intervals, real IME, matched cursor, complete Orange and parity remained unqualified.
-- Native 0.22.37 Orange passed release/Viewer checks but missing published MPP assets blocked setup. Better FPS/latency did not erase idle-reply/SSH recovery failures or comparison tails/disconnects.
-- October 17 consumer 7230cf1ae40316efed23c6ff572d03656aded6cc, native Go 0.23.3/Swift 0.22.27: named-platform pixels/input passed. Portal stale damage was repaired in 0.23.4; failed candidates remained unpublished. Audio, latency, hotplug and first-time TCC were excluded; root-manager interruption needs consent.
+# Boundaries
 
-Records: task-evidence/remote-desktop-20261001, published-v0226 product readbacks, published DRM pattern/login runners, and /Volumes/JianDisk/.codex-cc/artifacts/redeven-desktop-platform-reacceptance-20261016. Actual tested targets and dimensions govern scope.
+No universal GPU/zero-copy/WAN/RustDesk/NoMachine claim. Assisted Unicode/synthetic composition is not physical IME. Records: task-evidence/remote-desktop-20261001,published DRM/login runners,and redeven-desktop-platform-reacceptance-20261016; exact targets/dimensions govern.

@@ -24,7 +24,7 @@ consistently, preserving ordered semantic components and accepted explicit
 baselines. The adapter consumes this owner contract without compensating diffs,
 extra subscriptions, canonical reads or observer persistence.
 
-Workspace facts preserve equal sidebar cache identity. Each observer has two cancellable slots: conversation and child. Off-window Computer assistance uses server-only canonical evidence, excluded from bounded response. [Live delivery](../ui/flower-live-timeline.md) and [qualification](../operations/flower-live-queue-performance.md#navigation-acceptance) own details. No schema/migration change.
+Workspace facts preserve equal sidebar cache identity. Each observer has two cancellable slots: conversation and child. Off-window Computer assistance uses server-only canonical evidence, excluded from bounded response. [Live delivery](../ui/flower-live-timeline.md) and [qualification](../operations/flower-live-queue-performance.md#contract) own details. No schema/migration change.
 
 ## Model result and UI
 Published Floret v7.113.0 retains large model tool results in a structured

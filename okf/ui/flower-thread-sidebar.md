@@ -21,7 +21,7 @@ Pencil edits existing ThreadID during loading/execution with selected canonical 
 [Selection](flower-thread-selection.md) owns commitment/bounded reads/cancellation; sidebar reserves feedback, ThreadCache owns committed detail.
 
 ## Reference action
-Right-click/More/Shift+F10 share a ThreadID menu; [references](flower-composer-references.md#thread-references) owns dedupe/preview/admission.
+Right-click/More/Shift+F10 share a ThreadID menu; [references](flower-composer-references.md#reference-previews-and-thread-references) owns dedupe/preview/admission.
 
 ## Context menu response
 First-frame complete menus use compact published tokens/44px touch targets. One ResizeObserver provides client border box; SurfaceFloatingLayer clamps without replacing focus. Truncated paths keep hover text. Destructive text uses error ink/10% tint; disabled stays disabled. Links/editors/previews/terminals retain their menus.

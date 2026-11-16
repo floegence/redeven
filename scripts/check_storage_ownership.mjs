@@ -22,6 +22,6 @@ console.log('Storage ownership contract passed.');
 // IMPORTANT: Protect completed accounting while retaining read-only boundaries.
 const inventory = read('internal/storagecontract/inventory.go');
 assert.doesNotMatch(inventory, /budget\s*:?=|WithTimeout/);
-assert.match(inventory, /ReadDir\(128\)/);
+assert.match(inventory, /Readdir\(128\)/);
 assert.match(inventory, /ctx\.Err\(\)/);
-assert.match(read('internal/codeapp/appserver/storage_inventory.go'), /storageScanMu\.TryLock\(\)/);
+assert.match(read('internal/storagecontract/inspector.go'), /!s\.snapshot\.Scanning/);

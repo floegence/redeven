@@ -42,11 +42,6 @@ No new target authority or replacement for [media](computer-use-media.md)/[takeo
 
 # Evidence
 
-[Provider](computer-use-provider-evidence.md)/[history](computer-use-qualification-evidence.md) retain original runs. November3 Node395/presentation288/lifecycle28 passed; NativeMessaging/catalog sandbox/examples separate, picker opt-in. Ten fixtures cover delivery/read separation, scan reduction, waits/actions, href/cell-source reachability.
+[Provider](computer-use-provider-evidence.md)/[history](computer-use-qualification-evidence.md) retain original source-bound runs. November3 Node/browser/lifecycle,sandbox/examples and later Go/UI/build/type/lint/NativeMessaging checks passed with explicit opt-in skips.
 
-Connected-Chrome GSC failures remain source-bound:
--97660d396:six pairs/37exec/32success/five interruptions. Empty child frame URL caused TypeError; four exact-document/privacy/origin/invalidURL plus73surrounding tests passed, repaired product run still required; old-thread cause unproven.
--26f8a1f88:eight pairs/25calls/18success/seven interruptions, no adapter/safety_scan/internal_error. One createIsolatedWorld reject, others read/capture lifetime. Three red regressions/four child/privacy fixtures move wait preparation under one deadline/latch; only typed lifecycle permits resample, unknown stops.
--05ae7a650:Gateway preserved, six pairs/new tab/18calls/14success/two interruptions, one text-as-string SCRIPT_FAILED, one stale ref. Four wrong-role waits correctly timeout33–66samples; model assumed snapshot.tree/main-only coverage. Follow-up matching wait320ms and separate navigate/wait/text419ms samples/tool2434ms passed without erasing failures; one interruption unexplained.
-
-Final Node407/two opt-in skips, permission/cancel/connection, sandbox/examples,73rebase and earlier Go/UI/build/type/lint/NativeMessaging checks passed. Regenerated bundles retain both changes. No site rules/hidden retries/replay/fabricated success; private bytes outside Git. Historical local delivery excluded push/gate/remote-sync claims.
+Connected Chrome GSC:97660d396 retained37exec/32success/five interruptions,empty child URL TypeError;four fixed regressions/73surrounding passes did not qualify repaired product or prove old-thread cause.26f8a1f88 retained25calls/18success/seven interruptions,one isolated-world reject/read-capture lifetime;typed lifecycle only permits resample,no unknown retry.05ae7a650 retained18calls/14success/two interruptions plus text-as-string/stale-ref errors;wrong-role waits correctly timed out. Later matching wait/navigation/text passes did not explain one interruption or erase failures. No site rules/replay;private bytes excluded,local delivery made no push/remote-CI claim. Git retains timings/counts.

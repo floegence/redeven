@@ -7,55 +7,50 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Connection-local reference chips retain ordered identities until explicit Send. [Tool runtime](../ai/ai-tool-runtime.md#runtime) owns canonical MessageReference/context admission and history. Page changes add no hidden context; chips grant no authority.
+Connection-local chips retain ordered references until explicit Send; page changes add no hidden context and references grant no authority. Canonical MessageReference/context admission belongs to [tool runtime](../ai/ai-tool-runtime.md#runtime). Freeze source identity and visible evidence before focus changes, preserving independent drafts and exact retry identity.
 
 # Contract
 
 ## Reference drafts
-Launcher/Tessiven chips wrap/scroll inside bounded input. @ discovery requires whitespace boundary/collapsed caret, immutable thread cwd or new-thread directory, and bounded global matching for slashless queries. Root failures offer Retry; inaccessible descendants skip within limits. Focus changes color without geometry/shadow shifts and preserves candidate/action focus.
 
-Embedded conversations can expose a localized directory-reference entry using the published picker and host path/listing/favorites. Confirmation appends a deduplicated reference without changing text, cwd/preferences or executing a turn; cancellation/invalid paths add nothing. Draft session, filesystem scope, engagement and editability fence late selections. The existing file_path mapper owns submission and authorization.
-
-Queue previews bind ThreadID/QueueID/ReferenceID and reauthorize on submission. Outbox retains launch context only through confirmation/terminal cleanup; later reads use authorized canonical references, never another mapping.
+Bound chip wrapping/scroll. @ discovery needs whitespace/collapsed caret,immutable thread cwd or new-thread directory,bounded global matching for slashless queries. Root errors Retry,inaccessible children skip within limits. Focus changes color only,preserving candidate/action geometry. Embedded directory entry uses published picker/host listing/favorites; confirmation dedupes without changing text/cwd/preferences or sending. Draft/scope/engagement/editability fence late picks; file_path mapper authorizes. Queue refs bind Thread/Queue/Reference and reauthorize; outbox context lasts only until confirmation/cleanup,then authorized canonical reads.
 
 ## Origin page
-Capture submits exact visible authorized text, including terminal's current screen; it reads no hidden resources or replacement editor. Activity captures origin only on explicit New/open without selection, including close reversal. Page changes/existing-thread opens add nothing. Automatic references never enable empty Send. Draft/canonical previews share presentation, not authority.
+
+Capture exact visible authorized text (terminal current screen),never hidden resources/replacement editor. Activity captures only explicit New/open without selection,including close reversal; page changes/existing threads add nothing. Automatic refs never enable empty Send. Preview presentation is shared,authority is not.
 
 ## Global Ask Flower
-Floe resolves nearest declared right-click/keyboard owner and compact icons. Unavailable targets never borrow active-page identity. Navigation publishes itself, blank shell publishes region only; rows/cards/groups/details expose existing visible facts while parents supply identity. Workbench owns widget/title; dialogs fence portals. Exclude stale selection and hidden terminal buffers; Files/terminal/processes retain specialized routes.
 
-Palette/Mod+Shift+J uses valid active source or none, with no extra header icon. Repeat focuses draft; secondary menus retain it. Explicit retarget preserves text/model/manual files, replaces automatic references and cancels capture. Sending/unknown admission locks target. Local/global menus share action identity; changed editable targets get new request IDs. Opening creates nothing; fresh Send creates a task.
+Floe resolves nearest declared context/keyboard owner; unavailable cannot borrow active page. Nav exposes itself,blank shell only region,rows/details visible facts and parent identity. Workbench/widget/title/dialog portals retain owner; exclude stale selection/hidden terminal buffers and retain specialized routes. Palette/Mod+Shift+J uses valid source or none,no header icon. Repeat focuses draft; retarget preserves text/model/manual files,replaces automatic refs/cancels capture. Sending/unknown locks target. Shared local/global action IDs,new editable target gets fresh request. Opening creates nothing,Send creates task.
 
-FlowerContextSource/flowerPageContext share bounded text between preview and Send. Freeze binding/facts before focus changes. Resource changes invalidate screenshots; geometry alone does not. Uncertain retries retain immutable request/staging; answers trigger no automatic capture. Owned Desktop children forward credential-free title/URL without shell IPC. External apps are excluded; opaque embeds expose only host-known facts.
-
-Embedded Automation/Tessiven scopes own local and fallback Ask actions, including projected portals. Unavailable scopes never substitute the general launcher. Ask retains draft text and focuses the owning composer without submitting. Workflow snapshots replace one removable canonical page reference; Tessiven retains its canvas/version/object references. Embedded requests wait for pending conversation selection and submission to settle; normal draft admission owns reference cleanup.
+FlowerContextSource/pageContext shares bounded preview/send text and frozen binding. Resource changes invalidate screenshots,geometry alone does not. Unknown retry retains command/staging,answers never auto-capture. Desktop children forward credential-free title/URL without shell IPC; external apps excluded,opaque embeds host facts only. Automation/Tessiven local and portal fallback Ask stays scoped,no general-launcher substitution. Preserve text/focus; wait for pending selection/submission,normal admission cleans refs. Workflow replaces one removable snapshot; canvas retains version/object refs. Opening neither saves nor sends.
 
 ### Web Service identity
-Managed rows freeze managed_web_service, runtime_ref, owner=managed_service and exact resourceId plus allowlisted deployment/status/cwd/port facts. Workspace need not be source/install cwd. Manual port_forward uses distinct sanitized identity, never same-name service substitution. Context grants no effects. Inspect exact binding directly; explanation may use supplied facts without private reads.
+
+Managed snapshot uses managed_web_service/runtime_ref/owner=managed_service/exact resourceId and allowlisted deployment/status/cwd/port. Workspace is not inferred source/install cwd. Manual port_forward stays distinct; no same-name substitution. Explain provided facts or inspect exact binding,no effect authority.
 
 ### Explicit screenshots
-Only explicit camera capture adds removable attachments. Errors preserve drafts; closure/retarget fences late results without substitution. Desktop checks exact WebContents/visible region, privacy markers and PNG limits before/after. Browser requires a matching picker handle and Region Capture, drains pre-crop frames and accepts fresh cropped output at the required frame rate. Missing capability is unavailable. Release frames/tracks; keep the prompt mounted/focused but hidden during capture, restoring it before encoding. Pixels grant no DOM authority or secret-redaction guarantee.
 
-## Reference previews
-Previews show frozen selectable/scrollable text. Screenshot object URLs release on close/replace/dispose without changing drafts; other formats use bounded renderers. Headers contain identity, close and explicit navigation. Preserve truncation/errors and constrained scrolling.
+Only camera adds removable images. Error/cancel/retarget preserves draft and fences late capture. Desktop validates exact WebContents/region/privacy/PNG before+after. Browser requires matching picker+Region Capture,drains pre-crop frames,accepts fresh crop at required rate; missing capability unavailable. Release frames/tracks; hide but retain/focus prompt during capture,restore before encoding. Pixels imply neither DOM rights nor complete redaction.
 
-## Thread references
-Menus append without selecting/sending source. Shared dispatch owns identity/serialization; threads never become paths. [Thread tools](../ai/flower-thread-queries.md) authorize later reads; draft owns dedupe/preview/removal/recovery.
+## Reference previews and thread references
+
+Frozen text stays selectable/scrollable with truncation/error. Image URLs release on close/replace/dispose without changing draft; other media bounded. Header identity/close/explicit navigation. Thread menu appends without selecting/sending; shared dispatcher serializes identity,never path. [Thread tools](../ai/flower-thread-queries.md) authorize reads,draft owns dedupe/removal/recovery.
 
 ## Context actions
-One privacy-checked mapper emits ordered references/UserInput.Context. Malformed, forged, unknown or projection failure rejects without draft loss. Builders admit fields before serialization, omit composer detail/file root_label and unsupported fields even if undefined; test actual builders through strict parser/launcher.
 
-assistant.ask.flower carries target/source/presentation/items. Runtime accepts file_path, terminal_selection, process_snapshot and bounded Git/environment text_snapshot; never reconstruct from product copies. Routing independently authorizes Environment. Missing thread/reference is absent; other Floret faults stay unavailable.
+One privacy mapper emits ordered refs/UserInput.Context; malformed/forged/unknown/projection failure preserves draft and rejects. Builders validate before serialization,omit unsupported/undefined fields including detail/root_label; strict-parser tests use real builders. assistant.ask.flower carries target/source/presentation/items. Runtime admits file_path/terminal_selection/process_snapshot/bounded Git/environment text_snapshot,never reconstructs product copies; routing independently authorizes Environment. Only missing thread/ref is absent,other faults unavailable.
 
-Plugin authoring guidance belongs to authenticated model context, not repeated user references. Explicit source conversation accompanies only first new-thread Send and clears on acceptance. Canvas comments submit their own [frozen screenshot and pixel annotation](../ai/flower-plugin-generation.md#visual-revision-and-delivery); repair may submit text alone. Neither inherits ordinary composer contents. Active execution queues through durable outbox with handler/storage/permission/input/admission guards.
+Authoring guidance belongs in authenticated model context,not repeated references. Source conversation only first new-thread Send then clears. Canvas comments own [frozen annotation](../ai/flower-plugin-generation.md#visual-revision),repair may text-only; neither inherits ordinary composer. Active work queues through durable guarded outbox.
 
 ## Context-menu discovery
-Freeze target/anchor/selection before focus. Compact background menus coexist with rich Workbench/file/terminal/Git/preview/Flower owners and one Ask action. Viewport portals sit above retained cards; unrelated transcript scrolling cannot close shell menus. Native forwarding validates clicked owner. Remote pixels/third-party iframes remain independent; host chrome/commands are entry points. Selection alone captures no image and sends nothing. Lazy file staging preserves startup budget.
+
+Freeze target/anchor/selection before focus. Compact background menu coexists with specialized owners/one Ask; portals above retained cards,unrelated transcript scroll cannot dismiss shell menus. Native validates clicked owner; remote pixels/foreign iframes independent,host chrome is entry. Selection captures/sends nothing; lazy staging retains startup budget.
 
 # Boundaries
 
-References/search/labels never change cwd, routing, permissions or attachment owner. Floret owns history, companion placement/stream, outbox admission recovery.
+Refs/search/labels cannot change cwd/routing/permissions/attachment owner. Floret owns canonical history; existing companion/outbox owners retain placement/admission recovery.
 
 # Evidence
 
-Built-product procedures: Desktop `check-ask-flower-previews.mjs` checks frozen Env context, explicit screenshots/previews, retained drafts and separate canonical tasks with a scripted provider. `check-ask-flower-resources.mjs` compares real-model preview/canonical/provider/answer and exact bindings for isolated same-name managed/manual resources; credentials stay in memory and config hashes unchanged. Procedures are not new run claims. Composer, shell, context-menu and browser/native tests plus `internal/ai/flower_file_context_integration_test.go` cover ownership, dedupe, restart and background submission. Automation browser tests additionally check scoped context at the final turn adapter.
+check-ask-flower-previews.mjs uses scripted provider; check-ask-flower-resources.mjs compares real model/preview/canonical/provider for same-name resources with in-memory credentials/unchanged config. These are procedures,not new pass claims. Composer/context/native/browser and flower_file_context_integration tests cover scope/restart; Automation final-adapter tests cover embedded refs.

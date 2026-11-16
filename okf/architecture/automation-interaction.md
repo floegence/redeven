@@ -7,7 +7,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Automation uses a Flower-first canvas and shared Floe surfaces. [Workflow execution](automation-workflows.md) owns runtime and authorization.
+Automation uses a Flower-first canvas and shared Floe surfaces. Editing and run inspection retain drafts, selection and focus across navigation, polling and inline block expansion. [Workflow execution](automation-workflows.md) owns runtime and authorization; local UI state grants no execution authority.
 
 # Contract
 

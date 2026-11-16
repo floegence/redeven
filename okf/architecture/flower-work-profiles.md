@@ -7,7 +7,7 @@ reviewed_at: "2026-11-10"
 ---
 # Summary
 
-Flower uses one owner-bound profile to adapt ordinary conversations, Tessiven, plugin authoring and workflow work to canonical Floret. Domain stores own results and lifecycle; profiles never grant authority.
+Flower uses one owner-bound profile to adapt ordinary conversations, Tessiven, plugin authoring and workflow work to canonical Floret. Domain stores own results and lifecycle; profiles never grant authority. One declarative catalog scopes tools, skills and required results; live owner checks remain mandatory.
 
 # Contract
 
@@ -22,6 +22,10 @@ Design reads/saves drafts without enabling execution. Reopening a workflow desig
 Installed plugins use published agent.work through the platform bridge. Retain its exact binding; revalidate instance/fingerprint/revisions/permissions/expiry before continuation. Plugin owner fields/new bindings cannot renew authority. Each request creates visible host review and permits at most one run after user model/directory selection and authorization. Analysis uses provided materials without arbitrary tool grants; author preview cannot borrow installed-host authority.
 
 Plugin analysis results must also fit the published agent.work response schema. Submission and canonical publication validate the stored JSON representation, including persistence escaping, through the upstream validator; maxLength counts Unicode characters, not UTF-8 bytes. Rejected submissions retain no candidate and return schema feedback for correction. Ordinary workflow submission keeps its 65,536-byte limit. Reads deliver valid retained results intact; a completed historical run with an undeliverable or missing result returns WORK_UNAVAILABLE without rewriting history or replaying work.
+
+# Boundaries
+
+Profile declarations are model guidance, not grants. Original domain and canonical owners remain authoritative for effects and retained results.
 
 # Evidence
 

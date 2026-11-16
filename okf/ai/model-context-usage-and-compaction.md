@@ -38,7 +38,7 @@ POST /_redeven_proxy/api/ai/threads/{id}/context/compact accepts storage_generat
 
 # Boundaries
 
-Summary, convergence, installation, attempt identity, commit, persisted measurement/revalidation, pressure and recovery belong to Floret. Never reinterpret historical /compact as success or add a host usage store. [Cache rates](model-request-reuse.md#cache-usage-presentation) need confirmed usage; reuse never broadens coverage. [Qualification](../operations/flower-compaction-qualification.md#compaction) owns isolated checks.
+Summary, convergence, installation, attempt identity, commit, persisted measurement/revalidation, pressure and recovery belong to Floret. Never reinterpret historical /compact as success or add a host usage store. [Cache rates](model-request-reuse.md#cache-usage-presentation) need confirmed usage; reuse never broadens coverage. [Qualification](../operations/flower-compaction-qualification.md#contract) owns isolated checks.
 
 # Evidence
 

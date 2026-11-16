@@ -40,7 +40,7 @@ Each instance owns unique private display/socket, authorization, runtime and bus
 
 It never exposes the whole desktop bus or arbitrary process management.
 
-Support claims require real package and desktop evidence, as recorded in the [validation owner](../operations/host-application-validation.md#retained-xpraplatform-matrix).
+Support claims require real package and desktop evidence, as recorded in the [validation owner](../operations/host-application-validation.md#evidence).
 
 ### macOS initialization
 The [native macOS contract](macos-host-applications.md) owns local launch, remote single-window capture, input, and graceful lifecycle. macOS 13 or newer uses the packaged `redeven-computer-host` helper.

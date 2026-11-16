@@ -1,10 +1,10 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack } from 'solid-js';
 import { Button, SettingsList } from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, RefreshIcon, Database, Folder, Code, Terminal, Shield, Globe, Zap, FileCode } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from '../../i18n';
 import { fetchLocalApiJSON } from '../../services/localApi';
 import { CopyButton, SettingsSection } from './SettingsPrimitives';
-import { formatStorageBytes, orderStorageEntries, storageDestination, type StorageDestination, type StorageEntry } from './storageOverview';
+import { formatStorageBytes, orderStorageEntries, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
 import { FlowerIcon } from '../../icons/FlowerIcon';
 import { Dynamic } from 'solid-js/web';
 import './storage-overview.css';
@@ -23,84 +23,132 @@ const ownerIcon = (id: string) => {
 
 export function StorageSettings(props: { canAdmin: boolean; active: boolean; scope: string; onManage: (destination: StorageDestination) => void }) {
   const i18n = useI18n();
-  const [entries, setEntries] = createSignal<readonly StorageEntry[] | null>(null);
+  const [snapshot, setSnapshot] = createSignal<StorageSnapshot | null>(null);
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const [expanded, setExpanded] = createSignal<string | null>(null);
+  const [order, setOrder] = createSignal<string[]>([]);
   let epoch = 0;
   let abort: AbortController | undefined;
+  let poll: ReturnType<typeof setTimeout> | undefined;
   let attempted = false;
   const allowed = () => props.canAdmin && props.active;
-  const load = async () => {
+  const stop = () => { epoch++; abort?.abort(); clearTimeout(poll); };
+  const load = async (refresh = false) => {
     if (!allowed() || loading()) return;
+    clearTimeout(poll);
     const current = epoch;
     attempted = true;
     abort = new AbortController();
     setLoading(true); setFailed(false);
     try {
-      const result = await fetchLocalApiJSON<{ entries: StorageEntry[] }>('/_redeven_proxy/api/storage', { method: 'GET', signal: abort.signal });
-      if (current === epoch && allowed()) setEntries(result.entries);
+      const result = await fetchLocalApiJSON<StorageSnapshot>(`/_redeven_proxy/api/storage${refresh ? '?refresh=1' : ''}`, { method: 'GET', signal: abort.signal });
+      if (current !== epoch || !allowed()) return;
+      setSnapshot(result);
+      if (result.scanning) poll = setTimeout(() => void load(), 750);
     } catch { if (current === epoch && allowed()) setFailed(true); }
     finally { if (current === epoch) setLoading(false); }
   };
   // IMPORTANT: Retained pages are not read authority. Scope/access loss clears
-  // sensitive paths; hiding aborts in-flight work and cannot publish a late reply.
+  // sensitive paths; hiding aborts in-flight reads and cannot publish a late reply.
   createEffect(() => {
     void props.scope; void props.canAdmin;
-    epoch++; abort?.abort(); attempted = false;
-    setEntries(null); setLoading(false); setFailed(false);
+    stop(); attempted = false;
+    setSnapshot(null); setOrder([]); setExpanded(null); setLoading(false); setFailed(false);
   });
   createEffect(() => {
     void props.scope;
-    if (!props.active) {
-      epoch++; abort?.abort(); attempted = false;
-      setLoading(false);
-      return;
-    }
+    if (!props.active) { stop(); attempted = false; setLoading(false); return; }
     if (props.canAdmin) untrack(() => { if (!attempted) void load(); });
   });
-  onCleanup(() => { epoch++; abort?.abort(); });
-  const ordered = createMemo(() => orderStorageEntries(entries() ?? []));
-  const observed = createMemo(() => ordered().filter(entry => entry.present || !entry.complete));
-  const absent = createMemo(() => ordered().filter(entry => !entry.present && entry.complete));
-  const max = createMemo(() => Math.max(1, ...observed().filter(entry => entry.complete).map(entry => entry.bytes)));
-  const label = (group: 'owners' | 'kinds' | 'backups', key: string) => i18n.t(`storage.${group}.${key}` as Parameters<typeof i18n.t>[0]);
-  const size = (entry: StorageEntry) => !entry.complete ? i18n.t('storage.unavailable')
-    : !entry.present ? i18n.t('storage.absent') : formatStorageBytes(entry.bytes, i18n.locale());
+  onCleanup(stop);
+  createEffect(() => {
+    const value = snapshot();
+    const selected = expanded();
+    if (!value) return;
+    // Keep rows and focus in place during a scan or while inspecting a location.
+    if (!untrack(order).length || (!value.scanning && !selected)) setOrder(orderStorageEntries(value.entries).map(entry => entry.id));
+  });
+  const byID = createMemo(() => new Map(snapshot()?.entries.map(entry => [entry.id, entry])));
+  const observed = createMemo<string[]>((previous) => order().filter(id => { const entry = byID().get(id); return !!entry && (entry.present || !entry.complete || (expanded() === id && previous.includes(id))); }), []);
+  const absent = createMemo(() => order().filter(id => !observed().includes(id)));
+  const max = createMemo(() => Math.max(1, ...[...byID().values()].filter(entry => entry.complete).map(entry => entry.bytes)));
+  const label = (group: 'owners' | 'kinds', key: string) => i18n.t(`storage.${group}.${key}` as Parameters<typeof i18n.t>[0]);
+  const bytes = (value: number) => formatStorageBytes(value, i18n.locale());
+  const time = (value: number) => new Intl.DateTimeFormat(i18n.locale(), { dateStyle: 'short', timeStyle: 'short' }).format(value);
+  const pending = (entry: StorageEntry) => entry.sampled_at === 0;
+  const size = (entry: StorageEntry) => pending(entry) ? i18n.t('storage.waiting') : !entry.complete ? i18n.t('storage.unavailable')
+    : !entry.present ? i18n.t('storage.absent') : bytes(entry.bytes);
   const manage = (entry: StorageEntry) => {
     const destination = storageDestination(entry);
     if (allowed() && destination) props.onManage(destination);
   };
-  const UsageContent = (row: { entry: StorageEntry }) => <>
-    <span class="storage-usage-icon"><Dynamic component={ownerIcon(row.entry.id)} /></span>
-    <span class="storage-usage-name">{label('owners', row.entry.id)}</span>
-    <span class="storage-usage-measure"><span class="storage-usage-size">{size(row.entry)}</span>
-      <Show when={row.entry.complete && row.entry.present && row.entry.bytes > 0}><span class="storage-usage-track" aria-hidden="true"><span style={{ width: `${row.entry.bytes / max() * 100}%` }} /></span></Show>
-    </span>
-    <span class="storage-usage-action"><Show when={storageDestination(row.entry)}><ChevronRight aria-hidden="true" /></Show></span>
-  </>;
-  const UsageRow = (row: { entry: StorageEntry }) => <li class="storage-usage-row">
-    <Show when={storageDestination(row.entry)} fallback={<div class="storage-usage-main"><UsageContent entry={row.entry} /></div>}>
-      <Button variant="ghost" class="storage-usage-main storage-usage-link" disabled={!allowed()} onClick={() => manage(row.entry)} aria-label={i18n.t('storage.manageOwner', { owner: label('owners', row.entry.id) })}><UsageContent entry={row.entry} /></Button>
-    </Show>
-  </li>;
+  const UsageRow = (row: { id: string }) => {
+    const entry = () => byID().get(row.id)!;
+    const open = () => expanded() === row.id;
+    const detailID = createUniqueId();
+    return <li class="storage-usage-row" data-expanded={open()}>
+      <Button variant="ghost" class="storage-usage-main storage-usage-link" disabled={!allowed()} aria-expanded={open()} aria-controls={detailID}
+        onClick={() => setExpanded(open() ? null : row.id)} aria-label={i18n.t('storage.viewDetails', { owner: label('owners', row.id) })}>
+        <span class="storage-usage-icon" data-owner={row.id}><Dynamic component={ownerIcon(row.id)} /></span>
+        <span class="storage-usage-name">{label('owners', row.id)}</span>
+        <span class="storage-usage-measure"><span class="storage-usage-size">{size(entry())}</span>
+          <Show when={entry().complete && entry().present && entry().bytes > 0}><span class="storage-usage-track" aria-hidden="true"><span style={{ width: `${entry().bytes / max() * 100}%` }} /></span></Show>
+        </span>
+        <span class="storage-usage-action"><ChevronRight aria-hidden="true" /></span>
+      </Button>
+      <Show when={open()}><section id={detailID} class="storage-detail" aria-label={i18n.t('storage.detailsFor', { owner: label('owners', row.id) })}>
+        <div class="storage-detail-heading"><h3>{i18n.t('storage.breakdown')}</h3><span>{label('kinds', entry().kind)}</span></div>
+        <Show when={entry().complete && !pending(entry())} fallback={<p class="storage-overview-note">{i18n.t(pending(entry()) ? 'storage.pendingDetail' : 'storage.unavailableDetail')}</p>}>
+          <dl class="storage-detail-metrics">
+            <div><dt>{i18n.t('storage.fileSize')}</dt><dd>{bytes(entry().bytes)}</dd></div>
+            <div><dt>{i18n.t('storage.files')}</dt><dd>{entry().files.toLocaleString(i18n.locale())}</dd></div>
+            <div><dt>{i18n.t('storage.folders')}</dt><dd>{entry().directories.toLocaleString(i18n.locale())}</dd></div>
+          </dl>
+          <Show when={entry().parts?.length} fallback={<p class="storage-overview-note">{i18n.t(entry().present ? 'storage.noChildren' : 'storage.absent')}</p>}>
+            <div class="storage-parts"><For each={entry().parts}>{part => <div class="storage-part">
+              <span class="storage-part-name" title={part.name}><Dynamic component={part.kind === 'directory' ? Folder : FileCode} /><span>{part.name}</span></span>
+              <span class="storage-part-size">{bytes(part.bytes)}</span>
+              <span class="storage-part-track" aria-hidden="true"><span style={{ width: `${part.bytes / Math.max(1, entry().bytes) * 100}%` }} /></span>
+            </div>}</For>
+              <Show when={entry().other_count > 0}><div class="storage-part storage-part-other"><span>{i18n.t('storage.otherItems', { count: entry().other_count })}</span><span class="storage-part-size">{bytes(entry().other_bytes)}</span></div></Show>
+            </div>
+          </Show>
+        </Show>
+        <div class="storage-detail-location"><code>{entry().path}</code><CopyButton value={entry().path} /></div>
+        <div class="storage-detail-footer"><span><Show when={entry().sampled_at}>{i18n.t('storage.updatedAt', { time: time(entry().sampled_at) })}</Show></span>
+          <Show when={storageDestination(entry())}><Button size="sm" variant="outline" disabled={!allowed()} onClick={() => manage(entry())}>{i18n.t('storage.openOwner', { owner: label('owners', row.id) })}<ChevronRight class="size-3.5" /></Button></Show>
+        </div>
+      </section></Show>
+    </li>;
+  };
   return <SettingsSection variant="page" title={i18n.t('storage.title')}>
-    <div class="storage-overview" aria-busy={loading()}>
-      <div class="storage-overview-heading"><div><h2>{i18n.t('storage.usage')}</h2><p>{i18n.t('storage.measuredScope')}</p></div>
-        <Button size="icon" variant="ghost" icon={RefreshIcon} disabled={!allowed() || loading()} aria-label={i18n.t('storage.inspect')} onClick={() => void load()} />
-      </div>
-      <Show when={!props.canAdmin}><p class="storage-overview-note">{i18n.t('storage.adminOnly')}</p></Show>
-      <Show when={loading() && !entries()}><p role="status" class="storage-overview-note">{i18n.t('storage.loading')}</p></Show>
-      <Show when={failed()}><p role="alert" class="text-xs text-destructive">{i18n.t('storage.failed')}</p></Show>
-      <Show when={entries()}>
-        {/* IMPORTANT: Only completed location measurements produce numbers and
-            bars. Failed reads stay unavailable; never expose a partial prefix
-            or insert a changing summary paragraph above the stable list. */}
-        <SettingsList class="storage-usage-group"><ul class="storage-usage-list"><For each={observed()}>{entry => <UsageRow entry={entry} />}</For></ul></SettingsList>
-        <Show when={absent().length}><details class="storage-overview-details"><summary>{i18n.t('storage.absent')} <span>{absent().length}</span></summary><ul class="storage-usage-list"><For each={absent()}>{entry => <UsageRow entry={entry} />}</For></ul></details></Show>
-        <details class="storage-overview-details"><summary>{i18n.t('storage.locations')}</summary>
-          <ul class="storage-location-list"><For each={ordered()}>{entry => <li><div class="storage-location-label"><span>{label('owners', entry.id)}</span><CopyButton value={entry.path} /></div><code>{entry.path}</code><p>{label('kinds', entry.kind)}</p></li>}</For></ul>
-        </details>
-      </Show>
+    <div class="storage-overview">
+      <Show when={!props.canAdmin} fallback={<>
+        <div class="storage-overview-heading"><div><h2>{i18n.t('storage.usage')}</h2></div>
+          <Button size="icon" variant="ghost" icon={RefreshIcon} disabled={!allowed() || loading() || (!!snapshot()?.scanning && !failed())} aria-label={i18n.t('storage.inspect')} onClick={() => void load(true)} />
+        </div>
+        <div class="storage-capacity">
+          <div class="storage-capacity-top"><span class="storage-capacity-icon"><Database /></span><span>{i18n.t('storage.diskCapacity')}</span></div>
+          <Show when={snapshot()?.volume} fallback={<p class="storage-overview-note">{i18n.t(snapshot() ? 'storage.unavailable' : 'storage.loading')}</p>}>{volume => <>
+            <div class="storage-capacity-values"><div><strong>{bytes(volume().free)}</strong><span>{i18n.t('storage.available')}</span></div><span>{i18n.t('storage.diskTotal', { size: bytes(volume().total) })}</span></div>
+            <div class="storage-capacity-track" aria-hidden="true"><span style={{ width: `${Math.min(100, volume().used / Math.max(1, volume().total) * 100)}%` }} /></div>
+          </>}</Show>
+          <p>{i18n.t('storage.diskScope')}</p>
+        </div>
+        <div class="storage-list-heading"><h3>{i18n.t('storage.environmentData')}</h3><span role="status">
+          {failed() ? i18n.t('storage.paused') : snapshot()?.scanning ? i18n.t('storage.progress', { count: snapshot()!.completed, total: snapshot()!.entries.length })
+            : snapshot()?.sampled_at ? i18n.t('storage.updatedAt', { time: time(snapshot()!.sampled_at) }) : loading() ? i18n.t('storage.loading') : ''}
+        </span></div>
+        <Show when={failed()}><div class="storage-error" role="alert"><span>{i18n.t('storage.failed')}</span><Button size="sm" variant="outline" onClick={() => void load()} disabled={loading() || !allowed()}>{i18n.t('common.actions.retry')}</Button></div></Show>
+        <Show when={snapshot()} fallback={<div class="storage-skeleton" aria-hidden="true"><For each={[1, 2, 3, 4]}>{() => <div><span /><span /><span /></div>}</For></div>}>
+          {/* IMPORTANT: Only completed location measurements produce numbers and
+              bars. Failed reads stay unavailable; no partial prefix is a size. */}
+          <Show when={observed().length}><SettingsList class="storage-usage-group"><ul class="storage-usage-list"><For each={observed()}>{id => <UsageRow id={id} />}</For></ul></SettingsList></Show>
+          <Show when={absent().length}><details class="storage-overview-details"><summary>{i18n.t('storage.absent')} <span>{absent().length}</span></summary><SettingsList class="storage-usage-group"><ul class="storage-usage-list"><For each={absent()}>{id => <UsageRow id={id} />}</For></ul></SettingsList></details></Show>
+          <p class="storage-overview-footnote">{i18n.t('storage.measurementNote')}</p>
+        </Show>
+      </>}><p class="storage-overview-note">{i18n.t('storage.adminOnly')}</p></Show>
     </div>
   </SettingsSection>;
 }

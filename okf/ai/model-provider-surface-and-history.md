@@ -7,46 +7,40 @@ reviewed_at: "2026-11-06"
 ---
 # Summary
 
-Floret owns canonical provider history/rendering lineage; Redeven supplies models, prompts, permissions and ephemeral overlays. Hosted search projects action.sources URLs into Activity; Qwen retains its own shape. Published ResponsesOutput reconciles done and terminal events.
+Floret owns provider history/rendering lineage; host supplies models/prompts/policy/ephemeral overlays. Typed output reconciles terminal/done events and exact argument bytes. Activity is presentation,never replay state. History/account/model boundaries and frozen retries prevent silent reconstruction or effect replay.
 
 # Contract
 
 ## Tool argument ownership
-Floret owns syntax/schema validation and bounded correction. Gateway and Desktop model-source RPC v7 retain exact nonempty args_json, including malformed/non-object JSON; v6 peers are fenced before streaming. Object adapters retain args; dual authorities fail. Missing identity/arguments and incomplete streams are transport failures. Canonical rejection/feedback crosses history unchanged, without host repair or correction Activity. Only validated calls acquire execution/authorization/questions. Exhaustion preserves confirmed effects and offers explicit Retry.
 
-## Tool names
-[Tool permissions](tool-permission-runtime.md) owns canonical names and the final provider surface. Definitions, calls, execution, history and Flower use the same provider-safe names; no provider alias table or prompt/script rewriting. Historical name migration belongs to its released owner, not an execution-time fallback.
+Floret validates/corrects schemas. Gateway/Desktop sourceRPCv7 preserves nonempty args_json including malformed/nonobject;v6 fenced before stream. Object adapters retain args,dual authority fails. Missing ID/args/incomplete stream=transport failure. Canonical rejection/paired feedback unchanged,no host repair/Activity;only valid call authorizes/questions/executes. Exhaustion retains effects/explicit Retry. [Names](tool-permission-runtime.md) shared across provider/execution/history,no alias/prompt rewrite.
 
 ## Responses
-Strict OpenAI schemas make optional properties required/nullable and explicitly document null-as-omission. Restore only adapter-added nulls; canonical null/required fields and false/zero/empty remain meaningful. Canonical schemas/non-strict DeepSeek remain unchanged.
 
-Completed reasoning ciphertext wins; matching terminal items fill only missing/null/empty. Search done bytes win when only valid action.sources differ; never merge lists. Answer annotations are independent. Validate terminal-only fallback and retain ordered done events when terminal omits them. Duplicate done, identity/content/arguments/status/input/unknown-field/missing-item/byte violations remain strict.
+Strict OpenAI optional→required nullable,document omission;restore only adapter-added null,retain canonical null/required/false/0/empty. Non-strict DeepSeek unchanged. Completed reasoning ciphertext wins;matching terminal fills missing/null/empty only. Search done wins when only valid action.sources differ,no list merge;answer annotations independent. Terminal-only fallback validated,ordered done retained if omitted. Duplicate/ID/content/args/status/input/unknown-field/missing/byte faults strict.
 
-Map opaque SDK bytes and typed errors. CompleteWithDiagnostics exposes safe paths/boundary/counts/authority, never queries/URLs/values. Localized post-response.completed errors retain copyable safe conflict detail. Attempt epochs identify requests, not failed retries; validation cannot advance history/replay effects/change retry policy.
+Opaque SDK bytes/typed errors;CompleteWithDiagnostics exposes only safe path/boundary/count/authority,no values/queries/URLs. Localized post-completed conflict detail copyable. Attempt epochs are requests,not retries;validation cannot advance history/effects. PrepareResponsesHistory owns OpenAI/compatible/Qwen/ChatGPT:hosted receipts/ciphertext/functions survive disabled tools/search. Confirmed incomplete retains continuation snapshot;failed/interrupted none,ChatGPT rejects incomplete. Filter never advances.
 
-Floret PrepareResponsesHistory owns OpenAI/compatible/Qwen/ChatGPT replay. Hosted receipts, encrypted reasoning and functions survive disabled tools/search. Confirmed incomplete Responses retain length-continuation snapshots; failed/interrupted streams install none. ChatGPT rejects incomplete; filtering never advances history. Activity is not replay state.
+Measure full native input. Only explicit API-key OpenAI responses_continuation+engine permission allows ID/suffix;others full. Freeze choice/request on retry,rejected ID never drops evidence,explicit config can force full. ChatGPT keeps OAuth/namespace/WS/upstream state. Old ID-only opt-in missing bytes unrecoverable,new state full envelopes,removal needs future-major migration. Prefix change clears IDs/suffix;upstream isolates model/account/secrets. Retry/Fork preserves facts/tools,clears source. CommitAssistant binds full text once before ordered functions;old split prefixes readable,remap only native-proven whitespace/save next success. Changed role/content/tool/namespace/order fails,no reset/replay. Safe history_detail carries reason/0based positions/count/allowlisted fields through IPC;distinguish pre-network from post-commit,manual Retry without unrelated setup.
 
-Measure full native input. Only explicit API-key OpenAI responses_continuation plus Engine permission enables response-ID/suffix; others use full input. Freeze request/choice across transport retries. Rejected IDs cannot drop evidence; explicit config may force full replay. ChatGPT retains namespace/OAuth/WebSocket/published state. Historical ID-only states remain opt-in but missing bytes are unrecoverable; new state stores full upstream envelopes. Reader removal needs a future-major migration. Prefix changes discard stale IDs/suffix; upstream isolates model/account/secrets. Manual Retry/Fork preserve facts/tools and clear source state.
-
-CommitAssistant binds full text once before ordered functions. Old split bindings remain readable at saved prefixes; remap only native-proven whitespace coordinates and save on next successful commit. Preserve search/reasoning/phases; changed role/content/tool/namespace/order fails without reset/replay. ResponsesHistoryError exposes safe reason, zero-based record/canonical positions, counts and allowlisted fields through history_detail/Desktop RPC. Both hosts distinguish pre-network preparation from post-response commit and show details/manual Retry without unrelated setup.
-
-Append-only lineage keys provider/model/reasoning/prompt/local-hosted tools/adapter/context policy/state compatibility. Flower uses saved Activity or neutral display, never unknown JSON/arguments.
+Append-only lineage binds provider/model/reasoning/prompt/tools/adapter/context/state compatibility. Display saved Activity/neutral,not arbitrary JSON.
 
 ## Measurement/recovery
-Floret EstimateRenderedRequest owns provider rendering/signatures and vocabulary-backed counts; unknown models use an explicit multilingual BPE proxy. Server rendering may differ; no host calibration/preflight. [Measurement](model-context-usage-and-compaction.md#request-measurement) owns frozen-prefix pressure/accounting; [recovery](model-request-recovery.md) owns retries/deadlines/diagnostics.
+
+Floret renders/signs/counts with vocabulary or explicit multilingual BPE proxy,no host calibration/preflight. Server may differ;[usage](model-context-usage-and-compaction.md) and [recovery](model-request-recovery.md) own accounting/retry.
 
 ## Anthropic
-Published Floret owns HTTP/SSE, frozen cache hints, authorized attachments and signed output; Redeven maps public content/controls/usage/events. Brand implies no behavior. Engine allows at most four ephemeral cache markers, separate from opaque state. Cache-off retains signed history; secret changes clear reuse.
 
-Completed output survives continuation/restart. Retry/Fork/compaction retain facts and clear source without invented thinking/answer conversion. Frozen retries resolve no attachments and use new attempt IDs. Usage separates uncached/read/write; measured input requires complete partitions and no transformed hosted/signed input, otherwise estimate. Failed streams preserve billing without history advance. Structured HTTP errors/exact limits remain diagnostic.
+Upstream owns HTTP/SSE/cache/attachments/signed output,host typed mappings. Max4ephemeral cache markers,not opaque state;cache-off retains signed history,secret change clears reuse. Completion survives restart/continuation;Retry/Fork/compaction preserve facts/clear source,no invented thinking conversion. Frozen retry resolves no attachments/new attemptID. Separate uncached/read/write usage,measured only complete partitions/no transformed hosted-signed input,else estimate. Failed stream bills without history advance,structured errors/limits diagnostic.
 
 ## DeepSeek temporary images
-Published Floret owns upload/validation/expiring reuse/accounting/frozen replay. Explicit official HTTPS root (/v1 allowed): one-hour expiry, 48MiB request. Custom endpoints remain inline/32MiB. Runtime/Desktop independently scope reuse by provider identity; endpoint/credential changes select a new owner. Rotation uses HMAC-SHA256 with random local key, never reusable plain credential hashes. Reauthorize each preparation; no host file-ID persistence/migration. Explicit missing/expired references permit one upstream re-preparation; quota/upload/media errors never enter summary loops.
+
+Upstream upload/validation/expiring reuse/accounting/replay. Official explicit HTTPS root(/v1 allowed):1h/48MiB;custom inline32MiB. Runtime/Desktop independently bind provider owner,endpoint/credential change rotates. HMAC-SHA256/random local key,not reusable plain credential hash. Reauthorize preparation,no host fileID storage/migration. Exact expired/missing allows one upstream reprepare;quota/upload/media never summary loops.
 
 # Boundaries
 
-Redeven maps typed state, never persists provider envelopes, reconstructs history or infers UI authority. [Context usage](model-context-usage-and-compaction.md#usage-and-recovery) owns accounting/compaction/capacity.
+Host never stores provider envelopes,reconstructs history or infers authority. Canonical owners retain capacity/compaction.
 
 # Evidence
 
-internal/ai/model_gateway_result_test.go and desktop_model_source_test.go preserve malformed/non-object/large-integer arguments and reject dual authority. flower_{control,argument}_correction_integration_test.go cover real transport, correction, questions, exhaustion, restart and Retry without replay. model_gateway_tool_names_test.go checks all provider routes/canonical identities and unchanged arguments/schemas/retries. Responses output/restart tests cover sources, citations, Activity, Goal/Fork/Retry; synthetic hosted-search tests use no production state. Anthropic tests cover wire/usage/cache/secrets/frozen identity, signed/redacted history, attachments and cancellation.
+Gateway/Desktop result/name,flower correction,Responses restart and Anthropic tests cover exact malformed/large-int arguments,wire/usage/signed history,attachments/cancel/restart/Retry without replay. Hosted-search fixtures use no production state.

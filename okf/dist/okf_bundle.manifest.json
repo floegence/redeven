@@ -2,8 +2,8 @@
   "schema_version": 3,
   "okf_version": "0.2",
   "concept_count": 244,
-  "section_count": 737,
-  "evidence_count": 204,
-  "bundle_sha256": "94279547cbea94f26488a570c9171c187a9abeba3b8b53913dfe480f268f4104",
-  "source_sha256": "c4692970e3b8c76fa53755587de4720c792215fa5117c3c12fb03c976feb1266"
+  "section_count": 735,
+  "evidence_count": 198,
+  "bundle_sha256": "ff1dc281426a27af2553f286a6e9541a4393c7d876379cb473cdee2958fa39d0",
+  "source_sha256": "3635451af55fd140bf983b13b1d8d7ac0e6aab8ccea20d733618af54abbeca74"
 }

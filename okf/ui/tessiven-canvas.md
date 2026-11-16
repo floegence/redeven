@@ -7,56 +7,42 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Published Floe owns graph layout, routing and interaction mechanics. Tessiven supplies topology, document navigation, lifecycle actions and Flower context. Adapters preserve identity and selection; failures stay visible without switching routes. Reading saved documents never changes revisions or resource authority.
+Published Floe owns graph mechanics; Tessiven supplies topology,document navigation,lifecycle and Flower context. Saved-document reads change neither revision nor authority. Adapters preserve identity/selection and failures stay visible without route substitution. Canvas-owned conversations retain canonical execution and independent drafts.
 
 # Contract
 
 ## Canvas surfaces
-Connected environments follow [scoped operations](../ai/tessiven-runtime-operations.md#runtime-operations). Distinct infrastructure responsibilities have distinct icons; repeated instances share an icon.
 
-### Canvas lifecycle actions
-Cards/rows share More and pointer/keyboard open, pin/unpin, tags, archive/restore and confirmed Delete; details retain lifecycle menus. Floe owns controls/view preference. KeepAliveStack retains visited views lazily; inactive views cannot focus. Previews suspend locally, never the page. Rows reconcile by ID. Read-only/disconnected users cannot mutate. Pins occupy a separate top section, excluded below; their icon unpins directly and retains keyboard position. Tags offer suggestions, add/remove, Save/errors; Cancel discards. Filters survive view switches; archive is reversible.
+[Scoped operations](../ai/tessiven-runtime-operations.md) owns environments. Distinct responsibilities use distinct icons,repeated instances share. Cards/rows/details expose More,keyboard/pointer open,pins,tags,archive/restore,confirmed Delete. Published controls/view preference and lazy KeepAlive retain visited views,inactive unfocusable,preview suspension local,keyed rows,readonly/disconnect no mutation. Pins separate top section with direct unpin/focus retention. Tags suggestions/add/remove/Save/error,Cancel discards;filters survive mode,archive reversible.
 
-Delete confirmation names the canvas, permanent version/conversation removal and preserved services/references. Cancel/Escape do nothing; submission fixes target/version and blocks dismissal. Busy/stale errors remain for settlement or latest-version review. Partial cleanup retains explicit retry across restart. Success releases cached Flower state and returns to the library; invalidation closes externally deleted canvases. [Storage lifecycle](../architecture/tessiven-canvas-contract.md#permanent-deletion) owns cleanup.
+Delete names permanent versions/conversations and retained services/references. Cancel/Escape no effect,submit freezes version/target/disables dismissal. Busy/stale requires settlement/review;partial cleanup retry survives restart. Success releases Flower cache/library;external deletion invalidates. [Storage lifecycle](../architecture/tessiven-canvas-contract.md#permanent-deletion) owns effects.
 
-### Empty canvas prompts
-New canvas opens a local composer draft, without creating a canvas, version or conversation. Returning/reopening retains that draft within the page lifetime; examples, references and empty sends never persist. No history/export/lifecycle actions appear before creation. Existing empty canvases are preserved.
-
-First explicit Send (or Goal submission) resolves the draft through the existing idempotent create endpoint. A stable local scope retains text/references across real identity assignment; no provisional canvas ID crosses the API. Frozen turn input and provisional settings receive the real canvas/context before canonical admission. Create retries keep one request/payload; admitted-turn retries use the canonical outbox. Late completion updates its original session without navigating another view.
-
-Compact examples fill/focus one composer without sending. Localized prompts name Tessiven, components, relationships, validation/save and evidence/operation boundaries. Send never expands prompts invisibly.
-
-Illustrative architecture claims no real resources or required project directory. Connected-service examples use authorized read-only discovery and disclose uncertainty. Examples wrap above the measured composer. Submission hides them immediately, leaving the empty graph until saved content arrives; existing conversations never redisplay them.
-
-Reference directory is available in fresh/existing conversations. Flower's published picker and draft-reference owner retain text and working directory. Confirmation adds a removable normalized/deduplicated absolute directory without sending; cancel/failure adds nothing. Canvas, filesystem scope or interaction changes close stale pickers instead of retargeting them.
+New canvas is local draft until explicit Send/Goal;examples/references/empty input create nothing. Reopen retains lifetime draft,precreation has no history/export/lifecycle,existing empty canvases preserved. Idempotent create freezes request/payload,assigns real canvas/context to frozen turn/settings before canonical admission,no provisional API ID. Local scope retains input;create retries vs canonical outbox stay distinct,late receipt never navigates another session. Examples fill/focus only,localized Tessiven/components/relations/validation/evidence boundaries,no hidden prompt expansion. Illustration claims no resources/required project directory;connected examples use authorized discovery/uncertainty. Examples wrap above measured composer,hide at submission until saved graph,never return for existing chat. Directory picker adds normalized deduped removable absolute ref without cwd/text/send;scope/interaction changes close rather than retarget.
 
 ## Navigation and rendering
-Canvas/thumbnail share Floe layout/visibility. Saved positions order within rank; isolated positioned nodes count toward fit. Listing, events and deep links await authenticated Environment access. Reconnect never replays consumed navigation, resets selection or queues mutations.
 
-Overview/thumbnails show root scope with one directed connector per endpoint pair; host focus retains internal relations without group self-loops. Expand/collapse reflows once, retains selection/enclosing group and never saves. Tests count grouped/ungrouped hosts.
+Canvas/thumbnail share upstream layout/visibility;positions order within rank,isolated positioned nodes included in fit. Listing/events/deeplinks await auth;reconnect neither replays navigation nor clears selection/queues mutation. Root overview has one directed connector/endpoint pair;host focus retains internal relations,no group self-loop. Expand/collapse reflows once/preserves selection/enclosing group,never saves.
 
 ## Document reading
-View document lazily shows exact saved YAML in Floe's read-only themed code viewer with line numbers, guides, folding/find, default wrap and explicit wrap toggle. Escape closes find before dialog. Filename identifies canvas/version; copy/export preserve original bytes. Plain source stays readable during loading; clipboard failures stay visible. Inspection never changes versions.
+
+View exact saved YAML lazily in themed read-only viewer with lines/guides/fold/find/default wrap/toggle. Find Escape precedes dialog. Filename binds canvas/version;copy/export original bytes,plain source readable while loading,clipboard errors visible,no revision writes.
 
 ## Relationship summaries
-Canonical root endpoints, granularity, kind, exact protocol and locality determine aggregation. Canvas/thumbnail share projections; raw relation counts do not expand every group header. Hover/focus never opens popups and lists never silently truncate at 100 references.
+
+Aggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. No raw-count expansion of all headers,hover/focus popups or100-reference truncation.
 
 ## Flower replies
-One themed surface spans title/transcript/composer. End padding keeps final choices readable; actions stay outside fading.
 
-Each canvas owns multiple conversations and exactly one active root. More offers new/history (active indicator), settings, subagents, available Computer actions and files. Desktop permits exact query-free flower-threads GET through the existing Runtime adapter. Activate history before opening composer; new drafts replace active identity only at canonical admission. Returning retains drafts; copy/export/explicit fork remain shared across hosts.
-
-Root/child work blocks switching/new; server rejects stale activation without cancelling work or losing selection/errors. Live canvas metadata owns activation. Late admission refreshes it instead of reposting selection. Visibility/navigation preserves drafts. Ordinary navigation never renders canvas conversations through stale ThreadID or live receipts. Existing content waits for product metadata; provisional create receipts retain submitted ownership. Messages, tools, questions, approvals and errors remain canonical; existing canvases open the combined window directly.
+One themed title/transcript/composer,end padding preserves choices/actions outside fade. Many chats/one active root;More new/history(active)/settings/children/available Computer/files. Desktop exact query-free flower-threads GET. Activate history before composer,new draft activates only on admission. Preserve drafts/copy/export/fork. Busy root/child blocks switching/new;409 retains selection/error without cancellation. Live metadata owns activation,late receipt refreshes not reposts. Never expose canvas chat through stale ordinary IDs/live receipts;existing content waits metadata,provisional receipt retains submitted owner. Canonical messages/tools/input/approval/errors,existing canvas opens combined window.
 
 # Boundaries
 
-iOS bundles shared TessivenGraph/published Floe. Validate loading/rendered/failure/immutable-selection messages against canvas/version/objects before details or Flower. Ask focuses without sending; opening failure never substitutes routes.
-
-Authored groupLayouts use Floe's shared mapper, never a second engine/menu. Browsing changes scenes, not topology/versions. Worker faults cannot invent routes; culling cannot alter inspectable models. Native hosts share summary browsing, exact-object callbacks and foundation/graph styles. Canonical indexes/Sets bound aggregation without duplicate routers.
+iOS shares TessivenGraph/Floe and validates canvas/version/object messages. Ask focuses without sending;failure no fallback route. Shared groupLayouts mapper,no extra engine/menu/router. Scene navigation never edits topology,culling never drops inspectable model,canonical indexes/Sets bound aggregation. Native hosts share exact callbacks/styles.
 
 ### Product verification
-Rendered/dev-server fixtures do not certify connected Env. Both hosts must send, stream canonically and exercise reply menus through owned fixtures. `scripts/check_tessiven_model.mjs` qualifies actual Runtime/provider create, exact edit, history, deep-link reload, narrow/dark views, restart and same-thread continuation. `TestE2E_TessivenRealProviderCreateEditRestart` records context and tool receipts. Neither establishes native Desktop process management; isolated real service lifecycle and authority/unknown-effect checks cover that boundary. Temporary credentials are removed and source profiles stay byte-identical.
+
+Dev-server rendering is not connected Env proof. Both hosts must send/stream/menus;check_tessiven_model.mjs and TestE2E_TessivenRealProviderCreateEditRestart cover actual provider create/edit/history/reload/narrow/dark/restart/context receipts. Native process management requires separate real-service/authority/unknown checks. Remove credentials,keep source profiles unchanged.
 
 # Evidence
 
-Env browser suites `tessiven-organization`, `tessiven-deferred-creation`, `tessiven-library`, `tessiven-directory-reference`, `tessiven-document` and `tessiven-lifecycle` verify deferred persistence, identity/retry isolation, drafts/references, prompts/layouts, picker scope, source and lifecycle actions. Desktop's `desktopShellServiceCanvasWindowIPC.ts` and main process own identity-only native request/ACK; native acceptance covers open/repeat/close/reopen and invalid rejection.
+tessiven organization/deferred/library/reference/document/lifecycle browser suites and Desktop service-canvas IPC cover exact identity/drafts/geometry/retries/native open-close-invalid paths.

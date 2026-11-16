@@ -8,23 +8,16 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Historical runs follow [the acceptance contract](computer-use-qualification.md). Worktree passes do not replace exact-main checks, certify arbitrary applications or erase failures. Retained diagnostics exclude private text and pixels. Each result keeps its original platform, source identity, acceptance boundary and unresolved limitations.
+Historical Computer Use outcomes are scoped to original provider/platform/build. Passing later fixtures never erase model,measurement,transport or authority failures. Raw private bytes remain outside Git and complete run tables remain in Git history. Canonical results plus independently observed effects,not HTTP status/model prose,establish execution.
 
 # Contract
 
-Bind evidence to platform, provider and build; neither one adapter nor HTTP 200 certifies cross-platform success.
-
-# Boundaries
-
-Source runners define pass/fail; the acceptance contract defines cleanup and scope.
+[Qualification](computer-use-qualification.md) owns acceptance/cleanup; [provider](computer-use-provider-evidence.md),[media](computer-media-read-qualification.md),[drag](computer-drag-qualification.md) and [performance](computer-use-performance.md) own specific lanes. Configured Flash1017 does not verify remote weights.
 
 # Evidence
 
-Historical results use configured deepseek-flash (locally Flash1017; remote weights unverified). Private canonical bytes and full per-run counts remain outside Git; Git history retains superseded tables. No universal reliability claim follows.
+November3 observations6/8 failed reader/unsupported frame_refs; corrected runs separate. GSC/Cloudflare retained login,proxy,helper,selection,script/stale failures; aggregate repair did not qualify all accounts. GSC signed out/stopped. November2 conditional reads19/19→21/21 were browser-only;22-type43/44 still retained locator/argument/content/single-call violations. October27–29 canonical reload/restart/approval/cancel held one effect,while model scroll/fields retained positional/variable/multipage/native-text/role failures. Floret7.88 retained invented namespaces/measurement defects. Earlier7.87 successes coexisted with DSML/totals/stale/final/transition failures; repaired66/66 did not erase them. Real zoom/scale57/57 still had malformed onclick18/19; native pixels required fixture repair,ResizeObserver warnings remained,live callbacks prevented VM reuse.
 
-- November 3: observations 6/8 retained a reader mismatch and repeated unsupported frame_refs calls. Corrected-reader and later single-save passes are separate. Connected Chrome GSC/Cloudflare suffered login, proxy, helper, connection, selection, script and stale-reference failures; rebuilt aggregate/sample checks do not qualify all account data. GSC was signed out/stopped. Published Floret 7.102.0 passed scoped navigation/sandbox/Service/UI checks; missing-installation and timeout attempts remain failed.
-- November 2: conditional-read fixes reached 19/19 then 21/21 browser scope, native unqualified. Production 22-type runs retained locator, argument, public-content and single-call violations even at 43/44. Later public and same-parent passes never replace them.
-- October 27–29: canonical Service/UI retained one effect through reload, restart, question, retry and cancellation, including stalled post-click work. Scroll and field-integrity model lanes retained positional, variable, multipage, native-text and role/snapshot failures after corrections. Floret 7.88.0 retained invented visual namespaces and measurement defects.
-- Earlier Floret 7.87.x: browser/native/download and batch successes coexist with DSML, totals, stale-ref, final-answer and transition failures. Facade repair reached 66/66 only after earlier failures. Native decoded-pixel/input cases required fixture corrections and retained ResizeObserver warnings. Coordinates passed 57/57 real zoom/scale/offset cases, but malformed onclick remained 18/19; live callbacks precluded VM reuse. Prompt size reduction proves no token, latency or reliability gain.
+# Boundaries
 
-Platform staging, picker, native foreground and combined model lanes qualify separately. [Media](computer-media-read-qualification.md), [drag](computer-drag-qualification.md), [provider](computer-use-provider-evidence.md) and [performance](computer-use-performance.md) own their evidence; canonical contracts determine success.
+No universal reliability,token/latency gain,cross-platform or exact-main certification. Picker/foreground/Linux/combined-model lanes remain separate; original failed setup/timeouts and source identities remain in history.

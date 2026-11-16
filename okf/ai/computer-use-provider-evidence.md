@@ -8,25 +8,16 @@ reviewed_at: "2026-11-03"
 ---
 # Summary
 
-Historical runs support [qualification](computer-use-qualification.md) only for their declared platform, provider and build scope. Canonical results and independently observed effects establish execution. Original model, measurement and transport failures remain distinct from subsequent passing runs; no result certifies arbitrary applications.
+Provider evidence qualifies named builds/platforms only. Preserve original failures separately from corrected assertions and later runs. Configured deepseek-flash/Flash1017 is a local alias,not proof of remote weights. Canonical receipts and independent effects establish execution; account bytes stay private and full run records remain in Git history.
 
 # Contract
 
-Keep failed and subsequent runs distinct; canonical results and independent effects establish execution, not model prose.
-
-# Boundaries
-
-Browser evidence excludes native platforms; provider names do not verify remote weights. Account data stays outside Git.
+Follow [qualification](computer-use-qualification.md),never infer arbitrary-app/native reliability from browser success.
 
 # Evidence
 
-Configured deepseek-flash identifies local Flash1017, not verified remote weights. Original reports and request/error counts remain private or in Git history; later passes never replace failures.
+November2 source2627dbced:34/40 retained four model deviations,Wikipedia timeout,missed image assertion;public5/6,corrected6/6 separate. Floret7.100.1:22/24 stale navigation/omitted wait;later seven missing-install lanes passed,but original removal races proved no ordinary rejection;final23/24 retained undefined variable. October29:23/24 preserved six fault prefixes/stopped input,wrong content_wait remained despite later image passes. October26:60/60 included model/required errors,one click/image/no save replay;51/60 and59/60 remain adverse predecessors.
 
-- November 2 lifetime source 2627dbced: 34/40 strict tasks retained four model deviations, a Wikipedia timeout and a missed valid image assertion; public content was 5/6. Corrected emit:false/visual assertions and subsequent 6/6 public checks are separate. Protocol, sandbox, relocation and examples passed with picker/opt-in skips.
-- Floret 7.100.1: 22/24 retained stale-navigation and omitted-wait failures. Empty-helper checks passed; seven missing-installation lanes passed later. Original removal-race cases could not prove ordinary rejection; corrected empty-helper tests did. Final 23/24 still retained an undefined variable before one wheel.
-- October 29: 23/24 preserved six faults' completed prefixes and stopped input, but content_wait used wrong arguments/unqualified value. Separate image/anchor passes did not replace it.
-- October 26: 60/60 tasks included required and model errors, one click/image and no save replay. Earlier 51/60 and 59/60 remain separate.
+# Boundaries
 
-Carrier/contract/extension fixtures cover large reference sets, geometry, stale/live frames and partial effects. Native Mac checks are separate; Linux native, multimonitor and combined Desktop/Native Messaging/Service were excluded. Emulated scale is not real zoom; debugger detach is not focus-loss proof. No paired-performance claim.
-
-Runners: [product](../../internal/envapp/ui_src/scripts/checkDesktopComputerStage.mjs), [private](../../internal/envapp/ui_src/scripts/checkDesktopPrivateComputer.mjs), [connected](../../internal/envapp/ui_src/scripts/checkDesktopSystemBrowser.mjs). [Historical evidence](computer-use-qualification-evidence.md) retains other platform failures.
+Carrier/contract tests cover reference sets/frames/partial effects,not Linux/multimonitor/combined Desktop+NativeMessaging+Service. Emulated scale is not zoom,debugger detach not focus loss,no paired-performance claim. Product/private/connected runners are checkDesktopComputerStage,checkDesktopPrivateComputer,checkDesktopSystemBrowser; [history](computer-use-qualification-evidence.md) retains other limits.

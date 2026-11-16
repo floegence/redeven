@@ -1,7 +1,15 @@
 import type { SettingsSection } from '../../../../../../settings_ui/src/settingsSession';
 import type { EnvSurfaceId } from '../../envViewMode';
 
-export type StorageEntry = Readonly<{ id: string; path: string; kind: string; backup: string; bytes: number; complete: boolean; present: boolean }>;
+export type StoragePart = Readonly<{ name: string; kind: string; bytes: number; files: number }>;
+export type StorageEntry = Readonly<{
+  id: string; path: string; kind: string; backup: string; bytes: number; complete: boolean; present: boolean;
+  sampled_at: number; files: number; directories: number; parts: readonly StoragePart[] | null; other_bytes: number; other_count: number;
+}>;
+export type StorageSnapshot = Readonly<{
+  entries: readonly StorageEntry[]; scanning: boolean; completed: number; sampled_at: number;
+  volume: Readonly<{ total: number; free: number; used: number }> | null;
+}>;
 export type StorageDestination = Readonly<
   { kind: 'settings'; section: SettingsSection } | { kind: 'surface'; surface: EnvSurfaceId }
   | { kind: 'plugins' } | { kind: 'files'; path: string } | { kind: 'workbench' } | { kind: 'canvas' }

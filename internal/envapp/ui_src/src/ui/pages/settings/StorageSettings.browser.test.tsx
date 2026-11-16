@@ -2,20 +2,22 @@ import '../../../index.css';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import axe from 'axe-core';
 import { I18nProvider } from '../../i18n';
 import { writeStoredLanguagePreference } from '../../i18n/storage';
 import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../../i18n/storageKey';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { StorageSettings } from './StorageSettings';
-import type { StorageEntry } from './storageOverview';
+import type { StorageEntry, StorageSnapshot } from './storageOverview';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../../services/localApi', () => ({ fetchLocalApiJSON: request }));
 let dispose: (() => void) | undefined;
 let host: HTMLDivElement;
 afterEach(() => { dispose?.(); host?.remove(); request.mockReset(); localStorage.removeItem('storage-design-theme'); localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY); document.documentElement.classList.remove('dark'); });
-const entry = (id: string, bytes = 3456789, extra: Partial<StorageEntry> = {}): StorageEntry => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes, complete: true, present: true, ...extra });
-function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'de-DE' = 'en-US', dark = false) {
+const entry = (id: string, bytes = 3456789, extra: Partial<StorageEntry> = {}): StorageEntry => ({ sampled_at: 1794801600000, files: 128, directories: 4, parts: [{ name: 'packages', kind: 'directory', bytes: Math.floor(bytes * .8), files: 100 }, { name: 'state', kind: 'directory', bytes: bytes - Math.floor(bytes * .8), files: 28 }], other_bytes: 0, other_count: 0, id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes, complete: true, present: true, ...extra });
+const snapshot = (entries: StorageEntry[], extra: Partial<StorageSnapshot> = {}): StorageSnapshot => ({ entries, scanning: false, completed: entries.length, sampled_at: 1794801600000, volume: { total: 1000000000000, free: 640000000000, used: 360000000000 }, ...extra });
+function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'zh-TW' | 'de-DE' = 'en-US', dark = false) {
   writeStoredLanguagePreference(locale);
   host = document.createElement('div');
   Object.assign(host.style, { width: '320px', maxWidth: '100%', padding: '16px' });
@@ -25,32 +27,51 @@ function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'de-D
   dispose = render(() => <I18nProvider><FloeProvider config={{ theme: { storageKey: 'storage-design-theme', defaultTheme: dark ? 'dark' : 'light' } }}><StorageSettings canAdmin={allowed()} active={visible()} scope={scope()} onManage={manage} /></FloeProvider></I18nProvider>, host);
   return { setAllowed, setVisible, setScope, manage };
 }
-it('loads immediately, orders observed sizes and opens the exact owner without exposing details by default', async () => {
-  request.mockResolvedValue({ entries: [entry('skills', 500), entry('plugins', 3456789, { path: '/very-long-environment-root/'.repeat(6), complete: false }), entry('runtime', 0, { complete: false, present: false })] });
+it('opens statistics before offering explicit feature navigation', async () => {
+  request.mockResolvedValue(snapshot([entry('plugins'), entry('skills', 500)]));
   const { manage } = mount();
-  await expect.element(page.getByRole('button', { name: 'Manage Application plugins' })).toBeVisible();
-  expect(request).toHaveBeenCalledOnce();
+  const row = page.getByRole('button', { name: 'View Application plugins storage' });
+  await expect.element(row).toBeVisible();
   expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Application plugins');
-  expect(host.textContent).not.toContain('lower bound');
-  expect(host.textContent).not.toContain('≥');
-  expect(host.querySelector('.storage-usage-list li .storage-usage-size')?.textContent).toBe('Unavailable');
-  expect(host.querySelector('.storage-usage-list')?.textContent).toContain('Unavailable');
-  expect(host.querySelector('details[open]')).toBeNull();
-  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
-  await page.getByRole('button', { name: 'Manage Application plugins' }).click();
+  expect(host.querySelector('.storage-detail')).toBeNull();
+  await row.click();
+  expect(manage).not.toHaveBeenCalled();
+  await expect.element(page.getByRole('region', { name: 'Storage details for Application plugins' })).toBeVisible();
+  await expect.element(page.getByText('Storage breakdown', { exact: true })).toBeVisible();
+  expect(host.querySelector('.storage-detail')?.textContent).toContain('packages');
+  expect(host.querySelector('.storage-detail')?.textContent).toContain('128');
+  await page.getByRole('button', { name: 'Open Application plugins', exact: true }).click();
   expect(manage).toHaveBeenCalledWith({ kind: 'plugins' });
-  await page.getByText('Storage locations', { exact: true }).click();
-  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth + 1);
+  await row.click();
+  expect(host.querySelector('.storage-detail')).toBeNull();
+});
+it('shows capacity and completed locations while polling, preserving expanded content and keyboard focus', async () => {
+  const initial = snapshot([entry('plugins', 0, { complete: false, present: false, sampled_at: 0 }), entry('skills', 500)], { scanning: true, completed: 1, sampled_at: 0 });
+  request.mockResolvedValueOnce(initial).mockResolvedValue(snapshot([entry('plugins'), entry('skills', 500)]));
+  mount();
+  await expect.element(page.getByText('640 GB', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('Updating · 1/2', { exact: true })).toBeVisible();
+  const row = page.getByRole('button', { name: 'View Application plugins storage' });
+  await row.click();
+  await expect.element(page.getByText('This location is being measured. You can keep browsing.', { exact: true })).toBeVisible();
+  const element = host.querySelector('[aria-expanded=true]');
+  await expect.poll(() => request.mock.calls.length).toBe(2);
+  expect(host.querySelector('[aria-expanded=true]')).toBe(element);
+  expect(document.activeElement).toBe(element);
+  expect(host.querySelector('.storage-detail')?.textContent).toContain('packages');
+  await userEvent.keyboard('{Enter}');
+  expect(host.querySelector('.storage-detail')).toBeNull();
+  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Application plugins');
 });
 it('does not read before presentation or without administrator access', async () => {
-  request.mockResolvedValue({ entries: [] });
+  request.mockResolvedValue(snapshot([]));
   const { setAllowed, setVisible } = mount(false, false);
   setVisible(true); expect(request).not.toHaveBeenCalled();
   setAllowed(true); await expect.poll(() => request.mock.calls.length).toBe(1);
 });
 it.each(['permission', 'scope', 'hidden', 'unmount'] as const)('fences late inventory on %s changes', async reason => {
   let finish!: (value: unknown) => void;
-  request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValue({ entries: [] });
+  request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValue(snapshot([]));
   const control = mount();
   await expect.poll(() => request.mock.calls.length).toBe(1);
   const signal = request.mock.calls[0][1].signal as AbortSignal;
@@ -58,49 +79,84 @@ it.each(['permission', 'scope', 'hidden', 'unmount'] as const)('fences late inve
   if (reason === 'scope') control.setScope('environment-b');
   if (reason === 'hidden') control.setVisible(false);
   if (reason === 'unmount') { dispose?.(); dispose = undefined; }
-  finish({ entries: [entry('plugins', 1, { path: '/secret-path' })] });
+  finish(snapshot([entry('plugins', 1, { path: '/secret-path' })]));
   await Promise.resolve(); await Promise.resolve();
   expect(signal.aborted).toBe(true);
   expect(host.textContent).not.toContain('/secret-path');
   expect(host.querySelector('.storage-usage-link')).toBeNull();
 });
-it('retains the last inventory after a failed refresh and offers retry', async () => {
-  request.mockResolvedValueOnce({ entries: [entry('skills', 1)] }).mockRejectedValueOnce(new Error('offline'));
+it('clears published details on permission and scope loss and stops polling when hidden', async () => {
+  request.mockResolvedValue(snapshot([entry('plugins', 1, { path: '/secret-path' })], { scanning: true }));
+  const control = mount();
+  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  expect(host.textContent).toContain('/secret-path');
+  control.setVisible(false);
+  await new Promise(resolve => setTimeout(resolve, 850));
+  expect(request).toHaveBeenCalledOnce();
+  control.setAllowed(false);
+  expect(host.textContent).not.toContain('/secret-path');
+  control.setVisible(true); control.setAllowed(true);
+  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  control.setScope('environment-b');
+  expect(host.querySelector('.storage-detail')).toBeNull();
+});
+it('retains measurements and expansion after a failed refresh and offers retry', async () => {
+  request.mockResolvedValueOnce(snapshot([entry('skills', 1)])).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(snapshot([entry('skills', 500)]));
   mount();
-  await expect.element(page.getByRole('button', { name: 'Manage Managed skills' })).toBeVisible();
+  await page.getByRole('button', { name: 'View Managed skills storage' }).click();
   await page.getByRole('button', { name: 'Inspect storage', exact: true }).click();
+  expect(request.mock.calls[1][0]).toBe('/_redeven_proxy/api/storage?refresh=1');
   await expect.element(page.getByRole('alert')).toBeVisible();
-  await expect.element(page.getByRole('button', { name: 'Manage Managed skills' })).toBeVisible();
+  await expect.element(page.getByText('Storage breakdown', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.poll(() => host.querySelector('.storage-usage-size')?.textContent).toBe('500 byte');
 });
-it('keeps missing locations collapsed and never offers a generic cache deletion', async () => {
-  request.mockResolvedValue({ entries: [entry('skills', 0, { present: false }), entry('cache', 50)] });
-  mount();
-  await expect.element(page.getByText('Cache', { exact: true }).first()).toBeVisible();
+it('keeps missing locations collapsed, and cache statistics never offer generic deletion or navigation', async () => {
+  request.mockResolvedValue(snapshot([entry('skills', 0, { present: false }), entry('cache', 50)]));
+  const { manage } = mount();
+  await page.getByRole('button', { name: 'View Cache storage' }).click();
   expect(host.querySelector('details')?.open).toBe(false);
-  expect(host.querySelector('.storage-usage-list')?.querySelector('button')).toBeNull();
+  expect(host.querySelector('.storage-detail-footer button')).toBeNull();
+  expect(manage).not.toHaveBeenCalled();
+  await userEvent.click(host.querySelector('details > summary')!);
+  await page.getByRole('button', { name: 'View Managed skills storage' }).click();
+  expect(host.querySelector('details .storage-detail')).not.toBeNull();
 });
-
-it('refreshes after returning from management while retaining the last observation', async () => {
-  request.mockResolvedValueOnce({ entries: [entry('skills', 100)] }).mockResolvedValueOnce({ entries: [entry('skills', 500)] });
+it('does not present failed or unmeasured bytes as statistics', async () => {
+  request.mockResolvedValue(snapshot([entry('plugins', 123456789, { complete: false }), entry('runtime', 0, { complete: false, present: false, sampled_at: 0 })]));
+  mount();
+  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  expect(host.querySelector('.storage-usage-size')?.textContent).toBe('Unavailable');
+  expect(host.querySelector('.storage-detail-metrics')).toBeNull();
+  expect(host.querySelector('.storage-parts')).toBeNull();
+  expect(host.querySelector('.storage-usage-track')).toBeNull();
+});
+it('reads the current server snapshot on return while retaining the last observation', async () => {
+  request.mockResolvedValueOnce(snapshot([entry('skills', 100)])).mockResolvedValueOnce(snapshot([entry('skills', 500)]));
   const { setVisible } = mount();
-  await expect.element(page.getByRole('button', { name: 'Manage Managed skills' })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'View Managed skills storage' })).toBeVisible();
   setVisible(false); expect(request).toHaveBeenCalledOnce();
   setVisible(true);
   await expect.poll(() => request.mock.calls.length).toBe(2);
+  expect(request.mock.calls[1][0]).toBe('/_redeven_proxy/api/storage');
   await expect.poll(() => host.querySelector('.storage-usage-size')?.textContent).toBe('500 byte');
 });
-
-it.each(([320, 768, 1280] as const).flatMap(width => (['en-US', 'zh-CN', 'de-DE'] as const).flatMap(locale => [false, true].map(dark => ({ width, locale, dark })))) )('presents a bounded usage group at $width / $locale / dark=$dark', async ({ width, locale, dark }) => {
-  await page.viewport(width, 900);
-  request.mockResolvedValue({ entries: [entry('flower', 7700000000), entry('plugins', 322400000, { complete: false }), entry('configuration', 5700), entry('terminal', 300), entry('audit', 0, { present: false, complete: false })] });
-  mount(true, true, locale, dark); host.style.width = '100%';
-  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(5);
+it.each(([320, 768, 1280] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-DE'] as const).flatMap(locale => [false, true].map(dark => ({ width, locale, dark })))))('presents usable overview and details at $width / $locale / dark=$dark', async ({ width, locale, dark }) => {
+  await page.viewport(width, 1000);
+  request.mockResolvedValue(snapshot([entry('flower', 7700000000), entry('plugins', 322400000, { path: '/very-long-environment-root/'.repeat(6) }), entry('task_files', 12000000), entry('configuration', 5700), entry('terminal', 300), entry('audit', 0, { present: false, complete: false })]));
+  mount(true, true, locale, dark); host.style.width = '100%'; host.style.maxWidth = '800px';
+  await expect.poll(() => host.querySelectorAll('.storage-usage-main').length).toBe(6);
   const group = host.querySelector<HTMLElement>('.storage-usage-group')!;
   expect(parseFloat(getComputedStyle(group).borderRadius)).toBeGreaterThan(0);
-  for (const row of group.querySelectorAll<HTMLElement>('.storage-usage-main')) {
-    expect(row.querySelector('.storage-usage-icon')).not.toBeNull();
-    expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(group.getBoundingClientRect().right);
-  }
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-  await page.screenshot({ path: `../../../../dist/settings-refinement/storage-${width}-${locale}-${dark ? 'dark' : 'light'}.png` });
+  await page.screenshot({ path: `../../../../dist/storage-insights/overview-${width}-${locale}-${dark ? 'dark' : 'light'}.png` });
+  await userEvent.click(group.querySelectorAll('button.storage-usage-main')[1]);
+  const detail = host.querySelector<HTMLElement>('.storage-detail')!;
+  expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  await page.screenshot({ path: `../../../../dist/storage-insights/detail-${width}-${locale}-${dark ? 'dark' : 'light'}.png` });
+  if (locale === 'en-US' && width === 768) {
+    const result = await axe.run(host, { rules: { region: { enabled: false } } });
+    expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
+  }
 });

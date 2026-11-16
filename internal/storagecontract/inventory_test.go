@@ -102,11 +102,45 @@ func TestInventoryUnreadableLocationHasNoPartialBytes(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(blocked, 0700) })
 	for _, entry := range Inventory(t.Context(), root) {
-		if entry.ID == "flower" && (entry.Complete || entry.Bytes != 0 || !entry.Present) {
+		if entry.ID == "flower" && (entry.Complete || entry.Bytes != 0 || entry.Files != 0 || len(entry.Parts) != 0 || !entry.Present) {
 			t.Fatalf("unreadable location exposed a partial size: %+v", entry)
 		}
 		if entry.ID == "notes" && !entry.Complete {
 			t.Fatalf("unreadable location starved a later owner: %+v", entry)
+		}
+	}
+}
+
+func TestInventoryBreakdownAccountsForAllChildrenWithoutAnotherScan(t *testing.T) {
+	root := t.TempDir()
+	owner := filepath.Join(root, "ai")
+	if err := os.MkdirAll(filepath.Join(owner, "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var total int64
+	for i := range 20 {
+		size := i + 1
+		if err := os.WriteFile(filepath.Join(owner, fmt.Sprintf("file-%02d", i)), make([]byte, size), 0600); err != nil {
+			t.Fatal(err)
+		}
+		total += int64(size)
+	}
+	if err := os.WriteFile(filepath.Join(owner, "nested", "large"), make([]byte, 100), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range Inventory(t.Context(), root) {
+		if entry.ID != "flower" {
+			continue
+		}
+		if !entry.Complete || entry.Bytes != total+100 || entry.Files != 21 || entry.Directories != 1 || len(entry.Parts) != 12 || entry.OtherCount != 9 {
+			t.Fatalf("breakdown: %+v", entry)
+		}
+		accounted := entry.OtherBytes
+		for _, part := range entry.Parts {
+			accounted += part.Bytes
+		}
+		if accounted != entry.Bytes || entry.Parts[0].Name != "nested" || entry.Parts[0].Files != 1 {
+			t.Fatalf("unreconciled breakdown: %+v", entry)
 		}
 	}
 }

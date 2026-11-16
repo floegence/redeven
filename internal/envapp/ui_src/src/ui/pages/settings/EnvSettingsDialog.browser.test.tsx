@@ -74,7 +74,7 @@ vi.mock('./EnvSettingsPageContext', async original => {
 });
 vi.mock('./sections/ConnectionSection', () => ({ ConnectionSection: () => <p>Generic current connection</p> }));
 vi.mock('../../services/localApi', async original => ({ ...await original<object>(), fetchLocalApiJSON: async (url: string) => {
-  if (url.endsWith('/storage')) return { entries: ['plugins', 'skills', 'flower', 'snapshots', 'task_files'].map(id => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes: 1000, present: true, complete: true })) };
+  if (url.endsWith('/storage')) return { scanning: false, completed: 5, sampled_at: 1794801600000, volume: { total: 1000000000000, free: 640000000000, used: 360000000000 }, entries: ['plugins', 'skills', 'flower', 'snapshots', 'task_files'].map(id => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes: 1000, present: true, complete: true, sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 1000, files: 12 }], other_bytes: 0, other_count: 0 })) };
   if (url.includes('history-retention?')) return retention;
   if (url.includes('history-retention')) return { supported: true, can_manage: true, defaults: { max_lines: 1000, max_bytes: 1048576 } };
   throw new Error(`Unexpected settings request: ${url}`);
@@ -393,12 +393,15 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
 it('keeps storage overview separate and opens exact owner destinations', async () => {
   mount('storage');
   const panel = page.getByTestId('settings-section-storage');
-  await expect.element(panel.getByRole('button', { name: 'Manage Application plugins' })).toBeVisible();
+  await expect.element(panel.getByRole('button', { name: 'View Application plugins storage' })).toBeVisible();
   expect(document.querySelector('.ai-readiness-settings')).toBeNull();
-  await panel.getByRole('button', { name: 'Manage Application plugins' }).click();
+  await panel.getByRole('button', { name: 'View Application plugins storage' }).click();
+  expect(storageNavigation.plugins).not.toHaveBeenCalled();
+  await panel.getByRole('button', { name: 'Open Application plugins', exact: true }).click();
   expect(storageNavigation.plugins).toHaveBeenCalledOnce();
   expect(document.querySelector('button[aria-label="Manage Recovery snapshots"]')).toBeNull();
-  await panel.getByRole('button', { name: 'Manage Task working files' }).click();
+  await panel.getByRole('button', { name: 'View Task working files storage' }).click();
+  await panel.getByRole('button', { name: 'Open Task working files', exact: true }).click();
   expect(session.target()).toBeNull();
   expect(storageNavigation.files).toHaveBeenCalledWith('/environment/task_files');
 });

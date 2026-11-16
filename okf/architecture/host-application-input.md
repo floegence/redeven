@@ -31,11 +31,11 @@ The Linux native adapter submits fractional CSS-pixel deltas directly; its gestu
 Each viewer owns its controller, feedback and transient remainder independently.
 
 ### Acceptance boundary
-[Validation](../operations/host-application-validation.md#historical-distributioninput) distinguishes generated browser events from actual native application receipts and physical mobile devices. Device emulation cannot qualify a real soft keyboard or pinch.
+[Validation](../operations/host-application-validation.md#evidence) distinguishes generated browser events from actual native application receipts and physical mobile devices. Device emulation cannot qualify a real soft keyboard or pinch.
 
 # Boundaries
 
-[Validation](../operations/host-application-validation.md#input-cursor-and-lifecycle-acceptance) distinguishes simulated events, app receipts, OS IME and physical mobile evidence. Sent packets, emulated viewports and synthetic composition alone do not certify system input acceptance.
+[Validation](../operations/host-application-validation.md#contract) distinguishes simulated events, app receipts, OS IME and physical mobile evidence. Sent packets, emulated viewports and synthetic composition alone do not certify system input acceptance.
 
 A gesture cannot cross painted-window or connection generations. Reopening a viewer cannot upgrade the still-running application's pointer protocol.
 

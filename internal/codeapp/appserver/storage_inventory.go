@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/floegence/redeven/internal/storagecontract"
+	"github.com/shirou/gopsutil/v4/disk"
 )
 
 func (g *Server) handleStorageInventory(w http.ResponseWriter, r *http.Request) {
@@ -15,17 +16,27 @@ func (g *Server) handleStorageInventory(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Storage is unavailable"})
 		return
 	}
-	// IMPORTANT: One cancellable scan at a time bounds filesystem pressure.
-	// Never return an arbitrary time/entry-limited prefix as storage statistics.
-	if !g.storageScanMu.TryLock() {
-		writeJSON(w, http.StatusTooManyRequests, apiResp{OK: false, Error: "Storage inspection is already running"})
-		return
-	}
-	defer g.storageScanMu.Unlock()
-	entries := storagecontract.Inventory(r.Context(), g.stateDir)
 	if r.Context().Err() != nil {
 		writeJSON(w, http.StatusRequestTimeout, apiResp{OK: false, Error: "Storage inspection canceled"})
 		return
 	}
-	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"entries": entries}})
+	g.storageMu.Lock()
+	if g.storageInspector == nil {
+		g.storageInspector = storagecontract.NewInspector(g.stateDir)
+	}
+	snapshot := g.storageInspector.Read(r.URL.Query().Get("refresh") == "1")
+	g.storageMu.Unlock()
+	// Filesystem capacity is an OS counter, separate from logical file sizes.
+	// It must never be inferred by adding the selected environment locations.
+	var volume any
+	if usage, err := disk.UsageWithContext(r.Context(), g.stateDir); err == nil {
+		volume = map[string]uint64{"total": usage.Total, "free": usage.Free, "used": usage.Used}
+	}
+	if r.Context().Err() != nil {
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: struct {
+		storagecontract.Snapshot
+		Volume any `json:"volume"`
+	}{snapshot, volume}})
 }

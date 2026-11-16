@@ -7,38 +7,18 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Qualify published Floret through production Runtime/surfaces in isolated deterministic, installed Ollama and real DeepSeek lanes. Native tokens and visible characters are independent. Retain attribution failures, exact source scope and untested providers.
+Qualify published Floret context through production Runtime/surfaces with isolated deterministic, installed Ollama and official DeepSeek lanes. Native tokens and visible characters have different scopes. Keep failed attribution, original source identities and untested providers; local scenarios do not replace full-run or migration evidence.
 
 # Contract
 
-## Compaction
-### Deterministic timeline qualification
-REDEVEN_COMPACTION_RUNTIME_UI=1 GOWORK=off go test ./internal/ai -run '^TestFlowerCompactionRuntimeUI$' -count=1 -v starts owned SQLite/HTTP state and a scripted overflow provider. Browser checks require every operation, canonical neighbor order, one row per operation, complete collapse and refresh. Empty managed-context collections become wire arrays without upstream mutation.
+[Context runtime](../ai/model-context-runtime.md) owns budgets/usage/compaction. Run `REDEVEN_COMPACTION_RUNTIME_UI=1 GOWORK=off go test ./internal/ai -run '^TestFlowerCompactionRuntimeUI$' -count=1 -v`: owned SQLite/HTTP/scripted overflow, every canonical operation/neighbor, one row each, collapse/refresh, wire arrays for empty collections without upstream writes. `scripts/check_flower_context_deepseek.sh --compaction` uses production parsers/configured credentials in isolated bounded state, retaining sanitized accounting/screenshots.
 
-### Real DeepSeek qualification
-scripts/check_flower_context_deepseek.sh --compaction reads the configured official model/credentials through production parsers into isolated state. Bound rounds/time; retain synthetic canonical snapshots, screenshots and sanitized request accounting.
-
-## Historical attribution
-Schema 23→24 preserved migrations/bytes; upstream full/API/adoption/tag passed, with an earlier one-second race timeout retained. Redeven Go/race/Node 1113+845 passed; nine browser failures reproduced e5781b318: two companion, three approval, one parent report and three subagent geometry failures. Official-account character/usage scopes imply no causal token share.
-
-## Ollama context
-### Scope and ownership
-[Context runtime](../ai/model-context-runtime.md) owns capacity/budget/usage/compaction. Tests close owned services/proxy; Go removes stores.
-
-### Acceptance cases
-Small history yields one noop/context_too_small record, no summary request and retained facts. Manual compaction crosses Floret's target without automatic pressure; bounded growth separately exercises engine/pre_request/threshold. Focused browser tests own indicator keyboard/tooltip/localization/error recovery.
-
-### Execution and evidence
-Run scripts/check_flower_context_ollama.sh explicitly, outside ordinary CI/push gates. Scenario pass is local; process exit certifies the complete run.
-
-# Boundaries
-
-These lanes do not replace historical migration/adoption gates or separate browser interaction checks. Installed-model capacity is not universal Ollama evidence; mock arithmetic is not provider accuracy. Preserve original failures/source identities in Git and raw evidence. Historical local delivery excluded push/gate.
+`scripts/check_flower_context_ollama.sh` is explicit, outside CI/push gates. Small history requires one noop/context_too_small, no summary request, retained facts; manual crosses target independently of automatic pressure, growth separately exercises engine/pre_request/threshold. Browser checks own keyboard/tooltips/localization/errors. Close owned services/proxy/stores; only successful process exit certifies all scenarios.
 
 # Evidence
 
-## Compaction
-October 25, published v7.87.0: live compaction/collapse/reopen/reload passed in 5.323 seconds. Initial detail-only fixture failed because it had no canonical reading interest; opening that window and using the published SSE parser restored coverage without production/assertion changes. Private historical-copy and real-provider lanes were not rerun. Source: internal/ai/flower_compaction_ui_test.go.
+October25 v7.87.0 UI compaction/collapse/reopen/reload passed5.323s. Original fixture lacked reading interest and failed; opening canonical window/published SSE restored coverage without production/assertion changes. Private historical-copy/real-provider lanes were not rerun. Schema23→24 migration/adoption passed with original one-second race timeout retained; Go/race/Node passed while nine browser failures reproduced baseline e5781b318. Official-account character/usage scopes imply no causal token share. `flower_compaction_ui_test.go` and [managed context](../ai/flower-managed-model-context.md) own current evidence; Git retains earlier provider/cache details.
 
-## Historical attribution
-[Managed context](../ai/flower-managed-model-context.md) owns current semantics. October 16/18 provider and frozen-cache details remain in Git; internal/ai/model_catalog.go owns implementation.
+# Boundaries
+
+Installed-model/mock arithmetic is not universal provider accuracy. Separate migration and interaction gates remain required. Historical local delivery excluded push/gate.

@@ -56,6 +56,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionhop"
 	"github.com/floegence/redeven/internal/settings"
+	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/floegence/redeven/internal/terminal"
 	"github.com/floegence/redeven/internal/tessiven"
 	"github.com/floegence/redeven/internal/workbenchlayout"
@@ -249,7 +250,8 @@ type Server struct {
 	hostAccessMu        sync.RWMutex
 	log                 *slog.Logger
 	lifecycleMu         sync.Mutex
-	storageScanMu       sync.Mutex
+	storageMu           sync.Mutex
+	storageInspector    *storagecontract.Inspector
 
 	backend            Backend
 	pf                 PortForwardBackend
@@ -564,6 +566,12 @@ func (g *Server) Start(ctx context.Context) error {
 		return err
 	}
 	g.ln = ln
+	g.storageMu.Lock()
+	if g.storageInspector != nil {
+		g.storageInspector.Close()
+	}
+	g.storageInspector = nil
+	g.storageMu.Unlock()
 
 	srv := &http.Server{
 		Handler:           http.HandlerFunc(g.serveHTTP),
@@ -614,6 +622,11 @@ func (g *Server) closeServer(expected *http.Server) error {
 	if g.ln != nil {
 		_ = g.ln.Close()
 	}
+	g.storageMu.Lock()
+	if g.storageInspector != nil {
+		g.storageInspector.Close()
+	}
+	g.storageMu.Unlock()
 	g.ln = nil
 	g.srv = nil
 	return nil

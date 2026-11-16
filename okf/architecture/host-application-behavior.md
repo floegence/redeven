@@ -42,4 +42,4 @@ Reconnect cannot restore destroyed display/OS processes or change ownership poli
 # Evidence
 
 - [Linux instance lifecycle](#linux-recovery): surviving private backends, connection revocation and exact-instance controls.
-- [Lifecycle acceptance](../operations/host-application-validation.md#input-cursor-and-lifecycle-acceptance): focused native and renderer scenarios.
+- [Lifecycle acceptance](../operations/host-application-validation.md#contract): focused native and renderer scenarios.
