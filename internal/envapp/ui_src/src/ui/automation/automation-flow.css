@@ -131,27 +131,6 @@
 .automation-node-art[data-kind="task"] {
   --automation-node-ink: var(--foreground);
 }
-.automation-block-breadcrumb {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding-right: 10px;
-  color: var(--muted-foreground);
-  max-width: calc(100% - 160px);
-}
-.automation-block-breadcrumb > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px;
-}
 .automation-control-editor {
   display: flex;
   flex-direction: column;
@@ -449,3 +428,48 @@
 .automation-tool-catalog { max-height: 230px; overflow-y: auto; scrollbar-width: thin; padding: 10px 0; }
 .automation-tool-catalog label { min-width: 0; overflow-wrap: anywhere; }
 .automation-tool-filter { width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--muted); font-size: 12px; }
+
+/* Compound nodes stay on one world plane; expanding never resets the viewport. */
+.automation-block-frame { position: absolute; pointer-events: none; border: 1px solid transparent; border-radius: 14px; background: transparent; }
+.automation-block-frame.is-expanded { border-color: var(--border); background: color-mix(in srgb, var(--muted) 35%, var(--background)); }
+.automation-node-wrap.is-hidden, .automation-block-frame.is-hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+.automation-node-wrap.is-expanded { height: 76px; }
+.automation-node-wrap.is-expanded > .automation-node { height: 76px; border-color: transparent; background: transparent; box-shadow: none; padding-right: 116px; }
+.automation-node-wrap.is-expanded > .automation-node.selected { border-color: var(--border); }
+.automation-node-wrap.is-expanded > .automation-node footer { display: none; }
+.automation-node-wrap.is-expanded > .automation-node header { align-items: center; }
+.automation-node-wrap.is-expanded > .automation-block-open { top: 15px; bottom: auto; right: 12px; background: transparent; }
+.automation-node-wrap.is-expanded > .automation-node-menu { right: 82px; top: 15px; }
+.automation-block-add { position: absolute; top: 13px; right: 48px; color: var(--muted-foreground); }
+.automation-block-controls { position: absolute; top: 49px; left: 24px; right: 24px; display: flex; align-items: center; gap: 12px; }
+.automation-block-controls .automation-choice-container { flex: 1; min-width: 0; max-width: 300px; }
+.automation-block-controls .automation-choice { min-height: 26px; font-size: 11px; }
+.automation-block-empty { position: absolute; top: 112px; left: 24px; right: 24px; color: var(--muted-foreground); font-size: 12px; }
+.automation-canvas-reflow .automation-node-wrap, .automation-canvas-reflow .automation-block-frame { transition: left 260ms var(--floe-ease-out), top 260ms var(--floe-ease-out), width 260ms var(--floe-ease-out), height 260ms var(--floe-ease-out), opacity 160ms ease, visibility 160ms; }
+.automation-canvas-reflow .automation-node { transition: height 260ms var(--floe-ease-out), background 160ms ease, border-color 160ms ease; }
+.automation-canvas-reflow .automation-edges path { transition: d 260ms var(--floe-ease-out); }
+@starting-style {
+  .automation-canvas-reflow .automation-node-wrap:not(.is-hidden) { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .automation-canvas-reflow .automation-node-wrap, .automation-canvas-reflow .automation-node, .automation-canvas-reflow .automation-block-frame, .automation-canvas-reflow .automation-edges path { transition: none; }
+}
+
+/* A reading-first editor: one scroll owner and a stable action footer. */
+.automation-inspector-window .automation-editor { padding: 18px 22px 24px; overscroll-behavior: contain; }
+.automation-inspector-window .automation-step-heading { margin-bottom: 22px; }
+.automation-inspector-window .automation-step-title { font-size: 18px; line-height: 1.5; letter-spacing: -.02em; }
+.automation-task-instruction { display: flex; flex-direction: column; gap: 10px; }
+.automation-task-instruction > span { font-size: 11px; color: var(--muted-foreground); }
+.automation-task-instruction .automation-prompt-editor { field-sizing: content; min-height: 120px; height: auto; max-height: none; resize: none; overflow: hidden; padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 13px; line-height: 1.8; }
+.automation-task-instruction .automation-prompt-editor:focus-visible { outline: none; box-shadow: 0 1px 0 var(--ring); }
+.automation-inspector-window .automation-control-editor { gap: 20px; }
+.automation-inspector-window .automation-references { padding: 14px 0 0; border-top: 1px solid var(--border); }
+.automation-inspector-window .automation-references .automation-property-label { min-height: 28px; }
+.automation-inspector-window .automation-references .flower-composer-context-list:empty { display: none; }
+.automation-inspector-window .automation-references .flower-composer-context-list { margin-top: 8px; }
+.automation-inspector-window .automation-step-connections { flex-direction: column; gap: 10px; border-top: 0; padding: 20px 0 0; }
+.automation-inspector-window .automation-dependency-chips { justify-content: flex-start; width: 100%; }
+.automation-inspector-window .automation-dependency-chip { max-width: 100%; }
+.automation-inspector-actions { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
+.automation-inspector-actions > button:first-child { color: var(--muted-foreground); }

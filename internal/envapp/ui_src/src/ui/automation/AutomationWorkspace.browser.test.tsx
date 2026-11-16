@@ -548,7 +548,7 @@ it("saves a zero-step draft, undoes the final removal, and adds a first step man
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved?.nodes).toEqual([]);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  expect(host.querySelectorAll(".automation-node")).toHaveLength(1);
+  expect(host.querySelectorAll(".automation-node-wrap:not(.is-hidden) > .automation-node")).toHaveLength(1);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await page.getByRole("button", { name: "Fixed tool", exact: true }).click();
   await page.getByRole("textbox", { name: "Source URL", exact: true }).fill("https://example.test/news");
@@ -1509,13 +1509,13 @@ it.each(["light", "dark"])("edits a generic workflow with nested steps, referenc
   await page.getByRole("dialog", { name: "References", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => document.querySelectorAll(".automation-node-references").length).toBe(1);
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
-  await page.getByRole("button", { name: "Open block Verify sources", exact: true }).click();
+  await page.getByRole("button", { name: "Expand block Verify sources", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Read", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Read", exact: true }).click();
   await page.getByRole("textbox", { name: "Instruction", exact: true }).fill("Read and retain the source in this run's files.");
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await page.screenshot({ path: `__screenshots__/generic-block-${theme}.png` });
-  await page.getByRole("button", { name: "Back to workflow", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse block Verify sources", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[1].steps?.[0].instruction).toContain("this run's files");
   await page.screenshot({ path: `__screenshots__/generic-canvas-${theme}.png` });
@@ -1688,12 +1688,12 @@ it("removes validation belonging to a deleted nested block", async () => {
   state.saved = { ...starter, title: "Morning research", nodes: [starter.nodes[0], starter.nodes[2]] };
   state.saved.nodes[1].depends_on = ["start"]; state.saved.nodes[1].items_from = undefined;
   await mount(1200, true, false);
-  await page.getByRole("button", { name: `Open block ${state.saved.nodes[1].title}`, exact: true }).click();
+  await page.getByRole("button", { name: `Expand block ${state.saved.nodes[1].title}`, exact: true }).click();
   await page.getByRole("button", { name: state.saved.nodes[1].steps![0].title, exact: true }).click();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByLabelText(automationText("en-US", "structuredOutput"), { exact: true }).fill("{unfinished");
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
-  await page.getByRole("button", { name: "Back to workflow", exact: true }).click();
+  await page.getByRole("button", { name: `Collapse block ${state.saved.nodes[1].title}`, exact: true }).click();
   await page.getByRole("button", { name: state.saved.nodes[1].title, exact: true }).click();
   await page.getByRole("button", { name: "Remove step", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -2021,8 +2021,8 @@ async function mountRunCanvas(width = 1200) {
 }
 it("keeps runtime scopes, iterations and viewport stable while progress updates", async () => {
   const fixture = await mountRunCanvas();
-  await page.getByRole("button", { name: "Open block Inspect clusters", exact: true }).click();
-  expect(host.querySelectorAll(".automation-node")).toHaveLength(1);
+  await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();
+  expect(host.querySelectorAll(".automation-node-wrap:not(.is-hidden) > .automation-node")).toHaveLength(4);
   await page.getByRole("button", { name: "Inspect services", exact: true }).click();
   await expect.element(page.getByText("All services are healthy.", { exact: false })).toBeVisible();
   const node = host.querySelector('[data-node-id="east"]');
@@ -2034,17 +2034,18 @@ it("keeps runtime scopes, iterations and viewport stable while progress updates"
   expect(document.querySelector(".automation-run-inspector")).toBe(inspector);
   expect(host.querySelector(".automation-view-tools output")!.textContent).toBe(zoom);
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Execution item", exact: true }).click();
+  await page.getByRole("button", { name: "Execution item · Inspect clusters", exact: true }).click();
+  await settleFloatingWindows();
   await page.getByRole("menuitem", { name: "West cluster · 0/1", exact: true }).click();
-  await page.getByRole("button", { name: "Open block Inspect services", exact: true }).click();
-  await page.getByRole("button", { name: "Execution item", exact: true }).click();
+  await page.getByRole("button", { name: "Expand block Inspect services", exact: true }).click();
+  await page.getByRole("button", { name: "Execution item · Inspect services", exact: true }).click();
   await page.getByRole("menuitem", { name: "West cluster · Iteration 2 · 0/1", exact: true }).click();
   await page.getByRole("button", { name: "Check readiness", exact: true }).click();
-  expect(host.querySelector('.automation-node')?.getAttribute("data-state")).toBe("submitted");
+  expect(host.querySelector('[data-node-id="west-2"] .automation-node')?.getAttribute("data-state")).toBe("submitted");
   fixture.setRun(value => ({ ...value, revision: value.revision + 1, attempts: value.attempts.map(attempt => attempt.id === "a-west-2" ? { ...attempt, state: "completed", result: "Recovered" } : attempt) }));
   await expect.element(page.getByText("Recovered", { exact: true })).toBeVisible();
-  expect(host.querySelector('.automation-node')?.getAttribute("data-state")).toBe("completed");
-  expect(host.querySelector('.automation-run-progress')?.textContent).toContain("1 / 1");
+  expect(host.querySelector('[data-node-id="west-2"] .automation-node')?.getAttribute("data-state")).toBe("completed");
+  expect(host.querySelector('.automation-run-progress')?.textContent).toContain("1 / 3");
 });
 it("allows inspection and navigation while refusing node, edge and reference edits", async () => {
   const fixture = await mountRunCanvas();
@@ -2090,7 +2091,7 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
   await mountRunCanvas(width);
   document.documentElement.classList.toggle("dark", theme === "dark");
   await page.screenshot({ path: `__screenshots__/run-canvas-${theme}-${width}.png` });
-  await page.getByRole("button", { name: "Open block Inspect clusters", exact: true }).click();
+  await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();
   await page.getByRole("button", { name: "Inspect services", exact: true }).click();
   await settleFloatingWindows();
   expect(host.scrollWidth).toBeLessThanOrEqual(width + 1);
@@ -2196,7 +2197,7 @@ it("removes nested condition connections without retaining branch metadata and u
       { id: "render", title: "Report", kind: "task", depends_on: ["research"] },
     ] };
   await mount(1200, true, false);
-  await page.getByRole("button", { name: "Open block Research", exact: true }).click();
+  await page.getByRole("button", { name: "Expand block Research", exact: true }).click();
   await commands.automationEdgeClick(0, "right");
   await page.getByRole("menuitem", { name: "Remove connection", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -2386,4 +2387,90 @@ it("discloses the selected run metadata with keyboard access and returns to the 
   await page.getByRole("button", { name: "Runs", exact: true }).click();
   expect(host.querySelector(".automation-run-canvas")).toBeNull();
   expect(host.querySelectorAll(".automation-history-row")).toHaveLength(2);
+});
+
+it("expands blocks on the same canvas, edits scoped steps, and restores the view when collapsing", async () => {
+  const warnings = vi.spyOn(console, "warn");
+  state.saved = { ...starterDefinition("blank", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", nodes: [
+    { id: "research", kind: "parallel", title: "Inspect regions", steps: [
+      { id: "research", kind: "task", title: "Inspect east", instruction: "Read east evidence." },
+      { id: "verify", kind: "task", title: "Verify east", depends_on: ["research"] },
+    ] },
+    { id: "render", kind: "task", title: "Continue the workflow", depends_on: ["research"] },
+  ] };
+  await mount(1200, true, false);
+  const canvas = host.querySelector(".automation-infinite");
+  const before = JSON.parse(localStorage.getItem("acceptance:automation-view:flow:") ?? "{}");
+  expect(before.viewport).toBeDefined();
+  const sibling = host.querySelector<HTMLElement>('[data-node-id="render"]')!;
+  const oldLeft = sibling.style.left;
+  await page.getByRole("button", { name: "Expand block Inspect regions", exact: true }).click();
+  expect(host.querySelector(".automation-infinite")).toBe(canvas);
+  await expect.element(page.getByRole("button", { name: "Continue the workflow", exact: true })).toBeVisible();
+  expect(sibling.style.left).not.toBe(oldLeft);
+  expect(host.querySelector(".automation-block-breadcrumb")).toBeNull();
+  expect(JSON.parse(localStorage.getItem("acceptance:automation-view:flow:") ?? "{}").viewport).toEqual(before.viewport);
+  await page.getByRole("button", { name: "Inspect east", exact: true }).click();
+  await page.getByRole("textbox", { name: "Instruction", exact: true }).fill("Updated east evidence.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].steps![0].instruction).toBe("Updated east evidence.");
+  expect(state.saved.nodes[0].instruction).toBeUndefined();
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await settleFloatingWindows();
+  const child = host.querySelector<HTMLElement>('[data-node-id="research/research"]')!;
+  const original = child.style.left;
+  await commands.automationGesture('[data-node-id="research/research"] .automation-node', 40, 0);
+  expect(child.style.left).not.toBe(original);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(child.style.left).toBe(original);
+  await page.getByRole("button", { name: "Inspect east", exact: true }).click();
+  await settleFloatingWindows();
+  const closingTitle = page.getByRole("textbox", { name: "Step", exact: true }).element() as HTMLInputElement;
+  (page.getByRole("button", { name: "Collapse block Inspect regions", exact: true }).element() as HTMLButtonElement).click();
+  expect(closingTitle.value).toBe("Inspect east");
+  await settleFloatingWindows();
+  expect(child.inert).toBe(true);
+  await expect.element(child).not.toBeVisible();
+  expect(sibling.style.left).toBe(oldLeft);
+  expect(host.querySelector(".automation-infinite")).toBe(canvas);
+  await page.getByRole("button", { name: "Expand block Inspect regions", exact: true }).click();
+  await page.getByRole("button", { name: "Add step · Inspect regions", exact: true }).click();
+  await page.getByRole("textbox", { name: "Step", exact: true }).fill("New scoped task");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes).toHaveLength(2);
+  expect(state.saved.nodes[0].steps).toHaveLength(3);
+  expect(state.saved.nodes[0].steps![2].title).toBe("New scoped task");
+  expect(warnings.mock.calls.flat().some(message => String(message).includes("computations created outside"))).toBe(false);
+});
+
+it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as const)("refines inline groups and long instruction editing in %s at %s pixels", async (theme, width) => {
+  const instruction = "Review the supplied service inventory and retain all evidence in this run’s workspace.\n\n" + Array.from({ length: 10 }, (_, i) => `${i + 1}. Verify the original source, record the observation and link the supporting evidence.`).join("\n\n");
+  state.saved = { ...starterDefinition("blank", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", nodes: [
+    { id: "research", kind: "parallel", title: "Inspect production regions", steps: [
+      { id: "east", kind: "task", title: "Inspect east region", instruction, references: [{ id: "r", label: "Service inventory", kind: "text", value: "Only inspect the supplied services.", mode: "fixed" }] },
+      { id: "west", kind: "task", title: "Inspect west region", instruction: "Verify the west region." },
+    ] },
+    { id: "render", kind: "task", title: "Review the collected evidence", depends_on: ["research"] },
+  ] };
+  await mount(width, true, false);
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  await page.getByRole("button", { name: "Expand block Inspect production regions", exact: true }).click();
+  await settleFloatingWindows();
+  await page.getByRole("button", { name: "Fit canvas", exact: true }).click();
+  await page.screenshot({ path: `__screenshots__/inline-block-${theme}-${width}.png` });
+  await page.getByRole("button", { name: "Inspect east region", exact: true }).click();
+  await settleFloatingWindows();
+  const prompt = page.getByRole("textbox", { name: "Instruction", exact: true }).element() as HTMLTextAreaElement;
+  expect(prompt.scrollHeight).toBeLessThanOrEqual(prompt.clientHeight + 1);
+  const editor = document.querySelector<HTMLElement>(".automation-editor")!;
+  const footer = page.getByRole("button", { name: "Ask Flower", exact: true }).element();
+  expect(footer.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  await page.screenshot({ path: `__screenshots__/inline-inspector-${theme}-${width}.png` });
+  editor.scrollTop = editor.scrollHeight;
+  await expect.element(page.getByRole("button", { name: "Add reference", exact: true })).toBeVisible();
+  expect(footer.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth + 1);
+  const results = await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
+  expect(results.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
+  await page.screenshot({ path: `__screenshots__/inline-inspector-tail-${theme}-${width}.png` });
 });

@@ -87,6 +87,7 @@ import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationControlEditor } from "./AutomationControlEditor";
 import { AutomationRunInput } from "./AutomationRunInput";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
+import { editorCanvasGraph } from "./canvasLayout";
 import { AutomationRunHeader } from "./AutomationRunHeader";
 import { AutomationRunHistory } from "./AutomationRunHistory";
 import { AutomationRunFiles } from "./AutomationRunFiles";
@@ -131,7 +132,28 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const starterKey = (kind: Starter) => `${props.storageKey}:automation-starter:${kind}`;
   const [scope, setScope] = createSignal<string[]>([]);
   const scopedNodes = (definition: Definition | undefined = draft()) => { let nodes = definition?.nodes ?? []; for (const id of scope()) nodes = nodes.find(node => node.id === id)?.steps ?? []; return nodes; };
-  const enterBlock = (id: string) => { setScope([...scope(), id]); setSelected(""); setInspector(""); };
+  const [expandedBlocks, setExpandedBlocks] = createSignal<ReadonlySet<string>>(new Set());
+  const canvasGraph = createMemo(() => editorCanvasGraph(draft()?.nodes ?? []));
+  const canvasID = (id = selected()) => [...scope(), id].filter(Boolean).join("/");
+  const selectCanvasNode = (id: string) => {
+    const path = canvasGraph().paths.get(id) ?? [];
+    batch(() => { setScope(path.slice(0, -1)); setSelected(path.at(-1) ?? ""); });
+  };
+  const toggleBlock = (id: string) => {
+    const path = canvasGraph().paths.get(id);
+    if (!path) return;
+    const closing = expandedBlocks().has(id);
+    batch(() => {
+      if (closing && (scope().join("/") === id || canvasID().startsWith(`${id}/`))) { selectCanvasNode(id); setInspector(""); }
+      if (!closing) { setScope(path); setSelected(""); setInspector(""); }
+      setExpandedBlocks(previous => { const next = new Set(previous); if (closing) next.delete(id); else next.add(id); return next; });
+    });
+  };
+  const enterBlock = (id: string) => toggleBlock(canvasID(id));
+  createEffect(() => {
+    const ancestors = scope().map((_, index) => scope().slice(0, index + 1).join("/"));
+    if (ancestors.some(id => !expandedBlocks().has(id))) setExpandedBlocks(previous => new Set([...previous, ...ancestors]));
+  });
   const ready = () => props.ready !== false;
   const [libraryLoaded, setLibraryLoaded] = createSignal(false),
     [libraryLoading, setLibraryLoading] = createSignal(true),
@@ -158,6 +180,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [selected, setSelected] = createSignal(""),
     [search, setSearch] = createSignal(""),
     [tab, setTab] = createSignal<"canvas" | "runs">("canvas");
+  const selectedCanvasID = createMemo(() => selected() ? canvasID() : "");
   const [runs, setRuns] = createStore<RunSummary[]>([]);
   const [runPage, setRunPage] = createSignal("execution");
   const [historyCursors, setHistoryCursors] = createSignal<string[]>([""]);
@@ -235,7 +258,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     scopedNodes().find((n) => n.id === selected()),
   );
   // Retain the presentation while published Floe presence finishes closing.
-  const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? node() ?? previous : undefined);
+  const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? inspector() === "node" ? node() ?? previous : previous : undefined);
   const displayedInspector = createMemo<"" | "node" | "workflow">(previous => flow() ? inspector() || previous : "", "");
   const inspectorOpen = createMemo(() => !!inspector() && !panel() && tab() === "canvas");
   const displayedRunAfterGrant = createMemo<boolean>(previous => panel() === "grant" ? runAfterGrant() : previous, false);
@@ -378,6 +401,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setFlowerMounted(false);
     setFlowerRequest(undefined);
     setScope([]);
+    setExpandedBlocks(new Set<string>());
     const sequence = ++refreshSequence;
     runSelectionSequence++;
     setFlow(clone(item));
@@ -680,7 +704,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const id = `step_${crypto.randomUUID().slice(0, 8)}`;
     if (initialComposer()) { setInitialComposer(false); setFlowerOpen(false); }
     editNodes((d) => d.nodes.push(newNode(kind, id, after)));
-    canvasControl?.place(id, point);
+    canvasControl?.place(canvasID(id), point);
     setSelected(id);
     setInspector("node");
   }
@@ -693,7 +717,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       title: `${source.title} · ${t("copy")}`,
     };
     editNodes((d) => d.nodes.push(copy));
-    canvasControl?.place(copy.id);
+    canvasControl?.place(canvasID(copy.id));
     setSelected(copy.id);
     setInspector("node");
   }
@@ -1014,8 +1038,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const stateFor = (id: string) => {
     const current = run();
     if (!current) return "";
-    const origin = [...scope(), id].join("/");
-    const ids = scope().length ? (current.execution ?? []).filter(node => node.origin === origin).map(node => node.id) : [id];
+    const origin = id;
+    const ids = id.includes("/") ? (current.execution ?? []).filter(node => node.origin === origin).map(node => node.id) : [id];
     const values = ids.flatMap(node => latestAttempts(current, node));
     return (
       values.find(
@@ -1365,58 +1389,43 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               hidden={tab() !== "canvas"}
               inert={tab() !== "canvas"}
             >
-              <Show when={scope().length}><nav class="automation-block-breadcrumb"><Button variant="ghost" size="sm" onClick={() => { setScope(scope().slice(0, -1)); setSelected(""); setInspector(""); }}><ChevronLeft size={14} />{t("flow.backToFlow")}</Button><span>{scope().join(" / ")}</span></nav></Show>
-              <Show when={`${editorID()}:${scope().join("/")}`} keyed>{(_key) => <AutomationCanvas
-                active={tab() === "canvas"}
-                legacy={draft()?.format !== 2}
-                nested={scope().length > 0}
-                nodes={scopedNodes()}
-                selected={selected()}
-                storageKey={`${props.storageKey}:automation-view:${flow()!.id}:${scope().join("/")}`}
-                canEdit={canEdit()}
-                t={t}
-                status={stateFor}
+              <Show when={editorID()} keyed>{(_key) => <AutomationCanvas
+                active={tab() === "canvas"} legacy={draft()?.format !== 2} nested={scope().length > 0}
+                nodes={canvasGraph().nodes} expanded={expandedBlocks()} selected={selectedCanvasID()}
+                storageKey={`${props.storageKey}:automation-view:${flow()!.id}:`}
+                canEdit={canEdit()} t={t} status={stateFor}
                 triggerEnabled={id => !!flow()?.trigger_states?.[id]?.enabled && flow()?.trigger_states?.[id]?.version === flow()?.published_version}
-                onSelect={(id) => {
-                  setSelected(id);
-                  if (!id && inspector() === "node") setInspector("");
+                onSelect={id => { selectCanvasNode(id); if (!id && inspector() === "node") setInspector(""); }}
+                onEdit={id => { selectCanvasNode(id); setInspector("node"); }}
+                onAdd={(kind, after, point) => { if (after) selectCanvasNode(after); else if (point) selectCanvasNode(""); add(kind, after ? selected() : undefined, point); }}
+                onAddInBlock={(id, kind = "task", point) => { batch(() => { setScope(canvasGraph().paths.get(id) ?? []); setSelected(""); }); add(kind, undefined, point); }}
+                onDuplicate={id => { selectCanvasNode(id); duplicate(selected()); }}
+                onRemove={id => { selectCanvasNode(id); remove(); }}
+                onConnect={(sourceID, targetID) => {
+                  const sourcePath = canvasGraph().paths.get(sourceID), targetPath = canvasGraph().paths.get(targetID);
+                  if (!sourcePath || !targetPath || sourcePath.slice(0, -1).join("/") !== targetPath.slice(0, -1).join("/")) return;
+                  selectCanvasNode(targetID);
+                  const source = sourcePath.at(-1)!;
+                  editNodes(d => { const node = d.nodes.find(n => n.id === selected());
+                    if (node && !dependencies(node).includes(source) && !descendants(d.nodes, node.id).has(source)) {
+                      node.depends_on = [...dependencies(node), source];
+                      if (d.nodes.find(n => n.id === source)?.kind === "condition") node.branches = { ...node.branches, [source]: "true" };
+                    }
+                  });
                 }}
-                onEdit={(id) => {
-                  setSelected(id);
-                  setInspector("node");
+                onDisconnect={(sourceID, targetID) => { selectCanvasNode(targetID); const source = canvasGraph().paths.get(sourceID)?.at(-1); if (!source) return;
+                  editNodes(d => { const node = d.nodes.find(n => n.id === selected()); if (node) { node.depends_on = dependencies(node).filter(id => id !== source); delete node.branches?.[source]; } });
                 }}
-                onAdd={add}
-                onDuplicate={duplicate}
-                onRemove={remove}
-                onConnect={(source, target) =>
-                  editNodes((d) => {
-                    const node = d.nodes.find((n) => n.id === target);
-                    if (
-                      node &&
-                      !dependencies(node).includes(source) &&
-                      !descendants(d.nodes, target).has(source)
-                    )
-                      { node.depends_on = [...dependencies(node), source]; if (d.nodes.find(n => n.id === source)?.kind === "condition") node.branches = { ...node.branches, [source]: "true" }; }
-                  })
-                }
-                onDisconnect={(source, target) => editNodes(d => { const node = d.nodes.find(n => n.id === target); if (node) { node.depends_on = dependencies(node).filter(id => id !== source); delete node.branches?.[source]; } })}
-                onOpenBlock={enterBlock}
-                onReference={(id, reference) => editNodes(d => { const node = d.nodes.find(n => n.id === id); if (node && (node.references?.length ?? 0) < 32) node.references = [...(node.references ?? []), reference]; })}
-                onUndo={undo}
-                onRedo={redo}
-                onLayoutChange={(positions) => {
-                  setHistory((h) => [
-                    ...h.slice(-49),
-                    { ...snapshot(), positions: clone(positions) },
-                  ]);
-                  setFuture([]);
-                }}
-                onControl={(control) => {
-                  canvasControl = control;
-                }}
-                onFlower={() => void action(design)}
-                prepareAsk={prepareAsk}
-                flowerDisabled={flowerDisabled()}
+                onOpenBlock={toggleBlock}
+                onReference={(id, reference) => { selectCanvasNode(id); editNodes(d => { const node = d.nodes.find(n => n.id === selected()); if (node && (node.references?.length ?? 0) < 32) node.references = [...(node.references ?? []), reference]; }); }}
+                onUndo={undo} onRedo={redo}
+                onLayoutChange={positions => { setHistory(h => [...h.slice(-49), { ...snapshot(), positions: clone(positions) }]); setFuture([]); }}
+                onControl={control => { canvasControl = control; }} onFlower={() => void action(design)}
+                prepareAsk={subject => {
+                  if (subject?.kind === "node") { selectCanvasNode(subject.id); return prepareAsk({ kind: "node", id: selected() }); }
+                  if (subject?.kind === "edge") { selectCanvasNode(subject.target); return prepareAsk({ kind: "edge", source: canvasGraph().paths.get(subject.source)?.at(-1) ?? subject.source, target: selected() }); }
+                  return prepareAsk();
+                }} flowerDisabled={flowerDisabled()}
               />}</Show>
             </div>
             <section class="automation-run-results" hidden={tab() !== "runs"} inert={tab() !== "runs"}>
@@ -1503,10 +1512,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               }
               maximizable={false}
               defaultPosition={{
-                x: Math.max(16, (boundary()?.clientWidth || 1200) - 424),
+                x: Math.max(16, (boundary()?.clientWidth || 1200) - 472),
                 y: 16,
               }}
-              defaultSize={{ width: 392, height: displayedInspector() === "workflow" ? 460 : 590 }}
+              defaultSize={{ width: 440, height: displayedInspector() === "workflow" ? 460 : 620 }}
               minSize={{ width: 280, height: 280 }}
               compactBelow={560}
               viewportInsets={{ top: 12, right: 12, left: 12, bottom: 84 }}
@@ -1516,6 +1525,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 restore: t("restore"),
               }}
               class="automation-inspector-window"
+              footer={<Show when={displayedInspector() === "node"}><div class="automation-inspector-actions"><Button variant="ghost" size="sm" disabled={flowerDisabled()} onClick={() => void prepareAsk({ kind: "node", id: selected() })()}><FlowerIcon size={16} />{t("askFlower")}</Button><Button variant="ghost-destructive" size="icon" aria-label={t("remove")} title={t("remove")} disabled={!canEdit()} onClick={() => remove()}><Trash2 size={15} /></Button></div></Show>}
               zIndex={20}
             >
               <aside class="automation-editor">
@@ -1895,7 +1905,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </details>
                       </Show>
 </>}>
-                        <AutomationControlEditor draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={options().tools ?? []} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} canActivate={!dirty() && !!flow()?.published_version && canEdit()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
+                        <AutomationControlEditor draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={options().tools ?? []} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={!dirty() && !!flow()?.published_version && canEdit()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
                           const current = flow()!, target = inspectedNode()!;
                           if (target.trigger?.cadence && enabled) {
                             const prior = await request<Schedule | null>(`/workflows/${current.id}/trigger-schedule/${target.id}`);
@@ -1998,20 +2008,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           </Field>
                         </details>
                       </Show>
-                      <div class="automation-step-footer">
-                        <Button
-                          variant="ghost-destructive"
-                          size="icon"
-                          aria-label={t("remove")}
-                          title={t("remove")}
-                          disabled={
-                            !props.canWrite
-                          }
-                          onClick={() => remove()}
-                        >
-                          <Trash2 size={15} />
-                        </Button>
-                      </div>
                     </fieldset>
                   </Show>
                   <Show when={displayedInspector() === "workflow"}>

@@ -1,11 +1,5 @@
 .automation-run-canvas { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .automation-run-navigation { position: absolute; z-index: 5; top: 16px; right: 20px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; max-width: calc(100% - 40px); padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
-.automation-run-navigation-nested { left: 20px; right: auto; width: min(560px, calc(100% - 40px)); }
-.automation-run-navigation-nested .automation-run-breadcrumb { flex-basis: 100%; }
-.automation-run-breadcrumb { display: flex; align-items: center; min-width: 0; gap: 2px; overflow: auto; color: var(--muted-foreground); flex: 1; }
-.automation-run-breadcrumb > * { flex-shrink: 0; }
-.automation-run-breadcrumb button { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.automation-run-instance { flex: 1; min-width: 0; }
 .automation-run-progress { margin-left: auto; display: flex; gap: 6px; flex-direction: column; font-size: 11px; font-variant-numeric: tabular-nums; min-width: 100px; }
 .automation-run-progress > span > span { color: var(--muted-foreground); }
 .automation-run-progress progress { appearance: none; border: none; width: 100%; height: 3px; background: var(--muted); border-radius: 2px; overflow: hidden; }
@@ -35,7 +29,6 @@
 .automation-run-detail details > summary { cursor: pointer; font-size: 12px; padding: 5px 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .automation-run-navigation { top: 12px; right: 12px; max-width: calc(100% - 24px); gap: 8px; }
-  .automation-run-navigation-nested { left: 12px; right: auto; width: calc(100% - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .automation-run-progress progress::-webkit-progress-value { transition: none; }

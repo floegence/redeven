@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { Button, Checkbox } from "@floegence/floe-webapp-core/ui";
-import { ArrowRight, Layers } from "lucide-solid";
+import { ChevronDown, ChevronUp, Layers } from "lucide-solid";
 import { AutomationChoice } from "./AutomationChoice";
 import { AutomationReferences } from "./AutomationReferences";
 import { dependencies, type FlowNode } from "./api";
@@ -13,6 +13,7 @@ type Props = {
   t: (key: string) => string;
   onChange: (patch: Partial<FlowNode>) => void;
   onOpenBlock: () => void;
+  expanded?: boolean;
   onValidity: (field: string, invalid: boolean) => void;
   draftValue: (field: string) => string | undefined;
   onDraft: (field: string, value: string) => void;
@@ -89,7 +90,7 @@ export function AutomationControlEditor(props: Props) {
   return (
     <div class="automation-control-editor">
       <Show when={props.node.kind === "task"}>
-        <textarea
+        <label class="automation-task-instruction"><span>{props.t("instruction")}</span><textarea
           class="automation-prompt-editor"
           rows={6}
           aria-label={props.t("instruction")}
@@ -100,6 +101,7 @@ export function AutomationControlEditor(props: Props) {
             props.onChange({ instruction: event.currentTarget.value })
           }
         />
+        </label>
         <AutomationReferences
           values={props.node.references ?? []}
           disabled={props.disabled}
@@ -151,9 +153,9 @@ export function AutomationControlEditor(props: Props) {
           onClick={props.onOpenBlock}
         >
           <Layers size={16} />
-          <span>{props.t("flow.openBlock")}</span>
+          <span>{props.t(props.expanded ? "flow.collapseBlock" : "flow.openBlock")}</span>
           <span>{props.node.steps?.length ?? 0}</span>
-          <ArrowRight size={14} />
+          <Show when={props.expanded} fallback={<ChevronDown size={14} />}><ChevronUp size={14} /></Show>
         </Button>
         {field(
           props.t("concurrency"),

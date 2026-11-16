@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
 import { Button, FloatingWindow } from "@floegence/floe-webapp-core/ui";
-import { ChevronLeft, ChevronRight, FileText, Layers } from "lucide-solid";
+import { FileText, Layers } from "lucide-solid";
 import { AutomationCanvas, NodeIcon } from "./AutomationCanvas";
 import { AutomationChoice } from "./AutomationChoice";
 import { executionGroups, runGraph } from "./runView";
@@ -16,31 +16,30 @@ export function AutomationRunCanvas(props: {
   renderFlower?: (props: Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute">) => JSX.Element;
 }) {
   const graph = createMemo(() => runGraph(props.run));
-  const [scope, setScope] = createSignal<{ block: string; group: string }[]>([]);
+  const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
+  const [chosenGroups, setChosenGroups] = createSignal<Record<string, string>>({});
   const [selected, setSelected] = createSignal("");
   const [inspected, setInspected] = createSignal("");
   const [attemptID, setAttemptID] = createSignal("");
   const [boundary, setBoundary] = createSignal<HTMLDivElement>();
-  const block = () => scope().at(-1)?.block;
-  const groups = createMemo(() => executionGroups(graph().children.get(block() ?? "") ?? []));
-  const group = () => groups().find(item => item.id === scope().at(-1)?.group) ?? groups()[0];
-  const nodes = createMemo(() => block() ? group()?.nodes ?? [] : graph().roots);
+  const groupsFor = (id: string) => executionGroups(graph().children.get(id) ?? []);
+  const groupFor = (id: string) => groupsFor(id).find(item => item.id === chosenGroups()[id]) ?? groupsFor(id)[0];
+  const nodes = createMemo(() => {
+    const visit = (entries: Run["definition"]["nodes"]): Run["definition"]["nodes"] => entries.map(node => ({ ...node, steps: node.steps ? visit(groupFor(node.id)?.nodes ?? []) : undefined }));
+    return visit(graph().roots);
+  });
   const current = () => graph().byID.get(inspected());
   const attempts = createMemo(() => graph().attempts.get(inspected()) ?? []);
   const attempt = () => attempts().find(item => item.id === attemptID()) ?? graph().latest.get(inspected())?.at(-1) ?? attempts().at(-1);
-  const progress = () => graph().progress(nodes());
+  const progress = () => graph().progress(graph().roots);
   const groupLabel = (entry: ReturnType<typeof executionGroups>[number]) => [entry.item?.label || entry.item?.id, entry.iteration ? `${props.t("runView.iteration")} ${entry.iteration}` : ""].filter(Boolean).join(" · ") || props.t("flow.once");
   const choose = (id: string) => { setSelected(id); if (id && inspected() !== id) { setInspected(id); setAttemptID(""); } };
   const openBlock = (id: string) => {
-    const first = executionGroups(graph().children.get(id) ?? [])[0];
-    setScope(previous => [...previous, { block: id, group: first?.id ?? "" }]);
-    choose("");
+    const closing = expanded().has(id);
+    setExpanded(previous => { const next = new Set(previous); if (closing) next.delete(id); else next.add(id); return next; });
+    if (closing && graph().byID.get(selected())?.groups?.includes(id)) choose("");
   };
-  createEffect(() => {
-    const missing = scope().findIndex(entry => !graph().byID.has(entry.block));
-    if (missing >= 0) { setScope(previous => previous.slice(0, missing)); choose(""); }
-    if (selected() && !nodes().some(node => node.id === selected())) choose("");
-  });
+  createEffect(() => { if (selected() && !graph().byID.has(selected())) choose(""); });
   const threadID = createMemo(() => attempt()?.thread_id);
   // Flower owns its transcript outside the floating window's presence lifecycle.
   const flower = createMemo(() => {
@@ -58,19 +57,17 @@ export function AutomationRunCanvas(props: {
   });
   const noop = () => {};
   return <div class="automation-run-canvas" ref={setBoundary}>
-    <div class="automation-run-navigation" classList={{ "automation-run-navigation-nested": !!block() }}>
-      <Show when={block()}><nav class="automation-run-breadcrumb" aria-label={props.t("runView.path")}>
-        <Button variant="ghost" size="sm" onClick={() => { setScope([]); choose(""); }} aria-current={!block() ? "location" : undefined}><Layers size={14} />{props.t("runView.overview")}</Button>
-        <For each={scope().map(entry => entry.block)}>{(id, index) => <><ChevronRight size={12} /><Button variant="ghost" size="sm" onClick={() => { setScope(scope().slice(0, index() + 1)); choose(""); }} aria-current={index() === scope().length - 1 ? "location" : undefined}>{graph().byID.get(id)?.title}</Button></>}</For>
-      </nav></Show>
-      <Show when={groups().length > 0}><div class="automation-run-instance"><AutomationChoice label={props.t("runView.instance")} value={group()?.id ?? ""} items={groups().map(item => ({ id: item.id, label: `${groupLabel(item)} · ${graph().progress(item.nodes).finished}/${graph().progress(item.nodes).total}` }))} onChange={id => { setScope(previous => previous.map((entry, index) => index === previous.length - 1 ? { ...entry, group: id } : entry)); choose(""); }} /></div></Show>
+    <div class="automation-run-navigation">
       <span class="automation-run-progress" aria-label={props.t("runView.progress")}><span>{progress().finished}<span> / {progress().total} {props.t("runView.settled")}</span></span><progress aria-label={props.t("runView.progress")} max={Math.max(1, progress().total)} value={progress().finished} /></span>
     </div>
     <div class="automation-run-stage">
-      <Show when={`${props.run.id}:${block() ?? "root"}:${group()?.id ?? ""}`} keyed>{key => <AutomationCanvas active={props.active !== false} inspect canEdit={false} nodes={nodes()} selected={selected()} storageKey={`${props.storageKey}:automation-run-view:${key}`} t={props.t}
-        status={id => graph().state(id)} progress={id => { const value = graph().progressFor(id); return value.total > 1 ? `${value.finished}/${value.total}` : undefined; }} blockCount={id => executionGroups(graph().children.get(id) ?? []).length}
-        onSelect={choose} onEdit={choose} onOpenBlock={openBlock} onAdd={noop} onDuplicate={noop} onRemove={noop} onConnect={noop} onUndo={noop} onRedo={noop} onControl={noop} onLayoutChange={noop} onFlower={noop} flowerDisabled />}</Show>
-      <Show when={!nodes().length}><div class="automation-run-unexpanded"><Layers size={24} /><p>{props.t("runView.unexpanded")}</p><Button variant="ghost" size="sm" onClick={() => setScope(previous => previous.slice(0, -1))}><ChevronLeft size={14} />{props.t("flow.backToFlow")}</Button></div></Show>
+      <AutomationCanvas active={props.active !== false} inspect canEdit={false} nodes={nodes()} expanded={expanded()} selected={selected()} storageKey={`${props.storageKey}:automation-run-view:${props.run.id}:root:`} t={props.t}
+        status={id => graph().state(id)} progress={id => { const value = graph().progressFor(id); return value.total > 1 ? `${value.finished}/${value.total}` : undefined; }} blockCount={id => groupsFor(id).length}
+        renderBlockControls={id => <Show when={groupsFor(id).length}><AutomationChoice label={`${props.t("runView.instance")} · ${graph().byID.get(id)?.title}`} value={groupFor(id)?.id ?? ""} items={groupsFor(id).map(item => ({ id: item.id, label: `${groupLabel(item)} · ${graph().progress(item.nodes).finished}/${graph().progress(item.nodes).total}` }))} onChange={group => {
+          setChosenGroups(previous => ({ ...previous, [id]: group }));
+          if (graph().byID.get(selected())?.groups?.includes(id)) choose("");
+        }} /><span class="automation-status" data-state={graph().state(id)}>{props.t(`states.${graph().state(id)}`)}</span></Show>}
+        onSelect={choose} onEdit={choose} onOpenBlock={openBlock} onAdd={noop} onDuplicate={noop} onRemove={noop} onConnect={noop} onUndo={noop} onRedo={noop} onControl={noop} onLayoutChange={noop} onFlower={noop} flowerDisabled />
     </div>
     <Show when={inspected()}><FloatingWindow open={props.active !== false && !!selected() && !!current()} onOpenChange={open => { if (!open) choose(""); }} boundary={boundary()} title={current()?.title ?? props.t("runView.details")} titleIcon={<NodeIcon kind={current()?.kind ?? "task"} size={18} />}
       defaultPosition={{ x: Math.max(12, (boundary()?.clientWidth ?? 1200) - 580), y: 64 }} defaultSize={{ width: 560, height: 640 }} minSize={{ width: 300, height: 280 }} compactBelow={620} viewportInsets={{ top: 56, bottom: 70, left: 12, right: 12 }} labels={{ close: props.t("close"), maximize: props.t("expand"), restore: props.t("restore") }} class="automation-run-inspector" zIndex={20}
@@ -92,7 +89,7 @@ export function AutomationRunCanvas(props: {
         <Show when={attempt()?.thread_id} fallback={
           <aside class="automation-run-detail">
             <Show when={current()!.instruction}><p class="automation-run-instruction">{current()!.instruction}</p></Show>
-            <Show when={current()!.steps}><Button variant="secondary" size="sm" onClick={() => openBlock(inspected())}><Layers size={14} />{props.t("flow.openBlock")}<ChevronRight size={14} /></Button></Show>
+            <Show when={current()!.steps}><Button variant="secondary" size="sm" onClick={() => openBlock(inspected())}><Layers size={14} />{props.t(expanded().has(inspected()) ? "flow.collapseBlock" : "flow.openBlock")}</Button></Show>
             <Show when={current()!.references?.length}><section class="automation-run-references"><h3>{props.t("flow.references")}</h3><For each={current()!.references}>{reference => <details><summary>{reference.label}</summary><pre tabIndex={0}>{reference.value}</pre></details>}</For></section></Show>
             <Show when={attempt()} fallback={<p class="automation-run-detail-meta">{props.t("runView.notStarted")}</p>}>{a => <div class="automation-attempt" data-attempt-id={a().id}>
               <Show when={a().item}><p>{a().item?.label || a().item?.id}</p></Show>
