@@ -9,6 +9,8 @@ import { SUPPORTED_LOCALES, type RedevenLocale } from './i18n/localeMeta';
 import { loadEnvAppDictionary, type EnvAppTranslationKey, type EnvAppTranslationShape } from './i18n/locales';
 import { adapter, flush, flowerSurfaceNotifications, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
+const queueShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter' : 'Ctrl+Enter';
+
 function localizedCopy(locale: RedevenLocale, dictionary: EnvAppTranslationShape) {
   const helpers = createI18nHelpers(locale, dictionary);
   return createLocalizedFlowerSurfaceCopy({ locale,
@@ -46,7 +48,7 @@ describe('Flower complete locale presentation', () => {
     }, { copy });
     await waitFor(() => !!surface.querySelector('.flower-working-directory-select'));
     expect(surface.textContent).toContain(copy.chat.titleFallback);
-    expect(surface.querySelector('textarea')?.getAttribute('placeholder')).toBe(copy.chat.placeholder);
+    expect(surface.querySelector('textarea')?.getAttribute('placeholder')).toBe(copy.chat.composerPlaceholder(queueShortcut));
     surface.querySelector<HTMLButtonElement>('.flower-working-directory-select')!.click();
     await waitFor(() => !!document.querySelector('[data-filesystem-picker]'));
     await flush();
@@ -144,7 +146,7 @@ describe('Flower complete locale presentation', () => {
     expect(surface.textContent).toContain(copy().chat.titleFallback);
     expect(surface.querySelector('textarea')).toBe(editor);
     expect(editor.value).toBe('Keep this draft');
-    expect(editor?.getAttribute('placeholder')).toBe(copy().chat.placeholder);
+    expect(editor?.getAttribute('placeholder')).toBe(copy().chat.composerPlaceholder(queueShortcut));
     expect(document.querySelector('[data-filesystem-picker] input')).toBe(input);
     expect(input.value).toBe('/draft-unconfirmed');
     expect(pathContext).toHaveBeenCalledTimes(contextReads);
