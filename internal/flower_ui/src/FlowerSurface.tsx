@@ -693,6 +693,8 @@ export type FlowerSurfaceProps = Readonly<{
   companionSummary?: Readonly<{
     visualText: string;
     accessibleText: string;
+    /** Stable collapsed identity, separate from the full accessible status sentence. */
+    task?: Readonly<{ title: string; statusLabel: string; additionalCount: number }>;
     priorityStatus: FlowerCompanionPriorityStatus;
     progressKind?: FlowerCompanionProgressKind;
     progressIdentity?: string;
@@ -9744,6 +9746,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const companionActionVisible = () => companionCollapsed()
     && (companionEntry().kind === 'pending' || companionEntry().kind === 'inspect');
   const companionSummaryVisible = () => companionCollapsed() && companionEntry().kind === 'status';
+  const companionTaskEntry = () => companionSummaryVisible() && Boolean(props.companionSummary?.task);
   createEffect(() => {
     composerTextValue();
     currentComposerSessionKey();
@@ -14554,6 +14557,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           ? props.companionCopy?.label || selectedThreadTitle()
           : selectedThreadTitle()}
         data-flower-companion-empty-selection={companionCollapsedEmptySelection() ? 'true' : undefined}
+        data-flower-companion-task-entry={companionTaskEntry() ? 'true' : undefined}
         aria-haspopup="listbox"
         aria-expanded={threadSwitcherOpen()}
         onClick={() => {
@@ -14566,8 +14570,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }}
       >
         <FlowerIcon class="flower-companion-thread-trigger-icon h-4 w-4 shrink-0 text-primary" />
-        <Show when={!companionCollapsedEmptySelection()}>
-          <span class="truncate">{selectedThreadTitle()}</span>
+        <Show when={!companionCollapsedEmptySelection() || companionTaskEntry()}>
+          <Show when={!companionTaskEntry()}><span class="truncate">{selectedThreadTitle()}</span></Show>
           <ChevronDown class="flower-companion-thread-trigger-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Show>
       </button>
@@ -14872,6 +14876,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <div
                     class="flower-companion-collapsed-thread-switcher"
                     data-flower-companion-empty-selection={companionCollapsedEmptySelection() ? 'true' : undefined}
+                    data-flower-companion-task-entry={companionTaskEntry() ? 'true' : undefined}
                   >
                     {companionHeaderIdentity()}
                   </div>
@@ -14906,6 +14911,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     )}
                     data-flower-companion-status={props.companionSummary?.priorityStatus}
                     data-flower-companion-ephemeral-kind={props.companionSummary?.ephemeralKind}
+                    data-flower-companion-task-entry={companionTaskEntry() ? 'true' : undefined}
                     title={props.companionSummary?.accessibleText}
                     aria-label={props.companionSummary?.accessibleText}
                     aria-controls={props.companionRegionID}
@@ -14913,20 +14919,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     ref={companionSummaryRef}
                     onClick={activateCompanionEntry}
                   >
-                    <span
+                    <Show when={!props.companionSummary?.task}><span
                       class={cn(
                         'flower-companion-collapsed-status',
                         `flower-companion-collapsed-status-${props.companionSummary?.priorityStatus ?? 'idle'}`,
                       )}
                       aria-hidden="true"
-                    />
+                    /></Show>
                     <span
                       class="flower-companion-collapsed-summary-text"
-                      data-flower-companion-progress-kind={props.companionSummary?.progressKind}
+                      data-flower-companion-progress-kind={props.companionSummary?.task ? undefined : props.companionSummary?.progressKind}
                     >
                       <Show
-                        when={props.companionSummary?.progressKind === 'output'}
-                        fallback={props.companionSummary?.visualText}
+                        when={!props.companionSummary?.task && props.companionSummary?.progressKind === 'output'}
+                        fallback={props.companionSummary?.task?.title ?? props.companionSummary?.visualText}
                       >
                         <FlowerCompanionLiveTailText
                           text={props.companionSummary?.visualText ?? ''}
@@ -14934,6 +14940,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         />
                       </Show>
                     </span>
+                    <Show when={props.companionSummary?.task}>
+                      {(task) => <>
+                        <Show when={task().additionalCount > 0}>
+                          <span class="flower-companion-task-count" aria-hidden="true">+{task().additionalCount}</span>
+                        </Show>
+                        <span class="flower-companion-task-status" aria-hidden="true">
+                          <span class={`flower-companion-collapsed-status flower-companion-collapsed-status-${props.companionSummary?.priorityStatus}`} />
+                          <span>{task().statusLabel}</span>
+                        </span>
+                      </>}
+                    </Show>
                   </button>
                 </Show>
                 <Show when={companionCollapsed() && !companionActionVisible() && companionDescriptionID()}>

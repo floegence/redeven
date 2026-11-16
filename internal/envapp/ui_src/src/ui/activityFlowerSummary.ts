@@ -2,12 +2,15 @@ import type {
   FlowerCompanionPresenceProjection,
   FlowerCompanionProgressKind,
   FlowerCompanionPriorityStatus,
+  FlowerSurfaceProps,
 } from '../../../../flower_ui/src';
 
 type ActiveStatus = Extract<FlowerCompanionPriorityStatus, 'running' | 'queued'>;
 
 export type ActivityFlowerSummaryCopy = Readonly<{
   lead: Readonly<Record<ActiveStatus, string>>;
+  status: Readonly<Record<ActiveStatus | 'failed', string>>;
+  untitled: string;
   withTitle: (lead: string, title: string) => string;
   withTitleAndMore: (lead: string, title: string, count: number) => string;
   withoutTitle: (status: ActiveStatus, count: number) => string;
@@ -22,6 +25,7 @@ export type ActivityFlowerSummaryCopy = Readonly<{
 export type ActivityFlowerSummary = Readonly<{
   visualText: string;
   accessibleText: string;
+  task?: NonNullable<FlowerSurfaceProps['companionSummary']>['task'];
   presentationStatus: FlowerCompanionPriorityStatus;
   progressKind?: FlowerCompanionProgressKind;
   progressIdentity?: string;
@@ -48,17 +52,21 @@ export function presentActivityFlowerSummary(
   if (presence.priority_status === 'failed') {
     const title = String(presence.priority_thread_title ?? '').trim();
     const reason = String(presence.priority_thread_progress ?? '').trim();
+    const additionalCount = Math.max(0, Math.floor(presence.priority_count) - 1);
     const visualText = reason
       ? copy.failureWithReason(reason)
       : title
         ? copy.failureWithTitle(title)
         : copy.failureWithoutTitle;
-    const accessibleText = reason && title
+    const accessibleText = additionalCount > 0
+      ? `${copy.withTitleAndMore(copy.status.failed, title || copy.untitled, additionalCount)}${reason ? `. ${reason}` : ''}`
+      : reason && title
       ? `${copy.failureWithTitle(title)}. ${reason}`
       : visualText;
     return {
       visualText,
       accessibleText,
+      task: { title: title || copy.untitled, statusLabel: copy.status.failed, additionalCount },
       presentationStatus: 'failed',
       progressKind: presence.priority_thread_progress_kind ?? 'error',
       ...(presence.priority_thread_id ? { targetThreadID: presence.priority_thread_id } : {}),
@@ -90,6 +98,9 @@ export function presentActivityFlowerSummary(
 
   return {
     visualText,
+    ...(options.showLiveProgress === false ? {
+      task: { title: title || copy.untitled, statusLabel: copy.status[status], additionalCount: count - 1 },
+    } : {}),
     presentationStatus: status,
     ...(presence.priority_thread_id ? { targetThreadID: presence.priority_thread_id } : {}),
     ...(status === 'running' && progress
@@ -109,7 +120,7 @@ export function presentActivityFlowerSummary(
 export function presentActivityFlowerCompletion(
   completed: string,
   title: string | undefined,
-  copy: Pick<ActivityFlowerSummaryCopy, 'withTitle'>,
+  copy: Pick<ActivityFlowerSummaryCopy, 'withTitle' | 'untitled'>,
   targetThreadID?: string,
 ): ActivityFlowerSummary {
   const canonicalCompleted = completed.trim();
@@ -120,6 +131,7 @@ export function presentActivityFlowerCompletion(
   return {
     visualText,
     accessibleText: visualText,
+    task: { title: canonicalTitle || copy.untitled, statusLabel: canonicalCompleted, additionalCount: 0 },
     presentationStatus: 'completed',
     ephemeralKind: 'completion',
     ...(targetThreadID ? { targetThreadID } : {}),

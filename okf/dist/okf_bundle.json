@@ -1459,7 +1459,7 @@
               "presence",
               "ui"
             ],
-            "summary": "Collapsed Flower projects canonical work and connection-local editor intent through one retained textarea. Priority decides whether to show a decision, draft, status target or inspection. Shared shell motion preserves draft, selection, IME and focus; historical completion never becomes new feedback.",
+            "summary": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback.",
             "section_count": 3
           },
           {
@@ -20789,6 +20789,12 @@
           "title": "Adaptive desktop and mobile navigation"
         },
         {
+          "label": "Flower companion presence, composer and motion",
+          "path": "ui/flower-companion-presence.md",
+          "concept_id": "ui.flower-companion-presence",
+          "title": "Flower companion presence, composer and motion"
+        },
+        {
           "label": "Flower setup and settings",
           "path": "ui/flower-setup-and-settings.md",
           "concept_id": "ui.flower-setup-and-settings",
@@ -21158,7 +21164,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "companion",
           "floret",
@@ -21169,29 +21175,29 @@
         "title": "Flower companion presence, composer and motion",
         "type": "UI Contract"
       },
-      "body_length": 4088,
-      "summary": "Collapsed Flower projects canonical work and connection-local editor intent through one retained textarea. Priority decides whether to show a decision, draft, status target or inspection. Shared shell motion preserves draft, selection, IME and focus; historical completion never becomes new feedback.",
+      "body_length": 3902,
+      "summary": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Presence\n### Status and live output\nCanonical priority is running, queued, attention, unread failure, unread cancellation, unread completion, unavailable, idle. Reduced motion disables flow/tracking/arrival effects while retaining semantic text/color. Live tails use matching current-run facts without exposing raw thinking. A collapsed Activity companion uses stable localized status and thread-title copy for running work; it does not render continuously changing assistant output or live-tail motion. Expanded and full Flower presentations retain live progress.\n\n### Completion acknowledgement\nOnly a matching successful run previously observed running while collapsed may temporarily replace an idle editor with localized completion feedback. Exclude history, queued-only work, failures, cancellation, attention, expired/mismatched runs and completion while other running/queued work remains. Feedback is ephemeral, not canonical presence.\n\n### Observation and transport\nUse the shared workspace SSE; summaries cannot invent personal read state. Expansion requests current selected detail without a second stream; disconnect uses existing recovery.\n\n### Composer precedence\nOne derived entry owns rendering/target, in this order:\n1. Current-thread pending decision, regardless of question type or draft.\n2. Ordinary editor for draft, attachment, reference, focus or IME; inspection if editing unavailable.\n3. Eligible running, queued, unread-failure or ephemeral-completion target button.\n4. Ordinary editor or read-only/unavailable inspection.\n\n## Composer\nSettings recovery stays inside the collapsed row, with a reachable Retry and unchanged height. It replaces compact summary copy until recovery; active Stop remains available. The published shell cannot clip recovery outside its bounds. Expanded recovery uses the existing floating notice stack.\n\n### Retained editor and explicit entry\nThe same ordinary editor moves between compact/detail presentations. Specialized decisions retain separate controls; input/approval/work priority follows [presence](#presence), never converts a decision/status entry into an editor.\n\n### Editor layout and growth\nToolbar left stays empty; permission/model/reasoning remain in More during loading/errors. Recovery/guidance sit above the editor. Short input leaves no blank space beneath the toolbar; multiline growth moves it without replacing the editor. Dedicated pages retain complete starter suggestions.\n\n### Motion and surface treatment\nOne shell grows upward/outward in width and height, preserving bottom edge, border, background and clipping. Close dissolves detail before compact layout; reversal follows current phase. Exit keeps fixed coordinates and Activity height, without origin flashes. Published forced-color and focus indicators remain. Composer disclosures follow [shared surface material](surface-material.md): portaled nested menus retain More ownership, Escape returns focus one level at a time, and exits stop accepting input immediately. Collapsed content uses only its compact composer inset; transcript/activity gutters apply to expanded content and cannot push the entry icon away from the left edge.",
-          "char_count": 3176
+          "body": "## Presence\n### Status and live output\nCanonical priority is running, queued, attention, unread failure, unread cancellation, unread completion, unavailable, idle. Collapsed task entries show one title, an additional-task count and a localized status badge. The Flower/chevron button opens conversation selection without repeating its selected title. Title and state come from structured presence, never parsed sentences; complete title, count and failure detail remain in accessible copy and hover text. Title truncates before status. The same row fits the 24px Terminal anchor; expanded controls retain touch sizing. Expanded/full Flower retain current-run live progress without raw thinking. Reduced motion removes animation; forced colors retain state text and focus boundaries.\n\n### Completion acknowledgement\nOnly a matching successful run observed running while collapsed may temporarily replace an idle editor with completion feedback. Exclude history, queued-only work, failures, cancellation, attention, expired/mismatched runs and completion with other running/queued work. Feedback is ephemeral.\n\n### Observation and transport\nUse the shared workspace SSE; summaries cannot invent personal read state. Expansion requests current selected detail without a second stream; disconnect uses existing recovery.\n\n### Composer precedence\nOne derived entry owns rendering and click/keyboard target:\n1. Current-thread pending decision, regardless of question type or draft.\n2. Ordinary editor for draft, attachment, reference, focus or IME; inspection if editing unavailable.\n3. Eligible running, queued, unread-failure or ephemeral-completion target button.\n4. Ordinary editor or read-only/unavailable inspection.\n\n## Composer\nSettings recovery replaces the compact summary in the same bounded row; Retry and active Stop stay reachable. Expanded recovery uses the floating notice stack.\n\n### Retained editor and explicit entry\nThe ordinary editor moves between compact/detail presentations. Decisions retain their controls and [priority](#presence); opening a task inspects its exact thread without submitting, retrying or stopping work.\n\n### Editor layout and growth\nToolbar left stays empty; permission/model/reasoning remain in More during loading/errors. Recovery/guidance sit above the editor. Short input leaves no blank space beneath the toolbar; multiline growth moves it without replacing the editor. Dedicated pages retain complete starter suggestions.\n\n### Motion and surface treatment\nOne shell grows upward/outward in width and height, preserving bottom edge, border, background and clipping. Close dissolves detail before compact layout; reversal follows current phase. Exit keeps fixed coordinates and Activity height, without origin flashes. Published forced-color and focus indicators remain. Composer disclosures follow [shared surface material](surface-material.md): portaled nested menus retain More ownership, Escape returns focus one level at a time, and exits stop accepting input immediately. Collapsed content uses only its compact composer inset; transcript/activity gutters apply to expanded content and cannot push the entry icon away from the left edge.",
+          "char_count": 3185
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Presence is a read-only projection of canonical work and local composer intent. Placement and focus remain owned by the Activity companion contract; transport recovery remains owned by the shared Flower runtime boundary.\n\nThis concept owns content presentation only. [Flower companion presence](#presence) remains the owner of status precedence and workspace observation.",
-          "char_count": 371
+          "body": "Presence is read-only. [Activity companion](flower-activity-companion.md) owns placement and focus; the shared runtime owns transport recovery.",
+          "char_count": 143
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/flower_ui/src/flowerCompanionPresence.ts` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed versus expanded summary projection.",
-          "char_count": 186
+          "body": "- `redeven:internal/flower_ui/src/flowerCompanionPresence.ts` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed versus expanded summary projection.\n- `FlowerSurface.companionEntry.browser.test.tsx` - Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.",
+          "char_count": 338
         }
       ],
       "evidence": [
@@ -21204,10 +21210,21 @@
           "id": "redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts:0:collapsed versus expanded summary projection.",
           "source": "redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts",
           "description": "Collapsed versus expanded summary projection."
+        },
+        {
+          "id": "FlowerSurface.companionEntry.browser.test.tsx:0:real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.",
+          "source": "FlowerSurface.companionEntry.browser.test.tsx",
+          "description": "Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors."
         }
       ],
-      "snippet": "Collapsed Flower projects canonical work and connection-local editor intent through one retained textarea. Priority decides whether to show a decision, draft, status target or inspection. Shared shell motion preserves draft, selection, IME ",
+      "snippet": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback.",
       "links": [
+        {
+          "label": "Activity companion",
+          "path": "ui/flower-activity-companion.md",
+          "concept_id": "ui.flower-activity-companion",
+          "title": "Flower Activity companion and contextual Ask Flower placement"
+        },
         {
           "label": "shared surface material",
           "path": "ui/surface-material.md",
@@ -25021,5 +25038,5 @@
       ]
     }
   ],
-  "source_sha256": "fca9681be955039aaa7def7b91930402be3b2605d1c4ff1f9bf7a67422b8d625"
+  "source_sha256": "8cbe17e94997ec7dcef4380824d1b18a90286b2f295ca68093ddd8c9e6363746"
 }

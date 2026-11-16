@@ -38,7 +38,7 @@
 }
 
 @media (max-width: 639px) {
-  .flower-surface-companion .flower-companion-thread-trigger {
+  .flower-surface-companion:not(.flower-surface-companion-collapsed) .flower-companion-thread-trigger {
     min-height: 2.75rem;
   }
 }

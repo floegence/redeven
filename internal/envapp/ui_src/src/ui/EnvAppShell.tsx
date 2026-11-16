@@ -3825,6 +3825,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     && (flowerProductPlacement() === 'workbench' || activityFlowerExpanded())
   ));
   const activityFlowerSummaryCopy = createMemo<ActivityFlowerSummaryCopy>(() => ({
+    status: {
+      running: i18n.t('flowerSurface.threadList.working'),
+      queued: i18n.t('shell.flowerCompanion.threadSwitcher.queued'),
+      failed: i18n.t('flowerSurface.threadList.statusFailed'),
+    },
+    untitled: i18n.t('flowerSurface.threadList.untitled'),
     lead: {
       running: i18n.t('shell.flowerCompanion.summary.lead.workingOn'),
       queued: i18n.t('shell.flowerCompanion.summary.lead.waitingToStart'),
@@ -5457,6 +5463,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               companionSummary={{
                 visualText: activityFlowerPresentedSummary().visualText,
                 accessibleText: activityFlowerPresentedSummary().accessibleText,
+                task: activityFlowerPresentedSummary().task,
                 priorityStatus: activityFlowerPresentedSummary().presentationStatus,
                 progressKind: activityFlowerPresentedSummary().progressKind,
                 progressIdentity: activityFlowerPresentedSummary().progressIdentity,

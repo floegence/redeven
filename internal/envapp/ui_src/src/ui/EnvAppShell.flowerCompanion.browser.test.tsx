@@ -831,6 +831,8 @@ vi.mock('./pages/EnvAIPage', () => ({
               data-flower-companion-status={props.companionSummary?.priorityStatus}
               data-flower-companion-ephemeral-kind={props.companionSummary?.ephemeralKind}
               data-testid="activity-flower-presence-summary"
+              data-task-title={props.companionSummary?.task?.title}
+              data-task-status={props.companionSummary?.task?.statusLabel}
               title={props.companionSummary?.accessibleText}
               aria-label={props.companionSummary?.accessibleText}
               aria-controls={props.companionRegionID}
@@ -3429,6 +3431,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       throw new Error('Running Flower status did not render.');
     }
     expect(summary.textContent).toContain('Working on');
+    expect(summary.dataset.taskTitle).toBe('Refine the Flower companion with a deliberately long live task title');
+    expect(summary.dataset.taskStatus).toBe('Working');
     expect(summary.textContent).toContain('Refine the Flower companion with a deliberately long live task title');
     expect(summary.textContent).not.toContain('The newest Flower response remains visible');
     expect(getComputedStyle(summaryText).whiteSpace).toBe('nowrap');

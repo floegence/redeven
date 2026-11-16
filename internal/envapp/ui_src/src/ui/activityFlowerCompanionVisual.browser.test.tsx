@@ -161,7 +161,8 @@ describe('Flower bottom companion computed visual contract', () => {
     }
   });
 
-  it.each(['full-page', 'workbench'])('retains the editor frame outside the companion in %s', (placement) => {
+  it.each(['full-page', 'workbench'].flatMap(placement => [390, 1280].map(width => ({ placement, width }))))('retains the editor frame outside the companion in $placement at $width', async ({ placement, width }) => {
+    await page.viewport(width, 800);
     const { companion, composer } = mountCompanion('expanded');
     const surface = companion.querySelector<HTMLElement>('.flower-surface')!;
     surface.classList.remove('flower-surface-companion');
@@ -172,7 +173,9 @@ describe('Flower bottom companion computed visual contract', () => {
     host.append(surface);
     const style = getComputedStyle(composer);
     expect(style.borderTopWidth).toBe('1px');
-    expect(style.borderRadius).toBe('12px');
+    // The full editor's arc follows its nested control size (44px touch / 32px desktop).
+    const radius = width < 768 ? '31px' : '25px';
+    expect(style.borderRadius).toBe(radius);
     expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(composer.dataset.floeSurface).toBe('inset');
     expect(style.boxShadow).not.toContain('inset');
@@ -180,7 +183,7 @@ describe('Flower bottom companion computed visual contract', () => {
     for (const mode of ['approval', 'input_request']) {
       composer.classList.add('flower-decision-surface');
       composer.dataset.flowerBottomMode = mode;
-      expect(getComputedStyle(composer).borderRadius).toBe('12px');
+      expect(getComputedStyle(composer).borderRadius).toBe(radius);
     }
   });
 

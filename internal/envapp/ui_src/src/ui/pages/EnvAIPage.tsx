@@ -12,8 +12,7 @@ import type {
   FlowerCompanionPresenceProjection,
   FlowerEmbeddedConversation,
   FlowerComposerDraftCoordinator,
-  FlowerCompanionProgressKind,
-  FlowerCompanionPriorityStatus,
+  FlowerSurfaceProps,
   FlowerSurfaceNotification,
   FlowerThreadFocusRequest,
   FlowerThreadSwitcherCopy,
@@ -65,16 +64,7 @@ export type EnvAIPageProps = Readonly<{
   companionPresenceOwner?: boolean;
   companionOpen?: boolean;
   companionRegionID?: string;
-  companionSummary?: Readonly<{
-    visualText: string;
-    accessibleText: string;
-    priorityStatus: FlowerCompanionPriorityStatus;
-    progressKind?: FlowerCompanionProgressKind;
-    progressIdentity?: string;
-    ephemeralKind?: 'completion';
-    targetThreadID?: string;
-    running: boolean;
-  }>;
+  companionSummary?: FlowerSurfaceProps['companionSummary'];
   companionActionLabel?: string;
   focusRequestScope?: 'workbench' | 'activity';
   focusThreadRequest?: FlowerThreadFocusRequest | null;

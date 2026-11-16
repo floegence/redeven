@@ -8,6 +8,8 @@ import {
 } from './activityFlowerSummary';
 
 const copy: ActivityFlowerSummaryCopy = {
+  status: { running: 'Working', queued: 'Queued', failed: 'Failed' },
+  untitled: 'Untitled chat',
   lead: {
     running: 'Working on',
     queued: 'Waiting to start',
@@ -38,10 +40,32 @@ function presence(overrides: Partial<FlowerCompanionPresenceProjection>): Flower
 }
 
 describe('presentActivityFlowerSummary', () => {
+  it('separates the collapsed task identity, status and additional count without parsing localized sentences', () => {
+    expect(presentActivityFlowerSummary(presence({
+      priority_status: 'running', priority_count: 3, running_count: 3,
+      priority_thread_id: 'current-directory', priority_thread_title: '当前目录内容说明',
+      priority_thread_progress: 'Changing live output',
+    }), copy, { showLiveProgress: false })).toMatchObject({
+      task: { title: '当前目录内容说明', statusLabel: 'Working', additionalCount: 2 },
+      targetThreadID: 'current-directory',
+    });
+  });
+
+  it('keeps an untitled queued task inspectable and includes other failures in accessible copy', () => {
+    expect(presentActivityFlowerSummary(presence({ priority_status: 'queued', priority_count: 2 }), copy,
+      { showLiveProgress: false }).task).toEqual({ title: 'Untitled chat', statusLabel: 'Queued', additionalCount: 1 });
+    expect(presentActivityFlowerSummary(presence({ priority_status: 'failed', priority_count: 3,
+      priority_thread_title: 'Run checks', priority_thread_progress: 'Connection interrupted' }), copy)).toMatchObject({
+      task: { title: 'Run checks', statusLabel: 'Failed', additionalCount: 2 },
+      accessibleText: 'Failed / Run checks / +2. Connection interrupted',
+    });
+  });
+
   it('presents a completion transition as an explicit ephemeral state', () => {
     expect(presentActivityFlowerCompletion('Completed', 'Refine the companion', copy)).toEqual({
       visualText: 'Completed / Refine the companion',
       accessibleText: 'Completed / Refine the companion',
+      task: { title: 'Refine the companion', statusLabel: 'Completed', additionalCount: 0 },
       presentationStatus: 'completed',
       ephemeralKind: 'completion',
     });
@@ -131,6 +155,7 @@ describe('presentActivityFlowerSummary', () => {
     }), copy, { showLiveProgress: false })).toEqual({
       visualText: 'Working on / Refine the companion',
       accessibleText: 'Working on / Refine the companion',
+      task: { title: 'Refine the companion', statusLabel: 'Working', additionalCount: 0 },
       presentationStatus: 'running',
       targetThreadID: 'thread-running',
     });
@@ -158,6 +183,7 @@ describe('presentActivityFlowerSummary', () => {
     }), copy)).toEqual({
       visualText: 'failed / The model connection was interrupted.',
       accessibleText: 'failed / Run integration checks. The model connection was interrupted.',
+      task: { title: 'Run integration checks', statusLabel: 'Failed', additionalCount: 0 },
       presentationStatus: 'failed',
       progressKind: 'error',
       targetThreadID: 'thread-failed',
@@ -174,6 +200,7 @@ describe('presentActivityFlowerSummary', () => {
     }), copy)).toEqual({
       visualText: 'failed / Run integration checks',
       accessibleText: 'failed / Run integration checks',
+      task: { title: 'Run integration checks', statusLabel: 'Failed', additionalCount: 0 },
       presentationStatus: 'failed',
       progressKind: 'error',
       targetThreadID: 'thread-reloaded-failure',
