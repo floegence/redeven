@@ -521,7 +521,7 @@ export function TessivenPage(props: {
     if (actionID === 'delete') { confirmDelete(current); return; }
     if (current.deleting) return;
     if (actionID === 'archive') void archive(current);
-    if (actionID === 'pin') void action(() => organize(current, { pinned: !current.organization?.pinned }));
+    if (actionID === 'pin') return action(() => organize(current, { pinned: !current.organization?.pinned }));
     if (actionID === 'tags') {
       setTagError('');
       setTagTarget({ ...current, organization: current.organization ? { ...current.organization, tags: [...current.organization.tags] } : undefined });

@@ -2049,27 +2049,37 @@
 /* KeepAliveStack retains views; the active library view owns its natural height. */
 .tessiven-library-content { height: auto; }
 .tessiven-library-view { position: relative; inset: auto; }
+.tessiven-library-scope + .tessiven-library-scope { margin-top: 32px; }
+/* DataTable already reserves space below its rows. */
+.tessiven-library-scope:has(.tessiven-library-table) + .tessiven-library-scope { margin-top: 0; }
+.tessiven-library-scope-title { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; color: var(--muted-foreground); font-size: 12px; font-weight: 550; }
+.tessiven-library-scope-title svg { width: 13px; height: 13px; }
 .tessiven-library-grid .tessiven-library-card > button { height: 306px; }
 .tessiven-library-grid .tessiven-card-preview { padding: 26px 20px 112px; }
 .tessiven-card-title > svg { opacity: 0.35; }
 .tessiven-library-card:is(:hover, :focus-within) .tessiven-card-title > svg { opacity: 0.9; }
-.tessiven-card-pin { position: absolute; top: 14px; right: 54px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--ts-glyph-accent); background: color-mix(in srgb, var(--card) 88%, transparent); }
-.tessiven-card-pin svg { width: 14px; height: 14px; }
+.tessiven-card-pin { position: absolute; top: 10px; right: 50px; z-index: 2; }
+.tessiven-pin-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 7px; color: var(--ts-glyph-accent); }
+.tessiven-card-pin .tessiven-pin-button { background: color-mix(in srgb, var(--card) 88%, transparent); }
+.tessiven-pin-button:not(:disabled):hover { background: var(--muted); }
+.tessiven-pin-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.tessiven-pin-button svg { width: 14px; height: 14px; }
 .tessiven-library-tags { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .tessiven-card-information .tessiven-card-tags { margin-top: 9px; min-height: 21px; flex-wrap: nowrap; overflow: hidden; }
 .tessiven-library-tags .tessiven-library-tag { min-width: 0; max-width: 140px; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--muted) 46%, var(--card)); color: color-mix(in srgb, var(--muted-foreground) 80%, var(--foreground)); font-size: 11px; font-weight: 450; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tessiven-tag-overflow, .tessiven-card-tags > span:last-child:not(.tessiven-library-tag) { font-size: 11px; color: var(--muted-foreground); flex: none; }
-.tessiven-pin { width: 13px; height: 13px; flex: none; color: var(--ts-glyph-accent); }
 .tessiven-library-table { min-width: 0; }
-.tessiven-library-table table { min-width: 660px; }
+.tessiven-library-table table { min-width: 660px; table-layout: fixed; }
+.tessiven-library-table th:nth-child(2) { width: 27%; }
+.tessiven-library-table th:nth-child(3) { width: 9%; }
 .tessiven-library-table th { padding-top: 12px; padding-bottom: 12px; font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
 .tessiven-library-table td { padding-top: 12px; padding-bottom: 12px; }
 .tessiven-table-title-cell { width: 42%; }
-.tessiven-table-title { display: flex; align-items: center; gap: 12px; text-align: left; max-width: 440px; min-width: 200px; width: 100%; }
+.tessiven-table-title-wrap { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tessiven-table-title { display: flex; align-items: center; flex: 1; gap: 12px; text-align: left; max-width: 440px; min-width: 0; width: 100%; }
 .tessiven-table-mark { display: grid; place-items: center; flex: none; width: 34px; height: 38px; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--muted) 30%, var(--card)); }
 .tessiven-table-mark .tessiven-icon { width: 19px; height: 19px; }
 .tessiven-table-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.tessiven-table-name-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tessiven-table-name strong { font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tessiven-table-description { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 11px; font-weight: 400; }
 .tessiven-library-table time { white-space: nowrap; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }

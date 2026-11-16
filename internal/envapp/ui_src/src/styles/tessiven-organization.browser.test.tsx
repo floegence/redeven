@@ -162,6 +162,70 @@ it.each(['cards', 'table'])('pins and unpins through the %s context menu without
   expect(genericAsk()).toBe(0);
 });
 
+it.each(['cards', 'table'])('separates pinned canvases and directly unpins them in %s', async view => {
+  const { t, host, request, pageFallbacks } = await mount({ view });
+  const ordinary = entry('Commerce / Production').element();
+  await context('Platform / Architecture');
+  await page.getByRole('menuitem', { name: t('pin'), exact: true }).click();
+  const surface = () => host.querySelector(`[data-floe-keep-alive-view="${view}"]`)!;
+  const ids = (scope: string) => [...surface().querySelectorAll(`[data-tessiven-library-scope="${scope}"] [data-tessiven-canvas]`)].map(item => item.getAttribute('data-tessiven-canvas'));
+  await expect.poll(() => ids('pinned')).toEqual(['platform']);
+  expect(ids('regular')).toEqual(['commerce', 'data']);
+  expect(entry('Commerce / Production').element()).toBe(ordinary);
+  await expect.element(page.getByRole('heading', { name: t('pinned'), exact: true })).toBeVisible();
+  const unpin = page.getByRole('button', { name: t('unpin'), exact: true });
+  expect(unpin.element().parentElement?.closest('button')).toBeNull();
+  (unpin.element() as HTMLButtonElement).focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => ids('regular')).toEqual(['commerce', 'platform', 'data']);
+  await expect.poll(() => document.activeElement).toBe(entry('Platform / Architecture').element());
+  expect(surface().querySelector('[data-tessiven-library-scope="pinned"]')).toBeNull();
+  expect(request.mock.calls.filter(([method]) => method === 'POST').map(([, path, body]) => [path, body])).toEqual([
+    ['/canvases/platform/organization', { expected_revision: 1, pinned: true }], ['/canvases/platform/organization', { expected_revision: 2, pinned: false }],
+  ]);
+  expect(request.mock.calls.some(([, path]) => path === '/canvases/platform')).toBe(false);
+  expect(pageFallbacks()).toBe(0);
+});
+
+it.each(['cards', 'table'])('guards direct unpin and keeps the pinned scope on a failed %s mutation', async view => {
+  const { t, request, setWritable, defer, fail } = await mount({ view });
+  await context('Platform / Architecture');
+  await page.getByRole('menuitem', { name: t('pin'), exact: true }).click();
+  const unpin = page.getByRole('button', { name: t('unpin'), exact: true });
+  await expect.element(unpin).toBeVisible();
+  setWritable(false);
+  await expect.element(unpin).toBeDisabled();
+  setWritable(true);
+  let release!: () => void;
+  defer(new Promise<void>(resolve => { release = resolve; }));
+  fail(true);
+  await unpin.click();
+  await expect.element(unpin).toBeDisabled();
+  release();
+  await expect.element(page.getByText(t('organizationConflict'), { exact: true })).toBeVisible();
+  await expect.element(unpin).toBeEnabled();
+  await expect.element(page.getByRole('heading', { name: t('pinned'), exact: true })).toBeVisible();
+  expect(request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(2);
+});
+
+it.each(['cards', 'table'])('applies tag filters to both %s scopes and omits empty groups', async view => {
+  const { t, host, records, refresh } = await mount({ view });
+  for (const canvas of records()) canvas.organization = { revision: 1, pinned: true, tags: canvas.organization?.tags ?? [] };
+  refresh();
+  const surface = () => host.querySelector(`[data-floe-keep-alive-view="${view}"]`)!;
+  await expect.poll(() => surface().querySelectorAll('[data-tessiven-library-scope="pinned"] [data-tessiven-canvas]').length).toBe(3);
+  expect(surface().querySelector('[data-tessiven-library-scope="regular"]')).toBeNull();
+  await page.getByRole('combobox', { name: t('filterTags'), exact: true }).click();
+  await page.getByRole('option', { name: 'Architecture', exact: true }).click();
+  await expect.element(entry('Commerce / Production')).not.toBeInTheDocument();
+  await page.getByRole('button', { name: t('unpin'), exact: true }).click();
+  await expect.poll(() => surface().querySelector('[data-tessiven-library-scope="regular"] [data-tessiven-canvas]')?.getAttribute('data-tessiven-canvas')).toBe('platform');
+  expect(surface().querySelector('[data-tessiven-library-scope="pinned"]')).toBeNull();
+  await page.getByRole('radio', { name: view === 'cards' ? t('tableView') : t('cardView'), exact: true }).click();
+  await expect.element(entry('Platform / Architecture')).toBeVisible();
+  await expect.element(entry('Commerce / Production')).not.toBeInTheDocument();
+});
+
 it.each(['cards', 'table'])('edits tags and filters the %s library without version writes', async view => {
   const { t, request, records } = await mount({ view });
   await context('Data / Analytics');

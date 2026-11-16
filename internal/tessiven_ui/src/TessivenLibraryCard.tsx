@@ -1,6 +1,6 @@
 import { For, Show, Suspense, createResource, createUniqueId, onCleanup, type JSX } from 'solid-js';
 import { Tag } from '@floegence/floe-webapp-core/ui';
-import { ArrowRight, Pin } from '@floegence/floe-webapp-core/icons';
+import { ArrowRight } from '@floegence/floe-webapp-core/icons';
 import {
   createGraphLayoutEngine,
   type GraphLayoutEngine,
@@ -18,6 +18,7 @@ export function TessivenLibraryCard(props: {
   layoutEngine?: GraphLayoutEngine;
   onOpen: () => void;
   actions?: JSX.Element;
+  pinAction?: JSX.Element;
 }) {
   const descriptionID = createUniqueId();
   const layoutEngine = props.layoutEngine ?? createGraphLayoutEngine();
@@ -73,9 +74,6 @@ export function TessivenLibraryCard(props: {
             <span class="tessiven-preview-badge">{props.t('example')}</span>
           </Show>
         </Suspense>
-        <Show when={props.canvas.organization?.pinned}>
-          <span class="tessiven-card-pin" title={props.t('pinned')} aria-label={props.t('pinned')}><Pin /></span>
-        </Show>
         <div class="tessiven-card-information">
           <div class="tessiven-card-title">
             <h3 title={props.canvas.title}>{props.canvas.title}</h3>
@@ -118,6 +116,7 @@ export function TessivenLibraryCard(props: {
           </div>
         </div>
       </button>
+      <Show when={props.pinAction}><div class="tessiven-card-pin">{props.pinAction}</div></Show>
       <Show when={props.actions}><div class="tessiven-card-actions">{props.actions}</div></Show>
     </article>
   );
