@@ -508,6 +508,7 @@
     "fileUnavailable": "所选储藏中已不存在此文件。"
   },
   "shell": {
+    "navigation": { "stickyNote": "便签" },
     "mobileTools": {
       "more": "更多",
       "search": "搜索与命令",

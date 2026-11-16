@@ -508,6 +508,7 @@
     "fileUnavailable": "Ce fichier n’est plus disponible dans le remisage sélectionné."
   },
   "shell": {
+    "navigation": { "stickyNote": "Note adhésive" },
     "mobileTools": {
       "more": "Plus",
       "search": "Recherche et commandes",

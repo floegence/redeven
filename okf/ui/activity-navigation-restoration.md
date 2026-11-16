@@ -17,12 +17,16 @@ One Redeven Activity record selects the saved target before mounting and commits
 ## Dynamic Activity pages
 Only plugin instance, plugin, and surface identifiers are persisted. Execution plans, admission credentials, temporary URLs, and management revisions are resolved through the current plugin opening flow and never saved in navigation.
 
-## Secondary built-in destinations
-Desktop Activity groups Codespaces, Tessiven and Containers under a plain three-dot More entry without an enclosing icon frame, after Plugins. Tessiven retains its local-runtime availability. The compact viewport-anchored panel opens on click, Enter/Space or Arrow Down; rows open destinations, with independent accessible pin toggles. More and plugin placement controls reuse the rounded diagonal Flower pin artwork: outlined when unpinned, with a filled head when pinned. Opening the panel does not navigate or request creation leave review. Choosing a destination uses normal navigation, including pending draft persistence/cancellation.
+## User-owned Activity and Workbench placement
+Desktop Activity lets every built-in destination be unpinned through its pointer or keyboard context menu. Unpinned available destinations appear only in the plain three-dot More panel. Pinning removes that row; an empty More disclosure disappears. Plugins retain their catalog and separate placement controls. Settings, environment switching and Dock mode controls stay in stable utility positions.
 
-Unpinned current destinations highlight the More glyph and mark its stable trigger with `aria-current`; pinned destinations select their individual rail entry. The disclosure keeps its identity through navigation, preserving other rail controls and hover/focus state. Pins use the renderer-scoped, environment-specific `redeven.activity-builtin-pins` version 1 record, initially empty. Changing pins never closes or replaces the current built-in page or modifies navigation history. All available destinations stay in More, including pinned ones. A pinned rail entry also offers Unpin through its context menu. Rail reconciliation preserves the open panel and focused pin control. Existing mobile navigation and Workbench placement remain independent.
+Activity and Workbench each own an independent hidden list and mixed-entry order in the renderer-scoped, environment-specific `redeven.navigation-placement` version 1 record. Initial Activity hides Codespaces, Tessiven and Containers, subtracting existing version 1 `redeven.activity-builtin-pins` selections. Workbench starts with its existing full Dock. The legacy record remains unchanged. Invalid versions are not rewritten on read. Availability never destroys hidden or ordered IDs; visible reorder results replace only visible slots, preserving unavailable/hidden entries. Plugin pin storage remains authoritative for plugin membership.
 
-Escape restores the current More trigger; outside pointer/focus, window blur, visibility loss, Settings, recovery and leaving desktop Activity dismiss the panel. More and the plugin launcher are mutually exclusive. Arrow keys/Home/End navigate rows; Tab reaches each pin and can leave the nonmodal panel. Shared Floe placement, presence and icon geometry own clipping, transitions and rail selection; reduced motion and forced colors remain supported.
+Floe owns thresholded pointer sorting, native trigger identity, keyboard ordering, insertion previews and interruptible neighbor/placement motion. Activity uses Alt+Shift+Up/Down; Dock uses Alt+Shift+Left/Right. Sorting does not navigate, filter or create. A Dock drag released on the bar commits order; a drag released on the canvas preserves existing creation semantics. Escape, pointer cancellation and invalid drops do not commit. Reduced motion preserves behavior without travel. Mode and composition tools remain independent of the Workbench work-mode layout.
+
+More opens on click, Enter/Space or the orientation's arrow key. Rows open through the normal destination/creation-leave or Dock focus/create path. Pin controls use the rounded diagonal Flower artwork. A retiring row becomes inert immediately, collapses through shared Floe presence, and yields focus to its next visible neighbor. Pinning the final row dismisses More and focuses the new bar entry. Unpinning never closes the current built-in page, alters navigation history or deletes an existing canvas window. Unpinned current Activity destinations highlight More and mark its stable trigger with `aria-current`.
+
+Escape restores the disclosure; outside pointer/focus, blur, visibility loss, Settings, recovery and leaving the placement dismiss the panel. More and the plugin launcher remain mutually exclusive. Arrow keys/Home/End navigate rows; Tab reaches each pin and may leave the nonmodal panel. Floe anchored placement and presence own viewport clipping and transitions. Mobile navigation remains independent of desktop customization.
 
 # Boundaries
 
@@ -31,6 +35,8 @@ A late restoration cannot replace explicit user navigation. Transient directory 
 # Evidence
 
 - `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts` - Source.
-- `redeven:internal/envapp/ui_src/src/ui/services/activityBuiltinPins.test.ts` - Default, environment isolation and invalid-record handling.
+- `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Legacy migration, environment/placement isolation, normalization and retained ordering.
 - `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.
 - `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Shared rail icon selection and theme readability.
+- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Row retirement, reduced motion, last-pin dismissal and focus.
+- `redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx` - Published Dock placement, window retention, mixed plugin ordering and persistence.

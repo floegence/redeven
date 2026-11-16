@@ -728,7 +728,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.29, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.34, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
             "section_count": 3
           },
           {
@@ -10612,15 +10612,15 @@
         "title": "Env App upstream web dependencies",
         "type": "Frontend Contract"
       },
-      "body_length": 4457,
-      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.29, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+      "body_length": 4671,
+      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.34, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Floe Select sizes option popups to their content, bounded by the trigger width and viewport. Floe SegmentedControl owns the moving selected face, perceptible travel, production-safe CSS time units, interrupted reversal, stationary contrasting ink and one shared native/painted label slot for compact icon-only presentation. Host container queries own the breakpoint; products do not target decorative ink internals. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.\n\n## Mechanism\n\nCodeSpace, Web Service and service-template catalog modules own their styles.\nVite loads feature styles with their lazy page chunks. Resource presentation\ncomponents import their shared header stylesheet; the root stylesheet does not\nduplicate these imports. Every document retains the enforced 122 KiB gzip\ninitial CSS budget, including Desktop development builds.\n\nFloe owns strict target-based context-source capture, retained reading selection, compact contributed menu icons and composable PromptCard toolbar actions. Secondary-pointer menus, including Monaco Shadow DOM actions, preserve prompt drafts. Monaco reads its model selection before contributing contextual actions. Redeven supplies semantic readers and screenshot authorization. Boot forwards the declared response-header allowlist; Redeven declares its attachment staging capability header without changing protocol validation.\n\nFloe owns logical-edge anchored-panel alignment and surface clamping; Flower opts into start alignment for a stable model picker.\n\nActivity items and Workbench Dock actions expose their mounted button reference through Floe. Redeven binds plugin hover/keyboard preview to that public lifecycle and owns click navigation; it never discovers triggers through Dock DOM internals.\n\nFloe owns loading icons, intrinsic localized label space, persistent feedback and resolved inline-media viewports; see [layout stability](../ui/page-loading-continuity.md#asynchronous-layout).\n\nFloe owns progress-shimmer paint scheduling during drag and resize. Hosts consume\nits published CSS and shared interaction marker; they do not copy its animation\nimplementation or suppress model output to keep input responsive.\n\nCore supplies Host Applications' remote pointer/input controllers with render-independent bounded motion and explicit local text composition.\n\nThe published image-annotation entry owns immutable image coordinates, keyboard/region editing, zoom/pan and identical PNG overlays. Redeven owns preview capture, draft identity and comment submission.\n\nCore CodeEditor observes option changes across asynchronous initialization without replacing the editor or model. Redeven supplies a definite host height and explicit permission-derived read-only admission for embedded lifecycle scripts.\n\n[Flower citations](../ui/flower-citations.md#inline-code-references) owns citation presentation and browser acceptance.",
-          "char_count": 2944
+          "body": "Floe Select sizes option popups to their content, bounded by the trigger width and viewport. Floe SegmentedControl owns the moving selected face, perceptible travel, production-safe CSS time units, interrupted reversal, stationary contrasting ink and one shared native/painted label slot for compact icon-only presentation. Host container queries own the breakpoint; products do not target decorative ink internals. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.\n\n## Mechanism\n\nCodeSpace, Web Service and service-template catalog modules own their styles.\nVite loads feature styles with their lazy page chunks. Resource presentation\ncomponents import their shared header stylesheet; the root stylesheet does not\nduplicate these imports. Every document retains the enforced 122 KiB gzip\ninitial CSS budget, including Desktop development builds.\n\nFloe owns strict target-based context-source capture, retained reading selection, compact contributed menu icons and composable PromptCard toolbar actions. Secondary-pointer menus, including Monaco Shadow DOM actions, preserve prompt drafts. Monaco reads its model selection before contributing contextual actions. Redeven supplies semantic readers and screenshot authorization. Boot forwards the declared response-header allowlist; Redeven declares its attachment staging capability header without changing protocol validation.\n\nFloe owns logical-edge anchored-panel alignment and surface clamping; Flower opts into start alignment for a stable model picker.\n\nActivity items and Workbench Dock actions expose their mounted button reference through Floe. Floe also owns keyed bar identity, pointer/keyboard sorting, interruptible placement motion and the Dock customization catalog/overflow contract; Redeven owns localized pin policy and persisted layout preferences. Redeven binds plugin hover/keyboard preview to that public lifecycle and owns click navigation; it never discovers triggers through Dock DOM internals.\n\nFloe owns loading icons, intrinsic localized label space, persistent feedback and resolved inline-media viewports; see [layout stability](../ui/page-loading-continuity.md#asynchronous-layout).\n\nFloe owns progress-shimmer paint scheduling during drag and resize. Hosts consume\nits published CSS and shared interaction marker; they do not copy its animation\nimplementation or suppress model output to keep input responsive.\n\nCore supplies Host Applications' remote pointer/input controllers with render-independent bounded motion and explicit local text composition.\n\nThe published image-annotation entry owns immutable image coordinates, keyboard/region editing, zoom/pan and identical PNG overlays. Redeven owns preview capture, draft identity and comment submission.\n\nCore CodeEditor observes option changes across asynchronous initialization without replacing the editor or model. Redeven supplies a definite host height and explicit permission-derived read-only admission for embedded lifecycle scripts.\n\n[Flower citations](../ui/flower-citations.md#inline-code-references) owns citation presentation and browser acceptance.",
+          "char_count": 3158
         },
         {
           "id": "boundaries",
@@ -10649,7 +10649,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.29, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Flo",
+      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.34, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Flo",
       "links": [
         {
           "label": "Flower citations",
@@ -19741,15 +19741,15 @@
         "title": "Activity navigation restoration",
         "type": "UI Contract"
       },
-      "body_length": 3569,
+      "body_length": 4736,
       "summary": "One Redeven Activity record selects the saved target before mounting and commits navigation/recency immediately. Legacy dynamic IDs remain pending until the current plugin directory can validate and migrate their stable target. Loading and cache authority follow [Env App resource snapshots](env-resource-cache.md).",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Local record and migration\n`activityNavigation` stores version 1 with a current target and `recentBuiltins`. Module placeholders read that same binding for view mode and layout; temporary lack of runtime metadata must not select a different preference store.\n\n## Dynamic Activity pages\nOnly plugin instance, plugin, and surface identifiers are persisted. Execution plans, admission credentials, temporary URLs, and management revisions are resolved through the current plugin opening flow and never saved in navigation.\n\n## Secondary built-in destinations\nDesktop Activity groups Codespaces, Tessiven and Containers under a plain three-dot More entry without an enclosing icon frame, after Plugins. Tessiven retains its local-runtime availability. The compact viewport-anchored panel opens on click, Enter/Space or Arrow Down; rows open destinations, with independent accessible pin toggles. More and plugin placement controls reuse the rounded diagonal Flower pin artwork: outlined when unpinned, with a filled head when pinned. Opening the panel does not navigate or request creation leave review. Choosing a destination uses normal navigation, including pending draft persistence/cancellation.\n\nUnpinned current destinations highlight the More glyph and mark its stable trigger with `aria-current`; pinned destinations select their individual rail entry. The disclosure keeps its identity through navigation, preserving other rail controls and hover/focus state. Pins use the renderer-scoped, environment-specific `redeven.activity-builtin-pins` version 1 record, initially empty. Changing pins never closes or replaces the current built-in page or modifies navigation history. All available destinations stay in More, including pinned ones. A pinned rail entry also offers Unpin through its context menu. Rail reconciliation preserves the open panel and focused pin control. Existing mobile navigation and Workbench placement remain independent.\n\nEscape restores the current More trigger; outside pointer/focus, window blur, visibility loss, Settings, recovery and leaving desktop Activity dismiss the panel. More and the plugin launcher are mutually exclusive. Arrow keys/Home/End navigate rows; Tab reaches each pin and can leave the nonmodal panel. Shared Floe placement, presence and icon geometry own clipping, transitions and rail selection; reduced motion and forced colors remain supported.",
-          "char_count": 2405
+          "body": "## Local record and migration\n`activityNavigation` stores version 1 with a current target and `recentBuiltins`. Module placeholders read that same binding for view mode and layout; temporary lack of runtime metadata must not select a different preference store.\n\n## Dynamic Activity pages\nOnly plugin instance, plugin, and surface identifiers are persisted. Execution plans, admission credentials, temporary URLs, and management revisions are resolved through the current plugin opening flow and never saved in navigation.\n\n## User-owned Activity and Workbench placement\nDesktop Activity lets every built-in destination be unpinned through its pointer or keyboard context menu. Unpinned available destinations appear only in the plain three-dot More panel. Pinning removes that row; an empty More disclosure disappears. Plugins retain their catalog and separate placement controls. Settings, environment switching and Dock mode controls stay in stable utility positions.\n\nActivity and Workbench each own an independent hidden list and mixed-entry order in the renderer-scoped, environment-specific `redeven.navigation-placement` version 1 record. Initial Activity hides Codespaces, Tessiven and Containers, subtracting existing version 1 `redeven.activity-builtin-pins` selections. Workbench starts with its existing full Dock. The legacy record remains unchanged. Invalid versions are not rewritten on read. Availability never destroys hidden or ordered IDs; visible reorder results replace only visible slots, preserving unavailable/hidden entries. Plugin pin storage remains authoritative for plugin membership.\n\nFloe owns thresholded pointer sorting, native trigger identity, keyboard ordering, insertion previews and interruptible neighbor/placement motion. Activity uses Alt+Shift+Up/Down; Dock uses Alt+Shift+Left/Right. Sorting does not navigate, filter or create. A Dock drag released on the bar commits order; a drag released on the canvas preserves existing creation semantics. Escape, pointer cancellation and invalid drops do not commit. Reduced motion preserves behavior without travel. Mode and composition tools remain independent of the Workbench work-mode layout.\n\nMore opens on click, Enter/Space or the orientation's arrow key. Rows open through the normal destination/creation-leave or Dock focus/create path. Pin controls use the rounded diagonal Flower artwork. A retiring row becomes inert immediately, collapses through shared Floe presence, and yields focus to its next visible neighbor. Pinning the final row dismisses More and focuses the new bar entry. Unpinning never closes the current built-in page, alters navigation history or deletes an existing canvas window. Unpinned current Activity destinations highlight More and mark its stable trigger with `aria-current`.\n\nEscape restores the disclosure; outside pointer/focus, blur, visibility loss, Settings, recovery and leaving the placement dismiss the panel. More and the plugin launcher remain mutually exclusive. Arrow keys/Home/End navigate rows; Tab reaches each pin and may leave the nonmodal panel. Floe anchored placement and presence own viewport clipping and transitions. Mobile navigation remains independent of desktop customization.",
+          "char_count": 3227
         },
         {
           "id": "boundaries",
@@ -19762,8 +19762,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/services/activityBuiltinPins.test.ts` - Default, environment isolation and invalid-record handling.\n- `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.\n- `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Shared rail icon selection and theme readability.",
-          "char_count": 592
+          "body": "- `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Legacy migration, environment/placement isolation, normalization and retained ordering.\n- `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.\n- `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Shared rail icon selection and theme readability.\n- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Row retirement, reduced motion, last-pin dismissal and focus.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx` - Published Dock placement, window retention, mixed plugin ordering and persistence.",
+          "char_count": 937
         }
       ],
       "evidence": [
@@ -19773,9 +19773,9 @@
           "description": "Source."
         },
         {
-          "id": "redeven:internal/envapp/ui_src/src/ui/services/activityBuiltinPins.test.ts:0:default, environment isolation and invalid-record handling.",
-          "source": "redeven:internal/envapp/ui_src/src/ui/services/activityBuiltinPins.test.ts",
-          "description": "Default, environment isolation and invalid-record handling."
+          "id": "redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts:0:legacy migration, environment/placement isolation, normalization and retained ordering.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts",
+          "description": "Legacy migration, environment/placement isolation, normalization and retained ordering."
         },
         {
           "id": "redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx:0:real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.",
@@ -19786,6 +19786,16 @@
           "id": "redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx:0:shared rail icon selection and theme readability.",
           "source": "redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx",
           "description": "Shared rail icon selection and theme readability."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx:0:row retirement, reduced motion, last-pin dismissal and focus.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx",
+          "description": "Row retirement, reduced motion, last-pin dismissal and focus."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx:0:published dock placement, window retention, mixed plugin ordering and persistence.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx",
+          "description": "Published Dock placement, window retention, mixed plugin ordering and persistence."
         }
       ],
       "snippet": "One Redeven Activity record selects the saved target before mounting and commits navigation/recency immediately. Legacy dynamic IDs remain pending until the current plugin directory can validate and migrate their stable target. Loading and ",
@@ -19808,6 +19818,12 @@
           "path": "ui/page-loading-continuity.md",
           "concept_id": "ui.page-loading-continuity",
           "title": "Page loading, asynchronous feedback and document recovery"
+        },
+        {
+          "label": "Workbench composition, input and surface lifetime",
+          "path": "ui/workbench-composition.md",
+          "concept_id": "ui.workbench-composition",
+          "title": "Workbench composition, input and surface lifetime"
         }
       ]
     },
@@ -24874,15 +24890,15 @@
         "title": "Workbench composition, input and surface lifetime",
         "type": "UI Contract"
       },
-      "body_length": 3047,
+      "body_length": 3205,
       "summary": "Published Floe owns canvas composition and generic input mechanics; Redeven supplies permission, persistence and selected-widget adapters. Pristine runtimes receive one English welcome canvas: two editable notes beside Files, Terminal and Monitoring in three unnamed regions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Composition\nPublished matte palettes own canvas/widget/header/selection colors. Product adapters add no palette, preview or drag engine; adjacent-node changes retain responsive actions. Dark canvas has a 0.21 OKLCH lightness floor: Porcelain Dark uses #181819 around #0C0C0D body, including overview zoom; headers/borders/shadows/grid/light canvases retain palette/geometry.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` schema v6 appends sticky-note title via contiguous 5→6 migration. Handlers use current schema and persist material changes.\n\n## Input ownership\nExported local-scroll viewport props declare `data-floe-canvas-wheel-interactive=\"true\"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.\n\n## Surface lifetime\nSelection/loading/recovery retain widget identity. Floe owns Dock focus; selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.\n\n[Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.\n\n## Integration boundary\nProjected widgets use the shared floating layer, never handmade viewport-to-surface coordinates or incidental DOM to infer canvas/input/recovery/focus/overlay ownership. Published Floeterm and floe-webapp own generic mechanisms.",
-          "char_count": 1952
+          "body": "## Composition\nPublished matte palettes own canvas/widget/header/selection colors. Product adapters add no palette, preview or drag engine; adjacent-node changes retain responsive actions. Dark canvas has a 0.21 OKLCH lightness floor: Porcelain Dark uses #181819 around #0C0C0D body, including overview zoom; headers/borders/shadows/grid/light canvases retain palette/geometry.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` schema v6 appends sticky-note title via contiguous 5→6 migration. Handlers use current schema and persist material changes.\n\n## Input ownership\nExported local-scroll viewport props declare `data-floe-canvas-wheel-interactive=\"true\"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.\n\n## Surface lifetime\nSelection/loading/recovery retain widget identity. Floe owns Dock focus and sorting; [navigation placement](activity-navigation-restoration.md) owns independent Dock pin/order preferences, hidden-entry access and window retention. Selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.\n\n[Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.\n\n## Integration boundary\nProjected widgets use the shared floating layer, never handmade viewport-to-surface coordinates or incidental DOM to infer canvas/input/recovery/focus/overlay ownership. Published Floeterm and floe-webapp own generic mechanisms.",
+          "char_count": 2110
         },
         {
           "id": "boundaries",
@@ -24918,6 +24934,12 @@
           "path": "architecture/database-schema-migrations.md",
           "concept_id": "architecture.database-schema-migrations",
           "title": "Database schema migration ownership"
+        },
+        {
+          "label": "navigation placement",
+          "path": "ui/activity-navigation-restoration.md",
+          "concept_id": "ui.activity-navigation-restoration",
+          "title": "Activity navigation restoration"
         },
         {
           "label": "Activity companion",
@@ -25038,5 +25060,5 @@
       ]
     }
   ],
-  "source_sha256": "dd5fa598d83d2ee8c3f43a4e17d2e34d885dcae4803e89531b3e5e5d1a7cd8a0"
+  "source_sha256": "336bdf1fc87a6769b1be8f20ade8efed93d95e18cc0d193ab243daf4d55d826a"
 }

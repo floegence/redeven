@@ -7,6 +7,7 @@ import {
   type WorkbenchCanvasWidgetPlacement,
   type WorkbenchContextMenuItem,
   type WorkbenchDockAction,
+  type WorkbenchDockCustomization,
   type WorkbenchExternalDockDragController,
   type WorkbenchHostDockItem,
   type WorkbenchDockItemActivation,
@@ -699,6 +700,7 @@ export type EnvWorkbenchPageProps = Readonly<{
   registerPluginSurfaceController?: (controller: WorkbenchPluginSurfaceController | null) => void;
   onDockItemClick?: (item: WorkbenchDockItemActivation) => boolean | void;
   dockActions?: readonly WorkbenchDockAction[];
+  dockCustomization?: WorkbenchDockCustomization;
   dockItems?: readonly WorkbenchHostDockItem[];
   registerExternalDockDragController?: (controller: WorkbenchExternalDockDragController | null) => void;
 }>;
@@ -3038,6 +3040,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
             onApiReady={setSurfaceApi}
             onDockItemClick={handleWorkbenchDockItemClick}
             dockActions={props.dockActions}
+            dockCustomization={props.dockCustomization}
             dockItems={props.dockItems}
             registerExternalDockDragController={props.registerExternalDockDragController}
             onRequestDelete={requestWidgetRemoval}

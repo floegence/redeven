@@ -8,7 +8,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.29, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
+Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.34, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
 
 # Contract
 
@@ -26,7 +26,7 @@ Floe owns strict target-based context-source capture, retained reading selection
 
 Floe owns logical-edge anchored-panel alignment and surface clamping; Flower opts into start alignment for a stable model picker.
 
-Activity items and Workbench Dock actions expose their mounted button reference through Floe. Redeven binds plugin hover/keyboard preview to that public lifecycle and owns click navigation; it never discovers triggers through Dock DOM internals.
+Activity items and Workbench Dock actions expose their mounted button reference through Floe. Floe also owns keyed bar identity, pointer/keyboard sorting, interruptible placement motion and the Dock customization catalog/overflow contract; Redeven owns localized pin policy and persisted layout preferences. Redeven binds plugin hover/keyboard preview to that public lifecycle and owns click navigation; it never discovers triggers through Dock DOM internals.
 
 Floe owns loading icons, intrinsic localized label space, persistent feedback and resolved inline-media viewports; see [layout stability](../ui/page-loading-continuity.md#asynchronous-layout).
 

@@ -508,6 +508,7 @@
     "fileUnavailable": "Este archivo ya no está disponible en el guardado provisional seleccionado."
   },
   "shell": {
+    "navigation": { "stickyNote": "Nota adhesiva" },
     "mobileTools": {
       "more": "Más",
       "search": "Búsqueda y comandos",

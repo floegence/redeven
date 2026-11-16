@@ -508,6 +508,7 @@
     "fileUnavailable": "選択したスタッシュにこのファイルは存在しません。"
   },
   "shell": {
+    "navigation": { "stickyNote": "付箋" },
     "mobileTools": {
       "more": "その他",
       "search": "検索とコマンド",

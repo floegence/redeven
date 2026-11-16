@@ -2086,6 +2086,7 @@ export const enUS = defineDictionary({
     waiting: 'Waiting for connection…',
   },
   shell: {
+    navigation: { stickyNote: 'Sticky note' },
     tessivenLabel: "Tessiven service canvas",
     mobileTools: { more: 'More', search: 'Search and commands', back: 'Back to tools' },
 

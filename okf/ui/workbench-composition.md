@@ -22,7 +22,7 @@ Existing layouts, including intentionally empty advanced revisions, never reseed
 Exported local-scroll viewport props declare `data-floe-canvas-wheel-interactive="true"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.
 
 ## Surface lifetime
-Selection/loading/recovery retain widget identity. Floe owns Dock focus; selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.
+Selection/loading/recovery retain widget identity. Floe owns Dock focus and sorting; [navigation placement](activity-navigation-restoration.md) owns independent Dock pin/order preferences, hidden-entry access and window retention. Selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.
 
 [Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.
 

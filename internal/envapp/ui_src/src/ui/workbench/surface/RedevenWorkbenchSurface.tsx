@@ -10,6 +10,7 @@ import {
   type WorkbenchBackgroundLayerDefaults,
   type WorkbenchContextMenuItemsResolver,
   type WorkbenchDockAction,
+  type WorkbenchDockCustomization,
   type WorkbenchDockItemActivation,
   type WorkbenchExternalDockDragController,
   type WorkbenchHostDockItem,
@@ -105,6 +106,7 @@ export interface RedevenWorkbenchSurfaceProps {
   onRequestDelete?: (widgetId: string) => void;
   onDockItemClick?: (item: WorkbenchDockItemActivation) => boolean | void;
   dockActions?: readonly WorkbenchDockAction[];
+  dockCustomization?: WorkbenchDockCustomization;
   dockItems?: readonly WorkbenchHostDockItem[];
   registerExternalDockDragController?: (controller: WorkbenchExternalDockDragController | null) => void;
   onLayoutInteractionStart?: (kind?: WorkbenchTerminalInteractionKind) => void;
@@ -573,6 +575,7 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
         onDockItemClick={props.onDockItemClick}
         dockComponentOrder={props.filterBarWidgetTypes}
         dockActions={props.dockActions}
+        dockCustomization={props.dockCustomization}
         dockItems={props.dockItems}
         registerExternalDockDragController={props.registerExternalDockDragController}
         onLayoutInteractionStart={props.onLayoutInteractionStart}

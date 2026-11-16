@@ -780,6 +780,22 @@ export default mergeConfig(viteConfig, defineConfig({
           await page.mouse.move(x, y); await page.mouse.down();
           await page.mouse.move(x + delta, y, { steps: 12 }); await page.mouse.up();
         },
+        dragNavigationBarEntry: async ({ page }, source: string, target: string, axis: 'x' | 'y') => {
+          const frame = await frameForSelector(page, source);
+          for (const selector of [source, target]) {
+            await frame.locator(selector).evaluate(async element => {
+              await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => undefined)));
+            });
+          }
+          const from = await frame.locator(source).boundingBox();
+          const to = await frame.locator(target).boundingBox();
+          if (!from || !to) throw new Error('Navigation drag entries are unavailable');
+          await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(to.x + (axis === 'x' ? to.width - 2 : to.width / 2),
+            to.y + (axis === 'y' ? to.height - 2 : to.height / 2), { steps: 8 });
+          await page.mouse.up();
+        },
         dragWorkbenchPlugin: async ({ page }, delta: Readonly<{ x: number; y: number }>) => {
           const frame = await frameForSelector(page, '[data-plugin-continuity-canvas]');
           const handle = frame.locator('[data-floe-workbench-widget-id="plugin-continuity"] .workbench-widget__drag');

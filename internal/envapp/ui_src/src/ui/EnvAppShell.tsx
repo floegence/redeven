@@ -121,9 +121,10 @@ import { createPluginInventoryRefresh } from './plugins/pluginInventoryRefresh';
 import { startPluginAutomaticUpdates } from './plugins/pluginAutomaticUpdates';
 import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
 import { PluginPanel } from './plugins/PluginPanel';
-import { ActivityMorePanel, type ActivityMoreEntry } from './ActivityMorePanel';
+import { NavigationMorePanel, type NavigationMoreEntry } from './NavigationMorePanel';
 import { PinIcon } from './icons/PinIcon';
-import { activityBuiltinPinsStorageKey, loadActivityBuiltinPins, saveActivityBuiltinPins, type ActivityMorePage } from './services/activityBuiltinPins';
+import { ACTIVITY_BUILTINS, loadNavigationPlacements, saveNavigationPlacements, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
+import { WorkbenchNavigation } from './workbench/WorkbenchNavigation';
 import { FloatingContextMenu } from './widgets/FloatingContextMenu';
 import { createPluginPageNavigation } from './plugins/pluginPageNavigation';
 import {
@@ -1335,29 +1336,32 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const [activityMoreOpen, setActivityMoreOpen] = createSignal(false);
   const [activityMoreTrigger, setActivityMoreTrigger] = createSignal<HTMLButtonElement | null>(null);
-  const bindActivityMoreTrigger = (trigger: HTMLButtonElement | null) => {
-    if (trigger) { setActivityMoreTrigger(trigger); return; }
-    // The rail replaces its items when pins change. Keep the live panel mounted
-    // across the old ref's cleanup and the replacement trigger's mount.
-    queueMicrotask(() => {
-      if (!activityMoreTrigger()?.isConnected) setActivityMoreTrigger(null);
-    });
+  const bindActivityMoreTrigger = (trigger: HTMLButtonElement | null) => setActivityMoreTrigger(trigger);
+  const placementEnvironment = () => String(envId() ?? 'default');
+  const [navigationPlacements, setNavigationPlacements] = createSignal<NavigationPlacements>(loadNavigationPlacements(placementEnvironment()));
+  const [builtinPinMenu, setBuiltinPinMenu] = createSignal<{ page: ActivityBuiltin; request: BarItemContextMenuRequest } | null>(null);
+  const activityButtonRefs = new Map<string, HTMLButtonElement>();
+  createEffect(() => setNavigationPlacements(loadNavigationPlacements(placementEnvironment())));
+  const updatePlacement = (placement: NavigationPlacement, update: (current: NavigationPlacements[NavigationPlacement]) => NavigationPlacements[NavigationPlacement]) => {
+    const next = { ...navigationPlacements(), [placement]: update(navigationPlacements()[placement]) };
+    setNavigationPlacements(next);
+    saveNavigationPlacements(placementEnvironment(), next);
   };
-  const builtinPinsKey = createMemo(() => activityBuiltinPinsStorageKey(String(envId() ?? 'default')));
-  const [builtinPins, setBuiltinPins] = createSignal<readonly ActivityMorePage[]>([]);
-  const [builtinPinMenu, setBuiltinPinMenu] = createSignal<{ page: ActivityMorePage; request: BarItemContextMenuRequest } | null>(null);
-  createEffect(() => setBuiltinPins(loadActivityBuiltinPins(builtinPinsKey())));
-  const setBuiltinPinned = (page: ActivityMorePage, pinned: boolean) => {
-    const next = pinned ? [...new Set([...builtinPins(), page])] : builtinPins().filter(id => id !== page);
-    setBuiltinPins(next);
-    saveActivityBuiltinPins(builtinPinsKey(), next);
-  };
-  const moreEntries = createMemo<readonly ActivityMoreEntry[]>(() => [
+  const setBuiltinPinned = (page: string, pinned: boolean) => updatePlacement('activity', current => setBarPinned(current, page, pinned));
+  const builtinEntries = createMemo<readonly NavigationMoreEntry[]>(() => [
+    ...(canUseFlower() ? [{ id: 'ai', label: i18n.t('shell.nav.flower'), icon: ActivityBarFlowerIcon }] : []),
+    { id: 'files', label: i18n.t('shell.nav.fileBrowser'), icon: ActivityBarFolderIcon },
+    { id: 'terminal', label: i18n.t('shell.nav.terminal'), icon: ActivityBarTerminalIcon },
+    { id: 'monitor', label: i18n.t('shell.nav.monitoring'), icon: ActivityBarMonitorIcon },
     { id: 'codespaces', label: i18n.t('shell.nav.codespaces'), icon: ActivityBarCodespacesIcon },
-    ...(isLocalMode() ? [{ id: 'tessiven' as const, label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
+    { id: 'ports', label: i18n.t('shell.nav.webServices'), icon: ActivityBarPortsIcon },
+    { id: 'applications', label: i18n.t('hostApplications.title'), icon: ActivityBarHostApplicationsIcon },
+    ...(isLocalMode() ? [{ id: 'tessiven', label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
     { id: 'containers', label: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon },
+    { id: 'automation', label: i18n.t('automation.title'), icon: ActivityBarAutomationIcon },
   ]);
-  const moreActiveID = () => !pluginPageOpen() && moreEntries().find(entry => entry.id === layout.sidebarActiveTab() && !builtinPins().includes(entry.id))?.id;
+  const moreEntries = createMemo(() => builtinEntries().filter(entry => navigationPlacements().activity.hidden.includes(entry.id)));
+  const moreActiveID = () => !pluginPageOpen() && moreEntries().find(entry => entry.id === layout.sidebarActiveTab())?.id;
   createEffect(() => {
     const trigger = activityMoreTrigger();
     if (!trigger) return;
@@ -4882,8 +4886,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     items.push({id:'automation',icon:ActivityBarAutomationIcon,label:i18n.t('automation.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('automation')});
     items.push(pluginPanelItem);
-    if (!layout.isMobile()) items.push({
-      id: 'activity-more',
+    if (!layout.isMobile() && moreEntries().length) items.push({
+      id: 'activity-more', reorderable: false,
       icon: iconProps => <ActivityBarMoreIcon {...iconProps} active={iconProps.active || Boolean(moreActiveID())} />,
       label: i18n.t('shell.mobileTools.more'),
       collapseBehavior: 'preserve', buttonRef: bindActivityMoreTrigger,
@@ -4907,17 +4911,24 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         });
       }
     }
-    return items.filter(item => layout.isMobile()
-      || !moreEntries().some(entry => entry.id === item.id && !builtinPins().includes(entry.id))).map(item => {
+    const ordered = layout.isMobile() ? items : orderBarItems(items.filter(item => item.id !== 'activity-more'), navigationPlacements().activity.order);
+    if (!layout.isMobile()) ordered.push(...items.filter(item => item.id === 'activity-more'));
+    return ordered.filter(item => layout.isMobile() || !navigationPlacements().activity.hidden.includes(item.id)).map(item => {
       if (!isBuiltinActivityPage(item.id)) return item;
-      const secondary = moreEntries().find(entry => entry.id === item.id);
+      const builtin = ACTIVITY_BUILTINS.find(id => id === item.id);
       const activate = item.onClick ?? (() => activateActivitySurface(item.id as EnvActivitySurfaceId));
       // A page change includes its mobile sidebar state. Run the complete
       // action only after creation's save/close review accepts navigation.
       return { ...item,
-        onContextMenu: !layout.isMobile() && secondary ? (request: BarItemContextMenuRequest) => setBuiltinPinMenu({ page: secondary.id, request }) : item.onContextMenu,
+        onContextMenu: !layout.isMobile() && builtin ? (request: BarItemContextMenuRequest) => setBuiltinPinMenu({ page: builtin, request }) : item.onContextMenu,
         onClick: () => { if (pluginCreationOpen()) leavePluginCreation(activate); else activate(); },
       };
+    }).map(item => {
+      const bind = item.buttonRef;
+      return { ...item, buttonRef: (button: HTMLButtonElement | null) => {
+        if (button) activityButtonRefs.set(item.id, button); else activityButtonRefs.delete(item.id);
+        bind?.(button);
+      } };
     }).map(item => !layout.isMobile() ? item : {
       ...item, onClick: () => {
         const activate = () => item.onClick?.();
@@ -5617,6 +5628,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       sidebarContent={() => <></>}
       logo={<ShellLogo />}
       activityItems={activityItems().map(withFlowerNavigationContext)}
+      onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
       activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
       topBarActions={<HeaderActions />}
     >
@@ -5687,7 +5699,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       >
         <Show when={activityContentAvailable()}>
           <FlowerContextSource id="workbench:canvas" pageID="workbench" pageName="Workbench" mode="workbench">
-          <EnvWorkbenchPage
+          <WorkbenchNavigation placement={navigationPlacements().workbench}
+            enabled={viewMode() === 'workbench' && !pluginPageOpen() && !settingsSession.present() && !recoveryBlocking()}
+            onChange={value => updatePlacement('workbench', () => value)}>{customization => <EnvWorkbenchPage
+            dockCustomization={customization}
             inputEnabled={viewMode() === 'workbench' && !workbenchPluginFocusBlocked() && !recoveryBlocking()}
             dockItems={pluginDockItems()}
             registerExternalDockDragController={setExternalDockDragController}
@@ -5706,6 +5721,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               workbenchPluginSurfaceController = controller;
             }}
           />
+          }</WorkbenchNavigation>
           </FlowerContextSource>
         </Show>
       </div>
@@ -5961,23 +5977,25 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     ><SettingsPanelContext.Provider value={settingsPanelHost}>
       <Show when={!standalone}>
         {renderPluginPanel()}
-        <ActivityMorePanel open={activityMoreOpen()} trigger={activityMoreTrigger()} entries={moreEntries()}
-          activeID={pluginPageOpen() ? '' : layout.sidebarActiveTab()} pins={builtinPins()}
-          onClose={() => setActivityMoreOpen(false)} onSetPinned={setBuiltinPinned}
+        <NavigationMorePanel open={activityMoreOpen()} trigger={activityMoreTrigger()} entries={moreEntries()}
+          activeID={pluginPageOpen() ? '' : layout.sidebarActiveTab()}
+          onClose={() => setActivityMoreOpen(false)} onPin={id => setBuiltinPinned(id, true)}
+          onEmpty={id => activityButtonRefs.get(id)?.focus({ preventScroll: true })}
           onOpen={page => {
-            const activate = () => page === 'tessiven' ? openTessiven() : activateActivitySurface(page);
+            const activate = () => page === 'tessiven' ? openTessiven() : activateActivitySurface(page as EnvActivitySurfaceId);
             if (pluginCreationOpen()) leavePluginCreation(activate); else activate();
           }} />
         <Show when={builtinPinMenu()}>{menu => <FloatingContextMenu
           x={menu().request.clientX} y={menu().request.clientY} focusAnchor={menu().request.trigger}
-          ariaLabel={moreEntries().find(entry => entry.id === menu().page)?.label ?? i18n.t('shell.mobileTools.more')}
+          ariaLabel={builtinEntries().find(entry => entry.id === menu().page)?.label ?? i18n.t('shell.mobileTools.more')}
           contextMenuKind="activity-builtin-pin" portalScope="viewport" zIndex={ENV_APP_FLOATING_LAYER.pluginContextMenu}
           restoreFocusOnEscape restoreFocusOnTab onDismiss={() => setBuiltinPinMenu(null)}
           items={[{ id: 'unpin', kind: 'action', label: i18n.t('uiCopy.plugin.unpinFromActivityBar'), icon: PinIcon,
             onSelect: () => {
-              setBuiltinPinned(menu().page, false);
+              const page = menu().page;
               setBuiltinPinMenu(null);
-              activityMoreTrigger()?.focus({ preventScroll: true });
+              setBuiltinPinned(page, false);
+              queueMicrotask(() => activityMoreTrigger()?.focus({ preventScroll: true }));
             },
           }]} />}</Show>
       </Show>

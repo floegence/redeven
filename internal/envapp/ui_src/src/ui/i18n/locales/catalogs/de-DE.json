@@ -508,6 +508,7 @@
     "fileUnavailable": "Diese Datei ist im ausgewählten Stash nicht mehr verfügbar."
   },
   "shell": {
+    "navigation": { "stickyNote": "Haftnotiz" },
     "mobileTools": {
       "more": "Mehr",
       "search": "Suche und Befehle",
