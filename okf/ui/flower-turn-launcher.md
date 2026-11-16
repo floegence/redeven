@@ -37,8 +37,8 @@ render identity, preserving the message DOM. Steering status uses existing user
 metadata; applied messages carry no extra delivery label.
 
 Queue Send now uses this same outbox and normal transcript row immediately. Its
-canonical dock row stays hidden while transport remains. Retain queue identity
-and display references/attachments; never dispatch promotion through new-message
+canonical dock row stays hidden while transport remains. Bind transport identity to both thread and queue item;
+retain display references/attachments; never dispatch promotion through new-message
 launch. Accepted messages remain until canonical echo; unknown delivery retries
 the exact command. Dismissing a failed local copy reveals any canonical queue
 item that remains. Send now uses the same latest-reading transition as Send.

@@ -4334,7 +4334,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const queueID = trimString(turn.queue_id);
     const adapter = props.adapter;
     if (!adapter.sendQueuedTurnNow || !threadID || !queueID || queuedTurnSendBlocked(threadID)) return;
-    const requestID = `send-queue-now:${queueID}`;
+    const requestID = `send-queue-now:${threadID}:${queueID}`;
     const queuedTurn = JSON.parse(JSON.stringify(turn)) as FlowerQueuedTurn;
     setQueuedTurnReorder(null);
     followLatestThread();

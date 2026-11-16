@@ -40,7 +40,7 @@ function sentView(value: ReturnType<typeof queuedThread>, version = 2): FlowerTh
     queued_turns: [value.queued_turns![1]!], queued_turn_count: 1,
   }), version);
   const current: FlowerThreadView['current'] = { ...view.current, items: [...view.current.items ?? [], {
-    id: 'steer:send-queue-now:queued-first', kind: 'steering', ordinal: 100,
+    id: `steer:send-queue-now:${value.thread_id}:queued-first`, kind: 'steering', ordinal: 100,
     turn_id: view.current.turn_id!, run_id: view.current.run_id!, text: 'Send the first task',
     steering: { status: 'applied' },
   }] };
@@ -75,10 +75,10 @@ function sendButton(runtime: HTMLElement, queueID = 'queued-first') {
 }
 
 function pendingMessage(runtime: HTMLElement) {
-  return runtime.querySelector<HTMLElement>('[data-flower-pending-message="send-queue-now:queued-first"]');
+  return runtime.querySelector<HTMLElement>(`[data-flower-pending-message="send-queue-now:${runtime.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')}:queued-first"]`);
 }
 function recovery(runtime: HTMLElement) {
-  return runtime.querySelector<HTMLElement>('[data-flower-transport-outbox-id="send-queue-now:queued-first"]');
+  return runtime.querySelector<HTMLElement>(`[data-flower-transport-outbox-id="send-queue-now:${runtime.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')}:queued-first"]`);
 }
 
 function reactiveSurface(initial: FlowerSurfaceAdapter) {
@@ -151,7 +151,7 @@ describe('Flower queued send now', () => {
     const row = pendingMessage(runtime);
     resolve(sentView(value));
     await waitFor(() => !pendingMessage(runtime));
-    expect(runtime.querySelector('[data-flower-message-id="steer:send-queue-now:queued-first"]')).toBe(row);
+    expect(runtime.querySelector('[data-flower-message-id="steer:send-queue-now:queued-send:queued-first"]')).toBe(row);
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
@@ -199,6 +199,26 @@ describe('Flower queued send now', () => {
     expect(document.activeElement).toBe(retainedFocus);
   });
 
+  it('keeps identical queue IDs independent across conversations', async () => {
+    const first = queuedThread('running', 'first-conversation');
+    const second = queuedThread('running', 'second-conversation');
+    const settle: (() => void)[] = [];
+    const send = vi.fn(() => new Promise<void>(resolve => settle.push(resolve)));
+    disposers.push(() => { for (const resolve of settle) resolve(); });
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [first, second],
+      loadThread: async id => liveBootstrap(id === first.thread_id ? first : second, 1), sendQueuedTurnNow: send });
+    await open(runtime, first.thread_id);
+    sendButton(runtime).click();
+    await waitFor(() => send.mock.calls.length === 1);
+    await open(runtime, second.thread_id);
+    sendButton(runtime).click();
+    await waitFor(() => send.mock.calls.length === 2);
+    (runtime.querySelector(`[data-thread-id="${first.thread_id}"] button`) as HTMLButtonElement).click();
+    await waitFor(() => runtime.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === first.thread_id);
+    expect(runtime.querySelector('[data-flower-pending-message]')?.textContent).toContain('Send the first task');
+    expect(runtime.querySelector('[data-flower-queued-turn-dock-id="queued-first"]')).toBeNull();
+  });
+
   it.each(['rejected', 'unknown'] as const)('refreshes after a %s send and keeps inline recovery without a duplicate queue row', async failureKind => {
     const value = queuedThread('running');
     const refreshed = { ...value, queued_turns: value.queued_turns!.slice(0, 1), queued_turn_count: 1 };
@@ -233,7 +253,7 @@ describe('Flower queued send now', () => {
     await waitFor(() => Boolean(pendingMessage(runtime)));
     envelopes.push({ schema_version: 3, kind: 'thread.batch', thread_id: value.thread_id, current: sentView(value, 2).current }); wake();
     await waitFor(() => !pendingMessage(runtime));
-    expect(runtime.querySelectorAll('[data-flower-message-id="steer:send-queue-now:queued-first"]').length).toBe(1);
+    expect(runtime.querySelectorAll('[data-flower-message-id="steer:send-queue-now:queued-send:queued-first"]').length).toBe(1);
     resolve(sentView(value, 3));
   });
 

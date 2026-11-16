@@ -100,7 +100,7 @@ func (s *Service) SendQueuedInputNow(ctx context.Context, meta *session.Meta, th
 	if !ok {
 		return flruntime.ThreadView{}, errors.New("steering lookup is unavailable")
 	}
-	id, key := identity.ThreadID(threadID), flruntime.RequestKey("send-queue-now:"+queueID)
+	id, key := identity.ThreadID(threadID), flruntime.RequestKey("send-queue-now:"+threadID+":"+queueID)
 	input, found, err := reader.LookupSteer(ctxOrBackground(ctx), flruntime.LookupSteerInput{ThreadID: id, RequestKey: key})
 	if err != nil {
 		return flruntime.ThreadView{}, err
