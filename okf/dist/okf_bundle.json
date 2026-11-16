@@ -1459,7 +1459,7 @@
               "presence",
               "ui"
             ],
-            "summary": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback.",
+            "summary": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback. Structured task identity and status remain readable in the compact row, while opening work selects its exact thread without submitting or changing execution.",
             "section_count": 3
           },
           {
@@ -21175,8 +21175,8 @@
         "title": "Flower companion presence, composer and motion",
         "type": "UI Contract"
       },
-      "body_length": 4249,
-      "summary": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback.",
+      "body_length": 4445,
+      "summary": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback. Structured task identity and status remain readable in the compact row, while opening work selects its exact thread without submitting or changing execution.",
       "sections": [
         {
           "id": "contract",
@@ -21196,8 +21196,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/flower_ui/src/flowerCompanionPresence.ts` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed versus expanded summary projection.\n- `FlowerSurface.companionEntry.browser.test.tsx` - Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.",
-          "char_count": 338
+          "body": "- `redeven:internal/flower_ui/src/flowerCompanionPresence.ts` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed versus expanded summary projection.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx` - Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.",
+          "char_count": 376
         }
       ],
       "evidence": [
@@ -21212,12 +21212,12 @@
           "description": "Collapsed versus expanded summary projection."
         },
         {
-          "id": "FlowerSurface.companionEntry.browser.test.tsx:0:real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.",
-          "source": "FlowerSurface.companionEntry.browser.test.tsx",
+          "id": "redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx:0:real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx",
           "description": "Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors."
         }
       ],
-      "snippet": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback.",
+      "snippet": "Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback. Structured task identity and status remain readable in the",
       "links": [
         {
           "label": "Activity companion",
@@ -25038,5 +25038,5 @@
       ]
     }
   ],
-  "source_sha256": "a3632ec5b3be241b5434e182f4dca6c647f5532b129f4c87583fb3791c879bca"
+  "source_sha256": "58d2a552fcca36105632912b478b3c25fa1d9081bffe37cc21df1673727114ab"
 }

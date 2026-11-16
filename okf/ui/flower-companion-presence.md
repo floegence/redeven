@@ -7,7 +7,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback.
+Collapsed Flower projects canonical work and local editor intent. One retained textarea preserves drafts, selection, IME and focus. Historical completion never becomes new feedback. Structured task identity and status remain readable in the compact row, while opening work selects its exact thread without submitting or changing execution.
 
 # Contract
 
@@ -48,4 +48,4 @@ Presence is read-only. [Activity companion](flower-activity-companion.md) owns p
 
 - `redeven:internal/flower_ui/src/flowerCompanionPresence.ts` - Source.
 - `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed versus expanded summary projection.
-- `FlowerSurface.companionEntry.browser.test.tsx` - Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx` - Real shell geometry, ten locales, task targets, keyboard, drafts, reduced motion and forced colors.
