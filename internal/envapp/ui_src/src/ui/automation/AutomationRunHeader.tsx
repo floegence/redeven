@@ -7,7 +7,7 @@ import type { Run } from "./api";
 export function AutomationRunHeader(props: {
   run: Run; locale: string; t: (key: string) => string;
   page: string; onPage: (page: string) => void;
-  onBack: () => void; onWorkflow: () => void;
+  canOpenWorkflow?: boolean; onBack: () => void; onWorkflow: () => void;
   ready: boolean; busy: boolean; canWrite: boolean; refreshing: boolean; terminal: boolean;
   onRefresh: () => void; onStop: () => void; onRetry: () => void;
 }) {
@@ -53,7 +53,7 @@ export function AutomationRunHeader(props: {
           {props.t(value === "execution" ? "history.process" : value === "files" ? "flow.files" : "context")}
         </Button>}</For>
       </nav>
-      <Button variant="ghost" size="sm" class="automation-run-open-workflow" aria-label={props.t("history.openWorkflow")} title={props.t("history.openWorkflow")} onClick={props.onWorkflow}><span>{props.t("history.openWorkflow")}</span><ArrowUpRight size={14} /></Button>
+      <Show when={props.canOpenWorkflow !== false}><Button variant="ghost" size="sm" class="automation-run-open-workflow" aria-label={props.t("history.openWorkflow")} title={props.t("history.openWorkflow")} onClick={props.onWorkflow}><span>{props.t("history.openWorkflow")}</span><ArrowUpRight size={14} /></Button></Show>
     </div>
   </div>;
 }

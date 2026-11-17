@@ -204,6 +204,8 @@ export type RunSummary = Pick<
   'id' | 'status' | 'definition_version' | 'revision' | 'scheduled_at'
 >;
 
+export type GlobalRunSummary = RunSummary & { workflow_id: string; workflow_title: string };
+
 export type RunHistory = { items: RunSummary[]; next_cursor?: string };
 
 export function referenceFromText(raw: string): FlowReference | undefined {

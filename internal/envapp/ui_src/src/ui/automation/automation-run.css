@@ -193,3 +193,41 @@
 .automation-output-error p { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .automation-run-outputs { left: 12px; bottom: 62px; width: min(300px, calc(100% - 24px)); max-height: 24%; } }
 @media (prefers-reduced-motion: reduce) { .automation-output-heading > svg:last-child, .automation-output-content { transition: none; } }
+
+/* Library-level navigation separates reusable workflows from their instances. */
+.automation-home { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.automation-home[hidden], .automation-home > [hidden], .automation-global-runs[hidden] { display: none !important; }
+.automation-home-tabs { display: flex; flex: none; align-items: stretch; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+.automation-home-tabs button { position: relative; display: flex; gap: 8px; height: 44px; padding: 0 2px; border-radius: 0; font-weight: 500; color: var(--muted-foreground); background: transparent; }
+.automation-home-tabs button:hover { background: transparent; color: var(--foreground); }
+.automation-home-tabs button[aria-current="page"] { color: var(--foreground); }
+.automation-home-tabs button::after { content: ""; position: absolute; bottom: 0; inset-inline: 0; height: 2px; background: transparent; border-radius: 2px; transition: background-color 140ms ease; }
+.automation-home-tabs button[aria-current="page"]::after { background: var(--foreground); }
+.automation-global-runs { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
+.automation-runs-controls { width: min(100%, 1280px); margin: 0 auto; padding: 24px 32px 16px; display: flex; align-items: center; gap: 12px; }
+.automation-runs-controls .automation-search { width: 320px; max-width: 100%; margin-right: auto; }
+.automation-runs-controls .automation-choice-container { flex: none; width: 176px; }
+.automation-global-runs-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.automation-global-runs .automation-history { width: min(100%, 1280px); padding: 0 32px 32px; }
+.automation-global-runs .automation-history-columns, .automation-global-runs .automation-history-row { grid-template-columns: minmax(0, 1fr) 190px 144px 20px; gap: 24px; }
+.automation-global-runs .automation-history-row { min-height: 84px; }
+.automation-history-title { font-size: 13px; line-height: 1.5; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.automation-history-subtitle { display: flex; align-items: center; gap: 12px; color: var(--muted-foreground); font-size: 10px; font-variant-numeric: tabular-nums; }
+.automation-history-subtitle code { max-width: 13ch; }
+.automation-history-subtitle > span { padding-left: 12px; border-left: 1px solid var(--border); }
+.automation-history-started { display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.automation-history-started > span { font-size: 11px; color: var(--muted-foreground); }
+@media (max-width: 700px) {
+  .automation-home-tabs { padding-inline: 16px; }
+  .automation-runs-controls { padding: 16px; gap: 8px; flex-wrap: wrap; }
+  .automation-runs-controls .automation-search { width: 100%; }
+  .automation-runs-controls .automation-choice-container { margin-right: auto; }
+  .automation-global-runs .automation-history { padding: 0 12px 24px; }
+  .automation-global-runs .automation-history-columns { display: none; }
+  .automation-global-runs .automation-history-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 16px 12px; }
+  .automation-global-runs .automation-history-identity { grid-column: 1; grid-row: 1; }
+  .automation-global-runs .automation-status { grid-column: 2; grid-row: 1; max-width: 130px; }
+  .automation-global-runs .automation-history-started { grid-column: 1; grid-row: 2; flex-direction: row; align-items: baseline; gap: 8px; font-size: 11px; color: var(--muted-foreground); }
+  .automation-global-runs .automation-history-arrow, .automation-global-runs .automation-history-spinner { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+@media (prefers-reduced-motion: reduce) { .automation-home-tabs button::after { transition: none; } }

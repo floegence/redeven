@@ -166,3 +166,18 @@ describe('createFlowerMarkdownRenderer', () => {
     expect(html).toContain('&lt;script&gt;');
   });
 });
+
+it('places unique table previews after the table while retaining safe source links', () => {
+  const parser = createMarkdownParser({ gfm: true });
+  parser.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
+  const html = parser.parse('| File | Notes |\n| --- | --- |\n| [Report](./report.html) | First |\n| [Again](./report.html) | Second |\n| ![Plot](./plot.png) | Image |\n| [Remote](https://example.com/report.html) | External |\n| [Unsafe](javascript:alert) | Rejected |') as string;
+  const table = html.slice(0, html.indexOf('</table>'));
+  expect(table).toContain('href="./report.html"');
+  expect(table).toContain('href="./plot.png"');
+  expect(table).not.toContain('data-floe-markdown-media');
+  expect(table).not.toContain('javascript:');
+  expect(html.match(/data-floe-markdown-media=/g)).toHaveLength(2);
+  expect(html).toContain('</table>\n<div class="flower-chat-md-table-previews">');
+  // Collection is scoped to one table; subsequent block media remains inline.
+  expect(parser.parse('[Report](./report.html)')).not.toContain('flower-chat-md-table-previews');
+});

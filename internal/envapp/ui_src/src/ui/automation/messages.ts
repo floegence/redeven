@@ -1,7 +1,7 @@
 import type { RedevenLocale } from "../i18n";
 export const automationMessages = {
   "en-US": {
-    history: {"back": "Back to runs", "process": "Execution", "instance": "Run instance", "status": "Status", "version": "Version", "newer": "Newer", "older": "Older", "page": "Page", "loading": "Loading runs…", "emptyContext": "No shared context yet", "contextHint": "Findings and requirements from this run appear here.", "details": "Run details", "id": "Run ID", "openWorkflow": "Open workflow"},
+    history: {"back": "Back to runs", "process": "Execution", "instance": "Run instance", "status": "Status", "version": "Version", "newer": "Newer", "older": "Older", "page": "Page", "loading": "Loading runs…", "emptyContext": "No shared context yet", "contextHint": "Findings and requirements from this run appear here.", "details": "Run details", "id": "Run ID", "openWorkflow": "Open workflow", "workflows": "Workflows", "allStatuses": "All statuses", "search": "Search workflows or runs", "started": "Started", "active": "Active", "noMatches": "No matching runs"},
     askFlower: "Ask Flower", connectionActions: "Connection actions", removeConnection: "Remove connection",
     runView: {"loading": "Reading work…","outputs": "Outputs","noOutputs": "No output files yet","openOutputs": "Open outputs","duration": "Elapsed","viewWork": "View work", "details": "Work details", "iteration": "Iteration", "path": "Execution path", "overview": "Overview", "instance": "Execution item", "progress": "Execution progress", "settled": "finished", "unexpanded": "This block has not expanded yet.", "notStarted": "This step has not started."},
     flow: {
@@ -270,7 +270,7 @@ export const automationMessages = {
     pinnedVersion: "Pinned version",
   },
   "ko-KR": {
-    history: {"back": "실행 목록으로 돌아가기", "process": "실행 과정", "instance": "실행 인스턴스", "status": "상태", "version": "버전", "newer": "최신 기록", "older": "이전 기록", "page": "페이지", "loading": "실행 기록을 불러오는 중…", "emptyContext": "공유 컨텍스트가 아직 없습니다", "contextHint": "이번 실행의 발견 사항과 추가 요구 사항이 여기에 표시됩니다.", "details": "실행 상세", "id": "실행 ID", "openWorkflow": "워크플로 열기"},
+    history: {"back": "실행 목록으로 돌아가기", "process": "실행 과정", "instance": "실행 인스턴스", "status": "상태", "version": "버전", "newer": "최신 기록", "older": "이전 기록", "page": "페이지", "loading": "실행 기록을 불러오는 중…", "emptyContext": "공유 컨텍스트가 아직 없습니다", "contextHint": "이번 실행의 발견 사항과 추가 요구 사항이 여기에 표시됩니다.", "details": "실행 상세", "id": "실행 ID", "openWorkflow": "워크플로 열기", "workflows": "워크플로", "allStatuses": "모든 상태", "search": "워크플로 또는 실행 검색", "started": "시작 시간", "active": "진행 중", "noMatches": "일치하는 실행 기록이 없습니다"},
     askFlower: "Flower에 질문", connectionActions: "연결 작업", removeConnection: "연결 삭제",
     runView: {"loading": "작업을 불러오는 중…","outputs": "결과물","noOutputs": "아직 결과 파일이 없습니다","openOutputs": "결과물 열기","duration": "소요 시간","viewWork": "작업 보기", "details": "작업 상세", "iteration": "반복", "path": "실행 경로", "overview": "개요", "instance": "실행 항목", "progress": "실행 진행률", "settled": "종료", "unexpanded": "이 블록은 아직 펼쳐지지 않았습니다.", "notStarted": "이 단계는 아직 시작되지 않았습니다."},
     flow: {
@@ -538,7 +538,7 @@ export const automationMessages = {
     pinnedVersion: "고정 버전",
   },
   "es-ES": {
-    history: {"back": "Volver a las ejecuciones", "process": "Ejecución", "instance": "Instancia de ejecución", "status": "Estado", "version": "Versión", "newer": "Más recientes", "older": "Más antiguas", "page": "Página", "loading": "Cargando ejecuciones…", "emptyContext": "Aún no hay contexto compartido", "contextHint": "Los hallazgos y requisitos de esta ejecución aparecerán aquí.", "details": "Detalles de la ejecución", "id": "ID de ejecución", "openWorkflow": "Abrir flujo de trabajo"},
+    history: {"back": "Volver a las ejecuciones", "process": "Ejecución", "instance": "Instancia de ejecución", "status": "Estado", "version": "Versión", "newer": "Más recientes", "older": "Más antiguas", "page": "Página", "loading": "Cargando ejecuciones…", "emptyContext": "Aún no hay contexto compartido", "contextHint": "Los hallazgos y requisitos de esta ejecución aparecerán aquí.", "details": "Detalles de la ejecución", "id": "ID de ejecución", "openWorkflow": "Abrir flujo de trabajo", "workflows": "Flujos de trabajo", "allStatuses": "Todos los estados", "search": "Buscar flujos o ejecuciones", "started": "Inicio", "active": "En curso", "noMatches": "No hay ejecuciones coincidentes"},
     askFlower: "Preguntar a Flower", connectionActions: "Acciones de conexión", removeConnection: "Eliminar conexión",
     runView: {"loading": "Cargando trabajo…","outputs": "Resultados","noOutputs": "Todavía no hay archivos de salida","openOutputs": "Abrir resultados","duration": "Duración","viewWork": "Ver trabajo", "details": "Detalles del trabajo", "iteration": "Iteración", "path": "Ruta de ejecución", "overview": "Vista general", "instance": "Elemento de ejecución", "progress": "Progreso de ejecución", "settled": "finalizados", "unexpanded": "Este bloque aún no se ha desplegado.", "notStarted": "Este paso aún no ha comenzado."},
     flow: {
@@ -811,7 +811,7 @@ export const automationMessages = {
     pinnedVersion: "Versión fijada",
   },
   "ja-JP": {
-    history: {"back": "実行一覧に戻る", "process": "実行状況", "instance": "実行インスタンス", "status": "状態", "version": "バージョン", "newer": "新しい履歴", "older": "古い履歴", "page": "ページ", "loading": "実行履歴を読み込み中…", "emptyContext": "共有コンテキストはまだありません", "contextHint": "この実行の調査結果や追加要件がここに表示されます。", "details": "実行の詳細", "id": "実行 ID", "openWorkflow": "ワークフローを開く"},
+    history: {"back": "実行一覧に戻る", "process": "実行状況", "instance": "実行インスタンス", "status": "状態", "version": "バージョン", "newer": "新しい履歴", "older": "古い履歴", "page": "ページ", "loading": "実行履歴を読み込み中…", "emptyContext": "共有コンテキストはまだありません", "contextHint": "この実行の調査結果や追加要件がここに表示されます。", "details": "実行の詳細", "id": "実行 ID", "openWorkflow": "ワークフローを開く", "workflows": "ワークフロー", "allStatuses": "すべての状態", "search": "ワークフロー・実行を検索", "started": "開始日時", "active": "実行中", "noMatches": "一致する実行がありません"},
     askFlower: "Flower に質問", connectionActions: "接続の操作", removeConnection: "接続を削除",
     runView: {"loading": "作業を読み込み中…","outputs": "成果物","noOutputs": "出力ファイルはまだありません","openOutputs": "成果物を開く","duration": "所要時間","viewWork": "作業を表示", "details": "作業の詳細", "iteration": "反復", "path": "実行パス", "overview": "概要", "instance": "実行項目", "progress": "実行の進捗", "settled": "終了", "unexpanded": "このブロックはまだ展開されていません。", "notStarted": "このステップはまだ開始されていません。"},
     flow: {
@@ -1080,7 +1080,7 @@ export const automationMessages = {
     pinnedVersion: "固定バージョン",
   },
   "zh-CN": {
-    history: {"back": "返回运行列表", "process": "执行过程", "instance": "运行实例", "status": "状态", "version": "版本", "newer": "较新的记录", "older": "较早的记录", "page": "页码", "loading": "正在加载运行记录…", "emptyContext": "暂无共享上下文", "contextHint": "本次运行中的发现和补充要求会显示在这里。", "details": "运行详情", "id": "运行 ID", "openWorkflow": "打开工作流"},
+    history: {"back": "返回运行列表", "process": "执行过程", "instance": "运行实例", "status": "状态", "version": "版本", "newer": "较新的记录", "older": "较早的记录", "page": "页码", "loading": "正在加载运行记录…", "emptyContext": "暂无共享上下文", "contextHint": "本次运行中的发现和补充要求会显示在这里。", "details": "运行详情", "id": "运行 ID", "openWorkflow": "打开工作流", "workflows": "流程", "allStatuses": "全部状态", "search": "搜索流程或运行记录", "started": "运行时间", "active": "进行中", "noMatches": "没有匹配的运行记录"},
     askFlower: "询问 Flower", connectionActions: "连线操作", removeConnection: "移除连线",
     runView: {"loading": "正在读取工作内容…","outputs": "产物","noOutputs": "尚无产物文件","openOutputs": "打开产物目录","duration": "耗时","viewWork": "查看工作", "details": "工作详情", "iteration": "轮次", "path": "执行路径", "overview": "流程总览", "instance": "执行项", "progress": "执行进度", "settled": "已结束", "unexpanded": "此区块尚未展开执行。", "notStarted": "此步骤尚未开始。"},
     flow: {
@@ -1346,7 +1346,7 @@ export const automationMessages = {
     pinnedVersion: "固定版本",
   },
   "pt-BR": {
-    history: {"back": "Voltar às execuções", "process": "Execução", "instance": "Instância de execução", "status": "Status", "version": "Versão", "newer": "Mais recentes", "older": "Mais antigas", "page": "Página", "loading": "Carregando execuções…", "emptyContext": "Ainda não há contexto compartilhado", "contextHint": "As descobertas e os requisitos desta execução aparecerão aqui.", "details": "Detalhes da execução", "id": "ID da execução", "openWorkflow": "Abrir fluxo de trabalho"},
+    history: {"back": "Voltar às execuções", "process": "Execução", "instance": "Instância de execução", "status": "Status", "version": "Versão", "newer": "Mais recentes", "older": "Mais antigas", "page": "Página", "loading": "Carregando execuções…", "emptyContext": "Ainda não há contexto compartilhado", "contextHint": "As descobertas e os requisitos desta execução aparecerão aqui.", "details": "Detalhes da execução", "id": "ID da execução", "openWorkflow": "Abrir fluxo de trabalho", "workflows": "Fluxos de trabalho", "allStatuses": "Todos os estados", "search": "Buscar fluxos ou execuções", "started": "Início", "active": "Em andamento", "noMatches": "Nenhuma execução correspondente"},
     askFlower: "Perguntar ao Flower", connectionActions: "Ações da conexão", removeConnection: "Remover conexão",
     runView: {"loading": "Carregando trabalho…","outputs": "Resultados","noOutputs": "Ainda não há arquivos de saída","openOutputs": "Abrir resultados","duration": "Duração","viewWork": "Ver trabalho", "details": "Detalhes do trabalho", "iteration": "Iteração", "path": "Caminho de execução", "overview": "Visão geral", "instance": "Item de execução", "progress": "Progresso da execução", "settled": "finalizados", "unexpanded": "Este bloco ainda não foi expandido.", "notStarted": "Esta etapa ainda não começou."},
     flow: {
@@ -1615,7 +1615,7 @@ export const automationMessages = {
     pinnedVersion: "Versão fixada",
   },
   "de-DE": {
-    history: {"back": "Zurück zu den Ausführungen", "process": "Ablauf", "instance": "Ausführungsinstanz", "status": "Status", "version": "Version", "newer": "Neuere", "older": "Ältere", "page": "Seite", "loading": "Ausführungen werden geladen…", "emptyContext": "Noch kein gemeinsamer Kontext", "contextHint": "Erkenntnisse und Anforderungen dieser Ausführung erscheinen hier.", "details": "Ausführungsdetails", "id": "Ausführungs-ID", "openWorkflow": "Workflow öffnen"},
+    history: {"back": "Zurück zu den Ausführungen", "process": "Ablauf", "instance": "Ausführungsinstanz", "status": "Status", "version": "Version", "newer": "Neuere", "older": "Ältere", "page": "Seite", "loading": "Ausführungen werden geladen…", "emptyContext": "Noch kein gemeinsamer Kontext", "contextHint": "Erkenntnisse und Anforderungen dieser Ausführung erscheinen hier.", "details": "Ausführungsdetails", "id": "Ausführungs-ID", "openWorkflow": "Workflow öffnen", "workflows": "Workflows", "allStatuses": "Alle Status", "search": "Workflows oder Ausführungen suchen", "started": "Gestartet", "active": "Aktiv", "noMatches": "Keine passenden Ausführungen"},
     askFlower: "Flower fragen", connectionActions: "Verbindungsaktionen", removeConnection: "Verbindung entfernen",
     runView: {"loading": "Arbeit wird geladen…","outputs": "Ergebnisse","noOutputs": "Noch keine Ausgabedateien","openOutputs": "Ergebnisse öffnen","duration": "Dauer","viewWork": "Arbeit ansehen", "details": "Arbeitsdetails", "iteration": "Durchlauf", "path": "Ausführungspfad", "overview": "Übersicht", "instance": "Ausführungselement", "progress": "Ausführungsfortschritt", "settled": "beendet", "unexpanded": "Dieser Block wurde noch nicht entfaltet.", "notStarted": "Dieser Schritt wurde noch nicht gestartet."},
     flow: {
@@ -1888,7 +1888,7 @@ export const automationMessages = {
     pinnedVersion: "Fixierte Version",
   },
   "fr-FR": {
-    history: {"back": "Retour aux exécutions", "process": "Déroulement", "instance": "Instance d’exécution", "status": "État", "version": "Version", "newer": "Plus récentes", "older": "Plus anciennes", "page": "Page", "loading": "Chargement des exécutions…", "emptyContext": "Aucun contexte partagé pour le moment", "contextHint": "Les résultats et les exigences de cette exécution apparaîtront ici.", "details": "Détails de l’exécution", "id": "ID d’exécution", "openWorkflow": "Ouvrir le workflow"},
+    history: {"back": "Retour aux exécutions", "process": "Déroulement", "instance": "Instance d’exécution", "status": "État", "version": "Version", "newer": "Plus récentes", "older": "Plus anciennes", "page": "Page", "loading": "Chargement des exécutions…", "emptyContext": "Aucun contexte partagé pour le moment", "contextHint": "Les résultats et les exigences de cette exécution apparaîtront ici.", "details": "Détails de l’exécution", "id": "ID d’exécution", "openWorkflow": "Ouvrir le workflow", "workflows": "Workflows", "allStatuses": "Tous les états", "search": "Rechercher un workflow ou une exécution", "started": "Début", "active": "En cours", "noMatches": "Aucune exécution correspondante"},
     askFlower: "Demander à Flower", connectionActions: "Actions sur la connexion", removeConnection: "Supprimer la connexion",
     runView: {"loading": "Chargement du travail…","outputs": "Livrables","noOutputs": "Aucun fichier produit pour le moment","openOutputs": "Ouvrir les livrables","duration": "Durée","viewWork": "Voir le travail", "details": "Détails du travail", "iteration": "Itération", "path": "Chemin d’exécution", "overview": "Vue d’ensemble", "instance": "Élément exécuté", "progress": "Progression de l’exécution", "settled": "terminés", "unexpanded": "Ce bloc n’a pas encore été développé.", "notStarted": "Cette étape n’a pas encore commencé."},
     flow: {
@@ -2160,7 +2160,7 @@ export const automationMessages = {
     pinnedVersion: "Version fixée",
   },
   "zh-TW": {
-    history: {"back": "返回執行列表", "process": "執行過程", "instance": "執行個體", "status": "狀態", "version": "版本", "newer": "較新的紀錄", "older": "較早的紀錄", "page": "頁碼", "loading": "正在載入執行紀錄…", "emptyContext": "尚無共用內容", "contextHint": "本次執行中的發現和補充要求會顯示在這裡。", "details": "執行詳情", "id": "執行 ID", "openWorkflow": "開啟工作流程"},
+    history: {"back": "返回執行列表", "process": "執行過程", "instance": "執行個體", "status": "狀態", "version": "版本", "newer": "較新的紀錄", "older": "較早的紀錄", "page": "頁碼", "loading": "正在載入執行紀錄…", "emptyContext": "尚無共用內容", "contextHint": "本次執行中的發現和補充要求會顯示在這裡。", "details": "執行詳情", "id": "執行 ID", "openWorkflow": "開啟工作流程", "workflows": "流程", "allStatuses": "所有狀態", "search": "搜尋流程或執行紀錄", "started": "執行時間", "active": "進行中", "noMatches": "沒有符合的執行紀錄"},
     askFlower: "詢問 Flower", connectionActions: "連線操作", removeConnection: "移除連線",
     runView: {"loading": "正在讀取工作內容…","outputs": "產物","noOutputs": "尚無產物檔案","openOutputs": "開啟產物目錄","duration": "耗時","viewWork": "檢視工作", "details": "工作詳情", "iteration": "回合", "path": "執行路徑", "overview": "流程總覽", "instance": "執行項目", "progress": "執行進度", "settled": "已結束", "unexpanded": "此區塊尚未展開執行。", "notStarted": "此步驟尚未開始。"},
     flow: {
@@ -2426,7 +2426,7 @@ export const automationMessages = {
     pinnedVersion: "固定版本",
   },
   "ru-RU": {
-    history: {"back": "К списку запусков", "process": "Ход выполнения", "instance": "Экземпляр запуска", "status": "Статус", "version": "Версия", "newer": "Новые", "older": "Предыдущие", "page": "Страница", "loading": "Загрузка запусков…", "emptyContext": "Общий контекст пока пуст", "contextHint": "Здесь появятся результаты и требования этого запуска.", "details": "Сведения о запуске", "id": "ID запуска", "openWorkflow": "Открыть процесс"},
+    history: {"back": "К списку запусков", "process": "Ход выполнения", "instance": "Экземпляр запуска", "status": "Статус", "version": "Версия", "newer": "Новые", "older": "Предыдущие", "page": "Страница", "loading": "Загрузка запусков…", "emptyContext": "Общий контекст пока пуст", "contextHint": "Здесь появятся результаты и требования этого запуска.", "details": "Сведения о запуске", "id": "ID запуска", "openWorkflow": "Открыть процесс", "workflows": "Процессы", "allStatuses": "Все статусы", "search": "Поиск процессов или запусков", "started": "Начало", "active": "Активные", "noMatches": "Подходящих запусков нет"},
     askFlower: "Спросить Flower", connectionActions: "Действия со связью", removeConnection: "Удалить связь",
     runView: {"loading": "Загрузка работы…","outputs": "Результаты","noOutputs": "Выходных файлов пока нет","openOutputs": "Открыть результаты","duration": "Длительность","viewWork": "Просмотреть работу", "details": "Подробности работы", "iteration": "Итерация", "path": "Путь выполнения", "overview": "Обзор", "instance": "Элемент выполнения", "progress": "Ход выполнения", "settled": "завершено", "unexpanded": "Этот блок ещё не развёрнут.", "notStarted": "Этот шаг ещё не начат."},
     flow: {

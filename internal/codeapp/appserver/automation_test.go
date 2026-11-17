@@ -411,3 +411,37 @@ func TestAutomationDesignerTurnRoutePreservesOwnerAndAdmission(t *testing.T) {
 		t.Fatalf("retry admission: %d %s", response.Code, response.Body.String())
 	}
 }
+
+func TestAutomationGlobalRunsReadOnlyQueryContract(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) {
+		return &session.Meta{ChannelID: id, EndpointID: "env", UserPublicID: "user", CanRead: true}, true
+	}}
+	for _, tc := range []struct {
+		path   string
+		status int
+	}{
+		{"/runs", 200}, {"/runs?status=active&search=report", 200},
+		{"/runs?status=completed", 200}, {"/runs?status=invented", 400},
+		{"/runs?before=foreign", 400}, {"/runs?status=", 400},
+		{"/runs?status=active&status=failed", 400}, {"/runs?owner_user=other", 400},
+		{"/runs?before=x&unexpected=y", 400}, {"/runs?search=%zz", 400},
+		{"/runs?search=" + strings.Repeat("x", 513), 400},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, automationAPI+tc.path, nil)
+			r.Header.Set("Origin", envOriginWithChannel("automation-channel"))
+			w := httptest.NewRecorder()
+			if !server.handleAutomationAPI(w, r) || w.Code != tc.status {
+				t.Fatal(w.Code, w.Body.String())
+			}
+			if tc.status == 200 && !strings.Contains(w.Body.String(), `"items":[]`) {
+				t.Fatal(w.Body.String())
+			}
+		})
+	}
+}

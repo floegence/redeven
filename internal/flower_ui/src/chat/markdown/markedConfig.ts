@@ -1,5 +1,5 @@
 import { isClosedMarkdownFence } from '@floegence/floe-webapp-core/markdown';
-import type { RendererObject, Token, Tokens } from 'marked';
+import { Renderer, type RendererObject, type Token, type Tokens } from 'marked';
 import { markdownMediaKind, markdownMediaPlaceholder } from '@floegence/floe-webapp-core/chat-media';
 
 type MarkdownInlineToken = Token & {
@@ -107,7 +107,25 @@ export function isFlowerHTMLPreviewFence(token: Token): token is Tokens.Code {
 }
 
 export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; media?: boolean; htmlPreviews?: boolean; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
+  // Tables retain navigable file references; their rich previews use the full
+  // Markdown region below the table rather than inheriting a cell's width.
+  let tableMedia: Map<string, string> | undefined;
+  const media = (source: Parameters<typeof markdownMediaPlaceholder>[0], token: MarkdownLinkToken) => {
+    const placeholder = markdownMediaPlaceholder(source);
+    if (!tableMedia) return placeholder;
+    tableMedia.set(`${source.kind}:${source.src}`, placeholder);
+    return renderLink(token);
+  };
   return {
+    table(token: Tokens.Table) {
+      const previous = tableMedia;
+      const previews = new Map<string, string>();
+      tableMedia = previews;
+      try {
+        const table = Renderer.prototype.table.call(this, token);
+        return table + (previews.size ? `<div class="flower-chat-md-table-previews">${[...previews.values()].join('')}</div>` : '');
+      } finally { tableMedia = previous; }
+    },
     text(token: Tokens.Text | Tokens.Escape) {
       if ('tokens' in token && token.tokens) return this.parser.parseInline(token.tokens);
       // Raw HTML is displayed as text, including Marked's raw-block text tokens.
@@ -123,7 +141,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       // HTML previews are host-authorized local files. An external HTML page
       // stays a normal link because the isolated media preview cannot load it.
       if (options.media && kind && (kind !== 'html' || options.htmlPreviews !== false) && !isExternalHTMLPage(token.href) && safeMediaReference(token.href)) {
-        return markdownMediaPlaceholder({ kind, src: token.href, title: token.text });
+        return media({ kind, src: token.href, title: token.text }, token);
       }
       return renderLink(token);
     },
@@ -154,7 +172,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
         return href ? `<img src="${escapeFlowerMarkdownHtml(href)}" alt="${escapeFlowerMarkdownHtml(token.text)}" class="flower-chat-md-image"${titleAttr} />` : escapeFlowerMarkdownHtml(token.text);
       }
       if (!safeMediaReference(token.href)) return escapeFlowerMarkdownHtml(token.text);
-      return markdownMediaPlaceholder({ kind: markdownMediaKind(token.href) ?? 'image', src: token.href, title: token.text || token.title || '' });
+      return media({ kind: markdownMediaKind(token.href) ?? 'image', src: token.href, title: token.text || token.title || '' }, token);
     },
   };
 }

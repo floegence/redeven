@@ -13,7 +13,7 @@ Automation combines a Flower-first editor with read-only run canvases. Drafts, s
 
 ## Library and authoring
 
-Use shared headers, scrolling starters, filters and bounded cards. Publication (draft/published/changed) and execution stay distinct. Owner-scoped activity prefers/counts unfinished runs and retains focus/menus. Right-click, keyboard and overflow menus share authorized edit, run, Flower, settings, history and confirmed deletion.
+Use shared headers, scrolling starters, filters and bounded cards. Publication (draft/published/changed) and execution stay distinct: workflow cards show only unfinished execution, never the latest terminal result. Owner-scoped activity prefers/counts unfinished runs and retains focus/menus. Right-click, keyboard and overflow menus share authorized edit, run, Flower, settings, history and confirmed deletion.
 
 Starters persist on save, edited return, run/publication or Send; unsent edits survive reopening. Creation freezes retry identity/payload without losing in-flight edits. Authenticated readiness gates reads; disconnect cancels/fences observations without unmounting or replaying mutations. Distinguish loading, empty and failure.
 
@@ -29,7 +29,7 @@ Ask freezes workflow/revision, nested scope and node/edge endpoints at menu open
 
 ## Runs and delivery
 
-Runs lists owner/workflow-bound cursor pages of 50, newest-first, with time/ID/status/version. Rows open identity/actions and Execution, Shared context and Files tabs. Full metadata uses a Floe popover with Escape/focus return. Open workflow restores drafts; Back restores list page/scroll/focus. Late responses cannot retarget instances or regress revisions.
+Library Workflows/Runs navigation separates definitions from execution history. Global Runs lists owner/environment-bound cursor pages of 50 across all workflows, including archived definitions; workflow history remains scoped. Both use newest-first immutable insertion order. Global search (execution title or ID) and status filtering happen before pagination; execution snapshot titles survive draft renames. Rows show workflow/time/status/version and retain full IDs in details. Searches, pages, scroll and focus survive opening/returning from another workflow; stale reads and canceled openings cannot navigate. Archived workflows retain inspection without an authoring link. Rows open identity/actions and Execution, Shared context and Files tabs. Full metadata uses a Floe popover with Escape/focus return. Open workflow restores drafts; Back restores list page/scroll/focus. Late responses cannot retarget instances or regress revisions.
 
 One read-only execution canvas retains viewport/selection/attempts across polls. Progress excludes unknown/unstarted work. Blocks select actual items/iterations inline; changes close child inspection. Cards show explicit receipt/contribution summaries or instructions, status and elapsed time; initial framing preserves readability. One canonical read-only Flower owner survives node/attempt switches, refresh, resource tabs and closure. Readiness stays inside the inspector; wrappers fill its bounds and accept pointer input. Other controls expose runtime facts; retry history/errors/review remain inspectable.
 

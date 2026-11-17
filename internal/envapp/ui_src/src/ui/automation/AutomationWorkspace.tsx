@@ -89,6 +89,7 @@ import { AutomationRunInput } from "./AutomationRunInput";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { editorCanvasGraph } from "./canvasLayout";
 import { AutomationRunHeader } from "./AutomationRunHeader";
+import { AutomationRuns } from "./AutomationRuns";
 import { AutomationRunHistory } from "./AutomationRunHistory";
 import { AutomationRunFiles } from "./AutomationRunFiles";
 import { AutomationArtifacts } from "./AutomationArtifacts";
@@ -118,6 +119,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     surfaceCopy = () => automationSurfaceMessages[i18n.locale()],
     authorizationCopy = () => automationAuthorizationMessages[i18n.locale()];
   const [library, setLibrary] = createStore<{ items: Workflow[] }>({ items: [] });
+  const [libraryTab, setLibraryTab] = createSignal<"workflows" | "runs">("workflows");
+  const [globalRun, setGlobalRun] = createSignal(false);
   const flows = () => library.items;
   const setFlows = (items: Workflow[]) => setLibrary("items", reconcile(items, { key: "id" }));
   const [flow, setFlow] = createSignal<Workflow>(),
@@ -384,6 +387,18 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       if (sequence === runSelectionSequence) setOpeningRun("");
     }
   }
+  async function openGlobalRun(id: string, signal: AbortSignal) {
+    if (!ready()) return;
+    const sequence = ++runSelectionSequence;
+    const selected = await request<Run>(`/runs/${id}`, undefined, signal);
+    const workflow = await request<Workflow>(`/workflows/${selected.workflow_id}`, undefined, signal);
+    if (disposed || signal.aborted || !ready() || sequence !== runSelectionSequence || flow() || libraryTab() !== "runs") return;
+    batch(() => { void open(workflow, undefined, selected); setGlobalRun(true); });
+  }
+  function backFromRun() {
+    if (globalRun()) { runSelectionSequence++; void closeEditor(); }
+    else showHistory();
+  }
   async function updateRun(command: string, payload: unknown = {}) {
     const current = run();
     const sequence = runSelectionSequence;
@@ -395,7 +410,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       if (!disposed && sequence === runSelectionSequence && run()?.id === current.id) throw error;
     }
   }
-  async function open(item: Workflow, starter?: StarterSession) {
+  async function open(item: Workflow, starter?: StarterSession, initialRun?: Run) {
+    setGlobalRun(false);
     setStarterSession(starter);
     setEditorID(starter ? item.id : readUIStorageJSON(composerKey(item.id), item.id));
     setFlowerMounted(false);
@@ -448,6 +464,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       setFlowerOpen(item.definition.nodes.length === 0);
       return;
     }
+    if (initialRun) { setRun(initialRun); setTab("runs"); return; }
     const latest = await request<Workflow>(`/workflows/${item.id}`);
     if (sequence !== refreshSequence || disposed) return;
     const editedDuringOpen = JSON.stringify(draft()) !== openingDefinition;
@@ -1093,10 +1110,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   );
   return (
     <div ref={askScope} class="automation-workspace" data-automation-workspace>
-      <Show
-        when={flow()}
-        fallback={
-          <>
+      <div class="automation-home" hidden={!!flow()} inert={!!flow()}>
             <header class="redeven-resource-header">
               <h1>{t("title")}</h1>
               <Dropdown
@@ -1114,7 +1128,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 onSelect={(id) => void action(() => create(id as Starter))}
               />
             </header>
-          <section class="automation-library">
+          <nav class="automation-home-tabs" aria-label={t("title")}>
+            <Button variant="ghost" size="sm" aria-current={libraryTab() === "workflows" ? "page" : undefined} onClick={() => setLibraryTab("workflows")}><Layers size={15} />{t("history.workflows")}</Button>
+            <Button variant="ghost" size="sm" aria-current={libraryTab() === "runs" ? "page" : undefined} onClick={() => setLibraryTab("runs")}><History size={15} />{t("runs")}</Button>
+          </nav>
+          <section class="automation-library" hidden={libraryTab() !== "workflows"} inert={libraryTab() !== "workflows"}>
             <section class="automation-starters" aria-label={t("startFrom")}>
               <For each={["blank", "news", "inspection"] as Starter[]}>
                 {(kind) => (
@@ -1225,8 +1243,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             ? t("published")
                             : item.published_version ? authorizationCopy().changed : t("draft")}
                         </span>
-                        <Show when={item.activity}><span class="automation-status" title={(item.active_runs ?? 0) > 0 ? authorizationCopy().active : authorizationCopy().latestRun} data-state={item.activity!.status}>{status(item.activity!.status)}</span></Show>
-                        <Show when={!item.activity && Object.values(item.trigger_states ?? {}).some(trigger => trigger.enabled)}><span class="automation-status" data-state="completed">{t("flow.enabled")}</span></Show>
+                        <Show when={item.activity && (item.active_runs ?? 0) > 0}><span class="automation-status" title={authorizationCopy().active} data-state={item.activity!.status}>{status(item.activity!.status)}</span></Show>
+                        <Show when={!(item.active_runs ?? 0) && Object.values(item.trigger_states ?? {}).some(trigger => trigger.enabled)}><span class="automation-status" data-state="completed">{t("flow.enabled")}</span></Show>
                       </footer>
                     </Button>
                     <div class="automation-card-actions"><Dropdown trigger={<Ellipsis size={17} />} triggerAriaLabel={`${authorizationCopy().actions}: ${item.definition.title}`} triggerClass="automation-card-menu" align="end"
@@ -1248,9 +1266,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Show>
             </Show>
           </section>
-          </>
-        }
-      >
+          <AutomationRuns active={!flow() && libraryTab() === "runs"} ready={ready()} locale={i18n.locale()} t={t} onOpen={openGlobalRun} />
+      </div>
+      <Show when={flow()}>
         <Show when={tab() === "runs" && run()} fallback={<>
         <header class="automation-toolbar" classList={{ "automation-toolbar-empty": emptyDraft() }}>
           <Button
@@ -1381,7 +1399,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         </nav>
         </Show>
         </>}>{current => <AutomationRunHeader run={current()} locale={i18n.locale()} t={t} page={runPage()} onPage={setRunPage}
-          onBack={showHistory} onWorkflow={() => { showHistory(); setTab("canvas"); }}
+          canOpenWorkflow={!flow()?.archived} onBack={backFromRun} onWorkflow={() => { setGlobalRun(false); showHistory(); setTab("canvas"); }}
           ready={ready()} busy={busy()} canWrite={props.canWrite} refreshing={historyLoading()} terminal={terminal(current().status)}
           onRefresh={() => void refreshRuns().catch(fail)} onStop={() => void action(() => updateRun("cancel"))}
           onRetry={() => void action(() => updateRun("retry"))} />}</Show>

@@ -13333,3 +13333,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 
 .flower-comment-original { font-size: 11px; color: var(--muted-foreground); }
 .flower-comment-original > summary { cursor: pointer; padding: 4px 0; }
+
+/* Table references keep their columns; document/media previews own a full row. */
+.flower-chat-md-table-previews { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-block: 16px; }
+.flower-chat-md-table-previews > [data-floe-markdown-media] { display: block; width: 100%; min-width: 0; }

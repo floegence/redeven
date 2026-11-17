@@ -67,10 +67,23 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	if r.URL.RawQuery != "" {
 		query, parseErr := url.ParseQuery(r.URL.RawQuery)
 		isHistory := r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "workflows" && parts[2] == "runs"
-		if !isHistory || parseErr != nil || len(query) != 1 || len(query["before"]) != 1 || query.Get("before") == "" {
+		isAllRuns := r.Method == http.MethodGet && len(parts) == 1 && parts[0] == "runs"
+		valid := parseErr == nil && (isHistory || isAllRuns)
+		for key, values := range query {
+			if len(values) != 1 || values[0] == "" || !(key == "before" || isAllRuns && (key == "status" || key == "search")) {
+				valid = false
+			}
+		}
+		if !valid {
 			writeAutomation(w, nil, automation.ErrInvalid)
 			return true
 		}
+	}
+	if len(parts) == 1 && parts[0] == "runs" && r.Method == http.MethodGet {
+		query := r.URL.Query()
+		v, e := g.automation.AllRunSummaries(r.Context(), o, query.Get("before"), query.Get("status"), query.Get("search"))
+		writeAutomation(w, v, e)
+		return true
 	}
 	if len(parts) == 1 && parts[0] == "options" && r.Method == http.MethodGet {
 		if g.aiProvider == nil {

@@ -201,6 +201,18 @@ vi.mock("../services/sessionHTTP", () => ({
       const offset = cursor ? all.findIndex(run => run.id === cursor) + 1 : 0;
       return { items: all.slice(offset, offset + 50), next_cursor: all.length > offset + 50 ? all[offset + 49].id : undefined };
     }
+    if (/api\/automation\/runs(?:\?|$)/.test(path)) {
+      await state.historyWait;
+      if (state.historyFailure) throw new Error("History temporarily unavailable");
+      const params = new URL(path, "http://test").searchParams;
+      const query = params.get("search")?.toLowerCase() ?? "", status = params.get("status");
+      const all = (state.run ? [state.run, ...state.runHistory] : []).filter(run =>
+        (!query || run.definition.title.toLowerCase().includes(query) || run.id.includes(query)) &&
+        (!status || (status === "active" ? !["completed", "failed", "partial", "canceled", "skipped"].includes(run.status) : status === run.status)));
+      const cursor = params.get("before"), offset = cursor ? all.findIndex(run => run.id === cursor) + 1 : 0;
+      return { items: all.slice(offset, offset + 50).map(run => ({ ...run, workflow_title: run.definition.title })), next_cursor: all.length > offset + 50 ? all[offset + 49].id : undefined };
+    }
+    if (path.endsWith("/workflows/evening")) return { ...workflow, id: "evening", definition: { ...definition, title: "Evening inspection" } };
     const historical = state.runHistory.find(item => path.endsWith(`/runs/${item.id}`));
     if (historical) return historical;
     if (path.endsWith("/runs/large")) { const value = structuredClone(state.run); await state.runSelectionWait; return value; }
@@ -241,6 +253,7 @@ afterEach(() => {
   state.archived = false;
   state.creates = []; state.createWait = undefined; state.createError = false; state.flowerSurface = undefined;
   state.issues = [];
+  state.historyWait = undefined; state.historyFailure = false; state.runSelectionWait = undefined;
   state.run = undefined; state.runHistory = []; state.runMutationWait = undefined;
   state.saveWait = undefined;
   state.previewWait = undefined;
@@ -2298,14 +2311,14 @@ it("keeps loading and failed history distinct from an empty list and recovers on
   state.historyWait = new Promise<void>(resolve => { release = resolve; });
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Runs", exact: true }).click();
-  await expect.element(page.getByText("Loading runs…", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("No runs yet", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("region", { name: "Runs", exact: true }).getByText("Loading runs…", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Runs", exact: true }).getByText("No runs yet", { exact: true })).not.toBeInTheDocument();
   state.historyFailure = true; release();
-  await expect.element(page.getByText("History temporarily unavailable", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("No runs yet", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("region", { name: "Runs", exact: true }).getByText("History temporarily unavailable", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Runs", exact: true }).getByText("No runs yet", { exact: true })).not.toBeInTheDocument();
   state.historyFailure = false;
   await page.getByRole("button", { name: "Refresh", exact: true }).last().click();
-  await expect.element(page.getByText("No runs yet", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Runs", exact: true }).getByText("No runs yet", { exact: true })).toBeVisible();
 });
 
 it("fences late instance loads and mutations when navigating to a different run", async () => {
@@ -2523,4 +2536,85 @@ it("shows bounded final outputs on the canvas and opens the selected real file",
   expect(host.querySelector(".automation-output-content")?.hasAttribute("inert")).toBe(true);
   setRun({ ...state.run, id: "other", workspace_ready: false });
   await expect.element(page.getByText("No output files yet", { exact: true })).toBeVisible();
+});
+
+it("keeps completed execution results out of workflow lifecycle badges", async () => {
+  state.activity = { id: "finished", status: "completed", definition_version: 1, revision: 2, scheduled_at: "2026-11-16T12:00:00Z" };
+  state.publishedVersion = state.publishedRevision = 1;
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  expect(host.querySelector(".automation-flow-card")?.textContent).not.toContain("Completed");
+  expect(host.querySelector(".automation-flow-card")?.textContent).toContain("Published");
+});
+
+function globalHistoryFixture() {
+  state.run = { ...runCanvasFixture(), id: "large", workflow_id: "flow", definition: { ...runCanvasFixture().definition, title: "Morning research" } };
+  state.runHistory = Array.from({ length: 61 }, (_, i) => ({ ...structuredClone(state.run!), id: `instance-${String(i).padStart(3, "0")}`, workflow_id: i % 2 ? "flow" : "evening", definition: { ...structuredClone(state.run!.definition), title: i % 2 ? "Morning research" : "Evening inspection" }, status: i % 3 === 0 ? "failed" : "completed", scheduled_at: new Date(Date.UTC(2026, 10, 16, 10, -i * 20)).toISOString() }));
+}
+
+it("browses all workflow runs and restores the list after inspecting another workflow", async () => {
+  globalHistoryFixture();
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(50);
+  await page.getByRole("button", { name: "Older", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(12);
+  const scroll = host.querySelector<HTMLElement>(".automation-global-runs-scroll")!;
+  scroll.scrollTop = 200; const top = scroll.scrollTop;
+  const row = host.querySelector<HTMLButtonElement>('.automation-global-runs [data-run-id="instance-050"]')!;
+  row.focus({ preventScroll: true }); row.click();
+  await expect.poll(() => host.querySelector(".automation-run-header h1")?.textContent).toBe("Evening inspection");
+  expect(host.querySelector(".automation-home")?.hasAttribute("hidden")).toBe(true);
+  await page.getByRole("button", { name: "Shared context", exact: true }).click();
+  await page.getByRole("button", { name: "Back to runs", exact: true }).click();
+  await expect.element(page.getByText("Page 2", { exact: true })).toBeVisible();
+  expect(host.querySelector(".automation-global-runs-scroll")).toBe(scroll);
+  expect(scroll.scrollTop).toBe(top);
+  await expect.poll(() => document.activeElement?.getAttribute("data-run-id")).toBe("instance-050");
+  await page.getByRole("searchbox", { name: "Search workflows or runs", exact: true }).fill("Evening");
+  await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(31);
+  await page.getByRole("button", { name: "Status", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Failed", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(11);
+  expect([...host.querySelectorAll(".automation-global-runs .automation-history-title")].every(el => el.textContent === "Evening inspection")).toBe(true);
+  await page.getByRole("searchbox", { name: "Search workflows or runs", exact: true }).fill("does-not-exist");
+  await expect.element(page.getByText("No matching runs", { exact: true })).toBeVisible();
+});
+
+it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as const)("presents the global runs list in %s at %i pixels", async (theme, width) => {
+  globalHistoryFixture();
+  state.runHistory = state.runHistory.slice(0, 5);
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  await mount(width, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(6);
+  expect(host.scrollWidth).toBeLessThanOrEqual(width);
+  for (const row of host.querySelectorAll<HTMLElement>(".automation-global-runs .automation-history-row")) expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  expect((await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(v => v.id)).toEqual([]);
+  await page.screenshot({ path: `__screenshots__/global-runs-${theme}-${width}.png` });
+});
+
+it("keeps global history loading, failure, retry and canceled navigation distinct", async () => {
+  globalHistoryFixture();
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  let release!: () => void;
+  state.historyWait = new Promise<void>(resolve => { release = resolve; });
+  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await expect.element(page.getByText("Loading runs…", { exact: true })).toBeVisible();
+  expect(host.querySelector(".automation-global-runs .automation-empty")).toBeNull();
+  state.historyFailure = true; release();
+  await expect.element(page.getByText("History temporarily unavailable", { exact: true })).toBeVisible();
+  state.historyFailure = false; state.historyWait = undefined;
+  await page.getByRole("button", { name: "Refresh", exact: true }).last().click();
+  await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(50);
+  state.runSelectionWait = new Promise<void>(resolve => { release = resolve; });
+  host.querySelector<HTMLButtonElement>('.automation-global-runs [data-run-id="large"]')!.click();
+  await page.getByRole("button", { name: "Workflows", exact: true }).click();
+  release();
+  await expect.poll(() => host.querySelector('.automation-global-runs [data-run-id="large"]')?.getAttribute("aria-busy")).toBe("false");
+  expect(host.querySelector(".automation-run-header")).toBeNull();
+  await expect.element(page.getByRole("button", { name: /^Morning research/ })).toBeVisible();
 });

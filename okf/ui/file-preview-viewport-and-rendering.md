@@ -3,7 +3,7 @@ type: UI Contract
 title: File preview rendering, formats and viewport
 tags: [ui, files, preview, viewport, rendering]
 lifecycle: contract
-reviewed_at: "2026-11-13"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -22,6 +22,10 @@ Official @silurus/ooxml0.89.7 lazily consumes copied XLSX/CSV/TSV via XlsxWorkbo
 Bounds20MiB/100000rows/1M cells/64MiBUTF8/128MiBJSON;disable GoogleFonts/hyperlinks,comments XLSX only,resize excludes transform. Destroy viewer before workbook,fence late promises without clearing errors. DOCX off-DOM identity commit,PPTX upstream navigation/warnings. Original-author releases/no vendor/fallback/model rewrite;Office fidelity differs,Word math repair upstream. Verify licenses/graph-router/XLSX WASM hashes against installed bytes,unknown rejects;build size is not installer size.
 
 Contents starts closed in retained right drawer,jump closes/replacement resets/no headings disables;main sidebar retained. Floe/Pele diagrams own theme/lifetime. Semantic text/title>=4.5contrast,dark hue floor,selection/forced colors;theme cannot remount or move scroll/focus.
+
+## Conversation tables
+
+Flower keeps authorized file references in Markdown table cells and places their rich previews below the table at conversation width. Identical media references within a table share one preview. Table columns never constrain document/toolbar width; resizing retains the preview owner. Source authorization, sandboxing and host file-opening actions remain unchanged.
 
 ## HTML
 

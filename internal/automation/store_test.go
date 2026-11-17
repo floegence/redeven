@@ -552,3 +552,104 @@ func TestRunHistoryDoesNotHideOlderInstances(t *testing.T) {
 		t.Fatal(empty, err)
 	}
 }
+
+func TestAllRunSummariesRetainOwnerHistoryAndFilterBeforePaging(t *testing.T) {
+	s, _, first := fixture(t, []Node{agent("one")})
+	makeWorkflow := func(owner Owner, request, title string) Workflow {
+		t.Helper()
+		definition := first.Definition
+		definition.Title = title
+		w, err := s.Create(t.Context(), owner, request, definition)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.Publish(t.Context(), owner, w.ID, w.Revision, Grant{Enabled: true, Model: definition.Model, WorkingDirectory: definition.WorkingDirectory, ExpiresAt: time.Now().Add(time.Hour), Authority: GrantAuthority{Namespace: "namespace", App: "app", Read: true, Write: true, Execute: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	second := makeWorkflow(testOwner, "daily", "Daily news 100%")
+	for i := range 116 {
+		workflow := first.WorkflowID
+		if i%2 == 0 {
+			workflow = second.ID
+		}
+		r, err := s.CreateRun(t.Context(), testOwner, workflow, fmt.Sprintf("global-%d", i), 1, "test", time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.UpdateRun(t.Context(), testOwner, r.ID, func(run *Run) error { run.Status = "completed"; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Draft renames and archival must not rewrite execution identity or hide history.
+	renamed := second.Definition
+	renamed.Title = "Renamed workflow"
+	current, err := s.Get(t.Context(), testOwner, second.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := s.Save(t.Context(), testOwner, second.ID, current.Revision, renamed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Archive(t.Context(), testOwner, second.ID, changed.Revision); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	cursor := ""
+	for {
+		page, err := s.AllRunSummaries(t.Context(), testOwner, cursor, "", "")
+		if err != nil || len(page.Items) > 50 {
+			t.Fatal(page, err)
+		}
+		for _, row := range page.Items {
+			if seen[row.ID] || row.WorkflowID == "" || row.WorkflowTitle == "" {
+				t.Fatal(row)
+			}
+			seen[row.ID] = true
+			if row.WorkflowID == second.ID && row.WorkflowTitle != "Daily news 100%" {
+				t.Fatal("snapshot title replaced", row)
+			}
+		}
+		cursor = page.NextCursor
+		if cursor == "" {
+			break
+		}
+	}
+	if len(seen) != 117 {
+		t.Fatal("history truncated", len(seen))
+	}
+	page, err := s.AllRunSummaries(t.Context(), testOwner, "", "completed", "news 100%")
+	if err != nil || len(page.Items) != 50 || page.NextCursor == "" {
+		t.Fatal(page, err)
+	}
+	page, err = s.AllRunSummaries(t.Context(), testOwner, page.NextCursor, "completed", "news 100%")
+	if err != nil || len(page.Items) != 8 || page.NextCursor != "" {
+		t.Fatal(page, err)
+	}
+	page, err = s.AllRunSummaries(t.Context(), testOwner, "", "active", "")
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != first.ID {
+		t.Fatal(page, err)
+	}
+	for _, owner := range []Owner{{"other", "env"}, {"user", "other-env"}} {
+		page, err := s.AllRunSummaries(t.Context(), owner, "", "", "")
+		if err != nil || len(page.Items) != 0 {
+			t.Fatal("owner leak", page, err)
+		}
+		if _, err := s.AllRunSummaries(t.Context(), owner, first.ID, "", ""); !errors.Is(err, ErrInvalid) {
+			t.Fatal("foreign cursor", err)
+		}
+	}
+	if _, err := s.AllRunSummaries(t.Context(), testOwner, "", "invented", ""); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	if _, err := s.AllRunSummaries(t.Context(), testOwner, "", "", strings.Repeat("x", 513)); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	page, err = s.AllRunSummaries(t.Context(), testOwner, "", "", first.ID)
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != first.ID {
+		t.Fatal(page, err)
+	}
+}

@@ -59,3 +59,32 @@ it.each(['classic-light', 'classic-dark'])('renders open tables with horizontal 
   expect(table.scrollLeft).toBeGreaterThan(0);
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
 });
+
+it.each(['classic-light', 'classic-dark'])('keeps table file previews at conversation width in %s', async theme => {
+  await page.viewport(1000, 850);
+  document.documentElement.classList.toggle('dark', theme === 'classic-dark');
+  document.documentElement.dataset.floeShellTheme = theme;
+  root = document.createElement('div');
+  root.style.width = '680px'; document.body.append(root);
+  const markdown = '| File | Lines | Size |\n| --- | ---: | ---: |\n| [Report](./report.html) | 416 | 66 KB |\n| [Report again](./report.html) | 416 | 66 KB |';
+  const opened: string[] = [];
+  dispose = render(() => <div class="flower-chat-shell" style={{ padding: '24px' }}><FlowerMarkdownBlock
+    content={markdown} mediaEnabled copyCodeLabel="Copy" codeCopiedLabel="Copied"
+    resolveMedia={async () => ({ loadHTML: async () => '<!doctype html><html><body><h1>Daily intelligence brief</h1><p>A readable report.</p></body></html>' })}
+    onOpenMediaLink={(_source, href) => { opened.push(href); }}
+  /></div>, root);
+  await expect.poll(() => root.querySelectorAll('iframe').length).toBeGreaterThan(0);
+  expect(root.querySelector('td [data-floe-markdown-media]')).toBeNull();
+  expect(root.querySelectorAll('iframe')).toHaveLength(1);
+  const iframe = root.querySelector('iframe')!;
+  const content = root.querySelector('.flower-chat-md-content')!;
+  expect(iframe.getBoundingClientRect().width).toBeGreaterThan(content.getBoundingClientRect().width - 36);
+  root.querySelector<HTMLAnchorElement>('td a')!.click();
+  await expect.poll(() => opened).toEqual(['./report.html']);
+  await page.screenshot({ element: root, path: `__screenshots__/flower-table-preview-${theme}.png` });
+  root.style.width = '360px';
+  await expect.poll(() => iframe.clientWidth).toBeLessThan(360);
+  expect(iframe.clientWidth).toBeGreaterThan(270);
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
+  expect(root.querySelector('iframe')).toBe(iframe);
+});

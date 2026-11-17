@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -829,6 +830,8 @@ func (s *Store) Archive(ctx context.Context, o Owner, id string, revision int64)
 
 // RunSummary keeps polling independent from retained report and context bytes.
 type RunSummary struct {
+	WorkflowID        string    `json:"workflow_id,omitempty"`
+	WorkflowTitle     string    `json:"workflow_title,omitempty"`
 	ID                string    `json:"id"`
 	Status            string    `json:"status"`
 	DefinitionVersion int64     `json:"definition_version"`
@@ -843,13 +846,41 @@ type RunHistory struct {
 
 // RunSummaries pages by immutable insertion order. New runs cannot shift older pages.
 func (s *Store) RunSummaries(ctx context.Context, o Owner, id, before string) (RunHistory, error) {
-	page := RunHistory{Items: []RunSummary{}}
 	if _, err := s.Get(ctx, o, id); err != nil {
-		return page, err
+		return RunHistory{Items: []RunSummary{}}, err
+	}
+	return s.runSummaries(ctx, o, id, before, "", "")
+}
+
+// AllRunSummaries includes retained runs of archived workflows. Titles come from
+// the immutable execution definition, never a subsequently renamed draft.
+func (s *Store) AllRunSummaries(ctx context.Context, o Owner, before, status, search string) (RunHistory, error) {
+	switch status {
+	case "", "active", "ready", "queued", "running", "review", "blocked", "canceling", "completed", "partial", "failed", "canceled", "skipped":
+	default:
+		return RunHistory{Items: []RunSummary{}}, ErrInvalid
+	}
+	if len(search) > 512 {
+		return RunHistory{Items: []RunSummary{}}, ErrInvalid
+	}
+	return s.runSummaries(ctx, o, "", before, status, strings.TrimSpace(search))
+}
+
+func (s *Store) runSummaries(ctx context.Context, o Owner, id, before, status, search string) (RunHistory, error) {
+	page := RunHistory{Items: []RunSummary{}}
+	if !o.valid() {
+		return page, ErrNotFound
+	}
+	where := "owner_user=? AND owner_env=?"
+	args := []any{o.User, o.Environment}
+	if id != "" {
+		where += " AND workflow_id=?"
+		args = append(args, id)
 	}
 	var cursor int64
 	if before != "" {
-		err := s.db.QueryRowContext(ctx, "SELECT rowid FROM runs WHERE id=? AND workflow_id=? AND owner_user=? AND owner_env=?", before, id, o.User, o.Environment).Scan(&cursor)
+		cursorArgs := append(append([]any{}, args...), before)
+		err := s.db.QueryRowContext(ctx, "SELECT rowid FROM runs WHERE "+where+" AND id=?", cursorArgs...).Scan(&cursor)
 		if errors.Is(err, sql.ErrNoRows) {
 			return page, ErrInvalid
 		}
@@ -857,8 +888,17 @@ func (s *Store) RunSummaries(ctx context.Context, o Owner, id, before string) (R
 			return page, err
 		}
 	}
-	query := `SELECT json_object('id',id,'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE workflow_id=? AND owner_user=? AND owner_env=?`
-	args := []any{id, o.User, o.Environment}
+	if status == "active" {
+		where += " AND json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped')"
+	} else if status != "" {
+		where += " AND json_extract(body,'$.status')=?"
+		args = append(args, status)
+	}
+	if search != "" {
+		where += " AND (instr(lower(json_extract(body,'$.definition.title')),lower(?))>0 OR instr(lower(id),lower(?))>0)"
+		args = append(args, search, search)
+	}
+	query := `SELECT json_object('id',id,'workflow_id',workflow_id,'workflow_title',json_extract(body,'$.definition.title'),'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE ` + where
 	if before != "" {
 		query += " AND rowid<?"
 		args = append(args, cursor)
