@@ -4173,7 +4173,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const cache = threadCache();
       const options = {
         current,
-        observation,
+        observation: current?.window ? observation : undefined,
         preserveSummary: source === 'summary_update'
           && (threadSnapshotRevision(summary) > (candidate.contentRevision ?? threadSnapshotRevision(candidate.thread))
             || threadSettingsRevision(summary) > threadSettingsRevision(candidate.thread)),

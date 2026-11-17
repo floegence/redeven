@@ -229,8 +229,9 @@ describe('Flower detail history recovery', () => {
 });
 
 it('repairs a rejected turn reference in place and continues on the same workspace stream', async () => {
-  const fixture = await mount();
+  const fixture = await mount(0, 66);
   const report = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let frame = 0;
   try {
     await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-message-id="latest"]')));
     const message = fixture.root.querySelector('[data-flower-message-id="latest"]');
@@ -238,6 +239,20 @@ it('repairs a rejected turn reference in place and continues on the same workspa
     composer.value = 'Keep my draft during a view failure';
     composer.dispatchEvent(new Event('input', { bubbles: true }));
     composer.focus(); composer.setSelectionRange(5, 13);
+    const viewport = fixture.root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -600, bubbles: true }));
+    viewport.scrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight - 600);
+    viewport.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const bounds = viewport.getBoundingClientRect();
+    const anchor = [...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')].find(node => {
+      const rect = node.getBoundingClientRect(); return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+    })!;
+    expect(anchor).toBeTruthy();
+    const offset = anchor.getBoundingClientRect().top;
+    const positions: number[] = [];
+    const sample = () => { positions.push(anchor.getBoundingClientRect().top); frame = requestAnimationFrame(sample); };
+    frame = requestAnimationFrame(sample);
     const request = fixture.history.mock.calls[0][1];
     fixture.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'sync-history', reading_revision: request.reading_revision,
       update: { thread_id: 'sync-history', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
@@ -258,7 +273,7 @@ it('repairs a rejected turn reference in place and continues on the same workspa
     const diagnostic = report.mock.calls.find(call => call[0] === 'Flower reading observation is recovering.')?.[1];
     expect(diagnostic).toMatchObject({ contract_field: 'intermediate_item_ids', contract_reason: 'missing_item', reference_item_id: 'earlier',
       thread_id: 'sync-history', base_version: 7, view_version: 8, reading_revision: request.reading_revision, changes_remove: 1,
-      runtime_observedVersion: 7, candidate_items: 2 });
+      runtime_observedVersion: 7, candidate_items: 65 });
     const repairedRevision = fixture.history.mock.calls.at(-1)![1].reading_revision;
     fixture.push({ schema_version: 3, kind: 'thread.batch', reading_revision: repairedRevision,
       update: { thread_id: 'sync-history', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
@@ -266,8 +281,12 @@ it('repairs a rejected turn reference in place and continues on the same workspa
         items: [{ kind: 'replace', item_id: 'latest', item: { ...fixture.items.at(-1)!, text: 'Still streaming after repair' } }] } });
     await waitFor(() => fixture.root.textContent?.includes('Still streaming after repair') === true);
     expect(fixture.root.querySelector('[data-flower-message-id="latest"]')).toBe(message);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    cancelAnimationFrame(frame);
+    expect(positions.length).toBeGreaterThan(2);
+    expect(Math.max(...positions.map(top => Math.abs(top - offset)))).toBeLessThanOrEqual(1);
     expect(fixture.full).not.toHaveBeenCalled();
-  } finally { report.mockRestore(); disposeRenderedSurface(fixture.root); }
+  } finally { cancelAnimationFrame(frame); report.mockRestore(); disposeRenderedSurface(fixture.root); }
 });
 
 
