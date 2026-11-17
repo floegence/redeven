@@ -8,15 +8,61 @@
 .automation-run-stage { position: relative; flex: 1; min-height: 0; }
 .automation-run-unexpanded { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; color: var(--muted-foreground); pointer-events: none; }
 .automation-run-unexpanded button { pointer-events: auto; }
-.automation-canvas-inspect .automation-node { cursor: pointer; }
-.automation-canvas-inspect .automation-node[data-state="submitted"],
-.automation-canvas-inspect .automation-node[data-state="running"] { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); }
-.automation-canvas-inspect .automation-node[data-state="failed"],
-.automation-canvas-inspect .automation-node[data-state="unknown"] { border-color: color-mix(in srgb, var(--error) 55%, var(--border)); }
+/* Execution belongs to the entire card. Semantic color never replaces selection. */
+.automation-canvas-inspect :is(.automation-node, .automation-block-frame) {
+  --automation-execution-color: var(--border);
+  --automation-execution-ink: var(--muted-foreground);
+  --automation-execution-fill: var(--card);
+  --automation-execution-border: var(--border);
+}
+.automation-canvas-inspect :is(.automation-node, .automation-block-frame):is([data-state="running"], [data-state="submitted"], [data-state="dispatching"]) {
+  --automation-execution-color: var(--redeven-status-info);
+  --automation-execution-ink: var(--redeven-status-info-foreground);
+}
+.automation-canvas-inspect :is(.automation-node, .automation-block-frame)[data-state="completed"] {
+  --automation-execution-color: var(--redeven-status-success);
+  --automation-execution-ink: var(--redeven-status-success-foreground);
+}
+.automation-canvas-inspect :is(.automation-node, .automation-block-frame)[data-state="failed"] {
+  --automation-execution-color: var(--redeven-status-error);
+  --automation-execution-ink: var(--redeven-status-error-foreground);
+}
+.automation-canvas-inspect :is(.automation-node, .automation-block-frame):is([data-state="waiting"], [data-state="review"], [data-state="unknown"], [data-state="blocked"], [data-state="partial"], [data-state="canceling"]) {
+  --automation-execution-color: var(--redeven-status-warning);
+  --automation-execution-ink: var(--redeven-status-warning-foreground);
+}
+.automation-canvas-inspect :is(.automation-node, .automation-block-frame):is([data-state="running"], [data-state="submitted"], [data-state="dispatching"], [data-state="completed"], [data-state="failed"], [data-state="waiting"], [data-state="review"], [data-state="unknown"], [data-state="blocked"], [data-state="partial"], [data-state="canceling"]) {
+  --automation-execution-fill: color-mix(in srgb, var(--automation-execution-color) 8%, var(--card));
+  --automation-execution-border: color-mix(in srgb, var(--automation-execution-color) 34%, var(--border));
+}
+.automation-canvas-inspect .automation-node {
+  position: relative;
+  cursor: pointer;
+  background: var(--automation-execution-fill);
+  border-color: var(--automation-execution-border);
+  box-shadow: none;
+}
+.automation-canvas-inspect .automation-node.selected {
+  border-color: var(--automation-execution-border);
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+.automation-canvas-inspect .automation-node:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.automation-canvas-inspect .automation-node:not([data-state=""]) header { padding-right: 28px; }
+.automation-execution-mark { position: absolute; right: 16px; top: 18px; display: flex; color: var(--automation-execution-ink); }
+.automation-execution-mark.is-active svg { animation: automation-execution-turn 1.8s linear infinite; }
+.automation-canvas-inspect .automation-node .automation-status { color: var(--automation-execution-ink); background: transparent; padding-inline: 0; }
+.automation-canvas-inspect .automation-node .automation-status::before { display: none; }
+.automation-canvas-inspect .automation-block-frame.is-expanded {
+  border-color: var(--automation-execution-border);
+  background: color-mix(in srgb, var(--automation-execution-fill) 60%, var(--background));
+}
+.automation-canvas-inspect .automation-node-wrap.is-expanded > .automation-node { background: transparent; border-color: transparent; }
+.automation-canvas-inspect .automation-node-wrap.is-expanded .automation-execution-mark { right: 88px; top: 24px; }
+.automation-run-canvas .automation-status:is([data-state="waiting"], [data-state="unknown"], [data-state="blocked"], [data-state="canceling"]) { color: var(--redeven-status-warning-foreground); background: var(--redeven-status-warning-soft); }
 .automation-canvas-inspect .automation-node[data-state="skipped"] { opacity: .65; }
 .automation-canvas-inspect .automation-node footer { display: flex; align-items: center; gap: 8px; padding-right: 36px; }
 .automation-node-progress { font-variant-numeric: tabular-nums; font-size: 10px; color: var(--muted-foreground); }
-.automation-canvas-inspect .automation-node.selected { border-color: var(--primary); }
 .automation-run-detail { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
 .automation-run-detail > * { flex-shrink: 0; min-width: 0; }
 .automation-run-detail h3 { margin: 0 0 8px; font-size: 11px; font-weight: 550; color: var(--muted-foreground); }
@@ -35,12 +81,24 @@
 }
 
 .automation-canvas-inspect .automation-edges path[data-state="submitted"],
-.automation-canvas-inspect .automation-edges path[data-state="running"] { stroke: var(--primary); stroke-dasharray: 4 5; animation: automation-run-edge 1.5s linear infinite; }
-.automation-canvas-inspect .automation-edges path[data-state="failed"],
-.automation-canvas-inspect .automation-edges path[data-state="unknown"] { stroke: var(--error); }
-.automation-canvas-inspect .automation-edges path[data-state="completed"] { stroke: var(--muted-foreground); }
+.automation-canvas-inspect .automation-edges path[data-state="dispatching"],
+.automation-canvas-inspect .automation-edges path[data-state="running"] { stroke: var(--redeven-status-info); stroke-dasharray: 4 5; animation: automation-run-edge 1.5s linear infinite; }
+.automation-canvas-inspect .automation-edges path[data-state="failed"] { stroke: var(--redeven-status-error); }
+.automation-canvas-inspect .automation-edges path:is([data-state="unknown"], [data-state="waiting"], [data-state="review"], [data-state="blocked"], [data-state="partial"], [data-state="canceling"]) { stroke: var(--redeven-status-warning-border); }
+.automation-canvas-inspect .automation-edges path[data-state="completed"] { stroke: var(--redeven-status-success-border); }
 @keyframes automation-run-edge { to { stroke-dashoffset: -18; } }
-@media (prefers-reduced-motion: reduce) { .automation-canvas-inspect .automation-edges path { animation: none; } }
+@keyframes automation-execution-turn { to { transform: rotate(360deg); } }
+.automation-canvas[data-active="false"] :is(.automation-execution-mark svg, .automation-edge-line),
+.automation-node-wrap.is-hidden .automation-execution-mark svg { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .automation-canvas-inspect :is(.automation-edges path[data-state], .automation-execution-mark svg) { animation: none; }
+}
+@media (forced-colors: active) {
+  .automation-canvas-inspect .automation-node,
+  .automation-canvas-inspect .automation-block-frame.is-expanded { border-color: CanvasText; }
+  .automation-canvas-inspect .automation-node.selected { outline-color: Highlight; }
+  .automation-execution-mark { color: CanvasText; }
+}
 
 .automation-run-inspector [data-floe-floating-window-content] { display: flex; min-height: 0; overflow: hidden; padding: 0; }
 .automation-run-work { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }

@@ -27,7 +27,23 @@ export function runGraph(run: Run) {
     entries.push(node);
     children.set(parent, entries);
   }
-  const state = (id: string) => attemptState(latest.get(id) ?? []);
+  const states = new Map<string, string>();
+  const state = (id: string): string => {
+    const cached = states.get(id);
+    if (cached) return cached;
+    const node = byID.get(id);
+    let value = attemptState(latest.get(id) ?? []);
+    // A control attempt waits for its children internally; it is still executing
+    // from the reader's perspective. Only its own receipt can settle the block.
+    if (value === "waiting" && (node?.kind === "parallel" || node?.kind === "loop")) {
+      const childStates = (children.get(id) ?? []).map(child => state(child.id));
+      value = childStates.some(child => ["submitted", "running", "dispatching", "canceling"].includes(child))
+        ? "running"
+        : ["unknown", "review", "waiting"].find(pause => childStates.includes(pause)) ?? "running";
+    }
+    states.set(id, value);
+    return value;
+  };
   const progress = (entries: FlowNode[]) => {
     const states = entries.flatMap(node => (latest.get(node.id)?.length ? latest.get(node.id)!.map(a => a.state) : ["pending"]));
     return { finished: states.filter(value => settled.has(value)).length, total: states.length };

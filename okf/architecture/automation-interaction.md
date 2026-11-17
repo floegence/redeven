@@ -35,11 +35,7 @@ Ask freezes workflow/revision, nested scope and node/edge endpoints at menu open
 
 ## Runs and delivery
 
-Library Workflows/Runs navigation separates definitions from execution history. Global Runs lists owner/environment-bound cursor pages of 50 across all workflows, including archived definitions; workflow history remains scoped. Both use newest-first immutable insertion order. Global search (execution title or ID) and status filtering happen before pagination; execution snapshot titles survive draft renames. Rows show workflow/time/status/version and retain full IDs in details. Searches, pages, scroll and focus survive opening/returning from another workflow; stale reads and canceled openings cannot navigate. Archived workflows retain inspection without an authoring link. Rows open identity/actions and Execution, Shared context and Files tabs. Full metadata uses a Floe popover with Escape/focus return. Open workflow restores drafts; Back restores list page/scroll/focus. Late responses cannot retarget instances or regress revisions.
-
-One read-only execution canvas retains viewport/selection/attempts across polls. Progress excludes unknown/unstarted work. Blocks select actual items/iterations inline; changes close child inspection. Cards show explicit receipt/contribution summaries or instructions, status and elapsed time; initial framing preserves readability. One canonical read-only Flower owner survives node/attempt switches, refresh, resource tabs and closure. Readiness stays inside the inspector; wrappers fill its bounds and accept pointer input. Other controls expose runtime facts; retry history/errors/review remain inspectable.
-
-The canvas shows six actual output previews, collapse and directory access. Reads fence stale responses, retain path owners and stop polling while hidden/disconnected/terminal. Intermediate files retain authenticated downloads/previews. File reads support 10,000 entries in render batches of 200; refresh retains directory/batch/owners/focus, navigation resets the batch. Legacy previews remain sandboxed; artifact selection survives polls, resets across runs. Empty delivery omits unavailable controls.
+[Run inspection](automation-run-inspection.md) owns instance lists, execution-state presentation, transcript continuity, shared context and files. Authoring and run inspection share canvas mechanics without sharing mutable definitions or execution authority.
 
 ## Authorization and stability
 

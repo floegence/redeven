@@ -11,6 +11,7 @@ import { applyFixtureEdits, fixtureDiff } from "./editTestFixture";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
+    emulateMediaPreferences: (preferences: { colorScheme?: null | "light" | "dark"; forcedColors?: null | "active" | "none"; reducedMotion?: null | "reduce" | "no-preference" }) => Promise<void>;
     automationEdgeClick: (index?: number, button?: "left" | "right") => Promise<void>;
     automationDragTrace: (selector: string, dx: number, dy: number) => Promise<{x:number;y:number}[]>;
     automationWheel: (selector: string, delta: number) => Promise<void>;
@@ -264,7 +265,7 @@ vi.mock("../services/sessionHTTP", () => ({
     const historical = state.runHistory.find(item => path.endsWith(`/runs/${item.id}`));
     if (historical) return historical;
     if (path.endsWith("/runs/large")) { const value = structuredClone(state.run); await state.runSelectionWait; return value; }
-    if (path.endsWith("/runs/large/files")) {
+    if (path.endsWith("/runs/large/files") || path.endsWith("/runs/inspection/files")) {
       state.filePaths.push(JSON.parse(options.body!).path);
       return state.fileCount
         ? Array.from({ length: state.fileCount }, (_, i) => ({ path: `result-${String(i).padStart(4, "0")}.txt`, directory: false, size: 2048, modified: "2026-11-10T16:07:00Z" }))
@@ -2083,10 +2084,114 @@ async function mountRunCanvas(width = 1200) {
   host = document.createElement("div"); host.style.cssText = `width:${width}px;height:800px;display:flex;position:relative`;
   document.body.append(host);
   const [run, setRun] = createSignal(runCanvasFixture());
+  const [active, setActive] = createSignal(true);
   const resume = vi.fn(), files = vi.fn();
-  dispose = render(() => <AutomationRunCanvas run={run()} storageKey="run-acceptance" t={key => automationText("en-US", key)} busy={false} canWrite onResume={resume} onFiles={files} />, host);
-  return { run, setRun, resume, files };
+  dispose = render(() => <AutomationRunCanvas active={active()} run={run()} storageKey="run-acceptance" t={key => automationText("en-US", key)} busy={false} canWrite onResume={resume} onFiles={files} />, host);
+  return { run, setRun, resume, files, setActive };
 }
+it("propagates nested block activity to the card, frame and inspector without settling it early", async () => {
+  const fixture = await mountRunCanvas();
+  const block = host.querySelector<HTMLElement>('[data-node-id="fleet"] .automation-node')!;
+  expect(block.dataset.state).toBe("running");
+  await page.getByRole("button", { name: "Inspect clusters", exact: true }).click();
+  const header = () => document.querySelector<HTMLElement>('.automation-run-work-header .automation-status')!;
+  expect(header().dataset.state).toBe("running");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();
+  const frame = host.querySelector<HTMLElement>('.automation-block-frame.is-expanded')!;
+  expect(frame.dataset.state).toBe("running");
+  fixture.setRun(value => ({ ...value, attempts: value.attempts.map(attempt => attempt.id === "a-west-2" ? { ...attempt, state: "review" } : attempt) }));
+  expect(block.dataset.state).toBe("review");
+  expect(frame.dataset.state).toBe("review");
+  expect(host.querySelector('.automation-block-controls .automation-status')?.textContent).toBe("Needs review");
+  fixture.setRun(value => ({ ...value, attempts: value.attempts.map(attempt => attempt.id === "a-west-2" ? { ...attempt, state: "completed" } : attempt) }));
+  expect(block.dataset.state).toBe("running");
+  expect(host.querySelector('.automation-run-progress')?.textContent).toContain("1 / 3");
+  fixture.setRun(value => ({ ...value, attempts: value.attempts.map(attempt => ["a-fleet", "a-west"].includes(attempt.id) ? { ...attempt, state: "completed" } : attempt) }));
+  expect(block.dataset.state).toBe("completed");
+  expect(frame.dataset.state).toBe("completed");
+  expect(host.querySelector('.automation-run-progress')?.textContent).toContain("2 / 3");
+  expect(host.querySelector('[data-node-id="fleet"] .automation-node')).toBe(block);
+});
+it("distinguishes current block activity from an invalidated historical attempt", async () => {
+  const fixture = await mountRunCanvas();
+  fixture.setRun(value => ({ ...value, attempts: [
+    { id: "old-fleet", node_id: "fleet", number: 1, state: "waiting", invalidated: true, context_revision: 1 },
+    ...value.attempts.map(attempt => attempt.id === "a-fleet" ? { ...attempt, number: 2 } : attempt),
+  ] }));
+  await page.getByRole("button", { name: "Inspect clusters", exact: true }).click();
+  await page.getByRole("button", { name: "Attempt", exact: true }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Attempt 2 · Running", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: /Attempt 1 · Waiting/ }).click();
+  expect(document.querySelector('.automation-run-work-header .automation-status')?.getAttribute("data-state")).toBe("waiting");
+  expect(host.querySelector('[data-node-id="fleet"] .automation-node')?.getAttribute("data-state")).toBe("running");
+});
+it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as const)("communicates whole-card execution states in %s at %s pixels", async (theme, width) => {
+  const fixture = await mountRunCanvas(width);
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  const node = (id: string) => host.querySelector<HTMLElement>(`[data-node-id="${id}"] .automation-node`)!;
+  const completed = node("start"), running = node("fleet"), pending = node("report");
+  await expect.poll(() => completed.getBoundingClientRect().width).toBeGreaterThan(200);
+  const colors = [completed, running, pending].map(item => getComputedStyle(item).backgroundColor);
+  expect(new Set(colors).size).toBe(3);
+  for (const card of [completed, running, pending]) {
+    expect(getComputedStyle(card, "::before").content).toBe("none");
+    expect(getComputedStyle(card, "::after").content).toBe("none");
+  }
+  expect(running.getAttribute("aria-description")).toBe("Running");
+  expect(getComputedStyle(running).boxShadow).toBe("none");
+  expect(getComputedStyle(running.querySelector('.automation-execution-mark svg')!).animationName).not.toBe("none");
+  expect(completed.querySelector('.automation-execution-mark')).not.toBeNull();
+  const violations = (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations;
+  expect(violations.map(item => item.id)).toEqual([]);
+  await page.screenshot({ path: `__screenshots__/execution-state-${theme}-${width}.png` });
+  if (width === 1440) await page.screenshot({ element: running, path: `__screenshots__/execution-card-running-${theme}.png` });
+  const bounds = running.getBoundingClientRect();
+  running.click();
+  expect(getComputedStyle(running).outlineStyle).toBe("solid");
+  expect(getComputedStyle(running).backgroundColor).toBe(colors[1]);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  fixture.setRun(value => ({ ...value, attempts: value.attempts.map(attempt => attempt.id === "a-fleet" ? { ...attempt, state: "completed" } : attempt) }));
+  expect(node("fleet")).toBe(running);
+  expect(running.getBoundingClientRect().toJSON()).toEqual(bounds.toJSON());
+  expect(getComputedStyle(running).backgroundColor).toBe(colors[0]);
+  if (width === 1440) {
+    await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+    await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+    fixture.setRun(value => ({ ...value, attempts: value.attempts.map(attempt => attempt.id === "a-fleet" ? { ...attempt, state: "waiting" } : attempt) }));
+    await page.screenshot({ path: `__screenshots__/execution-state-zoom-${theme}.png` });
+    await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();
+    await settleFloatingWindows();
+    await page.screenshot({ path: `__screenshots__/execution-state-expanded-${theme}.png` });
+    await page.getByRole("button", { name: "Collapse block Inspect clusters", exact: true }).click();
+    fixture.setRun(value => ({ ...value, attempts: [
+      ...value.attempts.map(attempt => attempt.id === "a-west-2" ? { ...attempt, state: "review" } : attempt),
+      { id: "a-report", node_id: "report", number: 1, state: "failed", context_revision: 3, error: "The service did not respond." },
+    ] }));
+    await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+    await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+    await settleFloatingWindows();
+    await page.screenshot({ path: `__screenshots__/execution-state-attention-${theme}.png` });
+    expect(new Set([completed, running, pending].map(item => getComputedStyle(item).backgroundColor)).size).toBe(3);
+    expect((await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(item => item.id)).toEqual([]);
+  }
+});
+it("keeps motion local, pauses hidden activity and honors reduced motion", async () => {
+  const fixture = await mountRunCanvas();
+  const spinner = host.querySelector('.automation-execution-mark.is-active svg')!;
+  fixture.setActive(false);
+  expect(getComputedStyle(spinner).animationPlayState).toBe("paused");
+  fixture.setActive(true);
+  expect(getComputedStyle(spinner).animationPlayState).toBe("running");
+  try {
+    await commands.emulateMediaPreferences({ reducedMotion: "reduce" });
+    expect(getComputedStyle(spinner).animationName).toBe("none");
+    expect(getComputedStyle(host.querySelector('.automation-edge-line[data-state="running"]')!).animationName).toBe("none");
+    const block = host.querySelector<HTMLElement>('[data-node-id="fleet"] .automation-node')!;
+    expect(block.dataset.state).toBe("running");
+    expect(block.querySelector('.automation-status')?.textContent).toBe("Running");
+  } finally { await commands.emulateMediaPreferences({ reducedMotion: "no-preference" }); }
+});
 it("keeps runtime scopes, iterations and viewport stable while progress updates", async () => {
   const fixture = await mountRunCanvas();
   await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();

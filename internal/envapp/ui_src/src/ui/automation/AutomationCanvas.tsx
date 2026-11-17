@@ -1,7 +1,9 @@
 import {
   type JSX,
   For,
+  Match,
   Show,
+  Switch,
   createEffect,
   createMemo,
   createSignal,
@@ -17,7 +19,12 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  CircleAlert,
+  CircleCheck,
+  CirclePause,
+  CircleX,
   Copy,
+  LoaderCircle,
   Maximize2,
   Minus,
   MoreHorizontal,
@@ -34,6 +41,22 @@ import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
 
 export const legacyNodeKinds: FlowNode["kind"][] = ["agent", "tool", "parallel", "condition", "join", "render", "deliver"];
 export const nodeKinds: FlowNode["kind"][] = ["trigger", "task", "parallel", "condition", "loop", "wait"];
+function ExecutionMark(props: { state: string }) {
+  const active = () => ["submitted", "running", "dispatching"].includes(props.state);
+  const paused = () => ["waiting", "review", "canceling"].includes(props.state);
+  const attention = () => ["unknown", "blocked", "partial"].includes(props.state);
+  return <Show when={active() || paused() || attention() || props.state === "completed" || props.state === "failed"}>
+    <span class="automation-execution-mark" classList={{ "is-active": active() }} aria-hidden="true">
+      <Switch>
+        <Match when={active()}><LoaderCircle size={18} /></Match>
+        <Match when={props.state === "completed"}><CircleCheck size={18} /></Match>
+        <Match when={props.state === "failed"}><CircleX size={18} /></Match>
+        <Match when={paused()}><CirclePause size={18} /></Match>
+        <Match when={attention()}><CircleAlert size={18} /></Match>
+      </Switch>
+    </span>
+  </Show>;
+}
 export function FlowThumbnail(props: { nodes: FlowNode[] }) {
   return (
     <div class="automation-thumbnail" aria-hidden="true">
@@ -410,6 +433,7 @@ export function AutomationCanvas(props: {
   return (
     <div
       class="automation-canvas"
+      data-active={props.active !== false}
       classList={{ "automation-canvas-inspect": props.inspect, "automation-canvas-reflow": reflow() }}
       tabIndex={-1}
       ref={host}
@@ -466,7 +490,7 @@ export function AutomationCanvas(props: {
         {viewport => <>
         <For each={allNodes().filter(node => node.steps).map(node => node.id)}>{id => {
           const point = () => points().find(item => item.node.id === id)!;
-          return <div class="automation-block-frame" classList={{ "is-expanded": expanded().has(id), "is-hidden": !point().visible }} style={{ left: `${point().x}px`, top: `${point().y}px`, width: `${point().width}px`, height: `${point().height}px` }} aria-hidden="true" />;
+          return <div class="automation-block-frame" data-state={props.inspect ? props.status(id) : undefined} classList={{ "is-expanded": expanded().has(id), "is-hidden": !point().visible }} style={{ left: `${point().x}px`, top: `${point().y}px`, width: `${point().width}px`, height: `${point().height}px` }} aria-hidden="true" />;
         }}</For>
         <svg class="automation-edges" style={{ "--automation-edge-hit-width": `${18 / viewport().scale}px` }}>
           <For each={allNodes().map(node => node.id)}>{targetID => {
@@ -512,6 +536,7 @@ export function AutomationCanvas(props: {
                   classList={{ selected: props.selected === id, "is-block": !!node().steps, "is-link-target": linkTarget() === id }}
                   aria-pressed={props.selected === id}
                   aria-label={node().title}
+                  aria-description={props.inspect && props.status(id) ? props.t(`states.${props.status(id)}`) : undefined}
                   onClick={() => {
                     if (suppressClick) {
                       suppressClick = false;
@@ -588,7 +613,7 @@ export function AutomationCanvas(props: {
                   <header>
                     <NodeIcon kind={node().kind} />
                     <strong>{node().title}</strong>
-
+                    <Show when={props.inspect}><ExecutionMark state={props.status(id)} /></Show>
                   </header>
                   <Show when={node().references?.length}><span class="automation-node-references"><For each={node().references?.slice(0, 2)}>{reference => <span>{reference.label}</span>}</For><Show when={(node().references?.length ?? 0) > 2}><span>+{node().references!.length - 2}</span></Show></span></Show>
                   <Show when={props.inspect && !expanded().has(id)}><p class="automation-node-summary" classList={{ "is-result": !!props.summary?.(id) }}>

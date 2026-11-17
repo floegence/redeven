@@ -33,6 +33,8 @@ export function AutomationRunCanvas(props: {
   const current = () => graph().byID.get(inspected());
   const attempts = createMemo(() => graph().attempts.get(inspected()) ?? []);
   const attempt = () => attempts().find(item => item.id === attemptID()) ?? graph().latest.get(inspected())?.at(-1) ?? attempts().at(-1);
+  const inspectedState = (value = attempt()) => value?.state === "waiting" && value.id === graph().latest.get(inspected())?.at(-1)?.id
+    ? graph().state(inspected()) : value?.state ?? "pending";
   const progress = () => graph().progress(graph().roots);
   const groupLabel = (entry: ReturnType<typeof executionGroups>[number]) => [entry.item?.label || entry.item?.id, entry.iteration ? `${props.t("runView.iteration")} ${entry.iteration}` : ""].filter(Boolean).join(" · ") || props.t("flow.once");
   const choose = (id: string) => { setSelected(id); if (id && inspected() !== id) { setInspected(id); setAttemptID(""); } };
@@ -75,9 +77,9 @@ export function AutomationRunCanvas(props: {
       footer={<Show when={props.run.workspace_ready || props.run.artifacts.length}><Button variant="ghost" size="sm" onClick={props.onFiles}><FileText size={14} />{props.t(props.run.definition.format === 2 ? "flow.files" : "artifacts")}</Button></Show>}>
       <Show when={current()}><div class="automation-run-work">
         <div class="automation-run-work-header">
-          <span class="automation-status" data-state={attempt()?.state ?? "pending"}>{props.t(`states.${attempt()?.state ?? "pending"}`)}</span>
+          <span class="automation-status" data-state={inspectedState()}>{props.t(`states.${inspectedState()}`)}</span>
           <Show when={current()!.assigned_item || current()!.iteration}><span>{current()!.assigned_item?.label || current()!.assigned_item?.id}<Show when={current()!.iteration}> · {props.t("runView.iteration")} {current()!.iteration}</Show></span></Show>
-          <Show when={attempts().length > 1} fallback={<Show when={attempt()}>{a => <span>{props.t("attempt")} {a().number}</span>}</Show>}><AutomationChoice label={props.t("attempt")} value={attempt()?.id ?? ""} items={[...attempts()].reverse().map(item => ({ id: item.id, label: [item.item?.label || item.item?.id, `${props.t("attempt")} ${item.number}`, props.t(`states.${item.state}`), item.invalidated ? props.t("invalidated") : ""].filter(Boolean).join(" · ") }))} onChange={setAttemptID} /></Show>
+          <Show when={attempts().length > 1} fallback={<Show when={attempt()}>{a => <span>{props.t("attempt")} {a().number}</span>}</Show>}><AutomationChoice label={props.t("attempt")} value={attempt()?.id ?? ""} items={[...attempts()].reverse().map(item => ({ id: item.id, label: [item.item?.label || item.item?.id, `${props.t("attempt")} ${item.number}`, props.t(`states.${inspectedState(item)}`), item.invalidated ? props.t("invalidated") : ""].filter(Boolean).join(" · ") }))} onChange={setAttemptID} /></Show>
         </div>
         <Show when={attempt()?.invalidated || attempt()?.state === "unknown" || attempt()?.error || attempt()?.state === "review" && !attempt()?.invalidated}>
           <div class="automation-run-work-notice">

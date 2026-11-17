@@ -10,6 +10,7 @@ Repository knowledge derived from current source, generated contracts and releas
 
 - [Scheduled workflows and shared Flower work](architecture/automation-workflows.md)
 - [Automation canvas and run inspection](architecture/automation-interaction.md)
+- [Automation run history and execution inspection](architecture/automation-run-inspection.md)
 - [Precise automation definition editing](architecture/automation-definition-editing.md)
 - [Flower work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)
 - [Product storage placement and lifecycle](architecture/storage-ownership.md)
