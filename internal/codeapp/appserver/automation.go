@@ -316,7 +316,10 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					Before automation.Definition `json:"before"`
 					After  automation.Definition `json:"after"`
 				}
-				if e = decodePluginDraftJSON(r, &req); e != nil {
+				// Two valid 4 MiB publication snapshots plus the request envelope.
+				decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, (8<<20)+1024))
+				decoder.DisallowUnknownFields()
+				if e = decoder.Decode(&req); e != nil || decoder.Decode(&struct{}{}) != io.EOF {
 					writeAutomation(w, nil, automation.ErrInvalid)
 				} else {
 					writeAutomation(w, automation.DiffDefinitions(req.Before, req.After), nil)

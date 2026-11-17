@@ -512,3 +512,36 @@ func TestAutomationIncrementalHTTPReceiptReviewAndUndo(t *testing.T) {
 	meta.UserPublicID = "other"
 	call("GET", "/edits/edit", "", 404)
 }
+
+func TestAutomationVersionComparisonWithCapturedReference(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := automation.Owner{User: "user", Environment: "env"}
+	definition := automation.Definition{Format: automation.FlowFormat, Title: "Version", Goal: "Before", Nodes: []automation.Node{}, MaxConcurrent: 1, TimeoutSeconds: 60}
+	flow, err := store.Create(t.Context(), owner, "version-comparison", definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) {
+		return &session.Meta{ChannelID: id, EndpointID: owner.Environment, UserPublicID: owner.User, CanRead: true}, true
+	}}
+	before := definition
+	before.References = []automation.Reference{{ID: "file", Kind: "file", Mode: "fixed", Label: "Captured evidence", Value: "/work/evidence", Content: []byte(strings.Repeat("x", 1<<20))}}
+	after := before
+	after.Goal = "After"
+	raw, _ := json.Marshal(map[string]any{"before": before, "after": after})
+	req := httptest.NewRequest("POST", automationAPI+"/workflows/"+flow.ID+"/diff", strings.NewReader(string(raw)))
+	req.Header.Set("Origin", envOriginWithChannel("automation-channel"))
+	response := httptest.NewRecorder()
+	server.handleAutomationAPI(response, req)
+	if response.Code != 200 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	var result struct{ Data []automation.DefinitionChange }
+	if err = json.Unmarshal(response.Body.Bytes(), &result); err != nil || len(result.Data) != 1 || result.Data[0].Path != "/goal" {
+		t.Fatal(response.Body.String(), err)
+	}
+}

@@ -771,10 +771,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       setConflict(true);
       return;
     }
-    setFlow(latest);
-    setBaseRevision(latest.revision);
-    setDraftBase(clone(latest.definition));
-    setDraft(clone(latest.definition));
+    batch(() => {
+      setFlow(latest);
+      setBaseRevision(latest.revision);
+      setDraftBase(clone(latest.definition));
+      setDraft(clone(latest.definition));
+      removeUIStorageItem(cacheKey(id));
+    });
     if(latest.definition.format===2&&!latest.plugin)await refreshEditReceipt(id);
     await refreshList(signal);
   }
@@ -1025,10 +1028,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const latest = await request<Workflow>(`/workflows/${current.id}`);
     if (disposed || flow()?.id !== owner.id) return;
     const editedDuringPublish = reviewed !== JSON.stringify(draft());
-    setFlow(latest);
-    setBaseRevision(latest.revision);
-    setDraftBase(clone(latest.definition));
-    if (!editedDuringPublish) setDraft(clone(latest.definition));
+    batch(() => {
+      setFlow(latest);
+      setBaseRevision(latest.revision);
+      setDraftBase(clone(latest.definition));
+      if (!editedDuringPublish) {
+        setDraft(clone(latest.definition));
+        removeUIStorageItem(cacheKey(latest.id));
+      }
+    });
     if (sequence === grantSequence) closeGrant();
     await refreshList();
   }

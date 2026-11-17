@@ -2814,3 +2814,18 @@ it("shows an empty version history and allows read-only version inspection",asyn
   await page.getByRole("button",{name:"Compare with draft",exact:true}).click();
   await expect.element(page.getByRole("dialog").getByText("Evidence window 1",{exact:true})).toBeVisible();
 });
+it("reopens a restored and republished workflow without a phantom draft conflict",async()=>{
+  versionFixture();await mount(1200,true,false);
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await page.getByRole("button",{name:/^v1 /}).click();
+  await page.getByRole("button",{name:"Restore as draft",exact:true}).click();
+  await expect.poll(()=>document.querySelector(".automation-saved-changes")).not.toBeNull();
+  await page.getByRole("button",{name:"Close",exact:true}).last().click();
+  await page.getByRole("button",{name:"Publish version",exact:true}).click();
+  await page.getByRole("button",{name:"Publish version",exact:true}).last().click();
+  await expect.element(page.getByRole("button",{name:"Run now",exact:true})).toBeEnabled();
+  dispose?.();host.remove();await mount(1200,true,false);
+  await expect.element(page.getByRole("button",{name:"Version history",exact:true})).toBeVisible();
+  await expect.element(page.getByRole("button",{name:"Run now",exact:true})).toBeEnabled();
+  expect(state.saved?.goal).toBe("Evidence window 1");
+});
