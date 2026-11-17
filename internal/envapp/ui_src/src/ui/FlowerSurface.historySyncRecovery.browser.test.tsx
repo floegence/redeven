@@ -344,3 +344,25 @@ it('keeps a rejected thread repair local without reconnecting the healthy worksp
   expect(f.root.querySelector('[data-flower-message-id="latest"]')).toBe(message);
   expect(f.root.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
 });
+
+it('repairs a rejected delta queued before HTTP baseline confirmation even without a later live frame', async () => {
+  const f = await mount();
+  await waitFor(() => Boolean(f.root.querySelector('[data-flower-message-id="latest"]')));
+  const row = f.root.querySelector('[data-flower-message-id="latest"]');
+  const read = f.history.getMockImplementation()!;
+  f.history.mockImplementationOnce(async (...args) => {
+    const view = await read(...args);
+    f.push({ schema_version: 3, kind: 'thread.batch', reading_revision: args[1].reading_revision,
+      update: { thread_id: 'sync-history', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
+        facts: { activity: 'idle', last_outcome: 'completed', queue_count: 0 }, items: [{ kind: 'remove', item_id: 'earlier' }],
+        turns: { value: [{ ...view.current.turns![0], intermediate_item_ids: ['earlier'] }] } } });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    return view;
+  });
+  const revision = f.history.mock.calls.at(-1)![1].reading_revision;
+  f.push({ schema_version: 3, kind: 'thread.batch', reading_revision: revision, history_invalidated: { thread_id: 'sync-history' } });
+  await waitFor(() => f.history.mock.calls.length === 3, 4000);
+  expect(f.connect).toHaveBeenCalledTimes(1);
+  expect(f.root.querySelector('[data-flower-message-id="latest"]')).toBe(row);
+  expect(f.root.querySelector('.flower-thread-sync-error')).toBeNull();
+});

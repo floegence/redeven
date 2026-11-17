@@ -1063,7 +1063,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     else { historyAcceptedReadingRevision = revision; interruptLatestReading = undefined; }
     const pending = child ? subagentPendingEnvelopes : historyPendingEnvelopes;
     const envelopes = pending.take();
-    for (const envelope of envelopes) if (envelope.reading_revision === revision) applyFlowerLiveStreamEnvelope(envelope, true);
+    for (const envelope of envelopes) if (envelope.reading_revision === revision) applyObservedEnvelope(envelope, liveTransport.connectionEpoch(), true);
   };
   const rootObservationRecovery = createReadingObservationRecovery();
   const childObservationRecovery = createReadingObservationRecovery();
@@ -6195,6 +6195,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
+  // HTTP-confirmed handoffs and ordinary frames enter the same publication
+  // boundary. A rejected queued frame must recover even when no later event arrives.
+  const applyObservedEnvelope = (envelope: FlowerLiveStreamEnvelope, epoch: number, restoring = false): void => {
+    if (epoch !== liveTransport.connectionEpoch()) return;
+    try { applyFlowerLiveStreamEnvelope(envelope, restoring); } catch (error) {
+      const failure = captureFlowerLiveFailure(error, envelope, epoch);
+      const threadID = (envelope.update ?? envelope.subagent_update ?? envelope.current ?? envelope.subagent_current)?.thread_id;
+      if (threadID && envelope.reading_revision !== undefined
+        && recoverReadingObservation(threadID, Boolean(envelope.subagent_update || envelope.subagent_current))) {
+        console.warn('Flower reading observation is recovering.', flowerSyncFailureDiagnostic(failure));
+        return;
+      }
+      throw failure;
+    }
+  };
+
   createEffect(() => {
     const connect = props.adapter.connectLiveStream;
     const keepLiveWhenHidden = props.adapter.keepLiveWhenHidden === true;
@@ -6205,20 +6221,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!connect || (!visible && !keepLiveWhenHidden)) return;
     const frames = createFlowerLiveFrameQueue({
       batch,
-      apply: (envelope, epoch) => {
-        if (epoch === liveTransport.connectionEpoch()) {
-          try { applyFlowerLiveStreamEnvelope(envelope); } catch (error) {
-            const failure = captureFlowerLiveFailure(error, envelope, epoch);
-            const threadID = (envelope.update ?? envelope.subagent_update ?? envelope.current ?? envelope.subagent_current)?.thread_id;
-            if (threadID && envelope.reading_revision !== undefined
-              && recoverReadingObservation(threadID, Boolean(envelope.subagent_update || envelope.subagent_current))) {
-              console.warn('Flower reading observation is recovering.', flowerSyncFailureDiagnostic(failure));
-              return;
-            }
-            throw failure;
-          }
-        }
-      },
+      apply: (envelope, epoch) => applyObservedEnvelope(envelope, epoch),
       onError: (error, epoch) => liveTransport.fail(error, epoch),
       connectionEpoch: liveTransport.connectionEpoch,
       requestFrame: requestTranscriptAnimationFrame,
