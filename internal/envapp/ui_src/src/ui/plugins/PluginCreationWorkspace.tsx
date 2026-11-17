@@ -56,6 +56,7 @@ export type PluginCreationWorkspaceProps = Readonly<{
   centerEntry?: boolean;
   canManage?: boolean;
   referenceThreadID?: string;
+  shellNavigation?: boolean;
   onBack: () => void;
   onNavigationReady?: (navigate: ((commit: () => unknown) => Promise<boolean>) | undefined) => void;
   onRestartReady?: (save: (() => Promise<string | undefined>) | undefined) => void;
@@ -929,7 +930,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       data-thread-id={draft()?.thread_id ?? ''}
     >
       <header class="plugin-creation-toolbar">
-        <Button
+        <Show when={!props.shellNavigation}><Button
           size="icon"
           variant="ghost"
           class="h-8 w-8"
@@ -938,7 +939,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           aria-label={i18n.t('uiCopy.plugin.creation.backToHistory')}
         >
           <ArrowLeft class="h-4 w-4" />
-        </Button>
+        </Button></Show>
         <div class="plugin-creation-identity">
           <h1>{draft() ? title() : i18n.t('uiCopy.plugin.creationTitle')}</h1>
           <span class="plugin-creation-save-state" role="status">

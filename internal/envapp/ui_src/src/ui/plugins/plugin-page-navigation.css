@@ -1,0 +1,22 @@
+[data-plugin-page-viewport] { container: plugin-page / inline-size; }
+.plugin-page-navigation { display: flex; flex: 0 0 44px; align-items: center; gap: 4px; min-width: 0; padding: 0 12px; color: var(--muted-foreground); background: var(--background); }
+.plugin-page-navigation button { flex-shrink: 0; height: 32px; padding-inline: 8px; color: var(--muted-foreground); font-size: 12px; font-weight: 400; transition: color var(--floe-duration-fast) var(--floe-ease-out), background-color var(--floe-duration-fast) var(--floe-ease-out); }
+.plugin-page-navigation button:hover { color: var(--foreground); }
+.plugin-page-navigation .plugin-workspace-return { gap: 6px; color: var(--foreground); }
+.plugin-navigation-divider { flex: 0 0 1px; height: 14px; margin-inline: 6px; background: var(--border); }
+.plugin-navigation-ancestors, .plugin-navigation-overflow { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.plugin-navigation-overflow { display: none; }
+.plugin-page-navigation h1 { min-width: 0; padding-inline: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--foreground); border-radius: var(--floe-radius-control); }
+.plugin-page-navigation h1:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.plugin-navigation-overflow-trigger { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--floe-radius-control); cursor: pointer; }
+.plugin-navigation-overflow-trigger:hover { background: var(--floe-state-hover); }
+.plugin-navigation-overflow-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@container plugin-page (width < 768px) {
+  .plugin-page-navigation { flex-basis: 52px; padding-inline: 8px; gap: 0; }
+  .plugin-page-navigation button { min-height: 44px; }
+  .plugin-navigation-ancestors { display: none; }
+  .plugin-navigation-overflow { display: flex; gap: 0; }
+  .plugin-navigation-divider { margin-inline: 4px; }
+  .plugin-page-navigation h1 { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .plugin-page-navigation button { transition: none; } }

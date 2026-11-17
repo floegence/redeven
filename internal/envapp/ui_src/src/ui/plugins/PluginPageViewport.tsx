@@ -5,7 +5,7 @@ export function PluginPageViewport(props: {
   host: HTMLElement | undefined;
   content: HTMLElement | null;
   blocked: boolean;
-  page: 'center' | 'creation';
+  page?: 'center' | 'creation';
   visible?: boolean;
   children: JSX.Element;
 }) {
@@ -28,7 +28,7 @@ export function PluginPageViewport(props: {
     const frame = requestAnimationFrame(measure);
     onCleanup(() => { observer.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('resize', measure); });
   });
-  return <div class="absolute z-10 overflow-hidden bg-background"
+  return <div class="absolute z-10 flex flex-col overflow-hidden bg-background" data-plugin-page-viewport
     style={{ left: `${bounds()?.left ?? 0}px`, top: `${bounds()?.top ?? 0}px`,
       width: `${bounds()?.width ?? 0}px`, height: `${bounds()?.height ?? 0}px`,
       visibility: props.visible !== false && bounds() ? 'visible' : 'hidden' }}

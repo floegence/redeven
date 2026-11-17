@@ -1004,7 +1004,7 @@ function PluginCenterShell(props: {
     disabled: !props.canManage || props.loading,
   }];
   return (
-    <section ref={(element) => { props.rootRef?.(element); }} data-plugin-center-view onKeyDown={props.onKeyDown} tabIndex={-1} class="redeven-plugin-motion relative flex h-full min-h-0 min-w-0 flex-col text-foreground animate-in fade-in motion-reduce:animate-none">
+    <section ref={(element) => { props.rootRef?.(element); }} data-plugin-center-view onKeyDown={props.onKeyDown} tabIndex={-1} class="redeven-plugin-motion relative flex h-full min-h-0 min-w-0 flex-col text-foreground">
       <header class="w-full shrink-0 border-b bg-background" data-plugin-center-toolbar>
         <Show when={props.onClose}>
           <div data-plugin-center-navigation class="flex min-w-0 items-center px-3 pt-2">

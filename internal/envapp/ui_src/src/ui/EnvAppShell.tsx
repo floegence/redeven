@@ -354,6 +354,7 @@ const MobileShellTools = lazy(() => import('./MobileShellTools').then(module => 
 // the work surface or replace the modal placement owner.
 const PluginCenterView = lazy(() => import('./plugins/PluginCenterView').then(module => ({ default: module.PluginCenterView })));
 const PluginCreationWorkspace = lazy(() => import('./plugins/PluginCreationWorkspace').then(module => ({ default: module.PluginCreationWorkspace })));
+const PluginWorkspaceNavigation = lazy(() => import('./plugins/PluginWorkspaceNavigation').then(module => ({ default: module.PluginWorkspaceNavigation })));
 const PluginPageViewport = lazy(() => import('./plugins/PluginPageViewport').then(module => ({ default: module.PluginPageViewport })));
 const PluginDraftLibrary = lazy(() => import('./plugins/PluginDraftLibrary').then(module => ({ default: module.PluginDraftLibrary })));
 const EnvAutomationPage = lazy(() => import('./pages/EnvAutomationPage'));
@@ -2066,6 +2067,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   }
   const [pluginCreationOpen, setPluginCreationOpen] = createSignal(Boolean(initialPluginDraft));
   const pluginPageOpen = () => pluginCenterOpen() || pluginCreationOpen();
+  const [pluginPagesVisited, setPluginPagesVisited] = createSignal(pluginPageOpen());
+  createEffect(() => { if (pluginPageOpen()) setPluginPagesVisited(true); });
   const workbenchPluginFocusBlocked = () => settingsSession.present() || pluginPageOpen();
   const [pluginCreationProjectID, setPluginCreationProjectID] = createSignal(initialPluginDraft || 'new');
   const [pluginCreationReference, setPluginCreationReference] = createSignal<string>();
@@ -2080,10 +2083,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('plugin_draft', id); else url.searchParams.delete('plugin_draft');
     window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', url);
-    setPluginCreationURL(url.href);
-    if (!replace) setPluginCreationProjectID(id || 'new');
-    setPluginCreationOpen(Boolean(id));
-    if (id) pluginNavigation.visit({ kind: 'creation', draftID: id }); else pluginNavigation.leave();
+    batch(() => {
+      setPluginCreationURL(url.href);
+      if (!replace) setPluginCreationProjectID(id || 'new');
+      setPluginCreationOpen(Boolean(id));
+      if (id) pluginNavigation.visit({ kind: 'creation', draftID: id }); else pluginNavigation.leave();
+    });
   };
   const syncPluginCreationNavigation = () => {
     pluginHistoryTarget = { url: window.location.href, state: window.history.state };
@@ -2126,10 +2131,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       else notify.error(i18n.t('uiCopy.plugin.creationTitle'), String(error));
     });
   };
-  const leavePluginCreation = (commit: () => unknown) => {
-    const leave = () => { navigatePluginCreation(undefined); return commit(); };
-    if (pluginCreationNavigate) void pluginCreationNavigate(leave).catch(reportPluginNavigationFailure);
-    else leave();
+  const leavePluginCreation = async (commit: () => unknown): Promise<boolean> => {
+    const leave = () => batch(() => { navigatePluginCreation(undefined); return commit(); });
+    try {
+      if (pluginCreationNavigate) return await pluginCreationNavigate(leave);
+      await leave();
+      return true;
+    } catch (error) { reportPluginNavigationFailure(error); return false; }
   };
   const backFromPluginHistory = () => { navigatePluginCreation(undefined); void openPluginCenter(); };
   const pluginSurfaceFailure = () => new Error(i18n.t('uiCopy.plugin.surfaceFailed'));
@@ -2138,8 +2146,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!inventory) throw new Error(i18n.t('uiCopy.plugin.creation.inventoryFailed'));
     return inventory;
   };
-  const renderPluginCreation = () => <Show when={pluginCreationProjectID()} keyed>{id => <Show when={id !== 'library'} fallback={<PluginDraftLibrary onBack={backFromPluginHistory} onOpen={openPluginDraft} />}>
-    <PluginCreationWorkspace canManage={canAdmin()} draftCoordinator={flowerDraftCoordinator} draftID={id} visible={pluginCreationOpen()} centerEntry={localRuntime()?.web_entry === 'center-v1'} referenceThreadID={pluginCreationReference()}
+  const renderPluginCreation = () => <Show when={pluginCreationProjectID()} keyed>{id => <Show when={id !== 'library'} fallback={<PluginDraftLibrary shellNavigation onBack={backFromPluginHistory} onOpen={openPluginDraft} />}>
+    <PluginCreationWorkspace shellNavigation canManage={canAdmin()} draftCoordinator={flowerDraftCoordinator} draftID={id} visible={pluginCreationOpen()} centerEntry={localRuntime()?.web_entry === 'center-v1'} referenceThreadID={pluginCreationReference()}
       onBack={() => navigatePluginCreation('library')} onSaved={saved => navigatePluginCreation(saved, true)}
       onNavigationReady={navigate => { pluginCreationNavigate = navigate; }}
       onRestartReady={save => { pluginCreationSaveForRestart = save; }}
@@ -2183,7 +2191,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       setPluginCenterOpen(true);
       pluginNavigation.visit({ kind: 'center' });
     };
-    if (pluginCreationOpen()) leavePluginCreation(enter); else enter();
+    if (pluginCreationOpen()) await leavePluginCreation(enter); else enter();
   };
   const closePluginCenter = () => {
     if (pluginCenterOpen()) pluginNavigation.leave();
@@ -2219,14 +2227,34 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     });
     return actions;
   });
-  const backFromPluginCenter = () => {
-    closePluginCenter();
+  const restorePluginEntryFocus = () => {
     queueMicrotask(() => {
       const trigger = layout.isMobile() ? pluginsPanelTrigger() : pluginEntryBindings.get(viewMode())?.button;
       const target = trigger?.isConnected && trigger.getClientRects().length && !trigger.closest('[inert], [aria-hidden="true"]')
         ? trigger : notesViewportAnchor();
       target?.focus({ preventScroll: true });
     });
+  };
+  const navigatePluginPage = async (destination: 'workspace' | 'center' | 'history'): Promise<boolean> => {
+    const commit = () => {
+      if (destination === 'workspace') {
+        closePluginCenter();
+        restorePluginEntryFocus();
+      } else if (destination === 'center') {
+        void openPluginCenter();
+      } else {
+        navigatePluginCreation('library');
+        setPluginCenterOpen(false);
+      }
+    };
+    if (pluginCreationOpen()) {
+      if (destination !== 'history') return leavePluginCreation(commit);
+      try {
+        if (pluginCreationNavigate) return await pluginCreationNavigate(commit);
+      } catch (error) { reportPluginNavigationFailure(error); return false; }
+    }
+    commit();
+    return true;
   };
 
   const pluginSurfaceTargetKey = (target: PluginSurfaceLaunchTarget) => (
@@ -4369,8 +4397,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           onLoadMarketDetail={pluginLifecycle.loadMarketDetail}
           onCreatePlugin={openPluginCreation}
           onOpenDrafts={() => openPluginDraft('library')}
-          onClose={backFromPluginCenter}
-          returnLabel={i18n.t(viewMode() === 'workbench' ? 'uiCopy.plugin.backToWorkbench' : 'uiCopy.plugin.backToActivity')}
+          showTitle={false}
         />
   );
 
@@ -5857,19 +5884,29 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               },
             ]}
           />
-          <Show when={pluginCenterVisited()}>
-            <Suspense><PluginPageViewport page="center" host={pluginPageBoundsHost()} content={notesViewportAnchor()}
-              visible={pluginCenterOpen() && !recoveryBlocking()} blocked={mobilePluginModalOpen() || recoveryBlocking()}>
-              <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
-                <Suspense fallback={<ActivityPageLoading />}>{renderPluginCenter()}</Suspense>
-              </DialogPlacementProvider>
-            </PluginPageViewport></Suspense>
-          </Show>
-          <Show when={pluginCreationOpen()}>
-            <Suspense><PluginPageViewport page="creation" host={pluginPageBoundsHost()} content={notesViewportAnchor()} visible={!recoveryBlocking()} blocked={mobilePluginModalOpen() || recoveryBlocking()}>
-              <Show when={canOpenPluginSurfaces()} fallback={<ActivityPageLoading />}>
-                <Suspense fallback={<ActivityPageLoading />}>{renderPluginCreation()}</Suspense>
-              </Show>
+          <Show when={pluginPagesVisited()}>
+            <Suspense><PluginPageViewport host={pluginPageBoundsHost()} content={notesViewportAnchor()}
+              visible={pluginPageOpen() && !recoveryBlocking()} blocked={mobilePluginModalOpen() || recoveryBlocking()}>
+              <PluginWorkspaceNavigation mode={viewMode()} page={pluginCreationOpen() ? pluginCreationOwner() === 'library' ? 'history' : 'creation' : 'center'}
+                active={pluginPageOpen() && !mobilePluginModalOpen() && !settingsSession.present() && !recoveryBlocking()}
+                onNavigate={navigatePluginPage} />
+              <div class="relative min-h-0 flex-1 overflow-hidden">
+                <Show when={pluginCenterVisited()}>
+                  <div class="absolute inset-0" data-redeven-plugin-center-page data-page-visible={pluginCenterOpen()}
+                    style={{ visibility: pluginCenterOpen() ? undefined : 'hidden' }} inert={!pluginCenterOpen()} aria-hidden={!pluginCenterOpen() || undefined}>
+                    <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
+                      <Suspense fallback={<ActivityPageLoading />}>{renderPluginCenter()}</Suspense>
+                    </DialogPlacementProvider>
+                  </div>
+                </Show>
+                <Show when={pluginCreationOpen()}>
+                  <div class="absolute inset-0" data-redeven-plugin-creation-page data-page-visible="true">
+                    <Show when={canOpenPluginSurfaces()} fallback={<ActivityPageLoading />}>
+                      <Suspense fallback={<ActivityPageLoading />}>{renderPluginCreation()}</Suspense>
+                    </Show>
+                  </div>
+                </Show>
+              </div>
             </PluginPageViewport></Suspense>
           </Show>
         </div>

@@ -35,3 +35,13 @@
 @media (pointer: coarse) { .plugin-history-search { min-height: 44px; font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .plugin-history-entry { transition: none; } }
 @media (forced-colors: active) { .plugin-history-mark, .plugin-history-empty-mark { outline: 1px solid CanvasText; } }
+
+.plugin-history-tools[data-shell-navigation='true'] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+.plugin-history-tools[data-shell-navigation='true'] > div { width: auto; }
+.plugin-history-tools[data-shell-navigation='true'] .plugin-history-search-control { grid-column: 2; grid-row: 1; width: min(240px, 100%); justify-self: end; }
+.plugin-history-actions { display: flex; align-items: center; gap: 6px; grid-column: 3; grid-row: 1; }
+@media (max-width: 639px) {
+  .plugin-history-tools[data-shell-navigation='true'] { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .plugin-history-tools[data-shell-navigation='true'] .plugin-history-search-control { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .plugin-history-actions { grid-column: 2; }
+}

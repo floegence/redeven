@@ -8,7 +8,7 @@ import { PluginIcon } from './PluginPresentationPrimitives';
 import './plugin-creation-workspace.css';
 import './plugin-creation-history.css';
 
-export function PluginDraftLibrary(props: { onOpen: (id: string) => void; onBack: () => void }): JSX.Element {
+export function PluginDraftLibrary(props: { shellNavigation?: boolean; onOpen: (id: string) => void; onBack: () => void }): JSX.Element {
   const i18n = useI18n();
   const [history, setHistory] = createStore<{ drafts: readonly PluginDraft[] }>({ drafts: [] });
   const drafts = () => history.drafts;
@@ -52,28 +52,34 @@ export function PluginDraftLibrary(props: { onOpen: (id: string) => void; onBack
     window.removeEventListener('focus', onFocus);
     document.removeEventListener('visibilitychange', onFocus);
   });
-  return (
-    <section class="redeven-plugin-creation-page plugin-creation-history" data-plugin-draft-library>
-      <header class="plugin-creation-toolbar">
-        <Button variant="ghost" size="icon" class="h-11 w-11 shrink-0 sm:h-8 sm:w-8" onClick={props.onBack} aria-label={i18n.t('uiCopy.plugin.backToCenter')}>
-          <ArrowLeft class="h-4 w-4" />
-        </Button>
-        <h1 class="min-w-0 flex-1 truncate text-[13px] font-medium" title={i18n.t('uiCopy.plugin.creation.drafts')}>{i18n.t('uiCopy.plugin.creation.drafts')}</h1>
+  const renderActions = () => <>
         <Button variant="ghost" size="icon" class="h-11 w-11 shrink-0 sm:h-8 sm:w-8" disabled={loading()} onClick={() => void refetch()} aria-label={i18n.t('common.actions.refresh')}>
           <Refresh class="h-3.5 w-3.5" />
         </Button>
         <Button size="sm" class="plugin-history-create shrink-0" onClick={() => props.onOpen('new')} aria-label={i18n.t('uiCopy.plugin.creationTitle')} title={i18n.t('uiCopy.plugin.creationTitle')}>
           <Plus class="h-3.5 w-3.5" /><span>{i18n.t('uiCopy.plugin.creationTitle')}</span>
         </Button>
-      </header>
+  </>;
+  return (
+    <section class="redeven-plugin-creation-page plugin-creation-history" data-plugin-draft-library>
+      <Show when={!props.shellNavigation}><header class="plugin-creation-toolbar">
+        <Button variant="ghost" size="icon" class="h-11 w-11 shrink-0 sm:h-8 sm:w-8" onClick={props.onBack} aria-label={i18n.t('uiCopy.plugin.backToCenter')}>
+          <ArrowLeft class="h-4 w-4" />
+        </Button>
+        <h1 class="min-w-0 flex-1 truncate text-[13px] font-medium" title={i18n.t('uiCopy.plugin.creation.drafts')}>{i18n.t('uiCopy.plugin.creation.drafts')}</h1>
+        {renderActions()}
+      </header></Show>
       <div class="plugin-history-scroll">
         <div class="plugin-history-content">
-          <Show when={hasHistory()}>
-            <div class="plugin-history-tools">
+          <Show when={hasHistory() || props.shellNavigation}>
+            <div class="plugin-history-tools" data-shell-navigation={props.shellNavigation}>
               <span class="plugin-history-order"><History class="h-3.5 w-3.5" aria-hidden="true" />{i18n.t('uiCopy.plugin.creation.recentlyEdited')}</span>
-              <Input ref={searchRef} type="search" value={query()} onInput={event => setQuery(event.currentTarget.value)}
-                aria-label={i18n.t('uiCopy.plugin.creation.searchHistory')} placeholder={i18n.t('uiCopy.plugin.creation.searchHistory')}
-                leftIcon={<Search class="h-3.5 w-3.5" />} class="plugin-history-search" />
+              <Show when={props.shellNavigation}><div class="plugin-history-actions">{renderActions()}</div></Show>
+              <Show when={hasHistory()}>
+                <div class="plugin-history-search-control"><Input ref={searchRef} type="search" value={query()} onInput={event => setQuery(event.currentTarget.value)}
+                  aria-label={i18n.t('uiCopy.plugin.creation.searchHistory')} placeholder={i18n.t('uiCopy.plugin.creation.searchHistory')}
+                  leftIcon={<Search class="h-3.5 w-3.5" />} class="plugin-history-search" /></div>
+              </Show>
             </div>
           </Show>
           <Show when={failed()}>

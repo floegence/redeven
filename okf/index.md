@@ -148,6 +148,7 @@ Repository knowledge derived from current source, generated contracts and releas
 - [File icon presentation](ui/file-icon-presentation.md)
 - [Files context menus](ui/files-context-menu.md)
 - [Plugin Center interaction](ui/plugin-center-interaction.md)
+- [Plugin creation interaction](ui/plugin-creation-interaction.md)
 - [Plugin surfaces](ui/plugin-surfaces.md)
 - [turn launcher](ui/flower-turn-launcher.md)
 - [latest user message editing](ui/flower-message-editing.md)

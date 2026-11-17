@@ -1,3 +1,4 @@
+import { PluginWorkspaceNavigation } from './PluginWorkspaceNavigation';
 import '../../index.css';
 
 import { createSignal } from 'solid-js';
@@ -246,13 +247,13 @@ it('restores the actual canvas viewport, window geometry and edited content with
   const [open, setOpen] = createSignal(false);
   let trigger: HTMLButtonElement | null = null;
   dispose = render(() => <FloeConfigProvider config={{ storage: { enabled: false } }}><ThemeProvider><NotificationProvider>
-    <PluginCenterPageFixture open={open()} background={
+    <PluginCenterPageFixture open={open()} navigation={<PluginWorkspaceNavigation mode="workbench" page="center"
+      onNavigate={async () => { setOpen(false); queueMicrotask(() => trigger?.focus({ preventScroll: true })); return true; }} />} background={
       <WorkbenchSurface state={state} setState={setState} widgetDefinitions={definitions} enableKeyboard={!open()}
         dockActions={[{ id: 'plugins', label: 'Plugins', icon: Grid3x3, active: open(), buttonRef: button => { trigger = button; }, onActivate: () => setOpen(true) }]} />
     }>
       <PluginCenterView visible={open()} projection={{ items: [item] }} loading={false} canManagePlugins canOpenPluginSurfaces
-        onRefresh={() => {}} onCommand={() => {}} returnLabel="Back to Workbench"
-        onClose={() => { setOpen(false); queueMicrotask(() => trigger?.focus({ preventScroll: true })); }} />
+        showTitle={false} onRefresh={() => {}} onCommand={() => {}} />
     </PluginCenterPageFixture>
   </NotificationProvider></ThemeProvider></FloeConfigProvider>, host);
   const draft = page.getByRole('textbox', { name: 'Draft note-0', exact: true });
