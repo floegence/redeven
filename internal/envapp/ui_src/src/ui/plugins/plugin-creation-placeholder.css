@@ -1,3 +1,8 @@
+@property --plugin-die-depth {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 .plugin-creation-empty-preview {
   position: relative; isolation: isolate; display: grid; place-items: center;
   height: 100%; min-height: 0; overflow: auto; padding: 28px 24px 56px;
@@ -7,94 +12,86 @@
   display: flex; flex-direction: column; align-items: center;
   width: min(100%, 320px); gap: 24px; margin: auto;
 }
-/* All four scenes share a 24-second clock, with six-second slots and a
-   600ms overlapping turn. Artwork never represents measured build progress. */
+/* Artwork enters from the right and leaves to the left on one shared clock.
+   The canvas stays open; there is no enclosing card or simulated interface. */
 .plugin-creation-composition {
   --creation-blue: var(--info);
   --creation-green: var(--success);
   --creation-gold: var(--warning);
-  --creation-violet: var(--chart-5);
-  --creation-ink: color-mix(in srgb, var(--foreground) 72%, var(--background));
+  --creation-light: var(--redeven-surface-highlight-source);
+  --creation-shade: var(--redeven-surface-shadow-source);
   --creation-cycle: 24s;
-  --creation-ease: cubic-bezier(.4, 0, .2, 1);
-  position: relative; width: 240px; max-width: 100%; aspect-ratio: 1.5;
+  --creation-ease: cubic-bezier(.22, .68, .18, 1);
+  position: relative; width: 240px; max-width: 100%; aspect-ratio: 4 / 3;
   pointer-events: none; user-select: none;
 }
 .plugin-creation-scene {
-  --scene-delay: -.6s;
+  --scene-delay: -.84s;
   position: absolute; inset: 0; display: grid; place-items: center;
-  opacity: 0; transform-origin: 50% 55%;
-  animation: plugin-creation-scene-turn var(--creation-cycle) var(--creation-ease) var(--scene-delay) infinite both;
+  opacity: 0; transform-origin: 50% 65%;
+  animation: plugin-creation-scene-pass var(--creation-cycle) var(--creation-ease) var(--scene-delay) infinite both;
 }
-.plugin-creation-scene-dice { --scene-delay: 5.4s; }
-.plugin-creation-scene-brush { --scene-delay: 11.4s; }
-.plugin-creation-scene-weather { --scene-delay: 17.4s; }
+.plugin-creation-scene-dice { --scene-delay: 5.16s; }
+.plugin-creation-scene-brush { --scene-delay: 11.16s; }
+.plugin-creation-scene-weather { --scene-delay: 17.16s; }
 .plugin-creation-scene svg { width: 100%; height: 100%; overflow: visible; }
 .plugin-creation-scene *, .plugin-creation-scene *::after {
   animation-duration: var(--creation-cycle); animation-delay: var(--scene-delay);
   animation-timing-function: var(--creation-ease); animation-iteration-count: infinite; animation-fill-mode: both;
 }
-.plugin-creation-dots { display: flex; gap: 14px; align-items: center; }
+.plugin-creation-dots { display: flex; gap: 12px; align-items: center; }
 .plugin-creation-dot {
   --dot-color: var(--creation-blue);
-  position: relative; width: 26px; height: 26px; overflow: hidden; border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--dot-color) 45%, transparent);
-  background: color-mix(in srgb, var(--dot-color) 8%, transparent);
+  position: relative; width: 23px; height: 23px; overflow: hidden; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--dot-color) 24%, transparent);
+  background: color-mix(in srgb, var(--dot-color) 5%, transparent);
   animation-name: plugin-creation-dot-arrive;
-  animation-delay: calc(var(--scene-delay) + var(--dot-index) * .45s);
+  animation-delay: calc(var(--scene-delay) + var(--dot-index) * .48s);
 }
 .plugin-creation-dot:nth-child(2) { --dot-color: var(--creation-green); }
 .plugin-creation-dot:nth-child(3) { --dot-color: var(--creation-gold); }
 .plugin-creation-dot i {
-  position: absolute; inset: -1px; border-radius: inherit; background: var(--dot-color);
+  position: absolute; inset: -1px; border-radius: inherit;
+  background: var(--dot-color);
   animation-name: plugin-creation-dot-fill;
-  animation-delay: calc(var(--scene-delay) + var(--dot-index) * .45s);
+  animation-delay: calc(var(--scene-delay) + var(--dot-index) * .48s);
 }
-.plugin-creation-die-stage { width: 62px; height: 62px; perspective: 540px; }
-.plugin-creation-die {
-  position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
-  animation-name: plugin-creation-die-roll;
-}
-.plugin-creation-die-face {
-  position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  place-items: center; padding: 12px; border-radius: 5px; backface-visibility: hidden;
-  border: 1px solid color-mix(in srgb, var(--creation-blue) 65%, var(--background));
-  background: linear-gradient(145deg, color-mix(in srgb, var(--creation-blue) 19%, var(--background)), color-mix(in srgb, var(--creation-blue) 42%, var(--background)));
-}
-.plugin-creation-die-face i { width: 7px; height: 7px; border-radius: 50%; background: var(--creation-ink); }
-.plugin-creation-die-face[data-face='1'] { transform: translateZ(31px); }
-.plugin-creation-die-face[data-face='6'] { transform: rotateY(180deg) translateZ(31px); }
-.plugin-creation-die-face[data-face='2'] { transform: rotateY(90deg) translateZ(31px); }
-.plugin-creation-die-face[data-face='5'] { transform: rotateY(-90deg) translateZ(31px); }
-.plugin-creation-die-face[data-face='3'] { transform: rotateX(90deg) translateZ(31px); }
-.plugin-creation-die-face[data-face='4'] { transform: rotateX(-90deg) translateZ(31px); }
-.plugin-creation-die-face[data-face='2'], .plugin-creation-die-face[data-face='5'] { --creation-blue: var(--creation-green); }
-.plugin-creation-die-face[data-face='3'], .plugin-creation-die-face[data-face='4'] { --creation-blue: var(--creation-violet); }
-.plugin-creation-paint, .plugin-creation-paint-underlay, .plugin-creation-paint-accent { stroke-linecap: round; stroke-linejoin: round; }
-.plugin-creation-paint-underlay { stroke: color-mix(in srgb, var(--creation-green) 9%, transparent); stroke-width: 9px; }
-.plugin-creation-paint { stroke: var(--creation-green); stroke-width: 8px; stroke-dasharray: 1; animation-name: plugin-creation-paint-draw; animation-timing-function: linear; }
-.plugin-creation-paint-accent { stroke: var(--creation-gold); stroke-width: 4px; stroke-dasharray: 1; animation-name: plugin-creation-paint-underline; animation-timing-function: linear; }
-.plugin-creation-brush {
-  offset-path: path('M66 99 C80 69 96 65 103 84 S126 111 141 89 S166 66 178 79');
-  offset-anchor: 0px 0px; offset-rotate: 0deg;
-  animation-name: plugin-creation-brush-write; animation-timing-function: linear;
-}
-.plugin-creation-brush-handle { fill: var(--creation-gold); }
-.plugin-creation-brush-ferrule { fill: var(--creation-ink); }
-.plugin-creation-brush-tip { fill: var(--creation-green); animation-name: plugin-creation-brush-color; }
-.plugin-creation-brush-shine { stroke: color-mix(in srgb, var(--background) 65%, transparent); stroke-width: 1.5px; stroke-linecap: round; }
+/* Three flat color planes share their moving edges, unfolding from one square. */
+.plugin-creation-die { transform-origin: 120px 90px; animation-name: plugin-creation-die-roll, plugin-creation-die-unfold; }
+.plugin-creation-die-face { transform-origin: 0 0; }
+.plugin-creation-die-face path { fill: var(--die-color); stroke: var(--die-color); stroke-width: .6px; stroke-linejoin: round; }
+.plugin-creation-die-face circle { fill: color-mix(in srgb, var(--creation-light) 92%, var(--creation-blue)); }
+.plugin-creation-die-top { --die-color: color-mix(in srgb, var(--creation-blue) 48%, var(--creation-light)); transform: matrix(calc(.6875 * var(--plugin-die-depth)), calc(-.375 * var(--plugin-die-depth)), calc(1 - .3125 * var(--plugin-die-depth)), calc(.375 * var(--plugin-die-depth)), calc(88 - 12 * var(--plugin-die-depth)), calc(58 + 8 * var(--plugin-die-depth))); }
+.plugin-creation-die-top circle { fill: color-mix(in srgb, var(--creation-blue) 82%, var(--creation-shade)); }
+.plugin-creation-die-front { --die-color: var(--creation-blue); transform: matrix(calc(1 - .3125 * var(--plugin-die-depth)), calc(.375 * var(--plugin-die-depth)), 0, calc(1 - .1875 * var(--plugin-die-depth)), calc(88 - 12 * var(--plugin-die-depth)), calc(58 + 8 * var(--plugin-die-depth))); }
+.plugin-creation-die-side { --die-color: color-mix(in srgb, var(--creation-blue) 75%, var(--creation-shade)); transform: matrix(calc(.6875 * var(--plugin-die-depth)), calc(-.375 * var(--plugin-die-depth)), 0, calc(1 - .1875 * var(--plugin-die-depth)), calc(152 - 32 * var(--plugin-die-depth)), calc(58 + 32 * var(--plugin-die-depth))); }
+/* Fine handle bands and tapered bristles stay legible at the illustration scale. */
+.plugin-brush-ink-start { stop-color: var(--creation-green); }
+.plugin-brush-ink-end { stop-color: var(--creation-blue); }
+.plugin-brush-handle-light { stop-color: color-mix(in srgb, var(--creation-blue) 65%, var(--creation-light)); }
+.plugin-brush-handle-shade { stop-color: color-mix(in srgb, var(--creation-blue) 70%, var(--creation-shade)); }
+.plugin-brush-metal-light { stop-color: color-mix(in srgb, var(--creation-gold) 25%, var(--creation-light)); }
+.plugin-brush-metal-shade { stop-color: color-mix(in srgb, var(--creation-gold) 75%, var(--creation-shade)); }
+.plugin-brush-bristle-root { stop-color: color-mix(in srgb, var(--creation-gold) 55%, var(--creation-shade)); }
+.plugin-creation-paint, .plugin-creation-paint-accent { stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.plugin-creation-paint { stroke-width: 3.5px; animation-name: plugin-creation-paint-draw; animation-timing-function: linear; }
+.plugin-creation-paint-accent { stroke-width: 1.8px; animation-name: plugin-creation-paint-underline; animation-timing-function: linear; }
+.plugin-creation-brush { offset-anchor: 0px 0px; offset-rotate: 0deg; animation-name: plugin-creation-brush-write; animation-timing-function: linear; }
+.plugin-creation-brush-wrist { animation-name: plugin-creation-brush-wrist; }
+.plugin-creation-brush-hairline { stroke: color-mix(in srgb, var(--creation-light) 48%, transparent); stroke-width: .65px; stroke-linecap: round; }
+.plugin-creation-brush-band { stroke: color-mix(in srgb, var(--creation-gold) 65%, var(--creation-shade)); stroke-width: .7px; }
+.plugin-creation-brush-fibers { stroke: color-mix(in srgb, var(--creation-light) 28%, transparent); stroke-width: .45px; stroke-linecap: round; }
+.plugin-weather-sun-light { stop-color: color-mix(in srgb, var(--creation-gold) 40%, var(--creation-light)); }
+.plugin-weather-sun-shade { stop-color: var(--creation-gold); }
+.plugin-weather-cloud-light { stop-color: color-mix(in srgb, var(--creation-blue) 6%, var(--creation-light)); }
+.plugin-weather-cloud-shade { stop-color: color-mix(in srgb, var(--creation-blue) 32%, var(--creation-light)); }
 .plugin-creation-sun { animation-name: plugin-creation-sun-pass; transform-origin: 96px 63px; }
-.plugin-creation-sun circle { fill: color-mix(in srgb, var(--creation-gold) 85%, var(--background)); }
-.plugin-creation-sun-rays { stroke: var(--creation-gold); stroke-width: 2.5px; stroke-linecap: round; transform-origin: 96px 63px; animation-name: plugin-creation-sun-turn; }
-.plugin-creation-sun-shine { stroke: color-mix(in srgb, var(--background) 65%, transparent); stroke-width: 2px; stroke-linecap: round; }
-.plugin-creation-cloud {
-  fill: color-mix(in srgb, var(--creation-blue) 24%, var(--background));
-  stroke: color-mix(in srgb, var(--creation-blue) 65%, var(--background)); stroke-width: 1.5px;
-  animation-name: plugin-creation-cloud-pass;
-}
-.plugin-creation-cloud-shine { stroke: color-mix(in srgb, var(--background) 70%, var(--creation-blue)); stroke-width: 2px; stroke-linecap: round; animation-name: plugin-creation-cloud-pass; }
-.plugin-creation-rain { stroke: var(--creation-blue); stroke-width: 2.5px; stroke-linecap: round; animation-name: plugin-creation-rain-fall; }
-.plugin-creation-lightning { fill: var(--creation-gold); stroke: var(--background); stroke-width: 1.5px; stroke-linejoin: round; animation-name: plugin-creation-lightning-glow; }
+.plugin-creation-sun-rays { stroke: var(--creation-gold); stroke-width: 1.6px; stroke-linecap: round; transform-origin: 96px 63px; animation-name: plugin-creation-sun-turn; }
+.plugin-creation-sun-shine { stroke: color-mix(in srgb, var(--creation-light) 65%, transparent); stroke-width: 1.6px; stroke-linecap: round; }
+.plugin-creation-cloud { filter: drop-shadow(0 3px 2px color-mix(in srgb, var(--creation-blue) 12%, transparent)); animation-name: plugin-creation-cloud-pass; }
+.plugin-creation-cloud-shine { stroke: color-mix(in srgb, var(--creation-light) 72%, transparent); stroke-width: 1.6px; stroke-linecap: round; }
+.plugin-creation-rain { stroke: var(--creation-blue); stroke-width: 2px; stroke-linecap: round; animation-name: plugin-creation-rain-fall; }
+.plugin-creation-lightning { fill: color-mix(in srgb, var(--creation-gold) 80%, var(--creation-light)); stroke: color-mix(in srgb, var(--creation-gold) 25%, var(--creation-light)); stroke-width: .6px; stroke-linejoin: round; animation-name: plugin-creation-lightning-glow; }
 .plugin-creation-placeholder-caption { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
 .plugin-creation-placeholder-state { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--foreground); }
 .plugin-creation-placeholder-state i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted-foreground); opacity: .55; }
@@ -106,62 +103,70 @@
 .plugin-creation-placeholder-checks:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .plugin-creation-atmosphere[data-active='false'] ~ .plugin-creation-placeholder *,
 .plugin-creation-atmosphere[data-active='false'] ~ .plugin-creation-placeholder *::after { animation-play-state: paused; }
-@keyframes plugin-creation-scene-turn {
-  0% { opacity: 0; transform: translateY(8px) rotate(-16deg) scale(.92); }
-  2.5%, 25% { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
-  27.5%, 100% { opacity: 0; transform: translateY(-8px) rotate(16deg) scale(.92); }
+@keyframes plugin-creation-scene-pass {
+  0% { opacity: 0; transform: translateX(70px) rotate(6deg) scale(.96); }
+  3.5%, 25% { opacity: 1; transform: translateX(0) rotate(0) scale(1); }
+  28.5%, 100% { opacity: 0; transform: translateX(-70px) rotate(-6deg) scale(.96); }
 }
 @keyframes plugin-creation-dot-arrive {
-  0% { opacity: 0; transform: translateY(5px) scale(.65); }
-  2.5%, 85% { opacity: 1; transform: translateY(0) scale(1); }
-  90%, 100% { opacity: 0; transform: translateY(5px) scale(.65); }
+  0% { opacity: 0; transform: translateY(4px) scale(.7); }
+  3.5%, 85% { opacity: 1; transform: translateY(0) scale(1); }
+  90%, 100% { opacity: 0; transform: translateY(4px) scale(.7); }
 }
 @keyframes plugin-creation-dot-fill {
-  0%, 3%, 90%, 100% { clip-path: inset(100% 0 0); }
-  7%, 85% { clip-path: inset(0); }
+  0%, 4%, 90%, 100% { clip-path: inset(100% 0 0); }
+  9%, 85% { clip-path: inset(0); }
 }
 @keyframes plugin-creation-die-roll {
-  0% { transform: translateY(-7px) rotateX(-20deg) rotateY(25deg) rotateX(calc(var(--die-x) + var(--die-turn-x))) rotateY(calc(var(--die-y) + var(--die-turn-y))); }
-  12%, 100% { transform: translateY(0) rotateX(-20deg) rotateY(25deg) rotateX(var(--die-x)) rotateY(var(--die-y)); }
+  0%, 4% { transform: translateY(-3px) rotate(var(--die-spin)); }
+  13% { transform: translateY(1px) rotate(calc(var(--die-tilt) - 3deg)); }
+  16%, 100% { transform: translateY(0) rotate(var(--die-tilt)); }
+}
+@keyframes plugin-creation-die-unfold {
+  0%, 5% { --plugin-die-depth: 0; }
+  13%, 100% { --plugin-die-depth: 1; }
 }
 @keyframes plugin-creation-paint-draw {
-  0%, 3% { stroke-dashoffset: 1; }
-  16%, 100% { stroke-dashoffset: 0; }
+  0%, 4% { stroke-dashoffset: 1; }
+  17%, 100% { stroke-dashoffset: 0; }
 }
 @keyframes plugin-creation-brush-write {
-  0%, 3% { offset-distance: 0%; transform: rotate(-6deg); }
-  7% { transform: rotate(5deg); }
-  12% { transform: rotate(-8deg); }
-  16% { offset-distance: 100%; transform: rotate(0); }
-  18% { offset-distance: 100%; transform: translate(0, -10px) rotate(-8deg); }
-  20% { offset-distance: 100%; transform: translate(-91px, 42px) rotate(-5deg); }
-  22% { offset-distance: 100%; transform: translate(-56px, 44px) rotate(2deg); }
-  24% { offset-distance: 100%; transform: translate(-22px, 37px) rotate(0); }
-  26%, 100% { offset-distance: 100%; transform: translate(-15px, 23px) rotate(-10deg); }
+  0%, 4% { offset-distance: 0%; transform: translateY(0); }
+  17% { offset-distance: 100%; transform: translateY(0); }
+  18.5% { offset-distance: 100%; transform: translate(4px, -7px); }
+  20.5% { offset-distance: 100%; transform: translate(-76px, 27px); }
+  22.25% { offset-distance: 100%; transform: translate(-38px, 22.25px); }
+  24% { offset-distance: 100%; transform: translate(0, 24px); }
+  26%, 100% { offset-distance: 100%; transform: translate(9px, 10px); }
+}
+@keyframes plugin-creation-brush-wrist {
+  0%, 4% { transform: rotate(30deg); }
+  8% { transform: rotate(24deg); }
+  12% { transform: rotate(38deg); }
+  17% { transform: rotate(28deg); }
+  20.5% { transform: rotate(32deg); }
+  24% { transform: rotate(26deg); }
+  26%, 100% { transform: rotate(20deg); }
 }
 @keyframes plugin-creation-paint-underline {
-  0%, 20% { stroke-dashoffset: 1; opacity: 0; }
-  20.1% { opacity: 1; }
-  24%, 100% { stroke-dashoffset: 0; opacity: 1; }
-}
-@keyframes plugin-creation-brush-color {
-  0%, 18% { fill: var(--creation-green); }
-  20%, 100% { fill: var(--creation-gold); }
+  0%, 20.5% { stroke-dashoffset: 1; opacity: 0; }
+  20.6% { opacity: 1; }
+  24%, 100% { stroke-dashoffset: 0; opacity: .72; }
 }
 @keyframes plugin-creation-sun-pass {
-  0%, 4% { opacity: 1; transform: translate(24px, 9px) scale(1); }
+  0%, 4% { opacity: 1; transform: translate(24px, 16px) scale(1); }
   9% { opacity: 1; transform: translate(0, 0) scale(1); }
-  13%, 18% { opacity: .3; transform: translate(0, 7px) scale(.92); }
+  13%, 18% { opacity: .35; transform: translate(0, 7px) scale(.92); }
   24%, 100% { opacity: 1; transform: translate(0, 0) scale(1); }
 }
 @keyframes plugin-creation-sun-turn {
   0% { transform: rotate(-20deg); }
-  27.5%, 100% { transform: rotate(40deg); }
+  28.5%, 100% { transform: rotate(40deg); }
 }
 @keyframes plugin-creation-cloud-pass {
-  0%, 3% { opacity: 0; transform: translate(16px, 5px); }
+  0%, 4% { opacity: 0; transform: translate(14px, 5px); }
   9%, 20% { opacity: 1; transform: translate(0, 0); }
-  25%, 100% { opacity: .65; transform: translate(8px, 2px); }
+  25%, 100% { opacity: .72; transform: translate(9px, 2px); }
 }
 @keyframes plugin-creation-rain-fall {
   0%, 11% { opacity: 0; transform: translateY(-4px); }
@@ -183,7 +188,6 @@
 @media (max-width: 720px) {
   .plugin-creation-empty-preview { padding: 20px 24px 32px; }
   .plugin-creation-placeholder { max-width: 280px; gap: 18px; }
-  .plugin-creation-composition { width: 220px; }
   .plugin-creation-placeholder-checks { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

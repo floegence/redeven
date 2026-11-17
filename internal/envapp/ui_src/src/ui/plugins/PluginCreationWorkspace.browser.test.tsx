@@ -202,7 +202,9 @@ it('animates the empty canvas and pauses it when the workspace or document is hi
   expect(getComputedStyle(composition).borderTopWidth).toBe('0px');
   for (const material of composition.children) {
     expect(getComputedStyle(material).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(material).backgroundImage).toBe('none');
     expect(getComputedStyle(material).boxShadow).toBe('none');
+    expect(getComputedStyle(material).borderTopWidth).toBe('0px');
   }
   const tile = composition.querySelector<HTMLElement>('.plugin-creation-scene-dots')!;
   const [animation] = tile.getAnimations();
