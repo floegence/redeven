@@ -45,6 +45,7 @@ import { PluginUpdateReviewDialog } from './PluginUpdateReviewDialog';
 import { PluginRetainedDataDialog, type PluginRetainedDataAPI } from './PluginRetainedDataDialog';
 import { PluginConnectionsDialog, type PluginConnectionsAPI } from './PluginConnectionsDialog';
 import { PluginInstallStatus } from './PluginInstallStatus';
+import { capabilityPermissionCopy } from './pluginCapabilityPermissionCopy';
 
 export type PluginCenterViewProps = {
   registerPageContext?: FlowerPageContextRegistrar;
@@ -1517,9 +1518,9 @@ export function PluginPermissionInventory(props: {
                 const effective = () => permission.granted && !permission.deniedByGrant && !permission.grantBlockedByPolicy;
                 const granted = () => permission.granted && !permission.deniedByGrant;
                 const disabled = () => props.commandPending || (permission.grantBlockedByPolicy && !permission.granted);
-                const permissionName = () => permission.group === 'other'
+                const permissionName = () => capabilityPermissionCopy(permission.permissionID, i18n)?.label ?? (permission.group === 'other'
                   ? humanizePermissionIdentifier(permission.permissionID)
-                  : permissionLabel(permission.group, i18n);
+                  : permissionLabel(permission.group, i18n));
                 const disabledReason = () => permission.grantBlockedByPolicy && !permission.granted
                   ? i18n.t('uiCopy.plugin.permissionDisabledByPolicy')
                   : props.commandPending
@@ -1550,7 +1551,7 @@ export function PluginPermissionInventory(props: {
                             {effective() ? i18n.t('uiCopy.plugin.permissionGranted') : i18n.t('uiCopy.plugin.permissionNotGranted')}
                           </span>
                         </div>
-                        <p class="mt-1 text-xs leading-5 text-muted-foreground">{permissionDescription(permission.group, i18n)}</p>
+                        <p class="mt-1 text-xs leading-5 text-muted-foreground">{capabilityPermissionCopy(permission.permissionID, i18n)?.description ?? permissionDescription(permission.group, i18n)}</p>
                         <Show when={disabledReason()}>
                           {(reason) => <p class="mt-1 text-xs font-medium text-[var(--redeven-status-warning-foreground)]">{reason()}</p>}
                         </Show>
@@ -1612,9 +1613,9 @@ export function PluginPermissionInventory(props: {
               const permission = () => inventory().permissions.find((item) => item.permissionID === pending().permissionID);
               const permissionName = () => {
                 const current = permission();
-                return !current || current.group === 'other'
+                return capabilityPermissionCopy(pending().permissionID, i18n)?.label ?? (!current || current.group === 'other'
                   ? humanizePermissionIdentifier(pending().permissionID)
-                  : permissionLabel(current.group, i18n);
+                  : permissionLabel(current.group, i18n));
               };
               return (
                 <Dialog

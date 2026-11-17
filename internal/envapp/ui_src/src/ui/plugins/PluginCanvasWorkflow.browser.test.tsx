@@ -43,6 +43,7 @@ function mount(title = 'Focus Timer', pendingUpdate = false) {
     } });
     if (String(input).endsWith('/catalog/query')) return Response.json({ ok: true, data: { plugins: [{
       plugin_id: 'dev.example.focus', plugin_instance_id: 'preview-1', management_revision: 4,
+      action_state: { can_open: true, can_enable: false, can_disable: true, can_uninstall: true },
       manifest: { plugin: { display_name: 'Focus Timer' }, surfaces: [{ kind: 'view', surface_id: 'focus.view' }] },
     }] } });
     return Response.json({ data: { id, title, lifecycle: 'active', revision: 3, workspace_id: 'author-1', thread_id: 'thread-1' } });

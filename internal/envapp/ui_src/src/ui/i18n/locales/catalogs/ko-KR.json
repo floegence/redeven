@@ -7227,6 +7227,18 @@
         "other": {
           "label": "플러그인 권한",
           "description": "검증된 플러그인 기능 계약에 선언된 메서드를 사용할 수 있습니다."
+        },
+        "flowerRead": {
+          "label": "Flower 대화 읽기",
+          "description": "이 플러그인의 Flower 대화와 설정을 읽습니다."
+        },
+        "flowerManage": {
+          "label": "Flower 대화 관리",
+          "description": "이 플러그인의 Flower 대화를 만들고 설정, 변경 또는 삭제합니다."
+        },
+        "flowerExecute": {
+          "label": "Flower 실행",
+          "description": "설정된 모델을 사용하여 이 플러그인의 Flower 대화에서 요청을 보냅니다."
         }
       },
       "external": {
@@ -7608,7 +7620,41 @@
         "selectRegion": "영역 {number} 선택",
         "removeRegion": "영역 {number} 제거",
         "addRegion": "영역 추가",
-        "addRegionHint": "클릭하거나 드래그하여 이 댓글에 영역을 추가하세요."
+        "addRegionHint": "클릭하거나 드래그하여 이 댓글에 영역을 추가하세요.",
+        "previewAccess": {
+          "permission": {
+            "title": "미리 보기에 권한이 필요합니다",
+            "description": "이 플러그인의 접근 권한을 확인하면 미리 보기를 열 수 있습니다."
+          },
+          "policy": {
+            "title": "미리 보기가 제한되었습니다",
+            "description": "현재 보안 정책이 이 미리 보기를 차단하고 있습니다. 권한을 추가해도 제한은 해제되지 않습니다."
+          },
+          "disabled": {
+            "title": "미리 보기가 비활성화되었습니다",
+            "description": "이 플러그인 인스턴스가 비활성화되어 있습니다. 상태를 확인한 후 계속하세요."
+          },
+          "package": {
+            "title": "이 버전을 수정해야 합니다",
+            "description": "플러그인 화면이나 리소스가 준비되지 않았습니다. 진단에서 수정할 내용을 확인하세요."
+          },
+          "unavailable": {
+            "title": "미리 보기를 사용할 수 없습니다",
+            "description": "현재 미리 보기를 열지 못했습니다. 상태를 다시 확인하세요."
+          },
+          "managerRequired": "관리 권한이 있는 사용자가 접근 권한을 확인해야 합니다.",
+          "details": "진단 보기",
+          "review": "권한 보기",
+          "check": "다시 확인",
+          "checking": "미리 보기 권한 확인 중…",
+          "checkFailed": "접근 상태를 확인하지 못했습니다. 다시 시도하세요.",
+          "reviewing": "설정에서 권한을 확인한 다음 설정을 닫아 계속하세요.",
+          "resume": "권한 확인이 끝나면 미리 보기가 자동으로 계속됩니다.",
+          "ready": {
+            "title": "미리 보기가 준비되었습니다",
+            "description": "권한이 확인되었습니다. 설정을 닫으면 미리 보기가 계속됩니다."
+          }
+        }
       },
       "addPlugin": "플러그인 추가"
     },

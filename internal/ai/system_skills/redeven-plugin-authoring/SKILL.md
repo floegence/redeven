@@ -97,6 +97,16 @@ generic permission error or direct users to installed-instance settings for a
 preview. The workspace's More > Capabilities > View permissions opens the exact
 preview's trusted settings. Author full-access mode grants no plugin authority.
 
+The preview now presents Host-observed startup blockers directly, with View
+permissions for the exact preview and automatic continuation after review and a
+fresh inventory read. A policy restriction cannot be repaired by granting access.
+Follow the published guide's scoped `required_methods` instructions when local
+content can render before capability setup. Keep local content and configuration
+controls usable when binding or conversation setup is unavailable; do not remove
+features, guess grants, or turn every declared method into a startup dependency.
+First-use acceptance begins at the blocked preview itself: exercise cancellation,
+permission review and continuation without manually reloading the workspace.
+
 Inspection does not invoke adapters or models. No observed admission blocker,
 successful package tests and installation readiness are separate from a working
 user flow. Exercise the requested path, including configuration where requested,

@@ -1,4 +1,4 @@
-import { For, Show, Suspense, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { For, Show, Suspense, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { ArrowLeft, AlertTriangle, Check, MoreHorizontal, Refresh } from '@floegence/floe-webapp-core/icons';
 import { Monitor, Smartphone, MessageSquare, CircleCheck, CircleDashed, ChevronDown, History } from 'lucide-solid';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
@@ -31,8 +31,8 @@ import {
 } from './pluginAuthorApi';
 import { InspectionReview } from './ExternalPluginInstallDialog';
 import { useSettingsPanelHost } from '../../../../../settings_ui/src/SettingsPanelHost';
-import { pluginAuthorSettingsResource } from './pluginSettingsTarget';
-import type { PluginSurfaceContextMenuEvent, PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
+import { pluginAuthorSettingsResource, type PluginAuthorSettingsTarget } from './pluginSettingsTarget';
+import { getPluginSurfaceActionState, type PluginSurfaceContextMenuEvent, type PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { PluginCommentCanvas } from './PluginCommentCanvas';
 import { PluginCommentEntry, PluginCommentToolbar } from './PluginCommentToolbar';
 import { PluginSnapshotComment } from './PluginSnapshotComment';
@@ -43,6 +43,7 @@ import { PluginCreationCanvasBackground } from './PluginCreationCanvasBackground
 import { PluginCreationPlaceholder } from './PluginCreationPlaceholder';
 import { PluginAuthorPreview } from './PluginAuthorPreview';
 import { PluginAuthorCapabilities } from './PluginAuthorCapabilities';
+import { PluginPreviewAccess } from './PluginPreviewAccess';
 import type { ExternalPluginInspection, PluginSurfaceLaunchTarget } from './pluginTypes';
 import type {
   FlowerComposerDraftCoordinator,
@@ -83,6 +84,9 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [composerSaved, setComposerSaved] = createSignal(false);
   const [renameOpen, setRenameOpen] = createSignal(false);
   const [capabilitiesOpen, setCapabilitiesOpen] = createSignal(false);
+  const [previewReview, setPreviewReview] = createSignal<string>();
+  const [accessChecking, setAccessChecking] = createSignal(false);
+  const [accessCheckFailed, setAccessCheckFailed] = createSignal(false);
   const [name, setName] = createSignal('');
   const [error, setError] = createSignal('');
   const [packageConflict, setPackageConflict] = createSignal(false);
@@ -566,6 +570,25 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     undefined,
     { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
+  const previewIdentity = () => JSON.stringify([draft()?.workspace_id, snapshot()?.preview]);
+  const previewAccess = createMemo(() => {
+    const target = preview()?.target;
+    const record = snapshot()?.plugins.find(item => item.plugin_instance_id === target?.pluginInstanceID);
+    return record?.action_state && target ? getPluginSurfaceActionState({ action_state: record.action_state }, target.surfaceID) : undefined;
+  });
+  const reviewPreviewPermissions = (target: PluginAuthorSettingsTarget) => {
+    if (!settingsHost || !props.visible || applying() || previewClosed()
+      || target.workspaceID !== draft()?.workspace_id || target.draftID !== draft()?.id || !target.pluginInstanceID) return;
+    // Reviewing a running plugin must preserve its frame and unsaved state.
+    // Only a blocked preview waits here for permission recovery.
+    if (target.pluginInstanceID === snapshot()?.preview.plugin_instance_id && (!previewAccess()?.can_open || accessCheckFailed())) setPreviewReview(previewIdentity());
+    setAccessCheckFailed(false);
+    settingsHost.open({ section: 'plugins', resource: pluginAuthorSettingsResource(target) });
+  };
+  const reviewCurrentPreview = () => {
+    const owner = draft(), instance = snapshot()?.preview.plugin_instance_id;
+    if (owner?.workspace_id && instance) reviewPreviewPermissions({ kind: 'author_preview', draftID: owner.id, workspaceID: owner.workspace_id, pluginInstanceID: instance });
+  };
   const refresh = (): Promise<void> => {
     const id = draft()?.workspace_id;
     if (!id || disposed || !props.visible || draft()?.lifecycle !== 'active' || applying() || leaving() || deleting()) return Promise.resolve();
@@ -584,6 +607,37 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     });
     return refreshPending;
   };
+  const checkPreviewAccess = async () => {
+    if (accessChecking() || !props.visible || applying() || leaving()) return;
+    const identity = previewIdentity();
+    setAccessChecking(true); setAccessCheckFailed(false);
+    let checked = false;
+    try {
+      // A pre-review request cannot certify post-review access. Wait for it,
+      // then read the selected artifact and canonical inventory afresh.
+      await refreshPending?.catch(() => {});
+      if (disposed || identity !== previewIdentity() || !props.visible || applying() || leaving()) return;
+      await refresh();
+      checked = true;
+    } catch {
+      checked = true;
+      if (!disposed && identity === previewIdentity()) setAccessCheckFailed(true);
+    } finally {
+      if (!disposed && identity === previewIdentity()) {
+        setAccessChecking(false);
+        if (checked) setPreviewReview(undefined);
+      }
+    }
+  };
+  createEffect(on(previewIdentity, () => {
+    setPreviewReview(undefined); setAccessChecking(false); setAccessCheckFailed(false);
+  }, { defer: true }));
+  if (settingsHost) createEffect(on(settingsHost.present, (present, previous) => {
+    if (previous && !present && previewReview()) void checkPreviewAccess();
+  }, { defer: true }));
+  createEffect(on(() => props.visible, visible => {
+    if (visible && previewReview() && !settingsHost?.present()) void checkPreviewAccess();
+  }, { defer: true }));
   const schedule = () => {
     if (disposed) return;
     timer = setTimeout(async () => {
@@ -1156,8 +1210,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             } else if (id === 'capabilities') {
               setCapabilitiesOpen(true);
             } else if (id === 'permissions') {
-              const owner = draft(), instance = snapshot()?.preview.plugin_instance_id;
-              if (owner?.workspace_id && instance) settingsHost?.open({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: owner.id, workspaceID: owner.workspace_id, pluginInstanceID: instance }) });
+              reviewCurrentPreview();
             } else if (id === 'checks') {
               setChecks(true);
             } else if (id === 'rename') {
@@ -1178,7 +1231,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       <PluginAuthorCapabilities open={capabilitiesOpen() && props.visible && !applying() && !previewClosed()}
         workspaceID={draft()?.workspace_id ?? ''} artifactID={snapshot()?.preview.artifact_id}
         onOpenChange={setCapabilitiesOpen}
-        onPermissions={settingsHost ? target => settingsHost.open({ section: 'plugins', resource: pluginAuthorSettingsResource(target) }) : undefined} />
+        onPermissions={settingsHost ? reviewPreviewPermissions : undefined} />
       <Show when={error()}>
         <div role="alert" class="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs text-destructive">
           <span class="min-w-0 flex-1 break-words">{error()}</span>
@@ -1342,23 +1395,30 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               }
             >
               {(value) => (
-                <PluginAuthorPreview
-                  workspaceID={draft()!.workspace_id!}
-                  target={value.target}
-                  refreshInventory={async () => {
-                    await refresh();
-                    return true;
-                  }}
-                  centerEntry={props.centerEntry}
-                  visible={props.visible && (!narrow() || tab() === 'preview')}
-                  onError={fail}
-                  onContextMenu={selectComment}
-                  selectionEnabled={previewInspectionEnabled()}
-                  onSelection={observeSelection}
-                  registerClose={(close) => {
-                    setPreviewClose(() => close);
-                  }}
-                />
+                <Show when={previewAccess()?.can_open && !previewReview() && !accessCheckFailed()} fallback={
+                  <PluginPreviewAccess state={accessCheckFailed() ? undefined : previewAccess()}
+                    checking={accessChecking()} reviewOpen={!!previewReview() && !accessChecking()} checkFailed={accessCheckFailed()}
+                    onReview={settingsHost && props.canManage && !accessCheckFailed() ? reviewCurrentPreview : undefined}
+                    onCheck={() => void checkPreviewAccess()} onDetails={() => setCapabilitiesOpen(true)} />
+                }>
+                  <PluginAuthorPreview
+                    workspaceID={draft()!.workspace_id!}
+                    target={value.target}
+                    refreshInventory={async () => {
+                      await refresh();
+                      return true;
+                    }}
+                    centerEntry={props.centerEntry}
+                    visible={props.visible && (!narrow() || tab() === 'preview')}
+                    onError={fail}
+                    onContextMenu={selectComment}
+                    selectionEnabled={previewInspectionEnabled()}
+                    onSelection={observeSelection}
+                    registerClose={(close) => {
+                      setPreviewClose(() => close);
+                    }}
+                  />
+                </Show>
               )}
             </Show>
             <PluginCommentCanvas active={commentMode()} owner={previewContent} draft={commentDraft()} hover={selectionPreview()}

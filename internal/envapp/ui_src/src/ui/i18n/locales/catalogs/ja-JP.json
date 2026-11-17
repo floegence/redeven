@@ -7227,6 +7227,18 @@
         "other": {
           "label": "プラグイン権限",
           "description": "検証済みのプラグイン機能契約で宣言されたメソッドを許可します。"
+        },
+        "flowerRead": {
+          "label": "Flower の会話を読む",
+          "description": "このプラグインの Flower の会話と設定を読み取ります。"
+        },
+        "flowerManage": {
+          "label": "Flower の会話を管理",
+          "description": "このプラグインの Flower の会話を作成、設定、変更、削除します。"
+        },
+        "flowerExecute": {
+          "label": "Flower を実行",
+          "description": "設定済みのモデルを使い、このプラグインの Flower の会話からリクエストを送信します。"
         }
       },
       "external": {
@@ -7608,7 +7620,41 @@
         "selectRegion": "範囲 {number} を選択",
         "removeRegion": "範囲 {number} を削除",
         "addRegion": "範囲を追加",
-        "addRegionHint": "クリックまたはドラッグして、このコメントに範囲を追加します。"
+        "addRegionHint": "クリックまたはドラッグして、このコメントに範囲を追加します。",
+        "previewAccess": {
+          "permission": {
+            "title": "プレビューには権限が必要です",
+            "description": "このプラグインのアクセス権限を確認すると、プレビューを開けます。"
+          },
+          "policy": {
+            "title": "プレビューが制限されています",
+            "description": "現在のセキュリティポリシーにより、このプレビューはブロックされています。権限を追加しても制限は解除されません。"
+          },
+          "disabled": {
+            "title": "プレビューは無効です",
+            "description": "このプラグインのインスタンスは無効です。状態を確認してから続行してください。"
+          },
+          "package": {
+            "title": "このバージョンには修正が必要です",
+            "description": "プラグインの画面またはリソースを開く準備ができていません。診断で修正が必要な箇所を確認してください。"
+          },
+          "unavailable": {
+            "title": "プレビューを利用できません",
+            "description": "現在のプレビューを開けませんでした。状態を再確認してください。"
+          },
+          "managerRequired": "管理権限を持つユーザーがアクセス権限を確認する必要があります。",
+          "details": "診断を表示",
+          "review": "権限を確認",
+          "check": "再確認",
+          "checking": "プレビューの権限を確認中…",
+          "checkFailed": "アクセス状態を確認できませんでした。もう一度お試しください。",
+          "reviewing": "設定で権限を確認し、設定を閉じて続行してください。",
+          "resume": "権限の確認が完了すると、プレビューが自動的に再開します。",
+          "ready": {
+            "title": "プレビューの準備ができました",
+            "description": "権限を確認しました。設定を閉じるとプレビューが再開します。"
+          }
+        }
       },
       "addPlugin": "プラグインを追加"
     },

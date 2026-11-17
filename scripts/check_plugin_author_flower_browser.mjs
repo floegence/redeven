@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from '../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { expect } from '../internal/envapp/ui_src/node_modules/playwright/test.mjs';
 
@@ -7,9 +7,15 @@ const [mode, origin, reportFile] = process.argv.slice(2);
 assert.equal(mode, '--run');
 const browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
-const report = { passed: false, scope: 'Real author preview, published SDK, official Flower view and deterministic provider', assertions: [] };
+const sdk = JSON.parse(await readFile(new URL('../internal/envapp/ui_src/node_modules/@floegence/redevplugin-ui/package.json', import.meta.url), 'utf8'));
+const report = { passed: false, sdkVersion: sdk.version, scope: 'Real author preview, published SDK, official Flower view and deterministic provider', assertions: [] };
 const errors = [];
+const surfaceOpens = [];
+const settleMotion = locator => locator.evaluate(async element => {
+  await Promise.all(element.getAnimations({ subtree: true }).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {})));
+});
 page.on('pageerror', error => errors.push(error.message));
+page.on('request', request => { if (request.url().endsWith('/plugins/surfaces/open')) surfaceOpens.push(request.url()); });
 try {
   await page.goto(origin);
   const frame = page.frameLocator('iframe').first();
@@ -19,17 +25,34 @@ try {
   const preview = initial.data ?? initial;
   assert.equal(preview.state, 'observed');
   assert.ok(preview.preview.capabilities.bindings[0].methods.every(method => method.missing_permissions.length > 0));
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Capabilities', exact: true }).click();
-  await expect(page.locator('[data-capability-method="agent.conversation.configure"]')).toContainText('Permission required');
-  await page.getByRole('dialog').evaluate(async element => {
-    await Promise.all(element.getAnimations({ subtree: true }).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {})));
-  });
-  await page.screenshot({ path: reportFile.replace('.json', '-capabilities.png') });
+  await expect(page.getByRole('heading', { name: 'Preview needs permission', exact: true })).toBeVisible();
+  await expect(page.locator('[data-plugin-surface-error]')).toHaveCount(0);
+  assert.equal(surfaceOpens.length, 0);
+  await settleMotion(page.locator('.plugin-preview-access-card'));
+  await page.screenshot({ path: reportFile.replace('.json', '-access.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'View permissions', exact: true })).toBeVisible();
+  assert.equal(await page.locator('.plugin-preview-access-card').evaluate(element => element.scrollWidth > element.clientWidth + 1), false);
+  await settleMotion(page.locator('.plugin-preview-access-card'));
+  await page.screenshot({ path: reportFile.replace('.json', '-access-mobile.png') });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Cancellation returns to the same calm state, without opening a denied slot.
+  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Preview permissions', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'View permissions', exact: true })).toBeEnabled();
+  assert.equal(surfaceOpens.length, 0);
+  report.assertions.push('A zero-grant preview presents actionable permission review without a failed surface, and cancellation preserves the draft');
   await page.getByRole('button', { name: 'View permissions', exact: true }).click();
   await expect(page.locator('[data-preview-settings-instance]')).toHaveAttribute('data-preview-settings-instance', preview.settings_target.pluginInstanceID);
   const permissions = [...new Set(preview.preview.capabilities.bindings.flatMap(binding => binding.methods.flatMap(method => method.missing_permissions)))].sort();
   assert.deepEqual(permissions, ['agent.conversation.execute', 'agent.conversation.manage', 'agent.conversation.read']);
+  const permissionLabels = { 'agent.conversation.execute': 'Run Flower', 'agent.conversation.manage': 'Manage Flower conversations', 'agent.conversation.read': 'Read Flower conversations' };
+  for (const permission of permissions) {
+    await expect(page.locator(`[data-plugin-permission="${permission}"] [data-plugin-permission-name]`)).toHaveText(permissionLabels[permission]);
+  }
+  await settleMotion(page.getByRole('dialog', { name: 'Preview permissions', exact: true }));
+  await page.screenshot({ path: reportFile.replace('.json', '-permissions.png') });
   for (const permission of permissions) {
     const row = page.locator(`[data-plugin-permission="${permission}"]`);
     await row.getByRole('switch').click();
@@ -38,11 +61,12 @@ try {
   }
   const authorized = await (await page.request.get(capabilityPath, { headers: { Origin: origin } })).json();
   assert.ok((authorized.data ?? authorized).preview.capabilities.bindings[0].methods.every(method => method.blockers.length === 0));
-  assert.ok(errors.every(error => /permission.*denied/iu.test(error)), errors.join('\n'));
-  errors.length = 0;
-  report.assertions.push('A fresh preview exposes missing permissions, opens its exact trusted settings and admits methods only after explicit grants');
-  await page.reload();
+  assert.deepEqual(errors, []);
+  assert.equal(surfaceOpens.length, 0);
+  await page.getByRole('dialog', { name: 'Preview permissions', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(frame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
+  assert.equal(surfaceOpens.length, 1);
+  report.assertions.push('Explicit exact-preview grants and closing settings open one fresh surface automatically without a page reload');
   const configurationRead = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'GET');
   await frame.getByRole('button', { name: 'Configure model', exact: true }).click();
   const configurationPanel = page.locator('[data-plugin-flower-configuration]');

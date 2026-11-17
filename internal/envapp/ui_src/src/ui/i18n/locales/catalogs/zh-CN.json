@@ -7227,6 +7227,18 @@
         "other": {
           "label": "插件权限",
           "description": "允许使用经验证的插件能力契约中声明的方法。"
+        },
+        "flowerRead": {
+          "label": "读取 Flower 对话",
+          "description": "读取此插件的 Flower 对话和配置。"
+        },
+        "flowerManage": {
+          "label": "管理 Flower 对话",
+          "description": "创建、配置、修改或删除此插件的 Flower 对话。"
+        },
+        "flowerExecute": {
+          "label": "运行 Flower",
+          "description": "通过此插件的 Flower 对话，使用已配置的模型发送请求。"
         }
       },
       "external": {
@@ -7608,7 +7620,41 @@
         "selectRegion": "选择选区 {number}",
         "removeRegion": "移除选区 {number}",
         "addRegion": "添加选区",
-        "addRegionHint": "点击或框选，将更多区域加入这条评论。"
+        "addRegionHint": "点击或框选，将更多区域加入这条评论。",
+        "previewAccess": {
+          "permission": {
+            "title": "预览需要授权",
+            "description": "确认此插件的访问权限后，即可打开预览。"
+          },
+          "policy": {
+            "title": "预览受到限制",
+            "description": "当前安全策略禁止打开此预览，增加授权也无法解除限制。"
+          },
+          "disabled": {
+            "title": "预览已停用",
+            "description": "此插件实例已停用，请检查其状态后再继续。"
+          },
+          "package": {
+            "title": "此版本需要调整",
+            "description": "插件的界面或资源尚未就绪，请查看诊断以确认需要修复的内容。"
+          },
+          "unavailable": {
+            "title": "暂时无法预览",
+            "description": "未能打开当前预览，请重新检查状态后继续。"
+          },
+          "managerRequired": "需要拥有管理权限的用户确认这些访问权限。",
+          "details": "查看诊断",
+          "review": "查看权限",
+          "check": "重新检查",
+          "checking": "正在检查预览权限…",
+          "checkFailed": "未能检查访问状态，请重试。",
+          "reviewing": "请在设置中确认权限，完成后关闭设置以继续。",
+          "resume": "权限确认完成后，预览会自动继续。",
+          "ready": {
+            "title": "预览已就绪",
+            "description": "权限已确认，关闭设置后即可继续预览。"
+          }
+        }
       },
       "addPlugin": "新增插件"
     },

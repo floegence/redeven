@@ -1,0 +1,22 @@
+.plugin-preview-access { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; overflow: auto; padding: clamp(20px, 5vw, 48px); background: var(--background); }
+.plugin-preview-access-card { flex: 0 1 380px; min-width: 0; margin: auto; text-align: center; animation: plugin-preview-access-enter 180ms cubic-bezier(.2,.7,.2,1) both; }
+.plugin-preview-access-mark { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--muted); color: var(--muted-foreground); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent); }
+.plugin-preview-access-mark svg { width: 21px; height: 21px; stroke-width: 1.6; }
+.plugin-preview-access h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; color: var(--foreground); }
+.plugin-preview-access-description { max-width: 320px; margin: 8px auto 0; font-size: 13px; line-height: 1.7; color: var(--muted-foreground); text-wrap: pretty; }
+.plugin-preview-access-note { margin: 10px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.6; }
+.plugin-preview-access-permissions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; list-style: none; margin: 14px 0 0; padding: 0; }
+.plugin-preview-access-permissions li { border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; font-size: 11px; line-height: 1.5; color: var(--muted-foreground); }
+.plugin-preview-access-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.plugin-preview-access-actions button { min-height: 36px; gap: 8px; }
+.plugin-preview-access-status { min-height: 36px; margin: 12px 0 0; font-size: 11px; line-height: 1.6; color: var(--muted-foreground); }
+.plugin-preview-access-details { margin-top: 8px; font-size: 11px; color: var(--muted-foreground); }
+.plugin-preview-access-details summary { width: fit-content; margin: auto; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.plugin-preview-access-details summary:hover { color: var(--foreground); background: var(--muted); }
+.plugin-preview-access-details summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.plugin-preview-access-details > div { max-height: 144px; overflow: auto; margin-top: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; text-align: start; overflow-wrap: anywhere; }
+.plugin-preview-access-details ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.plugin-preview-access-details li + li { margin-top: 4px; }
+@keyframes plugin-preview-access-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (pointer: coarse) { .plugin-preview-access-actions button, .plugin-preview-access-details summary { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .plugin-preview-access-card { animation: none; } }

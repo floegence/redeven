@@ -7227,6 +7227,18 @@
         "other": {
           "label": "Plugin-Berechtigung",
           "description": "Erlaubt die im verifizierten Capability-Vertrag des Plugins deklarierten Methoden."
+        },
+        "flowerRead": {
+          "label": "Flower-Unterhaltungen lesen",
+          "description": "Liest die Flower-Unterhaltungen und Konfiguration dieses Plugins."
+        },
+        "flowerManage": {
+          "label": "Flower-Unterhaltungen verwalten",
+          "description": "Erstellt, konfiguriert, ändert oder löscht die Flower-Unterhaltungen dieses Plugins."
+        },
+        "flowerExecute": {
+          "label": "Flower ausführen",
+          "description": "Sendet Anfragen über die Flower-Unterhaltungen dieses Plugins mit dem konfigurierten Modell."
         }
       },
       "external": {
@@ -7612,7 +7624,41 @@
         "selectRegion": "Bereich {number} auswählen",
         "removeRegion": "Bereich {number} entfernen",
         "addRegion": "Bereich hinzufügen",
-        "addRegionHint": "Klicken oder ziehen, um diesem Kommentar einen Bereich hinzuzufügen."
+        "addRegionHint": "Klicken oder ziehen, um diesem Kommentar einen Bereich hinzuzufügen.",
+        "previewAccess": {
+          "permission": {
+            "title": "Die Vorschau benötigt Berechtigungen",
+            "description": "Prüfe die Zugriffsrechte dieses Plugins, um die Vorschau zu öffnen."
+          },
+          "policy": {
+            "title": "Die Vorschau ist eingeschränkt",
+            "description": "Die aktuelle Sicherheitsrichtlinie blockiert diese Vorschau. Zusätzliche Berechtigungen heben die Einschränkung nicht auf."
+          },
+          "disabled": {
+            "title": "Die Vorschau ist deaktiviert",
+            "description": "Diese Plugin-Instanz ist deaktiviert. Prüfe ihren Status, bevor du fortfährst."
+          },
+          "package": {
+            "title": "Diese Version muss angepasst werden",
+            "description": "Die Oberfläche oder Ressourcen des Plugins sind noch nicht bereit. Prüfe die Diagnose, um die Ursache zu finden."
+          },
+          "unavailable": {
+            "title": "Die Vorschau ist nicht verfügbar",
+            "description": "Die aktuelle Vorschau konnte nicht geöffnet werden. Prüfe ihren Status erneut."
+          },
+          "managerRequired": "Eine Person mit Verwaltungsrechten muss diese Berechtigungen prüfen.",
+          "details": "Diagnose anzeigen",
+          "review": "Berechtigungen ansehen",
+          "check": "Erneut prüfen",
+          "checking": "Vorschauzugriff wird geprüft…",
+          "checkFailed": "Der Zugriff konnte nicht geprüft werden. Versuche es erneut.",
+          "reviewing": "Prüfe die Berechtigungen in den Einstellungen und schließe sie anschließend.",
+          "resume": "Nach der Berechtigungsprüfung wird die Vorschau automatisch fortgesetzt.",
+          "ready": {
+            "title": "Die Vorschau ist bereit",
+            "description": "Schließe die Einstellungen, um mit den bestätigten Berechtigungen fortzufahren."
+          }
+        }
       },
       "addPlugin": "Plugin hinzufügen"
     },

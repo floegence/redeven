@@ -7227,6 +7227,18 @@
         "other": {
           "label": "外掛程式權限",
           "description": "允許已驗證之外掛程式能力合約所宣告的方法。"
+        },
+        "flowerRead": {
+          "label": "讀取 Flower 對話",
+          "description": "讀取此外掛程式的 Flower 對話與設定。"
+        },
+        "flowerManage": {
+          "label": "管理 Flower 對話",
+          "description": "建立、設定、修改或刪除此外掛程式的 Flower 對話。"
+        },
+        "flowerExecute": {
+          "label": "執行 Flower",
+          "description": "透過此外掛程式的 Flower 對話，使用已設定的模型傳送請求。"
         }
       },
       "external": {
@@ -7608,7 +7620,41 @@
         "selectRegion": "選擇區域 {number}",
         "removeRegion": "移除區域 {number}",
         "addRegion": "新增區域",
-        "addRegionHint": "點擊或框選，將更多區域加入這則評論。"
+        "addRegionHint": "點擊或框選，將更多區域加入這則評論。",
+        "previewAccess": {
+          "permission": {
+            "title": "預覽需要授權",
+            "description": "確認此外掛程式的存取權限後，即可開啟預覽。"
+          },
+          "policy": {
+            "title": "預覽受到限制",
+            "description": "目前的安全性原則禁止開啟此預覽，增加授權也無法解除限制。"
+          },
+          "disabled": {
+            "title": "預覽已停用",
+            "description": "此外掛程式執行個體已停用，請檢查其狀態後再繼續。"
+          },
+          "package": {
+            "title": "此版本需要調整",
+            "description": "外掛程式的介面或資源尚未就緒，請查看診斷以確認需要修復的內容。"
+          },
+          "unavailable": {
+            "title": "暫時無法預覽",
+            "description": "無法開啟目前的預覽，請重新檢查狀態後繼續。"
+          },
+          "managerRequired": "需要具有管理權限的使用者確認這些存取權限。",
+          "details": "查看診斷",
+          "review": "查看權限",
+          "check": "重新檢查",
+          "checking": "正在檢查預覽權限…",
+          "checkFailed": "無法檢查存取狀態，請重試。",
+          "reviewing": "請在設定中確認權限，完成後關閉設定以繼續。",
+          "resume": "權限確認完成後，預覽會自動繼續。",
+          "ready": {
+            "title": "預覽已就緒",
+            "description": "權限已確認，關閉設定後即可繼續預覽。"
+          }
+        }
       },
       "addPlugin": "新增外掛"
     },

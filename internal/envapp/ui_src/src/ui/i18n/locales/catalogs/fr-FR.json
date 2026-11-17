@@ -7227,6 +7227,18 @@
         "other": {
           "label": "Autorisation du plugin",
           "description": "Autorise les méthodes déclarées par le contrat de capacités vérifié du plugin."
+        },
+        "flowerRead": {
+          "label": "Lire les conversations Flower",
+          "description": "Lire les conversations Flower et la configuration de ce plugin."
+        },
+        "flowerManage": {
+          "label": "Gérer les conversations Flower",
+          "description": "Créer, configurer, modifier ou supprimer les conversations Flower de ce plugin."
+        },
+        "flowerExecute": {
+          "label": "Exécuter Flower",
+          "description": "Envoyer des requêtes dans les conversations Flower de ce plugin avec le modèle configuré."
         }
       },
       "external": {
@@ -7612,7 +7624,41 @@
         "selectRegion": "Sélectionner la zone {number}",
         "removeRegion": "Supprimer la zone {number}",
         "addRegion": "Ajouter une zone",
-        "addRegionHint": "Cliquez ou faites glisser pour ajouter une zone à ce commentaire."
+        "addRegionHint": "Cliquez ou faites glisser pour ajouter une zone à ce commentaire.",
+        "previewAccess": {
+          "permission": {
+            "title": "La prévisualisation nécessite une autorisation",
+            "description": "Vérifiez les droits d’accès de ce plugin pour ouvrir la prévisualisation."
+          },
+          "policy": {
+            "title": "La prévisualisation est restreinte",
+            "description": "La politique de sécurité actuelle bloque cette prévisualisation. Accorder davantage de droits ne lèvera pas cette restriction."
+          },
+          "disabled": {
+            "title": "La prévisualisation est désactivée",
+            "description": "Cette instance du plugin est désactivée. Vérifiez son état avant de continuer."
+          },
+          "package": {
+            "title": "Cette version doit être corrigée",
+            "description": "L’interface ou les ressources du plugin ne sont pas prêtes. Consultez le diagnostic pour identifier les corrections nécessaires."
+          },
+          "unavailable": {
+            "title": "La prévisualisation est indisponible",
+            "description": "Impossible d’ouvrir la prévisualisation actuelle. Vérifiez à nouveau son état."
+          },
+          "managerRequired": "Une personne disposant des droits de gestion doit vérifier ces autorisations.",
+          "details": "Voir le diagnostic",
+          "review": "Voir les autorisations",
+          "check": "Vérifier à nouveau",
+          "checking": "Vérification de l’accès…",
+          "checkFailed": "Impossible de vérifier l’accès. Réessayez.",
+          "reviewing": "Vérifiez les autorisations dans les paramètres, puis fermez-les pour continuer.",
+          "resume": "La prévisualisation reprendra après la vérification des autorisations.",
+          "ready": {
+            "title": "La prévisualisation est prête",
+            "description": "Fermez les paramètres pour continuer avec les autorisations confirmées."
+          }
+        }
       },
       "addPlugin": "Ajouter un plugin"
     },

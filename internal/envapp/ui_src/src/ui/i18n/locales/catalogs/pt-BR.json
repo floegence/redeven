@@ -7227,6 +7227,18 @@
         "other": {
           "label": "Permissão do plugin",
           "description": "Permite os métodos declarados pelo contrato de capacidade verificado do plugin."
+        },
+        "flowerRead": {
+          "label": "Ler conversas do Flower",
+          "description": "Ler as conversas do Flower e a configuração deste plugin."
+        },
+        "flowerManage": {
+          "label": "Gerenciar conversas do Flower",
+          "description": "Criar, configurar, alterar ou excluir as conversas do Flower deste plugin."
+        },
+        "flowerExecute": {
+          "label": "Executar o Flower",
+          "description": "Enviar solicitações pelas conversas do Flower deste plugin usando o modelo configurado."
         }
       },
       "external": {
@@ -7612,7 +7624,41 @@
         "selectRegion": "Selecionar área {number}",
         "removeRegion": "Remover área {number}",
         "addRegion": "Adicionar área",
-        "addRegionHint": "Clique ou arraste para adicionar uma área a este comentário."
+        "addRegionHint": "Clique ou arraste para adicionar uma área a este comentário.",
+        "previewAccess": {
+          "permission": {
+            "title": "A prévia precisa de permissão",
+            "description": "Revise o acesso deste plugin para abrir a prévia."
+          },
+          "policy": {
+            "title": "A prévia está restrita",
+            "description": "A política de segurança atual bloqueia esta prévia. Conceder mais permissões não removerá a restrição."
+          },
+          "disabled": {
+            "title": "A prévia está desativada",
+            "description": "Esta instância do plugin está desativada. Verifique o status antes de continuar."
+          },
+          "package": {
+            "title": "Esta versão precisa de ajustes",
+            "description": "A interface ou os recursos do plugin ainda não estão prontos. Consulte o diagnóstico para identificar o que precisa ser corrigido."
+          },
+          "unavailable": {
+            "title": "A prévia está indisponível",
+            "description": "Não foi possível abrir a prévia atual. Verifique o status novamente."
+          },
+          "managerRequired": "Uma pessoa com acesso de gerenciamento precisa revisar estas permissões.",
+          "details": "Ver diagnóstico",
+          "review": "Ver permissões",
+          "check": "Verificar novamente",
+          "checking": "Verificando o acesso…",
+          "checkFailed": "Não foi possível verificar o acesso. Tente novamente.",
+          "reviewing": "Revise as permissões nas configurações e feche-as para continuar.",
+          "resume": "A prévia continuará após a revisão das permissões.",
+          "ready": {
+            "title": "A prévia está pronta",
+            "description": "Feche as configurações para continuar com as permissões confirmadas."
+          }
+        }
       },
       "addPlugin": "Adicionar plugin"
     },

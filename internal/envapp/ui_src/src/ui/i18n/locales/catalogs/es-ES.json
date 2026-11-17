@@ -7227,6 +7227,18 @@
         "other": {
           "label": "Permiso del plugin",
           "description": "Permite los métodos declarados por el contrato de capacidades verificado del plugin."
+        },
+        "flowerRead": {
+          "label": "Leer conversaciones de Flower",
+          "description": "Leer las conversaciones de Flower y la configuración de este plugin."
+        },
+        "flowerManage": {
+          "label": "Gestionar conversaciones de Flower",
+          "description": "Crear, configurar, modificar o eliminar las conversaciones de Flower de este plugin."
+        },
+        "flowerExecute": {
+          "label": "Ejecutar Flower",
+          "description": "Enviar solicitudes mediante las conversaciones de Flower de este plugin con el modelo configurado."
         }
       },
       "external": {
@@ -7612,7 +7624,41 @@
         "selectRegion": "Seleccionar área {number}",
         "removeRegion": "Eliminar área {number}",
         "addRegion": "Añadir área",
-        "addRegionHint": "Haz clic o arrastra para añadir un área a este comentario."
+        "addRegionHint": "Haz clic o arrastra para añadir un área a este comentario.",
+        "previewAccess": {
+          "permission": {
+            "title": "La vista previa necesita permisos",
+            "description": "Revisa el acceso de este plugin para abrir la vista previa."
+          },
+          "policy": {
+            "title": "La vista previa está restringida",
+            "description": "La política de seguridad actual bloquea esta vista previa. Conceder más permisos no eliminará la restricción."
+          },
+          "disabled": {
+            "title": "La vista previa está desactivada",
+            "description": "Esta instancia del plugin está desactivada. Revisa su estado antes de continuar."
+          },
+          "package": {
+            "title": "Esta versión necesita ajustes",
+            "description": "La interfaz o los recursos del plugin aún no están listos. Consulta el diagnóstico para saber qué hay que corregir."
+          },
+          "unavailable": {
+            "title": "La vista previa no está disponible",
+            "description": "No se pudo abrir la vista previa actual. Vuelve a comprobar su estado."
+          },
+          "managerRequired": "Una persona con permisos de administración debe revisar estos permisos.",
+          "details": "Ver diagnóstico",
+          "review": "Ver permisos",
+          "check": "Comprobar de nuevo",
+          "checking": "Comprobando el acceso…",
+          "checkFailed": "No se pudo comprobar el acceso. Inténtalo de nuevo.",
+          "reviewing": "Revisa los permisos en la configuración y ciérrala para continuar.",
+          "resume": "La vista previa continuará tras revisar los permisos.",
+          "ready": {
+            "title": "La vista previa está lista",
+            "description": "Cierra la configuración para continuar con los permisos confirmados."
+          }
+        }
       },
       "addPlugin": "Añadir plugin"
     },

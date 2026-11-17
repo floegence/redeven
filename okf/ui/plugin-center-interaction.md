@@ -27,7 +27,7 @@ Cards group icon/name/source, publisher below, two-line summary and fixed metada
 
 ## Creation
 
-[Plugin creation interaction](plugin-creation-interaction.md) owns durable drafts/history, authoring, preview/install review, comments and decoration. All creation destinations use the shared shell navigation and departure guard above.
+[Plugin creation interaction](plugin-creation-interaction.md) owns durable drafts/history, authoring, preview/install review and decoration; [visual comments](plugin-visual-comments.md) owns screenshot review and annotations. All creation destinations use the shared shell navigation and departure guard above.
 
 ## Recovery
 

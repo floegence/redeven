@@ -25,7 +25,26 @@ History is modification-ordered with mark/title, work status, latest build versi
 
 Create is idempotent/URL-durable. Authority-free IndexedDB stores unsent text/File bytes and transaction status. Navigation awaits create/capture/save; failures or missing bytes retain page, and uncommitted snapshots protect unload. Bounded exact-session restart handoff flushes drafts/files/comments/route across private origins, restores before ACK/mount, then authorizes reads. Never transfer grants/credentials/ports/targets or replace drafts after failed reads. Revision-bound rename/delete await the same pending create; restart resumes cleanup/admission.
 
-## Preview, install and comments
+## Preview and installation
+
+The preview reads the selected surface's canonical catalog action state through
+the published SDK before mounting. Missing startup grants show a neutral,
+localized access card with View permissions and Check again; policy, disabled,
+package and unavailable states have distinct copy and never imply consent can
+repair a prohibition. Technical identifiers stay collapsed. The card enters with
+a 180ms opacity/5px transition, disabled under reduced motion; coarse-pointer
+controls retain 44px targets and long diagnostics scroll within the card.
+Known Flower permissions use localized action names and descriptions in both
+the access card and trusted review; unknown permissions keep generic disclosure.
+These labels are presentation only and never classify or authorize access.
+
+Permission review targets the exact workspace and preview instance. A blocked
+preview waits for settings to close, then waits out any earlier inventory read
+and requests a fresh one. Only the same selected artifact/generation can continue;
+failed reads remain unknown and offer another check. Cancellation keeps the card
+and draft. Reviewing an already running preview preserves its frame and unsaved
+content. No permission is granted automatically and no business operation is
+replayed. The existing inventory refresh remains the only availability source.
 
 More > Capabilities opens an explicit, cancellable read of the current preview.
 The dialog distinguishes absent method declarations, missing permissions,
@@ -41,15 +60,11 @@ Published isolated author sandbox survives conversation loading. Successful buil
 
 Primary action is Install, Update for a different displayed artifact, Open for exact installed artifact. Review only displayed immutable bytes against the formal instance; pause automatic preview changes through review/install. Conflicts offer explicit localized Flower repair via outbox, preserving ordinary composer and overflow Open. New builds cannot replace reviewed bytes. Equal metadata/scope/revision cannot restart save feedback. Changed release bytes require higher SemVer. Reload reconciles original installation; unknown blocks replacement, committed install survives inventory failure and later builds update that instance. Only authoritative not_committed permits fresh review. Grants remain separate.
 
-[Plugin generation](../ai/flower-plugin-generation.md) owns annotated screenshot delivery; the [host boundary](../architecture/redevplugin-boundary.md#frozen-visual-comments) owns trusted selection events, immutable image/DOM coordinates and capture validation. Selection reveals the preview and opens Floe's clamped comment card near the selected point or image region, without remounting its iframe. Busy Send preserves card height. Accepted submission returns narrow layouts to the conversation.
+## Visual comments
 
-A labeled action in the existing project toolbar enters comment mode explicitly; restored drafts remain inactive until resumed. Live mode shows matching DOM bounds, tag and dimensions before selection. Inspection, image selection, numbered pins, resizing, panning and review buttons use an arrow cursor; editors retain the caret. Input interception stays active during capture/decode and frozen review. Discard and Escape (from canvas, editor, detail review or iframe) exit directly, abort capture and clear this review's screenshot, comments and undo/redo history. Late capture results cannot revive it. Closing only the compact editor retains the current review. Structural history holds at most 20 snapshots; undo/redo preserves descriptions on surviving comment identities, while typing keeps native undo. No separate comment row consumes preview height: ordinary and review controls crossfade within the same 44px desktop / 48px narrow header, with inactive controls inert and iframe geometry unchanged.
-
-Comment visuals use Floe motion tokens and shared floating presence. Cards retain their last visible content through exit rather than disappearing on unmount; moving between selected objects interpolates card position. Hover outlines stay mounted and interpolate geometry in 100ms. Frozen images decode before presentation; thumbnail updates retain the preceding annotated image until the next export is ready. Contextual canvas guidance fades in when relevant. Reduced-motion preferences remove these transitions. Animation never changes input ownership or screenshot inclusion.
-
-A comment owns one description and one or more image regions. Further canvas clicks/drags and Add region extend the selected comment; New comment explicitly starts another description on the next placement. Users may place regions before writing, but every independent comment needs text to send. The compact editor has a neutral Comment heading, one removable chip per region, the screenshot thumbnail and input. Text tabs switch between independent comments without repeating region numbers in the heading. Floe avoids all selected bounds using measured card size; when space is insufficient it minimizes overlap within the visible boundary. Fit rendering uses the full viewport without reserving scrollbar width, preserving the live frame's scale. Detail review supports region editing, independent comments, removal, retake/upload for a single region, zoom and pan. A retained draft without a region receives its first placement without losing text. Coordinates stay in tooltips; version and zoom belong to detailed review. Mobile toolbar controls use 44px targets.
-
-Same-thread durable outbox queues independently of ordinary composer, including active runs. Submit only explicitly reviewed visual context; repair/comments inherit no unrelated resources. Unknown/pending never resubmits; permission/storage/input/admission guards apply. Selectors/text remain untrusted and source/build/install approval stays explicit. Persist only authenticated-draft text. Live hover invalidates on frame/geometry changes. Captured comments retain their historical image and artifact identity through resize, editor collapse and reload until explicit mode exit; Send uses those exact bytes and matching numbered references, never silently retargets the latest preview. Persistence errors block leaving; deletion clears snapshots after close.
+[Plugin visual comments](plugin-visual-comments.md) owns capture, grouped regions,
+editing, motion, cancellation and model-bound submission. Preview geometry and
+the running iframe remain stable throughout review.
 
 ## Decoration
 
@@ -61,4 +76,21 @@ Delete awaits preview close/revocation/platform removal; canceled close preserve
 
 # Evidence
 
-`PluginCanvasWorkflow.browser.test.tsx` verifies grouped and independent WebGL image comments, shared descriptions, region removal/undo, direct Escape/discard, legacy migration, persistence, mobile layouts and model-visible image/metadata correspondence; `TestAuthorCommentInteractionBrowser` verifies real Host DOM hover, pointer selection, intermediate motion frames, stable iframe geometry, reduced motion and the model-bound submission payload through the product UI (fixture submission callback). `PluginCreationAnimation.browser.test.tsx` checks unframed right-entry/left-exit and wrap, pen-tip alignment and weather ordering, connected die planes from flat to dimensional, randomized adjacent faces and settling, stable geometry and live static preferences in the browser. `PluginCreationWorkspace.browser.test.tsx` covers draft persistence, preview revision/install review, comments and cancellation; `PluginDraftLibrary.browser.test.tsx` covers live status/version replacement, unavailable refresh recovery, keyed focus/search, compact layout and accessibility. `TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion` exercises real canonical generation activity through the history HTTP route with a controlled provider; `TestPointThreadReadsUsePublishedSummaryReader` verifies authorized summary-only reads, and the author Host round trip verifies version replacement from published artifact bytes. Shell browser tests cover direct workspace/ancestor navigation through the registered creation guard. Navigation-only fixtures establish no model execution or build-stage streaming. The real creation-model runner described by [Flower plugin generation](../ai/flower-plugin-generation.md) separately qualifies model execution and installed surfaces.
+`PluginPreviewAccess.browser.test.tsx` verifies first-use blockers, exact settings
+targets, cancellation, fresh reads after in-flight requests, running-frame
+retention, changed-artifact fencing, reduced motion and localized themes.
+`TestAuthorFlowerBrowser` exercises the real Host and published SDK from zero
+grants through trusted review and automatic first opening, then model selection,
+native actions, mandatory confirmation, reload and mobile presentation with a
+deterministic provider. This fixture does not qualify arbitrary generated plugins.
+
+`PluginCreationAnimation.browser.test.tsx` checks illustration sequencing,
+geometry, randomized die faces and motion preferences. Workspace browser tests
+cover draft persistence, preview/install review and cancellation; library tests
+cover status/version updates, unavailable reads, retained focus and compact layout.
+`TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion` exercises
+canonical generation through the history HTTP route; summary-reader and author
+Host tests cover authorized metadata reads and published artifact versions.
+Shell tests cover guarded workspace/ancestor navigation. These navigation fixtures
+do not establish model execution; the [creation-model runner](../ai/flower-plugin-generation.md)
+qualifies that separately.

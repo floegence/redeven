@@ -1036,6 +1036,37 @@ export const enUS = defineDictionary({
       backToWorkbench: 'Back to Workbench',
       backToActivity: 'Back to Activity',
       creation: {
+        previewAccess: {
+          ready: {"title": "Ready to preview", "description": "Close settings to continue with the confirmed permissions."},
+          "permission": {
+            "title": "Preview needs permission",
+            "description": "Review this plugin’s access to open the preview."
+          },
+          "policy": {
+            "title": "Preview is restricted",
+            "description": "The current security policy blocks this preview. Granting more permissions will not remove the restriction."
+          },
+          "disabled": {
+            "title": "Preview is disabled",
+            "description": "This plugin instance is disabled. Review its status before continuing."
+          },
+          "package": {
+            "title": "This version needs attention",
+            "description": "The plugin’s interface or package is not ready to open. Review the diagnostics to identify what needs fixing."
+          },
+          "unavailable": {
+            "title": "Preview is unavailable",
+            "description": "The current preview could not be opened. Check its status to continue."
+          },
+          "managerRequired": "A user with management access needs to review these permissions.",
+          "details": "View diagnostics",
+          "review": "View permissions",
+          "check": "Check again",
+          "checking": "Checking preview access…",
+          "checkFailed": "Could not check access. Try again.",
+          "reviewing": "Review permissions in settings, then close settings to continue.",
+          "resume": "The preview will continue after permission review."
+        },
         capabilities: {
           "action": "Capabilities",
           "title": "Preview capabilities",
@@ -1457,6 +1488,9 @@ export const enUS = defineDictionary({
       permissionGranted: 'Granted',
       permissionNotGranted: 'Not granted',
       permission: {
+        flowerRead: {"label": "Read Flower conversations", "description": "Read this plugin’s Flower conversations and configuration."},
+        flowerManage: {"label": "Manage Flower conversations", "description": "Create, configure, change or delete this plugin’s Flower conversations."},
+        flowerExecute: {"label": "Run Flower", "description": "Send requests through this plugin’s Flower conversations using the configured model."},
         read: {
           label: 'Read data',
           description: 'Read data and status exposed by this plugin.',
