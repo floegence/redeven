@@ -7571,7 +7571,7 @@
         "comments": "Commentaires",
         "commentNumber": "Commentaire {number}",
         "sendComments": "Envoyer les commentaires ({count})",
-        "addComment": "Ajouter un commentaire",
+        "addComment": "Nouveau commentaire",
         "removeComment": "Supprimer le commentaire {number}",
         "imageRegion": "Zone de l’image",
         "commentMode": "Mode commentaire",
@@ -7580,12 +7580,12 @@
         "frozenCommentHint": "Capture figée · Cliquez ou faites glisser pour commenter",
         "placeCommentHint": "Cliquez ou faites glisser sur la capture pour placer un commentaire.",
         "commentsIncomplete": "Saisissez du texte dans chaque commentaire avant l’envoi.",
-        "commentLimit": "Cette capture contient 20 commentaires. Supprimez-en un pour en ajouter un autre.",
+        "commentLimit": "Cette capture contient 20 zones. Supprimez-en une pour en ajouter une autre.",
         "undo": "Annuler",
         "undoComment": "Annuler la modification du commentaire",
         "redoComment": "Rétablir la modification du commentaire",
-        "cancelAll": "Tout annuler",
-        "cancelAllComments": "Annuler tous les commentaires",
+        "cancelAll": "Abandonner",
+        "cancelAllComments": "Abandonner les commentaires et quitter",
         "done": "Terminer",
         "screenshotReview": "Revue de la capture",
         "reviewComments": "Voir les commentaires ({count})",
@@ -7607,7 +7607,12 @@
           "noBlockers": "Aucun obstacle d’accès détecté",
           "confirmation": "Confirmation requise à l’utilisation",
           "permissions": "Voir les autorisations"
-        }
+        },
+        "regions": "Zones",
+        "selectRegion": "Sélectionner la zone {number}",
+        "removeRegion": "Supprimer la zone {number}",
+        "addRegion": "Ajouter une zone",
+        "addRegionHint": "Cliquez ou faites glisser pour ajouter une zone à ce commentaire."
       },
       "addPlugin": "Ajouter un plugin"
     },

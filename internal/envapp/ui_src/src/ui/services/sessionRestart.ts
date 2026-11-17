@@ -43,11 +43,11 @@ export async function captureSessionRestartState(coordinator: FlowerComposerDraf
     pluginDrafts: await Promise.all(pluginDrafts.map(async entry => ({ ...entry,
       composer: entry.composer ? await saveDraft(entry.composer, ['plugin', entry.id]) : undefined,
       comment: entry.comment ? await (async (): Promise<SavedComment> => {
-        if (!entry.comment!.capture) return { schema: 2, comments: entry.comment!.comments };
+        if (!entry.comment!.capture) return { schema: 3, comments: entry.comment!.comments };
         const { original, ...capture } = entry.comment!.capture;
         const fileID = JSON.stringify(['plugin-comment', entry.id]);
         files.push({ id: fileID, name: original.name, type: original.type, lastModified: original.lastModified, bytes: new Uint8Array(await original.arrayBuffer()) });
-        return { schema: 2, comments: entry.comment!.comments, capture: { ...capture, fileID } };
+        return { schema: 3, comments: entry.comment!.comments, capture: { ...capture, fileID } };
       })() : undefined,
     }))),
   };

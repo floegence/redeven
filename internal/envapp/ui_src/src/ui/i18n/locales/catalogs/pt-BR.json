@@ -7571,7 +7571,7 @@
         "comments": "Comentários",
         "commentNumber": "Comentário {number}",
         "sendComments": "Enviar comentários ({count})",
-        "addComment": "Adicionar comentário",
+        "addComment": "Novo comentário",
         "removeComment": "Remover comentário {number}",
         "imageRegion": "Área da imagem",
         "commentMode": "Modo de comentários",
@@ -7580,12 +7580,12 @@
         "frozenCommentHint": "Captura fixa · Clique ou arraste para comentar",
         "placeCommentHint": "Clique ou arraste na captura para posicionar um comentário.",
         "commentsIncomplete": "Escreva o texto de cada comentário antes de enviar.",
-        "commentLimit": "Esta captura tem 20 comentários. Remova um para adicionar outro.",
+        "commentLimit": "Esta captura tem 20 áreas. Remova uma para adicionar outra.",
         "undo": "Desfazer",
         "undoComment": "Desfazer alteração do comentário",
         "redoComment": "Refazer alteração do comentário",
-        "cancelAll": "Cancelar tudo",
-        "cancelAllComments": "Cancelar todos os comentários",
+        "cancelAll": "Descartar",
+        "cancelAllComments": "Descartar comentários e sair",
         "done": "Concluir",
         "screenshotReview": "Revisão da captura",
         "reviewComments": "Ver comentários ({count})",
@@ -7607,7 +7607,12 @@
           "noBlockers": "Nenhum impedimento de acesso encontrado",
           "confirmation": "Exige confirmação ao usar",
           "permissions": "Ver permissões"
-        }
+        },
+        "regions": "Áreas",
+        "selectRegion": "Selecionar área {number}",
+        "removeRegion": "Remover área {number}",
+        "addRegion": "Adicionar área",
+        "addRegionHint": "Clique ou arraste para adicionar uma área a este comentário."
       },
       "addPlugin": "Adicionar plugin"
     },

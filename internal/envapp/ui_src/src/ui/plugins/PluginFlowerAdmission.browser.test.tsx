@@ -28,13 +28,13 @@ function embedded(base: ReturnType<typeof adapter>, threadID?: string, contextAc
   });
   return { surface, parts: () => parts };
 }
-it.each([1, 2])('renders a schema %i comment card across compaction and keeps the original expandable', async schema => {
+it.each([1, 2, 3])('renders a schema %i comment card across compaction and keeps the original expandable', async schema => {
   const canvas = document.createElement('canvas'); canvas.width = 240; canvas.height = 160;
   const paint = canvas.getContext('2d')!; paint.fillStyle = '#235571'; paint.fillRect(0, 0, 240, 160);
   const image = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!)));
   const snapshot = thread({ thread_id: 'thread-1', messages: [{ id: 'frozen-comment', turn_id: 'comment-turn', thread_id: 'thread-1', role: 'user', status: 'complete', created_at_ms: 1000,
     content: 'Fix the marked roof', blocks: [{ type: 'image', src: 'https://example.test/comment.png', alt: 'comment.png' }, { type: 'image', src: 'https://example.test/original.png', alt: 'comment-original.png' }],
-    references: [{ reference_id: 'comment-ref', kind: 'text', label: 'Comment', text: JSON.stringify({ visual_comment: { schema, version: '0.1.7', ...(schema === 1 ? { annotation: { kind: 'point', x: 80, y: 80 } } : { comments: [{ marker: 1, text: 'Refine roof', annotation: { kind: 'point', x: 80, y: 80 } }, { marker: 2, text: 'Spacing', annotation: { kind: 'rectangle', x: 120, y: 80, width: 30, height: 40 } }] }),
+    references: [{ reference_id: 'comment-ref', kind: 'text', label: 'Comment', text: JSON.stringify({ visual_comment: { schema, version: '0.1.7', ...(schema === 1 ? { annotation: { kind: 'point', x: 80, y: 80 } } : schema === 3 ? { comments: [{ text: 'Refine both roofs', regions: [{ marker: 1, annotation: { kind: 'point', x: 80, y: 80 } }, { marker: 2, annotation: { kind: 'rectangle', x: 120, y: 80, width: 30, height: 40 } }] }] } : { comments: [{ marker: 1, text: 'Refine roof', annotation: { kind: 'point', x: 80, y: 80 } }, { marker: 2, text: 'Spacing', annotation: { kind: 'rectangle', x: 120, y: 80, width: 30, height: 40 } }] }),
       original_name: 'comment-original.png', annotated_name: 'comment.png', original_sha256: 'a'.repeat(64), annotated_sha256: 'b'.repeat(64) } }) }] }],
     timeline_decorations: [{ decoration_id: 'comment-compact', kind: 'context_compaction', ordinal: 2,
       anchor: { target_kind: 'message', message_id: 'frozen-comment', edge: 'after' }, compaction: { operation_id: 'comment-compact', turn_id: 'comment-turn', canonical_ordinal: 2, phase: 'complete', status: 'compacted', tokens_before: 1000, tokens_after_estimate: 100, updated_at_ms: 1001 } }],

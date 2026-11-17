@@ -7567,7 +7567,7 @@
         "comments": "댓글",
         "commentNumber": "댓글 {number}",
         "sendComments": "댓글 보내기 ({count})",
-        "addComment": "댓글 추가",
+        "addComment": "새 댓글",
         "removeComment": "댓글 {number} 삭제",
         "imageRegion": "이미지 영역",
         "commentMode": "댓글 모드",
@@ -7576,12 +7576,12 @@
         "frozenCommentHint": "고정된 스크린샷 · 클릭하거나 드래그하여 댓글 추가",
         "placeCommentHint": "스크린샷을 클릭하거나 드래그하여 댓글 위치를 선택하세요.",
         "commentsIncomplete": "보내기 전에 모든 댓글에 내용을 입력하세요.",
-        "commentLimit": "이 스크린샷에는 댓글이 20개 있습니다. 새 댓글을 추가하려면 하나를 삭제하세요.",
+        "commentLimit": "이 스크린샷에는 영역이 20개 있습니다. 추가하려면 하나를 제거하세요.",
         "undo": "실행 취소",
         "undoComment": "댓글 작업 실행 취소",
         "redoComment": "댓글 작업 다시 실행",
-        "cancelAll": "모두 취소",
-        "cancelAllComments": "모든 댓글 취소",
+        "cancelAll": "버리기",
+        "cancelAllComments": "댓글을 버리고 종료",
         "done": "완료",
         "screenshotReview": "스크린샷 검토",
         "reviewComments": "댓글 보기 ({count})",
@@ -7603,7 +7603,12 @@
           "noBlockers": "접근을 막는 조건이 발견되지 않음",
           "confirmation": "사용 시 확인 필요",
           "permissions": "권한 보기"
-        }
+        },
+        "regions": "선택 영역",
+        "selectRegion": "영역 {number} 선택",
+        "removeRegion": "영역 {number} 제거",
+        "addRegion": "영역 추가",
+        "addRegionHint": "클릭하거나 드래그하여 이 댓글에 영역을 추가하세요."
       },
       "addPlugin": "플러그인 추가"
     },

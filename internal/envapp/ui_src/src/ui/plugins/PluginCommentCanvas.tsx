@@ -4,7 +4,7 @@ import { ImageAnnotationSurface, type ImageAnnotation } from '@floegence/floe-we
 import { createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import type { PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { useI18n } from '../i18n';
-import type { PluginCommentSnapshot } from './pluginCommentSnapshot';
+import { pluginCommentRegions, type PluginCommentSnapshot } from './pluginCommentSnapshot';
 
 /** Host presentation only. The platform owns iframe inspection and input interception. */
 export function PluginCommentCanvas(props: {
@@ -15,8 +15,9 @@ export function PluginCommentCanvas(props: {
   capturing: boolean;
   editing: boolean;
   sending: boolean;
+  newComment: boolean;
   onAdd: (annotation: ImageAnnotation) => void;
-  onSelect: (index: number) => void;
+  onSelect: (index: number, region: number) => void;
 }): JSX.Element {
   const i18n = useI18n();
   const [url, setURL] = createSignal('');
@@ -57,7 +58,7 @@ export function PluginCommentCanvas(props: {
   const hoverVisible = () => props.active && Boolean(hoverBox()) && !props.draft.capture && !props.capturing;
   const renderedComments = createMemo<PluginCommentSnapshot['comments']>(previous =>
     props.active && props.draft.capture ? props.draft.comments : previous ?? []);
-  const placedComments = () => renderedComments().flatMap((comment, index) => comment.annotation ? [{ annotation: comment.annotation, index }] : []);
+  const placedComments = () => pluginCommentRegions({ schema: 3, comments: renderedComments() });
   const annotations = () => placedComments().map(comment => comment.annotation);
   const label = () => {
     const hover = props.hover;
@@ -70,7 +71,7 @@ export function PluginCommentCanvas(props: {
       <div ref={setFrozenElement} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
         <ImageAnnotationSurface src={url()} width={renderedCapture()!.width} height={renderedCapture()!.height}
           label={i18n.t('uiCopy.plugin.creation.frozenFrame')} annotations={annotations()} marker={annotations().length + 1} cursor="default"
-          onSelect={index => props.onSelect(placedComments()[index].index)} onChange={props.onAdd} disabled={props.sending} />
+          onSelect={index => props.onSelect(placedComments()[index].commentIndex, placedComments()[index].regionIndex)} onChange={props.onAdd} disabled={props.sending} />
       </div>
     </Show>
       <div class="plugin-comment-hover" data-plugin-comment-hover={hoverVisible() ? '' : undefined} data-visible={hoverVisible()} aria-hidden={!hoverVisible()} data-flower-capture-exclude style={hoverGeometry()}>
@@ -82,7 +83,7 @@ export function PluginCommentCanvas(props: {
     <Show when={guidance.mounted()}>
       <div ref={setGuidanceElement} class="plugin-comment-guidance" data-floating-presence={guidance.state()} data-flower-capture-exclude role="status">
         <Show when={props.draft.capture} fallback={<MousePointer2 size={14} />}><Scan size={14} /></Show>
-        <span>{i18n.t(props.draft.capture ? 'uiCopy.plugin.creation.placeCommentHint' : 'uiCopy.plugin.creation.selectCommentHint')}</span>
+        <span>{i18n.t(props.draft.capture ? (props.newComment ? 'uiCopy.plugin.creation.placeCommentHint' : 'uiCopy.plugin.creation.addRegionHint') : 'uiCopy.plugin.creation.selectCommentHint')}</span>
         <kbd>{i18n.t('shell.framework.escape')}</kbd>
       </div>
     </Show>

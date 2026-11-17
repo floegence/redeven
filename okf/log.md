@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-17: Group visual regions under shared descriptions; preserve fitted screenshot scale, avoid selected bounds, and discard the complete review on Escape or explicit exit. Migrate released local drafts without changing image bytes.
+
 - 2026-11-17: Preserve each placed screenshot annotation before description entry; document multi-region drafting, explicit removal, restart retention, complete numbered submission and upstream-owned arrow cursors during review.
 - 2026-11-17: Added released author references and exact preview capability inspection, distinguishing method declarations, grants and policy; documented trusted permission navigation and first-use configuration acceptance.
 - 2026-11-17: Reduced Flower context to local working facts, removed repeated device-location comparisons and automatic environment-skill injection, and documented target-preserving CLI qualification.

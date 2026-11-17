@@ -7567,7 +7567,7 @@
         "comments": "评论",
         "commentNumber": "评论 {number}",
         "sendComments": "发送评论（{count}）",
-        "addComment": "添加评论",
+        "addComment": "新建评论",
         "removeComment": "删除评论 {number}",
         "imageRegion": "图像区域",
         "commentMode": "评论模式",
@@ -7576,12 +7576,12 @@
         "frozenCommentHint": "已冻结截图 · 单击或拖动添加评论",
         "placeCommentHint": "在截图上单击或拖动，选择评论位置。",
         "commentsIncomplete": "请为每条评论填写内容后再发送。",
-        "commentLimit": "这张截图已有 20 条评论，请先删除一条再添加。",
+        "commentLimit": "这张截图已有 20 个选区，请先移除一个再添加。",
         "undo": "撤销",
         "undoComment": "撤销评论操作",
         "redoComment": "重做评论操作",
-        "cancelAll": "全部取消",
-        "cancelAllComments": "取消全部评论",
+        "cancelAll": "放弃",
+        "cancelAllComments": "放弃评论并退出",
         "done": "完成",
         "screenshotReview": "截图审阅",
         "reviewComments": "查看评论（{count}）",
@@ -7603,7 +7603,12 @@
           "noBlockers": "未发现访问限制",
           "confirmation": "使用时需要确认",
           "permissions": "查看权限"
-        }
+        },
+        "regions": "选区",
+        "selectRegion": "选择选区 {number}",
+        "removeRegion": "移除选区 {number}",
+        "addRegion": "添加选区",
+        "addRegionHint": "点击或框选，将更多区域加入这条评论。"
       },
       "addPlugin": "新增插件"
     },

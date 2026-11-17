@@ -13,7 +13,7 @@ it('preserves the original screenshot bytes, version and exact rectangle through
   canvas.getContext('2d')!.fillRect(0, 0, 640, 360);
   const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!)));
   const original = new File([blob], 'original.png', { type: 'image/png', lastModified: 123 });
-  const comment: PluginCommentSnapshot = { schema: 2, comments: [{ id: 'roof', text: 'Keep the selected roof', annotation: { kind: 'rectangle', x: 123.25, y: 45.5, width: 67.5, height: 89.25 } }, { id: 'sky', text: 'Keep the sky', annotation: { kind: 'point', x: 500, y: 20 } }], capture: {
+  const comment: PluginCommentSnapshot = { schema: 3, comments: [{ id: 'roof', text: 'Keep the selected roof', regions: [{ annotation: { kind: 'rectangle', x: 123.25, y: 45.5, width: 67.5, height: 89.25 } }, { annotation: { kind: 'point', x: 250, y: 50 } }] }, { id: 'sky', text: 'Keep the sky', regions: [{ annotation: { kind: 'point', x: 500, y: 20 } }] }], capture: {
     original, sha256: await screenshotSHA256(original), width: 640, height: 360, artifactID: 'village-build-7', generation: 4,
     version: '0.1.7', capturedAt: '2026-11-11T00:00:00.000Z', source: 'capture',
   } };
@@ -24,7 +24,7 @@ it('preserves the original screenshot bytes, version and exact rectangle through
     await removePluginComposer(id);
     await restoreSessionRestartState(coordinator, state);
     const restored = (await loadPluginComment(id))!;
-    expect(restored).toMatchObject({ schema: 2, comments: comment.comments, capture: { ...comment.capture, original: expect.any(File) } });
+    expect(restored).toMatchObject({ schema: 3, comments: comment.comments, capture: { ...comment.capture, original: expect.any(File) } });
     expect(await screenshotSHA256(restored.capture!.original)).toBe(comment.capture!.sha256);
     expect(restored.capture!.original.lastModified).toBe(123);
     await expect(restoreSessionRestartState(coordinator, { ...state, files: [] })).rejects.toThrow('missing a comment screenshot');

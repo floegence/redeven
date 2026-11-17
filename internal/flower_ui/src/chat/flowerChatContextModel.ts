@@ -87,14 +87,16 @@ function visualCommentPreview(text: string): string | undefined {
   try {
     const visual = JSON.parse(text)?.visual_comment;
     if (typeof visual?.version !== 'string') return;
-    if (visual.schema === 2) {
-      if (!Array.isArray(visual.comments) || !visual.comments.length || visual.comments.length > 20
-        || !visual.comments.every((comment: { marker?: number; annotation?: { kind?: string; x?: number; y?: number } }, index: number) =>
+    if (visual.schema === 2 || visual.schema === 3) {
+      if (!Array.isArray(visual.comments) || !visual.comments.length || visual.comments.length > 20) return;
+      if (visual.schema === 3 && !visual.comments.every((comment: { regions?: unknown[] }) => Array.isArray(comment?.regions) && comment.regions.length)) return;
+      const regions = visual.schema === 3 ? visual.comments.flatMap((comment: { regions: unknown[] }) => comment.regions) : visual.comments;
+      if (!regions.length || regions.length > 20 || !regions.every((comment: { marker?: number; annotation?: { kind?: string; x?: number; y?: number } }, index: number) =>
           comment?.marker === index + 1 && comment.annotation && ['point', 'rectangle'].includes(comment.annotation.kind ?? '')
           && [comment.annotation.x, comment.annotation.y].every(Number.isFinite))) return;
-      const markers = visual.comments.slice(0, 3).map((comment: { marker: number; annotation: { x: number; y: number } }) =>
+      const markers = regions.slice(0, 3).map((comment: { marker: number; annotation: { x: number; y: number } }) =>
         `${comment.marker} · ${Math.round(comment.annotation.x)}, ${Math.round(comment.annotation.y)}`).join(' / ');
-      return `${visual.version} · ${markers}${visual.comments.length > 3 ? ' …' : ''}`;
+      return `${visual.version} · ${markers}${regions.length > 3 ? ' …' : ''}`;
     }
     if (visual.schema !== 1 || !visual.annotation || !['point', 'rectangle'].includes(visual.annotation.kind)
       || ![visual.annotation.x, visual.annotation.y].every(Number.isFinite)) return;
@@ -109,7 +111,7 @@ export function visualCommentOriginalName(references: readonly FlowerMessageRefe
     if (reference.kind !== 'text' || !reference.text) continue;
     try {
       const value = JSON.parse(reference.text)?.visual_comment;
-      if ([1, 2].includes(value?.schema) && value.annotated_name === 'comment.png' && value.original_name === 'comment-original.png'
+      if ([1, 2, 3].includes(value?.schema) && value.annotated_name === 'comment.png' && value.original_name === 'comment-original.png'
         && /^[a-f0-9]{64}$/.test(value.original_sha256) && /^[a-f0-9]{64}$/.test(value.annotated_sha256)) return value.original_name;
     } catch { /* Ordinary text is not a visual comment. */ }
   }

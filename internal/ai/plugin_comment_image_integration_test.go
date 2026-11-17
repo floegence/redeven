@@ -21,7 +21,7 @@ import (
 )
 
 func TestPluginCommentImagesReachProviderAndRetainOriginalsAfterRestart(t *testing.T) {
-	for _, schema := range []int{1, 2} {
+	for _, schema := range []int{1, 2, 3} {
 		t.Run(fmt.Sprint(schema), func(t *testing.T) { testPluginCommentImagesReachProvider(t, schema) })
 	}
 }
@@ -68,6 +68,14 @@ func testPluginCommentImagesReachProvider(t *testing.T, schema int) {
 			{"marker": 2, "text": "Increase the spacing", "annotation": map[string]any{"kind": "rectangle", "x": 200, "y": 120, "width": 80, "height": 40}},
 		}
 	}
+	if schema == 3 {
+		delete(visual, "annotation")
+		visual["coordinate_system"] = "original-image-pixels"
+		visual["comments"] = []map[string]any{{"text": "Refine both regions together", "regions": []map[string]any{
+			{"marker": 1, "annotation": map[string]any{"kind": "point", "x": 80, "y": 80}, "dom_target": map[string]any{"tag": "button", "text": "Save"}},
+			{"marker": 2, "annotation": map[string]any{"kind": "rectangle", "x": 200, "y": 120, "width": 80, "height": 40}},
+		}}}
+	}
 	metadata, err := json.Marshal(map[string]any{"visual_comment": visual})
 	if err != nil {
 		t.Fatal(err)
@@ -102,6 +110,13 @@ func testPluginCommentImagesReachProvider(t *testing.T, schema int) {
 				for _, fact := range []string{"Refine the button", "Increase the spacing", "dom_target", "original-image-pixels"} {
 					if !bytes.Contains(raw, []byte(fact)) {
 						t.Errorf("provider omitted numbered comment fact: %s", fact)
+					}
+				}
+			}
+			if schema == 3 {
+				for _, fact := range []string{"Refine both regions together", "regions", "dom_target", "original-image-pixels"} {
+					if !bytes.Contains(raw, []byte(fact)) {
+						t.Errorf("provider omitted grouped comment fact: %s", fact)
 					}
 				}
 			}

@@ -7576,12 +7576,12 @@
         "frozenCommentHint": "已凍結螢幕截圖 · 按一下或拖曳以新增評論",
         "placeCommentHint": "在螢幕截圖上按一下或拖曳，選擇評論位置。",
         "commentsIncomplete": "請為每則評論填寫內容後再傳送。",
-        "commentLimit": "這張螢幕截圖已有 20 則評論，請先刪除一則再新增。",
+        "commentLimit": "這張截圖已有 20 個區域，請先移除一個再新增。",
         "undo": "復原",
         "undoComment": "復原評論操作",
         "redoComment": "重做評論操作",
-        "cancelAll": "全部取消",
-        "cancelAllComments": "取消全部評論",
+        "cancelAll": "放棄",
+        "cancelAllComments": "放棄評論並退出",
         "done": "完成",
         "screenshotReview": "截圖檢閱",
         "reviewComments": "查看評論（{count}）",
@@ -7603,7 +7603,12 @@
           "noBlockers": "未發現存取阻礙",
           "confirmation": "使用時需要確認",
           "permissions": "檢視權限"
-        }
+        },
+        "regions": "選取區域",
+        "selectRegion": "選擇區域 {number}",
+        "removeRegion": "移除區域 {number}",
+        "addRegion": "新增區域",
+        "addRegionHint": "點擊或框選，將更多區域加入這則評論。"
       },
       "addPlugin": "新增外掛"
     },

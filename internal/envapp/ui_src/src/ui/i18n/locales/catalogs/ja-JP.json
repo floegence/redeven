@@ -7567,7 +7567,7 @@
         "comments": "コメント",
         "commentNumber": "コメント {number}",
         "sendComments": "コメントを送信（{count}）",
-        "addComment": "コメントを追加",
+        "addComment": "新しいコメント",
         "removeComment": "コメント {number} を削除",
         "imageRegion": "画像の領域",
         "commentMode": "コメントモード",
@@ -7576,12 +7576,12 @@
         "frozenCommentHint": "固定したスクリーンショット · クリックやドラッグでコメントを追加",
         "placeCommentHint": "スクリーンショットをクリックまたはドラッグしてコメントの位置を選択してください。",
         "commentsIncomplete": "送信する前にすべてのコメントに内容を入力してください。",
-        "commentLimit": "このスクリーンショットには20件のコメントがあります。追加するには1件削除してください。",
+        "commentLimit": "このスクリーンショットには20個の範囲があります。追加するには1つ削除してください。",
         "undo": "元に戻す",
         "undoComment": "コメント操作を元に戻す",
         "redoComment": "コメント操作をやり直す",
-        "cancelAll": "すべて取消",
-        "cancelAllComments": "すべてのコメントを取り消す",
+        "cancelAll": "破棄",
+        "cancelAllComments": "コメントを破棄して終了",
         "done": "完了",
         "screenshotReview": "スクリーンショットの確認",
         "reviewComments": "コメントを表示（{count}）",
@@ -7603,7 +7603,12 @@
           "noBlockers": "アクセスを妨げる条件は見つかりませんでした",
           "confirmation": "使用時に確認が必要",
           "permissions": "権限を表示"
-        }
+        },
+        "regions": "選択範囲",
+        "selectRegion": "範囲 {number} を選択",
+        "removeRegion": "範囲 {number} を削除",
+        "addRegion": "範囲を追加",
+        "addRegionHint": "クリックまたはドラッグして、このコメントに範囲を追加します。"
       },
       "addPlugin": "プラグインを追加"
     },

@@ -7571,7 +7571,7 @@
         "comments": "Kommentare",
         "commentNumber": "Kommentar {number}",
         "sendComments": "Kommentare senden ({count})",
-        "addComment": "Kommentar hinzufügen",
+        "addComment": "Neuer Kommentar",
         "removeComment": "Kommentar {number} entfernen",
         "imageRegion": "Bildbereich",
         "commentMode": "Kommentarmodus",
@@ -7580,12 +7580,12 @@
         "frozenCommentHint": "Fixierter Screenshot · Klicken oder ziehen, um zu kommentieren",
         "placeCommentHint": "Klicken oder ziehen Sie im Screenshot, um einen Kommentar zu platzieren.",
         "commentsIncomplete": "Geben Sie vor dem Senden für jeden Kommentar einen Text ein.",
-        "commentLimit": "Dieser Screenshot enthält 20 Kommentare. Entfernen Sie einen, um einen weiteren hinzuzufügen.",
+        "commentLimit": "Dieser Screenshot enthält 20 Bereiche. Entfernen Sie einen, um einen weiteren hinzuzufügen.",
         "undo": "Rückgängig",
         "undoComment": "Kommentaränderung rückgängig machen",
         "redoComment": "Kommentaränderung wiederholen",
-        "cancelAll": "Alle verwerfen",
-        "cancelAllComments": "Alle Kommentare verwerfen",
+        "cancelAll": "Verwerfen",
+        "cancelAllComments": "Kommentare verwerfen und beenden",
         "done": "Fertig",
         "screenshotReview": "Screenshot prüfen",
         "reviewComments": "Kommentare ansehen ({count})",
@@ -7607,7 +7607,12 @@
           "noBlockers": "Keine Zugriffshindernisse festgestellt",
           "confirmation": "Bestätigung bei Verwendung erforderlich",
           "permissions": "Berechtigungen anzeigen"
-        }
+        },
+        "regions": "Bereiche",
+        "selectRegion": "Bereich {number} auswählen",
+        "removeRegion": "Bereich {number} entfernen",
+        "addRegion": "Bereich hinzufügen",
+        "addRegionHint": "Klicken oder ziehen, um diesem Kommentar einen Bereich hinzuzufügen."
       },
       "addPlugin": "Plugin hinzufügen"
     },

@@ -54,6 +54,19 @@ describe('Flower chat linked context parser', () => {
     expect(admitted.action).toMatchObject({ body: text });
     expect(visualCommentOriginalName([reference])).toBe('comment-original.png');
   });
+  it('keeps grouped region references compact through admission and discloses the original screenshot', () => {
+    const text = JSON.stringify({ visual_comment: { schema: 3, version: '1.0.1', comments: [{ text: 'Refine both roofs', regions: [
+      { marker: 1, annotation: { kind: 'point', x: 100, y: 200 } },
+      { marker: 2, annotation: { kind: 'rectangle', x: 300, y: 400, width: 50, height: 30 } },
+    ] }], original_name: 'comment-original.png', annotated_name: 'comment.png', original_sha256: 'a'.repeat(64), annotated_sha256: 'b'.repeat(64) } });
+    const reference = { reference_id: 'grouped', kind: 'text' as const, label: 'Comment', text };
+    const admitted = parseChatMessageReferences([reference])!.chips[0];
+    const queued = parseChatContextAction({ ...baseAction, context: [{ kind: 'text_snapshot', title: 'Comment', content: text }] })!.chips[0];
+    expect(admitted.detail).toBe('1.0.1 · 1 · 100, 200 / 2 · 300, 400');
+    expect(queued.detail).toBe(admitted.detail);
+    expect(admitted.action).toMatchObject({ body: text });
+    expect(visualCommentOriginalName([reference])).toBe('comment-original.png');
+  });
   it('preserves restored reference kinds and truncation before canonical send confirmation', () => {
     const display = parseChatContextAction({ ...baseAction, source: { surface: 'flower_composer' }, context: [
       { kind: 'reference_snapshot', reference_snapshot: { kind: 'terminal', label: 'Build output', text: 'captured output', truncated: true } },

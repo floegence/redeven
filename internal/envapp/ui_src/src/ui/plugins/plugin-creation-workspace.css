@@ -141,7 +141,7 @@
 .plugin-comment-count { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; width: 44px; height: 28px; border-radius: var(--floe-radius-control); cursor: pointer; }
 .plugin-comment-count > span, .plugin-comment-entry-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--foreground); background: var(--muted); }
 .plugin-comment-count:hover { background: var(--floe-state-hover); }
-.plugin-comment-count:focus-visible, .plugin-comment-number-strip > button:focus-visible, .plugin-comment-list li > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.plugin-comment-count:focus-visible, .plugin-comment-group-strip > button:focus-visible, .plugin-comment-list li > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .plugin-comment-guidance { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); width: max-content; padding: 8px 11px; border-radius: 8px; color: var(--muted-foreground); background: var(--popover); border: 1px solid var(--floe-line); box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 5%, transparent); font-size: 11px; pointer-events: none; }
 .plugin-comment-guidance > svg { flex: none; color: var(--foreground); }
 .plugin-comment-guidance kbd { margin-left: 4px; padding: 1px 4px; border: 1px solid var(--floe-line); border-radius: 3px; font-size: 10px; line-height: 1.5; font-family: inherit; }
@@ -159,7 +159,6 @@
    coordinates and version stay in screenshot inspection rather than the card. */
 .plugin-snapshot-comment { width: min(344px, var(--floe-prompt-max-width, calc(100vw - 16px))); }
 .plugin-snapshot-comment .floe-prompt-card-icon { width: 20px; height: 20px; }
-.plugin-comment-card-marker { display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 6px; color: var(--info-foreground); background: var(--info); font-size: 10px; font-weight: 600; }
 .plugin-snapshot-comment .floe-prompt-card-input { min-height: 74px; padding-top: 12px; font-size: 12px; }
 .plugin-snapshot-comment .floe-prompt-card-actions { border-top: 1px solid var(--floe-line); padding-top: 8px; }
 .plugin-snapshot-comment .floe-prompt-card-tools { gap: 2px; }
@@ -168,14 +167,14 @@
 .plugin-comment-attachment { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 7px; margin-top: 3px; text-align: left; border-radius: 8px; background: var(--floe-well); cursor: zoom-in; }
 .plugin-comment-attachment:hover:not(:disabled) { background: var(--floe-state-hover); }
 .plugin-comment-attachment:disabled { cursor: default; }
-.plugin-comment-attachment-image { display: grid; place-items: center; flex: none; width: 56px; height: 42px; overflow: hidden; border-radius: 4px; background: var(--muted); color: var(--muted-foreground); }
+.plugin-comment-attachment-image { display: grid; place-items: center; flex: none; width: 42px; height: 32px; overflow: hidden; border-radius: 4px; background: var(--muted); color: var(--muted-foreground); }
 .plugin-comment-attachment-image img { width: 100%; height: 100%; object-fit: contain; }
 .plugin-comment-attachment-expand { flex: none; margin: 0 3px 0 auto; color: var(--muted-foreground); }
 .plugin-comment-attachment-description { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 10px; color: var(--muted-foreground); }
 .plugin-comment-attachment-description strong { font-size: 11px; font-weight: 500; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plugin-comment-number-strip { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; }
-.plugin-comment-number-strip > button, .plugin-comment-number { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 500; background: var(--muted); color: var(--muted-foreground); cursor: pointer; }
-.plugin-comment-number-strip > button[aria-pressed='true'], .plugin-comment-list li[data-active='true'] .plugin-comment-number { background: var(--info); color: var(--info-foreground); }
+.plugin-comment-group-strip { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; }
+.plugin-comment-group-strip > button { display: grid; place-items: center; flex: none; padding: 0 8px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 500; background: var(--muted); color: var(--muted-foreground); cursor: pointer; }
+.plugin-comment-group-strip > button[aria-pressed='true'] { background: var(--info); color: var(--info-foreground); }
 /* Review controls share the canvas's arrow; text editors retain their caret. */
 .plugin-comment-toolbar button, .plugin-snapshot-comment button, .plugin-comment-detail button { cursor: default; }
 .plugin-snapshot-error { font-size: 12px; color: var(--error); }
@@ -208,7 +207,7 @@
 @media (max-width: 720px) {
   .plugin-comment-toolbar { padding: 0 8px; gap: 2px; }
   .plugin-creation-standard-toolbar { gap: 2px; }
-  .plugin-comment-toolbar .plugin-comment-done-label, .plugin-comment-toolbar .plugin-comment-discard svg { display: none; }
+  .plugin-comment-toolbar .plugin-comment-discard svg { display: none; }
   .plugin-comment-toolbar .plugin-comment-mode-name, .plugin-comment-toolbar[data-captured='true'] .plugin-comment-toolbar-status > svg { display: none; }
   .plugin-comment-toolbar button { min-height: 44px; min-width: 44px; padding-inline: 6px; }
   .plugin-comment-action-divider { margin-inline: 2px; }
@@ -220,12 +219,12 @@
   .plugin-comment-review-sidebar { border-left: 0; border-top: 1px solid var(--floe-line); max-height: 32dvh; padding: 12px; }
   .plugin-comment-detail-editor textarea { min-height: 90px; }
   .plugin-snapshot-toolbar button { min-width: 44px; min-height: 44px; }
-  .plugin-comment-number-strip > button { width: 36px; height: 36px; }
+  .plugin-comment-group-strip > button { min-height: 36px; }
   .plugin-snapshot-comment .floe-prompt-card-input { font-size: 14px; }
 }
 @media (forced-colors: active) {
   .plugin-comment-hover { border-color: Highlight; background: transparent; }
-  .plugin-comment-hover-label, .plugin-comment-card-marker, .plugin-comment-number-strip > button[aria-pressed='true'] { color: HighlightText; background: Highlight; }
+  .plugin-comment-hover-label, .plugin-comment-group-strip > button[aria-pressed='true'] { color: HighlightText; background: Highlight; }
 }
 
 /* Geometry follows the pointer without remounting. Input capture remains exact;
@@ -238,3 +237,18 @@
 @media (prefers-reduced-motion: reduce) {
   .plugin-creation-standard-toolbar, .plugin-comment-toolbar, .plugin-comment-hover, .plugin-comment-guidance, .plugin-comment-frozen-canvas, .floe-prompt-card-positioner:has(.plugin-snapshot-comment) { transition: none; }
 }
+
+/* Each selected region appears once in the card and shares its comment text. */
+.plugin-comment-region-controls { display: flex; align-items: center; gap: 8px; padding: 2px 0 6px; }
+.plugin-comment-region-controls > button { flex: none; margin-left: auto; font-size: 11px; }
+.plugin-comment-region-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.plugin-comment-region-chip { display: inline-flex; align-items: center; border: 1px solid var(--floe-line); border-radius: 6px; background: var(--floe-well); color: var(--muted-foreground); transition: color var(--floe-duration-fast), background var(--floe-duration-fast), border-color var(--floe-duration-fast); }
+.plugin-comment-region-chip[data-active='true'] { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, var(--floe-line)); background: color-mix(in srgb, var(--info) 10%, var(--background)); }
+.plugin-comment-region-chip button { display: grid; place-items: center; height: 25px; min-width: 25px; border-radius: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.plugin-comment-region-chip button:last-child { min-width: 20px; color: var(--muted-foreground); }
+.plugin-comment-region-chip button:hover { background: var(--floe-state-hover); }
+.plugin-comment-region-chip button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.plugin-comment-region-summary { flex: none; padding: 3px 6px; border-radius: 5px; color: var(--info); background: color-mix(in srgb, var(--info) 10%, var(--background)); font-size: 10px; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .plugin-comment-region-chip button { min-width: 44px; min-height: 44px; } }
+
+.plugin-comment-group-strip > button { display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
