@@ -962,7 +962,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
     }
     try {
       if (await pluginCenter.isVisible().catch(() => false)) {
-        await page.locator('[data-plugin-center-close]').click();
+        await page.locator('[data-plugin-workspace-return]').click();
         await pluginCenter.waitFor({ state: 'hidden', timeout: 10_000 });
       }
     } catch (error) {

@@ -388,7 +388,7 @@ test('the Activity Plugin Panel is an eagerly mounted core control', async () =>
   assert.match(shellSource, /type PluginPanelState = Readonly<\{[\s\S]*?open: boolean;[\s\S]*?placement: 'activity' \| 'workbench';[\s\S]*?trigger: HTMLButtonElement \| null;/u);
   assert.match(shellSource, /createSignal<PluginPanelState>/u);
   assert.match(shellSource, /const renderPluginPanel = \(\) => \(\s*<PluginPanel[\s\S]*?open=\{pluginsPanelOpen\(\)\}/u);
-  assert.match(shellSource, /<EnvContext\.Provider[\s\S]*?<Show when=\{!standalone\}>\s*\{renderPluginPanel\(\)\}\s*<\/Show>[\s\S]*?<TerminalSessionCatalogProvider/u);
+  assert.match(shellSource, /<EnvContext\.Provider[\s\S]*?<Show when=\{!standalone\}>\s*\{renderPluginPanel\(\)\}\s*<NavigationMorePanel[\s\S]*?<\/Show>[\s\S]*?<TerminalSessionCatalogProvider/u);
   assert.doesNotMatch(shellSource, /requestPluginPanelState|activePluginPanelManager|activePluginsActivityBinding/u);
   assert.doesNotMatch(shellSource, /data-plugin-inventory-debug/u);
   assert.match(panelSource, /import \{ Portal \} from 'solid-js\/web'/u);
@@ -631,7 +631,7 @@ test('Desktop smoke leaves Plugin Center before reopening the Activity Plugin Pa
     'utf8',
   ));
   assert.match(source, /const pluginCenter = page\.locator\('\[data-plugin-center-view\]'\)/u);
-  assert.match(source, /if \(await pluginCenter\.isVisible\(\)\.catch\(\(\) => false\)\) \{[\s\S]*?page\.locator\('\[data-plugin-center-close\]'\)\.click\(\)[\s\S]*?pluginCenter\.waitFor\(\{ state: 'hidden'/u);
+  assert.match(source, /if \(await pluginCenter\.isVisible\(\)\.catch\(\(\) => false\)\) \{[\s\S]*?page\.locator\('\[data-plugin-workspace-return\]'\)\.click\(\)[\s\S]*?pluginCenter\.waitFor\(\{ state: 'hidden'/u);
   assert.match(source, /plugin-center-close-diagnostics\.json/u);
   assert.doesNotMatch(source, /data-activity-id="monitor"/u);
   assert.match(source, /const activityPluginTrigger = page\.locator\('\[aria-controls="redeven-plugin-switcher"\]'\)\.filter\(\{ visible: true \}\)\.first\(\)/u);

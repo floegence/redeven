@@ -2,6 +2,7 @@
 .plugin-page-navigation { display: flex; flex: 0 0 44px; align-items: center; gap: 4px; min-width: 0; padding: 0 12px; color: var(--muted-foreground); background: var(--background); }
 .plugin-page-navigation button { flex-shrink: 0; height: 32px; padding-inline: 8px; color: var(--muted-foreground); font-size: 12px; font-weight: 400; transition: color var(--floe-duration-fast) var(--floe-ease-out), background-color var(--floe-duration-fast) var(--floe-ease-out); }
 .plugin-page-navigation button:hover { color: var(--foreground); }
+.plugin-page-navigation button[aria-disabled='true'] { opacity: .5; cursor: wait; }
 .plugin-page-navigation .plugin-workspace-return { gap: 6px; color: var(--foreground); }
 .plugin-navigation-divider { flex: 0 0 1px; height: 14px; margin-inline: 6px; background: var(--border); }
 .plugin-navigation-ancestors, .plugin-navigation-overflow { display: flex; align-items: center; gap: 4px; min-width: 0; }

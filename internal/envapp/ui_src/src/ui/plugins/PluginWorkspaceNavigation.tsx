@@ -30,18 +30,18 @@ export function PluginWorkspaceNavigation(props: {
   return <nav class="plugin-page-navigation" data-plugin-page-navigation aria-label={i18n.t('uiCopy.plugin.centerTitle')} aria-busy={pending()}>
     <Button variant="ghost" size="sm" class="plugin-workspace-return" data-plugin-workspace-return
       aria-label={i18n.t(props.mode === 'workbench' ? 'uiCopy.plugin.backToWorkbench' : 'uiCopy.plugin.backToActivity')}
-      disabled={pending()} onClick={() => void navigate('workspace')}>
+      aria-disabled={pending()} onClick={() => void navigate('workspace')}>
       <ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" />
       <span>{i18n.t(props.mode === 'workbench' ? 'uiCopy.shell.workbenchMode' : 'uiCopy.shell.activityMode')}</span>
     </Button>
     <span class="plugin-navigation-divider" aria-hidden="true" />
     <Show when={props.page !== 'center'}>
       <div class="plugin-navigation-ancestors">
-        <Button variant="ghost" size="sm" disabled={pending()} aria-label={i18n.t('uiCopy.plugin.backToCenter')}
+        <Button variant="ghost" size="sm" aria-disabled={pending()} aria-label={i18n.t('uiCopy.plugin.backToCenter')}
           onClick={() => void navigate('center')}>{i18n.t('uiCopy.plugin.centerTitle')}</Button>
         <ChevronRight class="h-3 w-3 shrink-0" aria-hidden="true" />
         <Show when={props.page === 'creation'}>
-          <Button variant="ghost" size="sm" disabled={pending()} aria-label={i18n.t('uiCopy.plugin.creation.backToHistory')}
+          <Button variant="ghost" size="sm" aria-disabled={pending()} aria-label={i18n.t('uiCopy.plugin.creation.backToHistory')}
             onClick={() => void navigate('history')}>{i18n.t('uiCopy.plugin.creation.drafts')}</Button>
           <ChevronRight class="h-3 w-3 shrink-0" aria-hidden="true" />
         </Show>

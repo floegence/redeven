@@ -394,7 +394,7 @@ try {
     await expect(localizedFrame.getByRole('button', { name: 'Begin focus', exact: true })).toBeVisible();
     assert.equal(await localizedWorkspace.evaluate(element => element.scrollWidth > innerWidth), false, 'Chinese canvas fits a narrow viewport');
     await localizedPage.screenshot({ path: path.join(reportRoot, 'revised-preview-mobile-zh-CN.png') });
-    await localizedWorkspace.locator('.plugin-creation-toolbar > button').first().click();
+    await localizedPage.locator('[data-plugin-workspace-return]').click();
     await localizedWorkspace.waitFor({ state: 'detached' });
     report.assertions.push('The actual restored draft renders Chinese canvas controls and native right-click comments at desktop and mobile widths');
   } finally {
@@ -404,7 +404,7 @@ try {
     'Product review installs the current preview, survives reload and opens the formal application',
   );
   await phase('Formal application verified after reload');
-  await workspace.getByRole('button', { name: 'Back to creation history', exact: true }).click();
+  await page.locator('[data-plugin-page-navigation]').getByRole('button', { name: 'Back to creation history', exact: true }).click();
   await page.locator('[data-plugin-history-entry="' + report.draftID + '"]').click();
   await expect(workspace).toHaveAttribute('data-project-id', report.draftID);
   await expect(workspace).toHaveAttribute('data-thread-id', report.threadID);
@@ -412,7 +412,7 @@ try {
   await page.getByRole('menuitem', { name: 'Delete project', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete project', exact: true }).click();
   await workspace.waitFor({ state: 'detached' });
-  await page.locator('[data-plugin-draft-library]').getByRole('button', { name: 'Back to Plugin Center', exact: true }).click();
+  await page.locator('[data-plugin-page-navigation]').getByRole('button', { name: 'Back to Plugin Center', exact: true }).click();
   await page.getByRole('tab', { name: /^Installed/ }).click();
   const installedCard = page.locator('[data-plugin-directory-card]').filter({ hasText: 'Focus Timer' });
   const pin = installedCard.locator('[data-plugin-quick-pin]');

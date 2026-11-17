@@ -2,7 +2,7 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import axe from 'axe-core';
 import { FloeConfigProvider } from '@floegence/floe-webapp-core';
 import { I18nProvider, SUPPORTED_LOCALES } from '../i18n';
@@ -98,4 +98,22 @@ it('makes ancestors accessible from the compact path without hiding the workspac
   await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
   setActive(true);
   expect(document.querySelector('[role="menu"]')).toBeNull();
+});
+
+it('restores the direct return control after canceled departure', async () => {
+  await page.viewport(1280, 800);
+  const host = document.createElement('main'); document.body.append(host);
+  let finish!: (accepted: boolean) => void;
+  const onNavigate = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  dispose = render(() => <FloeConfigProvider><I18nProvider>
+    <PluginWorkspaceNavigation mode="workbench" page="creation" onNavigate={onNavigate} />
+  </I18nProvider></FloeConfigProvider>, host);
+  const control = page.getByRole('button', { name: 'Back to Workbench', exact: true });
+  await control.click();
+  await userEvent.keyboard('{Enter}');
+  expect(onNavigate).toHaveBeenCalledTimes(1);
+  await expect.element(control).toHaveFocus();
+  finish(false);
+  await expect.element(control).toBeEnabled();
+  await expect.element(control).toHaveFocus();
 });
