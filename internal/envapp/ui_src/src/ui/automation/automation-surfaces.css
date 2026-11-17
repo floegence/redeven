@@ -101,10 +101,12 @@
 .automation-library-card footer .automation-status + .automation-status { margin-left: 0; }
 .automation-authorization .automation-disclosure > summary > span:first-child { margin-left: 0; font-size: 11px; }
 
-.automation-review-intro { display: flex; gap: 14px; align-items: flex-start; padding: 4px 0 16px; }
-.automation-review-icon { display: flex; padding: 10px; border-radius: 12px; background: var(--muted); color: var(--foreground); }
-.automation-review-intro h2 { margin: 0 0 6px; font-size: 15px; font-weight: 580; letter-spacing: -.015em; }
-.automation-review-intro p, .automation-review-guidance { margin: 0; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+.automation-review-intro { display: flex; gap: 8px; align-items: flex-start; padding: 0 0 6px; }
+.automation-review-icon { display: flex; flex: none; padding-top: 2px; color: var(--muted-foreground); }
+.automation-review-icon svg { width: 16px; height: 16px; }
+.automation-review-intro h2 { margin: 0 0 2px; font-size: 12px; line-height: 1.5; font-weight: 580; }
+.automation-review-intro p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
+.automation-review-guidance { margin: 0; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
 .automation-review-guidance { margin: 0 0 20px; }
 .automation-publication-issues { margin: 20px 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
 .automation-publication-issues-heading { display: flex; gap: 10px; align-items: flex-start; }

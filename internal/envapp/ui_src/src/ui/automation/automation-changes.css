@@ -1,26 +1,25 @@
 .automation-change-list {
   display: grid;
-  gap: 12px;
+  gap: 0;
   min-width: 0;
 }
 .automation-change {
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--background) 75%, transparent);
+  border-top: 1px solid var(--border);
 }
 .automation-change > header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 8px 0 6px;
 }
 .automation-change > header > div {
-  display: grid;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
   min-width: 0;
-  gap: 3px;
+  gap: 2px 8px;
 }
 .automation-change strong {
   font-size: 12px;
@@ -33,7 +32,7 @@
   overflow-wrap: anywhere;
 }
 .automation-change > p {
-  padding: 0 14px 10px;
+  padding: 0 0 6px;
   margin: 0;
 }
 .automation-change-kind {
@@ -45,26 +44,21 @@
 .automation-change-values {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  padding-bottom: 8px;
 }
 .automation-change-values > section {
   min-width: 0;
-  padding: 10px 14px 13px;
+  padding: 2px 12px 2px 0;
 }
 .automation-change-values > section + section {
+  padding: 2px 0 2px 12px;
   border-left: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
 .automation-change-values > section > span {
   display: block;
-  margin-bottom: 7px;
+  margin-bottom: 3px;
   font-size: 10px;
   color: var(--muted-foreground);
-}
-.automation-change pre {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: 11px/1.65 var(--font-mono, monospace);
 }
 .automation-change mark {
   color: inherit;
@@ -79,17 +73,6 @@
     var(--muted-foreground) 45%,
     transparent
   );
-}
-.automation-change details {
-  margin-top: 10px;
-}
-.automation-change summary {
-  color: var(--muted-foreground);
-  font-size: 11px;
-  cursor: pointer;
-}
-.automation-change details pre {
-  margin-top: 8px;
 }
 .automation-change-target {
   justify-content: flex-start;
@@ -146,7 +129,7 @@
   display: flex;
   gap: 16px;
   align-items: baseline;
-  margin-bottom: 18px;
+  margin-bottom: 10px;
 }
 .automation-saved-changes-heading p {
   flex: 1;
@@ -160,14 +143,14 @@
   color: var(--muted-foreground);
   font-size: 11px;
 }
-@container (max-width: 440px) {
+@container (max-width: 340px) {
   .automation-change-values {
     grid-template-columns: minmax(0, 1fr);
   }
-  .automation-change-values > section + section {
-    border-left: 0;
-    border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  }
+  .automation-change-values > section,
+  .automation-change-values > section + section { padding: 4px 0; border-left: 0; }
+  .automation-change-values > section { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 6px; align-items: baseline; }
+  .automation-change-values > section > span { overflow-wrap: anywhere; }
 }
 
 .automation-edit-receipt {

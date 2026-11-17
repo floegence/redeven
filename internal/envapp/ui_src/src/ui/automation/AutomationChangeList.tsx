@@ -8,6 +8,7 @@ import {
   type EditExpectation,
 } from './definitionEdits';
 import { automationEditMessages } from './automationEditMessages';
+import { AutomationChangeValue } from './AutomationChangeValue';
 import './automation-changes.css';
 const fieldLabels: Record<string, string> = {
   title: 'workflow',
@@ -140,18 +141,17 @@ export function AutomationChangeList(props: {
                   <For each={['before', 'after'] as const}>
                     {(side) => {
                       const value = () => values()[side];
-                      const clipped = () => value().length > 640;
+                      const bounds = createMemo(() => {
+                        const v = value(), { start } = excerpt();
+                        const context = v.slice(Math.max(0, start - 16), start).split('\n').at(-1) ?? '';
+                        const from = values().before === values().after ? 0 : start - context.length;
+                        return { from, to: Math.min(v.length, from + 240) };
+                      });
+                      const clipped = () => bounds().from > 0 || bounds().to < value().length;
                       const content = () => {
                         const { start, end } = excerpt(),
                           v = value();
-                        const from = clipped() ? Math.max(0, start - 100) : 0,
-                          to = clipped()
-                            ? Math.min(
-                                v.length,
-                                Math.max(start + 240, v.length - end + 100),
-                              )
-                            : v.length;
-                        const boundedTo = Math.min(to, from + 640);
+                        const { from, to: boundedTo } = bounds();
                         return (
                           <>
                             {from > 0 ? '…' : ''}
@@ -173,13 +173,7 @@ export function AutomationChangeList(props: {
                           aria-label={copy()[side]}
                         >
                           <span>{copy()[side]}</span>
-                          <pre>{content()}</pre>
-                          <Show when={clipped()}>
-                            <details>
-                              <summary>{copy().fullText}</summary>
-                              <pre>{value()}</pre>
-                            </details>
-                          </Show>
+                          <AutomationChangeValue text={value()} excerpt={content()} abbreviated={clipped()} fullTextLabel={copy().fullText}/>
                         </section>
                       );
                     }}

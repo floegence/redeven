@@ -3017,10 +3017,17 @@ it.each([[1440,"light","en-US"],[1440,"dark","en-US"],[390,"light","en-US"],[390
   expect(window.scrollWidth).toBeLessThanOrEqual(window.clientWidth+1);
   expect((await axe.run(window,{runOnly:{type:"tag",values:["wcag2a","wcag2aa"]}})).violations.map(v=>v.id)).toEqual([]);
   await page.screenshot({path:`__screenshots__/lifecycle-choices-${locale}-${theme}-${width}.png`});
+  const scroll=document.querySelector<HTMLElement>(".automation-conflict-review")!;
+  if (width >= 1000) {
+    // Three field choices, including a long instruction, fit before any scrolling.
+    const cards=scroll.querySelectorAll(".automation-review-choice");
+    expect(cards[2].getBoundingClientRect().bottom).toBeLessThanOrEqual(scroll.getBoundingClientRect().bottom);
+  }
   const buttons=document.querySelectorAll<HTMLButtonElement>('.automation-review-options button');
   buttons[0].focus();await userEvent.keyboard("{Enter}");
   await expect.poll(()=>buttons[0].getAttribute("aria-pressed")).toBe("true");
-  const scroll=document.querySelector<HTMLElement>(".automation-conflict-review")!;
+  const disclosure=scroll.querySelector<HTMLDetailsElement>(".automation-review-options details")!;
+  disclosure.open=true;
   await commands.automationWheel(".automation-conflict-review",1800);
   await expect.poll(()=>scroll.scrollTop).toBeGreaterThan(0);
   const footer=document.querySelector(".automation-review-footer")!.getBoundingClientRect();

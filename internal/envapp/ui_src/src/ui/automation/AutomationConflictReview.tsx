@@ -7,6 +7,7 @@ import { changeTargetLabel, type DefinitionChange, type EditExpectation } from '
 import { automationActionMessages } from './automationActionMessages';
 import { automationEditMessages } from './automationEditMessages';
 import { changeFieldLabel } from './AutomationChangeList';
+import { AutomationChangeValue } from './AutomationChangeValue';
 import './automation-review.css';
 export type ReviewChoice = { target: DefinitionChange['target']; path: string; use: string };
 export const reviewKey = (change: Pick<DefinitionChange, 'target' | 'path'>) => JSON.stringify([change.target.node_path, change.target.member ?? null, change.path]);
@@ -38,8 +39,7 @@ export function AutomationConflictReview(props: {
         const text = () => value(expectation(), change, side === 'saved' ? props.saved : props.draft);
         return <section data-selected={chosen(change) === side}>
           <button type="button" aria-pressed={chosen(change) === side} disabled={props.disabled} onClick={() => props.onChoose([change], side)}><Show when={chosen(change) === side} fallback={<Circle size={15}/>}><Check size={15}/></Show>{side === 'saved' ? copy().savedValue : copy().draftValue}</button>
-          <p>{text().length > 360 ? `${text().slice(0, 360)}…` : text()}</p>
-          <Show when={text().length > 360 || expectation().value && typeof expectation().value === 'object' && change.kind !== 'order'}><details><summary>{edits().fullText}</summary><pre>{typeof expectation().value === 'string' ? expectation().value as string : JSON.stringify(expectation().value, null, 2)}</pre></details></Show>
+          <AutomationChangeValue text={expectation().exists && typeof expectation().value === 'object' ? JSON.stringify(expectation().value, null, 2) : text()} excerpt={text()} abbreviated={!!expectation().value && typeof expectation().value === 'object'} fullTextLabel={edits().fullText}/>
         </section>;
       }}</For></div>
     </article>}</For>
