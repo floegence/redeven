@@ -310,7 +310,6 @@ import {
 } from './flowerCompanionPresence';
 import { createFilesystemPickerDirectory, formatFilesystemPickerError, mapFilesystemPickerContext, mapFilesystemPickerEntries } from './filePicker/filesystemPicker';
 import { captureFlowerLiveFailure, flowerSyncFailureDiagnostic } from './flowerSyncDiagnostics';
-import { FlowerLiveSyncError } from './flowerLiveWire';
 import { applyFlowerRuntimeContext, applyFlowerRuntimeCurrentView, FlowerTurnPresentationError } from './runtimeCurrentView';
 import { threadNeedsFileActivityTargets } from './fileActivityTargets';
 import { mapFlowerActivityItem, mapFlowerGoal } from './flowerLiveMapper';
@@ -5961,9 +5960,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (surfaceDisposed || signal.aborted || epoch !== liveTransport.connectionEpoch()
         || threadID !== (child ? activeSubagentID() : selectedThreadID())) return;
       try {
-        const accepted = child ? await refreshActiveSubagentDetail(false, subagentReadingInput, false, signal)
-          : await requestThreadDetail(threadID, 'background_refresh', true, false, signal);
-        if (!accepted && !signal.aborted && epoch === liveTransport.connectionEpoch()) liveTransport.fail(new FlowerLiveSyncError('Reading observation could not be restored.'), epoch);
+        // Read availability already retries under its demand. A rejected
+        // thread read (including authorization) stays local; it cannot prove
+        // that the healthy workspace stream needs replacement.
+        if (child) await refreshActiveSubagentDetail(false, subagentReadingInput, false, signal);
+        else await requestThreadDetail(threadID, 'background_refresh', true, false, signal);
       } catch (error) { if (!signal.aborted) liveTransport.fail(error, epoch); }
     });
     if (scheduled) {

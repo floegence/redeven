@@ -704,8 +704,6 @@ it.each([false, true])('does not replay titles or fold transitions after reconne
     { id: 'recovered-prose', kind: 'assistant' as const, ordinal: 3, text: 'Already produced before reconnection.', turn_id: 'turn', run_id: 'run' },
     tool('recovered-a', 'success'), tool('recovered-b')];
   reconnect(restored);
-  await waitFor(() => Boolean(parentRoot.querySelector('[data-flower-sync-state="failed"] button')));
-  parentRoot.querySelector<HTMLButtonElement>('[data-flower-sync-state="failed"] button')!.click();
   await waitFor(() => connections() === 2 && Boolean(title(root, 'recovered-b')), 5000);
   for (let frame = 0; frame < 25; frame++) {
     await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));

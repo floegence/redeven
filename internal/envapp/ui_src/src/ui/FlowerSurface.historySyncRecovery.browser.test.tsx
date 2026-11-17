@@ -328,3 +328,19 @@ it('repairs repeated invalidations without a retry ceiling or duplicate reads', 
   expect(f.connect).toHaveBeenCalledTimes(1);
   expect(f.full).not.toHaveBeenCalled();
 });
+
+
+it('keeps a rejected thread repair local without reconnecting the healthy workspace', async () => {
+  const f = await mount();
+  await waitFor(() => Boolean(f.root.querySelector('[data-flower-message-id="latest"]')));
+  const message = f.root.querySelector('[data-flower-message-id="latest"]');
+  const revision = f.history.mock.calls.at(-1)![1].reading_revision;
+  f.history.mockRejectedValueOnce(Object.assign(new Error('Thread access changed'), { status: 403 }));
+  f.push({ schema_version: 3, kind: 'thread.batch', reading_revision: revision, history_invalidated: { thread_id: 'sync-history' } });
+  await waitFor(() => Boolean(f.root.querySelector('.flower-thread-sync-error')));
+  await new Promise(resolve => setTimeout(resolve, 600));
+  expect(f.connect).toHaveBeenCalledTimes(1);
+  expect(f.history).toHaveBeenCalledTimes(2);
+  expect(f.root.querySelector('[data-flower-message-id="latest"]')).toBe(message);
+  expect(f.root.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
+});
