@@ -8,7 +8,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.40, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
+Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.101.43, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.
 
 # Contract
 
@@ -24,7 +24,7 @@ initial CSS budget, including Desktop development builds.
 
 Floe owns strict target-based context-source capture, retained reading selection, compact contributed menu icons and composable PromptCard toolbar actions. Secondary-pointer menus, including Monaco Shadow DOM actions, preserve prompt drafts. Monaco reads its model selection before contributing contextual actions. Redeven supplies semantic readers and screenshot authorization. Boot forwards the declared response-header allowlist; Redeven declares its attachment staging capability header without changing protocol validation.
 
-Floe owns logical-edge anchored-panel alignment and surface clamping; Flower opts into start alignment for a stable model picker.
+Floe owns logical-edge anchored-panel alignment and surface clamping. Dropdown collision checks use the full layout size projected through the containing surface, independent of the menu's entry scale; viewport and scaled Workbench menus stay bounded through motion. Flower opts into start alignment for a stable model picker.
 
 Activity items and Workbench Dock actions expose their mounted button reference through Floe. Floe also owns keyed bar identity, pointer/keyboard sorting, interruptible placement motion and the Dock customization catalog/overflow contract, including thresholded overflow-to-canvas gestures with interruption reasons; Redeven owns localized pin policy and persisted layout preferences. Redeven binds plugin hover/keyboard preview to that public lifecycle and owns click navigation; it never discovers triggers through Dock DOM internals.
 
