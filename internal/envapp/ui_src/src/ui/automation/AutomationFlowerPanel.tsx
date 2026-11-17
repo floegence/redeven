@@ -28,6 +28,7 @@ export function AutomationFlowerPanel(props: {
   prepareTurnRoute: (requestID: string) => Promise<string>;
   onChanged: NonNullable<FlowerEmbeddedConversation["onAccepted"]>;
   onDraftPresence?: (present: boolean) => void;
+  changeSummary?: JSX.Element;
   renderSurface: (props: AutomationFlowerSurfaceProps) => JSX.Element;
 }) {
   const [started, setStarted] = createSignal(!props.initialComposer);
@@ -65,6 +66,7 @@ export function AutomationFlowerPanel(props: {
           <div class="automation-flower-chat flower-surface flower-surface-companion">
             <div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}>
               <div class="automation-flower-conversation">{conversation}</div>
+              {props.changeSummary}
               <Show when={!initial()}><div class="automation-flower-composer">{composer}</div></Show>
             </div>
           </div>

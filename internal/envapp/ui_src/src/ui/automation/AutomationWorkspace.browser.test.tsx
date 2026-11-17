@@ -6,6 +6,8 @@ import { page, commands, userEvent } from "vitest/browser";
 import { I18nProvider } from "../i18n";
 import { starterDefinition } from "./templates";
 import { automationText } from "./messages";
+import type { EditOperation, EditReceipt } from "./definitionEdits";
+import { applyFixtureEdits, fixtureDiff } from "./editTestFixture";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -34,6 +36,10 @@ import axe from "axe-core";
 import { LocalApiError } from "../services/localApi";
 const state = vi.hoisted(() => ({
   genericAsk: 0,
+  editReplyError:false,
+  editRequests: [] as {request_id:string;operations:EditOperation[]}[],
+  reviews: [] as {base?:Definition;draft:Definition}[],
+  receipts: {} as Record<string,EditReceipt>,
   saved: undefined as Definition | undefined,
   revision: 1,
   schedule: undefined as Schedule | undefined,
@@ -153,6 +159,18 @@ vi.mock("../services/sessionHTTP", () => ({
       };
       return state.schedule;
     }
+    if(path.endsWith("/latest-edit"))return Object.values(state.receipts).at(-1)??null;
+    if(path.includes("/edits/")){const receipt=state.receipts[path.split("/").at(-1)!];if(!receipt)throw new LocalApiError({message:"not found",status:404});return receipt;}
+    if(path.endsWith("/review-edits")){const body=JSON.parse(options.body!);state.reviews.push(body);return {definition:body.draft,changes:fixtureDiff(definition,body.draft),conflicts:[]};}
+    if(path.endsWith("/diff")){const body=JSON.parse(options.body!);return fixtureDiff(body.before,body.after);}
+    if(path.endsWith("/edit")){
+      const body=JSON.parse(options.body!);state.editRequests.push(body);await state.saveWait;
+      if(state.receipts[body.request_id])return state.receipts[body.request_id];
+      if(body.expected_revision!==state.revision)throw new LocalApiError({message:"revision conflict",status:409,code:"AUTOMATION_CONFLICT"});
+      const next=applyFixtureEdits(definition,body.operations);const changes=fixtureDiff(definition,next);state.saved=next;state.revision++;
+      const receipt={workflow_id:workflow.id,request_id:body.request_id,base_revision:body.expected_revision,revision:state.revision,changed:true,summary:body.summary,changes,validation:[],created_at:new Date().toISOString()};
+      state.receipts[body.request_id]=receipt;if(state.editReplyError){state.editReplyError=false;throw new LocalApiError({message:"Edit response unavailable",status:503});}return receipt;
+    }
     if (path.endsWith("/save")) {
       const body = JSON.parse(options.body!);
       await state.saveWait;
@@ -244,7 +262,7 @@ afterEach(() => {
   dispose?.();
   host?.remove();
   localStorage.clear();
-  state.genericAsk = 0;
+  state.genericAsk = 0;state.editReplyError=false;state.editRequests=[];state.receipts={};state.reviews=[];
   state.saved = undefined;
   state.revision = 1;
   state.schedule = undefined;
@@ -366,11 +384,12 @@ it("recovers a stale draft only after reviewing the saved version", async () => 
   await page
     .getByRole("button", { name: "Review changes", exact: true })
     .click();
+  expect(state.reviews.at(-1)?.base?.nodes[0].instruction).toBe("Gather evidence");
   await expect
-    .element(page.getByRole("region", { name: "Saved version" }))
+    .element(page.getByRole("region", { name: "Before", exact: true }))
     .toHaveTextContent("Gather evidence");
   await expect
-    .element(page.getByRole("region", { name: "Your draft" }))
+    .element(page.getByRole("region", { name: "After", exact: true }))
     .toHaveTextContent("Preserved draft");
   expect(state.saved).toBeUndefined();
   await page
@@ -2617,4 +2636,18 @@ it("keeps global history loading, failure, retry and canceled navigation distinc
   await expect.poll(() => host.querySelector('.automation-global-runs [data-run-id="large"]')?.getAttribute("aria-busy")).toBe("false");
   expect(host.querySelector(".automation-run-header")).toBeNull();
   await expect.element(page.getByRole("button", { name: /^Morning research/ })).toBeVisible();
+});
+
+it('recovers a committed edit receipt after reopening without replaying or losing the draft',async()=>{
+ state.saved={format:2,title:'Morning research',goal:'Evidence from every source',model:'provider/model',working_directory:'/work',max_concurrent:2,timeout_seconds:600,allow_partial:false,nodes:[{id:'research',title:'Research',kind:'task',instruction:'Gather evidence',depends_on:[]},{id:'report',title:'Report',kind:'task',instruction:'Use the evidence',depends_on:['research']}]};
+ await mount();state.editReplyError=true;await page.getByRole('textbox',{name:'Instruction',exact:true}).fill('Inspect the last 48 hours');await page.getByRole('button',{name:'Save',exact:true}).click();await expect.element(page.getByText('Edit response unavailable',{exact:true})).toBeVisible();
+ expect(state.revision).toBe(2);expect(state.editRequests).toHaveLength(1);expect(state.editRequests[0].operations).toEqual([{op:'set',target:{node_path:['research']},path:'/instruction',value:'Inspect the last 48 hours'}]);
+ dispose?.();host.remove();await mount();await expect.element(page.getByRole('textbox',{name:'Instruction',exact:true})).toHaveValue('Inspect the last 48 hours');await expect.element(page.getByRole('button',{name:'Save',exact:true})).toBeDisabled();expect(state.editRequests).toHaveLength(1);expect(state.revision).toBe(2);
+ await page.getByRole('textbox',{name:'Instruction',exact:true}).fill('Inspect the last 72 hours');await page.getByRole('button',{name:'Save',exact:true}).click();await expect.poll(()=>state.revision).toBe(3);
+ expect(state.saved.nodes[1].instruction).toBe('Use the evidence');
+ await page.getByRole('button',{name:'View changes',exact:true}).click();
+ await expect.poll(()=>document.querySelector('.automation-saved-changes')?.textContent).toContain('72');
+ expect(host.querySelector('.automation-edit-receipt .automation-change-list')).toBeNull();
+ await page.getByRole('button',{name:'Research',exact:true}).last().click();
+ await expect.element(page.getByRole('textbox',{name:'Instruction',exact:true})).toHaveValue('Inspect the last 72 hours');
 });

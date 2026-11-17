@@ -37,11 +37,11 @@ The canvas shows six actual output previews, collapse and directory access. Read
 
 ## Authorization and stability
 
-Schedule/authorization/conflict windows retain exit/reopen state; footers stay fixed, closed layers inert. Use Floe pickers/checkboxes. Cadence edits invalidate late previews. Authorization summarizes exact canonical capabilities with expandable searchable tools, never widening authority. Run-now authorization continues only its initiating run/input; closure/failure/permission loss/edits prevent continuation. Direct publication never runs; scheduling stays separate. Deletion uses global confirmation. Conflicts compare properties/steps with full definitions on demand. Localize surfaces, preserving technical field names.
+Schedule/authorization/conflict windows retain exit/reopen state; footers stay fixed, closed layers inert. Use Floe pickers/checkboxes. Cadence edits invalidate late previews. Authorization summarizes exact canonical capabilities with expandable searchable tools, never widening authority. Run-now authorization continues only its initiating run/input; closure/failure/permission loss/edits prevent continuation. Direct publication never runs; scheduling stays separate. Deletion uses global confirmation. Conflicts and accepted edits use server-derived recursive field differences, exact text excerpts and stable nested identities. Retained edit receipts expose inspection and guarded undo without remounting Flower. Localize surfaces, preserving technical field names.
 
 # Boundaries
 
-Conflicts retain drafts and require saved-version review; replacement is undoable and concurrent writes still conflict. Late loads/saves preserve edits. Pending actions retain controls/status without page loading; errors remain actionable. Local state grants no authority; reads never rewrite definitions/request identity.
+Conflicts retain the local base/draft and require saved-version review. The server composes disjoint fields only into a review candidate; overlapping fields require explicit choices. Review writes nothing, and a changed saved revision requires review again. Accepted undo uses guarded inverse operations rather than replacing a whole definition. Late loads/saves preserve edits. Pending actions retain controls/status without page loading; errors remain actionable. Local state grants no authority; reads never rewrite definitions/request identity.
 
 # Evidence
 

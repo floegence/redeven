@@ -102,9 +102,10 @@ type Condition struct {
 }
 
 type ValidationIssue struct {
-	NodeID string `json:"node_id,omitempty"`
-	Field  string `json:"field"`
-	Code   string `json:"code"`
+	NodePath []string `json:"node_path,omitempty"`
+	NodeID   string   `json:"node_id,omitempty"`
+	Field    string   `json:"field"`
+	Code     string   `json:"code"`
 }
 
 func (d Definition) Validate() []ValidationIssue {
@@ -112,7 +113,9 @@ func (d Definition) Validate() []ValidationIssue {
 		return d.validateFlow()
 	}
 	issues := []ValidationIssue{}
-	add := func(id, field, code string) { issues = append(issues, ValidationIssue{id, field, code}) }
+	add := func(id, field, code string) {
+		issues = append(issues, ValidationIssue{NodeID: id, Field: field, Code: code})
+	}
 	if strings.TrimSpace(d.Title) == "" || len(d.Title) > 240 {
 		add("", "title", "required")
 	}

@@ -101,9 +101,9 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 	defer cancel()
 	send := func(id, text string, mutate bool) {
 		t.Helper()
-		tools := []string{"automation_read_definition", "thread_read", "tool_output_search"}
+		tools := []string{"automation_read_schema", "automation_read_definition", "thread_read", "tool_output_search"}
 		if mutate {
-			tools = append(tools, "automation_save_definition")
+			tools = append(tools, "automation_edit_definition")
 		}
 		receipt, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), ThreadID: thread.ThreadID, ClientRequestID: id, Input: RunInput{Text: text}, Options: RunOptions{PermissionType: string(FlowerPermissionFullAccess), NoUserInteraction: true, MaxOutputTokens: 8000, ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, ToolAllowlist: tools}})
 		if err != nil {

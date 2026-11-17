@@ -82,7 +82,7 @@ func TestBlankDefinitionMigrationPreservesDraftAndRequestIdentity(t *testing.T) 
 			if _, err = db.Exec("UPDATE workflows SET body=json_set(body,'$.definition.nodes',NULL),request_hash=?", stableID("", jsonText(d))); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = db.Exec("PRAGMA user_version=" + jsonText(version)); err != nil {
+			if _, err = db.Exec("DROP TABLE workflow_edits; PRAGMA user_version=" + jsonText(version)); err != nil {
 				t.Fatal(err)
 			}
 			if err = db.Close(); err != nil {

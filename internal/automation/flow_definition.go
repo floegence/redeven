@@ -73,7 +73,14 @@ func (r Run) Node(id string) (Node, bool) {
 }
 func (d Definition) validateFlow() []ValidationIssue {
 	var issues []ValidationIssue
-	add := func(id, field, code string) { issues = append(issues, ValidationIssue{id, field, code}) }
+	scope := []string{}
+	add := func(id, field, code string) {
+		path := append([]string{}, scope...)
+		if id != "" {
+			path = append(path, id)
+		}
+		issues = append(issues, ValidationIssue{NodePath: path, NodeID: id, Field: field, Code: code})
+	}
 	if d.Format != FlowFormat {
 		add("", "format", "unsupported")
 	}
@@ -225,7 +232,9 @@ func (d Definition) validateFlow() []ValidationIssue {
 					}
 					seen[i.ID] = true
 				}
+				scope = append(scope, n.ID)
 				walk(n.Steps, depth+1)
+				scope = scope[:len(scope)-1]
 			case "condition":
 				if n.Condition == nil || n.Condition.NodeID == "" || n.Condition.Field == "" || !json.Valid(n.Condition.Equals) {
 					add(n.ID, "condition", "required")

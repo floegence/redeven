@@ -39,7 +39,12 @@ func writeAutomation(w http.ResponseWriter, value any, err error) {
 		status = 409
 		code = "AUTOMATION_CONFLICT"
 	}
-	writeJSON(w, status, apiResp{OK: false, Error: err.Error(), ErrorCode: code})
+	var detail *automation.EditError
+	var meta any
+	if errors.As(err, &detail) {
+		meta = detail.InvalidArgumentsMeta()
+	}
+	writeJSON(w, status, apiResp{OK: false, Error: err.Error(), ErrorCode: code, Meta: meta})
 }
 func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) bool {
 	if !strings.HasPrefix(r.URL.Path, automationAPI+"/") {
@@ -233,8 +238,58 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			writeAutomation(w, v, e)
 			return true
 		}
+		if len(parts) == 3 && parts[2] == "latest-edit" && r.Method == http.MethodGet {
+			receipt, err := g.automation.LatestEdit(r.Context(), o, id)
+			writeAutomation(w, receipt, err)
+			return true
+		}
+		if len(parts) == 4 && parts[2] == "edits" && r.Method == http.MethodGet {
+			receipt, err := g.automation.EditReceipt(r.Context(), o, id, parts[3])
+			writeAutomation(w, receipt, err)
+			return true
+		}
 		if len(parts) == 3 && r.Method == http.MethodPost {
 			switch parts[2] {
+			case "edit":
+				var req automation.EditRequest
+				if e = decodePluginDraftJSON(r, &req); e != nil {
+					writeAutomation(w, nil, automation.ErrInvalid)
+				} else {
+					receipt, err := g.automation.Edit(r.Context(), o, id, req)
+					writeAutomation(w, receipt, err)
+				}
+				return true
+			case "undo-edit":
+				var req automation.UndoEditRequest
+				if e = decodePluginDraftJSON(r, &req); e != nil {
+					writeAutomation(w, nil, automation.ErrInvalid)
+				} else {
+					receipt, err := g.automation.UndoEdit(r.Context(), o, id, req)
+					writeAutomation(w, receipt, err)
+				}
+				return true
+			case "review-edits":
+				var req automation.DraftReviewRequest
+				if e = decodePluginDraftJSON(r, &req); e != nil {
+					writeAutomation(w, nil, automation.ErrInvalid)
+				} else if req.ExpectedRevision != flow.Revision {
+					writeAutomation(w, nil, automation.ErrConflict)
+				} else {
+					writeAutomation(w, automation.ReviewDraft(flow.Definition, req), nil)
+				}
+				return true
+			case "diff":
+				var req struct {
+					Before automation.Definition `json:"before"`
+					After  automation.Definition `json:"after"`
+				}
+				if e = decodePluginDraftJSON(r, &req); e != nil {
+					writeAutomation(w, nil, automation.ErrInvalid)
+				} else {
+					writeAutomation(w, automation.DiffDefinitions(req.Before, req.After), nil)
+				}
+				return true
+
 			case "archive":
 				var req struct {
 					Revision int64 `json:"revision"`

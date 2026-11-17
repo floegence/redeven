@@ -445,3 +445,52 @@ func TestAutomationGlobalRunsReadOnlyQueryContract(t *testing.T) {
 		})
 	}
 }
+
+func TestAutomationIncrementalHTTPReceiptReviewAndUndo(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	meta := &session.Meta{EndpointID: "env", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
+	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) { copy := *meta; copy.ChannelID = id; return &copy, true }}
+	owner, _ := automation.OwnerFromSession(meta)
+	definition := automation.Definition{Format: 2, Title: "Original", Goal: "Retain evidence", MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "task", Kind: "task", Title: "Task", Instruction: "Observe"}}}
+	flow, err := store.Create(t.Context(), owner, "http-edit", definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, body string, status int) json.RawMessage {
+		t.Helper()
+		req := httptest.NewRequest(method, automationAPI+"/workflows/"+flow.ID+path, strings.NewReader(body))
+		req.Header.Set("Origin", envOriginWithChannel("automation-channel"))
+		res := httptest.NewRecorder()
+		if !server.handleAutomationAPI(res, req) || res.Code != status {
+			t.Fatal(res.Code, res.Body.String())
+		}
+		var value struct{ Data json.RawMessage }
+		_ = json.Unmarshal(res.Body.Bytes(), &value)
+		return value.Data
+	}
+	payload := `{"request_id":"edit","expected_revision":1,"summary":"Rename","operations":[{"op":"set","target":{"node_path":[]},"path":"/title","value":"Edited"}]}`
+	first := call("POST", "/edit", payload, 200)
+	second := call("POST", "/edit", payload, 200)
+	if string(first) != string(second) {
+		t.Fatal("HTTP retry changed receipt")
+	}
+	if string(call("GET", "/latest-edit", "", 200)) != string(first) || string(call("GET", "/edits/edit", "", 200)) != string(first) {
+		t.Fatal("receipt read differs")
+	}
+	call("POST", "/edit", strings.Replace(payload, `"edit"`, `"stale"`, 1), 409)
+	call("POST", "/edit", `{"request_id":"bad","expected_revision":2,"summary":"Invalid field","operations":[{"op":"set","target":{"node_path":["task"]},"path":"/id","value":"other"}]}`, 400)
+	call("POST", "/undo-edit", `{"request_id":"undo","expected_revision":2,"edit_request_id":"edit"}`, 200)
+	current, err := store.Get(t.Context(), owner, flow.ID)
+	if err != nil || current.Definition.Title != "Original" || current.Revision != 3 {
+		t.Fatal(current, err)
+	}
+	meta.CanWrite = false
+	call("POST", "/edit", payload, 403)
+	meta.CanWrite = true
+	meta.UserPublicID = "other"
+	call("GET", "/edits/edit", "", 404)
+}

@@ -100,6 +100,8 @@ func cleanStringList(values []string) []string {
 }
 
 var builtinDefinitions = map[string]Definition{
+	"automation_read_schema":     {Name: "automation_read_schema", Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "automation", "args", "result"), operation("automation_read_schema"))},
+	"automation_edit_definition": {Name: "automation_edit_definition", Mutating: true, RequiresApproval: true, Presentation: withPresentationOptions(presentation(ToolPresentationMutation, "approval", "structured", "automation", "args", "result"), operation("automation_edit_definition"))},
 	"automation_read_definition": {Name: "automation_read_definition", Mutating: false, RequiresApproval: false, Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "automation", "args", "result"), operation("automation_read_definition"))},
 	"automation_save_definition": {Name: "automation_save_definition", Mutating: true, RequiresApproval: true, Presentation: withPresentationOptions(presentation(ToolPresentationMutation, "approval", "structured", "automation", "args", "result"), operation("automation_save_definition"))},
 	"automation_read_context":    {Name: "automation_read_context", Mutating: false, RequiresApproval: false, Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "automation", "args", "result"), operation("automation_read_context"))},

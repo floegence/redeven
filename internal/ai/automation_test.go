@@ -133,17 +133,15 @@ func TestAutomationDesignerReportsIncompleteDraftAtModelBoundary(t *testing.T) {
 		if incomplete && (len(issues) != 1 || issues[0].NodeID != "start" || issues[0].Field != "trigger" || issues[0].Code != "required") || !incomplete && len(issues) != 0 {
 			t.Fatalf("wrong draft validation: %+v", issues)
 		}
-		if name == "automation_read_definition" {
-			var schema map[string]any
-			if json.Unmarshal(visible.Data["schema"], &schema) != nil || schema["$defs"] == nil {
-				t.Fatal("model cannot read the complete structured schema")
-			}
-		}
+
 		return value.(map[string]any)
 	}
 	read("automation_read_definition", nil, true)
-	raw, _ = json.Marshal(d)
-	saved := read("automation_save_definition", map[string]any{"revision": int(w.Revision), "definition_json": string(raw)}, true)
+	schema, err := r.execAutomationTool(t.Context(), meta, "automation_read_schema", nil)
+	if err != nil || schema.(map[string]any)["schema"] == nil {
+		t.Fatal("missing schema", err)
+	}
+	saved := read("automation_edit_definition", map[string]any{"request_id": "title", "expected_revision": w.Revision, "summary": "Name the draft", "operations": []any{map[string]any{"op": "set", "target": map[string]any{"node_path": []string{}}, "path": "/title", "value_json": `"Named draft"`}}}, true)
 	revision, ok := saved["revision"].(int64)
 	if !ok || revision <= w.Revision {
 		t.Fatal("saved draft must report the exact new revision")
@@ -153,7 +151,7 @@ func TestAutomationDesignerReportsIncompleteDraftAtModelBoundary(t *testing.T) {
 	if err = automation.ValidateOutput(json.RawMessage(automation.DefinitionSchema), raw); err != nil {
 		t.Fatal("model-facing schema rejects the completed manual trigger", err)
 	}
-	read("automation_save_definition", map[string]any{"revision": int(revision), "definition_json": string(raw)}, false)
+	read("automation_edit_definition", map[string]any{"request_id": "trigger", "expected_revision": revision, "summary": "Configure the trigger", "operations": []any{map[string]any{"op": "set", "target": map[string]any{"node_path": []string{"start"}}, "path": "/trigger", "value_json": string(rawJSONForAutomationTest(d.Nodes[0].Trigger))}}}, false)
 	read("automation_read_definition", nil, false)
 	current, err := store.Get(t.Context(), owner, w.ID)
 	if err != nil || current.PublishedVersion != 0 || len(current.TriggerStates) != 0 || len(current.Definition.Validate()) != 0 {
@@ -365,3 +363,5 @@ func TestAutomationOptionsUseCanonicalToolPermissionMetadata(t *testing.T) {
 		}
 	}
 }
+
+func rawJSONForAutomationTest(value any) []byte { raw, _ := json.Marshal(value); return raw }

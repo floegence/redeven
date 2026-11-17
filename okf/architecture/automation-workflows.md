@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Scheduled workflows and shared Flower work
 tags: [automation, flower, scheduling, context, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-14"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Automation owns definitions, graphs, shared context and run files; ReDevPlugin o
 
 ## Definition and authorization
 
-Owner derives from authenticated user/Environment, never fields. Drafts grant nothing and save through revision CAS, including zero-node canvases. Omitted/null nodes normalize to `[]` while creation identity hashes the original request. Publication requires valid nonempty DAG/model/directory/tools/result schemas and explicit expiring grant. Republishing preserves old run grants; revoke disables all versions. Designer reads expose complete structured schema/config requirements/definition/current issues; save ACK contains new revision/issues without echoing definition. Resolve issues before claiming ready. Explicit reads never use generic head/tail previews.
+Owner derives from authenticated user/Environment, never fields. Drafts grant nothing and save through revision CAS, including zero-node canvases. Omitted/null nodes normalize to `[]` while creation identity hashes the original request. Publication requires valid nonempty DAG/model/directory/tools/result schemas and explicit expiring grant. Republishing preserves old run grants; revoke disables all versions. Designer schema, outline and revision-pinned field reads expose exact requirements and current issues. [Incremental editing](automation-definition-editing.md) owns scoped mutations, atomic receipts, precise review and undo. Resolve returned issues before claiming ready. Explicit reads never use generic head/tail previews.
 
 Runs pin publication/purpose/scheduled time/request identity. Identical retries return receipt, changed payload conflicts; reads grant no effects. Changed drafts require publication before Run/enable. Archive retains history and stops admission. Before admission/effects reconstruct authority from grant and current caps. Channel-free work requires owner-bound thread/current delegation, not automation labels. Local UI retains exact synthetic user/environment/namespace/app principal, distinct from Runtime public ID; background admission carries no channel/admin authority and rechecks expiry/revocation/caps. Interactive effects still require channels. Persist no bearer/admin/platform-model/Desktop authority; background models exclude interactive sources. Revocation fences effects and requests canonical cancellation.
 
@@ -35,7 +35,7 @@ Each run has an identity-bound directory under output root, separate from projec
 
 ## Persistence and lifecycle
 
-Product process-locks apps/automation/workflows.sqlite and migrates atomically before readiness: 1→2 retains grants; 2→3 recovers revisions; 3→4 converts editable non-plugin drafts to generic tasks/blocks, removes joins, preserves template references and fences old grants. Old publications/results/plugin analysis stay unchanged; active work cancels by original identity. Converted drafts need review/republication; unsupported input remains unchanged. 4→5 repairs null/missing node arrays to `[]` while preserving revisions/times/request hashes/publications/grants/runs/threads; verify before renderer exposure. Upstream schedules.sqlite/Floret remain opaque. Shutdown stops scheduler, drains controller, stops AI, closes stores. Acquire model generations via readiness lease.
+Product process-locks apps/automation/workflows.sqlite and migrates atomically before readiness: 1→2 retains grants; 2→3 recovers revisions; 3→4 converts editable non-plugin drafts to generic tasks/blocks, removes joins, preserves template references and fences old grants. Old publications/results/plugin analysis stay unchanged; active work cancels by original identity. Converted drafts need review/republication; unsupported input remains unchanged. 4→5 repairs null/missing node arrays to `[]` while preserving revisions/times/request hashes/publications/grants/runs/threads; verify before renderer exposure. 6 adds workflow edit receipts atomically with definition writes; 5→6 preserves all definitions, publications, grants and execution records. Upstream schedules.sqlite/Floret remain opaque. Shutdown stops scheduler, drains controller, stops AI, closes stores. Acquire model generations via readiness lease.
 
 # Boundaries
 

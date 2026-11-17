@@ -29,12 +29,15 @@ type Store struct {
 	mu             sync.Mutex
 }
 
+const editTable = `CREATE TABLE workflow_edits(workflow_id TEXT NOT NULL, request_id TEXT NOT NULL, request_hash TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(workflow_id,request_id))`
+
 var tables = []string{
 	`CREATE TABLE workflows(id TEXT PRIMARY KEY, owner_user TEXT NOT NULL, owner_env TEXT NOT NULL, request_id TEXT NOT NULL, request_hash TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(owner_user,owner_env,request_id))`,
 	`CREATE TABLE publications(workflow_id TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(workflow_id,version))`,
 	`CREATE TABLE grants(workflow_id TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(workflow_id,version))`,
 	`CREATE TABLE runs(id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, owner_user TEXT NOT NULL, owner_env TEXT NOT NULL, request_id TEXT NOT NULL, request_hash TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(owner_user,owner_env,request_id))`,
 	`CREATE TABLE work_threads(thread_id TEXT PRIMARY KEY, workflow_id TEXT NOT NULL, run_id TEXT NOT NULL, attempt_id TEXT NOT NULL, owner_user TEXT NOT NULL, owner_env TEXT NOT NULL, UNIQUE(workflow_id,run_id,attempt_id))`,
+	editTable,
 }
 
 func Open(path string) (*Store, error) {
@@ -62,7 +65,9 @@ func Open(path string) (*Store, error) {
 		}
 		expected := map[string]bool{}
 		for _, s := range tables {
-			expected[s] = true
+			if s != editTable || version >= 6 {
+				expected[s] = true
+			}
 		}
 		rows, e := tx.Query(`SELECT sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name<>'__redeven_db_meta'`)
 		if e != nil {
@@ -99,7 +104,7 @@ func Open(path string) (*Store, error) {
 		}
 		return nil
 	}
-	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 5, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
+	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 6, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 		for _, q := range []string{"ALTER TABLE grants RENAME TO grants_old", tables[2], "INSERT INTO grants(workflow_id,version,body) SELECT workflow_id,json_extract(body,'$.revision'),body FROM grants_old", "DROP TABLE grants_old"} {
 			if _, err := tx.Exec(q); err != nil {
 				return err
@@ -111,7 +116,7 @@ func Open(path string) (*Store, error) {
 		// revisions, creation request hashes, publications and runtime facts intact.
 		_, err := tx.Exec("UPDATE workflows SET body=json_set(body,'$.definition.nodes',json('[]')) WHERE json_type(body,'$.definition.nodes') IS NULL OR json_type(body,'$.definition.nodes')='null'")
 		return err
-	}}}, Initialize: func(tx *sql.Tx) error {
+	}}, {FromVersion: 5, ToVersion: 6, Apply: func(tx *sql.Tx) error { _, err := tx.Exec(editTable); return err }}}, Initialize: func(tx *sql.Tx) error {
 		for _, s := range tables {
 			if _, e := tx.Exec(s); e != nil {
 				return e
@@ -250,22 +255,14 @@ func (s *Store) create(ctx context.Context, o Owner, request string, d Definitio
 	return w, e
 }
 func (s *Store) Save(ctx context.Context, o Owner, id string, revision int64, d Definition) (Workflow, error) {
-	if d.checkDraft() != nil {
-		return Workflow{}, ErrInvalid
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w, e := s.Get(ctx, o, id)
 	if e != nil {
 		return w, e
 	}
-	if w.Plugin != nil {
-		allowed := w.Definition
-		allowed.Model = d.Model
-		allowed.WorkingDirectory = d.WorkingDirectory
-		if jsonText(allowed) != jsonText(d) {
-			return w, ErrUnauthorized
-		}
+	if e = validateDraftChange(w, d); e != nil {
+		return w, e
 	}
 	if w.Archived {
 		return w, ErrConflict

@@ -98,6 +98,9 @@ import { AutomationStarterIcon } from "./AutomationStarterIcon";
 import { AutomationAuthorization, type AuthorizationTool } from "./AutomationAuthorization";
 import { automationAuthorizationMessages } from "./automationAuthorizationMessages";
 import { automationText } from "./messages";
+import { definitionEdits, type EditOperation, type EditReceipt, type DefinitionChange } from "./definitionEdits";
+import { AutomationChangeList } from "./AutomationChangeList";
+import { automationEditMessages } from "./automationEditMessages";
 
 export type AutomationWorkspaceProps = {
   ready?: boolean;
@@ -177,6 +180,44 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [boundary, setBoundary] = createSignal<HTMLDivElement>();
   let canvasControl: CanvasControl | undefined;
   const [baseRevision, setBaseRevision] = createSignal(0);
+  const [draftBase,setDraftBase]=createSignal<Definition>();
+  const [editReceipt, setEditReceipt] = createSignal<EditReceipt>();
+  const [reviewedChanges, setReviewedChanges] = createSignal<DefinitionChange[]>([]);
+  const [reviewConflicts,setReviewConflicts]=createSignal<DefinitionChange[]>([]);
+  const [reviewChoices,setReviewChoices]=createSignal<{target:DefinitionChange["target"];path:string;use:string}[]>([]);
+  const [reviewCandidate,setReviewCandidate]=createSignal<Definition>();
+  const [reviewOriginal,setReviewOriginal]=createSignal<Definition>();
+  async function chooseConflict(change:DefinitionChange,use:string){
+    const current=reviewedWorkflow(),local=reviewOriginal();if(!current||!local)return;
+    const choices=[...reviewChoices().filter(c=>JSON.stringify(c.target)!==JSON.stringify(change.target)||c.path!==change.path),{target:change.target,path:change.path,use}];
+    const result=await request<{definition:Definition;changes:DefinitionChange[];conflicts:DefinitionChange[]}>(`/workflows/${current.id}/review-edits`,{expected_revision:current.revision,base:draftBase(),draft:local,choices});
+    if(disposed||flow()?.id!==current.id)return;
+    setReviewChoices(choices);setReviewCandidate(result.definition);setReviewedChanges(result.changes);setReviewConflicts(result.conflicts);
+  }
+  type PendingEdit = { workflow: string; definition: Definition; request: { request_id: string; expected_revision: number; summary: string; operations: EditOperation[] } };
+  let pendingEdit: PendingEdit | undefined;
+  const editCopy = () => automationEditMessages[i18n.locale()];
+  async function refreshEditReceipt(id: string) {
+    const receipt = await request<EditReceipt | null>(`/workflows/${id}/latest-edit`);
+    if (!disposed && flow()?.id === id && receipt?.changed) setEditReceipt(previous=>!previous||previous.revision<=receipt.revision?receipt:previous);
+  }
+  function locateChange(path: string[]) {
+    setPanel("");
+    setTab("canvas");setScope(path.slice(0,-1));setSelected(path.at(-1) ?? "");
+    setExpandedBlocks(current => new Set([...current,...path.slice(0,-1).map((_,i)=>path.slice(0,i+1).join("/"))]));
+    if (path.length) setInspector("node");
+  }
+  async function undoSavedEdit() {
+    const current=flow(), receipt=editReceipt();if (!current || !receipt || dirty()) return;
+    const key=`${props.storageKey}:automation-undo:${current.id}`;
+    const intent=readUIStorageJSON(key,{request_id:crypto.randomUUID(),expected_revision:current.revision,edit_request_id:receipt.request_id});
+    writeUIStorageJSON(key,intent);
+    let result: EditReceipt;
+    try {result=await request<EditReceipt>(`/workflows/${current.id}/undo-edit`,intent);} catch(error) {if(error instanceof LocalApiError && error.status>=400 && error.status<500)removeUIStorageItem(key);throw error;}
+    removeUIStorageItem(key);
+    if (disposed || flow()?.id!==current.id) return;
+    setEditReceipt(result);await syncCurrent();
+  }
   const [conflict, setConflict] = createSignal(false);
   const [reviewedWorkflow, setReviewedWorkflow] = createSignal<Workflow>();
   const [reviewedDraft, setReviewedDraft] = createSignal<{ definition: Definition; revision: number }>();
@@ -198,7 +239,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     [error, setError] = createSignal(""),
     [busy, setBusy] = createSignal(false);
   const [panel, setPanel] = createSignal<
-      "schedule" | "grant" | "reviewChanges" | ""
+      "schedule" | "grant" | "reviewChanges" | "savedChanges" | ""
     >(""),
     [thread, setThread] = createSignal("");
   type EditSnapshot = {
@@ -265,7 +306,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const displayedInspector = createMemo<"" | "node" | "workflow">(previous => flow() ? inspector() || previous : "", "");
   const inspectorOpen = createMemo(() => !!inspector() && !panel() && tab() === "canvas");
   const displayedRunAfterGrant = createMemo<boolean>(previous => panel() === "grant" ? runAfterGrant() : previous, false);
-  const displayedPanel = createMemo<"" | "schedule" | "grant" | "reviewChanges">(previous => flow() ? panel() || previous : "", "");
+  const displayedPanel = createMemo<"" | "schedule" | "grant" | "reviewChanges" | "savedChanges">(previous => flow() ? panel() || previous : "", "");
+  const changesPanel = () => displayedPanel() === "reviewChanges" || displayedPanel() === "savedChanges";
   createEffect(() => {
     if (selected() && !node()) {
       setSelected("");
@@ -412,6 +454,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   async function open(item: Workflow, starter?: StarterSession, initialRun?: Run) {
     setGlobalRun(false);
+    setEditReceipt(undefined);pendingEdit=readUIStorageJSON<PendingEdit | undefined>(`${props.storageKey}:automation-edit:${item.id}`,undefined);
     setStarterSession(starter);
     setEditorID(starter ? item.id : readUIStorageJSON(composerKey(item.id), item.id));
     setFlowerMounted(false);
@@ -424,8 +467,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const cached = (starter ? readUIStorageJSON(starterKey(starter.kind), null) : readUIStorageJSON(cacheKey(item.id), null)) as {
       revision?: number;
       definition?: Definition;
+      base?: Definition;
     } | null;
     setBaseRevision(cached?.revision ?? item.revision);
+    setDraftBase(cached?.base ? clone(cached.base) : cached?.revision && cached.revision!==item.revision ? undefined : clone(item.definition));
     setDraft(clone(cached?.definition ?? item.definition));
     const openingDefinition = JSON.stringify(draft());
     setAllowedTools(item.plugin ? "" : item.definition.format === 2 ? "web_search_pages, web_fetch, file_read, file_write" : "web_search_pages, web_fetch");
@@ -469,13 +514,26 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (sequence !== refreshSequence || disposed) return;
     const editedDuringOpen = JSON.stringify(draft()) !== openingDefinition;
     setFlow(latest);
+    if (pendingEdit && pendingEdit.workflow===item.id) {
+      try {
+        const receipt=await request<EditReceipt>(`/workflows/${item.id}/edits/${pendingEdit.request.request_id}`);
+        if(sequence!==refreshSequence||disposed)return;
+        if(latest.revision===receipt.revision){
+          const matches=JSON.stringify(draft())===JSON.stringify(pendingEdit.definition);
+          setBaseRevision(latest.revision);setDraftBase(clone(latest.definition));if(matches){setDraft(clone(latest.definition));removeUIStorageItem(cacheKey(item.id));}
+          setEditReceipt(receipt);setConflict(false);pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${item.id}`);
+        }
+      } catch(error) {if(!(error instanceof LocalApiError && error.status===404))fail(error);}
+    }
     if (!cached?.definition && !editedDuringOpen) {
       setBaseRevision(latest.revision);
+      setDraftBase(clone(latest.definition));
       setDraft(clone(latest.definition));
     } else if (latest.revision !== baseRevision()) {
       setConflict(true);
     }
     await refreshRuns(item.id);
+    if (item.definition.format===2 && !item.plugin) void refreshEditReceipt(item.id).catch(fail);
     if (sequence !== refreshSequence || disposed) return;
     const nodes = draft()?.nodes ?? [];
     const unconfigured = !item.published_version && (nodes.length === 0 ||
@@ -490,7 +548,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const starter = starterSession();
     if (starter) {
       if (dirty() || starter.definition) writeUIStorageJSON(starterKey(starter.kind), { session: starter, definition: value });
-    } else if (dirty()) writeUIStorageJSON(cacheKey(current.id), { revision: baseRevision(), definition: value });
+    } else if (dirty()) writeUIStorageJSON(cacheKey(current.id), { revision: baseRevision(), definition: value, base: draftBase() });
   });
   function edit(change: (d: Definition) => void) {
     const current = draft();
@@ -585,7 +643,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         const saved = await request<Workflow>("/workflows", { request_id: intent.request_id, definition: intent.definition });
         if (!disposed && flow()?.id === current.id) {
           writeUIStorageJSON(composerKey(saved.id), editorID());
-          batch(() => { setStarterSession(undefined); setFlow(saved); setBaseRevision(saved.revision); });
+          batch(() => { setStarterSession(undefined); setFlow(saved); setBaseRevision(saved.revision); setDraftBase(clone(saved.definition)); });
           removeUIStorageItem(starterKey(intent.kind));
           const layoutPrefix = `${props.storageKey}:automation-view:`;
           for (const key of resolveUIStorage().keys().filter(key => key.startsWith(`${layoutPrefix}${editorID()}:`))) {
@@ -599,19 +657,37 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     }
     let saved: Workflow;
     try {
-      saved = await request<Workflow>(`/workflows/${current.id}/save`, {
-        revision: baseRevision(),
-        definition: value,
-      });
+      if (value.format===2 && !current.plugin) {
+        if (!pendingEdit) {
+          const operations=definitionEdits(draftBase()??current.definition,value);
+          if (!operations.length) {setDraft(clone(current.definition));writeUIStorageJSON(cacheKey(current.id),null);return current;}
+          pendingEdit={workflow:current.id,definition:clone(value),request:{request_id:crypto.randomUUID(),expected_revision:baseRevision(),summary:editCopy().canvasEdit,operations}};
+          writeUIStorageJSON(`${props.storageKey}:automation-edit:${current.id}`,pendingEdit);
+        }
+        const intent=pendingEdit;
+        const receipt=await request<EditReceipt>(`/workflows/${current.id}/edit`,intent.request);
+        saved=await request<Workflow>(`/workflows/${current.id}`);
+        if (disposed || flow()?.id!==current.id) return saved;
+        setEditReceipt(receipt);pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${current.id}`);
+        if (saved.revision!==receipt.revision) {setConflict(true);throw new Error(t("conflict"));}
+        if (JSON.stringify(draft())!==JSON.stringify(intent.definition)) {
+          setFlow(saved);setBaseRevision(saved.revision);setDraftBase(clone(saved.definition));await refreshList();return saved;
+        }
+      } else {
+        saved = await request<Workflow>(`/workflows/${current.id}/save`, { revision: baseRevision(), definition: value });
+      }
     } catch (e) {
-      if (e instanceof LocalApiError && e.code === "AUTOMATION_CONFLICT")
-        setConflict(true);
+      if (e instanceof LocalApiError && e.status>=400 && e.status<500) {
+        pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${current.id}`);
+        if(e.code==="AUTOMATION_CONFLICT")setConflict(true);
+      }
       throw e;
     }
     if (disposed || flow()?.id !== current.id) return saved;
     const editedDuringSave = JSON.stringify(draft()) !== JSON.stringify(value);
     setFlow(saved);
     setBaseRevision(saved.revision);
+    setDraftBase(clone(saved.definition));
     if (!editedDuringSave) {
       setDraft(clone(saved.definition));
       writeUIStorageJSON(cacheKey(saved.id), null);
@@ -624,14 +700,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (!id) return;
     const latest = await request<Workflow>(`/workflows/${id}`);
     if (disposed || flow()?.id !== id) return;
+    const local=clone(draft()!);
+    const review=await request<{definition:Definition;changes:DefinitionChange[];conflicts:DefinitionChange[]}>(`/workflows/${id}/review-edits`,{expected_revision:latest.revision,base:draftBase(),draft:local});
+    if(disposed || flow()?.id!==id)return;
+    setReviewChoices([]);setReviewOriginal(local);setReviewCandidate(review.definition);setReviewConflicts(review.conflicts);
+    setReviewedChanges(review.changes);
     setReviewedWorkflow(latest);
-    setReviewedDraft({ definition: clone(draft()!), revision: baseRevision() });
+    setReviewedDraft({ definition: local, revision: baseRevision() });
     setPanel("reviewChanges");
     setError("");
   }
   function resolveConflict(useSaved: boolean) {
     const latest = reviewedWorkflow();
-    if (!latest || latest.id !== flow()?.id) return;
+    if (!latest || latest.id !== flow()?.id || !useSaved && reviewConflicts().length>0) return;
     if (useSaved) {
       setHistory((h) => [...h.slice(-49), snapshot()]);
       setFuture([]);
@@ -642,6 +723,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         setSelected(latest.definition.nodes[0]?.id ?? "");
       writeUIStorageJSON(cacheKey(latest.id), null);
     }
+    if(!useSaved && reviewCandidate())setDraft(clone(reviewCandidate()!));
+    setDraftBase(clone(latest.definition));
+    pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${latest.id}`);
     setFlow(latest);
     setBaseRevision(latest.revision);
     setConflict(false);
@@ -660,7 +744,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     }
     setFlow(latest);
     setBaseRevision(latest.revision);
+    setDraftBase(clone(latest.definition));
     setDraft(clone(latest.definition));
+    if(latest.definition.format===2&&!latest.plugin)await refreshEditReceipt(id);
     await refreshList(signal);
   }
   async function create(starter: Starter = "blank") {
@@ -1030,7 +1116,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (editorID() !== owner || disposed || !ready() || !canEdit()) throw new Error(t("loadError"));
     setBusy(true);
     try {
-      let current = starterSession() || dirty() ? await save() : flow();
+      let current = starterSession() || dirty() || pendingEdit ? await save() : flow();
       if (dirty()) current = await save();
       if (!current || disposed || !ready() || !canEdit() || flow()?.id !== current.id) throw new Error(t("loadError"));
       return `${base}/workflows/${current.id}/designer-turns`;
@@ -1334,7 +1420,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <Show when={!emptyDraft() || dirty()}><Button
               variant="ghost"
               size="sm"
-              disabled={busy() || !props.canWrite || (!dirty() && !starterSession()) || conflict()}
+              disabled={busy() || !props.canWrite || (!dirty() && !starterSession() && !pendingEdit) || conflict()}
               onClick={() =>
                 void action(async () => {
                   await save();
@@ -1388,7 +1474,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Button>
           </div>
         </Show>
-        <Show when={!emptyDraft()}>
+        <Show when={!emptyDraft() || editReceipt()}>
         <nav class="automation-tabs" aria-label={t("workflow")}>
           <For each={["canvas", "runs"] as const}>
             {value => <Button variant="ghost" size="sm" aria-current={tab() === value ? "page" : undefined}
@@ -1396,6 +1482,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               {value === "canvas" ? <Layers size={14} /> : <History size={14} />}{t(value)}
             </Button>}
           </For>
+          <Show when={editReceipt() && !flowerOpen() && tab()==="canvas"}>
+            <Button variant="ghost" size="sm" class="automation-changes-toggle" onClick={() => setPanel("savedChanges")}>{editCopy().view}<ArrowRight size={14}/></Button>
+          </Show>
         </nav>
         </Show>
         </>}>{current => <AutomationRunHeader run={current()} locale={i18n.locale()} t={t} page={runPage()} onPage={setRunPage}
@@ -2052,7 +2141,17 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}
               onDraftPresence={present => { const session = starterSession(); if (present && session) writeUIStorageJSON(starterKey(session.kind), { session, definition: draft() }); }}
-              onChanged={designerAccepted()} renderSurface={props.renderFlower!} />
+              onChanged={designerAccepted()} renderSurface={props.renderFlower!}
+              changeSummary={<Show when={editReceipt()}>{receipt =>
+                <div class="automation-edit-receipt">
+                  <div><span title={receipt().summary}>{receipt().undo_of ? editCopy().undo : receipt().summary}</span><small>r{receipt().revision}</small></div>
+                  <div class="automation-edit-actions">
+                    <Button variant="ghost" size="sm" onClick={() => setPanel("savedChanges")}>{editCopy().view}<ArrowRight size={14}/></Button>
+                    <Button variant="ghost" size="sm" disabled={busy() || dirty() || !props.canWrite} onClick={() => void action(undoSavedEdit)}>{editCopy().undo}</Button>
+                  </div>
+                </div>
+              }</Show>}
+              />
           </Show>
           <Show when={displayedPanel()} keyed>
             <FloatingWindow
@@ -2061,7 +2160,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 if (!open) closeGrant();
               }}
               boundary={boundary()}
-              title={displayedPanel() === "grant" && displayedRunAfterGrant() ? t("run") : t(displayedPanel())}
+              title={displayedPanel() === "savedChanges" ? editCopy().changes : displayedPanel() === "grant" && displayedRunAfterGrant() ? t("run") : t(displayedPanel())}
               titleIcon={
                 displayedPanel() === "schedule" ? (
                   <Clock size={16} />
@@ -2070,10 +2169,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 )
               }
               defaultPosition={{
-                x: Math.max(16, (boundary()?.clientWidth || 1200) - (displayedPanel() === "reviewChanges" ? 644 : 432)),
+                x: Math.max(16, (boundary()?.clientWidth || 1200) - (changesPanel() ? 644 : 432)),
                 y: 16,
               }}
-              defaultSize={{ width: displayedPanel() === "reviewChanges" ? 620 : 408, height: 580 }}
+              defaultSize={{ width: changesPanel() ? 620 : 408, height: 580 }}
               minSize={{ width: 300, height: 300 }}
               compactBelow={560}
               viewportInsets={{ top: 12, right: 12, left: 12, bottom: 12 }}
@@ -2132,7 +2231,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       variant="default"
                       size="sm"
                       class="automation-panel-primary"
-                      disabled={busy() || !props.canWrite}
+                      disabled={busy() || !props.canWrite || reviewConflicts().length>0}
                       onClick={() => resolveConflict(false)}
                     >
                       {t("keepDraft")}
@@ -2146,16 +2245,27 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       {t("useSaved")}
                     </Button>
                     </div>
+                ) : displayedPanel() === "savedChanges" ? (
+                  <div class="automation-panel-footer">
+                    <Button variant="ghost" size="sm" disabled={busy() || dirty() || !props.canWrite} onClick={() => void action(undoSavedEdit)}><Undo2 size={14}/>{editCopy().undo}</Button>
+                  </div>
                 ) : undefined
               }
               zIndex={30}
             >
               <aside class="automation-side-panel">
+                <Show when={displayedPanel() === "savedChanges" && editReceipt()}>
+                  <div class="automation-panel-content automation-saved-changes">
+                    <div class="automation-saved-changes-heading"><p>{editReceipt()!.undo_of ? editCopy().undo : editReceipt()!.summary}</p><small>r{editReceipt()!.base_revision} → r{editReceipt()!.revision}</small></div>
+                    <AutomationChangeList changes={editReceipt()!.changes} definition={draft()!} locale={i18n.locale()} t={t} onLocate={locateChange}/>
+                  </div>
+                </Show>
                 <Show when={displayedPanel() === "reviewChanges" && reviewedWorkflow() && reviewedDraft()}>
                   <div class="automation-panel-content automation-conflict-review">
                     <p>{t("conflictHelp")}</p>
+                    <For each={reviewConflicts()}>{change=><div class="automation-conflict-choice"><AutomationChangeList changes={[change]} definition={reviewedDraft()!.definition} locale={i18n.locale()} t={t}/><div><Button variant="ghost" size="sm" disabled={busy()} onClick={()=>void action(()=>chooseConflict(change,"saved"))}>{t("useSaved")}</Button><Button variant="ghost" size="sm" disabled={busy()} onClick={()=>void action(()=>chooseConflict(change,"draft"))}>{t("keepDraft")}</Button></div></div>}</For>
                     <AutomationRevisionReview saved={reviewedWorkflow()!.definition} draft={reviewedDraft()!.definition}
-                      savedRevision={reviewedWorkflow()!.revision} draftRevision={reviewedDraft()!.revision} t={t} />
+                      savedRevision={reviewedWorkflow()!.revision} draftRevision={reviewedDraft()!.revision} changes={reviewedChanges()} locale={i18n.locale()} t={t} onLocate={locateChange} />
 
                   </div>
                 </Show>

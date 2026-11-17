@@ -1467,6 +1467,7 @@ type FlowerActivityRendererHandler = (
 ) => FlowerActivityPresentation;
 
 const TOOL_ACTIONS: Readonly<Record<string, keyof FlowerToolActivityCopy>> = {
+  automation_read_schema: 'canvasSchema', automation_read_definition: 'canvasRead', automation_edit_definition: 'canvasEdit',
   'tessiven_read_schema': 'canvasSchema', 'tessiven_list_canvases': 'canvasList', 'tessiven_read_canvas': 'canvasRead',
   'tessiven_search_canvas': 'canvasSearch', 'tessiven_edit_canvas': 'canvasEdit', 'tessiven_validate_canvas': 'canvasValidate',
   'tessiven_save_canvas': 'canvasSave', 'tessiven_list_versions': 'canvasVersions',

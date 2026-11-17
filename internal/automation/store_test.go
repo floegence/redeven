@@ -143,7 +143,7 @@ func TestLocalV1MigrationPreservesVersionedGrants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.Exec(`ALTER TABLE grants RENAME TO grants_new; CREATE TABLE grants(workflow_id TEXT PRIMARY KEY, body TEXT NOT NULL); INSERT INTO grants SELECT workflow_id,body FROM grants_new; DROP TABLE grants_new; PRAGMA user_version=1;`)
+	_, err = db.Exec(`ALTER TABLE grants RENAME TO grants_new; CREATE TABLE grants(workflow_id TEXT PRIMARY KEY, body TEXT NOT NULL); INSERT INTO grants SELECT workflow_id,body FROM grants_new; DROP TABLE grants_new; DROP TABLE workflow_edits; PRAGMA user_version=1;`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestLocalV2MigrationDistinguishesPublishedAndChangedDrafts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = db.Exec("UPDATE workflows SET body=json_remove(body,'$.published_revision'); PRAGMA user_version=2")
+			_, err = db.Exec("UPDATE workflows SET body=json_remove(body,'$.published_revision'); DROP TABLE workflow_edits; PRAGMA user_version=2")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -399,7 +399,7 @@ func TestGenericMigrationRetainsUnknownAttemptsAndRollsBackUnsupportedDrafts(t *
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = db.Exec("PRAGMA user_version=3"); err != nil {
+			if _, err = db.Exec("DROP TABLE workflow_edits; PRAGMA user_version=3"); err != nil {
 				t.Fatal(err)
 			}
 			switch invalid {

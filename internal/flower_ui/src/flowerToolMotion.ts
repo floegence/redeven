@@ -67,6 +67,8 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
   tool_output_search: { icon: 'search', cycle: 2400, tracks: [] },
   automation_read_definition: { icon: 'file-text', cycle: 2400, tracks: [] },
   automation_save_definition: writingPencilMotion,
+  automation_edit_definition: writingPencilMotion,
+  automation_read_schema: { icon: 'file-text', cycle: 2400, tracks: [] },
   automation_read_context: { icon: 'file-text', cycle: 2400, tracks: [] },
   automation_contribute: writingPencilMotion,
   automation_submit_result: { icon: 'message-square-text', cycle: 2300, tracks: [] },

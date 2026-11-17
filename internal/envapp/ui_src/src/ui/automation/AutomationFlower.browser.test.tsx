@@ -121,6 +121,7 @@ vi.mock("../services/sessionHTTP", () => ({
     }
     if (path.endsWith("/workflows/news")) return workflow;
     if (path.endsWith("/runs")) return [];
+    if (path.endsWith("/latest-edit")) return null;
     if (path.endsWith("/designer")) { fixture.designs++; return { thread_id: fixture.designerThreadID }; }
     throw new Error(path);
   },
