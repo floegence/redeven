@@ -209,7 +209,7 @@ try {
   await expect(surface.frame.locator('[data-flower-selected-thread-status]')).toHaveAttribute('data-flower-selected-thread-status','success',{timeout:90000});
   report.threadID=await surface.frame.locator('[data-flower-selected-thread-id]').getAttribute('data-flower-selected-thread-id');
   assert.ok(report.threadID);
-  await surface.composer.fill('Set the document value to exactly product-approval-verified with document.confirmedApply. Use that exact method, wait for approval and read it back.');
+  await surface.composer.fill('Set the document value to exactly product-approval-verified with document.confirmedApply. Use that exact method, wait for approval and read it back. After reading it back, reply with the exact final value.');
   await surface.frame.getByRole('button',{name:'Send',exact:true}).click();
   await surface.frame.locator('[data-flower-approval-action-id]').getByRole('button',{name:/^Approve/}).first().click({timeout:90000});
   await expect(page.locator('[data-plugin-flower-approval]')).toContainText('document.confirmedApply');
@@ -217,6 +217,7 @@ try {
   await page.locator('[data-plugin-flower-approve]').click();
   await expect(surface.frame.locator('#value')).toHaveText('product-approval-verified',{timeout:90000});
   await expect(surface.frame.locator('[data-flower-selected-thread-status]')).toHaveAttribute('data-flower-selected-thread-status','success',{timeout:90000});
+  await expect(surface.frame.locator('[data-flower-message-role="assistant"]').last()).toContainText('product-approval-verified',{timeout:30000});
   const activityLabels=await surface.frame.locator('[data-flower-activity-item-id] .flower-activity-inline-title').allTextContents();
   assert.ok(activityLabels.some(label=>label.includes('document.confirmedApply')),'native method uses its declared user-facing label');
   assert.ok(activityLabels.every(label=>! /\bplugin_[0-9a-f]{48}\b/u.test(label)),'internal native method hashes stay out of activity titles');
