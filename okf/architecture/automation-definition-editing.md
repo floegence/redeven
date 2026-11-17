@@ -7,7 +7,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Automation keeps its format-2 JSON definition. Flower and canvas edits target fields, exact string fragments and stable collection members. One revision-bound transaction preserves untouched data, records actual differences and supports retry and guarded undo. No second DSL, model runtime or cross-product editing framework is introduced.
+Automation keeps its format-2 JSON definition. Flower and canvas edits target fields, exact string fragments and stable collection members. One revision-bound transaction preserves untouched data, records actual differences and supports retry and guarded undo.
 
 # Contract
 
@@ -38,6 +38,10 @@ Server diff recursively matches nested nodes and identity members, compares leaf
 Conflict review carries the original local base, local draft and current saved definition. Disjoint changes compose into a candidate for explicit review; overlaps require a saved/draft choice at the affected path. Review does not write or silently rebase. Final submission still uses the reviewed revision and final graph validation. Independent local invalid JSON remains intact until corrected.
 
 The canvas emits scoped operations for valid edits. A compact retained receipt opens a full change panel, avoiding nested scrolling inside Flower. Changes expose localized before/after values, locate nodes and offer guarded undo. Opening them preserves canvas viewport/selection and canonical Flower owner/scroll. Saving only changes a draft; published schedules and running instances retain their pinned definitions.
+
+# Boundaries
+
+The existing format-2 schema and publication/execution authority remain canonical. Editing introduces no second DSL, model runtime or cross-product editing framework; receipts do not replace the definition store.
 
 # Evidence
 

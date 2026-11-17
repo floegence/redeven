@@ -1,6 +1,8 @@
 import '../index.css';
 import '../../../../tessiven_ui/src/tessiven.css';
 import { render } from 'solid-js/web';
+import { createGraphLayoutEngine } from '@floegence/floe-webapp-core/graph';
+import { TessivenThumbnail } from '../../../../tessiven_ui/src/TessivenThumbnail';
 import { commands, page } from 'vitest/browser';
 import { afterEach, expect, it } from 'vitest';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
@@ -20,15 +22,27 @@ const moving = () => !!host.querySelector('[data-layout-moving], [data-viewport-
 const transform = () => getComputedStyle(host.querySelector('.floe-infinite-canvas__viewport')!).transform;
 const objects = () => [...host.querySelectorAll<HTMLElement>('.tessiven-group, .tessiven-resource')].map(card => card.parentElement!);
 const geometry = () => objects().map(g => ({ id: g.dataset.graphObject, x: parseFloat(g.style.left), y: parseFloat(g.style.top), w: parseFloat(g.style.width), h: parseFloat(g.style.height) }));
+function expectSpatialOrder(before: ReturnType<typeof geometry>, after = geometry()) {
+  for (const a of before) for (const b of before) {
+    if (a.id === b.id) continue;
+    const ca = after.find(node => node.id === a.id)!;
+    const cb = after.find(node => node.id === b.id)!;
+    if (a.x + a.w <= b.x) expect(ca.x + ca.w, `${a.id} remains left of ${b.id}`).toBeLessThanOrEqual(cb.x);
+    if (a.y + a.h <= b.y) expect(ca.y + ca.h, `${a.id} remains above ${b.id}`).toBeLessThanOrEqual(cb.y);
+    if (Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < 0.01)
+      expect(ca.x + ca.w / 2, `${a.id} and ${b.id} keep their shared column`).toBeCloseTo(cb.x + cb.w / 2, 2);
+  }
+}
 const area = () => {
   const boxes = geometry();
   return (Math.max(...boxes.map(b => b.x + b.w)) - Math.min(...boxes.map(b => b.x)))
     * (Math.max(...boxes.map(b => b.y + b.h)) - Math.min(...boxes.map(b => b.y)));
 };
-async function mount(authoredLayers = false, width = 1440, browseState?: GraphBrowseState) {
+async function mount(authoredLayers = false, width = 1440, browseState?: GraphBrowseState, direction?: 'RIGHT' | 'DOWN' | 'LEFT' | 'UP') {
   await page.viewport(width, 900);
   const source = structuredClone(hadoop) as CanvasDocument;
   if (!authoredLayers) { delete source.presentation!.layers; delete source.presentation!.direction; }
+  if (direction) source.presentation!.direction = direction;
   const original = JSON.stringify(source);
   host = document.createElement('div'); host.className = 'tessiven';
   host.style.cssText = `width:${width}px;height:820px;position:relative`; document.body.append(host);
@@ -116,4 +130,81 @@ it('settles the compact overview immediately with reduced motion', async () => {
   current.controls.collapseAll(); await current.settled();
   expect(area()).toBeLessThan(before * 0.65);
   expect(moving()).toBe(false);
+});
+
+it('preserves the authored vertical Hadoop order when collapsing and expanding all groups', async () => {
+  const current = await mount();
+  const expanded = geometry();
+  const roots = ['r-ha-proxy', 'g-access', 'g-master', 'g-coord', 'g-worker'];
+  const assertVertical = () => {
+    const boxes = geometry();
+    for (let i = 1; i < roots.length; i++) {
+      const before = boxes.find(box => box.id === roots[i - 1])!;
+      const after = boxes.find(box => box.id === roots[i])!;
+      expect(after.y, `${roots[i]} stays below ${roots[i - 1]}`).toBeGreaterThanOrEqual(before.y + before.h);
+    }
+  };
+  assertVertical();
+  current.controls.collapseAll(); await current.settled();
+  assertVertical(); expectSpatialOrder(expanded);
+  current.controls.expandAll(); await current.settled();
+  assertVertical();
+  expect(geometry()).toEqual(expanded);
+});
+
+it.each([
+  ['RIGHT', 'x', 'w', 1], ['DOWN', 'y', 'h', 1],
+  ['LEFT', 'x', 'w', -1], ['UP', 'y', 'h', -1],
+] as const)('retains %s layer direction across collapse, reopen and expand', async (direction, axis, size, sign) => {
+  let current = await mount(true, 1440, undefined, direction);
+  const full = geometry();
+  const assertDirection = () => {
+    const boxes = geometry();
+    const order = ['r-ha-proxy', 'g-access', 'g-master', 'g-coord', 'g-worker', 'g-eco'];
+    for (let i = 1; i < order.length; i++) {
+      const a = boxes.find(box => box.id === order[i - 1])!;
+      const b = boxes.find(box => box.id === order[i])!;
+      expect(sign * (b[axis] + b[size] / 2 - a[axis] - a[size] / 2), `${order[i - 1]} → ${order[i]}`).toBeGreaterThan(0);
+    }
+  };
+  assertDirection();
+  current.controls.collapseAll(); await current.settled(); assertDirection();
+  const compact = geometry();
+  expectSpatialOrder(full, compact);
+  dispose?.(); dispose = undefined; host.remove();
+  current = await mount(true, 1440, current.saved(), direction);
+  assertDirection(); expect(geometry()).toEqual(compact);
+  current.controls.expandAll(); await current.settled(); assertDirection();
+  expect(geometry()).toEqual(full);
+});
+
+it('keeps a manually framed viewport during individual group toggles', async () => {
+  const current = await mount();
+  current.controls.zoom(1.4, 400, 250);
+  current.controls.pan(70, -30);
+  const manual = transform();
+  for (const id of ['g-master', 'g-master']) {
+    host.querySelector<HTMLButtonElement>(`[data-graph-object="${id}"] .tessiven-group-toggle`)!.click();
+    await current.settled();
+    expect(transform()).toBe(manual);
+  }
+});
+
+it('shows the same vertical spatial map in an initially collapsed preview', async () => {
+  const current = await mount();
+  current.controls.collapseAll(); await current.settled();
+  const compact = geometry();
+  const source = structuredClone(current.source);
+  source.presentation!.initiallyExpanded = [];
+  const model = toRenderVersion({ canvas_id: 'hadoop', number: 4, document: source } as Version).view.model;
+  dispose?.(); dispose = undefined; host.replaceChildren();
+  const engine = createGraphLayoutEngine();
+  try {
+    dispose = render(() => <TessivenThumbnail model={model} t={tessivenText('zh-CN')} engine={engine} />, host);
+    await expect.poll(() => host.querySelectorAll('[data-preview-object]').length, { timeout: 10000 }).toBe(compact.length);
+    for (const box of compact) {
+      const preview = host.querySelector(`[data-preview-object="${box.id}"]`)!;
+      expect(['x', 'y', 'width', 'height'].map(attr => Number(preview.getAttribute(attr)))).toEqual([box.x, box.y, box.w, box.h]);
+    }
+  } finally { engine.dispose(); }
 });

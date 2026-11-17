@@ -25,7 +25,7 @@ it.each([false, true])('keeps the Hadoop spatial map while toggling groups (auth
   await expect.poll(() => state).toBe('rendered');
   await page.getByRole('button', { name: 'Fit canvas', exact: true }).hover();
   const groups = [...host.querySelectorAll<HTMLElement>('.floe-graph__group')];
-  const read = () => ({ time: performance.now(), moving: !!host.querySelector('[data-layout-moving]'),
+  const read = () => ({ time: performance.now(), moving: !!host.querySelector('[data-layout-moving], [data-viewport-moving]'),
     transform: getComputedStyle(host.querySelector('.floe-infinite-canvas__viewport')!).transform,
     boxes: groups.map(g => { const r = g.getBoundingClientRect(); return { id: g.dataset.graphObject, x: r.x, y: r.y, w: r.width, h: r.height, connected: g.isConnected }; }) });
   for (const id of ['g-master', 'g-master', 'g-coord', 'g-coord']) {
@@ -33,7 +33,7 @@ it.each([false, true])('keeps the Hadoop spatial map while toggling groups (auth
     const button = host.querySelector<HTMLButtonElement>(`[data-graph-object="${id}"] .tessiven-group-toggle`)!;
     button.click();
     do { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); frames.push(read()); }
-    while (state !== 'rendered' || host.querySelector('[data-layout-moving]'));
+    while (state !== 'rendered' || host.querySelector('[data-layout-moving], [data-viewport-moving]'));
     expect(frames.every(f => f.transform === frames[0].transform)).toBe(true);
     expect(frames.every(f => f.boxes.every(b => b.connected))).toBe(true);
     const origin = frames[0].boxes.find(box => box.id === id)!;

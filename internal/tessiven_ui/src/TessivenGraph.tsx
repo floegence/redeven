@@ -29,6 +29,7 @@ import { ChevronDown, ChevronUp, Link, ExternalLink, Layers, Maximize, Minus, Pl
 import '@floegence/floe-webapp-core/graph.css';
 import { projectCanvas, projectLayoutOptions, canvasRoutingOptions, collapsedServiceLimit, hostedKinds, authoredLayer, type NodeServiceScope, type Projection, type Card } from './projection';
 import { TessivenIcon } from './TessivenIcon';
+import { layoutCanvasGeometry } from './layout';
 import { projectOverviewConnections, projectNodeConnections } from './connections';
 import { TessivenRelationDetails } from './TessivenRelationDetails';
 import { summarizeRelations, summaryReferences, type RelationSummary } from './relations';
@@ -273,12 +274,13 @@ export function TessivenGraph(props: {
     onCleanup(() => controller.abort());
     const id = ++generation;
     setLayoutPending(true);
-    const overview = overviewNextLayout;
+    const overviewAction = overviewNextLayout;
     overviewNextLayout = undefined;
     const requestedViewport = untrack(viewport);
-    const options = projectLayoutOptions(props.version.view.model, projected, overview === 'collapse' ? 'compact' : undefined);
+    const options = projectLayoutOptions(props.version.view.model, projected);
     const previous = untrack(layout);
-    if (previous.nodes.length && !overview) {
+    const preservePositions = previous.nodes.length > 0 && !overviewAction;
+    if (preservePositions) {
       // Browsing changes preserve the spatial map. Published preferred placement
       // separates only collisions; freshly revealed children follow their parent.
       const visible = new Set(input.nodes.map(node => node.id));
@@ -287,11 +289,7 @@ export function TessivenGraph(props: {
       options.layers = undefined;
       options.positionMode = 'preferred';
     }
-    void engine
-      .layout(input, {
-        ...options,
-        routing: 'none',
-      })
+    void layoutCanvasGeometry(engine, props.version.view.model, projected, preservePositions ? options : undefined, serviceScope())
       .then(async (geometry) => {
         if (id !== generation) return;
         const overview = projectOverviewConnections(projected);
@@ -305,7 +303,7 @@ export function TessivenGraph(props: {
           if (!initialized && host) {
             initialized = true;
             setViewport(fittedViewport(next));
-          } else if (overview && host && untrack(viewport) === requestedViewport) {
+          } else if (overviewAction && host && untrack(viewport) === requestedViewport) {
             animateTo(fittedViewport(next));
           }
         });

@@ -406,8 +406,6 @@ export function projectLayoutOptions(
 ): GraphLayoutOptions {
   const visibleGroups = new Set(projection.graph.nodes.filter(node => node.kind === 'group').map(node => node.id));
   const hasNodeSelector = [...projection.cards.values()].some(card => card.kind === 'group' && card.expanded && card.aggregated);
-  const groups = [...projection.cards.values()].filter(card => card.kind === 'group');
-  const collapsedOverview = groups.length > 0 && groups.every(card => !card.expanded);
   return {
     groupLayouts: Object.fromEntries(Object.entries(document.presentation?.groupLayouts ?? {})
       .filter(([id]) => visibleGroups.has(id))),
@@ -418,7 +416,7 @@ export function projectLayoutOptions(
     spacing: 64,
     groupPadding: { top: hasNodeSelector ? 160 : 112, right: 32, bottom: 32, left: 32 },
     positions: projectPositions(document, projection),
-    positionMode: positionMode ?? (collapsedOverview ? 'compact' : 'preferred'),
+    positionMode: positionMode ?? 'preferred',
   };
 }
 

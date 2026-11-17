@@ -4,8 +4,9 @@ import {
   type GraphLayoutEngine,
   type GraphLayoutNode,
 } from '@floegence/floe-webapp-core/graph';
-import { projectCanvas, projectLayoutOptions, canvasRoutingOptions, authoredLayer, hostedKinds } from './projection';
+import { projectCanvas, canvasRoutingOptions, authoredLayer, hostedKinds } from './projection';
 import { projectOverviewConnections } from './connections';
+import { layoutCanvasGeometry } from './layout';
 import { Layers } from '@floegence/floe-webapp-core/icons';
 import { TessivenIcon } from './TessivenIcon';
 import type { RenderModel, TessivenText } from './types';
@@ -25,7 +26,7 @@ export function TessivenThumbnail(props: {
   );
   const [layout] = createResource(projection, async (projected) => {
     try {
-      const geometry = await props.engine.layout(projected.graph, { ...projectLayoutOptions(props.model, projected), routing: 'none' });
+      const geometry = await layoutCanvasGeometry(props.engine, props.model, projected);
       const edges = await props.engine.route(geometry, projectOverviewConnections(projected).edges, canvasRoutingOptions);
       return { ...geometry, edges };
     } catch {
