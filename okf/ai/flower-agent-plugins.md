@@ -30,7 +30,7 @@ Prepare<=four workers/two minutes each,no commands. Review source/components/ent
 
 Scope by namespace/endpoint/user; request ID+reviewed digest binds commit,changed-selection replay fails. Ready expires30min but resumes across disconnect; restart fails interrupted prep. Shutdown drains/cancels; cleanup only unreferenced packages/stages,never retained data. Conversation backup/restore omits extensions/config/data/credentials and creates no second manager.
 
-SecretsStore schema4 stores immutable write-only refs,never listed/audited values. Replace/clear invalidates discovery; empty object clears,omission preserves. Uninstall retains data unless explicit permanent delete validates UUID/pinned root; reject escaping replacement. Snapshot stat/read/link uses rooted handles.
+SecretsStore schema5 stores immutable write-only refs,never listed/audited values. Replace/clear invalidates discovery; empty object clears,omission preserves. Uninstall retains data unless explicit permanent delete validates UUID/pinned root; reject escaping replacement. Snapshot stat/read/link uses rooted handles.
 
 Explicit GitHub auto-check preference defaults enabled,<=once/6h,availability only. Apply repeats preparation/review; checks never download/apply/enable/execute.
 

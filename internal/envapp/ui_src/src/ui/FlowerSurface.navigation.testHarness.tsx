@@ -1116,7 +1116,7 @@ export function renderSurfaceWithAdapter(surfaceAdapter: TestFlowerSurfaceAdapte
 export function renderSurfaceWithDraftCoordinator(
   surfaceAdapter: TestFlowerSurfaceAdapter,
   draftCoordinator: FlowerComposerDraftCoordinator,
-  props: Pick<FlowerSurfaceProps, 'focusThreadRequest' | 'copy'> = {},
+  props: Pick<FlowerSurfaceProps, 'focusThreadRequest' | 'copy' | 'registerDraftInsertion'> = {},
 ): HTMLDivElement {
   const runtime = document.createElement('div');
   document.body.appendChild(runtime);
@@ -1124,6 +1124,7 @@ export function renderSurfaceWithDraftCoordinator(
     <FlowerSurfaceComponent
       adapter={fixtureAdapter(surfaceAdapter)}
       draftCoordinator={draftCoordinator}
+      registerDraftInsertion={props.registerDraftInsertion}
       focusThreadRequest={props.focusThreadRequest}
       copy={props.copy}
       notify={(notification) => notifications.push(notification)}

@@ -171,6 +171,14 @@ func filterToolsByNames(tools []ToolDef, allowedNames []string) []ToolDef {
 }
 
 func permissionDecisionForTool(permissionType FlowerPermissionType, def ToolDef) ApprovalDecisionKind {
+	decision := permissionDecisionForToolPolicy(permissionType, def)
+	if decision == ApprovalDecisionAllow && def.Source == "plugin" && def.RequiresApproval {
+		return ApprovalDecisionAsk
+	}
+	return decision
+}
+
+func permissionDecisionForToolPolicy(permissionType FlowerPermissionType, def ToolDef) ApprovalDecisionKind {
 	switch permissionType {
 	case FlowerPermissionReadonly:
 		switch def.Visibility {

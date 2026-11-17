@@ -1,7 +1,8 @@
 import { describeFilePreview, getExtDot, isTextFilePreview, mimeFromExtDot } from '../utils/filePreview';
 import type { RuntimeDownloadSource } from './types';
 
-export type FlowerTaskFileChunk = Readonly<{ bytes: string; next_offset: number; size: number; version: string }>;
+import { readFlowerFileChunks as readFlowerTaskFileChunks, type FlowerFileChunk } from '../../../../../flower_host_ui/src/flowerFileChunks';
+export type FlowerTaskFileChunk = FlowerFileChunk;
 export function flowerTaskFilePath(threadID: string, path: string, working: boolean, offset: number): string {
   return (
     '/_redeven_proxy/api/ai/threads/' +
@@ -10,39 +11,6 @@ export function flowerTaskFilePath(threadID: string, path: string, working: bool
     new URLSearchParams({ path, kind: working ? 'working' : 'delivered', offset: String(offset) })
   );
 }
-/** One validated, cancellable read path for downloads and in-dialog previews. */
-async function* readFlowerTaskFileChunks(
-  read: (offset: number) => Promise<FlowerTaskFileChunk>,
-  signal: AbortSignal,
-): AsyncGenerator<{ bytes: Uint8Array<ArrayBuffer>; size: number }> {
-  let offset = 0,
-    version: string | undefined,
-    size: number | undefined;
-  for (;;) {
-    signal.throwIfAborted();
-    const chunk = await read(offset);
-    signal.throwIfAborted();
-    const bytes = Uint8Array.from(atob(chunk.bytes), (c) => c.charCodeAt(0));
-    if (
-      !Number.isSafeInteger(chunk.size) ||
-      chunk.size < 0 ||
-      chunk.next_offset !== offset + bytes.length ||
-      chunk.next_offset > chunk.size ||
-      bytes.length > 256 * 1024 ||
-      (bytes.length === 0 && offset !== chunk.size) ||
-      !chunk.version ||
-      (version !== undefined && chunk.version !== version) ||
-      (size !== undefined && chunk.size !== size)
-    )
-      throw new Error('File changed during download.');
-    version = chunk.version;
-    size = chunk.size;
-    yield { bytes, size };
-    offset = chunk.next_offset;
-    if (offset === chunk.size) break;
-  }
-}
-
 /** Discover the size from the first authorized chunk without buffering the file. */
 export async function openFlowerTaskFile(
   read: (offset: number) => Promise<FlowerTaskFileChunk>,

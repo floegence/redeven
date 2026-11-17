@@ -7861,6 +7861,31 @@
       "eyebrow": "Laufzeit",
       "homeDirectoryDescription": "Laufzeit-Home-Verzeichnis für lokalen Zustand und Shell-Standardeinstellungen.",
       "shellDescription": "Standardmäßige Shell-Datei für neue Terminal-Sitzungen der Laufzeit."
+    },
+    "pluginFlower": {
+      "title": "Flower für dieses Plugin",
+      "scope": "Diese Einstellungen gelten nur für diese Plugin-Funktion.",
+      "models": "Modell",
+      "tools": "Werkzeuge",
+      "skills": "Skills",
+      "mcp": "MCP-Verbindungen",
+      "permissions": "Unterhaltungsberechtigungen",
+      "computer": "Computerwerkzeuge",
+      "noSelection": "Keine Verbindung",
+      "templateScope": "{uri}: alle Parameterwerte zulassen",
+      "catalogLimit": "Dieser Katalog ist zu groß. Grenzen Sie den Serverkatalog ein und versuchen Sie es erneut.",
+      "review": "Flower-Aktionen prüfen",
+      "approveSelected": "Die ausgewählten Aktionen genehmigen.",
+      "rejectSelected": "Die ausgewählten Aktionen ablehnen.",
+      "plan": "Ausführungsplan",
+      "mcpContent": "MCP-Ressourcen und Prompts",
+      "resources": "Ressourcen",
+      "prompts": "Prompts",
+      "preview": "Vorschau",
+      "insertContext": "Zur Nachricht hinzufügen",
+      "contentLimit": "Dieser Inhalt ist zu groß für eine Nachricht. Wählen Sie eine kleinere Ressource.",
+      "manageConnections": "Verbindungen verwalten",
+      "backToSelection": "Zurück zur Auswahl"
     }
   },
   "hostApplications": {

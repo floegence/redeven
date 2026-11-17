@@ -139,15 +139,18 @@ export type FlowerExtensionsAdapter = Readonly<{
   saveMCP: (input: MCPServerInput) => Promise<MCPCatalog>;
   checkMCP: (input: MCPServerIdentity) => Promise<MCPCatalog>;
   deleteMCP: (input: MCPServerIdentity) => Promise<MCPCatalog>;
+  oauthMCP?: (action: 'start' | 'status' | 'cancel', input: Readonly<{ scope_id: string; attempt_id?: string; connection?: MCPServerInput; client_id?: string }>) => Promise<MCPOAuthStatus>;
 }>;
 export type SkillImportInput = Readonly<{ scope: string; url: string; repo: string; ref: string; paths: string[]; overwrite: boolean }>;
 export type MCPServerIdentity = Readonly<{ id: string; revision: number }>;
 export type MCPServerInput = Readonly<{
+  auth_method?: 'headers' | 'oauth';
   id?: string; revision: number; name?: string; transport: 'stdio' | 'http'; enabled: boolean;
   url?: string; command?: string; args?: string[];
   headers?: Record<string, string>; env?: Record<string, string>;
 }>;
 export type MCPServer = Readonly<{
+  auth_method?: 'headers' | 'oauth';
   plugin_id?: string;
   icons?: readonly ExtensionIconSource[];
   id: string; revision: number; name: string; transport: 'stdio' | 'http';
@@ -155,4 +158,5 @@ export type MCPServer = Readonly<{
   header_keys: string[]; env_keys: string[]; enabled: boolean;
   checked_at: number; tools: readonly { name: string; description: string }[];
 }>;
-export type MCPCatalog = Readonly<{ servers: readonly MCPServer[] }>;
+export type MCPOAuthStatus = Readonly<{ id: string; state: 'preparing' | 'waiting' | 'completed' | 'failed' | 'cancelled'; connection_id?: string; error_code?: string }>;
+export type MCPCatalog = Readonly<{ servers: readonly MCPServer[]; oauth_available?: boolean }>;

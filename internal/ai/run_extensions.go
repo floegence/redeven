@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -27,6 +28,9 @@ func (r *run) activateSkill(ctx context.Context, name string) (SkillActivation, 
 	if r == nil {
 		return SkillActivation{}, false, errors.New("nil run")
 	}
+	if r.pluginFlower != nil && !slices.Contains(r.pluginFlower.grants.Skills, name) {
+		return SkillActivation{}, false, errors.New("skill is not selected for this plugin Agent")
+	}
 	mgr := r.ensureSkillManager()
 	if mgr == nil {
 		return SkillActivation{}, false, errors.New("skill manager unavailable")
@@ -47,6 +51,11 @@ func (r *run) activateSkill(ctx context.Context, name string) (SkillActivation, 
 		return SkillActivation{}, false, errors.New("skill is unavailable in the current Flower work profile")
 	}
 
+	if r.pluginFlower != nil {
+		ctx = context.WithValue(ctx, skillDependencyCheckKey{}, skillDependencyCheck(func(ctx context.Context, dependencies []SkillMCPDependency) error {
+			return r.pluginFlower.skillDependencies(ctx, r.mcpManager, dependencies)
+		}))
+	}
 	activation, alreadyActive, err := mgr.Activate(ctx, name, permissionTypeString(snapshot.PermissionType), false)
 	if err != nil {
 		r.recordRunDiagnostic("skill.activate.error", RealtimeStreamKindLifecycle, map[string]any{"name": strings.TrimSpace(name), "error": err.Error()})

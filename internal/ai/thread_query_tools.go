@@ -11,6 +11,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -64,12 +65,25 @@ func (s *Service) threadQueryScope(ctx context.Context, meta *session.Meta, canv
 	if len(canvasScope) > 0 {
 		canvas = canvasScope[0]
 	}
-	authority, err := json.Marshal([]string{meta.UserPublicID, meta.EndpointID, meta.NamespacePublicID, canvas})
+	plugin, pluginScoped := pluginScope(ctx)
+	authority, err := json.Marshal([]string{meta.UserPublicID, meta.EndpointID, meta.NamespacePublicID, canvas, plugin.BindingID})
 	if err != nil {
 		return threadquery.Scope{}, err
 	}
 	scope := threadquery.Scope{Authority: string(authority)}
 	for _, id := range ids {
+		if s.pluginFlower != nil || pluginScoped {
+			binding, conversation, e := s.pluginThreadOwner(ctx, id)
+			if e == nil {
+				if !pluginScoped || binding.ID != plugin.BindingID || binding.Owner != plugin.Owner || binding.Owner.User != meta.UserPublicID || binding.Owner.Environment != meta.EndpointID || binding.Lifecycle == "deleting" || binding.Lifecycle == "deleted" || conversation.Lifecycle == "deleting" || conversation.Lifecycle == "deleted" {
+					continue
+				}
+			} else if !errors.Is(e, pluginflower.ErrUnavailable) {
+				return threadquery.Scope{}, e
+			} else if pluginScoped {
+				continue
+			}
+		}
 		if s.automation != nil {
 			owner, b, lookupErr := s.automation.AnyThread(ctx, id)
 			if lookupErr == nil {

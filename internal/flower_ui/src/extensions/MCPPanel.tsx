@@ -1,14 +1,14 @@
-import { For, Show, createEffect, createMemo, createSignal, on } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { Button, ConfirmDialog, Dialog, Input, Select, Switch } from '@floegence/floe-webapp-core/ui';
 import { Pencil, Plus, Refresh, Search, Trash, Workflow } from '@floegence/floe-webapp-core/icons';
 import { useFlowerExtensions } from './context';
 import { retainEqualValue } from '../presentationIdentity';
 import { SettingsPill, SettingsSection, SettingsList, SettingRow, RowMenu } from './primitives';
 import { ExtensionIcon } from './ExtensionIcon';
-import type { MCPCatalog, MCPServer } from './types';
+import type { MCPCatalog, MCPServer, MCPServerInput, MCPOAuthStatus } from './types';
 
-type Draft = { id: string; revision: number; name: string; transport: 'http' | 'stdio'; url: string; command: string; arguments: string; credentials: string };
-const freshDraft = (): Draft => ({ id: '', revision: 0, name: '', transport: 'http', url: '', command: '', arguments: '', credentials: '' });
+type Draft = { auth: 'headers' | 'oauth'; clientID: string; signIn: boolean; id: string; revision: number; name: string; transport: 'http' | 'stdio'; url: string; command: string; arguments: string; credentials: string };
+const freshDraft = (): Draft => ({ auth: 'headers', clientID: '', signIn: false, id: '', revision: 0, name: '', transport: 'http', url: '', command: '', arguments: '', credentials: '' });
 
 export function MCPPanel() {
   const ctx = useFlowerExtensions(); const t = (key: string, params?: Record<string, string | number>) => ctx.i18n.t(key, params);
@@ -21,6 +21,31 @@ export function MCPPanel() {
   const [advanced, setAdvanced] = createSignal(false);
   const [deleting, setDeleting] = createSignal<MCPServer>(); const [deleteError, setDeleteError] = createSignal('');
   const [notice, setNotice] = createSignal('');
+  const authScope = crypto.randomUUID();
+  const [authorization, setAuthorization] = createSignal<{ id: string; connection: MCPServerInput; clientID: string }>();
+  const [authError, setAuthError] = createSignal(false);
+  let authTimer: ReturnType<typeof setTimeout> | undefined;
+  let disposed = false;
+  onCleanup(() => { disposed = true; clearTimeout(authTimer); const current = authorization(); if (current) void ctx.oauthMCP?.('cancel', { scope_id: authScope, attempt_id: current.id }).catch(() => {}); });
+  async function authorizationResult(result: MCPOAuthStatus) {
+    if (disposed || authorization()?.id !== result.id) return;
+    if (result.state === 'preparing' || result.state === 'waiting') { authTimer = setTimeout(() => { void checkAuthorization(); }, 750); return; }
+    setAuthorization(undefined); setBusy(''); setAuthError(false);
+    if (result.state === 'completed') { setEditing(undefined); setDraft(freshDraft()); setNotice(t('oauthConnected')); await reload(); }
+    else if (result.state === 'failed') setFormError(t('oauthFailed'));
+  }
+  async function checkAuthorization(replayStart = false) {
+    const current = authorization(); if (!current || !ctx.oauthMCP) return;
+    clearTimeout(authTimer); setAuthError(false);
+    try { await authorizationResult(await ctx.oauthMCP(replayStart ? 'start' : 'status', { scope_id: authScope, attempt_id: current.id, ...(replayStart ? { connection: current.connection, client_id: current.clientID || undefined } : {}) })); }
+    catch { if (!disposed && authorization()?.id === current.id) setAuthError(true); }
+  }
+  async function cancelAuthorization() {
+    const current = authorization(); if (!current || !ctx.oauthMCP) return;
+    clearTimeout(authTimer);
+    try { await authorizationResult(await ctx.oauthMCP('cancel', { scope_id: authScope, attempt_id: current.id })); }
+    catch { if (!disposed && authorization()?.id === current.id) setAuthError(true); }
+  }
   const canManage = () => ctx.canInteract() && ctx.canAdmin() && !busy();
   const filtered = createMemo(() => (catalog()?.servers ?? []).filter(server => (!enabledOnly() || server.enabled) && `${server.name} ${server.id} ${server.url ?? server.command ?? ''}`.toLowerCase().includes(query().trim().toLowerCase())));
   const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -42,11 +67,11 @@ export function MCPPanel() {
     } catch (error) { setError(failure(error)); } finally { setBusy(''); }
   }
   function serverInput(server: MCPServer, enabled: boolean) {
-    return { id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url, command: server.command, args: server.args, enabled };
+    return { auth_method: server.auth_method, id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url, command: server.command, args: server.args, enabled };
   }
   function open(server: MCPServer | null) {
     setFormError(''); setAdvanced(false); setEditing(server);
-    setDraft(server ? { id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url ?? '', command: server.command ?? '', arguments: (server.args ?? []).join('\n'), credentials: '' } : freshDraft());
+    setDraft(server ? { auth: server.auth_method ?? 'headers', clientID: '', signIn: false, id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url ?? '', command: server.command ?? '', arguments: (server.args ?? []).join('\n'), credentials: '' } : freshDraft());
   }
   const field = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(previous => ({ ...previous, [key]: value }));
   async function save() {
@@ -58,10 +83,15 @@ export function MCPPanel() {
     }
     setBusy('save'); setFormError('');
     try {
-      const payload = { id: value.id.trim() || undefined, revision: value.revision, name: value.name.trim() || undefined, transport: value.transport, enabled: editing()?.enabled ?? true,
+      const payload: MCPServerInput = { auth_method: value.transport === 'http' ? value.auth : 'headers', id: value.id.trim() || undefined, revision: value.revision, name: value.name.trim() || undefined, transport: value.transport, enabled: editing()?.enabled ?? true,
         ...(value.transport === 'http' ? { url: value.url.trim(), headers: credentials } : { command: value.command.trim(), args: value.arguments.split('\n').filter(Boolean), env: credentials }) };
+      if (value.transport === 'http' && value.auth === 'oauth' && (value.signIn || editing()?.auth_method !== 'oauth' || editing()?.url !== payload.url)) {
+        if (!catalog()?.oauth_available || !ctx.oauthMCP) throw new Error(t('oauthLocalOnly'));
+        const id = crypto.randomUUID(); setAuthorization({ id, connection: payload, clientID: value.clientID }); setBusy('authorize');
+        await checkAuthorization(true); return;
+      }
       setCatalog(await ctx.saveMCP(payload)); setEditing(undefined); setDraft(freshDraft());
-    } catch (error) { setFormError(failure(error)); } finally { setBusy(''); }
+    } catch (error) { setFormError(failure(error)); } finally { if (!authorization()) setBusy(''); }
   }
   async function remove() {
     const server = deleting(); if (!server || !canManage()) return;
@@ -81,9 +111,10 @@ export function MCPPanel() {
           control={<Show when={!server.plugin_id} fallback={<Button size="sm" variant="outline" onClick={() => ctx.openPlugin?.(server.plugin_id!)}>{t('plugins.manage')}</Button>}><>
             <Button size="icon" variant="ghost" icon={Pencil} aria-label={`${t('edit')}: ${server.name}`} title={t('edit')} disabled={!canManage()} onClick={() => open(server)} />
             <RowMenu name={server.name} busy={busy() === server.id} items={[
+              ...(server.auth_method === 'oauth' ? [{ id: 'signin', label: t('oauthSignInAgain'), icon: () => <Refresh class="h-4 w-4" />, disabled: !canManage() || !catalog()?.oauth_available }] : []),
               { id: 'check', label: t('check'), icon: () => <Refresh class="h-4 w-4" />, disabled: !canManage() || !server.enabled },
               { id: 'delete', label: t('common.actions.delete'), icon: () => <Trash class="h-4 w-4" />, tone: 'danger', disabled: !canManage() },
-            ]} onSelect={id => { if (id === 'check') void mutate(server, 'check'); else if (id === 'delete') { setDeleteError(''); setDeleting(server); } }} />
+            ]} onSelect={id => { if (id === 'signin') { open(server); field('signIn', true); } else if (id === 'check') void mutate(server, 'check'); else if (id === 'delete') { setDeleteError(''); setDeleting(server); } }} />
             <Switch checked={server.enabled} aria-label={`${server.name}: ${t('enabled')}`} disabled={!canManage()} onChange={enabled => void mutate(server, 'toggle', enabled)} />
           </></Show>}>
           <Show when={busy() === server.id}><p role="status" class="sr-only">{t('loading')}</p></Show>
@@ -93,15 +124,17 @@ export function MCPPanel() {
         <Show when={!filtered().length}><div class="flower-extension-empty"><h3>{t('noResults')}</h3><Button variant="ghost" onClick={() => { setQuery(''); setEnabledOnly(false); }}>{t('clear')}</Button></div></Show>
       </Show>
     </SettingsSection>
-    <Dialog open={ctx.isPresented?.('mcp') !== false && (editing() !== undefined)} onOpenChange={value => { if (!value && !busy()) { setEditing(undefined); setDraft(freshDraft()); } }} title={t(editing() ? 'edit' : 'add')} bodyDescription={draft().transport === 'stdio' && (editing()?.enabled ?? true) ? t('localExecutionHint') : undefined} class="flower-extension-dialog w-[min(36rem,94vw)]" footer={<><Button variant="outline" disabled={Boolean(busy())} onClick={() => { setEditing(undefined); setDraft(freshDraft()); }}>{t('common.actions.cancel')}</Button><Button loading={busy() === 'save'} disabled={!canManage() || !(draft().transport === 'http' ? draft().url.trim() : draft().command.trim())} onClick={() => void save()}>{t(editing() ? 'save' : 'add')}</Button></>}>
+    <Dialog open={ctx.isPresented?.('mcp') !== false && (editing() !== undefined)} onOpenChange={value => { if (!value && authorization()) { void cancelAuthorization(); return; } if (!value && !busy()) { setEditing(undefined); setDraft(freshDraft()); } }} title={t(editing() ? 'edit' : 'add')} bodyDescription={draft().transport === 'stdio' && (editing()?.enabled ?? true) ? t('localExecutionHint') : undefined} class="flower-extension-dialog w-[min(36rem,94vw)]" footer={<><Button variant="outline" disabled={Boolean(busy()) && !authorization()} onClick={() => { if (authorization()) { void cancelAuthorization(); return; } setEditing(undefined); setDraft(freshDraft()); }}>{t(authorization() ? 'oauthCancel' : 'common.actions.cancel')}</Button><Button loading={busy() === 'save'} disabled={!canManage() || !(draft().transport === 'http' ? draft().url.trim() : draft().command.trim())} onClick={() => void save()}>{t(draft().auth === 'oauth' && (draft().signIn || editing()?.auth_method !== 'oauth' || editing()?.url !== draft().url.trim()) ? 'oauthSignIn' : editing() ? 'save' : 'add')}</Button></>}>
+      <Show when={authorization()}><p role="status">{t(authError() ? 'oauthStatusFailed' : 'oauthWaiting')}</p><Show when={authError()}><Button variant="outline" onClick={() => void checkAuthorization(true)}>{t('common.actions.retry')}</Button></Show></Show>
       <Show when={formError()}><p class="flower-extension-error" role="alert">{formError()}</p></Show>
       <fieldset class="flower-extension-form" disabled={!ctx.canAdmin() || !ctx.canInteract() || Boolean(busy())}>
         <label><span>{t('transport')}</span><Select value={draft().transport} onChange={value => { if (value === 'stdio' || value === 'http') setDraft(previous => ({ ...previous, transport: value, credentials: '' })); }} options={[{ value: 'http', label: t('remote') }, { value: 'stdio', label: t('local') }]} /></label>
         <Show when={draft().transport === 'http'} fallback={<><label><span>{t('command')}</span><Input value={draft().command} onInput={event => field('command', event.currentTarget.value)} /></label><label><span>{t('arguments')}</span><textarea class="flower-extension-control" aria-label={t('arguments')} rows={3} value={draft().arguments} onInput={event => field('arguments', event.currentTarget.value)} spellcheck={false} /><small>{t('argumentsHint')}</small></label></>}><label><span>{t('endpoint')}</span><Input type="url" value={draft().url} onInput={event => field('url', event.currentTarget.value)} /></label></Show>
+        <Show when={draft().transport === 'http' && (catalog()?.oauth_available || draft().auth === 'oauth')}><label><span>{t('oauthAuthentication')}</span><Select aria-label={t('oauthAuthentication')} value={draft().auth} onChange={value => { if (value === 'headers' || value === 'oauth') setDraft(previous => ({ ...previous, auth: value, credentials: '' })); }} options={[{ value: 'headers', label: t('oauthHeaders') }, { value: 'oauth', label: t('oauthSignIn'), disabled: !catalog()?.oauth_available }]} /></label></Show>
         <details class="flower-extension-details" open={advanced()} onToggle={event => setAdvanced(event.currentTarget.open)}><summary>{t('advanced')}</summary><div class="flower-extension-form">
           <label><span>{t('name')}</span><Input value={draft().name} placeholder={t('automatic')} onInput={event => field('name', event.currentTarget.value)} /></label>
           <label><span>{t('identifier')}</span><Input value={draft().id} placeholder={t('automatic')} readOnly={Boolean(editing())} maxLength={48} spellcheck={false} onInput={event => field('id', event.currentTarget.value)} /></label>
-          <label><span>{t(draft().transport === 'http' ? 'headers' : 'environment')}</span><textarea class="flower-extension-control" aria-label={t(draft().transport === 'http' ? 'headers' : 'environment')} rows={3} value={draft().credentials} onInput={event => field('credentials', event.currentTarget.value)} autocomplete="off" spellcheck={false} /><Show when={editing()}>{server => <><small>{t('credentialsHint')}</small><small>{t('stored', { keys: (draft().transport === 'http' ? server().header_keys : server().env_keys).join(', ') || '—' })}</small></>}</Show></label>
+          <Show when={draft().transport === 'http' && draft().auth === 'oauth'} fallback={<label><span>{t(draft().transport === 'http' ? 'headers' : 'environment')}</span><textarea class="flower-extension-control" aria-label={t(draft().transport === 'http' ? 'headers' : 'environment')} rows={3} value={draft().credentials} onInput={event => field('credentials', event.currentTarget.value)} autocomplete="off" spellcheck={false} /><Show when={editing()}>{server => <><small>{t('credentialsHint')}</small><small>{t('stored', { keys: (draft().transport === 'http' ? server().header_keys : server().env_keys).join(', ') || '—' })}</small></>}</Show></label>}><label><span>{t('oauthClientID')}</span><Input value={draft().clientID} placeholder={t('automatic')} onInput={event => field('clientID', event.currentTarget.value)} /></label></Show>
         </div></details>
       </fieldset>
     </Dialog>

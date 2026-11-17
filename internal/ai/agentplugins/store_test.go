@@ -269,7 +269,7 @@ func TestRegistryRejectsFutureVersionAndUnsafeIdentityUnchanged(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if _, e = db.Exec("PRAGMA user_version=2"); e != nil {
+	if _, e = db.Exec("PRAGMA user_version=3"); e != nil {
 		t.Fatal(e)
 	}
 	db.Close()
@@ -286,6 +286,51 @@ func TestRegistryRejectsFutureVersionAndUnsafeIdentityUnchanged(t *testing.T) {
 	next.Installs[0].Digest = strings.Repeat("../", 21) + "x"
 	if validateState(next, 1) == nil {
 		t.Fatal("unsafe digest accepted")
+	}
+}
+
+func TestRegistryOutputSchemaMigrationPreservesInstalls(t *testing.T) {
+	state := t.TempDir()
+	manager, err := Open(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := install(t, manager, fixture(t))
+	path := filepath.Join(manager.root, "registry.sqlite")
+	if err = manager.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("PRAGMA user_version=1"); err != nil {
+		t.Fatal(err)
+	}
+	var before string
+	if err = db.QueryRow(`SELECT payload FROM agent_plugin_state WHERE id=1`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	manager, err = Open(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	current, err := manager.Get(in.ID)
+	if err != nil || current.Revision != in.Revision || current.Digest != in.Digest {
+		t.Fatalf("installation changed: %+v %v", current, err)
+	}
+	var after string
+	if err = manager.db.QueryRow(`SELECT payload FROM agent_plugin_state WHERE id=1`).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if before != after {
+		t.Fatal("migration rewrote user records")
+	}
+	var version int
+	if err = manager.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 2 {
+		t.Fatalf("migration version: %d %v", version, err)
 	}
 }
 

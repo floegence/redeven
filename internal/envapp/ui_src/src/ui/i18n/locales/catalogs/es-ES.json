@@ -7861,6 +7861,31 @@
       "eyebrow": "Entorno de ejecución",
       "homeDirectoryDescription": "Directorio personal del entorno de ejecución, usado para el estado local y los valores predeterminados del shell.",
       "shellDescription": "Ejecutable de shell predeterminado para las nuevas sesiones de terminal del entorno de ejecución."
+    },
+    "pluginFlower": {
+      "title": "Flower para este plugin",
+      "scope": "Estas opciones solo se aplican a esta función del plugin.",
+      "models": "Modelo",
+      "tools": "Herramientas",
+      "skills": "Skills",
+      "mcp": "Conexiones MCP",
+      "permissions": "Permisos de conversación",
+      "computer": "Herramientas del equipo",
+      "noSelection": "Sin conexión",
+      "templateScope": "{uri}: permitir todos los valores de los parámetros",
+      "catalogLimit": "Este catálogo es demasiado grande. Reduzca el catálogo del servidor e inténtelo de nuevo.",
+      "review": "Revisar acciones de Flower",
+      "approveSelected": "Aprobar las acciones seleccionadas.",
+      "rejectSelected": "Rechazar las acciones seleccionadas.",
+      "plan": "Plan de ejecución",
+      "mcpContent": "Recursos y plantillas de MCP",
+      "resources": "Recursos",
+      "prompts": "Plantillas",
+      "preview": "Vista previa",
+      "insertContext": "Añadir al mensaje",
+      "contentLimit": "Este contenido es demasiado grande para añadirlo a un mensaje. Selecciona un recurso más pequeño.",
+      "manageConnections": "Gestionar conexiones",
+      "backToSelection": "Volver a la selección"
     }
   },
   "hostApplications": {

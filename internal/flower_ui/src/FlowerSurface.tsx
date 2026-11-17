@@ -1,3 +1,4 @@
+import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory } from './contracts/flowerSurfaceContracts';
 import { historicalToolName } from './historicalToolName';
@@ -262,6 +263,7 @@ import {
 import {
   createTransportOutbox,
   restoreTransportOutbox,
+  type TransportOutbox,
   type TransportOutboxEntry,
   type TransportOutboxProvisionalThreadSettings,
 } from './transportOutbox';
@@ -653,6 +655,9 @@ export type FlowerConversationParts = Readonly<{
   canSubmitMessage?: () => boolean;
 }>;
 
+export type FlowerDraftContent = Readonly<{ title: string; content: string; files?: readonly File[] }>;
+export type FlowerDraftInsertion = (input: FlowerDraftContent) => void;
+
 export type FlowerSurfaceProps = Readonly<{
   adapter: FlowerSurfaceAdapter;
   /** Capture a fresh exact-runtime settings owner without remounting chat. */
@@ -662,12 +667,16 @@ export type FlowerSurfaceProps = Readonly<{
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
   /** Pull current visible thread identity without copying transcript state. */
   registerContextReader?: (read: () => Readonly<Record<string, unknown>>) => void;
+  /** Capture the current draft before asynchronous host content selection. */
+  registerDraftInsertion?: (capture: () => FlowerDraftInsertion) => void;
   /** Host-owned presentation shared with Ask Flower; snapshot validity stays here. */
   renderTaskFilePreviewContent?: Component<FlowerTaskFilePreviewContentProps>;
   renderContextSnapshotPreview?: Component<FlowerContextSnapshotPreviewProps>;
   filesystemScopeKey?: string;
   /** Stable host identity for local sidebar preferences. */
   threadListPreferenceScope?: string;
+  /** Already restored outbox owned by this mount; required for ephemeral origins. */
+  restoredTransportOutbox?: TransportOutbox;
   /** Durable renderer-local storage supplied by the host. */
   threadListPreferenceStorage?: FlowerDirectoryPreferenceStorage;
   filesystemScrollViewportProps?: JSX.HTMLAttributes<HTMLDivElement>;
@@ -686,6 +695,8 @@ export type FlowerSurfaceProps = Readonly<{
   settingsFocusRequest?: number;
   sidebarLeadingAction?: JSX.Element;
   presentation?: 'full' | 'companion';
+  /** Hide history navigation when the embedding owner provides its own selector. */
+  historyNavigation?: boolean;
   engaged?: boolean;
   transcriptVisible?: boolean;
   companionPresenceOwner?: boolean;
@@ -785,8 +796,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     sidebarWidth: threadRailWidth,
     minContentWidth: () => 480,
   });
-  const mobileNavigation = () => presentation() === 'full' && mobileInteraction();
-  const navigationOverlay = () => presentation() === 'full' && (mobileInteraction() || sidebarPresentation() === 'overlay');
+  const historyNavigation = () => props.historyNavigation !== false && !props.embeddedConversation;
+  const mobileNavigation = () => historyNavigation() && presentation() === 'full' && mobileInteraction();
+  const navigationOverlay = () => historyNavigation() && presentation() === 'full' && (mobileInteraction() || sidebarPresentation() === 'overlay');
   const [desktopThreadsOpen, setDesktopThreadsOpen] = createSignal(false);
   const [localMobileThreadsOpen, setLocalMobileThreadsOpen] = createSignal(false);
   const mobileThreadsOpen = () => props.mobileThreadsOpen ?? localMobileThreadsOpen();
@@ -868,7 +880,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let localPreferenceRefreshesPending = 0;
 	const [threadCache, setThreadCache] = createSignal(createThreadCache());
   const outboxExpirationChanged = () => setOutboxRetryTick(tick => tick + 1);
-  const [transportOutbox, setTransportOutbox] = createSignal(createTransportOutbox({ onExpired: outboxExpirationChanged }));
+  const [transportOutbox, setTransportOutbox] = createSignal(props.restoredTransportOutbox ?? createTransportOutbox({ onExpired: outboxExpirationChanged }));
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const stopThreadRequests = new Map<string, Promise<void>>();
   const stopThreadTargets = new Map<string, FlowerStopThreadInput>();
@@ -920,8 +932,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		entry.desktopRepair === true || !isPendingDraftKey(entry.threadId)
 		|| pendingAdmissionHandoffs.has(entry.requestId)
 	);
+  const outboxRequestKey = (entry: TransportOutboxEntry, threadID: string) => !entry.operation && !entry.parentThreadId
+    ? props.adapter.canonicalTurnRequestID?.(threadID, entry.requestId) ?? entry.requestId
+    : entry.requestId;
 	let transportOutboxDisposed = false;
 	onMount(() => {
+    if (props.restoredTransportOutbox) return;
 		void restoreTransportOutbox({ onExpired: outboxExpirationChanged }).then((restored) => {
 			if (transportOutboxDisposed) {
 				restored.dispose();
@@ -1303,7 +1319,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   }>;
   const [pendingStopFocusHandoff, setPendingStopFocusHandoff] = createSignal<BottomActionFocusHandoff | null>(null);
   const captureBottomActionFocus = (threadID: string, requestedApprovalActionID = ''): BottomActionFocusHandoff => {
-    const owner = typeof document === 'undefined' ? null : document.activeElement;
+    const owner = typeof document === 'undefined' ? null : deepActiveElement(document);
     const surface = owner instanceof HTMLElement && composerSurfaceRef?.contains(owner)
       ? composerSurfaceRef
       : null;
@@ -1320,7 +1336,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const bottomActionFocusStillOwned = (handoff: BottomActionFocusHandoff): boolean => {
     if (!handoff.owned || typeof document === 'undefined') return false;
     if (!surfaceEngaged() || companionCollapsed() || surfaceRef?.closest('[inert]')) return false;
-    const active = document.activeElement;
+    const active = deepActiveElement(document);
     return active == null
       || active === document.body
       || active === handoff.owner;
@@ -1338,7 +1354,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           : bottomActionEditTarget();
         if (target?.isConnected && !target.closest('[inert]') && !target.matches(':disabled')) {
           target.focus({ preventScroll: true });
-          if (document.activeElement === target) return;
+          if (deepActiveElement(document) === target) return;
         }
         if (bottomActionMode() === 'chat' && attempts++ < 3) requestTranscriptAnimationFrame(focusNextAction);
       };
@@ -1997,7 +2013,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const row = surfaceRef?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(target.target.item_id)}"]`);
       if (row) transcriptScroll.activateReading(row);
     }
-    const focusOwner = document.activeElement;
+    const focusOwner = deepActiveElement(document);
     const editOwnedFocus = focusOwner instanceof Element && focusOwner.closest('[data-flower-message-editing]')?.getAttribute('data-flower-message-editing') === target.target.item_id;
     const controller = attachmentControllerFor(target.sessionKey);
     if (accepted) controller.consumeReady(controller.snapshot().items.map(item => item.local_id));
@@ -2009,7 +2025,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadID() === target.threadID) queueMicrotask(() => {
       if (surfaceDisposed || selectedThreadID() !== target.threadID) return;
       if (accepted) {
-        if ((editOwnedFocus || focusOwner === document.body) && (document.activeElement === focusOwner || document.activeElement === document.body)) focusComposerIfConnected();
+        if ((editOwnedFocus || focusOwner === document.body) && (deepActiveElement(document) === focusOwner || deepActiveElement(document) === document.body)) focusComposerIfConnected();
       } else surfaceRef?.querySelector<HTMLButtonElement>(`[data-flower-message-edit="${CSS.escape(target.target.item_id)}"]`)?.focus({ preventScroll: true });
     });
   };
@@ -2335,7 +2351,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!targetID) return Promise.reject(new Error('Attachment staging request identity is unavailable.'));
     const scope = await draftCoordinator.ensureAttachmentStagingScope(
       sessionKey,
-      () => props.adapter.createAttachmentStagingScope!(targetID),
+      () => props.adapter.createAttachmentStagingScope!(targetID, { kind: isPendingDraftKey(sessionKey) ? 'draft' : 'thread' }),
       (scope) => props.adapter.releaseAttachmentStagingScope?.(scope) ?? Promise.resolve(),
     );
     if (scope.target_id === targetID || isPendingDraftKey(sessionKey)) return scope;
@@ -2449,6 +2465,26 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       notifyComposerError(attachmentCopy().errorUploadFailed);
     });
   };
+  props.registerDraftInsertion?.(() => {
+    const sessionKey = currentComposerSessionKey();
+    const session = draftSessionFor(sessionKey);
+    const captured = session.snapshot();
+    let consumed = false;
+    return input => {
+      const current = session.snapshot();
+      if (consumed || surfaceDisposed || surfaceReadOnly() || retiredThreadIDs.has(sessionKey)
+        || current.text_revision !== captured.text_revision
+        || current.value.client_request_id !== captured.value.client_request_id
+        || current.value.references !== captured.value.references
+        || draftSubmissionActive(current.value)) throw new Error(copy().attachments.unavailable);
+      consumed = true;
+      // The selection remains attached to its original draft after navigation.
+      session.mutate(value => ({ ...value, references: [...value.references, {
+        kind: 'page_context', local_id: secureRandomUUID(), label: input.title, title: input.title, content: input.content,
+      }] }));
+      if (input.files?.length) queueComposerAttachmentIntent(sessionKey, { kind: 'add', files: input.files, source: 'file' });
+    };
+  });
   createEffect(() => {
     const sessionKey = currentComposerSessionKey();
     const sharedSnapshot = reactiveDraftSnapshotFor(sessionKey);
@@ -2746,9 +2782,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (!modelMenuOpen() || modelMenuPresence.state() !== 'open') return;
     void modelTrigger();
-    const previousFocus = document.activeElement;
+    const previousFocus = deepActiveElement(document);
     const frame = requestAnimationFrame(() => {
-      const active = document.activeElement;
+      const active = deepActiveElement(document);
       if (modelMenuOpen() && (!active || active === document.body || active === previousFocus || active === modelTrigger()) && !modelMenuRef?.contains(active)) {
         modelSearchRef?.focus({ preventScroll: true });
       }
@@ -2761,7 +2797,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const overflow = composerOverflowControlIDs().includes('model_reasoning');
     const target = overflow && !composerMoreOpen() ? composerMoreTrigger() : trigger;
     if (!target || target.disabled) return;
-    const focusOwned = () => !document.activeElement || document.activeElement === document.body || document.activeElement === trigger || modelMenuRef?.contains(document.activeElement);
+    const focusOwned = () => !deepActiveElement(document) || deepActiveElement(document) === document.body || deepActiveElement(document) === trigger || modelMenuRef?.contains(deepActiveElement(document));
     if (!focusOwned()) { setRestoreModelMenuFocus(false); return; }
     // Selection can disable or relocate the trigger. Restore to its visible,
     // enabled entry after the closing surface releases focus.
@@ -2788,7 +2824,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const items = [...(modelMenuRef?.querySelectorAll<HTMLButtonElement>('.flower-model-menu-item:not(:disabled)') ?? [])];
     if (!items.length) return;
     event.preventDefault();
-    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const current = items.indexOf(deepActiveElement(document) as HTMLButtonElement);
     const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : event.key === 'ArrowDown' ? (current + 1) % items.length : current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
     items[index]?.focus();
   };
@@ -3003,7 +3039,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
   const requestComposerFocus = (
-    owner = typeof document === 'undefined' ? null : document.activeElement,
+    owner = typeof document === 'undefined' ? null : deepActiveElement(document),
     restoreCompanion = false,
   ) => {
     setComposerFocusRequest({ token: ++composerFocusToken, owner, identity: bottomActionFocusIdentity(), restoreCompanion });
@@ -3011,7 +3047,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const scheduleComposerFocus = (request: ComposerFocusRequest) => {
     queueMicrotask(() => {
       if (pendingThreadSelection() || request.token !== composerFocusToken || request.identity !== bottomActionFocusIdentity()) return;
-      const active = document.activeElement;
+      const active = deepActiveElement(document);
       if (active !== document.body && active !== request.owner && active !== composerRef) return;
       if (!surfaceRef?.isConnected || surfaceRef.closest('[inert]')) return;
       if (request.restoreCompanion ? !companionCollapsed() : companionCollapsed() || !surfaceEngaged()) return;
@@ -3033,7 +3069,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   onMount(() => {
     const cancelFocusHandoff = (event: FocusEvent) => {
-      if (!(event.target instanceof Node) || surfaceRef?.contains(event.target)) return;
+      const target = composedEventTarget(event);
+      if (!(target instanceof Node) || surfaceRef?.contains(target)) return;
       composerFocusToken += 1;
       companionActivationToken += 1;
       setComposerFocusRequest(null);
@@ -3327,7 +3364,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (!threadSwitcherOpen() || threadSwitcherPresence.state() !== 'open') return;
     const frame = requestAnimationFrame(() => {
-      if (document.activeElement === threadSwitcherTriggerRef || document.activeElement === document.body) {
+      if (deepActiveElement(document) === threadSwitcherTriggerRef || deepActiveElement(document) === document.body) {
         threadSwitcherPanelRef?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
       }
     });
@@ -3336,7 +3373,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (!threadSwitcherOpen()) return;
     const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
+      const target = composedEventTarget(event) as Node | null;
       if (!target || threadSwitcherRef?.contains(target) || threadSwitcherTriggerRef?.contains(target)) return;
       closeThreadSwitcher(false);
     };
@@ -3365,7 +3402,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (!permissionMenuOpen()) return;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
+      const target = composedEventTarget(event) as Node | null;
       if (!target) return;
       if (permissionTrigger()?.contains(target) || permissionMenuRef?.contains(target)) return;
       closePermissionMenu(false);
@@ -3394,7 +3431,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     if (!modelMenuOpen()) return;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
+      const target = composedEventTarget(event) as Node | null;
       if (!target) return;
       if (modelTrigger()?.contains(target) || modelMenuRef?.contains(target)) return;
       closeModelMenu(false);
@@ -3730,7 +3767,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       queueMicrotask(() => {
         // Restore after responsive controls settle; a newer focus choice wins.
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-          const active = document.activeElement;
+          const active = deepActiveElement(document);
           if (!composerMoreOpen() && composerMoreTrigger()?.isConnected
             && (!active || active === document.body || closingPanel?.contains(active))) {
             composerMoreTrigger()!.focus({ preventScroll: true });
@@ -3750,7 +3787,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       target.focus({ preventScroll: true });
     });
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
+      const target = composedEventTarget(event) as Node | null;
       if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || reasoningMenuRef?.contains(target)) return;
       closeComposerMore(false);
     };
@@ -3761,7 +3798,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       closeComposerMore(true);
     };
     const onFocusIn = (event: FocusEvent) => {
-      const target = event.target as Node | null;
+      const target = composedEventTarget(event) as Node | null;
       if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || reasoningMenuRef?.contains(target)) return;
       closeComposerMore(false);
     };
@@ -3963,15 +4000,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const reconcileRuntimeObservation = (current: FlowerRuntimeCurrentView | undefined, initialCache: ReturnType<typeof createThreadCache>, threadID: string) => {
     let currentOutbox = transportOutbox();
-    const repairEntry = current && currentOutbox.matchCurrent(current, { canConfirm: canConfirmOutboxEntry })
+    const repairEntry = current && currentOutbox.matchCurrent(current, { canConfirm: canConfirmOutboxEntry, requestKey: outboxRequestKey })
       .find(entry => entry.desktopRepair && entry.threadId === (selectedThreadID() || pendingDraftKey()) && !pendingThreadSelection());
     if (current) {
-      for (const entry of currentOutbox.matchCurrent(current, { canConfirm: canConfirmOutboxEntry })) {
+      for (const entry of currentOutbox.matchCurrent(current, { canConfirm: canConfirmOutboxEntry, requestKey: outboxRequestKey })) {
         if (!entry.input.thread_id) currentOutbox = currentOutbox.bindAcceptedThread(entry.requestId, threadID);
       }
     }
     const reconciliation = current
-      ? currentOutbox.reconcile(current, { canConfirm: canConfirmOutboxEntry })
+      ? currentOutbox.reconcile(current, { canConfirm: canConfirmOutboxEntry, requestKey: outboxRequestKey })
       : { outbox: currentOutbox, admitted: [] };
     let nextCache = initialCache;
     let selectionTransferred = false;
@@ -4535,7 +4572,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         && !threadCache().runtimePreviewItem(edit.threadID, edit.target.item_id)) return false;
       const rect = element.getBoundingClientRect();
       return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom
-        || element.contains(document.activeElement)
+        || element.contains(deepActiveElement(document))
         || element.querySelector('[data-flower-message-editing]') !== null
         || Boolean(selection && !selection.isCollapsed && Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(element)));
     }).map(element => element.dataset.flowerMessageId!).filter(Boolean);
@@ -4938,7 +4975,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!target || renameTarget() !== target) return;
     const restore = target.placement === 'header' ? headerRenameTriggerRef : renameRestoreRef;
     const shouldRestoreFocus = restoreFocus && (target.placement !== 'header'
-      || Boolean(headerRenameTriggerRef?.parentElement?.contains(document.activeElement)));
+      || Boolean(headerRenameTriggerRef?.parentElement?.contains(deepActiveElement(document))));
     setRenameTarget(null);
     setRenameDraft('');
     setRenameError('');
@@ -5195,7 +5232,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     threadID: string,
     revalidateWarmDetail = false,
     claimedSequence?: number,
-    focusOwner = typeof document === 'undefined' ? null : document.activeElement,
+    focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document),
   ) => {
     const tid = trimString(threadID);
     if (!tid || retiredThreadIDs.has(tid)) return;
@@ -5551,7 +5588,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return false;
     }
     const matchingAdmission = transportOutbox()
-      .matchCurrent(current, { canConfirm: canConfirmOutboxEntry })
+      .matchCurrent(current, { canConfirm: canConfirmOutboxEntry, requestKey: outboxRequestKey })
       .find((entry) => entry.provisionalThreadSettings);
     const provisionalSettings = admissionSettings ?? matchingAdmission?.provisionalThreadSettings;
     const knownThread = threadCache().views.get(threadID)?.thread ?? threadCache().summaries.get(threadID);
@@ -6275,7 +6312,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const openSettings = () => {
     if (settingsHost) { settingsHost.open({ section: 'ai' }); return Promise.resolve(); }
-    if (sidePanel() !== 'settings') settingsRestoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (sidePanel() !== 'settings') settingsRestoreFocus = deepActiveElement(document) as HTMLElement | null;
     setThreadNavigationOpen(false);
     closeSubagentOverlays();
     setSidePanel('settings');
@@ -6324,7 +6361,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (event.key === 'Enter' || event.key === ' ') {
-      const activeRow = subagentDropdownRows().find((row) => row === document.activeElement);
+      const activeRow = subagentDropdownRows().find((row) => row === deepActiveElement(document));
       if (!activeRow) return;
       event.preventDefault();
       event.stopPropagation();
@@ -6337,7 +6374,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (rows.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const activeIndex = rows.findIndex((row) => row === document.activeElement);
+    const activeIndex = rows.findIndex((row) => row === deepActiveElement(document));
     let nextIndex = activeIndex;
     if (event.key === 'Home') nextIndex = 0;
     if (event.key === 'End') nextIndex = rows.length - 1;
@@ -6664,7 +6701,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const launchChatTurn = async (promptInput: string, intentContext?: ContextActionEnvelope, submissionMode: 'steer' | 'queue' = 'steer') => {
     if (pendingThreadSelection()) return;
     // Preserve focus ownership while preparing this immutable submission.
-    const focusOwner = typeof document === 'undefined' ? null : document.activeElement;
+    const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
     const focusSelectionSequence = threadLoadSequence;
     const followInterruption = transcriptScroll.userInterruptionRevision();
     const inspection = inspectFlowerText(promptInput);
@@ -7230,7 +7267,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (!adapter.createAttachmentStagingScope || !adapter.loadAttachmentCapability || !adapter.uploadAttachment) throw new Error(attachmentCopy().unavailable);
         const capability = await adapter.loadAttachmentCapability(modelID);
         if (!submissionCurrent() || capability.model_id !== modelID) throw new Error(attachmentCopy().unavailable);
-        stagingScope = await adapter.createAttachmentStagingScope(threadID);
+        stagingScope = await adapter.createAttachmentStagingScope(threadID, { kind: 'thread' });
         if (stagingScope.target_id !== threadID) throw new Error(attachmentCopy().unavailable);
         attachmentController = createFlowerAttachmentController({ capability, stagingScope, upload: adapter.uploadAttachment, deleteStaged: adapter.deleteStagedAttachment });
         independentAttachmentController = attachmentController;
@@ -7401,7 +7438,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const request = Math.max(0, Math.floor(Number(props.focusComposerRequest ?? 0)));
     if (!request || request === startedFocusComposerRequest) return;
     startedFocusComposerRequest = request;
-    untrack(() => requestComposerFocus(document.activeElement, presentation() === 'companion' && !surfaceEngaged()));
+    untrack(() => requestComposerFocus(deepActiveElement(document), presentation() === 'companion' && !surfaceEngaged()));
   });
 
   const threadRailResize = createThreadRailResize({
@@ -7413,7 +7450,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   onCleanup(threadRailResize.stop);
 
   const selectThread = (threadID: string) => batch(() => {
-    const focusOwner = typeof document === 'undefined' ? null : document.activeElement;
+    const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
     const requestID = trimString(props.focusThreadRequest?.request_id);
     if (requestID) props.onFocusThreadRequestConsumed?.(requestID);
     const tid = trimString(threadID);
@@ -7620,6 +7657,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   }));
   createEffect(on(computerDialog, value => { if (value) setSettingsComputerThreadID(trimString(selectedThreadID())); }));
   createEffect(on(selectedThreadID, threadID => { if (computerDialog() && trimString(threadID) !== settingsComputerThreadID()) setComputerDialog(null); }));
+  createEffect(on(computerDialog, kind => {
+    if (!kind || !props.adapter.openComputerSettings) return;
+    const threadID = selectedThreadID(), promptID = selectedInputRequest()?.prompt_id;
+    setComputerDialog(null);
+    void props.adapter.openComputerSettings(threadID, kind).then(async () => {
+      if (surfaceDisposed || selectedThreadID() !== threadID || selectedInputRequest()?.prompt_id !== promptID) return;
+      const request = selectedInputRequest();
+      if ((kind === 'connection' || kind === 'installation') && request && isToolOriginComputerInput(request)) {
+        const question = request.questions[0], choice = question?.choices?.[0];
+        if (question && choice) { selectInputChoice(question,choice); await submitInputRequest(); }
+      }
+    }).catch(error => { if (!surfaceDisposed && selectedThreadID()===threadID) notifyComposerError(error instanceof Error ? error.message : String(error)); });
+  }));
   const [desktopRepairReading, setDesktopRepairReading] = createSignal(false);
   const desktopRepairPending = () => transportOutbox().forThread(selectedThreadID() || pendingDraftKey()).some(entry => entry.desktopRepair);
   const startDesktopRepair = async (environment: FlowerComputerEnvironment) => {
@@ -8175,7 +8225,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     void confirmGoalPopup();
     const attempt = goalPopupAttempt;
     requestAnimationFrame(() => {
-      if (!surfaceDisposed && attempt === goalPopupAttempt && goalPopupOpen() && document.activeElement === goalTriggerRef)
+      if (!surfaceDisposed && attempt === goalPopupAttempt && goalPopupOpen() && deepActiveElement(document) === goalTriggerRef)
         goalPanelRef?.querySelector<HTMLButtonElement>('.flower-goal-popup-controls button:last-child')?.focus();
     });
   };
@@ -8232,7 +8282,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeGoalEditor(); }
       if (event.key === 'Tab' && goalPanelRef) {
         const items = [...goalPanelRef.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]), textarea:not(:disabled)')];
-        if (event.shiftKey && document.activeElement === items[0] || !event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); closeGoalEditor(); }
+        if (event.shiftKey && deepActiveElement(document) === items[0] || !event.shiftKey && deepActiveElement(document) === items.at(-1)) { event.preventDefault(); closeGoalEditor(); }
       }
     };
     document.addEventListener('pointerdown', outside, true);
@@ -9381,7 +9431,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     expectedSessionKey = currentComposerSessionKey(),
     expectedValue?: string,
     expectedCurrentSelection?: Readonly<{ start: number; end: number }>,
-    focusOwnerAtRequest = typeof document === 'undefined' ? null : document.activeElement,
+    focusOwnerAtRequest = typeof document === 'undefined' ? null : deepActiveElement(document),
   ) => {
     if (composerSelectionFrame) cancelTranscriptAnimationFrame(composerSelectionFrame);
     composerSelectionFrame = requestTranscriptAnimationFrame(() => {
@@ -9395,7 +9445,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           || composerRef.selectionEnd !== expectedCurrentSelection.end)
       ) return;
       if (typeof document !== 'undefined') {
-        const activeElement = document.activeElement;
+        const activeElement = deepActiveElement(document);
         const focusStillOwned = activeElement == null
           || activeElement === document.body
           || activeElement === focusOwnerAtRequest
@@ -9452,7 +9502,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     event.preventDefault();
     if (decision.kind === 'attach_payload') {
       const retainedSessionKey = currentComposerSessionKey();
-      const focusOwner = typeof document === 'undefined' ? null : document.activeElement;
+      const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
       updateComposerText(retainedPaste.value);
       scheduleComposerSelection(
         retainedPaste.selectionStart,
@@ -9564,7 +9614,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setComposerReferenceDismissedSignature('');
   };
   const restoreLongTextAttachment = async (localID: string) => {
-    const focusOwner = typeof document === 'undefined' ? null : document.activeElement;
+    const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
     try {
       const operation = currentComposerDraftOperation();
       if (!composerDraftOperationCurrent(operation)) return;
@@ -9781,14 +9831,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const entry = companionEntry();
     const identity = bottomActionFocusIdentity();
     const token = ++companionActivationToken;
-    const owner = document.activeElement;
+    const owner = deepActiveElement(document);
     // Cancel an earlier editing request before navigation claims focus.
     composerFocusToken += 1;
     setComposerFocusRequest(null);
     requestCompanionOpen(entry.kind === 'status' ? entry.targetThreadID : undefined);
     queueMicrotask(async () => {
-      const stillOwned = () => document.activeElement === owner || document.activeElement === document.body
-        || document.activeElement === surfaceRef;
+      const stillOwned = () => deepActiveElement(document) === owner || deepActiveElement(document) === document.body
+        || deepActiveElement(document) === surfaceRef;
       const available = () => token === companionActivationToken && surfaceEngaged() && !companionCollapsed()
         && surfaceRef?.isConnected && !surfaceRef.closest('[inert]') && stillOwned()
         && (entry.kind === 'status' || identity === bottomActionFocusIdentity());
@@ -9911,7 +9961,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || !field.isConnected
       || !event.currentTarget.contains(field)
     ) return;
-    const alreadyFocused = document.activeElement === field;
+    const alreadyFocused = deepActiveElement(document) === field;
     event.preventDefault();
     field.focus({ preventScroll: true });
     if (!alreadyFocused && field instanceof HTMLTextAreaElement) {
@@ -9966,7 +10016,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     referenceReadController?.abort();
     referenceReadController = undefined;
     referencePreviewGeneration++;
-    snapshotPreviewOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    snapshotPreviewOpener = deepActiveElement(document) as HTMLElement | null;
     setReferenceOpenError(''); setReferenceOpenBusy(false);
   };
   const closeSnapshotPreview = () => {
@@ -10131,8 +10181,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!(target instanceof HTMLTextAreaElement) || target.disabled) return;
       if (
         preserveExternalFocus
-        && document.activeElement !== target
-        && document.activeElement !== document.body
+        && deepActiveElement(document) !== target
+        && deepActiveElement(document) !== document.body
       ) return;
       target.focus({ preventScroll: true });
       target.setSelectionRange(cursor, cursor);
@@ -10236,7 +10286,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const removeComposerReference = async (reference: FlowerComposerDraftReference, index: number) => {
     if (!composerReferenceRemovalAllowed() || !beginComposerReferenceMutation()) return;
-    const focusOwner = document.activeElement;
+    const focusOwner = deepActiveElement(document);
     const removeButton = composerReferenceRemoveButtons.get(reference.local_id);
     const restoreComposerFocus = (
       focusOwner === composerRef
@@ -10258,7 +10308,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }));
       requestAnimationFrame(() => {
         if (!restoreComposerFocus) return;
-        const activeElement = document.activeElement;
+        const activeElement = deepActiveElement(document);
         if (
           activeElement !== focusOwner
           && activeElement !== removeButton
@@ -12184,7 +12234,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   // Floating-window resize callbacks read this accessor outside a reactive
   // owner. Create its computation here, not inside a compiled JSX getter.
-  const subagentViewportLeftInset = createMemo(() => presentation() === 'full' && !navigationOverlay() && threadNavigationOpen() ? threadRailWidth() + 12 : 12);
+  const subagentViewportLeftInset = createMemo(() => historyNavigation() && presentation() === 'full' && !navigationOverlay() && threadNavigationOpen() ? threadRailWidth() + 12 : 12);
 
   const activityRow = (
     messageID: Accessor<string>,
@@ -12324,10 +12374,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     let toggleButtonRef: HTMLButtonElement | undefined;
     let detailPanelRef: HTMLDivElement | undefined;
     const staticActivityRef = (node: HTMLDivElement) => {
-      const focused = document.activeElement;
+      const focused = deepActiveElement(document);
       if (focused !== toggleButtonRef && !detailPanelRef?.contains(focused)) return;
       queueMicrotask(() => {
-        if (node.isConnected && (document.activeElement === focused || document.activeElement === document.body)) node.focus({ preventScroll: true });
+        if (node.isConnected && (deepActiveElement(document) === focused || deepActiveElement(document) === document.body)) node.focus({ preventScroll: true });
       });
     };
     onCleanup(() => { if (toggleButtonRef) viewportScope.releaseDisclosure(toggleButtonRef); });
@@ -12340,7 +12390,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       onLayoutFrame: viewportScope.measureAfterLayout,
       onMotionEnd: () => { if (toggleButtonRef) viewportScope.finishDisclosure(toggleButtonRef); },
       onBeforeClose: () => {
-        if (detailPanelRef?.contains(document.activeElement)) toggleButtonRef?.focus({ preventScroll: true });
+        if (detailPanelRef?.contains(deepActiveElement(document))) toggleButtonRef?.focus({ preventScroll: true });
       },
     });
     const rowFileAction = createMemo(() => presentation().primaryAction ?? null);
@@ -12651,9 +12701,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         forkLabel={copy().chat.forkFromAnswer} forkBusyLabel={copy().threadList.forkCreating}
         settled={message().status === 'complete' && message().live !== true}
         forkBusy={threadActionBusy() !== null}
-        onExport={() => {
+        onExport={async () => {
           try {
-            downloadFlowerAnswer(flowerAnswerHTML({ content: message().content, blocks: message().blocks, sources: message().sources ?? block().sources ?? [], title: thread()?.title || 'Flower', timestamp: answerTime(), sourcesLabel: copy().chat.citationSources, unavailableLabel: copy().chat.citationUnavailable }), answerTime());
+            await downloadFlowerAnswer(flowerAnswerHTML({ content: message().content, blocks: message().blocks, sources: message().sources ?? block().sources ?? [], title: thread()?.title || 'Flower', timestamp: answerTime(), sourcesLabel: copy().chat.citationSources, unavailableLabel: copy().chat.citationUnavailable }), answerTime(), props.adapter.exportFile);
             return true;
           } catch (error) { notifyThreadActionError(getErrorMessage(error)); return false; }
         }}
@@ -13979,11 +14029,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <FlowerCompanionReadiness ref={element => { companionReadinessRef = element; }}
           label={failed() ? initialConversationFailureMessage() : copy().chat.threadLoading}
           busy={!failed()} regionID={props.companionRegionID} onOpen={() => {
-            const owner = document.activeElement;
+            const owner = deepActiveElement(document);
             props.onCompanionOpenRequest?.();
             queueMicrotask(() => {
               if (!companionCollapsed() && surfaceEngaged() && surfaceRef?.isConnected && !surfaceRef.closest('[inert]')
-                && (document.activeElement === owner || document.activeElement === document.body)) surfaceRef.focus({ preventScroll: true });
+                && (deepActiveElement(document) === owner || deepActiveElement(document) === document.body)) surfaceRef.focus({ preventScroll: true });
             });
           }} />
       </Show>
@@ -15476,7 +15526,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             when={presentation() === 'companion'}
             fallback={(
               <div class="flex min-w-0 items-center gap-3">
-                <button
+                <Show when={historyNavigation()}><button
                   type="button"
                   class="flower-mobile-navigation-button flower-header-icon-button"
                   ref={mobileThreadsTrigger}
@@ -15490,7 +15540,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   }}
                 >
                   <span aria-hidden="true"><Menu class="h-5 w-5" /></span>
-                </button>
+                </button></Show>
                 <FlowerIcon class="h-5 w-5 text-primary" />
                 <div class="flower-chat-header-identity min-w-0" data-editing={headerTitleEditing() ? 'true' : undefined}
                   onFocusOut={(event) => {
@@ -15558,7 +15608,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         onOpenFolder={!props.adapter.openLinkedDirectoryBrowser && props.adapter.listWorkingDirectoryEntries ? path => openQueuedPathPreview(
           { kind: 'directory', label: path, path }, { thread_id: selectedThreadID(), message_id: '' }) : undefined} />
  <Show when={subagentDetailMounted()}><Suspense>{subagentDetailDialog()}</Suspense></Show>
-      <FlowerComputerConnections open={computerDialog() !== null} onOpenChange={open => { if (!open) setComputerDialog(null); }}
+      <FlowerComputerConnections open={!props.adapter.openComputerSettings && computerDialog() !== null} onOpenChange={open => { if (!open) setComputerDialog(null); }}
         continuationKey={`${activeThreadID()}:${selectedInputRequest()?.prompt_id ?? ''}`}
         desktopSetup={computerDialog() === 'desktop_setup'}
         desktopRepairPending={desktopRepairPending()} onInstallDesktopWithFlower={startDesktopRepair}
@@ -15872,7 +15922,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       data-flower-warmup={surfaceWarmupActive() ? 'true' : 'false'}
       data-flower-side-panel={sidePanel()}
       style={{
-        'grid-template-columns': presentation() === 'full' && !navigationOverlay() && !props.embeddedConversation ? `${threadRailWidth()}px 0 minmax(0, 1fr)` : undefined,
+        'grid-template-columns': !historyNavigation() ? 'minmax(0, 1fr)' : presentation() === 'full' && !navigationOverlay() ? `${threadRailWidth()}px 0 minmax(0, 1fr)` : undefined,
         '--flower-thread-drawer-width': navigationOverlay() && !mobileNavigation() ? `${threadRailWidth()}px` : undefined,
       }}
     >
@@ -15887,7 +15937,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             setSettingsDialogPresent(present);
             if (!present) queueMicrotask(() => {
               if (sidePanel() === 'settings' || !surfaceEngaged() || companionCollapsed()) return;
-              if (document.activeElement === document.body || document.activeElement === surfaceRef) settingsRestoreFocus?.focus({ preventScroll: true });
+              if (deepActiveElement(document) === document.body || deepActiveElement(document) === surfaceRef) settingsRestoreFocus?.focus({ preventScroll: true });
             });
           }}
           presentation="dialog"
@@ -15905,7 +15955,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <SettingsContent />
         </Dialog>
       </DialogPlacementProvider>
-      <Show when={!props.embeddedConversation}><Show when={navigationOverlay()} fallback={<ThreadRail />}>
+      <Show when={historyNavigation()}><Show when={navigationOverlay()} fallback={<ThreadRail />}>
         <DialogPlacementProvider mode="auto">
           <Dialog open={threadDrawerOpen() && surfaceEngaged()}
             onOpenChange={setThreadNavigationOpen}
@@ -15915,7 +15965,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               if (wasPresent && !present) {
                 queueMicrotask(() => {
                   if (!navigationOverlay() || !surfaceEngaged()) return;
-                  const active = document.activeElement;
+                  const active = deepActiveElement(document);
                   if (!active || active === document.body || active === surfaceRef) mobileThreadsTrigger?.focus({ preventScroll: true });
                 });
               }

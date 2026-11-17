@@ -49,6 +49,17 @@ func (s *Service) ordinaryThreadSettings(ctx context.Context, list []threadstore
 		byEndpoint[item.EndpointID] = append(byEndpoint[item.EndpointID], item.ThreadID)
 	}
 	managed := make(map[string]bool)
+	if s.pluginFlower != nil {
+		ids := make([]string, 0, len(list))
+		for _, item := range list {
+			ids = append(ids, item.ThreadID)
+		}
+		var err error
+		managed, err = s.pluginFlower.ManagedThreadIDs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+	}
 	for endpoint, ids := range byEndpoint {
 		if s.pluginCreation == nil {
 			break

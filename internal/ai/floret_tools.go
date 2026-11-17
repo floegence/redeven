@@ -60,6 +60,25 @@ func buildFloretTools(r *run, activeTools []ToolDef, webBindings ...map[string]w
 			return nil, err
 		}
 		toolDef.NewArgumentPreview = flowerArgumentPreviewFactory(name)
+		if r.pluginFlower != nil && def.Source == "plugin" && def.RequiresApproval {
+			resolve := toolDef.PermissionFor
+			toolDef.PermissionFor = func(req fltools.PermissionRequest) (fltools.PermissionSpec, error) {
+				permission, err := resolve(req)
+				if err != nil || permission.Mode == fltools.PermissionDeny {
+					return permission, err
+				}
+				args, ok := req.Args.(map[string]any)
+				if !ok {
+					return permission, errors.New("invalid plugin method arguments")
+				}
+				key := pluginApprovalKey{Thread: req.ThreadID.String(), Turn: req.TurnID.String(), Run: req.RunID.String(), Call: req.CallID}
+				if err := r.pluginFlower.recordApproval(key, name, args); err != nil {
+					return permission, err
+				}
+				permission.Mode = fltools.PermissionAsk
+				return permission, nil
+			}
+		}
 		if isComputerUseTool(name) && name != "computer_list_targets" {
 			toolDef.BatchExclusiveGroup = "computer_control"
 		}
@@ -105,6 +124,9 @@ func buildFloretTools(r *run, activeTools []ToolDef, webBindings ...map[string]w
 				}
 				ctx = contextWithFloretToolExecutionAuthorization(ctx, call.ID, call.Name, effectAttemptID, authorizedSnapshot, policy.ApprovalDecision, true, inv.HostContext)
 				ctx = contextWithToolAuthorizationSnapshot(ctx, authorizedSnapshot)
+				if r.pluginFlower != nil {
+					ctx = context.WithValue(ctx, pluginApprovalInvocationKey{}, pluginApprovalKey{Thread: inv.ThreadID.String(), Turn: inv.TurnID.String(), Run: inv.RunID.String(), Call: inv.CallID})
+				}
 				if call.Name == "subagent_report" {
 					return execRun.reportToParent(ctx, inv)
 				}
@@ -475,7 +497,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 			return fltools.Definition{}, fmt.Errorf("invalid input schema for Floret tool %s", toolName)
 		}
 		inputSchema = parsed
-		if def.Source != "mcp" {
+		if def.Source != "mcp" && def.Source != "plugin" {
 			inputSchema = stripRedevenTargetFieldsFromFloretToolSchema(toolName, parsed)
 		}
 	}
@@ -773,6 +795,12 @@ func stripRedevenTargetFieldsFromFloretToolSchema(_ string, inputSchema map[stri
 }
 
 func floretToolEffects(def ToolDef) []fltools.Effect {
+	if def.Source == "plugin" {
+		if def.Mutating {
+			return []fltools.Effect{fltools.EffectWrite}
+		}
+		return []fltools.Effect{fltools.EffectRead}
+	}
 	if def.Source == "mcp" {
 		if def.HasCapability(ToolCapabilityShell) {
 			return []fltools.Effect{fltools.EffectShell, fltools.EffectWrite}

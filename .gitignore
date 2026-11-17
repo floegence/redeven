@@ -16,6 +16,7 @@ npm-debug.log*
 # Generated build artifacts (embedded into the agent binary)
 internal/envapp/ui/dist/
 internal/codeapp/ui/dist/
+internal/plugin_flower_ui/dist/
 desktop/dist/
 desktop/release/
 desktop/.bundle/

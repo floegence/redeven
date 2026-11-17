@@ -143,6 +143,10 @@ func (s *Service) PublishFlowerComputerFrame(meta *session.Meta, frame FlowerCom
 	if frame.InteractionID != "" || frame.FrameID != "" {
 		return errors.New("private computer frames require an individual observer")
 	}
+	audience, ok := s.pluginEventAudience(frame.ThreadID)
+	if !ok {
+		return ErrFlowerLiveSync
+	}
 	batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamComputerFrame, ThreadID: frame.ThreadID, ComputerFrame: &frame})
 	if batch.err != nil {
 		return ErrFlowerLiveSync
@@ -153,7 +157,7 @@ func (s *Service) PublishFlowerComputerFrame(meta *session.Meta, frame FlowerCom
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.endpointID == meta.EndpointID && subscriber.userPublicID == meta.UserPublicID && !subscriber.closed {
+		if subscriber.endpointID == meta.EndpointID && subscriber.userPublicID == meta.UserPublicID && subscriber.acceptsPluginAudience(audience) && !subscriber.closed {
 			// Media is lossy: a slow viewer gets only the newest frame and
 			// never consumes or disconnects the lifecycle queue.
 			replaceFlowerLiveSubscriberMediaLocked(s, subscriber, batch)
@@ -176,11 +180,15 @@ func (s *Service) publishFlowerComputerStatus(endpointID string, requested Flowe
 }
 
 func (s *Service) broadcastFlowerComputerStatus(endpointID string, status FlowerComputerStatus) {
+	audience, ok := s.pluginEventAudience(status.ThreadID)
+	if !ok {
+		return
+	}
 	batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamComputerStatus, ThreadID: status.ThreadID, ComputerStatus: &status})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.endpointID == endpointID && !subscriber.closed {
+		if subscriber.endpointID == endpointID && subscriber.acceptsPluginAudience(audience) && !subscriber.closed {
 			enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
 		}
 	}
@@ -278,6 +286,7 @@ type flowerLiveSubscriber struct {
 	observerContext    context.Context
 	observerCancel     context.CancelFunc
 	observerStop       func() bool
+	pluginValidate     func(context.Context) error
 	baselineThreadIDs  []string
 	baselineArrayBytes int
 	viewerMu           sync.Mutex
@@ -361,6 +370,11 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	if endpointID == "" || userPublicID == "" {
 		return nil, errors.New("invalid Flower live stream request")
 	}
+	if scope, scoped := pluginScope(ctx); scoped {
+		if _, _, err := s.pluginConversationContext(ctx, meta, scope.Owner, scope.BindingID); err != nil {
+			return nil, err
+		}
+	}
 
 	s.mu.Lock()
 	if s.flowerRuntimeUpdatesUnavailable {
@@ -395,7 +409,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 
 	subscription := &FlowerLiveStreamSubscription{service: s, subscriber: subscriber}
 	if s.threadsDB != nil {
-		ids, err := s.threadsDB.ListRootThreadIDs(observerContext, endpointID, flowerLiveEnvelopeByteLimit)
+		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID)
 		if err == nil && s.pluginCreation != nil {
 			managed, lookupErr := s.pluginCreation.Store.ManagedThreadIDs(observerContext, endpointID, ids)
 			err = lookupErr
@@ -455,6 +469,9 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 	s, subscriber := subscription.service, subscription.subscriber
 	var summaries []ThreadView
 	ctx, cancel := context.WithCancel(ctx)
+	if scope, scoped := pluginScope(subscriber.observerContext); scoped {
+		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, scope)
+	}
 	stop := context.AfterFunc(subscriber.observerContext, cancel)
 	defer func() { stop(); cancel() }()
 	s.mu.Lock()
@@ -592,6 +609,10 @@ func (s *Service) broadcastFlowerSubagentsPatch(endpointID, parentThreadID strin
 	if s == nil || endpointID == "" || parentThreadID == "" {
 		return
 	}
+	audience, ok := s.pluginEventAudience(parentThreadID)
+	if !ok {
+		return
+	}
 	itemsCopy := make([]FlowerSubagentSummary, len(subagents))
 	copy(itemsCopy, subagents)
 	batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{
@@ -603,7 +624,7 @@ func (s *Service) broadcastFlowerSubagentsPatch(endpointID, parentThreadID strin
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.endpointID != endpointID || subscriber.closed {
+		if subscriber.endpointID != endpointID || subscriber.closed || !subscriber.acceptsPluginAudience(audience) {
 			continue
 		}
 		enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
@@ -613,6 +634,10 @@ func (s *Service) broadcastFlowerSubagentsPatch(endpointID, parentThreadID strin
 func (s *Service) publishFlowerLiveSummary(endpointID string, summary ThreadView) {
 	endpointID = strings.TrimSpace(endpointID)
 	if s == nil || endpointID == "" || strings.TrimSpace(summary.ThreadID) == "" {
+		return
+	}
+	audience, ok := s.pluginEventAudience(summary.ThreadID)
+	if !ok {
 		return
 	}
 	encodeStartedAt := time.Now()
@@ -627,7 +652,7 @@ func (s *Service) publishFlowerLiveSummary(endpointID string, summary ThreadView
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.endpointID != endpointID || subscriber.closed {
+		if subscriber.endpointID != endpointID || subscriber.closed || !subscriber.acceptsPluginAudience(audience) {
 			continue
 		}
 		enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
@@ -651,6 +676,10 @@ func (s *Service) PublishFlowerViewerReadState(meta *session.Meta, threadID stri
 	if endpointID == "" || userPublicID == "" || threadID == "" {
 		return errors.New("invalid Flower viewer read state identity")
 	}
+	audience, ok := s.pluginEventAudience(threadID)
+	if !ok {
+		return ErrFlowerLiveSync
+	}
 	batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{
 		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState,
 		ThreadID: threadID, ReadStatus: &readStatus,
@@ -658,7 +687,7 @@ func (s *Service) PublishFlowerViewerReadState(meta *session.Meta, threadID stri
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.closed || subscriber.endpointID != endpointID || subscriber.userPublicID != userPublicID {
+		if subscriber.closed || subscriber.endpointID != endpointID || subscriber.userPublicID != userPublicID || !subscriber.acceptsPluginAudience(audience) {
 			continue
 		}
 		enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)

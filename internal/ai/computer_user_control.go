@@ -112,7 +112,7 @@ func (s *Service) InputComputerControl(ctx context.Context, meta *session.Meta, 
 	if _, err := s.pendingComputerControl(ctx, meta, request.ThreadID, request.InteractionID); err != nil {
 		return err
 	}
-	if err := s.requirePrivateComputerViewer(meta, request.ObserverID, request.ViewerRevision, request.ThreadID, request.InteractionID); err != nil {
+	if err := s.requirePrivateComputerViewer(ctx, meta, request.ObserverID, request.ViewerRevision, request.ThreadID, request.InteractionID); err != nil {
 		return err
 	}
 	control.mu.Lock()

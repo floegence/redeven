@@ -51,6 +51,9 @@ export default defineConfig({
   }, solid({ babel: { compact: true } }), tailwindcss(), chunkModuleManifest(), pdfAssetsPlugin()],
   resolve: {
     alias: [
+      { find: /^@floegence\/redevplugin-ui\/(plugin|agent-conversation)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/@floegence/redevplugin-ui/dist/$1.js') },
+      { find: /^@floegence\/redevplugin-ui$/, replacement: path.resolve(import.meta.dirname, 'node_modules/@floegence/redevplugin-ui/dist/index.js') },
+      { find: /^@noble\/hashes\/(.+)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/@noble/hashes/$1') },
       { find: /^docx-preview$/, replacement: path.resolve(import.meta.dirname, 'node_modules/docx-preview/dist/docx-preview.mjs') },
       { find: /^@silurus\/ooxml\/xlsx$/, replacement: path.resolve(import.meta.dirname, 'node_modules/@silurus/ooxml/dist/xlsx.mjs') },
       { find: /^@floegence\/floe-webapp-core\/(graph|diagrams)\.css$/, replacement: path.resolve(import.meta.dirname, 'node_modules/@floegence/floe-webapp-core/dist/$1.css') },

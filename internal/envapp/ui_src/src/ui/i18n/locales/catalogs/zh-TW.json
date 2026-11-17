@@ -7857,6 +7857,31 @@
       "eyebrow": "執行環境",
       "homeDirectoryDescription": "執行環境主目錄，用於儲存本機狀態和設定預設 Shell。",
       "shellDescription": "建立執行環境終端工作階段時使用的預設 Shell 執行檔。"
+    },
+    "pluginFlower": {
+      "title": "外掛程式中的 Flower",
+      "scope": "這些設定僅套用於此外掛程式功能。",
+      "models": "模型",
+      "tools": "工具",
+      "skills": "Skills",
+      "mcp": "MCP 連線",
+      "permissions": "對話權限",
+      "computer": "電腦工具",
+      "noSelection": "不連線",
+      "templateScope": "{uri}：允許所有參數值",
+      "catalogLimit": "此目錄過大。請縮小伺服器端目錄範圍後重試。",
+      "review": "審核 Flower 操作",
+      "approveSelected": "核准所選操作。",
+      "rejectSelected": "拒絕所選操作。",
+      "plan": "執行計畫",
+      "mcpContent": "MCP 資源與提示範本",
+      "resources": "資源",
+      "prompts": "提示範本",
+      "preview": "預覽",
+      "insertContext": "加入訊息",
+      "contentLimit": "內容過大，無法加入訊息。請選擇較小的資源。",
+      "manageConnections": "管理連線",
+      "backToSelection": "返回選擇"
     }
   },
   "hostApplications": {

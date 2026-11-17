@@ -121,7 +121,7 @@ export type FlowerComposerDraftSession = Readonly<{
 
 export type FlowerComposerDraftCoordinator = Readonly<{
   reset: () => void;
-  snapshotForRestart: (scopeID: string) => FlowerComposerRestartDraft;
+  snapshotForRestart: (scopeID: string, requireLocalFiles?: boolean) => FlowerComposerRestartDraft;
   restoreDraft: (draft: FlowerComposerRestartDraft) => void;
   exportForRestart: () => readonly FlowerComposerRestartDraft[];
   restoreAfterRestart: (drafts: readonly FlowerComposerRestartDraft[]) => void;
@@ -153,6 +153,7 @@ export type FlowerComposerRestartDraft = Readonly<{
 
 export type FlowerComposerDraftCoordinatorOptions = Readonly<{
   now?: () => number;
+  onChange?: (snapshot: FlowerComposerDraftSnapshot) => void;
 }>;
 
 type DraftCell = {
@@ -221,6 +222,7 @@ export function createFlowerComposerDraftCoordinator(
   };
   const emit = (cell: DraftCell) => {
     for (const listener of cell.listeners) listener(cell.snapshot);
+    options.onChange?.(cell.snapshot);
   };
   const releaseStagingScope = (handle: ScopeHandle) => {
     const operation = handle.stagingScopeOperation;
@@ -281,11 +283,11 @@ export function createFlowerComposerDraftCoordinator(
     };
   };
 
-  const snapshotForRestart = (scopeID: string): FlowerComposerRestartDraft => {
+  const snapshotForRestart = (scopeID: string, requireLocalFiles = true): FlowerComposerRestartDraft => {
     const handle = stateFor(scopeID);
     const files = handle.attachmentController?.localFiles() ?? handle.restartFiles ?? [];
     const value = handle.cell.snapshot.value;
-    if (value.attachments.some(attachment => attachment.staged && !files.some(file => file.local_id === attachment.local_id))) {
+    if (requireLocalFiles && value.attachments.some(attachment => attachment.staged && !files.some(file => file.local_id === attachment.local_id))) {
       throw new Error('An attachment must be available locally before restarting the Runtime.');
     }
     // Copy user intent explicitly. Staging capabilities, model capability

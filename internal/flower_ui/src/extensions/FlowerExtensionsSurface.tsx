@@ -8,10 +8,10 @@ import { MCPPanel } from './MCPPanel';
 import type { FlowerExtensionsAdapter } from './types';
 import './extensions.css';
 
-export function FlowerExtensionsSurface(props: { embedded?: boolean; active?: boolean; adapter: FlowerExtensionsAdapter; i18n: ExtensionI18n; onBack?: () => void; headerTrailingActions?: JSX.Element }) {
-  const [tab, setTab] = createSignal<'skills' | 'mcp' | 'plugins'>('skills');
-  const [mcpVisited, setMCPVisited] = createSignal(false);
-  const [pluginsVisited, setPluginsVisited] = createSignal(false);
+export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mcp' | 'plugins'; embedded?: boolean; active?: boolean; adapter: FlowerExtensionsAdapter; i18n: ExtensionI18n; onBack?: () => void; headerTrailingActions?: JSX.Element }) {
+  const [tab, setTab] = createSignal<'skills' | 'mcp' | 'plugins'>(props.initialSection ?? 'skills');
+  const [mcpVisited, setMCPVisited] = createSignal(props.initialSection === 'mcp');
+  const [pluginsVisited, setPluginsVisited] = createSignal(props.initialSection === 'plugins');
   const [selectedPlugin, setSelectedPlugin] = createSignal({ id: '' });
   const [catalogRevision, setCatalogRevision] = createSignal(0);
   const id = createUniqueId();

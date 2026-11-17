@@ -8,6 +8,9 @@ export default defineConfig({
   resolve: {
     conditions: ['browser'], dedupe: ['solid-js'],
     alias: [
+      { find: /^@noble\/hashes\/(.+)$/, replacement: fileURLToPath(new URL('./node_modules/@noble/hashes/', import.meta.url)) + '$1' },
+      { find: /^@floegence\/redevplugin-ui\/(plugin|agent-conversation)$/, replacement: fileURLToPath(new URL('./node_modules/@floegence/redevplugin-ui/dist/', import.meta.url)) + '$1.js' },
+      { find: /^@floegence\/redevplugin-ui$/, replacement: fileURLToPath(new URL('./node_modules/@floegence/redevplugin-ui/dist/index.js', import.meta.url)) },
       { find: /^docx-preview$/, replacement: fileURLToPath(new URL('./node_modules/docx-preview/dist/docx-preview.mjs', import.meta.url)) },
       { find: /^@silurus\/ooxml\/xlsx$/, replacement: fileURLToPath(new URL('./node_modules/@silurus/ooxml/dist/xlsx.mjs', import.meta.url)) },
       { find: /^lucide-solid$/, replacement: fileURLToPath(new URL('./node_modules/lucide-solid/dist/source/lucide-solid.jsx', import.meta.url)) },

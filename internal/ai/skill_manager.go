@@ -769,6 +769,12 @@ func (m *skillManager) Activate(ctx context.Context, name string, mode string, i
 	if err := ctx.Err(); err != nil {
 		return SkillActivation{}, false, err
 	}
+	if check, ok := ctx.Value(skillDependencyCheckKey{}).(skillDependencyCheck); ok {
+		if err := check(ctx, current.Dependencies); err != nil {
+			delete(m.active, name)
+			return SkillActivation{}, false, err
+		}
+	}
 	state, alreadyActive := m.active[name]
 	alreadyActive = alreadyActive && state.ContentRef == current.Path
 	if !alreadyActive {

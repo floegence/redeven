@@ -29,6 +29,14 @@ func pinMetadata(settings ThreadSettings) ThreadPinMetadata {
 }
 
 func (s *Store) SetThreadPinned(ctx context.Context, endpointID, threadID string, pinned bool) (*ThreadPinUpdate, error) {
+	return s.SetThreadPinnedInScope(ctx, endpointID, threadID, pinned, nil)
+}
+
+// PinScopeFilter retains the authoritative product navigation membership. It
+// runs before rank writes inside the existing atomic ordering transaction.
+type PinScopeFilter func([]ThreadSettings) ([]ThreadSettings, error)
+
+func (s *Store) SetThreadPinnedInScope(ctx context.Context, endpointID, threadID string, pinned bool, filter PinScopeFilter) (*ThreadPinUpdate, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("store not initialized")
 	}
@@ -51,6 +59,12 @@ func (s *Store) SetThreadPinned(ctx context.Context, endpointID, threadID string
 			ordered, err := readPinnedThreadOrderTx(ctx, tx, endpointID)
 			if err != nil {
 				return nil, err
+			}
+			if filter != nil {
+				ordered, err = filter(ordered)
+				if err != nil {
+					return nil, err
+				}
 			}
 			changes, err = writePinnedThreadOrderTx(ctx, tx, endpointID, ordered, 1)
 			if err != nil {
@@ -77,6 +91,10 @@ func (s *Store) SetThreadPinned(ctx context.Context, endpointID, threadID string
 // MovePinnedThread applies one relative move to the complete current endpoint
 // order. Immediate SQLite transactions serialize it with pin, unpin and deletion.
 func (s *Store) MovePinnedThread(ctx context.Context, endpointID, threadID, anchorID, placement string) ([]ThreadPinMetadata, error) {
+	return s.MovePinnedThreadInScope(ctx, endpointID, threadID, anchorID, placement, nil)
+}
+
+func (s *Store) MovePinnedThreadInScope(ctx context.Context, endpointID, threadID, anchorID, placement string, filter PinScopeFilter) ([]ThreadPinMetadata, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("store not initialized")
 	}
@@ -100,6 +118,12 @@ func (s *Store) MovePinnedThread(ctx context.Context, endpointID, threadID, anch
 	ordered, err := readPinnedThreadOrderTx(ctx, tx, endpointID)
 	if err != nil {
 		return nil, err
+	}
+	if filter != nil {
+		ordered, err = filter(ordered)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	source := slices.IndexFunc(ordered, func(item ThreadSettings) bool { return item.ThreadID == threadID })

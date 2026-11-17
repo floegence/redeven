@@ -59,6 +59,11 @@ func (s *Service) PromoteQueuedInput(ctx context.Context, meta *session.Meta, th
 	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
 		return flruntime.ThreadView{}, err
 	}
+	unlockPlugin, pluginErr := s.lockPluginTurnAdmission(ctx, threadID)
+	if pluginErr != nil {
+		return flruntime.ThreadView{}, pluginErr
+	}
+	defer unlockPlugin()
 	unlockCanvas, err := s.lockTessivenExecution(ctx, threadID)
 	if err != nil {
 		return flruntime.ThreadView{}, err
@@ -87,6 +92,11 @@ func (s *Service) SendQueuedInputNow(ctx context.Context, meta *session.Meta, th
 	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
 		return flruntime.ThreadView{}, err
 	}
+	unlockPlugin, pluginErr := s.lockPluginTurnAdmission(ctx, threadID)
+	if pluginErr != nil {
+		return flruntime.ThreadView{}, pluginErr
+	}
+	defer unlockPlugin()
 	unlockCanvas, err := s.lockTessivenExecution(ctx, threadID)
 	if err != nil {
 		return flruntime.ThreadView{}, err

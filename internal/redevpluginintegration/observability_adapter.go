@@ -6,6 +6,7 @@ import (
 
 	"github.com/floegence/redeven/internal/auditlog"
 	"github.com/floegence/redeven/internal/diagnostics"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redevplugin/v3/pkg/mutation"
 	"github.com/floegence/redevplugin/v3/pkg/observability"
 )
@@ -23,6 +24,9 @@ type observabilityAdapter struct {
 	primary     *observability.SQLiteStore
 	audit       *auditlog.Store
 	diagnostics *diagnostics.Store
+	// A wake-up only. The consumer reads current authority outside Host locks.
+	flowerWake  func()
+	flowerStore *pluginflower.Store
 }
 
 func newObservabilityAdapter(primary *observability.SQLiteStore, audit *auditlog.Store, diagnostic *diagnostics.Store) *observabilityAdapter {
@@ -36,6 +40,24 @@ func (o *observabilityAdapter) AppendPluginAudit(ctx context.Context, event obse
 	err := o.primary.AppendPluginAudit(ctx, event)
 	if err != nil {
 		return err
+	}
+	if o.flowerStore != nil {
+		operation := map[string]string{"plugin.installed": "installed", "plugin.uninstalled": "uninstalled", "plugin.retained_data.deleted": "retained_deleted", "plugin.retained_data.recovered": "retained_recovered"}[event.Type]
+		if operation != "" {
+			outcome, _ := event.Details["mutation_outcome"].(string)
+			deleted, _ := event.Details["delete_data"].(bool)
+			source, _ := event.Details["source_plugin_instance_id"].(string)
+			planHash, _ := event.Details["plan_hash"].(string)
+			if err := o.flowerStore.ApplyInstallationLifecycle(ctx, pluginflower.InstallationLifecycle{EventID: event.EventID, Installation: event.PluginInstanceID, SourceInstallation: source, PlanHash: planHash, Operation: operation, Outcome: outcome, DeleteData: deleted}); err != nil {
+				return err
+			}
+		}
+	}
+	if o.flowerWake != nil {
+		switch event.Type {
+		case "plugin.installed", "plugin.retained_data.deleted", "plugin.retained_data.recovered", "plugin.disabled", "plugin.uninstalled", "plugin.updated", "plugin.permission.revoked", "plugin.enabled", "plugin.permission.granted":
+			o.flowerWake()
+		}
 	}
 	if o.audit != nil {
 		o.audit.Append(auditlog.Entry{

@@ -79,7 +79,7 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 	s.mu.Lock()
 	var subscriber *flowerLiveSubscriber
 	for _, candidate := range s.flowerLiveSubscribers {
-		if candidate.observerID == request.ObserverID && candidate.endpointID == meta.EndpointID && candidate.userPublicID == meta.UserPublicID && !candidate.closed {
+		if candidate.observerID == request.ObserverID && candidate.endpointID == meta.EndpointID && candidate.userPublicID == meta.UserPublicID && candidate.namespacePublicID == meta.NamespacePublicID && samePluginScope(ctx, candidate.observerContext) && !candidate.closed {
 			subscriber = candidate
 			break
 		}
@@ -154,7 +154,7 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 			if current.TargetID != call.TargetID || current.RunID != call.RunID || current.TurnID != call.TurnID {
 				return ErrWaitingPromptChanged
 			}
-			return s.requirePrivateComputerViewer(meta, request.ObserverID, request.Revision, request.ThreadID, request.InteractionID)
+			return s.requirePrivateComputerViewer(ctx, meta, request.ObserverID, request.Revision, request.ThreadID, request.InteractionID)
 		}
 	}
 	stop, err := runtime.startComputerLiveFrames(liveCtx, capture, func(frame FlowerComputerFrame) {
@@ -190,7 +190,7 @@ type ComputerPrivateFrameRequest struct {
 	FrameID        string `json:"frame_id"`
 }
 
-func (s *Service) requirePrivateComputerViewer(meta *session.Meta, observerID string, revision uint64, threadID, interactionID string) error {
+func (s *Service) requirePrivateComputerViewer(ctx context.Context, meta *session.Meta, observerID string, revision uint64, threadID, interactionID string) error {
 	if err := requireRWX(meta); err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func (s *Service) requirePrivateComputerViewer(meta *session.Meta, observerID st
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
 		request := subscriber.viewerRequest
-		if !subscriber.closed && subscriber.observerID == observerID && subscriber.endpointID == meta.EndpointID && subscriber.userPublicID == meta.UserPublicID && request.Revision == revision && revision > 0 && request.ThreadID == threadID && request.InteractionID == interactionID && interactionID != "" {
+		if !subscriber.closed && subscriber.observerID == observerID && subscriber.endpointID == meta.EndpointID && subscriber.userPublicID == meta.UserPublicID && subscriber.namespacePublicID == meta.NamespacePublicID && samePluginScope(ctx, subscriber.observerContext) && request.Revision == revision && revision > 0 && request.ThreadID == threadID && request.InteractionID == interactionID && interactionID != "" {
 			return nil
 		}
 	}
@@ -209,7 +209,7 @@ func (s *Service) ReadPrivateComputerFrame(ctx context.Context, meta *session.Me
 	if _, err := s.pendingComputerControl(ctx, meta, request.ThreadID, request.InteractionID); err != nil {
 		return nil, err
 	}
-	if err := s.requirePrivateComputerViewer(meta, request.ObserverID, request.ViewerRevision, request.ThreadID, request.InteractionID); err != nil {
+	if err := s.requirePrivateComputerViewer(ctx, meta, request.ObserverID, request.ViewerRevision, request.ThreadID, request.InteractionID); err != nil {
 		return nil, err
 	}
 	runtime, ok := s.targetToolExecutor.(*ComputerUseRuntime)

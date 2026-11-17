@@ -1,0 +1,32 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+@import '@floegence/floe-webapp-core/tailwind';
+@import '@floegence/floe-webapp-core/diagrams.css';
+@import '../flower_ui/src/styles/flower.css';
+
+@source './**/*.{ts,tsx}';
+@source '../flower_ui/src/**/*.{ts,tsx}';
+@source '../settings_ui/src/**/*.{ts,tsx}';
+@source not '../flower_ui/src/**/*.test.{ts,tsx}';
+
+.redeven-plugin-flower {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.redeven-plugin-flower > .flower-surface { flex: 1; min-width: 0; min-height: 0; }
+
+.redeven-plugin-flower[data-flower-appearance='embedded'] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 0.75rem);
+}

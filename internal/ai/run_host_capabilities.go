@@ -57,6 +57,10 @@ func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (r
 		if owner.EndpointID != endpointID {
 			return openedCanonicalAttachment{}, errors.New("attachment authority mismatch")
 		}
+		ctx, err := s.pluginExecutionContext(ctx, owner.UserPublicID, owner.EndpointID, threadID)
+		if err != nil {
+			return openedCanonicalAttachment{}, err
+		}
 		return s.openCanonicalLiveAttachment(ctx, owner, threadID, attachmentID)
 	}
 	return host, nil
@@ -114,6 +118,10 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 			if meta == nil || strings.TrimSpace(meta.EndpointID) != endpointID {
 				return nil, errReadPermissionDenied
 			}
+			ctx, err := s.pluginExecutionContext(ctx, meta.UserPublicID, meta.EndpointID, executionThreadID)
+			if err != nil {
+				return nil, err
+			}
 			return s.execThreadQueryTool(ctx, meta, name, args, canvasID)
 		},
 		pluginCreation: s.pluginCreation,
@@ -122,6 +130,10 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 		readImageAttachment: func(ctx context.Context, meta *session.Meta, locator string) (canonicalImageSnapshot, error) {
 			if meta == nil || strings.TrimSpace(meta.EndpointID) != endpointID {
 				return canonicalImageSnapshot{}, errReadPermissionDenied
+			}
+			ctx, err := s.pluginExecutionContext(ctx, meta.UserPublicID, meta.EndpointID, executionThreadID)
+			if err != nil {
+				return canonicalImageSnapshot{}, err
 			}
 			return s.readCanonicalThreadImage(ctx, meta, executionThreadID, locator, "")
 		},

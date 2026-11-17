@@ -9,6 +9,18 @@ afterEach(() => {
 });
 
 describe('TransportOutbox', () => {
+  it('reconciles namespaced user and queued receipts while retaining the original retry identity', () => {
+    const entry = { requestId: 'original', threadId: 'thread', input: { client_request_id: 'original', thread_id: 'thread', prompt: 'Do this' }, attachmentLabels: [], createdAtMs: Date.now() };
+    const outbox = createTransportOutbox().put(entry);
+    const options = { requestKey: (_entry: { requestId: string }, thread: string) => `scoped:${thread}:original` };
+    expect(outbox.entries.get('original')?.input.client_request_id).toBe('original');
+    const current = { thread_id: 'thread', view_version: 1, activity: 'idle' as const, items: [{ id: 'user:scoped:thread:original', ordinal: 1, kind: 'user' as const, text: 'Do this' }] };
+    expect(outbox.reconcile(current, options).outbox.entries.size).toBe(0);
+    expect(outbox.reconcile({ ...current, thread_id: 'other' }, options).outbox.entries.size).toBe(1);
+    expect(outbox.reconcile({ ...current, items: [], queue: [{ id: 'queue', request_key: 'scoped:thread:original', input: { text: 'Do this' } }] }, options).outbox.entries.size).toBe(0);
+    outbox.dispose();
+  });
+
   it('confirms canonical steering before the HTTP receipt without crossing threads', () => {
     let outbox = createTransportOutbox().put({ requestId: 'guide', threadId: 'thread',
       input: { client_request_id: 'guide', thread_id: 'thread', prompt: 'Guide now', submission_mode: 'steer' },

@@ -44,7 +44,7 @@ func TestAgentPluginSecretsMigratePreserveAndIsolate(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stored secretsFile
-	if err = json.Unmarshal(data, &stored); err != nil || stored.SchemaVersion != 4 {
+	if err = json.Unmarshal(data, &stored); err != nil || stored.SchemaVersion != 5 {
 		t.Fatal("incorrect migrated schema", err)
 	}
 }

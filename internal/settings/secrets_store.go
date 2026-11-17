@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/google/uuid"
 )
 
 // SecretsStore persists user-managed secrets to a local file.
@@ -39,6 +41,7 @@ func (s *SecretsStore) Path() string {
 }
 
 type secretsFile struct {
+	MCP           map[string]MCPCredential     `json:"mcp,omitempty"`
 	AgentPlugins  map[string]map[string]string `json:"agent_plugins,omitempty"`
 	SchemaVersion int                          `json:"schema_version"`
 	AI            *aiSecrets                   `json:"ai,omitempty"`
@@ -418,7 +421,7 @@ func (s *SecretsStore) loadLocked() (*secretsFile, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return &secretsFile{SchemaVersion: 4}, nil
+			return &secretsFile{SchemaVersion: 5}, nil
 		}
 		return nil, err
 	}
@@ -426,10 +429,27 @@ func (s *SecretsStore) loadLocked() (*secretsFile, error) {
 	if err := json.Unmarshal(b, &sf); err != nil {
 		return nil, err
 	}
-	if sf.SchemaVersion < 0 || sf.SchemaVersion > 4 {
+	if sf.SchemaVersion < 0 || sf.SchemaVersion > 5 || sf.SchemaVersion < 5 && sf.MCP != nil {
 		return nil, errors.New("unsupported secrets schema")
 	}
-	migrated := sf.SchemaVersion < 4
+	if sf.SchemaVersion < 5 {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(b, &fields); err != nil {
+			return nil, err
+		}
+		if _, exists := fields["mcp"]; exists {
+			return nil, errors.New("unsupported secrets schema")
+		}
+	}
+	for ref, value := range sf.MCP {
+		if _, err := uuid.Parse(ref); err != nil {
+			return nil, errors.New("invalid MCP credential reference")
+		}
+		if err := validateMCPCredential(value); err != nil {
+			return nil, err
+		}
+	}
+	migrated := sf.SchemaVersion < 5
 	// Keep every contiguous migration edge; existing API keys remain intact.
 	if sf.SchemaVersion == 0 {
 		sf.SchemaVersion = 1
@@ -444,6 +464,9 @@ func (s *SecretsStore) loadLocked() (*secretsFile, error) {
 	}
 	if sf.SchemaVersion == 3 {
 		sf.SchemaVersion = 4
+	}
+	if sf.SchemaVersion == 4 {
+		sf.SchemaVersion = 5
 	}
 	if migrated {
 		if err := s.saveLocked(&sf); err != nil {

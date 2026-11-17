@@ -32,6 +32,7 @@ import (
 	"github.com/floegence/redeven/internal/managedwebservice"
 	"github.com/floegence/redeven/internal/notes"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/pluginmarket"
 	"github.com/floegence/redeven/internal/portforward"
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
@@ -128,6 +129,7 @@ type Service struct {
 	stopAutomationSchedules context.CancelFunc
 	automationSchedulesDone chan struct{}
 	pluginDrafts            *plugincreation.Store
+	pluginFlower            *pluginflower.Store
 	tessiven                *tessiven.Service
 	tessivenBroker          *tessiven.Broker
 	aiReady                 *aiReadinessController
@@ -340,6 +342,16 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 	pluginCreation := plugincreation.New(draftStore)
+	pluginFlower, err := pluginflower.Open(filepath.Join(stateAbs, "apps", "plugins", "flower.sqlite"))
+	if err != nil {
+		return nil, err
+	}
+	pluginFlowerOwned := true
+	defer func() {
+		if pluginFlowerOwned {
+			_ = pluginFlower.Close()
+		}
+	}()
 	authorizeTessiven := func(meta *session.Meta) *session.Meta {
 		if meta == nil {
 			return nil
@@ -371,17 +383,19 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		ChatGPT:               chatGPT,
 		PlatformHTTPTransport: opts.PlatformHTTPTransport,
 		PluginCreation:        pluginCreation,
+		PluginFlower:          pluginFlower,
 		Automation:            automationStore, AutomationAuthorize: authorizeAutomation,
 		Tessiven: tessivenSvc, TessivenResources: tessivenResources,
-		Logger:            logger,
-		StateDir:          stateAbs,
-		ModelCatalogDir:   filepath.Join(filepath.Dir(opts.ConfigPath), "runtime", "model-catalog"),
-		AgentHomeDir:      agentHomeDir,
-		FilesystemScope:   scope,
-		Shell:             strings.TrimSpace(opts.Shell),
-		Config:            opts.AIConfig,
-		WorkloadAdmission: opts.AIWorkloadAdmission,
-		BuildVersion:      opts.RedevenVersion,
+		Logger:                        logger,
+		StateDir:                      stateAbs,
+		ModelCatalogDir:               filepath.Join(filepath.Dir(opts.ConfigPath), "runtime", "model-catalog"),
+		AgentHomeDir:                  agentHomeDir,
+		FilesystemScope:               scope,
+		FilesystemMutationCoordinator: opts.FilesystemMutationCoordinator,
+		Shell:                         strings.TrimSpace(opts.Shell),
+		Config:                        opts.AIConfig,
+		WorkloadAdmission:             opts.AIWorkloadAdmission,
+		BuildVersion:                  opts.RedevenVersion,
 		ResolveProviderAPIKey: func(providerID string) (string, bool, error) {
 			return secrets.GetAIProviderAPIKey(providerID)
 		},
@@ -443,6 +457,8 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 
 		return redevpluginintegration.New(pluginCtx, redevpluginintegration.Options{
+			Flower:         aiReady,
+			FlowerStore:    pluginFlower,
 			PluginCreation: pluginCreation,
 			Automation:     automationStore,
 			StateDir:       stateAbs,
@@ -470,6 +486,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 			opts.Diagnostics.Append(diagnostics.Event{Scope: "plugins", Kind: "startup_failed", Message: "Plugin subsystem unavailable", Detail: map[string]any{"error": pluginErr.Error()}})
 		}
 	}
+	aiReady.setPluginFlowerHost(pluginIntegration.FlowerHost())
 	if err := ctx.Err(); err != nil {
 		_ = pluginIntegration.Close()
 		terminalLayoutCleanup()
@@ -561,6 +578,8 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	svc.layouts = workbenchLayoutSvc
 	svc.pluginDrafts = draftStore
 	draftStoreOwned = false
+	svc.pluginFlower = pluginFlower
+	pluginFlowerOwned = false
 	svc.tessiven = tessivenSvc
 	tessivenOwned = false
 	svc.aiReady = aiReady
@@ -662,6 +681,9 @@ func (s *Service) Close() error {
 	}
 	if s.pluginIntegration != nil {
 		_ = s.pluginIntegration.Close()
+	}
+	if s.pluginFlower != nil {
+		_ = s.pluginFlower.Close()
 	}
 	return nil
 }

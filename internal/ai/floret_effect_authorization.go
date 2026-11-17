@@ -136,6 +136,9 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	if req.Permission.Mode == fltools.PermissionDeny {
 		return &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "permission denied: tool unavailable for invocation permission policy"}
 	}
+	if err := r.authorizePluginFlower(ctx); err != nil {
+		return err
+	}
 	if err := r.authorizeAutomationInvocation(ctx, req); err != nil {
 		return err
 	}
@@ -209,6 +212,10 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	}
 	if req.ToolName == "file_apply_patch" && !r.shouldRouteTargetTool(req.ToolName) {
 		executionContext = context.WithValue(executionContext, authorizedPatchResourcesKey{}, append([]fltools.ResourceRef(nil), req.Resources...))
+	}
+	if r.pluginFlower != nil {
+		executionContext = context.WithValue(executionContext, pluginFlowerInvocationKey{}, r.pluginFlower.authority)
+		executionContext = context.WithValue(executionContext, pluginConversationScopeKey{}, r.pluginFlower.scope)
 	}
 	dispatchErr := dispatch(executionContext, proof)
 	releaseAuthorization()

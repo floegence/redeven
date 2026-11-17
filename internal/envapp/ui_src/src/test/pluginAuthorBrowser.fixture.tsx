@@ -51,7 +51,7 @@ render(
             <button onClick={() => setVisible(true)}>Reopen surface</button>
           </Show>
         </header>
-        <main style={{ height: 'calc(100dvh - 44px)', display: 'flex', 'min-height': 0 }}>
+        <main style={{ height: 'calc(100dvh - 44px)', display: 'block', 'min-height': 0 }}>
           <Show when={visible()}>
             <Show
               when={configuration.formal}

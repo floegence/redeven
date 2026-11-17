@@ -61,7 +61,7 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 	s.mu.Lock()
 	var subscriber *flowerLiveSubscriber
 	for _, candidate := range s.flowerLiveSubscribers {
-		if candidate.observerID == request.ObserverID && candidate.endpointID == meta.EndpointID && candidate.userPublicID == meta.UserPublicID && candidate.namespacePublicID == meta.NamespacePublicID && !candidate.closed {
+		if candidate.observerID == request.ObserverID && candidate.endpointID == meta.EndpointID && candidate.userPublicID == meta.UserPublicID && candidate.namespacePublicID == meta.NamespacePublicID && samePluginScope(ctx, candidate.observerContext) && !candidate.closed {
 			subscriber = candidate
 			break
 		}
@@ -302,7 +302,7 @@ func (s *Service) ReleaseFlowerHistory(ctx context.Context, meta *session.Meta, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.observerID != request.ObserverID || subscriber.closed || subscriber.endpointID != meta.EndpointID || subscriber.userPublicID != meta.UserPublicID || subscriber.namespacePublicID != meta.NamespacePublicID {
+		if subscriber.observerID != request.ObserverID || subscriber.closed || subscriber.endpointID != meta.EndpointID || subscriber.userPublicID != meta.UserPublicID || subscriber.namespacePublicID != meta.NamespacePublicID || !samePluginScope(ctx, subscriber.observerContext) {
 			continue
 		}
 		interest := &subscriber.history

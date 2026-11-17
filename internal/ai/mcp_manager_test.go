@@ -38,20 +38,33 @@ func TestMCPIconSchemaUpgradePreservesConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manager.revision != original.Revision || !reflect.DeepEqual(manager.servers, original.Servers) {
-		t.Fatal("migration changed revisions, secrets, enablement, tools, or timestamps")
+	if manager.revision != original.Revision {
+		t.Fatal("migration changed configuration revision")
 	}
-	tool := original.Servers[0].Tools[0]
-	if manager.Tools()[0].Name != mcpToolName(original.Servers[0], tool) {
-		t.Fatal("migration changed tool identity")
+	for index, record := range manager.servers {
+		resolved, err := manager.resolveMCPInput(record)
+		if err != nil || !reflect.DeepEqual(resolved, original.Servers[index].MCPServerInput) {
+			t.Fatalf("migration changed resolved connection: %v", err)
+		}
+		if record.Headers != nil || record.Env != nil {
+			t.Fatal("catalog retained plaintext credentials")
+		}
+		record.MCPServerInput = resolved
+		record.CredentialRef, record.HeaderKeys, record.EnvKeys = "", nil, nil
+		if !reflect.DeepEqual(record, original.Servers[index]) {
+			t.Fatal("migration changed tools, metadata, enablement, or timestamps")
+		}
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var upgraded mcpStore
-	if json.Unmarshal(data, &upgraded) != nil || upgraded.SchemaVersion != 2 {
-		t.Fatal("migration did not persist schema version 2")
+	if bytes.Contains(data, []byte("private-token")) || bytes.Contains(data, []byte("private-env")) {
+		t.Fatal("configuration retained secret values")
+	}
+	if json.Unmarshal(data, &upgraded) != nil || upgraded.SchemaVersion != 3 {
+		t.Fatal("migration did not persist schema version 3")
 	}
 	if _, err := openMCPManager(dir); err != nil {
 		t.Fatal(err)
@@ -70,7 +83,7 @@ func TestMCPIconSchemaRejectsDriftReadOnly(t *testing.T) {
 	for _, fixture := range []string{
 		strings.Replace(mcpV1Configuration, `"tools":[]`, `"tools":[],"icons":[]`, 1),
 		strings.Replace(mcpV1Configuration, `"checked_at":0`, `"checked_at":-1`, 1),
-		strings.Replace(mcpV1Configuration, `"schema_version":1`, `"schema_version":3`, 1),
+		strings.Replace(mcpV1Configuration, `"schema_version":1`, `"schema_version":4`, 1),
 		strings.Replace(strings.Replace(mcpV1Configuration, `"schema_version":1`, `"schema_version":2`, 1), `"tools":[]`, `"tools":[],"icons":[{"src":"https://example.com/icon.svg"}]`, 1),
 	} {
 		dir := t.TempDir()
@@ -283,13 +296,15 @@ func TestMCPSecretsRollbackAndIdentity(t *testing.T) {
 	input.Enabled = false
 	input.Headers = nil
 	view, err = manager.Save(t.Context(), input)
-	if err != nil || manager.servers[0].Headers["Authorization"] != "token" {
+	resolved, resolveErr := manager.resolveMCPInput(manager.servers[0])
+	if err != nil || resolveErr != nil || resolved.Headers["Authorization"] != "token" || manager.servers[0].Headers != nil {
 		t.Fatalf("omitted credentials not preserved: %v", err)
 	}
 	input.Revision = view.Servers[0].Revision
 	input.Headers = map[string]string{}
 	_, err = manager.Save(t.Context(), input)
-	if err != nil || len(manager.servers[0].Headers) != 0 {
+	resolved, resolveErr = manager.resolveMCPInput(manager.servers[0])
+	if err != nil || resolveErr != nil || len(resolved.Headers) != 0 {
 		t.Fatalf("explicit credentials not cleared: %v", err)
 	}
 	if err := manager.Delete(input.ID, input.Revision); !errors.Is(err, errMCPConflict) {

@@ -163,6 +163,7 @@ type ThreadSummaryUnavailable struct {
 }
 
 type ThreadView struct {
+	ReadStatus           *FlowerThreadReadView         `json:"read_status,omitempty"`
 	TessivenCanvasID     string                        `json:"tessiven_canvas_id,omitempty"`
 	SummaryUnavailable   *ThreadSummaryUnavailable     `json:"summary_unavailable,omitempty"`
 	Cancellation         *flruntime.ThreadCancellation `json:"cancellation,omitempty"`
@@ -252,8 +253,9 @@ type FlowerSubagentDetailResponse struct {
 }
 
 type CreateThreadRequest struct {
-	automationWork   *automation.ThreadBinding
-	TessivenCanvasID string `json:"tessiven_canvas_id,omitempty"`
+	pluginConversationID string
+	automationWork       *automation.ThreadBinding
+	TessivenCanvasID     string `json:"tessiven_canvas_id,omitempty"`
 	// managedSource is assigned only after authenticated draft resolution.
 	managedSource      *plugincreation.SourceScope
 	pluginDraftID      string
@@ -271,9 +273,10 @@ type CreateThreadResponse struct {
 }
 
 type ForkThreadRequest struct {
-	SourceItemID    string `json:"source_item_id,omitempty"`
-	ClientRequestID string `json:"client_request_id"`
-	Title           string `json:"title,omitempty"`
+	pluginConversationID string
+	SourceItemID         string `json:"source_item_id,omitempty"`
+	ClientRequestID      string `json:"client_request_id"`
+	Title                string `json:"title,omitempty"`
 }
 
 type ForkThreadResponse struct {

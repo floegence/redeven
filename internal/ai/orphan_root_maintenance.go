@@ -80,6 +80,19 @@ func (service *Service) orphanRootInventory(ctx context.Context) ([]flruntime.Th
 		return nil, nil, err
 	}
 	owned := make(map[string]struct{})
+	if service.pluginFlower != nil {
+		ids := make([]string, 0, len(roots))
+		for _, root := range roots {
+			ids = append(ids, root.ID.String())
+		}
+		managed, err := service.pluginFlower.ManagedThreadIDs(ctx, ids)
+		if err != nil {
+			return nil, nil, err
+		}
+		for id := range managed {
+			owned[id] = struct{}{}
+		}
+	}
 	cursor := threadstore.ThreadSettingsRecoveryCursor{}
 	for {
 		page, next, more, pageErr := service.threadsDB.ListThreadSettingsForRecoveryPage(ctxOrBackground(ctx), cursor, 200)

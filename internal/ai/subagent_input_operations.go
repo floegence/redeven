@@ -26,6 +26,9 @@ func (s *Service) OperateFlowerSubagentInput(ctx context.Context, meta *session.
 	if !validClientRequestID(in.ClientRequestID) || strings.TrimSpace(in.ItemID) == "" {
 		return nil, errors.New("invalid subagent input operation")
 	}
+	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, parentID); err != nil {
+		return nil, err
+	}
 	detail, err := s.GetFlowerSubagentDetail(ctx, meta, parentID, childID)
 	if err != nil {
 		return nil, err

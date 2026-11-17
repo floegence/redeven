@@ -120,10 +120,41 @@ func (a *sessionAdapter) Authorize(ctx context.Context, req host.AuthorizationRe
 
 type resolvedSession struct {
 	context          sessionctx.Context
+	channelID        string
 	permissions      sessionPermissions
 	codeSpaceID      string
 	ownerUser        string
 	ownerEnvironment string
+}
+
+// ResolveCurrentMeta reopens the authenticated channel at every continuation.
+// Cached plugin identity locates a session; it never creates session authority.
+func (r *sessionResolver) ResolveCurrentMeta(ctx context.Context, expected sessionctx.Context) (*session.Meta, error) {
+	if r == nil || r.resolve == nil || r.cache == nil {
+		return nil, sessionctx.ErrSessionRequired
+	}
+	previous, ok := r.cache.Get(expected)
+	if !ok || previous.channelID == "" {
+		return nil, sessionctx.ErrSessionRequired
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	meta, ok := r.resolve(previous.channelID)
+	if !ok || meta == nil {
+		return nil, sessionctx.ErrSessionRequired
+	}
+	current, err := r.resolvedSessionFromMeta(previous.channelID, meta)
+	if err != nil || current.context != expected {
+		return nil, sessionctx.ErrSessionRequired
+	}
+	r.cache.Put(current)
+	copy := *meta
+	copy.CanRead = current.permissions.read
+	copy.CanWrite = current.permissions.write
+	copy.CanExecute = current.permissions.execute
+	copy.CanAdmin = current.permissions.admin
+	return &copy, nil
 }
 
 type sessionPermissionCache struct {
@@ -245,6 +276,7 @@ func (r *sessionResolver) resolvedSessionFromMeta(expectedChannelID string, meta
 	userID := strings.TrimSpace(meta.UserPublicID)
 	cap := r.permissionPolicy.ResolveCap(userID, meta.FloeApp)
 	return resolvedSession{
+		channelID: expectedChannelID,
 		context: func() sessionctx.Context {
 			sessionContext.CanRead = meta.CanRead && cap.Read
 			sessionContext.CanWrite = meta.CanWrite && cap.Write

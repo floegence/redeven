@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,6 +60,10 @@ type promptRepoRuleDiscovery struct {
 func collectPromptWorkspaceContext(ctx context.Context, r *run, permission FlowerPermissionType) promptWorkspaceContext {
 	workspace := promptWorkspaceContext{
 		Environment: collectPromptEnvironmentFacts(r, permission),
+	}
+	if r.pluginFlower != nil && len(r.pluginFlower.grants.HostTools) == 0 {
+		workspace.Environment = promptEnvironmentFacts{PermissionType: permission}
+		return workspace
 	}
 	workspace.RepoRules, workspace.RepoRulesError = r.collectPromptRepoRuleFiles(ctx, workspace.Environment.WorkingDir)
 	return workspace
@@ -247,6 +252,15 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 		}
 		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
 	}
+	if r.pluginFlower != nil {
+		selected := make([]SkillMeta, 0, len(catalog))
+		for _, skill := range catalog {
+			if slices.Contains(r.pluginFlower.grants.Skills, skill.Name) && r.pluginFlower.skillDependencies(ctx, r.mcpManager, skill.Dependencies) == nil {
+				selected = append(selected, skill)
+			}
+		}
+		catalog = selected
+	}
 	work, err := r.resolveFlowerWork(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
@@ -261,6 +275,13 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 		{Key: "repository_rules", Title: "Repository rule sources", Text: strings.Join(renderPromptRepoRuleLines(workspace.RepoRules, nil), "\n")},
 		{Key: "skills", Title: "Available skills", Text: skills},
 	}}
+	if r.pluginFlower != nil {
+		section, err := r.pluginFlower.contextSnapshot(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("%w: plugin context: %v", flruntime.ErrModelContextUnavailable, err)
+		}
+		snapshot.Sections = append(snapshot.Sections, section)
+	}
 	if work != nil {
 		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "work_binding", Title: "Current work", Text: fmt.Sprintf("Kind: %s\nWork: %s\nRevision: %s\nProfile: %s\n%s", work.Binding.Kind, work.Binding.ID, work.Binding.Revision, work.Profile.ID, work.Profile.Guidance+"\n"+work.Profile.ResultContract.Guidance())})
 		for _, section := range work.Context {

@@ -37,5 +37,6 @@ export function flowerExtensionsAdapter(
     saveMCP: input => request('PUT', mcp, input),
     checkMCP: input => request('POST', `${mcp}/check`, input),
     deleteMCP: input => request('DELETE', mcp, input),
+    oauthMCP: (action, input) => request('POST', `${mcp}/oauth/${action}`, input),
   };
 }

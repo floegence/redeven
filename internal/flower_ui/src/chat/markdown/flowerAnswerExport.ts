@@ -49,12 +49,14 @@ export function flowerAnswerHTML(input: Readonly<{
     + '</style></head><body><main>' + body + references + '</main><footer>' + time + '</footer></body></html>';
 }
 
-export function downloadFlowerAnswer(html: string, timestamp: number): void {
+export function downloadFlowerAnswer(html: string, timestamp: number, exportFile?: (file: Blob, name: string) => Promise<void>): void | Promise<void> {
+  const date = new Date(timestamp);
+  const name = 'flower-answer-' + (Number.isFinite(date.getTime()) && timestamp > 0 ? date.toISOString().replace(/[:.]/g, '-') : 'export') + '.html';
+  if (exportFile) return exportFile(new Blob([html], { type: 'text/html;charset=utf-8' }), name);
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  const date = new Date(timestamp);
-  anchor.download = 'flower-answer-' + (Number.isFinite(date.getTime()) && timestamp > 0 ? date.toISOString().replace(/[:.]/g, '-') : 'export') + '.html';
+  anchor.download = name;
   try {
     document.body.appendChild(anchor);
     anchor.click();

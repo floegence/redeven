@@ -218,6 +218,7 @@ type ToolDef struct {
 	Name             string                       `json:"name"`
 	Description      string                       `json:"description,omitempty"`
 	InputSchema      json.RawMessage              `json:"input_schema,omitempty"`
+	OutputSchema     json.RawMessage              `json:"output_schema,omitempty"`
 	Mutating         bool                         `json:"mutating,omitempty"`
 	RequiresApproval bool                         `json:"requires_approval,omitempty"`
 	Visibility       ToolVisibilityClass          `json:"visibility,omitempty"`

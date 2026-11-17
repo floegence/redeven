@@ -110,6 +110,16 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) error {
 		return errors.New("published Floret summary recovery contract is unavailable")
 	}
 	ids := map[string]struct{}{}
+	s.mu.Lock()
+	for id := range s.pluginExecutionWatches {
+		ids[id] = struct{}{}
+	}
+	s.mu.Unlock()
+	s.pluginApprovalsMu.Lock()
+	for key := range s.pluginApprovals {
+		ids[key.Thread] = struct{}{}
+	}
+	s.pluginApprovalsMu.Unlock()
 	s.accountMu.Lock()
 	for id := range s.accountTasks {
 		ids[id] = struct{}{}
@@ -144,7 +154,13 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) error {
 			return err
 		}
 		s.reconcileFlowerRuntimeFacts(flruntime.ThreadUpdate{ThreadID: summary.ID, TurnID: summary.TurnID, RunID: summary.RunID,
-			Facts: flruntime.ThreadRuntimeFacts{Activity: summary.Activity, QueueCount: summary.QueueCount}})
+			Facts: flruntime.ThreadRuntimeFacts{Activity: summary.Activity, Attention: summary.Attention, LastOutcome: summary.LastOutcome, QueueCount: summary.QueueCount}})
+		s.mu.Lock()
+		if watch := s.pluginExecutionWatches[id]; watch != nil && watch.turn != summary.TurnID {
+			watch.stop()
+			delete(s.pluginExecutionWatches, id)
+		}
+		s.mu.Unlock()
 		s.accountMu.Lock()
 		if watch, exists := s.accountTasks[id]; exists && watch.turnID != summary.TurnID {
 			watch.stop()
@@ -168,6 +184,8 @@ func (s *Service) reconcileFlowerRuntimeFacts(update flruntime.ThreadUpdate) {
 		}
 	}
 	s.reconcileAccountWatches(threadID, update.TurnID, update.Facts.Activity)
+	s.reconcilePluginExecutionExpiry(update)
+	s.reconcilePluginApprovalEvidence(update)
 	s.reconcileAIWorkloadLeases(threadID, update.Facts.Activity, update.Facts.QueueCount)
 }
 
@@ -209,6 +227,10 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	if s.flowerLiveSubscriberCount(endpointID) == 0 {
 		return
 	}
+	audience, ok := s.pluginEventAudience(update.ThreadID.String())
+	if !ok {
+		return
+	}
 	// Global observation carries facts only. Reading subscriptions own all
 	// presentation and pending controls, including the open child panel.
 	facts := update
@@ -220,7 +242,7 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if !subscriber.closed && subscriber.endpointID == endpointID {
+		if !subscriber.closed && subscriber.endpointID == endpointID && subscriber.acceptsPluginAudience(audience) {
 			enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
 		}
 	}

@@ -174,7 +174,7 @@ func newSendTurnTestService(t *testing.T) *Service {
 	return newSendTurnTestServiceWithActivation(t, false)
 }
 
-func newSendTurnTestServiceWithActivation(t *testing.T, deferred bool) *Service {
+func newSendTurnTestServiceWithActivation(t *testing.T, deferred bool, configure ...func(*Options)) *Service {
 	t.Helper()
 	cfg := &config.AIConfig{
 		CurrentModelID: "openai/gpt-5-mini",
@@ -183,12 +183,16 @@ func newSendTurnTestServiceWithActivation(t *testing.T, deferred bool) *Service 
 			Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}, {ModelName: "gpt-4o-mini"}},
 		}},
 	}
-	svc, err := NewService(Options{
+	opts := Options{
 		DeferExecution: deferred,
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: t.TempDir(), AgentHomeDir: t.TempDir(), Shell: "/bin/bash", Config: cfg,
 		PersistOpTimeout: 2 * time.Second, ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: 2 * time.Second, FirstOutputTimeout: time.Second, IdleTimeout: time.Second},
 		ResolveProviderAPIKey: func(string) (string, bool, error) { return "", false, nil },
-	})
+	}
+	for _, apply := range configure {
+		apply(&opts)
+	}
+	svc, err := NewService(opts)
 	if err != nil {
 		t.Fatal(err)
 	}

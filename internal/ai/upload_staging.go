@@ -49,6 +49,9 @@ func (s *Service) CreateUploadStagingScope(ctx context.Context, owner UploadOwne
 	if s == nil || owner.EndpointID == "" || len(owner.OwnerUserHash) != 64 || !validUploadStagingTargetID(targetID) {
 		return UploadStagingScopeResponse{}, NewUploadError(UploadErrorInvalidRequest, false, errors.New("invalid upload staging scope request"))
 	}
+	if err := s.requirePluginUploadScope(ctx, owner, targetID); err != nil {
+		return UploadStagingScopeResponse{}, err
+	}
 	scopeID, err := newOpaqueUploadStagingValue("ustg_", 18)
 	if err != nil {
 		return UploadStagingScopeResponse{}, NewUploadError(UploadErrorStoreUnavailable, true, errors.New("failed to allocate upload staging scope"))
@@ -90,6 +93,9 @@ func (s *Service) authorizeUploadStagingScope(ctx context.Context, owner UploadO
 	scope, err := db.AuthorizeUploadStagingScope(ctxOrBackground(ctx), owner.EndpointID, owner.OwnerUserHash, stagingScopeID, uploadStagingCapabilityHash(capability), time.Now().UnixMilli())
 	if err != nil {
 		return threadstore.UploadStagingScope{}, NewUploadError(UploadErrorNotFound, false, errors.New("upload staging scope not found"))
+	}
+	if err := s.requirePluginUploadScope(ctx, owner, scope.TargetID); err != nil {
+		return threadstore.UploadStagingScope{}, err
 	}
 	return scope, nil
 }

@@ -94,6 +94,7 @@ type runOptions struct {
 }
 
 type run struct {
+	pluginFlower          *pluginFlowerRun
 	platformHTTPTransport func() (http.RoundTripper, error)
 	log                   *slog.Logger
 
@@ -484,6 +485,9 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 }
 
 func (r *run) admitFloretProviderRequest(ctx context.Context, _ flprovider.Request) (context.Context, func(), error) {
+	if err := r.authorizePluginFlower(ctx); err != nil {
+		return nil, nil, err
+	}
 	if err := r.floretContractError(); err != nil {
 		return nil, nil, err
 	}
@@ -1863,6 +1867,20 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		return nil, err
 	}
 	ctx = contextWithToolAuthorizationSnapshot(ctx, authorizationSnapshot)
+	if r.pluginFlower != nil {
+		if err := r.authorizePluginFlower(ctx); err != nil {
+			return nil, err
+		}
+		ctx = context.WithValue(ctx, pluginMCPAuthorityKey{}, r.pluginFlower)
+		if toolName == pluginMCPResourcesTool {
+			return r.callPluginMCPResource(ctx, args)
+		}
+		for _, tool := range r.pluginFlower.tools {
+			if tool.Name == toolName {
+				return r.pluginFlower.invoke(ctx, toolName, args)
+			}
+		}
+	}
 	if strings.HasPrefix(toolName, "mcp_") {
 		if err := requireRWX(meta); err != nil {
 			return nil, err

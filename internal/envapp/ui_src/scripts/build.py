@@ -33,10 +33,10 @@ def main():
                   "--task", "Types", "sh", "-ec",
                   "node scripts/buildHostApplicationAppearance.mjs --check && tsc -p tsconfig.json",
                   "--task", "Assets", "sh", "-ec",
-                  "vite build && node scripts/checkInitialBuildBudget.mjs && node scripts/precompressAssets.mjs"])
+                  "vite build && vite build --config vite.plugin-flower.config.ts && node scripts/checkInitialBuildBudget.mjs && node scripts/precompressAssets.mjs"])
     os.execvp("sh", ["sh", "-ec", (
         "node scripts/buildHostApplicationAppearance.mjs --check "
-        "&& tsc -p tsconfig.json && vite build "
+        "&& tsc -p tsconfig.json && vite build && vite build --config vite.plugin-flower.config.ts "
         "&& node scripts/checkInitialBuildBudget.mjs "
         "&& node scripts/precompressAssets.mjs"
     )])

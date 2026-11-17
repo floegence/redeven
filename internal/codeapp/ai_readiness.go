@@ -128,6 +128,14 @@ func (c *aiReadinessController) Start() {
 	_ = c.startAttempt()
 }
 
+// Bind the product host before Start so every service generation validates
+// restored plugin effects before activation can resume canonical execution.
+func (c *aiReadinessController) setPluginFlowerHost(host ai.PluginFlowerHost) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.opts.PluginFlowerHost = host
+}
+
 func (c *aiReadinessController) RetryAIReadiness() error {
 	if c == nil {
 		return appserver.ErrAIServiceUnavailable

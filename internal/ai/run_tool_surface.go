@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,9 +56,31 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 			return runToolSurface{}, err
 		}
 	}
+	if r.pluginFlower != nil {
+		for _, def := range mcpToolsForServers(r.pluginFlower.nativeMCP) {
+			if err := registry.Register(def); err != nil {
+				return runToolSurface{}, err
+			}
+		}
+		for _, def := range append(slices.Clone(r.pluginFlower.tools), r.pluginFlower.mcpResourceTool()...) {
+			if err := registry.Register(def); err != nil {
+				return runToolSurface{}, err
+			}
+		}
+	}
 	permissionFilter := newPermissionToolFilter(!r.noUserInteraction)
 	permissionFilter = r.withToolAllowlistFilter(permissionFilter)
-	activeTools := permissionFilter.FilterTools(permissionType, registry.Snapshot())
+	available := registry.Snapshot()
+	if r.pluginFlower != nil {
+		scoped := make([]ToolDef, 0, len(available))
+		for _, def := range available {
+			if r.pluginFlower.allowsTool(def) {
+				scoped = append(scoped, def)
+			}
+		}
+		available = scoped
+	}
+	activeTools := permissionFilter.FilterTools(permissionType, available)
 	activeTools = compactComputerToolSurface(activeTools, r.toolAllowlist, cfg.InitialProviderSurface, r.retainedComputerTools)
 	if cfg.InitialProviderSurface != nil {
 		for i := range activeTools {
@@ -85,7 +108,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	activeSignals = filterToolsByNames(activeSignals, permissionSnapshot.PromptCapabilityNames)
 	var hosted []flprovider.HostedToolDefinition
 	_, searchAllowed := r.toolAllowlist["web_search"]
-	if r.webSearch.HostedTool() && (len(r.toolAllowlist) == 0 || searchAllowed) {
+	if r.webSearch.HostedTool() && (len(r.toolAllowlist) == 0 || searchAllowed) && (r.pluginFlower == nil || slices.Contains(r.pluginFlower.grants.HostTools, "web_search")) {
 		hosted = []flprovider.HostedToolDefinition{{Name: "web_search", Type: "web_search", ReplaySafe: true, Options: map[string]any{"wire_shape": r.webSearch.Mode}}}
 	}
 	if cfg.InitialProviderSurface != nil {
@@ -111,7 +134,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		CapabilityContract: capabilityContract,
 		FloretToolItems:    floretToolItems,
 		HostedTools:        hosted,
-		SystemPrompt:       buildFlowerSystemPrompt(),
+		SystemPrompt:       buildFlowerSystemPrompt() + r.pluginFlower.prompt(),
 		HostContext:        hostContext,
 	}, nil
 }
@@ -143,6 +166,9 @@ func (r *run) liveThreadPermissionType(ctx context.Context) (FlowerPermissionTyp
 
 func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurfaceProvider {
 	return func(ctx context.Context, request flruntime.ToolSurfaceRequest) (flruntime.ToolSurface, error) {
+		if err := r.authorizePluginFlower(ctx); err != nil {
+			return flruntime.ToolSurface{}, err
+		}
 		permission, err := r.liveThreadPermissionType(ctx)
 		if err != nil {
 			if ctx.Err() != nil {

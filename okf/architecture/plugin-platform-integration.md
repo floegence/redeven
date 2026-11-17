@@ -2,30 +2,25 @@
 type: Architecture Contract
 title: Plugin platform integration
 tags: [architecture, plugins, local-ui, redevplugin]
-quality_exception: Cross-domain host integration contract spanning identity, security, runtime, storage, routes, surfaces, and business adapters.
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Redeven mounts one released ReDevPlugin Host/HTTP namespace/client/scope. Unproven identity fails closed. Mount one released Host/HTTP namespace/client/scope at an explicit root. Session close uses released durable four-hash drain;remove authentication after exact acknowledgement.
+Redeven mounts one published ReDevPlugin Host/HTTP namespace/client/scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; remove authentication only after exact acknowledgement.
 
 # Contract
 
-[Adapters](redevplugin-redeven-adapters.md) owns module composition and product mappings; [lifecycle](redevplugin-package-lifecycle.md) owns package inspection.
+[Adapters](redevplugin-redeven-adapters.md) owns module composition; [package lifecycle](redevplugin-package-lifecycle.md) owns inspection/installation. Local generations cancel replaced waits and fence late credentials. Shutdown closes Local UI/hijacked admission, cancels Agent sessions, drains leases/handlers, then closes Host idempotently. Runtime binds the canonical sibling executable, target, published IPC/WASM ABI, exact build, lease replay and limits. [Process](plugin-process-sessions.md), [background](plugin-background-entries.md) and [surface recovery](redevplugin-surface-recovery.md) own their lifetimes; containers are separate.
 
-Local generations cancel replaced waits/fence late credentials. Shutdown closes Local UI/hijacked admission,cancels Agent sessions,drains leases/handlers,then idempotent Host close. Runtime binds canonical sibling executable,target,published IPC/WASM ABI,exact build,lease replay and limits. [Package](redevplugin-package-lifecycle.md),[process](plugin-process-sessions.md),[background](plugin-background-entries.md),[recovery](redevplugin-surface-recovery.md) own lifecycle;[containers](container-resources-capability.md) is separate.
+Activity uses fresh SDK slots in stable Shell-root windows; responsive chrome cannot remount/adopt iframes. Workbench projects widgets. Lost close replies reconcile exact authority; disposal alone does not revoke it. Each placement owns its iframe/slot, origin and released WebSDK. Web content needs no product renderer; children cannot borrow parent credentials or management authority.
 
-Activity gets fresh SDK slots in stable Shell-root windows;responsive chrome cannot remount/adopt iframe. Workbench uses projected widgets. Lost close replies reconcile exact authority,disposal alone no revocation. Each placement has independent iframe/slot using product-prepared origin and released WebSDK. HTML/CSS/ESM/Canvas/WebGL needs no product renderer;children cannot borrow parent credentials/management.
-
-Pure Web resources use released KV/SQLite/files/settings directly. Product forwards binary requests without buffering/protocol translation or replacing Surface/session checks. Actions use existing Execution/Event bridge;backend/background uses Worker lifecycle. Atomic file staging/coalesced snapshot watches imply neither zero-copy nor change log.
+Pure Web storage/settings use released APIs. Product forwards binary requests without protocol translation or replacing Surface/session checks. Actions use Execution/Event; backend/background uses Worker lifecycle. Atomic staging and coalesced snapshot watches imply neither zero-copy nor a change log. [Embedded Flower](../ai/flower-plugin-conversations.md) adds product-owned conversation bindings to this same platform.
 
 # Boundaries
 
-[Host integration](redevplugin-boundary.md) owns platform separation. Activity, Workbench, windows/widgets, inventory keys, navigation/settings and product layout are never manifest fields.
+The [host boundary](redevplugin-boundary.md) owns platform separation. Activity, Workbench, windows/widgets, inventory keys and product layout/settings are not manifest fields.
 
 # Evidence
 
-- `redeven:internal/redevpluginintegration/integration.go:1` - Source.
-- `redeven:internal/envapp/ui_src/src/test/pluginWebBrowser.fixture.ts:1` - Opt-in real Center/Gateway Web UI: modules, browser Worker, Canvas, private KV/settings/SQLite, binary file roundtrip, slots and close/revoke. This fixture does not qualify backend WASM execution.
-- `redeven:internal/redevpluginintegration/runtime_io_live_test.go:1` - Opt-in published author Worker: build the released init --template worker project with plugin ID dev.redeven.qualification.worker, package its built output, and provide REDEVEN_TEST_AUTHOR_PLUGIN_PACKAGE plus the verified product-built REDEVEN_TEST_PLUGIN_RUNTIME. TestPublishedAuthorWorkerRunsThroughRedevenRuntime checks a real WASM result, structured plugin rejection and a successful subsequent invocation.
+`internal/redevpluginintegration/integration.go` constructs Host. `pluginWebBrowser.fixture.ts` explicitly qualifies Center/Gateway Web modules, browser Worker, Canvas, private storage, binary roundtrip and close/revoke; it does not qualify backend WASM. `TestPublishedAuthorWorkerRunsThroughRedevenRuntime` uses the released worker-template package and verified product runtime to check WASM results, structured rejection and a subsequent successful invocation.

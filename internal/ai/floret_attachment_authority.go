@@ -130,6 +130,9 @@ func (s *Service) findCanonicalUpload(ctx context.Context, owner UploadOwner, th
 	if s == nil || s.threadRuntime == nil || s.threadsDB == nil || threadID == "" || !validUploadID(attachmentID) || owner.EndpointID == "" || len(owner.OwnerUserHash) != 64 {
 		return CanonicalAttachmentMembership{}, sql.ErrNoRows
 	}
+	if err := s.requirePluginUploadScope(ctx, owner, threadID); err != nil {
+		return CanonicalAttachmentMembership{}, err
+	}
 	settings, err := s.threadsDB.GetThreadSettings(ctx, owner.EndpointID, threadID)
 	if err != nil {
 		return CanonicalAttachmentMembership{}, err

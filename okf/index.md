@@ -187,6 +187,7 @@ Repository knowledge derived from current source, generated contracts and releas
 
 - [working files and deliverables](ai/flower-task-files.md)
 - [MCP runtime](ai/mcp-runtime.md)
+- [Flower conversations embedded in user plugins](ai/flower-plugin-conversations.md)
 - [Agent Plugins](ai/flower-agent-plugins.md)
 - [plugin catalog integration](ai/flower-plugin-catalogs.md)
 - [thread Goals](ai/flower-goals.md)

@@ -10,16 +10,20 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/auditlog"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/diagnostics"
 	"github.com/floegence/redeven/internal/hostnetwork"
 	"github.com/floegence/redeven/internal/marketstats"
+	pluginflowerui "github.com/floegence/redeven/internal/plugin_flower_ui"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/pluginmarket"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/storagecontract"
+	"github.com/floegence/redevplugin/v3/pkg/agentconversation"
 	"github.com/floegence/redevplugin/v3/pkg/agentwork"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 	"github.com/floegence/redevplugin/v3/pkg/connectivity"
@@ -33,6 +37,9 @@ import (
 )
 
 type Options struct {
+	Flower               FlowerServiceProvider
+	FlowerStore          *pluginflower.Store
+	flowerAdapter        *agentConversationAdapter
 	Automation           *automation.Store
 	PluginCreation       *plugincreation.Service
 	StateDir             string
@@ -56,6 +63,7 @@ type pluginMarketService interface {
 }
 
 type Integration struct {
+	flower                 *agentConversationAdapter
 	automation             *automation.Store
 	author                 *authorBackend
 	handler                http.Handler
@@ -137,6 +145,11 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 		}
 	}
 
+	if opts.Flower != nil {
+		flowerCtx, cancel := context.WithCancel(ctx)
+		opts.flowerAdapter = &agentConversationAdapter{provider: opts.Flower, ctx: flowerCtx, cancel: cancel, lifecycleWake: make(chan struct{}, 1)}
+		closers = append(closers, opts.flowerAdapter.Close)
+	}
 	hostConfig, sessions, cleanup, err := buildHostAdapters(ctx, root, opts, true)
 	if err != nil {
 		return nil, err
@@ -146,6 +159,11 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if opts.flowerAdapter != nil {
+		opts.flowerAdapter.sessions = sessions.resolver
+		opts.flowerAdapter.native = &pluginFlowerNativeHost{host: h, sessions: sessions.resolver}
+		opts.flowerAdapter.startLifecycleRevalidation()
+	}
 
 	defer func() {
 		if opened == nil {
@@ -153,15 +171,21 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 		}
 	}()
 
-	handler, err := httpadapter.NewHandler(httpadapter.Dependencies{Host: h, Guard: sessions})
+	releasedHandler, err := httpadapter.NewHandler(httpadapter.Dependencies{Host: h, Guard: sessions})
 	if err != nil {
 		return nil, err
 	}
+	var recoveryWake func()
+	if opts.flowerAdapter != nil {
+		recoveryWake = opts.flowerAdapter.wakeLifecycle
+	}
+	handler := flowerRecoveryHandler(releasedHandler, opts.FlowerStore, recoveryWake)
 	webHandler, err := httpadapter.NewWebSurfaceHandler(h, trustedWebSurfaceOrigin)
 	if err != nil {
 		return nil, err
 	}
 	integration := &Integration{
+		flower:           opts.flowerAdapter,
 		handler:          handler,
 		automation:       opts.Automation,
 		webHandler:       webHandler,
@@ -235,6 +259,13 @@ func (i *Integration) MarketIcon(ctx context.Context, pluginID, digest string) (
 
 func (i *Integration) Handler() http.Handler {
 	return i.handler
+}
+
+func (i *Integration) FlowerHost() ai.PluginFlowerHost {
+	if i == nil || i.flower == nil {
+		return nil
+	}
+	return i.flower.native
 }
 
 func (i *Integration) PluginProcessGeneration() string {
@@ -322,6 +353,9 @@ func (i *Integration) Close() error {
 		return nil
 	}
 	var out error
+	if i.flower != nil {
+		out = errors.Join(out, i.flower.Close())
+	}
 	if i.automation != nil {
 		i.automation.SetPluginValidator(nil)
 	}
@@ -365,6 +399,12 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 	}
 	closers = append(closers, observabilityStore.Close)
 	observability := newObservabilityAdapter(observabilityStore, opts.Audit, opts.Diagnostics)
+	if withAssets {
+		observability.flowerStore = opts.FlowerStore
+	}
+	if opts.flowerAdapter != nil {
+		observability.flowerWake = opts.flowerAdapter.wakeLifecycle
+	}
 
 	secretStore, err := secrets.NewSQLiteStore(ctx, filepath.Join(root, "secrets.sqlite"))
 	if err != nil {
@@ -420,6 +460,7 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 	}()
 
 	var capabilities *host.CapabilityModule
+	registry := capability.NewRegistry()
 	// Isolated author previews do not borrow the installed host's work authority.
 	if withAssets && opts.Automation != nil {
 		contract, e := agentwork.Contract()
@@ -427,9 +468,24 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 			return host.Config{}, nil, nil, e
 		}
 		adapter := &agentWorkAdapter{store: opts.Automation, sessions: sessions.resolver.cache, directory: opts.AgentHomeDir}
-		registry := capability.NewRegistry()
 		if e = registry.Register(capability.Registration{Contract: contract, TargetProjector: adapter, Adapter: adapter}); e != nil {
 			return host.Config{}, nil, nil, e
+		}
+		capabilities = &host.CapabilityModule{Registry: registry}
+	}
+	if withAssets && opts.flowerAdapter != nil {
+		contracts, e := agentconversation.SupportedContracts()
+		if e != nil {
+			return host.Config{}, nil, nil, e
+		}
+		view, e := pluginflowerui.ViewBundle()
+		if e != nil {
+			return host.Config{}, nil, nil, e
+		}
+		for _, contract := range contracts {
+			if e = registry.Register(capability.Registration{Contract: contract, TargetProjector: opts.flowerAdapter, Adapter: opts.flowerAdapter, View: view}); e != nil {
+				return host.Config{}, nil, nil, e
+			}
 		}
 		capabilities = &host.CapabilityModule{Registry: registry}
 	}

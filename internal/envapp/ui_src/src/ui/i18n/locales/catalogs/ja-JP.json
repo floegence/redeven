@@ -7857,6 +7857,31 @@
       "eyebrow": "実行環境",
       "homeDirectoryDescription": "ローカル状態とシェルの既定値に使用する実行環境のホームディレクトリです。",
       "shellDescription": "実行環境で新しいターミナルセッションを作成するときに使用する既定のシェル実行ファイルです。"
+    },
+    "pluginFlower": {
+      "title": "プラグインの Flower",
+      "scope": "この設定は、このプラグインの機能にのみ適用されます。",
+      "models": "モデル",
+      "tools": "ツール",
+      "skills": "Skills",
+      "mcp": "MCP 接続",
+      "permissions": "会話の権限",
+      "computer": "コンピューターツール",
+      "noSelection": "接続なし",
+      "templateScope": "{uri}：すべてのパラメーター値を許可",
+      "catalogLimit": "カタログが大きすぎます。サーバー側の範囲を絞って再試行してください。",
+      "review": "Flower の操作を確認",
+      "approveSelected": "選択した操作を承認します。",
+      "rejectSelected": "選択した操作を拒否します。",
+      "plan": "実行計画",
+      "mcpContent": "MCP のリソースとプロンプト",
+      "resources": "リソース",
+      "prompts": "プロンプト",
+      "preview": "プレビュー",
+      "insertContext": "メッセージに追加",
+      "contentLimit": "このコンテンツは大きすぎるため、メッセージに追加できません。小さいリソースを選択してください。",
+      "manageConnections": "接続を管理",
+      "backToSelection": "選択に戻る"
     }
   },
   "hostApplications": {

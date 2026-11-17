@@ -14,6 +14,9 @@ export default defineConfig({
   resolve: {
     conditions: ['node'],
     alias: [
+      { find: /^@noble\/hashes\/(.+)$/, replacement: fileURLToPath(new URL('./node_modules/@noble/hashes/', import.meta.url)) + '$1' },
+      { find: /^@floegence\/redevplugin-ui\/(plugin|agent-conversation)$/, replacement: fileURLToPath(new URL('./node_modules/@floegence/redevplugin-ui/dist/', import.meta.url)) + '$1.js' },
+      { find: /^@floegence\/redevplugin-ui$/, replacement: fileURLToPath(new URL('./node_modules/@floegence/redevplugin-ui/dist/index.js', import.meta.url)) },
       { find: /^@floegence[/]floe-webapp-core[/](window-status|progress-shimmer)[.]css[?]raw$/, replacement: `${coreDist}$1.css?raw` },
       { find: /^@floegence\/floe-webapp-core\/(chat|chat-media|code-highlight|diagrams|editor|file-browser|html-preview|icons|layout|loading|markdown|ui|viewport)$/, replacement: `${coreDist}$1.js` },
       { find: /^@floegence\/floe-webapp-core$/, replacement: `${coreDist}index.js` },

@@ -682,6 +682,9 @@ func (s *Service) resolveLiveUpload(ctx context.Context, owner UploadOwner, thre
 	if s == nil || owner.EndpointID == "" || len(owner.OwnerUserHash) != 64 || threadID == "" || turnID == "" || !validUploadID(uploadID) {
 		return nil, NewUploadError(UploadErrorNotFound, false, errors.New("attachment not found"))
 	}
+	if err := s.requirePluginUploadScope(ctx, owner, threadID); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(membership.ThreadID) != threadID || strings.TrimSpace(membership.TurnID) != turnID || strings.TrimSpace(membership.AttachmentID) != uploadID || strings.TrimSpace(membership.ResourceRef) == "" {
 		return nil, NewUploadError(UploadErrorIntegrityMismatch, false, errors.New("canonical attachment membership is inconsistent"))
 	}
@@ -738,6 +741,9 @@ func (s *Service) OpenQueuedUpload(ctx context.Context, owner UploadOwner, threa
 	uploadID = strings.TrimSpace(uploadID)
 	if s == nil || owner.EndpointID == "" || len(owner.OwnerUserHash) != 64 || threadID == "" || queueID == "" || !validUploadID(uploadID) {
 		return nil, NewUploadError(UploadErrorNotFound, false, errors.New("attachment not found"))
+	}
+	if err := s.requirePluginUploadScope(ctx, owner, threadID); err != nil {
+		return nil, err
 	}
 	s.mu.Lock()
 	dir := strings.TrimSpace(s.uploadsDir)

@@ -233,7 +233,7 @@ type ConfirmationPlanPresentation = Readonly<{
 
 const HIGH_RISK_LEVELS = new Set(['high', 'critical']);
 
-function projectConfirmationPlan(value: unknown): ConfirmationPlanPresentation {
+export function projectConfirmationPlan(value: unknown): ConfirmationPlanPresentation {
   const plan = asRecord(value);
   const nestedTarget = asRecord(plan.target);
   const runtime = asRecord(plan.runtime);

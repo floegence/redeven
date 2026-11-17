@@ -4546,6 +4546,27 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"web_search_provider_api_key_set": set}})
 		return
 
+	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/configuration":
+		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		g.handlePluginFlowerConfiguration(w, r, aiSvc, meta)
+		return
+	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/computer":
+		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		g.handlePluginFlowerComputer(w, r, aiSvc, meta)
+		return
+	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval":
+		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		g.handlePluginFlowerApproval(w, r, aiSvc, meta)
+		return
 	case r.URL.Path == "/_redeven_proxy/api/ai/agent-plugins" || strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/ai/agent-plugins/"):
 		permission := requiredPermissionAdmin
 		if r.Method == http.MethodGet && r.URL.Path != "/_redeven_proxy/api/ai/agent-plugins/operation" {
@@ -4556,6 +4577,13 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		g.handleAgentPlugins(w, r, aiSvc, meta)
+		return
+	case r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/start" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/status" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/cancel":
+		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		g.handleMCPOAuth(w, r, aiSvc, meta)
 		return
 	case r.URL.Path == "/_redeven_proxy/api/ai/mcp" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/check":
 		permission := requiredPermissionAdmin

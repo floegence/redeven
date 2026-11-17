@@ -60,9 +60,16 @@ export type TransportOutboxReconciliation = Readonly<{
 
 export type TransportOutboxReconciliationOptions = Readonly<{
   canConfirm?: (entry: TransportOutboxEntry) => boolean;
+  requestKey?: (entry: TransportOutboxEntry, threadID: string) => string;
 }>;
 
-type TransportOutboxOptions = Readonly<{ onExpired?: () => void }>;
+export type TransportOutboxStorage = Readonly<{
+  read(): Promise<readonly TransportOutboxEntry[]>;
+  write(puts: readonly TransportOutboxEntry[], deletes: readonly string[]): Promise<void>;
+  /** Retain unresolved delivery until canonical reconciliation or explicit recovery. */
+  retainUncertain?: boolean;
+}>;
+type TransportOutboxOptions = Readonly<{ onExpired?: () => void; storage?: TransportOutboxStorage }>;
 
 export type TransportOutbox = Readonly<{
   entries: ReadonlyMap<string, TransportOutboxEntry>;
@@ -140,6 +147,7 @@ type persistenceTracker = {
   latest: Promise<void>;
   error: Error | null;
   onExpired?: () => void;
+  storage?: TransportOutboxStorage;
 };
 
 let persistenceTail: Promise<void> = Promise.resolve();
@@ -151,9 +159,9 @@ function errorFrom(value: unknown): Error {
 function persist(before: ReadonlyMap<string, TransportOutboxEntry>, after: ReadonlyMap<string, TransportOutboxEntry>, tracker: persistenceTracker): void {
   const puts = [...after].filter(([id, entry]) => before.get(id) !== entry).map(([, entry]) => durableEntry(entry));
   const deletes = [...before.keys()].filter(id => !after.has(id));
-  const write = persistenceTail.then(() => persistEntries(puts, deletes));
+  const write = (tracker.storage ? tracker.latest : persistenceTail).then(() => (tracker.storage?.write ?? persistEntries)(puts, deletes));
   tracker.latest = write;
-  persistenceTail = write.then(
+  const settled = write.then(
     () => {
       tracker.error = null;
     },
@@ -163,11 +171,12 @@ function persist(before: ReadonlyMap<string, TransportOutboxEntry>, after: Reado
       console.error('Flower transport outbox persistence failed.', error);
     },
   );
+  if (!tracker.storage) persistenceTail = settled;
 }
 
-function pruneEntries(entries: ReadonlyMap<string, TransportOutboxEntry>, nowMs: number): Map<string, TransportOutboxEntry> {
+function pruneEntries(entries: ReadonlyMap<string, TransportOutboxEntry>, nowMs: number, retainUncertain = false): Map<string, TransportOutboxEntry> {
   const cutoff = nowMs - OUTBOX_ENTRY_TTL_MS;
-  return new Map([...entries].filter(([, entry]) => Number.isFinite(entry.createdAtMs) && entry.createdAtMs >= cutoff));
+  return new Map([...entries].filter(([, entry]) => retainUncertain && (entry.delivery === 'unknown' || entry.delivery === 'accepted' || entry.delivery === 'pending') || Number.isFinite(entry.createdAtMs) && entry.createdAtMs >= cutoff));
 }
 
 function matchingEntries(
@@ -186,8 +195,11 @@ function matchingEntries(
   }
   for (const queued of current.queue ?? []) confirmed.add(clean(queued.request_key));
   const matched: TransportOutboxEntry[] = [];
+  const byCanonicalKey = options?.requestKey
+    ? new Map([...entries.values()].map(entry => [options.requestKey!(entry, threadId), entry]))
+    : entries;
   for (const requestId of confirmed) {
-    const entry = entries.get(requestId);
+    const entry = byCanonicalKey.get(requestId);
     if (!entry) continue;
     const admittedThreadId = clean(entry.input.thread_id);
     if (admittedThreadId && admittedThreadId !== threadId) continue;
@@ -225,7 +237,7 @@ function create(
       : Math.max(1, nextExpiryMs - nowMs);
     cleanupTimer = setTimeout(() => {
       cleanupTimer = undefined;
-      const next = pruneEntries(currentEntries, Date.now());
+      const next = pruneEntries(currentEntries, Date.now(), tracker.storage?.retainUncertain);
       if (next.size !== currentEntries.size) {
         persist(currentEntries, next, tracker);
         currentEntries = next;
@@ -294,7 +306,7 @@ function create(
       return replace(next);
     },
     pruneExpired(nowMs = Date.now()) {
-      const next = pruneEntries(currentEntries, Number.isFinite(nowMs) ? nowMs : Date.now());
+      const next = pruneEntries(currentEntries, Number.isFinite(nowMs) ? nowMs : Date.now(), tracker.storage?.retainUncertain);
       if (next.size === currentEntries.size) return this;
       return replace(next);
     },
@@ -327,13 +339,15 @@ function create(
 }
 
 export function createTransportOutbox(options: TransportOutboxOptions = {}): TransportOutbox {
-  return create(new Map(), { latest: Promise.resolve(), error: null, onExpired: options.onExpired });
+  return create(new Map(), { latest: Promise.resolve(), error: null, onExpired: options.onExpired, storage: options.storage });
 }
 
 export async function restoreTransportOutbox(options: TransportOutboxOptions = {}): Promise<TransportOutbox> {
+  let entries: readonly TransportOutboxEntry[];
+  if (options.storage) entries = await options.storage.read();
+  else {
   const database = await openOutboxDatabase();
   if (!database) return createTransportOutbox(options);
-  let entries: TransportOutboxEntry[];
   try {
     entries = await new Promise<TransportOutboxEntry[]>((resolve, reject) => {
       const request = database.transaction(OUTBOX_STORE, 'readonly').objectStore(OUTBOX_STORE).getAll();
@@ -342,6 +356,7 @@ export async function restoreTransportOutbox(options: TransportOutboxOptions = {
     });
   } finally {
     database.close();
+  }
   }
   const restored = new Map<string, TransportOutboxEntry>();
   for (const entry of entries) {
@@ -367,5 +382,5 @@ export async function restoreTransportOutbox(options: TransportOutboxOptions = {
       ),
     });
   }
-  return create(restored, { latest: Promise.resolve(), error: null, onExpired: options.onExpired }).pruneExpired();
+  return create(restored, { latest: Promise.resolve(), error: null, onExpired: options.onExpired, storage: options.storage }).pruneExpired();
 }

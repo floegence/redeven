@@ -1,8 +1,6 @@
 package appserver
 
 import (
-	"fmt"
-	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -42,16 +40,10 @@ func serveFlowerTaskFile(w http.ResponseWriter, r *http.Request, svc *ai.Service
 		writeJSON(w, 400, apiResp{OK: false, Error: "invalid file offset"})
 		return
 	}
-	data := make([]byte, min(int64(256<<10), info.Size()-offset))
-	n, err := file.ReadAt(data, offset)
-	if err != nil && err != io.EOF {
+	chunk, err := ai.ReadFlowerFileChunk(file, offset)
+	if err != nil {
 		writeJSON(w, 409, apiResp{OK: false, Error: "file changed"})
 		return
 	}
-	after, err := file.Stat()
-	if err != nil || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) || n != len(data) {
-		writeJSON(w, 409, apiResp{OK: false, Error: "file changed"})
-		return
-	}
-	writeJSON(w, 200, apiResp{OK: true, Data: map[string]any{"bytes": data, "next_offset": offset + int64(n), "size": info.Size(), "version": fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano())}})
+	writeJSON(w, 200, apiResp{OK: true, Data: chunk})
 }

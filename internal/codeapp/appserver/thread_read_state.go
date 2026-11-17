@@ -155,22 +155,28 @@ func (g *Server) markAIThreadRead(
 	threadID string,
 	req aiMarkThreadReadRequest,
 ) (aiMarkThreadReadResponse, error) {
-	if req.Snapshot == nil || req.Snapshot.ActivityRevision == nil || *req.Snapshot.ActivityRevision < 0 {
+	if req.Snapshot == nil || req.Snapshot.ActivityRevision == nil {
 		return aiMarkThreadReadResponse{}, errInvalidFlowerReadSnapshot
 	}
-	snapshot, current, err := g.validateFlowerReadSnapshot(ctx, meta, threadID, threadreadstate.FlowerSnapshot{
-		ActivityRevision: *req.Snapshot.ActivityRevision,
-	})
+	service := aiServiceFromContext(ctx)
+	if service == nil {
+		return aiMarkThreadReadResponse{}, ErrAIServiceUnavailable
+	}
+	input := ai.FlowerMarkReadRequest{Snapshot: &ai.FlowerReadRequestSnapshot{ActivityRevision: req.Snapshot.ActivityRevision}}
+	out, err := service.MarkFlowerRead(ctx, meta, threadID, input)
+	if errors.Is(err, ai.ErrFlowerReadThreadNotFound) {
+		return aiMarkThreadReadResponse{}, errFlowerThreadNotFound
+	}
+	if errors.Is(err, ai.ErrInvalidFlowerReadSnapshot) {
+		return aiMarkThreadReadResponse{}, errInvalidFlowerReadSnapshot
+	}
+	if errors.Is(err, ai.ErrFlowerReadSnapshotAhead) {
+		return aiMarkThreadReadResponse{}, errFlowerReadSnapshotAhead
+	}
 	if err != nil {
 		return aiMarkThreadReadResponse{}, err
 	}
-	record, err := g.advanceFlowerReadRecord(ctx, meta, threadID, snapshot)
-	if err != nil {
-		return aiMarkThreadReadResponse{}, err
-	}
-	return aiMarkThreadReadResponse{
-		ReadStatus: flowerReadStatusView(current, record),
-	}, nil
+	return aiMarkThreadReadResponse{ReadStatus: flowerThreadReadStatusView{IsUnread: out.ReadStatus.IsUnread, Snapshot: flowerThreadUnreadSnapshotView{ActivityRevision: out.ReadStatus.Snapshot.ActivityRevision}, ReadState: flowerThreadReadStateView{LastSeenActivityRevision: out.ReadStatus.ReadState.LastSeenActivityRevision}}}, nil
 }
 
 func (g *Server) ensureFlowerReadRecords(
@@ -193,7 +199,7 @@ func (g *Server) ensureFlowerReadRecords(
 	if g == nil || service == nil || service.ThreadReadState() == nil || meta == nil {
 		return nil, ErrAIServiceUnavailable
 	}
-	return service.ThreadReadState().EnsureFlower(ctx, meta.EndpointID, meta.UserPublicID, snapshots)
+	return service.EnsureFlowerReadRecords(ctx, meta, threads)
 }
 
 func (g *Server) validateFlowerReadSnapshot(

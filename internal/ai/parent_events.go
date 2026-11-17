@@ -89,8 +89,12 @@ func (s *Service) GetFlowerParentEvents(ctx context.Context, meta *session.Meta,
 	if err := requireRead(meta); err != nil {
 		return flruntime.ParentEventPage{}, err
 	}
-	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
+	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+	if err != nil {
 		return flruntime.ParentEventPage{}, err
+	}
+	if settings == nil {
+		return flruntime.ParentEventPage{}, errors.New("parent conversation is unavailable")
 	}
 	service, ok := s.threadRuntime.(flruntime.ThreadParentEventService)
 	if !ok {

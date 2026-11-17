@@ -33,6 +33,11 @@ func (s *Service) RetryThreadContinuation(ctx context.Context, meta *session.Met
 	if err := s.requireInteractiveThreadAuthority(ctx, endpointID, threadID); err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
+	unlockPlugin, pluginErr := s.lockPluginTurnAdmission(ctx, threadID)
+	if pluginErr != nil {
+		return RetryThreadContinuationResponse{}, pluginErr
+	}
+	defer unlockPlugin()
 	unlockCanvas, err := s.lockTessivenExecution(ctx, threadID)
 	if err != nil {
 		return RetryThreadContinuationResponse{}, err

@@ -35,7 +35,7 @@ export async function stageFlowerTurnLauncherAttachments(
     uploads.addFiles(files, 'file');
     const invalid = uploads.snapshot().items.find(item => item.error_code);
     if (invalid?.error_code) throw new Error(`${invalid.name}: ${messages[invalid.error_code]}`);
-    scope = await source.createAttachmentStagingScope(prepared.thread_id || prepared.client_request_id);
+    scope = await source.createAttachmentStagingScope(prepared.thread_id || prepared.client_request_id, { kind: prepared.thread_id ? 'thread' : 'draft' });
     uploads.setStagingScope(scope);
     uploads.setSuspended(false);
     await uploads.waitForIdle();

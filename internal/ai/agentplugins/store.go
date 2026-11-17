@@ -27,9 +27,10 @@ var ErrBusy = errors.New("plugin_in_use")
 var ErrUnavailable = errors.New("component_unavailable")
 
 type DiscoveredTool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Schema      json.RawMessage `json:"schema"`
+	Name         string          `json:"name"`
+	Description  string          `json:"description"`
+	Schema       json.RawMessage `json:"schema"`
+	OutputSchema json.RawMessage `json:"output_schema,omitempty"`
 }
 type ComponentState struct {
 	Tools          []DiscoveredTool `json:"tools,omitempty"`
@@ -154,7 +155,7 @@ func OpenWithCatalogs(stateDir string, config []CatalogConfig) (*Manager, error)
 		}
 		return validateState(s, rev)
 	}
-	db, e := sqliteutil.Open(filepath.Join(root, "registry.sqlite"), sqliteutil.Spec{Kind: "flower_agent_plugins", CurrentVersion: 1, MinimumVersion: 1, Pragmas: []string{`PRAGMA journal_mode=WAL`, `PRAGMA busy_timeout=3000`}, Initialize: func(tx *sql.Tx) error {
+	db, e := sqliteutil.Open(filepath.Join(root, "registry.sqlite"), sqliteutil.Spec{Kind: "flower_agent_plugins", CurrentVersion: 2, MinimumVersion: 1, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: verify}}, Pragmas: []string{`PRAGMA journal_mode=WAL`, `PRAGMA busy_timeout=3000`}, Initialize: func(tx *sql.Tx) error {
 		if _, e := tx.Exec(registryDDL); e != nil {
 			return e
 		}
@@ -187,11 +188,34 @@ func OpenWithCatalogs(stateDir string, config []CatalogConfig) (*Manager, error)
 		if kind != "flower_agent_plugins" {
 			return &sqliteutil.WrongDatabaseKindError{ExpectedKind: "flower_agent_plugins", ActualKind: kind}
 		}
-		if version > 1 {
-			return &sqliteutil.DatabaseTooNewError{Kind: kind, Version: version, CurrentVersion: 1}
+		if version > 2 {
+			return &sqliteutil.DatabaseTooNewError{Kind: kind, Version: version, CurrentVersion: 2}
 		}
 		if version < 1 {
 			return &sqliteutil.DatabaseTooOldError{Kind: kind, Version: version, MinimumVersion: 1}
+		}
+		if version == 1 {
+			var payload string
+			if err := tx.QueryRow(`SELECT payload FROM agent_plugin_state WHERE id=1`).Scan(&payload); err != nil {
+				return err
+			}
+			var legacy struct {
+				Installs []struct {
+					Components map[string]struct{ Tools []map[string]json.RawMessage }
+				}
+			}
+			if err := json.Unmarshal([]byte(payload), &legacy); err != nil {
+				return err
+			}
+			for _, install := range legacy.Installs {
+				for _, component := range install.Components {
+					for _, tool := range component.Tools {
+						if _, exists := tool["output_schema"]; exists {
+							return errors.New("invalid legacy MCP tool")
+						}
+					}
+				}
+			}
 		}
 		return verify(tx)
 	}})
@@ -314,7 +338,7 @@ func validateState(s State, rev int64) error {
 				return errors.New("invalid tool discovery")
 			}
 			for _, tool := range c.Tools {
-				if tool.Name == "" || len(tool.Schema) > 32<<10 || !json.Valid(tool.Schema) {
+				if tool.Name == "" || len(tool.Schema) > 32<<10 || !json.Valid(tool.Schema) || len(tool.OutputSchema) > 32<<10 || len(tool.OutputSchema) > 0 && !json.Valid(tool.OutputSchema) {
 					return errors.New("invalid stored tool")
 				}
 			}

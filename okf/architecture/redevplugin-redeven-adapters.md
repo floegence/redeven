@@ -3,7 +3,7 @@ type: Architecture Boundary
 title: ReDevPlugin Redeven adapters
 tags: [architecture, plugins, adapters, ui]
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -22,7 +22,7 @@ Keep TLS/system roots;proxy credentials stay proxy-hop only.
 ## Reviewed connections
 Inventory requires effective Read;review/approve/cancel/revoke authenticated admin+RWX. Exact cached session/nonempty private prefixes pass published destination classifier;deny metadata/unspecified/blanket prefixes. Upstream binds address/destination/revision/expiry/lease/revoke;install grants no connection.
 
-Review installed destinations, methods, prefixes, secret references and expiry. Owner/package/revision/policy changes retire pending UI. Unknown approval requires authoritative refresh before further writes. Close awaits cancellation and fences late replies. Market failure cannot suppress reconciliation. The 64MiB fixture uses 64 one-MiB requests per direction; released per-request quotas still apply.
+Review installed destinations, methods, prefixes, secret references and expiry. Owner/package/revision/policy changes retire pending UI. Unknown approval requires authoritative refresh before further writes. Close awaits cancellation and fences late replies. Market failure cannot suppress reconciliation. Qualification retains released per-request quotas.
 
 ## Surfaces and origins
 One Shell PluginPlatformClient/authenticated transport/shared scope owns placement. surface.methods receiver uses opening Read authority and registers/polls/responds only within validated surface/gateway/bridge/frame generation. Each intent still checks effect/policy/schema/confirmation;receiver grants no write authority. Placement/recovery cannot become identity,permission or second opening/catchup gate.
@@ -35,4 +35,4 @@ Derive origins only from trusted product entry and released origin key. Local UI
 
 # Evidence
 
-- `redeven:internal/redevpluginintegration/integration.go:240` - Source.
+`internal/redevpluginintegration/` owns these product adapters.

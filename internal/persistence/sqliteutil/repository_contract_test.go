@@ -32,6 +32,7 @@ func TestRedevenOwnedSQLiteOpeningsUseMigrationEngine(t *testing.T) {
 		"internal/portforward/registry/registry.go": {},
 		"internal/marketstats/store.go":             {}, // Product first-adoption identity and outbox.
 		"internal/plugincreation/store.go":          {}, // Product drafts; upstream author stores remain opaque.
+		"internal/pluginflower/store.go":            {}, // Product ownership; canonical history remains in Floret.
 		"internal/terminal/group_catalog.go":        {},
 		"internal/terminal/view_catalog.go":         {},
 		"internal/threadreadstate/store.go":         {},

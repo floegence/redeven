@@ -52,5 +52,6 @@ func (g *Server) handleMCPManagement(w http.ResponseWriter, r *http.Request, ser
 		return
 	}
 	g.appendAudit(meta, action, "success", nil, nil)
+	catalog.OAuthAvailable = meta.CanAdmin && meta.LocalHostAccess != ""
 	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
 }

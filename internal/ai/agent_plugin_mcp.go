@@ -55,7 +55,7 @@ func (m *mcpManager) allServersLocked() []mcpServerRecord {
 			}
 			record := mcpServerRecord{MCPServerInput: MCPServerInput{ID: pluginServerID(in.ID, key), Revision: in.Revision, Name: in.Package.Manifest.Name + " / " + name, Transport: transport, URL: config.URL, Command: config.Command, Args: config.Args, Enabled: in.Enabled && c.Enabled}, pluginID: in.ID, componentKey: key, pluginDigest: in.Digest, credentialRef: c.CredentialRef, CheckedAt: c.CheckedAt, Tools: []mcpToolRecord{}}
 			for _, tool := range c.Tools {
-				record.Tools = append(record.Tools, mcpToolRecord{Name: tool.Name, Description: tool.Description, Schema: tool.Schema})
+				record.Tools = append(record.Tools, mcpToolRecord{Name: tool.Name, Description: tool.Description, Schema: tool.Schema, OutputSchema: tool.OutputSchema})
 			}
 			out = append(out, record)
 		}
@@ -150,15 +150,15 @@ func (m *mcpManager) checkPlugin(ctx context.Context, id string, revision int64,
 	}
 	defer session.Close()
 	record := mcpServerRecord{MCPServerInput: config, Tools: []mcpToolRecord{}, pluginID: id, componentKey: key, pluginDigest: in.Digest, credentialRef: in.Components[key].CredentialRef, CheckedAt: time.Now().UnixMilli()}
-	for tool, err := range session.Tools(ctx, nil) {
+	for tool, err := range discoveredMCPTools(ctx, session) {
 		if err != nil {
 			return errors.New("discovery_failed")
 		}
-		schema, err := json.Marshal(tool.InputSchema)
+		discovered, err := discoveredMCPTool(tool)
 		if err != nil {
-			return errors.New("invalid_tool_schema")
+			return err
 		}
-		record.Tools = append(record.Tools, mcpToolRecord{Name: tool.Name, Description: tool.Description, Schema: schema})
+		record.Tools = append(record.Tools, discovered)
 		if len(record.Tools) > 128 {
 			return errors.New("tool_limit")
 		}
@@ -168,7 +168,7 @@ func (m *mcpManager) checkPlugin(ctx context.Context, id string, revision int64,
 	}
 	tools := make([]agentplugins.DiscoveredTool, 0, len(record.Tools))
 	for _, tool := range record.Tools {
-		tools = append(tools, agentplugins.DiscoveredTool{Name: tool.Name, Description: tool.Description, Schema: tool.Schema})
+		tools = append(tools, agentplugins.DiscoveredTool{Name: tool.Name, Description: tool.Description, Schema: tool.Schema, OutputSchema: tool.OutputSchema})
 	}
 	return m.plugins.RecordDiscovery(id, revision, key, tools)
 }

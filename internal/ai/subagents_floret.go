@@ -142,6 +142,15 @@ func (runtime *floretSubagentRuntime) spawn(ctx context.Context, toolCallID stri
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = service.pluginExecutionContext(ctx, parent.userPublicID, parent.endpointID, parent.threadID)
+	if err != nil {
+		return nil, err
+	}
+	unlockPlugin, err := service.lockPluginTurnAdmission(ctx, parent.threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer unlockPlugin()
 	taskName := strings.TrimSpace(anyToString(args["task_name"]))
 	taskDescription := strings.TrimSpace(anyToString(args["task_description"]))
 	message := anyToString(args["message"])
@@ -363,6 +372,15 @@ func (runtime *floretSubagentRuntime) sendInput(ctx context.Context, toolCallID 
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = service.pluginExecutionContext(ctx, parent.userPublicID, parent.endpointID, parent.threadID)
+	if err != nil {
+		return nil, err
+	}
+	unlockPlugin, err := service.lockPluginTurnAdmission(ctx, parent.threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer unlockPlugin()
 	target := strings.TrimSpace(anyToString(args["target"]))
 	message := anyToString(args["message"])
 	if target == "" || strings.TrimSpace(message) == "" {
@@ -879,7 +897,7 @@ func (service *Service) ListFlowerSubagents(ctx context.Context, meta *session.M
 	if parentThreadID == "" || strings.TrimSpace(meta.EndpointID) == "" {
 		return nil, errors.New("invalid request")
 	}
-	settings, err := service.threadsDB.GetThreadSettings(ctxOrBackground(ctx), meta.EndpointID, parentThreadID)
+	settings, err := service.threadSettingsForRead(ctxOrBackground(ctx), meta, parentThreadID)
 	if err != nil || settings == nil {
 		if err == nil {
 			err = sql.ErrNoRows
@@ -954,8 +972,17 @@ func (service *Service) getFlowerSubagentDetail(ctx context.Context, meta *sessi
 	if parentThreadID == "" || childThreadID == "" || strings.TrimSpace(meta.EndpointID) == "" {
 		return nil, errors.New("invalid request")
 	}
-	if err := service.requireInteractiveThreadAuthority(ctx, meta.EndpointID, parentThreadID); err != nil {
-		return nil, err
+	if _, scoped := pluginScope(ctx); scoped {
+		if settings, err := service.threadSettingsForRead(ctx, meta, parentThreadID); err != nil || settings == nil {
+			if err == nil {
+				err = sql.ErrNoRows
+			}
+			return nil, err
+		}
+	} else {
+		if err := service.requireInteractiveThreadAuthority(ctx, meta.EndpointID, parentThreadID); err != nil {
+			return nil, err
+		}
 	}
 	// Establish the canonical parent relationship before installing an observer.
 	// Summary owns its preparation; a throwaway history window is unnecessary.

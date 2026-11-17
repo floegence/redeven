@@ -25,9 +25,12 @@ import (
 	"github.com/floegence/redeven/internal/chatgpt"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/filesystemscope"
+	"github.com/floegence/redeven/internal/gitruntime"
 	"github.com/floegence/redeven/internal/logsafe"
+	"github.com/floegence/redeven/internal/mcpauth"
 	"github.com/floegence/redeven/internal/pathutil"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/runtimeservice"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/storagecontract"
@@ -56,6 +59,8 @@ type Options struct {
 	ChatGPT                *chatgpt.Client
 	PlatformHTTPTransport  func() (http.RoundTripper, error)
 	PluginCreation         *plugincreation.Service
+	PluginFlower           *pluginflower.Store
+	PluginFlowerHost       PluginFlowerHost
 	Tessiven               *tessiven.Service
 	TessivenResources      *tessiven.ResourceBackend
 	Logger                 *slog.Logger
@@ -65,9 +70,10 @@ type Options struct {
 	DeferExecution         bool
 	skipStorageMaintenance bool
 
-	AgentHomeDir    string
-	Shell           string
-	FilesystemScope *filesystemscope.Registry
+	AgentHomeDir                  string
+	Shell                         string
+	FilesystemScope               *filesystemscope.Registry
+	FilesystemMutationCoordinator gitruntime.FilesystemMutationCoordinator
 
 	Config *config.AIConfig
 
@@ -122,6 +128,15 @@ type Service struct {
 	accountUnsubscribe     func()
 	platformHTTPTransport  func() (http.RoundTripper, error)
 	pluginCreation         *plugincreation.Service
+	pluginFlower           *pluginflower.Store
+	pluginFlowerHost       PluginFlowerHost
+	pluginExecutionWatches map[string]*pluginExecutionWatch // guarded by mu
+	pluginApprovalsMu      sync.Mutex
+	pluginApprovals        map[pluginApprovalKey]*pluginApprovalEvidence
+	pluginApprovalReviews  map[string]*pluginApprovalReview
+	pluginUploadsMu        sync.Mutex
+	pluginUploads          map[string]*pluginUploadTransport
+	pluginUploadsClosed    bool
 	tessiven               *tessiven.Service
 	tessivenResources      *tessiven.ResourceBackend
 	buildVersion           string
@@ -142,11 +157,12 @@ type Service struct {
 	readState              *threadreadstate.Store
 	skipStorageMaintenance bool
 
-	taskFiles    taskFileManager
-	stateDir     string
-	agentHomeDir string
-	scope        *filesystemscope.Registry
-	shell        string
+	taskFiles                     taskFileManager
+	stateDir                      string
+	agentHomeDir                  string
+	scope                         *filesystemscope.Registry
+	filesystemMutationCoordinator gitruntime.FilesystemMutationCoordinator
+	shell                         string
 
 	modelCatalogs            *modelCatalogManager
 	cfg                      *config.AIConfig
@@ -452,6 +468,8 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		platformHTTPTransport: opts.PlatformHTTPTransport,
 		buildVersion:          strings.TrimSpace(opts.BuildVersion),
 		pluginCreation:        opts.PluginCreation,
+		pluginFlower:          opts.PluginFlower,
+		pluginFlowerHost:      opts.PluginFlowerHost,
 		tessiven:              opts.Tessiven, tessivenResources: opts.TessivenResources,
 		activateFloret:                  floretBootstrap.activate,
 		suspendFloret:                   floretBootstrap.suspend,
@@ -465,6 +483,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		stateDir:                        strings.TrimSpace(opts.StateDir),
 		agentHomeDir:                    agentHomeDir,
 		scope:                           scope,
+		filesystemMutationCoordinator:   opts.FilesystemMutationCoordinator,
 		shell:                           strings.TrimSpace(opts.Shell),
 		cfg:                             opts.Config,
 		desktopModelSource:              newDesktopModelSourceClient(logger),
@@ -504,6 +523,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		lifecycleCtx:                    lifecycleCtx,
 		lifecycleCancel:                 lifecycleCancel,
 	}
+	svc.mcpManager.oauth = mcpauth.New(lifecycleCtx)
 	catalogRoot := strings.TrimSpace(opts.ModelCatalogDir)
 	if catalogRoot == "" {
 		catalogRoot = filepath.Join(opts.StateDir, "runtime", "model-catalog")
@@ -587,6 +607,7 @@ func (s *Service) closeService() error {
 	s.activationMu.Lock()
 	defer s.activationMu.Unlock()
 	s.serviceClosed = true
+	s.closePluginUploads("")
 	if s.accountUnsubscribe != nil {
 		s.accountUnsubscribe()
 	}
@@ -616,6 +637,9 @@ func (s *Service) closeService() error {
 	responsesPool.Close()
 	if lifecycleCancel != nil {
 		lifecycleCancel()
+	}
+	if s.mcpManager != nil && s.mcpManager.oauth != nil {
+		s.mcpManager.oauth.Close()
 	}
 	if summaryPublisher != nil {
 		summaryPublisher.Close()
@@ -1629,6 +1653,9 @@ func (s *Service) buildThreadEffectAgent(ctx context.Context, effect *threadEffe
 		s.bindDesktopAccountTask(r.threadID, identity.TurnID(r.turnID), resolvedModel.DesktopModelSourceModelID)
 	}
 	if err := s.bindAccountTask(r.threadID, identity.TurnID(r.turnID), gateway.provider); err != nil {
+		return nil, err
+	}
+	if err := s.bindPluginExecutionExpiry(r); err != nil {
 		return nil, err
 	}
 	return agent, nil

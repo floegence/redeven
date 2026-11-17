@@ -47,7 +47,18 @@ export const extensionMessages = {
     "headers": "HTTP headers (JSON)",
     "environment": "Environment variables (JSON)",
     "details": "Details: {name}",
-    "actions": "More actions: {name}"
+    "actions": "More actions: {name}",
+    "oauthAuthentication": "Authentication",
+    "oauthHeaders": "HTTP headers",
+    "oauthSignIn": "Sign in",
+    "oauthSignInAgain": "Sign in again",
+    "oauthClientID": "OAuth client ID",
+    "oauthWaiting": "Complete sign-in in your browser.",
+    "oauthCancel": "Cancel sign-in",
+    "oauthConnected": "Signed in. Connection saved.",
+    "oauthFailed": "Sign-in did not complete. Your previous connection is unchanged.",
+    "oauthStatusFailed": "Sign-in status is unavailable. Retry to check the same request.",
+    "oauthLocalOnly": "Sign in on the device hosting this connection."
   },
   "zh-CN": {
     "title": "扩展",
@@ -94,7 +105,18 @@ export const extensionMessages = {
     "headers": "HTTP 请求头（JSON）",
     "environment": "环境变量（JSON）",
     "details": "{name}：详情",
-    "actions": "{name}：更多操作"
+    "actions": "{name}：更多操作",
+    "oauthAuthentication": "身份验证",
+    "oauthHeaders": "HTTP 请求头",
+    "oauthSignIn": "登录",
+    "oauthSignInAgain": "重新登录",
+    "oauthClientID": "OAuth 客户端标识",
+    "oauthWaiting": "请在浏览器中完成登录。",
+    "oauthCancel": "取消登录",
+    "oauthConnected": "已登录并保存连接。",
+    "oauthFailed": "登录未完成，原有连接未更改。",
+    "oauthStatusFailed": "暂时无法获取登录状态。重试可继续检查同一次请求。",
+    "oauthLocalOnly": "请在托管此连接的设备上登录。"
   },
   "zh-TW": {
     "title": "擴充功能",
@@ -141,7 +163,18 @@ export const extensionMessages = {
     "headers": "HTTP 標頭（JSON）",
     "environment": "環境變數（JSON）",
     "details": "{name}：詳細資訊",
-    "actions": "{name}：更多操作"
+    "actions": "{name}：更多操作",
+    "oauthAuthentication": "身分驗證",
+    "oauthHeaders": "HTTP 標頭",
+    "oauthSignIn": "登入",
+    "oauthSignInAgain": "重新登入",
+    "oauthClientID": "OAuth 用戶端識別碼",
+    "oauthWaiting": "請在瀏覽器中完成登入。",
+    "oauthCancel": "取消登入",
+    "oauthConnected": "已登入並儲存連線。",
+    "oauthFailed": "登入未完成，原有連線未變更。",
+    "oauthStatusFailed": "暫時無法取得登入狀態。重試可繼續檢查同一次請求。",
+    "oauthLocalOnly": "請在託管此連線的裝置上登入。"
   },
   "de-DE": {
     "title": "Erweiterungen",
@@ -191,7 +224,18 @@ export const extensionMessages = {
     "headers": "HTTP-Header (JSON)",
     "environment": "Umgebungsvariablen (JSON)",
     "details": "Details: {name}",
-    "actions": "Weitere Aktionen: {name}"
+    "actions": "Weitere Aktionen: {name}",
+    "oauthAuthentication": "Authentifizierung",
+    "oauthHeaders": "HTTP-Header",
+    "oauthSignIn": "Anmelden",
+    "oauthSignInAgain": "Erneut anmelden",
+    "oauthClientID": "OAuth-Client-ID",
+    "oauthWaiting": "Schließen Sie die Anmeldung im Browser ab.",
+    "oauthCancel": "Anmeldung abbrechen",
+    "oauthConnected": "Angemeldet. Verbindung gespeichert.",
+    "oauthFailed": "Die Anmeldung wurde nicht abgeschlossen. Die bisherige Verbindung ist unverändert.",
+    "oauthStatusFailed": "Der Anmeldestatus ist nicht verfügbar. Prüfen Sie dieselbe Anfrage erneut.",
+    "oauthLocalOnly": "Melden Sie sich auf dem Gerät an, das diese Verbindung hostet."
   },
   "es-ES": {
     "title": "Extensiones",
@@ -242,7 +286,18 @@ export const extensionMessages = {
     "headers": "Cabeceras HTTP (JSON)",
     "environment": "Variables de entorno (JSON)",
     "details": "Detalles: {name}",
-    "actions": "Más acciones: {name}"
+    "actions": "Más acciones: {name}",
+    "oauthAuthentication": "Autenticación",
+    "oauthHeaders": "Cabeceras HTTP",
+    "oauthSignIn": "Iniciar sesión",
+    "oauthSignInAgain": "Volver a iniciar sesión",
+    "oauthClientID": "ID de cliente OAuth",
+    "oauthWaiting": "Completa el inicio de sesión en el navegador.",
+    "oauthCancel": "Cancelar inicio de sesión",
+    "oauthConnected": "Sesión iniciada. Conexión guardada.",
+    "oauthFailed": "No se completó el inicio de sesión. La conexión anterior no ha cambiado.",
+    "oauthStatusFailed": "El estado de inicio de sesión no está disponible. Reintenta para comprobar la misma solicitud.",
+    "oauthLocalOnly": "Inicia sesión en el dispositivo que aloja esta conexión."
   },
   "fr-FR": {
     "title": "Extensions",
@@ -293,7 +348,18 @@ export const extensionMessages = {
     "headers": "En-têtes HTTP (JSON)",
     "environment": "Variables d’environnement (JSON)",
     "details": "Détails : {name}",
-    "actions": "Autres actions : {name}"
+    "actions": "Autres actions : {name}",
+    "oauthAuthentication": "Authentification",
+    "oauthHeaders": "En-têtes HTTP",
+    "oauthSignIn": "Se connecter",
+    "oauthSignInAgain": "Se reconnecter",
+    "oauthClientID": "ID client OAuth",
+    "oauthWaiting": "Terminez la connexion dans votre navigateur.",
+    "oauthCancel": "Annuler la connexion",
+    "oauthConnected": "Authentification réussie. Connexion enregistrée.",
+    "oauthFailed": "L’authentification n’a pas abouti. La connexion précédente est inchangée.",
+    "oauthStatusFailed": "Le statut de l’authentification est indisponible. Réessayez pour vérifier la même demande.",
+    "oauthLocalOnly": "Connectez-vous sur l’appareil qui héberge cette connexion."
   },
   "ja-JP": {
     "title": "拡張機能",
@@ -340,7 +406,18 @@ export const extensionMessages = {
     "headers": "HTTP ヘッダー（JSON）",
     "environment": "環境変数（JSON）",
     "details": "{name} の詳細",
-    "actions": "{name} のその他の操作"
+    "actions": "{name} のその他の操作",
+    "oauthAuthentication": "認証",
+    "oauthHeaders": "HTTP ヘッダー",
+    "oauthSignIn": "ログイン",
+    "oauthSignInAgain": "再ログイン",
+    "oauthClientID": "OAuth クライアント ID",
+    "oauthWaiting": "ブラウザーでログインを完了してください。",
+    "oauthCancel": "ログインをキャンセル",
+    "oauthConnected": "ログインし、接続を保存しました。",
+    "oauthFailed": "ログインが完了しませんでした。元の接続は変更されていません。",
+    "oauthStatusFailed": "ログイン状態を取得できません。再試行すると同じリクエストを確認します。",
+    "oauthLocalOnly": "この接続をホストするデバイスでログインしてください。"
   },
   "ko-KR": {
     "title": "확장 기능",
@@ -387,7 +464,18 @@ export const extensionMessages = {
     "headers": "HTTP 헤더(JSON)",
     "environment": "환경 변수(JSON)",
     "details": "{name} 세부 정보",
-    "actions": "{name} 추가 작업"
+    "actions": "{name} 추가 작업",
+    "oauthAuthentication": "인증",
+    "oauthHeaders": "HTTP 헤더",
+    "oauthSignIn": "로그인",
+    "oauthSignInAgain": "다시 로그인",
+    "oauthClientID": "OAuth 클라이언트 ID",
+    "oauthWaiting": "브라우저에서 로그인을 완료하세요.",
+    "oauthCancel": "로그인 취소",
+    "oauthConnected": "로그인하고 연결을 저장했습니다.",
+    "oauthFailed": "로그인이 완료되지 않았습니다. 기존 연결은 변경되지 않았습니다.",
+    "oauthStatusFailed": "로그인 상태를 확인할 수 없습니다. 재시도하면 동일한 요청을 확인합니다.",
+    "oauthLocalOnly": "이 연결을 호스팅하는 기기에서 로그인하세요."
   },
   "pt-BR": {
     "title": "Extensões",
@@ -438,7 +526,18 @@ export const extensionMessages = {
     "headers": "Cabeçalhos HTTP (JSON)",
     "environment": "Variáveis de ambiente (JSON)",
     "details": "Detalhes: {name}",
-    "actions": "Mais ações: {name}"
+    "actions": "Mais ações: {name}",
+    "oauthAuthentication": "Autenticação",
+    "oauthHeaders": "Cabeçalhos HTTP",
+    "oauthSignIn": "Entrar",
+    "oauthSignInAgain": "Entrar novamente",
+    "oauthClientID": "ID do cliente OAuth",
+    "oauthWaiting": "Conclua o login no navegador.",
+    "oauthCancel": "Cancelar login",
+    "oauthConnected": "Login concluído. Conexão salva.",
+    "oauthFailed": "O login não foi concluído. A conexão anterior não foi alterada.",
+    "oauthStatusFailed": "O status do login está indisponível. Tente novamente para verificar a mesma solicitação.",
+    "oauthLocalOnly": "Entre no dispositivo que hospeda esta conexão."
   },
   "ru-RU": {
     "title": "Расширения",
@@ -490,6 +589,17 @@ export const extensionMessages = {
     "headers": "Заголовки HTTP (JSON)",
     "environment": "Переменные окружения (JSON)",
     "details": "Подробности: {name}",
-    "actions": "Другие действия: {name}"
+    "actions": "Другие действия: {name}",
+    "oauthAuthentication": "Аутентификация",
+    "oauthHeaders": "Заголовки HTTP",
+    "oauthSignIn": "Войти",
+    "oauthSignInAgain": "Войти снова",
+    "oauthClientID": "ID клиента OAuth",
+    "oauthWaiting": "Завершите вход в браузере.",
+    "oauthCancel": "Отменить вход",
+    "oauthConnected": "Вход выполнен. Подключение сохранено.",
+    "oauthFailed": "Вход не завершён. Прежнее подключение не изменено.",
+    "oauthStatusFailed": "Статус входа недоступен. Повторите проверку того же запроса.",
+    "oauthLocalOnly": "Войдите на устройстве, на котором размещено это подключение."
   }
 } as const;

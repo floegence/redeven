@@ -223,6 +223,11 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if s.threadRuntime == nil || s.floretEffects == nil {
 		return SendUserTurnResponse{}, false, nil
 	}
+	unlockPlugin, err := s.lockPluginTurnAdmission(ctx, req.ThreadID)
+	if err != nil {
+		return SendUserTurnResponse{}, true, err
+	}
+	defer unlockPlugin()
 	unlockCanvas, err := s.lockTessivenExecution(ctx, req.ThreadID)
 	if err != nil {
 		return SendUserTurnResponse{}, true, err
@@ -317,6 +322,10 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 			StagingScopeID:    req.StagingScopeID,
 			StagingCapability: req.StagingCapability,
 		})
+		if err != nil {
+			return finish(SendUserTurnResponse{}, err)
+		}
+		effect.builder.pluginFlower, err = s.preparePluginFlowerRun(ctx, meta, req.ThreadID, executionKey)
 		if err != nil {
 			return finish(SendUserTurnResponse{}, err)
 		}
@@ -448,6 +457,10 @@ func (s *Service) modelContextSnapshotForAdmission(ctx context.Context, meta *se
 		SessionMeta: &metaCopy, EndpointID: strings.TrimSpace(meta.EndpointID), ThreadID: strings.TrimSpace(req.ThreadID),
 		NoUserInteraction: req.Options.NoUserInteraction, FloretThreadRuntime: s.threadRuntime, SkillManager: s.skillManager, MCPManager: s.mcpManager,
 	})
+	r.pluginFlower, err = s.preparePluginFlowerRun(ctx, meta, req.ThreadID, req.ClientRequestID)
+	if err != nil {
+		return nil, err
+	}
 	r.setPermissionState(permission, PermissionSnapshot{})
 	r.subagentRuntime = newServiceFloretSubagentRuntime(s, r)
 	return r.collectModelContextSnapshot(ctx, permission, time.Now)

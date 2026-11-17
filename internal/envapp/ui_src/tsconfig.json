@@ -12,6 +12,15 @@
     "moduleResolution": "Bundler",
     "baseUrl": ".",
     "paths": {
+      "@floegence/redevplugin-ui": [
+        "node_modules/@floegence/redevplugin-ui/dist/index.d.ts"
+      ],
+      "@floegence/redevplugin-ui/*": [
+        "node_modules/@floegence/redevplugin-ui/dist/*"
+      ],
+      "@noble/hashes/*": [
+        "node_modules/@noble/hashes/*"
+      ],
       "@floegence/floe-webapp-core": [
         "node_modules/@floegence/floe-webapp-core"
       ],
@@ -57,6 +66,8 @@
   "include": [
     "src",
     "../../flower_ui/src",
+    "../../flower_ui/host",
+    "../../plugin_flower_ui",
     "../../tessiven_ui/src"
   ]
 }

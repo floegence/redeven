@@ -20,6 +20,7 @@ import (
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/logsafe"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/tessiven"
 )
@@ -261,6 +262,9 @@ func (s *Service) requireEndpointThreadAuthority(ctx context.Context, endpointID
 	if db == nil {
 		return errors.New("threads store not ready")
 	}
+	if err := s.requirePluginThreadWritable(ctx, threadID); err != nil {
+		return err
+	}
 	return db.RequireThreadSettingsWritable(ctxOrBackground(ctx), endpointID, threadID)
 }
 
@@ -481,6 +485,9 @@ func (s *Service) threadSettingsForRead(ctx context.Context, meta *session.Meta,
 	if threadID == "" {
 		return nil, errors.New("missing thread_id")
 	}
+	if err := s.requirePluginThreadScope(ctx, threadID); err != nil {
+		return nil, err
+	}
 
 	if s.automation != nil {
 		owner, _, e := s.automation.AnyThread(ctx, threadID)
@@ -585,7 +592,7 @@ func (s *Service) ListThreads(ctx context.Context, meta *session.Meta, limit int
 		if err != nil {
 			return nil, err
 		}
-		list, err = s.ordinaryThreadSettings(ctx, list)
+		list, err = s.visibleThreadSettings(ctx, list)
 		if err != nil {
 			return nil, err
 		}
@@ -621,7 +628,7 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 	if err != nil {
 		return nil, err
 	}
-	list, err = s.ordinaryThreadSettings(ctx, list)
+	list, err = s.visibleThreadSettings(ctx, list)
 	if err != nil {
 		return nil, err
 	}
@@ -793,6 +800,9 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
+	if _, scoped := pluginScope(ctx); scoped && req.pluginConversationID == "" {
+		return nil, pluginflower.ErrUnavailable
+	}
 	s.mu.Lock()
 	db := s.threadsDB
 	s.mu.Unlock()
@@ -832,6 +842,9 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		return nil, err
 	}
 	defer unlockCreate()
+	if err := s.admitPluginConversation(ctx, meta, req, t.ThreadID); err != nil {
+		return nil, err
+	}
 	if s.pluginCreation != nil {
 		draft, owner, lookupErr := s.pluginCreation.Store.ForAnyThread(ctxOrBackground(ctx), t.ThreadID)
 		if lookupErr != nil && !errors.Is(lookupErr, plugincreation.ErrNotFound) {
@@ -1044,7 +1057,7 @@ func (s *Service) SetThreadPinned(ctx context.Context, meta *session.Meta, threa
 	if err := s.requireEndpointThreadAuthority(ctx, endpointID, threadID); err != nil {
 		return nil, err
 	}
-	pinnedState, err := db.SetThreadPinned(ctx, endpointID, threadID, pinned)
+	pinnedState, err := db.SetThreadPinnedInScope(ctx, endpointID, threadID, pinned, s.pluginPinScopeFilter(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -1082,7 +1095,7 @@ func (s *Service) MovePinnedThread(ctx context.Context, meta *session.Meta, thre
 	if db == nil {
 		return nil, errors.New("threads store not ready")
 	}
-	changes, err := db.MovePinnedThread(ctx, endpointID, threadID, anchorID, placement)
+	changes, err := db.MovePinnedThreadInScope(ctx, endpointID, threadID, anchorID, placement, s.pluginPinScopeFilter(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -1106,6 +1119,9 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	}
 	if err := requireRWX(meta); err != nil {
 		return nil, err
+	}
+	if _, scoped := pluginScope(ctx); scoped && req.pluginConversationID == "" {
+		return nil, pluginflower.ErrUnavailable
 	}
 	s.mu.Lock()
 	db := s.threadsDB
@@ -1220,6 +1236,9 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	if err := s.admitTessivenThread(ctxOrBackground(ctx), forked.ThreadID, canvasID); err != nil {
 		return nil, err
 	}
+	if err := s.admitPluginFork(ctxOrBackground(ctx), meta, req, forked.ThreadID); err != nil {
+		return nil, err
+	}
 	if err := db.AdoptCanonicalRootWithUploads(ctxOrBackground(ctx), forked, uploadIDs); err != nil {
 		return nil, err
 	}
@@ -1273,6 +1292,10 @@ func (s *Service) threadPreferenceChangeBlocked(ctx context.Context, threadID st
 }
 
 func (s *Service) SetThreadModel(ctx context.Context, meta *session.Meta, threadID string, modelID string) error {
+	return s.setThreadModel(ctx, meta, threadID, modelID, nil)
+}
+
+func (s *Service) setThreadModel(ctx context.Context, meta *session.Meta, threadID string, modelID string, expectedRevision *int64) error {
 	if s == nil {
 		return errors.New("nil service")
 	}
@@ -1320,6 +1343,9 @@ func (s *Service) SetThreadModel(ctx context.Context, meta *session.Meta, thread
 		return err
 	}
 	defer unlockLifecycle()
+	if expectedRevision != nil && *expectedRevision != th.SettingsUpdatedAtUnixMs {
+		return pluginflower.ErrConflict
+	}
 	currentModelID := strings.TrimSpace(th.ModelID)
 	preferenceBlocked, err := s.threadPreferenceChangeBlocked(ctx, threadID)
 	if err != nil {
@@ -1445,6 +1471,10 @@ func (s *Service) ClearThreadReasoningSelection(ctx context.Context, meta *sessi
 }
 
 func (s *Service) SetThreadPermissionType(ctx context.Context, meta *session.Meta, threadID string, permissionType string) error {
+	return s.setThreadPermissionType(ctx, meta, threadID, permissionType, nil)
+}
+
+func (s *Service) setThreadPermissionType(ctx context.Context, meta *session.Meta, threadID string, permissionType string, expectedRevision *int64) error {
 	if s == nil {
 		return errors.New("nil service")
 	}
@@ -1472,6 +1502,9 @@ func (s *Service) SetThreadPermissionType(ctx context.Context, meta *session.Met
 	currentPermissionType, err := threadPermissionType(th)
 	if err != nil {
 		return err
+	}
+	if expectedRevision != nil && *expectedRevision != th.SettingsUpdatedAtUnixMs {
+		return pluginflower.ErrConflict
 	}
 	if currentPermissionType == normalizedPermissionType {
 		return nil
@@ -1612,6 +1645,14 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	threadID = strings.TrimSpace(threadID)
 	if threadID == "" {
 		return errors.New("missing thread_id")
+	}
+	if err := s.requirePluginThreadScope(ctx, threadID); err != nil {
+		return err
+	}
+	if _, scoped := pluginScope(ctx); scoped {
+		if cleanup, _ := ctx.Value(pluginConversationCleanupKey{}).(bool); !cleanup {
+			return pluginflower.ErrConflict
+		}
 	}
 	endpointID := strings.TrimSpace(meta.EndpointID)
 	if endpointID == "" {

@@ -199,3 +199,31 @@ it('keeps touch action targets at 44px without overflowing the answer', async ()
     expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth + 1);
   } finally { await touch.emulateTouchInput(false); }
 });
+
+it('waits for the trusted host export receipt and prevents duplicate destination requests', async () => {
+  const source = snapshot();
+  const pending = deferred<void>();
+  const exportFile = vi.fn(() => pending.promise);
+  const anchor = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  onTestFinished(() => anchor.mockRestore());
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(), exportFile, listThreads: async () => [source], loadThread: async () => liveBootstrap(source) }, {
+    focusThreadRequest: { request_id: 'host-export', thread_id: source.thread_id },
+  });
+  await waitFor(() => Boolean(runtime.querySelector('[aria-label="Export HTML"]')));
+  const button = runtime.querySelector<HTMLButtonElement>('[aria-label="Export HTML"]')!;
+  await userEvent.click(button);
+  expect(exportFile).toHaveBeenCalledOnce();
+  expect(button.disabled).toBe(true);
+  expect(button.getAttribute('aria-busy')).toBe('true');
+  expect(button.dataset.exported).toBe('false');
+  button.click();
+  expect(exportFile).toHaveBeenCalledOnce();
+  expect(anchor).not.toHaveBeenCalled();
+  const [file, name] = exportFile.mock.calls[0] as unknown as [Blob, string];
+  expect(file.type).toBe('text/html;charset=utf-8');
+  expect(await file.text()).toContain('A considered answer');
+  expect(name).toMatch(/^flower-answer-.*\.html$/u);
+  pending.resolve();
+  await waitFor(() => button.dataset.exported === 'true');
+  expect(button.disabled).toBe(false);
+});

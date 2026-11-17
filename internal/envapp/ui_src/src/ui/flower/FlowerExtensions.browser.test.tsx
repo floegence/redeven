@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FlowerExtensionsSurface } from '../../../../../flower_ui/src/extensions/FlowerExtensionsSurface';
 import { AgentPluginCatalogView } from '../../../../../flower_ui/src/extensions/AgentPluginCatalog';
 import { FlowerExtensionsContext, extensionI18n } from '../../../../../flower_ui/src/extensions/context';
-import type { FlowerExtensionsAdapter, MCPServer, MCPServerInput, SkillCatalogEntry } from '../../../../../flower_ui/src/extensions/types';
+import type { FlowerExtensionsAdapter, MCPServer, MCPServerInput, MCPOAuthStatus, SkillCatalogEntry } from '../../../../../flower_ui/src/extensions/types';
 import { expectSingleInputFocus } from '../../styles/inputFocus.test-support';
 
 let host: HTMLDivElement;
@@ -749,4 +749,69 @@ it('retains catalog cards on refresh but clears them on source and authority cha
   setSource('two'); await vi.waitFor(() => expect(host.querySelector('article')).toBeNull());
   setAvailable(false); finish(catalog); await Promise.resolve();
   expect(host.querySelector('article')).toBeNull();
+});
+
+
+it('recovers the same OAuth request after a lost start receipt and preserves the draft after cancellation', async () => {
+  let pendingStatus: ((value: MCPOAuthStatus) => void) | undefined;
+  const oauth = vi.fn<NonNullable<FlowerExtensionsAdapter['oauthMCP']>>();
+  oauth.mockRejectedValueOnce(new Error('Response lost'));
+  oauth.mockImplementation(async (action, input) => {
+    if (action === 'start') return { id: input.attempt_id!, state: 'waiting' };
+    if (action === 'cancel') return { id: input.attempt_id!, state: 'cancelled' };
+    return await new Promise(resolve => { pendingStatus = resolve; });
+  });
+  const state = await mount(390, false, 'en-US', false, 0, adapter => {
+    vi.mocked(adapter.listMCP).mockResolvedValue({ servers: [], oauth_available: true });
+    Object.assign(adapter, { oauthMCP: oauth });
+  });
+  await page.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await page.getByRole('button', { name: 'Add server', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Endpoint URL', exact: true }).fill('https://project.example.com/mcp');
+  await dialog.getByRole('combobox', { name: 'Authentication', exact: true }).click();
+  await page.getByRole('option', { name: 'Sign in', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect.element(dialog.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+  const original = oauth.mock.calls[0][1];
+  await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+  expect(oauth.mock.calls[1]).toEqual(['start', original]);
+  await expect.poll(() => pendingStatus).toBeTypeOf('function');
+  await expect.element(dialog.getByRole('textbox', { name: 'Endpoint URL', exact: true })).toBeDisabled();
+  await expect.poll(() => getComputedStyle(document.querySelector('[role="dialog"]')!).opacity).toBe('1');
+  await page.screenshot({ path: '__screenshots__/flower-mcp/oauth-pending-mobile.png' });
+  await dialog.getByRole('button', { name: 'Cancel sign-in', exact: true }).click();
+  await expect.element(dialog.getByRole('textbox', { name: 'Endpoint URL', exact: true })).toBeEnabled();
+  pendingStatus!({ id: original.attempt_id!, state: 'completed', connection_id: 'late' });
+  await expect.element(dialog.getByRole('textbox', { name: 'Endpoint URL', exact: true })).toHaveValue('https://project.example.com/mcp');
+  expect(state.saveMCP).not.toHaveBeenCalled();
+  expect(state.adapter.listMCP).toHaveBeenCalledTimes(1);
+  await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const next = oauth.mock.calls.filter(([action]) => action === 'start').at(-1)![1];
+  expect(next.attempt_id).not.toBe(original.attempt_id);
+  dispose?.(); dispose = undefined;
+  await expect.poll(() => oauth.mock.calls.some(([action, input]) => action === 'cancel' && input.attempt_id === next.attempt_id)).toBe(true);
+});
+
+it('finishes OAuth once and refreshes the connection catalog without a second save', async () => {
+  let finish = false;
+  const oauth = vi.fn<NonNullable<FlowerExtensionsAdapter['oauthMCP']>>(async (_action, input) => ({ id: input.attempt_id!, state: finish ? 'completed' : 'waiting', connection_id: 'authorized' }));
+  const state = await mount(1280, false, 'en-US', false, 0, adapter => {
+    vi.mocked(adapter.listMCP).mockImplementation(async () => ({ servers: finish ? [{ ...server, id: 'authorized', auth_method: 'oauth' }] : [], oauth_available: true }));
+    Object.assign(adapter, { oauthMCP: oauth });
+  });
+  await page.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await page.getByRole('button', { name: 'Add server', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Endpoint URL', exact: true }).fill('https://project.example.com/mcp');
+  await dialog.getByRole('combobox', { name: 'Authentication', exact: true }).click();
+  await page.getByRole('option', { name: 'Sign in', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect.element(dialog.getByText('Complete sign-in in your browser.', { exact: true })).toBeVisible();
+  finish = true;
+  await expect.element(page.getByRole('heading', { name: server.name, exact: true })).toBeVisible();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.saveMCP).not.toHaveBeenCalled();
+  expect(state.adapter.listMCP).toHaveBeenCalledTimes(2);
+  expect(oauth.mock.calls.filter(([action]) => action === 'start')).toHaveLength(1);
 });

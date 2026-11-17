@@ -3,60 +3,38 @@ type: Runtime Contract
 title: Flower MCP runtime
 tags: [ai, flower, mcp, permissions]
 lifecycle: contract
-reviewed_at: "2026-10-29"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Redeven configures MCP over official Go SDK stdio/Streamable HTTP sessions; Floret owns invocation/approval/effects/history/recovery. Package-owned connections project from the [Agent Plugins registry](flower-agent-plugins.md). They use the same SDK/session and Floret invocation paths, with separate credentials and explicit discovery.
+Official Go SDK sessions carry stdio/Streamable HTTP MCP. Floret owns invocation, approval, effects, history and recovery. [Agent Plugins](flower-agent-plugins.md) and [native plugin conversations](flower-plugin-conversations.md) project scoped connections through the same manager; neither creates another tool runtime.
 
 # Contract
 
-## Configuration and protocol
-Standalone configuration lives at `<stateDir>/ai/mcp.json`, with schema version 2, one monotonic configuration revision, and server revisions for optimistic edits. Persistence failure leaves the in-memory catalog unchanged.
+## Configuration and identity
 
-Catalog limits are 32 servers, 128 tools per server, 32 KiB per schema, and 4 MiB total persisted configuration.
+`<stateDir>/ai/mcp.json` schema 3 stores nonsecret configuration with monotonic global/server revisions. Legacy 1/2 credentials migrate to SecretsStore before config references are published. Persistence failure leaves the catalog unchanged; unsupported input fails unchanged. Limits: 32 servers, 128 tools/server, 32 KiB/schema, 4 MiB configuration. Package/native projections cannot be edited as standalone connections.
 
-They cannot be edited through standalone MCP writes.
+Creation generates random mcp_ IDs independently of names/addresses; duplicate IDs conflict. Edits require exact ID/revision; missing IDs cannot become creates. Default names prefer initialize title/name over hostname/executable, trim to 120 UTF-8 bytes without controls/split characters. Explicit/edit names persist; Check never renames. Disabled creation/forms do no I/O; failed discovery/persistence saves no identity. Retry is explicit.
 
-## Standalone identity
-Creation accepts an omitted local ID and display name. The runtime generates a cryptographically random lowercase ID with an mcp_ prefix, independently of the name or connection address; duplicate explicit IDs are conflicts, never replacements. Edits require the saved ID and revision. Missing IDs with a nonzero revision fail without creating another connection. Existing IDs and exact-ID Skill dependency matching remain unchanged.
+Save/Check read initialize icons. Unchanged disabled edits retain icons; connection changes clear discovery. Rejected icons use the shared UI generated identity.
 
-For new unnamed connections, use the HTTP hostname or local executable basename, then prefer serverInfo.title followed by serverInfo.name from the existing successful initialize exchange. Automatically selected names are trimmed, limited to 120 UTF-8 bytes without splitting a character, and reject control characters. Explicit names win. Edits with an omitted name retain the saved name, and checks never rename a connection. Disabled creation uses connection-derived names without starting a command or contacting the server.
+## Credentials and content
 
-Typing or opening a form does not probe connections. Failed discovery/persistence does not create a saved identity; retry remains an explicit user action. The persisted schema and credential-preservation rules do not change.
+Public views expose field names/status only. Immutable credential references hold manual headers/environment or OAuth tokens. Trusted parent management handles local system-browser OAuth with PKCE, exact state, loopback callback, bounded attempts and CAS refresh; remote-browser OAuth onboarding is not advertised. Credential replacement/clear invalidates discovery. Secrets never enter plugin/model payloads, logs or audit.
 
-## Presentation icons
-Save and explicit Check read `serverInfo.icons` from the existing SDK initialize result. Connection-preserving disabled edits retain icons; changed connection settings clear stale discovery.
+Tools, Resources, resource templates and Prompts use authenticated SDK sessions. Selection binds exact connection/revision and reviewed tool schema, URI/template parameters or prompt name. Content becomes official draft/reference/attachment data; reading a prompt never sends a turn. Captured insertions stay with the original draft and are single-use. Product capability discovery does not equate server claims with support: progress, catalog notifications, resource subscriptions, elicitation and sampling remain unavailable until end-to-end implementation.
 
-Rejected sources receive the generated identity described in [the shared UI contract](../ui/flower-extensions.md#navigation).
+## Execution
 
-## Execution and dependencies
-Enabled, previously discovered tools join the dynamic tool surface before the existing permission filter. Their identity binds the exact server configuration and tool schema, so a changed or disabled configuration cannot execute through an old invocation name.
+Enabled/discovered tools join the dynamic surface before permission filtering. Invocation identity binds configuration/schema; changed or disabled records cannot run under old names. Checked status is not a reachability or authorization promise. MCP tools are conservatively mutating/open-world regardless of annotations. Canonical invocation proof is required; a direct scoped plugin call additionally needs reviewed full_access. Exact-ID/slot dependencies never match display names. Native MCP uses upstream process/connector resources, independently granted and revoked, with minimal environment and host-resolved credentials.
 
-Enabled, checked configuration satisfies the catalog indicator; it does not promise current network reachability or bypass approval.
-
-## Image results
-Typed ImageContent and image EmbeddedResource blobs become immutable tool-media
-attachments before the text display limit. Ordered text placeholders retain each
-image's attachment index, original dimensions and canonical locator. Arbitrary
-strings, structured JSON and resource links never trigger image downloads.
-Admission bounds each original to 10 MiB/32 megapixels and each result to 64
-images/32 MiB; HTTP SSE events allow 48 MiB for Base64 and metadata. The released SDK
-retains its 16 MiB stdio frame bound; transport rejection is explicit and never
-authorizes replay. Provider delivery uses the shared [model policy](computer-use-media.md).
-If image retention fails after CallTool returned, the result records confirmed
-invocation completion and unavailable output. This does not authorize tool replay,
-including when retention observes cancellation. Already retained attachments stay
-paired with the completed result.
+Typed images/embedded blobs become immutable media before text limits, with ordered index/dimensions/locator placeholders. Text/JSON/links never trigger downloads. Limits: 10 MiB/32 megapixels per image, 64 images/32 MiB per result, 48 MiB HTTP SSE and published 16 MiB stdio frames. Follow [media policy](computer-use-media.md). Post-call retention failure records confirmed completion/unavailable output, preserving retained attachments even after cancellation; never replay.
 
 # Boundaries
 
-MCP tools are conservatively mutating and open-world regardless of server annotation claims. An MCP handler cannot run directly without that proof.
-
-Server tool errors and known connection failures remain distinct from an unknown execution outcome.
+Tool errors, known connection failure and unknown effects remain distinct. No blind retry, annotation-based permission widening or replacement of selected targets. Scope expiry/revocation closes owned sessions/resources.
 
 # Evidence
 
-- `internal/ai/mcp_manager.go`
-
-- `internal/codeapp/appserver/server_ai_mcp.go`
+`mcp_manager.go`, `mcp_content.go`, `mcp_oauth.go`, `plugin_conversation_mcp*` and their tests cover SDK/content/authority. Installed tests exercise actual stdio processes and reviewed HTTP connectors. Browser tests cover OAuth return to the original grant draft and MCP content insertion. Fake servers supply protocol behavior, not admission authority.

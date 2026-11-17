@@ -54,7 +54,8 @@ func TestMCPAutomaticIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if view.Servers[0].ID != first.ID || view.Servers[0].Name != "Renamed" || manager.servers[0].Headers["Authorization"] != "private-token" || !manager.HasDependency(SkillMCPDependency{Name: first.ID, URL: upstream.URL}) {
+			resolved, resolveErr := manager.resolveMCPInput(manager.servers[0])
+			if resolveErr != nil || view.Servers[0].ID != first.ID || view.Servers[0].Name != "Renamed" || resolved.Headers["Authorization"] != "private-token" || !manager.HasDependency(SkillMCPDependency{Name: first.ID, URL: upstream.URL}) {
 				t.Fatal("rename/check changed identity, credentials, or dependency resolution")
 			}
 			input.Revision, input.Name = view.Servers[0].Revision, ""

@@ -15,14 +15,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os/exec"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/floegence/redeven/internal/authbrowser"
 	"github.com/floegence/redeven/internal/settings"
 )
 
@@ -616,22 +615,7 @@ func clearTokens(a *settings.ChatGPTAccount) {
 func (c *Client) AccessToken(ctx context.Context, id string) (string, error) {
 	return c.accessToken(ctx, id, false)
 }
-func openBrowser(ctx context.Context, address string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.CommandContext(ctx, "open", address)
-	case "windows":
-		cmd = exec.CommandContext(ctx, "rundll32", "url.dll,FileProtocolHandler", address)
-	default:
-		cmd = exec.CommandContext(ctx, "xdg-open", address)
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
-}
+func openBrowser(ctx context.Context, address string) error { return authbrowser.Open(ctx, address) }
 
 // RequestError retains protocol evidence without returning credentials or an
 // untrusted upstream error message as executable product guidance.

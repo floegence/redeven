@@ -76,6 +76,9 @@ func (s *Service) ResolveFlowerCanonicalReferenceOpenTarget(ctx context.Context,
 	if endpointID == "" || threadID == "" || (turnID == "") == (queueID == "") || referenceID == "" {
 		return FlowerCanonicalReferenceOpenTarget{}, ErrFlowerCanonicalReferenceInvalid
 	}
+	if err := s.requirePluginThreadScope(ctx, threadID); err != nil {
+		return FlowerCanonicalReferenceOpenTarget{}, ErrFlowerCanonicalReferenceNotFound
+	}
 
 	s.mu.Lock()
 	db := s.threadsDB

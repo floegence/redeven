@@ -7,25 +7,13 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Plugin gate checks released ReDevPlugin Host/market against Redeven authority, placement, renderer and Desktop lifecycle. Use published packages/isolated profiles; copied platform paths, implicit grants, second bridges and stale projections fail instead of fabricating integration.
+Qualify published ReDevPlugin against Redeven authority, placement and runtime lifetime using isolated profiles/exact artifacts. Copied contracts, implicit grants and stale projections fail.
 
 # Contract
 
-The focused gate checks authenticated Host construction, owner/session mapping,
-origin/CSRF/action policy, runtime path/target/hash/health/lease replay, storage,
-network, events and canonical AppServer/Local UI delegation.
+`scripts/check_plugin_integration.sh` checks owner/session, origin/CSRF/effect policy, observability, exact source/package inspection, runtime target/hash/lease, AppServer/Local UI routes, permissions/FIFO confirmation, Activity/Workbench placement and close reconciliation. Lost install replies query the same durable request; execution status is distinct from mutation outcome. No duplicate parser or unknown-write replay. Mock containers cannot qualify real runtime behavior.
 
-Package checks bind exact publisher/plugin/instance, source provenance, inspected
-bytes/hash and owner/session. Public URL, GitHub and upload share inspect-review
-admission and released durable install receipts/query reconciliation. Installation
-enables the package but grants no permissions; unknown effects never replay.
-Market previews and progress consume verified facts, never a second parser.
-
-UI checks cover generated DTOs/revisions, generic permission IDs and review,
-FIFO confirmation, close-before-placement, Shell-root Activity windows, persisted
-Workbench widgets, exact-surface reconciliation and cross-placement ordering.
-The dependency scan rejects copied platform code, legacy proxy/bootstrap/base64
-packages and a second bridge. Mock containers alone do not qualify integration.
+`desktop/scripts/check-plugin-storage-recovery.mjs` requires a verified Desktop bundle and published owner APIs. In isolated state qualify unavailable admission, stopped-runtime opaque relocation, exact identities, sandbox WASM execution, inspected update, restart execution and reachable author history. Record bundle/process cleanup. Actual user-profile recovery additionally requires inspecting dependency links/conflicts and verifying its supported transaction.
 
 ## First presentation qualification
 
@@ -46,18 +34,14 @@ cases cover latest-theme delivery and retained search input across modes. These
 are visual correctness assertions, not opening-latency or runtime-performance gates.
 An HTML dark class and stable geometry alone do not certify stable pixels.
 
-## Native retained-state qualification
+Author-restart verifies composer/draft and terminal continuity; retain visible readiness diagnostics/stderr on failure. Hidden composers do not prove lost data. These lanes are explicit, outside pre-push.
 
-`desktop/scripts/check-plugin-storage-recovery.mjs` requires an explicit verified Desktop bundle. Published owner APIs seed an isolated legacy installation and author workspace. The native lane reproduces unavailable admission, stops the isolated Runtime, relocates opaque bytes, verifies exact package/instance retention, executes a real WASM worker through the dedicated-origin sandbox, commits an inspected update and repeats execution after restart. Creation history remains reachable over the live plugin window. Its report records bundle identity, assertions and owned-process cleanup. A passed synthetic seed does not certify an arbitrary user profile: inspect its actual relocation inputs, including dependency links and conflicting targets. Never report that profile recovered without applying and verifying its supported transaction.
-
-The existing author-restart lane separately verifies composer/draft continuity and retained terminal state. On failure it preserves the visible readiness diagnostics and isolated Runtime stderr before owned cleanup, so a hidden composer cannot be mistaken for lost draft data. Both lanes are explicit acceptance, not additions to the pre-push gate.
+[Plugin Flower](../ai/flower-plugin-conversations.md) requires installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Shared Flower changes also require full long-thread qualification. Integration checks cannot substitute for native/model/performance evidence.
 
 # Boundaries
 
-The main CI and release gate owns validation ordering and exact-main provenance. This concept owns only integration behavior and its focused renderer/Desktop evidence; it does not create a second package parser, release manifest, or transport implementation.
+CI/release owns validation order/exact-main provenance. This gate introduces no second release manifest, package parser or transport.
 
 # Evidence
 
-November8 macOSARM64,published ReDevPlugin3.24.1/Floe0.101.1: retained-state/sandbox/Worker/update/restart/history/uninstall passed scoped runs,not live generation. Author restart exposed first-read404 before access registration; activation barrier repair passed both lanes/five repeats with zero owned processes,removing barrier reproduced404. Earlier passes never qualify repair.
-
-Authorized offline relocation retained nine opaque entries,55link targets/inodes/config;selected local profile retained three installs/two authors after restart. Initial mistaken remote selection remains failed. Rebased214c0b839/rebuilt1a3b8aec6fed verified native retention/update/restart/history/cleanup,no unrecovered-profile claim. scripts/check_plugin_integration.sh owns reproducibility; Git retains exact runtime digests and /tmp/plugin-{readiness,activation-fixed,profile-recovery,rebased-native} report identities/adverse attempts.
+November 8 macOS ARM64/ReDevPlugin 3.24.1/Floe 0.101.1 qualified isolated retention/Worker/update/restart. Activation repair passed both lanes/five repeats; removal reproduced first-read 404. Earlier passes and wrong remote selection do not certify recovery. Rebased 214c0b839/rebuilt 1a3b8aec6fed and /tmp/plugin-{readiness,activation-fixed,profile-recovery,rebased-native} retain profile-specific identities/cleanup; do not generalize to other profiles.

@@ -39,7 +39,12 @@ func (s *Service) publishCanonicalThreadSummary(ctx context.Context, endpointID,
 		s.broadcastFlowerSubagentsPatch(endpointID, parentThreadID, items)
 		return nil
 	}
-	ordinary, err := s.ordinaryThreadSettings(ctx, []threadstore.ThreadSettings{*settings})
+	if audience, valid := s.pluginEventAudience(threadID); !valid {
+		return nil
+	} else if audience.BindingID != "" {
+		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, audience)
+	}
+	ordinary, err := s.visibleThreadSettings(ctx, []threadstore.ThreadSettings{*settings})
 	if err != nil {
 		return err
 	}

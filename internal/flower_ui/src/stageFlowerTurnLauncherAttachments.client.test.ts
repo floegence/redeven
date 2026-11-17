@@ -23,7 +23,7 @@ describe('launcher attachment staging', () => {
     const files = ['first.txt', 'second.txt'].map(name => new File(['hello'], name, { type: 'text/plain' }));
     const result = await stageFlowerTurnLauncherAttachments(adapter, prepared, files, copy);
     expect(adapter.loadAttachmentCapability).toHaveBeenCalledWith('chosen/model');
-    expect(adapter.createAttachmentStagingScope).toHaveBeenCalledWith('request-1');
+    expect(adapter.createAttachmentStagingScope).toHaveBeenCalledWith('request-1', { kind: 'draft' });
     expect(adapter.uploadAttachment).toHaveBeenCalledTimes(2);
     expect(adapter.uploadAttachment.mock.calls.every(([input]) => input.model_id === 'chosen/model')).toBe(true);
     expect(result).toMatchObject({ ...prepared, attachment_ids: ['first.txt', 'second.txt'], staging_scope: { target_id: 'request-1' } });
@@ -31,7 +31,7 @@ describe('launcher attachment staging', () => {
   });
   it('targets an existing conversation when supplied', async () => {
     const adapter = source(); await stageFlowerTurnLauncherAttachments(adapter, { ...prepared, thread_id: 'thread-1' }, [new File(['x'], 'x.txt')], copy);
-    expect(adapter.createAttachmentStagingScope).toHaveBeenCalledWith('thread-1');
+    expect(adapter.createAttachmentStagingScope).toHaveBeenCalledWith('thread-1', { kind: 'thread' });
   });
   it.each([
     [{ max_file_size_bytes: 2 }, ['large'], 'Too large'],

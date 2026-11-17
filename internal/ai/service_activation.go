@@ -111,6 +111,9 @@ func (s *Service) Activate(ctx context.Context) error {
 	if s.activateFloret == nil {
 		return nil
 	}
+	if err := s.ResumePluginConversationCleanup(ctx); err != nil {
+		return err
+	}
 	if err := s.activateFloret(ctx); err != nil {
 		return err
 	}

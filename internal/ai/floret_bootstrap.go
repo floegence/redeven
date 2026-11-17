@@ -96,6 +96,10 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 			return nil, err
 		}
 	}
+	ctx, err = service.pluginExecutionContext(ctx, pending.meta.UserPublicID, pending.meta.EndpointID, request.ThreadID.String())
+	if err != nil {
+		return nil, err
+	}
 	if request.RequestKey != "" && request.TurnID != "" {
 		if err := service.persistExecutionAuthority(ctx, &pending.meta, request.ThreadID.String(), request.RequestKey, request.TurnID.String(), pending.req.Options.PermissionType, pending.req); err != nil {
 			return nil, err
@@ -127,6 +131,10 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 				return nil, err
 			}
 			effect.builder.retainedComputerTools = names
+		}
+		effect.builder.pluginFlower, err = service.preparePluginFlowerRun(ctx, &pending.meta, request.ThreadID.String(), request.RequestKey)
+		if err != nil {
+			return nil, err
 		}
 		effect.builder.threadID = request.ThreadID.String()
 		effect.builder.turnID = request.TurnID.String()
@@ -195,11 +203,7 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 	modelID := settings.ModelID
 	submissionMode := ""
 	if authority.ExecutionConfigJSON != "" {
-		var execution struct {
-			Model          string
-			Options        RunOptions
-			SubmissionMode string
-		}
+		var execution frozenExecutionConfig
 		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &execution); err != nil {
 			return floretEffectRequest{}, err
 		}

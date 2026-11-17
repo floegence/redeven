@@ -67,6 +67,11 @@ func (s *Service) ManageThreadGoal(ctx context.Context, meta *session.Meta, req 
 	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, req.ThreadID); err != nil {
 		return flruntime.GoalMutationResult{}, flruntime.ThreadView{}, err
 	}
+	unlockPlugin, pluginErr := s.lockPluginTurnAdmission(ctx, req.ThreadID)
+	if pluginErr != nil {
+		return flruntime.GoalMutationResult{}, flruntime.ThreadView{}, pluginErr
+	}
+	defer unlockPlugin()
 	if req.Operation == "submit" {
 		unlockCanvas, err := s.lockTessivenExecution(ctx, req.ThreadID)
 		if err != nil {

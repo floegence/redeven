@@ -7,7 +7,7 @@
     "frontmatter": {
       "okf_version": "0.2"
     },
-    "body": "# Redeven OKF Bundle\n\nRepository knowledge derived from current source, generated contracts and release automation. Concepts own maintained contracts; Git retains their history.\n\n## Architecture\n\n- [Scheduled workflows and shared Flower work](architecture/automation-workflows.md)\n- [Automation canvas and run inspection](architecture/automation-interaction.md)\n- [Precise automation definition editing](architecture/automation-definition-editing.md)\n- [Flower work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)\n- [Product storage placement and lifecycle](architecture/storage-ownership.md)\n\n- [Applications keyboard, pointer and composition](architecture/host-application-input.md)\n- [Applications viewing, display and resource lifetime](architecture/host-application-viewer.md)\n- [service release discovery and version selection](architecture/managed-service-release-discovery.md)\n- [service template publication, acquisition and formats](architecture/managed-web-service-templates.md)\n- [Service template marketplace discovery and acquisition](architecture/service-template-marketplace.md)\n- [Personal service templates and pinned source derivation](architecture/personal-service-templates.md)\n- [Service management recovery and resource ownership](architecture/service-management-recovery.md)\n- [Web service browser routing and authorization](architecture/web-service-browser-sessions.md)\n- [Independent Web Environment Center](architecture/web-environment-center.md)\n- [startup and recovery presentation](architecture/flower-startup-presentation.md)\n- [Tessiven canvas contract](architecture/tessiven-canvas-contract.md)\n- [Native bridge](architecture/native-runtime-bridge.md)\n- [browser source ownership](architecture/flower-browser-sources.md)\n- [browser Linux preparation](architecture/flower-browser-linux-preparation.md)\n- [Database schema migration ownership](architecture/database-schema-migrations.md)\n- [AI readiness and service generation lifecycle](architecture/ai-readiness-lifecycle.md)\n- [startup presentation](architecture/runtime-startup-presentation.md)\n- [Observation and target action events](architecture/observation-events.md)\n- [Local UI surface](architecture/local-ui-surface.md)\n- [Env App session event transport](architecture/env-event-transport.md)\n- [Web Services interface](architecture/web-services-interface.md)\n- [Desktop sessions](architecture/remote-desktop.md)\n- [Deploy remote desktop through SSH](architecture/remote-desktop-ssh-deployment.md)\n- [Restore remote desktop sharing approval](architecture/remote-desktop-authorization.md)\n- [Desktop connection launcher](architecture/remote-desktop-launcher.md)\n- [Graphical window transport](architecture/graphical-window-transport.md)\n- [Desktop viewer interaction](architecture/remote-desktop-viewer.md)\n- [Desktop media and input scheduling](architecture/remote-desktop-media.md)\n- [Host Applications](architecture/host-applications.md)\n- [Cross-platform application behavior](architecture/host-application-behavior.md)\n- [Native macOS Applications](architecture/macos-host-applications.md)\n- [Binary Portability](architecture/runtime-binary-portability.md)\n- [Web Service opening](architecture/managed-web-service-opening.md)\n- [Independent Host service lifecycle](architecture/independent-host-services.md)\n- [Web Services](architecture/managed-web-services.md)\n- [Service operation progress](architecture/managed-service-operation-progress.md)\n- [Service instance configuration](architecture/managed-service-instance-configuration.md)\n- [Service snapshot](architecture/runtime-service-snapshot.md)\n- [session permission gates](architecture/runtime-session-permission-gates.md)\n- [system monitoring](architecture/runtime-system-monitoring.md)\n- [transport dependencies](architecture/runtime-transport-dependencies.md)\n- [artifact spend and control pool](architecture/runtime-artifact-spend-and-control-pool.md)\n- [terminal lifecycle](architecture/runtime-terminal-lifecycle.md)\n- [Product RPC request encoding](architecture/product-rpc-request-encoding.md)\n- [Git workspace inventory lifecycle](architecture/git-workspace-inventory-lifecycle.md)\n- [Env App upstream web dependencies](architecture/env-app-upstream-web-dependencies.md)\n- [Env App terminal and surface composition](architecture/env-app-terminal-and-surface-composition.md)\n- [ReDevPlugin host integration boundary](architecture/redevplugin-boundary.md)\n- [ReDevPlugin Redeven adapters](architecture/redevplugin-redeven-adapters.md)\n- [Plugin platform integration](architecture/plugin-platform-integration.md)\n- [Plugin process sessions](architecture/plugin-process-sessions.md)\n- [Plugin background entries](architecture/plugin-background-entries.md)\n- [Plugin package and runtime lifecycle](architecture/redevplugin-package-lifecycle.md)\n- [Plugin surface recovery and permissions](architecture/redevplugin-surface-recovery.md)\n- [Plugin market consumption](architecture/plugin-market-consumption.md)\n- [Native container operation observation](architecture/containers-operation-observation.md)\n- [Native container resources](architecture/container-resources-capability.md)\n- [Container service management](architecture/container-service-management.md)\n\n## Security\n\n- [Web Center access security](security/web-center-access.md)\n- [access sessions](security/runtime-access-sessions.md)\n- [two-factor authentication](security/runtime-two-factor-authentication.md)\n- [Local UI network exposure](security/local-ui-network-exposure.md)\n- [Permission policy and filesystem scope](security/permission-policy-and-filesystem-scope.md)\n- [Plugin platform integration security](security/plugin-platform-integration-security.md)\n\n## Desktop\n\n- [Verified Environment access routes](desktop/desktop-environment-access.md)\n- [Applications component cache](desktop/host-application-component-cache.md)\n- [qualification lifecycle](desktop/desktop-test-lifecycle.md)\n- [development sessions and bundles](desktop/desktop-development-bundles.md)\n- [Web Service browser window](desktop/web-service-browser-window.md)\n- [host application titlebar](desktop/host-application-titlebar.md)\n- [shell theme state](desktop/desktop-shell-theme-state.md)\n- [Environment library](desktop/desktop-environment-library.md)\n- [Preserve interaction sessions](desktop/desktop-interaction-continuity.md)\n- [Welcome navigation](desktop/desktop-welcome-navigation.md)\n- [transport recovery](desktop/desktop-transport-recovery.md)\n- [SSH runtime operations](desktop/desktop-ssh-runtime-operations.md)\n- [WSL runtime operations](desktop/desktop-wsl-runtime-operations.md)\n- [environment settings](desktop/desktop-environment-settings.md)\n- [SSH environment settings](desktop/desktop-ssh-environment-settings.md)\n- [runtime process lifecycle](desktop/desktop-runtime-process-lifecycle.md)\n- [managed Environment reinstall](desktop/desktop-reinstall-operations.md)\n- [application updates](desktop/desktop-application-updates.md)\n- [CodeSpace system-browser access](desktop/codespace-system-browser.md)\n- [Native CodeSpace access](desktop/codespace-native-access.md)\n\n## Gateway\n\n- [Optional Cloud egress](gateway/gateway-cloud-access.md)\n- [Gateway client access](gateway/gateway-client-access.md)\n- [Gateway service](gateway/gateway-service.md)\n- [Gateway network settings](gateway/gateway-network-settings.md)\n- [Gateway interactions](gateway/gateway-desktop-interactions.md)\n- [Gateway access sessions](gateway/gateway-access-sessions.md)\n- [Gateway deployment qualification](gateway/gateway-deployment-qualification.md)\n\n## Code\n\n- [Browser Editor runtime](code/browser-editor-runtime.md)\n\n## UI\n\n- [File preview rendering, formats and viewport](ui/file-preview-viewport-and-rendering.md)\n- [File preview actions and dismissal](ui/file-preview-window-actions.md)\n- [companion presence, composer and motion](ui/flower-companion-presence.md)\n- [conversation selection and detail reads](ui/flower-thread-selection.md)\n- [Activity navigation restoration](ui/activity-navigation-restoration.md)\n- [Env App resource snapshots](ui/env-resource-cache.md)\n- [Redeven loading and layout continuity](ui/page-loading-continuity.md)\n- [Whole-window status surfaces](ui/window-status-surfaces.md)\n- [Tessiven canvas](ui/tessiven-canvas.md)\n- [settings](ui/runtime-settings.md)\n- [extensions](ui/flower-extensions.md)\n- [UI presentation transactions](ui/ui-presentation-transactions.md)\n- [Env App floating layer order](ui/env-app-floating-layer-order.md)\n- [Dialog content placement](ui/dialog-content.md)\n- [Adaptive desktop layout](ui/adaptive-desktop-layout.md)\n- [Git workspace generation and Files decoration](ui/git-workspace-generation-and-decoration.md)\n- [Shared surface material](ui/surface-material.md)\n- [Product accessibility for AI agents](ui/agent-accessibility.md)\n- [Input focus boundaries](ui/input-focus-boundaries.md)\n- [Workbench composition surfaces and editing](ui/workbench-composition.md)\n- [Workbench terminal interaction](ui/workbench-terminal-interaction.md)\n- [Terminal fonts across client devices](ui/terminal-fonts.md)\n- [Terminal session groups](ui/terminal-session-groups.md)\n- [Plugin package review](ui/plugin-package-review.md)\n- [File icon presentation](ui/file-icon-presentation.md)\n- [Files context menus](ui/files-context-menu.md)\n- [Plugin Center interaction](ui/plugin-center-interaction.md)\n- [Plugin surfaces](ui/plugin-surfaces.md)\n- [turn launcher](ui/flower-turn-launcher.md)\n- [latest user message editing](ui/flower-message-editing.md)\n- [composer references](ui/flower-composer-references.md)\n- [Absolute filesystem directory selection](ui/filesystem-picker-navigation.md)\n- [Personal directory favorites](ui/directory-favorites.md)\n- [working directory navigation](ui/flower-working-directory-navigation.md)\n- [Activity companion](ui/flower-activity-companion.md)\n- [read state](ui/flower-read-state.md)\n- [live timeline](ui/flower-live-timeline.md)\n- [timeline ordering](ui/flower-timeline-ordering.md)\n- [terminal turn process disclosure](ui/flower-turn-process-disclosure.md)\n- [personal conversation preferences](ui/flower-conversation-preferences.md)\n- [model and navigation presentation](ui/flower-model-navigation.md)\n- [setup and settings](ui/flower-setup-and-settings.md)\n- [provider configuration](ui/flower-provider-configuration.md)\n- [failure recovery](ui/flower-failure-recovery.md)\n- [composer attachments](ui/flower-composer-attachments.md)\n- [consecutive tool sequences](ui/flower-tool-sequences.md)\n- [activity disclosure interaction](ui/flower-activity-interaction.md)\n- [conversation sidebar](ui/flower-thread-sidebar.md)\n- [inline media](ui/flower-inline-media.md)\n- [streaming stability](ui/flower-streaming-stability.md)\n- [received output progress](ui/flower-output-progress.md)\n- [Markdown diagrams](ui/markdown-diagrams.md)\n- [code highlighting](ui/flower-code-highlighting.md)\n- [message appearance](ui/flower-message-appearance.md)\n- [terminal activity presentation](ui/flower-terminal-activity.md)\n- [Shared interface scale](ui/interface-scale.md)\n- [approval surface](ui/flower-approval-surface.md)\n- [citations](ui/flower-citations.md)\n- [subagent detail presentation](ui/flower-subagent-detail.md)\n- [parent event timeline](ui/flower-parent-events.md)\n- [computer viewer presentation](ui/flower-computer-viewer.md)\n\n## AI\n\n- [working files and deliverables](ai/flower-task-files.md)\n- [MCP runtime](ai/mcp-runtime.md)\n- [Agent Plugins](ai/flower-agent-plugins.md)\n- [plugin catalog integration](ai/flower-plugin-catalogs.md)\n- [thread Goals](ai/flower-goals.md)\n- [Tessiven discovery and operations](ai/tessiven-runtime-operations.md)\n- [Authorized platform model gateway](ai/platform-model-gateway.md)\n- [Model directory and selection](ai/model-directory-and-selection.md)\n- [Model web search](ai/model-web-search.md)\n- [ChatGPT account lifecycle](ai/chatgpt-account-lifecycle.md)\n- [Provider configuration validation](ai/provider-configuration-validation.md)\n- [Provider API and catalog review](ai/provider-api-catalog-review.md)\n- [Direct image reading and retention](ai/image-read-and-retention.md)\n- [AI tool runtime](ai/ai-tool-runtime.md)\n- [storage ownership and migrations](ai/flower-storage-ownership-and-migrations.md)\n- [backup and recovery](ai/flower-backup-and-recovery.md)\n- [historical writer acceptance](ai/flower-upgrade-compatibility.md)\n- [attachment resources](ai/flower-attachment-resources.md)\n- [AI tool permissions and dispatch](ai/tool-permission-runtime.md)\n- [Computer and browser use runtime](ai/computer-use-runtime.md)\n- [Computer semantic snapshots](ai/computer-use-semantics.md)\n- [Computer script execution](ai/computer-use-scripts.md)\n- [Computer script read and validation boundaries](ai/computer-script-read-contract.md)\n- [Computer source detail and continuation reads](ai/computer-source-reads.md)\n- [Optional built-in browser installation](ai/computer-use-browser-installation.md)\n- [Built-in browser Linux system preparation](ai/computer-use-browser-system.md)\n- [Browser and desktop settings](ai/computer-use-environment-settings.md)\n- [Guided Chrome connection](ai/computer-use-browser-connection.md)\n- [Chrome connection diagnostics and recovery](ai/computer-use-chrome-diagnostics.md)\n- [browsers and authorized Chrome tabs](ai/computer-use-browser.md)\n- [Semantic desktop operations](ai/computer-use-desktop.md)\n- [Computer target selection across threads](ai/computer-use-target-selection.md)\n- [Computer use safety pauses and user control](ai/computer-use-takeover.md)\n- [Private browser observation and input](ai/computer-use-private-browser-control.md)\n- [Computer use media and visual requests](ai/computer-use-media.md)\n- [Computer use qualification](ai/computer-use-qualification.md)\n- [Computer use provider qualification evidence](ai/computer-use-provider-evidence.md)\n- [Computer use qualification evidence](ai/computer-use-qualification-evidence.md)\n- [Browser drag timing qualification](ai/computer-drag-qualification.md)\n- [Media contention and native read qualification](ai/computer-media-read-qualification.md)\n- [Computer use paired model measurements](ai/computer-use-performance.md)\n- [Codex design evidence](ai/computer-use-design-evidence.md)\n- [AI terminal tool runtime](ai/terminal-tool-runtime.md)\n- [Model reasoning capabilities and transport](ai/model-reasoning-runtime.md)\n- [prompt and rule sources](ai/flower-prompt-and-rule-sources.md)\n- [AI model and context runtime](ai/model-context-runtime.md)\n- [Model provider surface and history](ai/model-provider-surface-and-history.md)\n- [Model request recovery](ai/model-request-recovery.md)\n- [Model request reuse](ai/model-request-reuse.md)\n- [Model context usage and compaction](ai/model-context-usage-and-compaction.md)\n- [DeepSeek Responses](ai/deepseek-responses.md)\n- [canonical thread queries](ai/flower-thread-queries.md)\n- [Floret thread runtime integration](ai/floret-thread-runtime.md)\n- [Floret Redeven adapter and projection](ai/floret-redeven-adapter-and-projection.md)\n- [subagent runtime](ai/subagent-runtime.md)\n- [thread fork coordination](ai/flower-thread-fork-coordination.md)\n- [plugin generation](ai/flower-plugin-generation.md)\n- [Plugin build visibility proposal](ui/plugin-build-visibility.md)\n- [Redeven environment operations](ai/redeven-env-operations.md)\n- [OKF bundle lifecycle](ai/okf-bundle-lifecycle.md)\n- [OKF tool suite](ai/okf-search-tool.md)\n- [runtime facts](ai/flower-managed-model-context.md)\n\n## Protocol\n\n- [Gateway v6 protocol](protocol/gateway-v6-protocol.md)\n- [RCPP v5 Cloud API](protocol/rcpp-v5-cloud-api.md)\n\n## Release\n\n- [Self-contained installer distribution](release/self-contained-installer.md)\n- [CI and release gates](release/ci-and-release-gates.md)\n- [ReDevPlugin release artifact gate](release/redevplugin-release-gates.md)\n- [Plugin integration gate](release/plugin-integration-gates.md)\n- [OKF release assets](release/okf-release-assets.md)\n- [Automated service-template catalog updates](release/service-template-updates.md)\n\n## Operations\n\n- [Web Center deployment](operations/web-center-deployment.md)\n- [startup performance acceptance](operations/flower-startup-performance.md)\n- [Control-plane capacity qualification](operations/controlplane-capacity-qualification.md)\n- [ReDevPlugin target build toolchain](operations/redevplugin-cross-build.md)\n- [Graphical window transport qualification](operations/graphical-window-transport-results.md)\n- [Desktop validation](operations/remote-desktop-validation.md)\n- [Desktop acceptance results](operations/remote-desktop-results.md)\n- [Published LAN C05 outcomes](operations/remote-desktop-lan-c05-results.md)\n- [Wayland desktop qualification](operations/remote-desktop-wayland-results.md)\n- [Host Application Setup](operations/host-application-setup.md)\n- [Host Application Validation](operations/host-application-validation.md)\n- [Applications picture performance](operations/host-application-performance.md)\n- [ReDevPlugin performance qualification](operations/redevplugin-performance-qualification.md)\n- [explicit long-thread qualification](operations/flower-long-thread-gate.md)\n- [live queue CPU qualification](operations/flower-live-queue-performance.md)\n- [context compaction qualification](operations/flower-compaction-qualification.md)\n- [Ollama task qualification](operations/flower-ollama-task-qualification.md)",
+    "body": "# Redeven OKF Bundle\n\nRepository knowledge derived from current source, generated contracts and release automation. Concepts own maintained contracts; Git retains their history.\n\n## Architecture\n\n- [Scheduled workflows and shared Flower work](architecture/automation-workflows.md)\n- [Automation canvas and run inspection](architecture/automation-interaction.md)\n- [Precise automation definition editing](architecture/automation-definition-editing.md)\n- [Flower work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)\n- [Product storage placement and lifecycle](architecture/storage-ownership.md)\n\n- [Applications keyboard, pointer and composition](architecture/host-application-input.md)\n- [Applications viewing, display and resource lifetime](architecture/host-application-viewer.md)\n- [service release discovery and version selection](architecture/managed-service-release-discovery.md)\n- [service template publication, acquisition and formats](architecture/managed-web-service-templates.md)\n- [Service template marketplace discovery and acquisition](architecture/service-template-marketplace.md)\n- [Personal service templates and pinned source derivation](architecture/personal-service-templates.md)\n- [Service management recovery and resource ownership](architecture/service-management-recovery.md)\n- [Web service browser routing and authorization](architecture/web-service-browser-sessions.md)\n- [Independent Web Environment Center](architecture/web-environment-center.md)\n- [startup and recovery presentation](architecture/flower-startup-presentation.md)\n- [Tessiven canvas contract](architecture/tessiven-canvas-contract.md)\n- [Native bridge](architecture/native-runtime-bridge.md)\n- [browser source ownership](architecture/flower-browser-sources.md)\n- [browser Linux preparation](architecture/flower-browser-linux-preparation.md)\n- [Database schema migration ownership](architecture/database-schema-migrations.md)\n- [AI readiness and service generation lifecycle](architecture/ai-readiness-lifecycle.md)\n- [startup presentation](architecture/runtime-startup-presentation.md)\n- [Observation and target action events](architecture/observation-events.md)\n- [Local UI surface](architecture/local-ui-surface.md)\n- [Env App session event transport](architecture/env-event-transport.md)\n- [Web Services interface](architecture/web-services-interface.md)\n- [Desktop sessions](architecture/remote-desktop.md)\n- [Deploy remote desktop through SSH](architecture/remote-desktop-ssh-deployment.md)\n- [Restore remote desktop sharing approval](architecture/remote-desktop-authorization.md)\n- [Desktop connection launcher](architecture/remote-desktop-launcher.md)\n- [Graphical window transport](architecture/graphical-window-transport.md)\n- [Desktop viewer interaction](architecture/remote-desktop-viewer.md)\n- [Desktop media and input scheduling](architecture/remote-desktop-media.md)\n- [Host Applications](architecture/host-applications.md)\n- [Cross-platform application behavior](architecture/host-application-behavior.md)\n- [Native macOS Applications](architecture/macos-host-applications.md)\n- [Binary Portability](architecture/runtime-binary-portability.md)\n- [Web Service opening](architecture/managed-web-service-opening.md)\n- [Independent Host service lifecycle](architecture/independent-host-services.md)\n- [Web Services](architecture/managed-web-services.md)\n- [Service operation progress](architecture/managed-service-operation-progress.md)\n- [Service instance configuration](architecture/managed-service-instance-configuration.md)\n- [Service snapshot](architecture/runtime-service-snapshot.md)\n- [session permission gates](architecture/runtime-session-permission-gates.md)\n- [system monitoring](architecture/runtime-system-monitoring.md)\n- [transport dependencies](architecture/runtime-transport-dependencies.md)\n- [artifact spend and control pool](architecture/runtime-artifact-spend-and-control-pool.md)\n- [terminal lifecycle](architecture/runtime-terminal-lifecycle.md)\n- [Product RPC request encoding](architecture/product-rpc-request-encoding.md)\n- [Git workspace inventory lifecycle](architecture/git-workspace-inventory-lifecycle.md)\n- [Env App upstream web dependencies](architecture/env-app-upstream-web-dependencies.md)\n- [Env App terminal and surface composition](architecture/env-app-terminal-and-surface-composition.md)\n- [ReDevPlugin host integration boundary](architecture/redevplugin-boundary.md)\n- [ReDevPlugin Redeven adapters](architecture/redevplugin-redeven-adapters.md)\n- [Plugin platform integration](architecture/plugin-platform-integration.md)\n- [Plugin process sessions](architecture/plugin-process-sessions.md)\n- [Plugin background entries](architecture/plugin-background-entries.md)\n- [Plugin package and runtime lifecycle](architecture/redevplugin-package-lifecycle.md)\n- [Plugin surface recovery and permissions](architecture/redevplugin-surface-recovery.md)\n- [Plugin market consumption](architecture/plugin-market-consumption.md)\n- [Native container operation observation](architecture/containers-operation-observation.md)\n- [Native container resources](architecture/container-resources-capability.md)\n- [Container service management](architecture/container-service-management.md)\n\n## Security\n\n- [Web Center access security](security/web-center-access.md)\n- [access sessions](security/runtime-access-sessions.md)\n- [two-factor authentication](security/runtime-two-factor-authentication.md)\n- [Local UI network exposure](security/local-ui-network-exposure.md)\n- [Permission policy and filesystem scope](security/permission-policy-and-filesystem-scope.md)\n- [Plugin platform integration security](security/plugin-platform-integration-security.md)\n\n## Desktop\n\n- [Verified Environment access routes](desktop/desktop-environment-access.md)\n- [Applications component cache](desktop/host-application-component-cache.md)\n- [qualification lifecycle](desktop/desktop-test-lifecycle.md)\n- [development sessions and bundles](desktop/desktop-development-bundles.md)\n- [Web Service browser window](desktop/web-service-browser-window.md)\n- [host application titlebar](desktop/host-application-titlebar.md)\n- [shell theme state](desktop/desktop-shell-theme-state.md)\n- [Environment library](desktop/desktop-environment-library.md)\n- [Preserve interaction sessions](desktop/desktop-interaction-continuity.md)\n- [Welcome navigation](desktop/desktop-welcome-navigation.md)\n- [transport recovery](desktop/desktop-transport-recovery.md)\n- [SSH runtime operations](desktop/desktop-ssh-runtime-operations.md)\n- [WSL runtime operations](desktop/desktop-wsl-runtime-operations.md)\n- [environment settings](desktop/desktop-environment-settings.md)\n- [SSH environment settings](desktop/desktop-ssh-environment-settings.md)\n- [runtime process lifecycle](desktop/desktop-runtime-process-lifecycle.md)\n- [managed Environment reinstall](desktop/desktop-reinstall-operations.md)\n- [application updates](desktop/desktop-application-updates.md)\n- [CodeSpace system-browser access](desktop/codespace-system-browser.md)\n- [Native CodeSpace access](desktop/codespace-native-access.md)\n\n## Gateway\n\n- [Optional Cloud egress](gateway/gateway-cloud-access.md)\n- [Gateway client access](gateway/gateway-client-access.md)\n- [Gateway service](gateway/gateway-service.md)\n- [Gateway network settings](gateway/gateway-network-settings.md)\n- [Gateway interactions](gateway/gateway-desktop-interactions.md)\n- [Gateway access sessions](gateway/gateway-access-sessions.md)\n- [Gateway deployment qualification](gateway/gateway-deployment-qualification.md)\n\n## Code\n\n- [Browser Editor runtime](code/browser-editor-runtime.md)\n\n## UI\n\n- [File preview rendering, formats and viewport](ui/file-preview-viewport-and-rendering.md)\n- [File preview actions and dismissal](ui/file-preview-window-actions.md)\n- [companion presence, composer and motion](ui/flower-companion-presence.md)\n- [conversation selection and detail reads](ui/flower-thread-selection.md)\n- [Activity navigation restoration](ui/activity-navigation-restoration.md)\n- [Env App resource snapshots](ui/env-resource-cache.md)\n- [Redeven loading and layout continuity](ui/page-loading-continuity.md)\n- [Whole-window status surfaces](ui/window-status-surfaces.md)\n- [Tessiven canvas](ui/tessiven-canvas.md)\n- [settings](ui/runtime-settings.md)\n- [extensions](ui/flower-extensions.md)\n- [UI presentation transactions](ui/ui-presentation-transactions.md)\n- [Env App floating layer order](ui/env-app-floating-layer-order.md)\n- [Dialog content placement](ui/dialog-content.md)\n- [Adaptive desktop layout](ui/adaptive-desktop-layout.md)\n- [Git workspace generation and Files decoration](ui/git-workspace-generation-and-decoration.md)\n- [Shared surface material](ui/surface-material.md)\n- [Product accessibility for AI agents](ui/agent-accessibility.md)\n- [Input focus boundaries](ui/input-focus-boundaries.md)\n- [Workbench composition surfaces and editing](ui/workbench-composition.md)\n- [Workbench terminal interaction](ui/workbench-terminal-interaction.md)\n- [Terminal fonts across client devices](ui/terminal-fonts.md)\n- [Terminal session groups](ui/terminal-session-groups.md)\n- [Plugin package review](ui/plugin-package-review.md)\n- [File icon presentation](ui/file-icon-presentation.md)\n- [Files context menus](ui/files-context-menu.md)\n- [Plugin Center interaction](ui/plugin-center-interaction.md)\n- [Plugin surfaces](ui/plugin-surfaces.md)\n- [turn launcher](ui/flower-turn-launcher.md)\n- [latest user message editing](ui/flower-message-editing.md)\n- [composer references](ui/flower-composer-references.md)\n- [Absolute filesystem directory selection](ui/filesystem-picker-navigation.md)\n- [Personal directory favorites](ui/directory-favorites.md)\n- [working directory navigation](ui/flower-working-directory-navigation.md)\n- [Activity companion](ui/flower-activity-companion.md)\n- [read state](ui/flower-read-state.md)\n- [live timeline](ui/flower-live-timeline.md)\n- [timeline ordering](ui/flower-timeline-ordering.md)\n- [terminal turn process disclosure](ui/flower-turn-process-disclosure.md)\n- [personal conversation preferences](ui/flower-conversation-preferences.md)\n- [model and navigation presentation](ui/flower-model-navigation.md)\n- [setup and settings](ui/flower-setup-and-settings.md)\n- [provider configuration](ui/flower-provider-configuration.md)\n- [failure recovery](ui/flower-failure-recovery.md)\n- [composer attachments](ui/flower-composer-attachments.md)\n- [consecutive tool sequences](ui/flower-tool-sequences.md)\n- [activity disclosure interaction](ui/flower-activity-interaction.md)\n- [conversation sidebar](ui/flower-thread-sidebar.md)\n- [inline media](ui/flower-inline-media.md)\n- [streaming stability](ui/flower-streaming-stability.md)\n- [received output progress](ui/flower-output-progress.md)\n- [Markdown diagrams](ui/markdown-diagrams.md)\n- [code highlighting](ui/flower-code-highlighting.md)\n- [message appearance](ui/flower-message-appearance.md)\n- [terminal activity presentation](ui/flower-terminal-activity.md)\n- [Shared interface scale](ui/interface-scale.md)\n- [approval surface](ui/flower-approval-surface.md)\n- [citations](ui/flower-citations.md)\n- [subagent detail presentation](ui/flower-subagent-detail.md)\n- [parent event timeline](ui/flower-parent-events.md)\n- [computer viewer presentation](ui/flower-computer-viewer.md)\n\n## AI\n\n- [working files and deliverables](ai/flower-task-files.md)\n- [MCP runtime](ai/mcp-runtime.md)\n- [Flower conversations embedded in user plugins](ai/flower-plugin-conversations.md)\n- [Agent Plugins](ai/flower-agent-plugins.md)\n- [plugin catalog integration](ai/flower-plugin-catalogs.md)\n- [thread Goals](ai/flower-goals.md)\n- [Tessiven discovery and operations](ai/tessiven-runtime-operations.md)\n- [Authorized platform model gateway](ai/platform-model-gateway.md)\n- [Model directory and selection](ai/model-directory-and-selection.md)\n- [Model web search](ai/model-web-search.md)\n- [ChatGPT account lifecycle](ai/chatgpt-account-lifecycle.md)\n- [Provider configuration validation](ai/provider-configuration-validation.md)\n- [Provider API and catalog review](ai/provider-api-catalog-review.md)\n- [Direct image reading and retention](ai/image-read-and-retention.md)\n- [AI tool runtime](ai/ai-tool-runtime.md)\n- [storage ownership and migrations](ai/flower-storage-ownership-and-migrations.md)\n- [backup and recovery](ai/flower-backup-and-recovery.md)\n- [historical writer acceptance](ai/flower-upgrade-compatibility.md)\n- [attachment resources](ai/flower-attachment-resources.md)\n- [AI tool permissions and dispatch](ai/tool-permission-runtime.md)\n- [Computer and browser use runtime](ai/computer-use-runtime.md)\n- [Computer semantic snapshots](ai/computer-use-semantics.md)\n- [Computer script execution](ai/computer-use-scripts.md)\n- [Computer script read and validation boundaries](ai/computer-script-read-contract.md)\n- [Computer source detail and continuation reads](ai/computer-source-reads.md)\n- [Optional built-in browser installation](ai/computer-use-browser-installation.md)\n- [Built-in browser Linux system preparation](ai/computer-use-browser-system.md)\n- [Browser and desktop settings](ai/computer-use-environment-settings.md)\n- [Guided Chrome connection](ai/computer-use-browser-connection.md)\n- [Chrome connection diagnostics and recovery](ai/computer-use-chrome-diagnostics.md)\n- [browsers and authorized Chrome tabs](ai/computer-use-browser.md)\n- [Semantic desktop operations](ai/computer-use-desktop.md)\n- [Computer target selection across threads](ai/computer-use-target-selection.md)\n- [Computer use safety pauses and user control](ai/computer-use-takeover.md)\n- [Private browser observation and input](ai/computer-use-private-browser-control.md)\n- [Computer use media and visual requests](ai/computer-use-media.md)\n- [Computer use qualification](ai/computer-use-qualification.md)\n- [Computer use provider qualification evidence](ai/computer-use-provider-evidence.md)\n- [Computer use qualification evidence](ai/computer-use-qualification-evidence.md)\n- [Browser drag timing qualification](ai/computer-drag-qualification.md)\n- [Media contention and native read qualification](ai/computer-media-read-qualification.md)\n- [Computer use paired model measurements](ai/computer-use-performance.md)\n- [Codex design evidence](ai/computer-use-design-evidence.md)\n- [AI terminal tool runtime](ai/terminal-tool-runtime.md)\n- [Model reasoning capabilities and transport](ai/model-reasoning-runtime.md)\n- [prompt and rule sources](ai/flower-prompt-and-rule-sources.md)\n- [AI model and context runtime](ai/model-context-runtime.md)\n- [Model provider surface and history](ai/model-provider-surface-and-history.md)\n- [Model request recovery](ai/model-request-recovery.md)\n- [Model request reuse](ai/model-request-reuse.md)\n- [Model context usage and compaction](ai/model-context-usage-and-compaction.md)\n- [DeepSeek Responses](ai/deepseek-responses.md)\n- [canonical thread queries](ai/flower-thread-queries.md)\n- [Floret thread runtime integration](ai/floret-thread-runtime.md)\n- [Floret Redeven adapter and projection](ai/floret-redeven-adapter-and-projection.md)\n- [subagent runtime](ai/subagent-runtime.md)\n- [thread fork coordination](ai/flower-thread-fork-coordination.md)\n- [plugin generation](ai/flower-plugin-generation.md)\n- [Plugin build visibility proposal](ui/plugin-build-visibility.md)\n- [Redeven environment operations](ai/redeven-env-operations.md)\n- [OKF bundle lifecycle](ai/okf-bundle-lifecycle.md)\n- [OKF tool suite](ai/okf-search-tool.md)\n- [runtime facts](ai/flower-managed-model-context.md)\n\n## Protocol\n\n- [Gateway v6 protocol](protocol/gateway-v6-protocol.md)\n- [RCPP v5 Cloud API](protocol/rcpp-v5-cloud-api.md)\n\n## Release\n\n- [Self-contained installer distribution](release/self-contained-installer.md)\n- [CI and release gates](release/ci-and-release-gates.md)\n- [ReDevPlugin release artifact gate](release/redevplugin-release-gates.md)\n- [Plugin integration gate](release/plugin-integration-gates.md)\n- [OKF release assets](release/okf-release-assets.md)\n- [Automated service-template catalog updates](release/service-template-updates.md)\n\n## Operations\n\n- [Web Center deployment](operations/web-center-deployment.md)\n- [startup performance acceptance](operations/flower-startup-performance.md)\n- [Control-plane capacity qualification](operations/controlplane-capacity-qualification.md)\n- [ReDevPlugin target build toolchain](operations/redevplugin-cross-build.md)\n- [Graphical window transport qualification](operations/graphical-window-transport-results.md)\n- [Desktop validation](operations/remote-desktop-validation.md)\n- [Desktop acceptance results](operations/remote-desktop-results.md)\n- [Published LAN C05 outcomes](operations/remote-desktop-lan-c05-results.md)\n- [Wayland desktop qualification](operations/remote-desktop-wayland-results.md)\n- [Host Application Setup](operations/host-application-setup.md)\n- [Host Application Validation](operations/host-application-validation.md)\n- [Applications picture performance](operations/host-application-performance.md)\n- [ReDevPlugin performance qualification](operations/redevplugin-performance-qualification.md)\n- [explicit long-thread qualification](operations/flower-long-thread-gate.md)\n- [live queue CPU qualification](operations/flower-live-queue-performance.md)\n- [context compaction qualification](operations/flower-compaction-qualification.md)\n- [Ollama task qualification](operations/flower-ollama-task-qualification.md)",
     "sections": [
       {
         "title": "Architecture",
@@ -769,7 +769,7 @@
               "plugins",
               "release"
             ],
-            "summary": "Redeven consumes coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Product adapters never recreate upstream runtime, permissions or storage. Failed binding grants nothing or closes host channels; request panic releases admission and remains contained. Exact owner/current authority applies independently of cached identity or presentation.",
+            "summary": "Redeven consumes coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Product adapters never recreate upstream identity, runtime, permissions or storage. Failed binding grants nothing; panics release admission and stay contained. Cached identity/presentation cannot replace current owner authority.",
             "section_count": 3
           },
           {
@@ -797,7 +797,7 @@
               "plugins",
               "redevplugin"
             ],
-            "summary": "Redeven mounts one released ReDevPlugin Host/HTTP namespace/client/scope. Unproven identity fails closed. Mount one released Host/HTTP namespace/client/scope at an explicit root. Session close uses released durable four-hash drain;remove authentication after exact acknowledgement.",
+            "summary": "Redeven mounts one published ReDevPlugin Host/HTTP namespace/client/scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; remove authentication only after exact acknowledgement.",
             "section_count": 3
           },
           {
@@ -2350,8 +2350,22 @@
               "mcp",
               "permissions"
             ],
-            "summary": "Redeven configures MCP over official Go SDK stdio/Streamable HTTP sessions; Floret owns invocation/approval/effects/history/recovery. Package-owned connections project from the [Agent Plugins registry](flower-agent-plugins.md). They use the same SDK/session and Floret invocation paths, with separate credentials and explicit discovery.",
+            "summary": "Official Go SDK sessions carry stdio/Streamable HTTP MCP. Floret owns invocation, approval, effects, history and recovery. [Agent Plugins](flower-agent-plugins.md) and [native plugin conversations](flower-plugin-conversations.md) project scoped connections through the same manager; neither creates another tool runtime.",
             "section_count": 3
+          },
+          {
+            "concept_id": "ai.flower-plugin-conversations",
+            "path": "ai/flower-plugin-conversations.md",
+            "type": "Architecture Contract",
+            "title": "Flower conversations embedded in user plugins",
+            "tags": [
+              "capabilities",
+              "flower",
+              "isolation",
+              "plugins"
+            ],
+            "summary": "Published agent.conversation embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK/Source/permissions/resources; Floret owns history/execution.",
+            "section_count": 2
           },
           {
             "concept_id": "ai.flower-agent-plugins",
@@ -3297,7 +3311,7 @@
               "release",
               "ui"
             ],
-            "summary": "Plugin gate checks released ReDevPlugin Host/market against Redeven authority, placement, renderer and Desktop lifecycle. Use published packages/isolated profiles; copied platform paths, implicit grants, second bridges and stale projections fail instead of fabricating integration.",
+            "summary": "Qualify published ReDevPlugin against Redeven authority, placement and runtime lifetime using isolated profiles/exact artifacts. Copied contracts, implicit grants and stale projections fail.",
             "section_count": 3
           },
           {
@@ -3783,6 +3797,12 @@
         "path": "ai/flower-plugin-catalogs.md",
         "concept_id": "ai.flower-plugin-catalogs",
         "title": "Flower plugin catalog integration"
+      },
+      {
+        "label": "Flower conversations embedded in user plugins",
+        "path": "ai/flower-plugin-conversations.md",
+        "concept_id": "ai.flower-plugin-conversations",
+        "title": "Flower conversations embedded in user plugins"
       },
       {
         "label": "plugin generation",
@@ -7348,7 +7368,7 @@
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Format/ownership\nRedeven owns distribution/admission/state/credentials/UI; Floret dispatch/approval/effects/history/recovery; official MCP Go SDK wire/sessions. No copied dependencies or second lifecycle.\n\nImmediate skills/\u003cname\u003e/SKILL.md children define Skills; mcp.json uses canonical matching schema. Isolate invalid entries; malformed MCP disables component type. stdio/Streamable HTTP supported; legacy SSE diagnosed/skipped. No hooks/commands/postinstall/private format interpretation.\n\nstdio executable token or ./ package path,never shell expression. Expand PLUGIN_ROOT snapshot/PLUGIN_DATA persistent path once in args/env/cwd; keep cwd contained,no ambient secrets. HTTP headers literal,generated auth/protocol wins,no redirects.\n\n## Distribution\nAdmins select readable local dirs,public GitHub repo/ref/path or explicit HTTPS catalogs. Freeze refs to commit receipts before bounded download; local dirs snapshot. Product catalog schema flower.agent_plugin_catalog.v1 has id/plugins{id,source{type:github,repository,ref,path}},outside Agent Plugins standard.\n\nCatalog only recommends GitHub; no local install/enable/credentials/execution/default market/address/auto-search. [Catalogs](flower-plugin-catalogs.md) owns opt-in metadata. ASCII HTTPS/valid ports only; reject private DNS targets,unsafe redirects,archive links/duplicates,Windows drive/stream paths. Count entries before extraction,max32 separators,pinned os.Root writes. Materialize contained local symlinks,reject escapes. Limits4096 entries,16MiB/file,128MiB package/archive,1MiB manifest/catalog.\n\n## Review/state/recovery\nPrepare\u003c=four workers/two minutes each,no commands. Review source/components/entrypoints/changes before commit. New installs disabled; new update components explicit. MCP config change clears matching credentials; every update clears discovery.\n\n\u003cstateDir\u003e/ai/agent-plugins/:registry.sqlite kind flower_agent_plugins/schema1,read-only preflight/atomic revision-CAS; packages/\u003csha256\u003e snapshot; staging/\u003coperation UUID\u003e; data/\u003cinstallation UUID\u003e retained. Digest binds paths/bits/bytes. Future/unknown/drifted stores fail untouched. One registry owns install/component/discovery.\n\nScope by namespace/endpoint/user; request ID+reviewed digest binds commit,changed-selection replay fails. Ready expires30min but resumes across disconnect; restart fails interrupted prep. Shutdown drains/cancels; cleanup only unreferenced packages/stages,never retained data. Conversation backup/restore omits extensions/config/data/credentials and creates no second manager.\n\nSecretsStore schema4 stores immutable write-only refs,never listed/audited values. Replace/clear invalidates discovery; empty object clears,omission preserves. Uninstall retains data unless explicit permanent delete validates UUID/pinned root; reject escaping replacement. Snapshot stat/read/link uses rooted handles.\n\nExplicit GitHub auto-check preference defaults enabled,\u003c=once/6h,availability only. Apply repeats preparation/review; checks never download/apply/enable/execute.\n\n## Projection/authority\nUse existing Skills/MCP managers,not copies. Skills bind plugin name/install UUID/name; MCP install/digest/component/revision/credential/schema. Reject namespaced standalone writes. Readers inspect; authenticated admins manage; stdio additionally write+execute.\n\nEvery skill read/MCP call resolves authority and leases resource. Digest mismatch rejects; update/uninstall cannot retire leased install,disable blocks new dispatch immediately. Recheck MCP config after connect/before dispatch. Floret owns in-flight/unknown-effect semantics,no replay. Explicit checks discover tools without bypassing conversation permissions.",
+          "body": "## Format/ownership\nRedeven owns distribution/admission/state/credentials/UI; Floret dispatch/approval/effects/history/recovery; official MCP Go SDK wire/sessions. No copied dependencies or second lifecycle.\n\nImmediate skills/\u003cname\u003e/SKILL.md children define Skills; mcp.json uses canonical matching schema. Isolate invalid entries; malformed MCP disables component type. stdio/Streamable HTTP supported; legacy SSE diagnosed/skipped. No hooks/commands/postinstall/private format interpretation.\n\nstdio executable token or ./ package path,never shell expression. Expand PLUGIN_ROOT snapshot/PLUGIN_DATA persistent path once in args/env/cwd; keep cwd contained,no ambient secrets. HTTP headers literal,generated auth/protocol wins,no redirects.\n\n## Distribution\nAdmins select readable local dirs,public GitHub repo/ref/path or explicit HTTPS catalogs. Freeze refs to commit receipts before bounded download; local dirs snapshot. Product catalog schema flower.agent_plugin_catalog.v1 has id/plugins{id,source{type:github,repository,ref,path}},outside Agent Plugins standard.\n\nCatalog only recommends GitHub; no local install/enable/credentials/execution/default market/address/auto-search. [Catalogs](flower-plugin-catalogs.md) owns opt-in metadata. ASCII HTTPS/valid ports only; reject private DNS targets,unsafe redirects,archive links/duplicates,Windows drive/stream paths. Count entries before extraction,max32 separators,pinned os.Root writes. Materialize contained local symlinks,reject escapes. Limits4096 entries,16MiB/file,128MiB package/archive,1MiB manifest/catalog.\n\n## Review/state/recovery\nPrepare\u003c=four workers/two minutes each,no commands. Review source/components/entrypoints/changes before commit. New installs disabled; new update components explicit. MCP config change clears matching credentials; every update clears discovery.\n\n\u003cstateDir\u003e/ai/agent-plugins/:registry.sqlite kind flower_agent_plugins/schema1,read-only preflight/atomic revision-CAS; packages/\u003csha256\u003e snapshot; staging/\u003coperation UUID\u003e; data/\u003cinstallation UUID\u003e retained. Digest binds paths/bits/bytes. Future/unknown/drifted stores fail untouched. One registry owns install/component/discovery.\n\nScope by namespace/endpoint/user; request ID+reviewed digest binds commit,changed-selection replay fails. Ready expires30min but resumes across disconnect; restart fails interrupted prep. Shutdown drains/cancels; cleanup only unreferenced packages/stages,never retained data. Conversation backup/restore omits extensions/config/data/credentials and creates no second manager.\n\nSecretsStore schema5 stores immutable write-only refs,never listed/audited values. Replace/clear invalidates discovery; empty object clears,omission preserves. Uninstall retains data unless explicit permanent delete validates UUID/pinned root; reject escaping replacement. Snapshot stat/read/link uses rooted handles.\n\nExplicit GitHub auto-check preference defaults enabled,\u003c=once/6h,availability only. Apply repeats preparation/review; checks never download/apply/enable/execute.\n\n## Projection/authority\nUse existing Skills/MCP managers,not copies. Skills bind plugin name/install UUID/name; MCP install/digest/component/revision/credential/schema. Reject namespaced standalone writes. Readers inspect; authenticated admins manage; stdio additionally write+execute.\n\nEvery skill read/MCP call resolves authority and leases resource. Digest mismatch rejects; update/uninstall cannot retire leased install,disable blocks new dispatch immediately. Recheck MCP config after connect/before dispatch. Floret owns in-flight/unknown-effect semantics,no replay. Explicit checks discover tools without bypassing conversation permissions.",
           "char_count": 3687
         },
         {
@@ -7803,6 +7823,94 @@
           "path": "ui/flower-extensions.md",
           "concept_id": "ui.flower-extensions",
           "title": "Flower extensions"
+        }
+      ]
+    },
+    {
+      "path": "ai/flower-plugin-conversations.md",
+      "concept_id": "ai.flower-plugin-conversations",
+      "type": "Architecture Contract",
+      "title": "Flower conversations embedded in user plugins",
+      "tags": [
+        "capabilities",
+        "flower",
+        "isolation",
+        "plugins"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-11-16",
+        "tags": [
+          "capabilities",
+          "flower",
+          "isolation",
+          "plugins"
+        ],
+        "title": "Flower conversations embedded in user plugins",
+        "type": "Architecture Contract"
+      },
+      "body_length": 3825,
+      "summary": "Published agent.conversation embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK/Source/permissions/resources; Floret owns history/execution.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Public integration\n\nConsume coordinated ReDevPlugin 3.31.1/Floe 0.101.44. Register contracts 1.1.0 and exact legacy 1.0.0. Import createAgentClient/defineAgentProfile from `@floegence/redevplugin-ui/agent-conversation`, bind objectKey/profile, open a conversation, call agent.mount. The host builds the official FlowerSurface; authors implement no chat transport.\n\nThe closed redeven.flower.client/1 catalog provides history, model/reasoning, pins, queue/edit/fork, Goal/compaction, files, input/approval, live state and computer interaction. Byte schemas match JSON Base64. Host export handles empty/binary files up to 16 MiB. Workspace reads require file_read; creation adds file_write/full_access and Git filesystem coordination. Favorites belong to the binding.\n\nTrusted parent dialogs own grants, connection/provider management, mandatory native approval and official computer settings. Never disclose host credentials/confirmation IDs. Computer actions resolve the owned conversation; reread grants before continuing after configuration.\n\n## Isolation and lifetime\n\npluginflower owns bindings, immutable membership, drafts/outbox and lifecycle/cleanup receipts, never messages. Bind before visibility. Ordinary list/search/direct/history/events/files/computer/orphan paths exclude plugin roots/descendants; guessed IDs and other bindings grant no access.\n\nView close detaches observation without canceling work. Drafts/files survive fresh origins; flush before close and retain conflicting intent. Unknown sends retain original request identity for authoritative lookup, without replay/replacement creation. Scoped cursors reconnect with current-state reset, not a journal.\n\nRetain uninstall seals history/clears grants; purge records cleanup before canonical deletion. Recovery exchanges both datasets once by verified plan hash. Unknown receipts seal exact binding IDs; original-plan successful commit/status reconciles regardless of audit order. Reinstall cannot resolve uncertainty. Resume cleanup before Floret activation; upstream stores stay opaque.\n\n## Execution\n\nFreeze/revalidate Source/profile/grants before provider work, effects and delayed disclosure. Expiry/revocation cancels exact run/turn plus descendants; new grants never revive old authority. Mandatory native approval remains under full_access; lost replies stay unknown and reviews are single-use.\n\nProfiles declare methods/Skills and role-selected user Skills. MCP binds exact ID/slot/revision/schema and reviewed content scope, never display names. Native MCP uses released process/connectors with independent grants, minimal environment, revocation/cleanup and no global registry entry. Native credential refs require a configured host resolver; ordinary credential-bearing connections use the trusted MCP editor. No default native secret vault is claimed.\n\n[MCP runtime](mcp-runtime.md) owns content/local OAuth and explicit unsupported capability flags. Background scheduling is separately authorized, never a retained browser session.",
+          "char_count": 3022
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "plugin_conversation_*/pluginflower tests cover authority, quotas, lifecycle and uncertain effects. Installed tests cover native methods, stdio/HTTP MCP, legacy contracts and recovery; browsers cover drafts, OAuth/computer management and exports. Opt-in TestInstalledPluginFlowerRealDeepSeek verifies unchanged source-profile hashes, public SDK/official bundle, mandatory approval, receipt loss and fresh-origin draft/files. Its authenticated parent is a fixture. [Full long-thread qualification](../operations/flower-long-thread-gate.md) remains mandatory and separate.",
+          "char_count": 569
+        }
+      ],
+      "snippet": "Published agent.conversation embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK/Source/permissions/resources; Floret owns history/execution.",
+      "links": [
+        {
+          "label": "MCP runtime",
+          "path": "ai/mcp-runtime.md",
+          "concept_id": "ai.mcp-runtime",
+          "title": "Flower MCP runtime"
+        },
+        {
+          "label": "Full long-thread qualification",
+          "path": "operations/flower-long-thread-gate.md",
+          "concept_id": "operations.flower-long-thread-gate",
+          "title": "Flower explicit long-thread qualification"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Flower MCP runtime",
+          "path": "ai/mcp-runtime.md",
+          "concept_id": "ai.mcp-runtime",
+          "title": "Flower MCP runtime"
+        },
+        {
+          "label": "Plugin platform integration",
+          "path": "architecture/plugin-platform-integration.md",
+          "concept_id": "architecture.plugin-platform-integration",
+          "title": "Plugin platform integration"
+        },
+        {
+          "label": "ReDevPlugin host integration boundary",
+          "path": "architecture/redevplugin-boundary.md",
+          "concept_id": "architecture.redevplugin-boundary",
+          "title": "ReDevPlugin host integration boundary"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Plugin integration gate",
+          "path": "release/plugin-integration-gates.md",
+          "concept_id": "release.plugin-integration-gates",
+          "title": "Plugin integration gate"
         }
       ]
     },
@@ -8496,7 +8604,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-10-29",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "ai",
           "flower",
@@ -8506,53 +8614,59 @@
         "title": "Flower MCP runtime",
         "type": "Runtime Contract"
       },
-      "body_length": 4065,
-      "summary": "Redeven configures MCP over official Go SDK stdio/Streamable HTTP sessions; Floret owns invocation/approval/effects/history/recovery. Package-owned connections project from the [Agent Plugins registry](flower-agent-plugins.md). They use the same SDK/session and Floret invocation paths, with separate credentials and explicit discovery.",
+      "body_length": 4144,
+      "summary": "Official Go SDK sessions carry stdio/Streamable HTTP MCP. Floret owns invocation, approval, effects, history and recovery. [Agent Plugins](flower-agent-plugins.md) and [native plugin conversations](flower-plugin-conversations.md) project scoped connections through the same manager; neither creates another tool runtime.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Configuration and protocol\nStandalone configuration lives at `\u003cstateDir\u003e/ai/mcp.json`, with schema version 2, one monotonic configuration revision, and server revisions for optimistic edits. Persistence failure leaves the in-memory catalog unchanged.\n\nCatalog limits are 32 servers, 128 tools per server, 32 KiB per schema, and 4 MiB total persisted configuration.\n\nThey cannot be edited through standalone MCP writes.\n\n## Standalone identity\nCreation accepts an omitted local ID and display name. The runtime generates a cryptographically random lowercase ID with an mcp_ prefix, independently of the name or connection address; duplicate explicit IDs are conflicts, never replacements. Edits require the saved ID and revision. Missing IDs with a nonzero revision fail without creating another connection. Existing IDs and exact-ID Skill dependency matching remain unchanged.\n\nFor new unnamed connections, use the HTTP hostname or local executable basename, then prefer serverInfo.title followed by serverInfo.name from the existing successful initialize exchange. Automatically selected names are trimmed, limited to 120 UTF-8 bytes without splitting a character, and reject control characters. Explicit names win. Edits with an omitted name retain the saved name, and checks never rename a connection. Disabled creation uses connection-derived names without starting a command or contacting the server.\n\nTyping or opening a form does not probe connections. Failed discovery/persistence does not create a saved identity; retry remains an explicit user action. The persisted schema and credential-preservation rules do not change.\n\n## Presentation icons\nSave and explicit Check read `serverInfo.icons` from the existing SDK initialize result. Connection-preserving disabled edits retain icons; changed connection settings clear stale discovery.\n\nRejected sources receive the generated identity described in [the shared UI contract](../ui/flower-extensions.md#navigation).\n\n## Execution and dependencies\nEnabled, previously discovered tools join the dynamic tool surface before the existing permission filter. Their identity binds the exact server configuration and tool schema, so a changed or disabled configuration cannot execute through an old invocation name.\n\nEnabled, checked configuration satisfies the catalog indicator; it does not promise current network reachability or bypass approval.\n\n## Image results\nTyped ImageContent and image EmbeddedResource blobs become immutable tool-media\nattachments before the text display limit. Ordered text placeholders retain each\nimage's attachment index, original dimensions and canonical locator. Arbitrary\nstrings, structured JSON and resource links never trigger image downloads.\nAdmission bounds each original to 10 MiB/32 megapixels and each result to 64\nimages/32 MiB; HTTP SSE events allow 48 MiB for Base64 and metadata. The released SDK\nretains its 16 MiB stdio frame bound; transport rejection is explicit and never\nauthorizes replay. Provider delivery uses the shared [model policy](computer-use-media.md).\nIf image retention fails after CallTool returned, the result records confirmed\ninvocation completion and unavailable output. This does not authorize tool replay,\nincluding when retention observes cancellation. Already retained attachments stay\npaired with the completed result.",
-          "char_count": 3347
+          "body": "## Configuration and identity\n\n`\u003cstateDir\u003e/ai/mcp.json` schema 3 stores nonsecret configuration with monotonic global/server revisions. Legacy 1/2 credentials migrate to SecretsStore before config references are published. Persistence failure leaves the catalog unchanged; unsupported input fails unchanged. Limits: 32 servers, 128 tools/server, 32 KiB/schema, 4 MiB configuration. Package/native projections cannot be edited as standalone connections.\n\nCreation generates random mcp_ IDs independently of names/addresses; duplicate IDs conflict. Edits require exact ID/revision; missing IDs cannot become creates. Default names prefer initialize title/name over hostname/executable, trim to 120 UTF-8 bytes without controls/split characters. Explicit/edit names persist; Check never renames. Disabled creation/forms do no I/O; failed discovery/persistence saves no identity. Retry is explicit.\n\nSave/Check read initialize icons. Unchanged disabled edits retain icons; connection changes clear discovery. Rejected icons use the shared UI generated identity.\n\n## Credentials and content\n\nPublic views expose field names/status only. Immutable credential references hold manual headers/environment or OAuth tokens. Trusted parent management handles local system-browser OAuth with PKCE, exact state, loopback callback, bounded attempts and CAS refresh; remote-browser OAuth onboarding is not advertised. Credential replacement/clear invalidates discovery. Secrets never enter plugin/model payloads, logs or audit.\n\nTools, Resources, resource templates and Prompts use authenticated SDK sessions. Selection binds exact connection/revision and reviewed tool schema, URI/template parameters or prompt name. Content becomes official draft/reference/attachment data; reading a prompt never sends a turn. Captured insertions stay with the original draft and are single-use. Product capability discovery does not equate server claims with support: progress, catalog notifications, resource subscriptions, elicitation and sampling remain unavailable until end-to-end implementation.\n\n## Execution\n\nEnabled/discovered tools join the dynamic surface before permission filtering. Invocation identity binds configuration/schema; changed or disabled records cannot run under old names. Checked status is not a reachability or authorization promise. MCP tools are conservatively mutating/open-world regardless of annotations. Canonical invocation proof is required; a direct scoped plugin call additionally needs reviewed full_access. Exact-ID/slot dependencies never match display names. Native MCP uses upstream process/connector resources, independently granted and revoked, with minimal environment and host-resolved credentials.\n\nTyped images/embedded blobs become immutable media before text limits, with ordered index/dimensions/locator placeholders. Text/JSON/links never trigger downloads. Limits: 10 MiB/32 megapixels per image, 64 images/32 MiB per result, 48 MiB HTTP SSE and published 16 MiB stdio frames. Follow [media policy](computer-use-media.md). Post-call retention failure records confirmed completion/unavailable output, preserving retained attachments even after cancellation; never replay.",
+          "char_count": 3196
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "MCP tools are conservatively mutating and open-world regardless of server annotation claims. An MCP handler cannot run directly without that proof.\n\nServer tool errors and known connection failures remain distinct from an unknown execution outcome.",
-          "char_count": 248
+          "body": "Tool errors, known connection failure and unknown effects remain distinct. No blind retry, annotation-based permission widening or replacement of selected targets. Scope expiry/revocation closes owned sessions/resources.",
+          "char_count": 220
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `internal/ai/mcp_manager.go`\n\n- `internal/codeapp/appserver/server_ai_mcp.go`",
-          "char_count": 79
+          "body": "`mcp_manager.go`, `mcp_content.go`, `mcp_oauth.go`, `plugin_conversation_mcp*` and their tests cover SDK/content/authority. Installed tests exercise actual stdio processes and reviewed HTTP connectors. Browser tests cover OAuth return to the original grant draft and MCP content insertion. Fake servers supply protocol behavior, not admission authority.",
+          "char_count": 353
         }
       ],
-      "snippet": "Redeven configures MCP over official Go SDK stdio/Streamable HTTP sessions; Floret owns invocation/approval/effects/history/recovery. Package-owned connections project from the [Agent Plugins registry](flower-agent-plugins.md). They use the",
+      "snippet": "Official Go SDK sessions carry stdio/Streamable HTTP MCP. Floret owns invocation, approval, effects, history and recovery. [Agent Plugins](flower-agent-plugins.md) and [native plugin conversations](flower-plugin-conversations.md) project sc",
       "links": [
         {
-          "label": "model policy",
+          "label": "media policy",
           "path": "ai/computer-use-media.md",
           "concept_id": "ai.computer-use-media",
           "title": "Computer use media and visual requests"
         },
         {
-          "label": "Agent Plugins registry",
+          "label": "Agent Plugins",
           "path": "ai/flower-agent-plugins.md",
           "concept_id": "ai.flower-agent-plugins",
           "title": "Flower Agent Plugins"
         },
         {
-          "label": "the shared UI contract",
-          "path": "ui/flower-extensions.md",
-          "concept_id": "ui.flower-extensions",
-          "title": "Flower extensions"
+          "label": "native plugin conversations",
+          "path": "ai/flower-plugin-conversations.md",
+          "concept_id": "ai.flower-plugin-conversations",
+          "title": "Flower conversations embedded in user plugins"
         }
       ],
       "backlinks": [
+        {
+          "label": "Flower conversations embedded in user plugins",
+          "path": "ai/flower-plugin-conversations.md",
+          "concept_id": "ai.flower-plugin-conversations",
+          "title": "Flower conversations embedded in user plugins"
+        },
         {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
@@ -10395,12 +10509,6 @@
           "path": "architecture/containers-operation-observation.md",
           "concept_id": "architecture.containers-operation-observation",
           "title": "Container execution and operation observation"
-        },
-        {
-          "label": "Plugin platform integration",
-          "path": "architecture/plugin-platform-integration.md",
-          "concept_id": "architecture.plugin-platform-integration",
-          "title": "Plugin platform integration"
         },
         {
           "label": "Redeven OKF Bundle",
@@ -12921,8 +13029,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "quality_exception": "Cross-domain host integration contract spanning identity, security, runtime, storage, routes, surfaces, and business adapters.",
-        "reviewed_at": "2026-11-05",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "architecture",
           "local-ui",
@@ -12932,58 +13039,38 @@
         "title": "Plugin platform integration",
         "type": "Architecture Contract"
       },
-      "body_length": 2814,
-      "summary": "Redeven mounts one released ReDevPlugin Host/HTTP namespace/client/scope. Unproven identity fails closed. Mount one released Host/HTTP namespace/client/scope at an explicit root. Session close uses released durable four-hash drain;remove authentication after exact acknowledgement.",
+      "body_length": 2391,
+      "summary": "Redeven mounts one published ReDevPlugin Host/HTTP namespace/client/scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; remove authentication only after exact acknowledgement.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "[Adapters](redevplugin-redeven-adapters.md) owns module composition and product mappings; [lifecycle](redevplugin-package-lifecycle.md) owns package inspection.\n\nLocal generations cancel replaced waits/fence late credentials. Shutdown closes Local UI/hijacked admission,cancels Agent sessions,drains leases/handlers,then idempotent Host close. Runtime binds canonical sibling executable,target,published IPC/WASM ABI,exact build,lease replay and limits. [Package](redevplugin-package-lifecycle.md),[process](plugin-process-sessions.md),[background](plugin-background-entries.md),[recovery](redevplugin-surface-recovery.md) own lifecycle;[containers](container-resources-capability.md) is separate.\n\nActivity gets fresh SDK slots in stable Shell-root windows;responsive chrome cannot remount/adopt iframe. Workbench uses projected widgets. Lost close replies reconcile exact authority,disposal alone no revocation. Each placement has independent iframe/slot using product-prepared origin and released WebSDK. HTML/CSS/ESM/Canvas/WebGL needs no product renderer;children cannot borrow parent credentials/management.\n\nPure Web resources use released KV/SQLite/files/settings directly. Product forwards binary requests without buffering/protocol translation or replacing Surface/session checks. Actions use existing Execution/Event bridge;backend/background uses Worker lifecycle. Atomic file staging/coalesced snapshot watches imply neither zero-copy nor change log.",
-          "char_count": 1463
+          "body": "[Adapters](redevplugin-redeven-adapters.md) owns module composition; [package lifecycle](redevplugin-package-lifecycle.md) owns inspection/installation. Local generations cancel replaced waits and fence late credentials. Shutdown closes Local UI/hijacked admission, cancels Agent sessions, drains leases/handlers, then closes Host idempotently. Runtime binds the canonical sibling executable, target, published IPC/WASM ABI, exact build, lease replay and limits. [Process](plugin-process-sessions.md), [background](plugin-background-entries.md) and [surface recovery](redevplugin-surface-recovery.md) own their lifetimes; containers are separate.\n\nActivity uses fresh SDK slots in stable Shell-root windows; responsive chrome cannot remount/adopt iframes. Workbench projects widgets. Lost close replies reconcile exact authority; disposal alone does not revoke it. Each placement owns its iframe/slot, origin and released WebSDK. Web content needs no product renderer; children cannot borrow parent credentials or management authority.\n\nPure Web storage/settings use released APIs. Product forwards binary requests without protocol translation or replacing Surface/session checks. Actions use Execution/Event; backend/background uses Worker lifecycle. Atomic staging and coalesced snapshot watches imply neither zero-copy nor a change log. [Embedded Flower](../ai/flower-plugin-conversations.md) adds product-owned conversation bindings to this same platform.",
+          "char_count": 1459
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "[Host integration](redevplugin-boundary.md) owns platform separation. Activity, Workbench, windows/widgets, inventory keys, navigation/settings and product layout are never manifest fields.",
-          "char_count": 189
+          "body": "The [host boundary](redevplugin-boundary.md) owns platform separation. Activity, Workbench, windows/widgets, inventory keys and product layout/settings are not manifest fields.",
+          "char_count": 176
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/redevpluginintegration/integration.go:1` - Source.\n- `redeven:internal/envapp/ui_src/src/test/pluginWebBrowser.fixture.ts:1` - Opt-in real Center/Gateway Web UI: modules, browser Worker, Canvas, private KV/settings/SQLite, binary file roundtrip, slots and close/revoke. This fixture does not qualify backend WASM execution.\n- `redeven:internal/redevpluginintegration/runtime_io_live_test.go:1` - Opt-in published author Worker: build the released init --template worker project with plugin ID dev.redeven.qualification.worker, package its built output, and provide REDEVEN_TEST_AUTHOR_PLUGIN_PACKAGE plus the verified product-built REDEVEN_TEST_PLUGIN_RUNTIME. TestPublishedAuthorWorkerRunsThroughRedevenRuntime checks a real WASM result, structured plugin rejection and a successful subsequent invocation.",
-          "char_count": 826
+          "body": "`internal/redevpluginintegration/integration.go` constructs Host. `pluginWebBrowser.fixture.ts` explicitly qualifies Center/Gateway Web modules, browser Worker, Canvas, private storage, binary roundtrip and close/revoke; it does not qualify backend WASM. `TestPublishedAuthorWorkerRunsThroughRedevenRuntime` uses the released worker-template package and verified product runtime to check WASM results, structured rejection and a subsequent successful invocation.",
+          "char_count": 462
         }
       ],
-      "evidence": [
-        {
-          "id": "redeven:internal/redevpluginintegration/integration.go:1:source.",
-          "source": "redeven:internal/redevpluginintegration/integration.go",
-          "line": 1,
-          "description": "Source."
-        },
-        {
-          "id": "redeven:internal/envapp/ui_src/src/test/pluginWebBrowser.fixture.ts:1:opt-in real center/gateway web ui: modules, browser worker, canvas, private kv/settings/sqlite, binary file roundtrip, slots and close/revoke. this fixture does not qualify backend wasm execution.",
-          "source": "redeven:internal/envapp/ui_src/src/test/pluginWebBrowser.fixture.ts",
-          "line": 1,
-          "description": "Opt-in real Center/Gateway Web UI: modules, browser Worker, Canvas, private KV/settings/SQLite, binary file roundtrip, slots and close/revoke. This fixture does not qualify backend WASM execution."
-        },
-        {
-          "id": "redeven:internal/redevpluginintegration/runtime_io_live_test.go:1:opt-in published author worker: build the released init --template worker project with plugin id dev.redeven.qualification.worker, package its built output, and provide redeven_test_author_plugin_package plus the verified product-built redeven_test_plugin_runtime. testpublishedauthorworkerrunsthroughredevenruntime checks a real wasm result, structured plugin rejection and a successful subsequent invocation.",
-          "source": "redeven:internal/redevpluginintegration/runtime_io_live_test.go",
-          "line": 1,
-          "description": "Opt-in published author Worker: build the released init --template worker project with plugin ID dev.redeven.qualification.worker, package its built output, and provide REDEVEN_TEST_AUTHOR_PLUGIN_PACKAGE plus the verified product-built REDEVEN_TEST_PLUGIN_RUNTIME. TestPublishedAuthorWorkerRunsThroughRedevenRuntime checks a real WASM result, structured plugin rejection and a successful subsequent invocation."
-        }
-      ],
-      "snippet": "Redeven mounts one released ReDevPlugin Host/HTTP namespace/client/scope. Unproven identity fails closed. Mount one released Host/HTTP namespace/client/scope at an explicit root. Session close uses released durable four-hash drain;remove au",
+      "snippet": "Redeven mounts one published ReDevPlugin Host/HTTP namespace/client/scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; remove authentication only after exact acknowledgement.",
       "links": [
         {
-          "label": "containers",
-          "path": "architecture/container-resources-capability.md",
-          "concept_id": "architecture.container-resources-capability",
-          "title": "Container resource capability, console and usage facts"
+          "label": "Embedded Flower",
+          "path": "ai/flower-plugin-conversations.md",
+          "concept_id": "ai.flower-plugin-conversations",
+          "title": "Flower conversations embedded in user plugins"
         },
         {
           "label": "background",
@@ -12992,25 +13079,19 @@
           "title": "Plugin background entries"
         },
         {
-          "label": "process",
+          "label": "Process",
           "path": "architecture/plugin-process-sessions.md",
           "concept_id": "architecture.plugin-process-sessions",
           "title": "Plugin process sessions"
         },
         {
-          "label": "Host integration",
+          "label": "host boundary",
           "path": "architecture/redevplugin-boundary.md",
           "concept_id": "architecture.redevplugin-boundary",
           "title": "ReDevPlugin host integration boundary"
         },
         {
-          "label": "Package",
-          "path": "architecture/redevplugin-package-lifecycle.md",
-          "concept_id": "architecture.redevplugin-package-lifecycle",
-          "title": "Plugin package and runtime lifecycle"
-        },
-        {
-          "label": "lifecycle",
+          "label": "package lifecycle",
           "path": "architecture/redevplugin-package-lifecycle.md",
           "concept_id": "architecture.redevplugin-package-lifecycle",
           "title": "Plugin package and runtime lifecycle"
@@ -13022,7 +13103,7 @@
           "title": "ReDevPlugin Redeven adapters"
         },
         {
-          "label": "recovery",
+          "label": "surface recovery",
           "path": "architecture/redevplugin-surface-recovery.md",
           "concept_id": "architecture.redevplugin-surface-recovery",
           "title": "Plugin surface recovery and permissions"
@@ -13231,7 +13312,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-10",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "architecture",
           "dependencies",
@@ -13241,33 +13322,39 @@
         "title": "ReDevPlugin host integration boundary",
         "type": "Architecture Boundary"
       },
-      "body_length": 6526,
-      "summary": "Redeven consumes coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Product adapters never recreate upstream runtime, permissions or storage. Failed binding grants nothing or closes host channels; request panic releases admission and remains contained. Exact owner/current authority applies independently of cached identity or presentation.",
+      "body_length": 5140,
+      "summary": "Redeven consumes coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Product adapters never recreate upstream identity, runtime, permissions or storage. Failed binding grants nothing; panics release admission and stay contained. Cached identity/presentation cannot replace current owner authority.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Ownership\n\nUpstream owns validation/hash/identity,registry/inspection,permissions/confirmation,tokens/assets,sandbox/bridge,settings/intents,execution/events,storage/network/secrets,IPC/WASM/supervision,quotas/revocation/control/release. Manifests/tests pin one release, no frontend downgrade. Bootstrap credentials are bounded before readiness. [Packages](redevplugin-package-lifecycle.md), [adapters](redevplugin-redeven-adapters.md), [storage](storage-ownership.md) and [workflows](automation-workflows.md) own their specific contracts; schedule/agent.work remains upstream, business admission/context canonical Flower remains product.\n\n## Availability and network\n\nPlugin failure stays local, preserving ordinary work. RUNTIME_UNAVAILABLE executes nothing; rejected writes report not_committed; unreadable inventory is not empty. Initialization budget10s, cancellation fences late results/closes integration, errors/panics unwind without hiding cancellation. Opaque incompatible state stays unchanged.\n\nReleased single-hop transports honor request-time explicit/system macOS proxy/PAC and OS DNS/VPN. Private/synthetic addresses alone do not deny. Upstream checks URL/redirect/origin/size/cancel/hash plus target/method/grant/revision/quota/revoke; address-bound rules still apply to literals/private prefixes/protocols. Granted HTTPS hostnames without prefix binding use released factory. Downloads grant no execution. Webv9 admission mounts upstream origins/handlers without interpreting declarations, DOM translation, package rewriting or ambient credentials.\n\n## Runtime build and Web communication\n\n[Build tooling](../operations/redevplugin-cross-build.md) prepares complete Rust/C/archiver/link chain, pinned Zig/probes/cache/cancel. Upstream owns one actor/job,fresh invocation,bounded compiled modules,finite fuel/signed deadlines. Cached manifests never replace permission checks; cold prep/warm timing differ. Pure Web uses sandbox without unused Worker forwarding. No Surface methods means no receiver polling; last receiver drains claimed calls/cancel before stopping. Separate opening/authority/resource/business traffic and distinct slot/frame/origin per container; zero receiver requests proves no overall latency/network claim. Qualify private resources/sibling closure/fresh authority through real SDK/routes.\n\n## Authoring and execution\n\nPlatform owns config/manifest/bindings/build/test/package/doctor/watch/persistent previews/candidates/connections/dev runtime. Host owns intent/placement/review/install/release proof; version-derived skills call CLI,authoring grants nothing. WorkspaceStore/Environment retain opaque workspace/artifact/inspection/request/instance references. Upstream owns initialization/reports/preview stores/exact inspection/durable committed|unknown|not_committed. Failed status is not absence/new install permission. Preview/formal grants are independent; draft deletion preserves installed plugins.\n\nResolve cwd from current owner-bound SourceScope,never retained path. Recovery retains exact request/source; missing source yields PLUGIN_WORKSPACE_UNAVAILABLE before admission,without fallback/widening. Flower approval still applies. Accepted source reads/builds use user/environment/live policy/caps independent of browser channel,without minting Host session. Preview/install need fresh channel; disconnected builds retain artifacts for review. Author locks are atomically close-on-exec so surviving children cannot retain them; never delete state/bypass locks. Preview refresh preserves selection/JSON/singleflight; unknown effects need review. Relative tools use source cwd/published CLI.\n\nPublished direct Surface KV/SQLite/files/settings need no Worker. Dedicated-origin binary/WS handshakes bind session ceilings/scope/grants/quotas/revocation. Conflict/unknown never replay; coalesced watches are no log. Private-file migrations/snapshots stay upstream/opaque. Parent query/event/cancel binds exact gateway/plugin scope through authenticated handlers; malformed/stale/plugin-origin cannot widen to management. Read-only ceilings precede effects; compiled SQL excludes host paths/bounds values/complexity/concurrency. Released SDK validates storage-list metadata/counters; INVALID_RESPONSE is never empty/confirmed write. Packages retain bundled SDK until rebuild. Qualification lists empty/populated stores,writes and rereads independent/reopened surfaces.\n\nImmutable artifact/hash history (3.25.1 lower/same-version local builds) restores platform data generation. Product owns follow-latest/pinning/close deferral; external installation keeps release-version/exact-byte rules.\n\n## Visual review and distribution\n\nUpstream opt-in context menus validate hints/normalized geometry/source/port/frame/handle/sequence. Product annotations bind artifact/comments/Flower; metadata is untrusted,not permission/parent DOM/dispatcher. Ordinary packages require no publisher trust/signature/registration/manual admission. Official/community is display only; [market](plugin-market-consumption.md) owns derived GitHub slug identity and provenance. Every source still needs exact inspection/consent/receipt/independent permission. Updates use authenticated sessions/upstream eligibility,no parallel state machine. Signed platform releases/runtime leases stay separate.",
-          "char_count": 5317
+          "body": "## Ownership and availability\n\nUpstream owns package/hash validation, registry/inspection, permissions/confirmation, tokens/assets, sandbox/bridge, settings/intents, execution/events, storage/network/secrets, IPC/WASM/supervision, quotas/revocation and releases. Pin one release across manifests/tests, without frontend downgrade. Bound bootstrap credentials before readiness. [Packages](redevplugin-package-lifecycle.md), [adapters](redevplugin-redeven-adapters.md), [storage](storage-ownership.md), [workflows](automation-workflows.md) and [plugin Flower](../ai/flower-plugin-conversations.md) own their domain contracts. schedule/agent.work/agent.conversation protocols remain upstream; canonical Flower and business admission/context remain product.\n\nPlugin failure preserves ordinary work. RUNTIME_UNAVAILABLE executes nothing; rejected writes report not_committed; unreadable inventory is not empty. Initialization has a 10s budget. Cancellation fences late results/closes integration; failure unwinds without hiding cancellation. Incompatible opaque state stays unchanged.\n\nReleased transports honor request-time proxy/PAC and OS DNS/VPN; private/synthetic addresses alone do not deny. Upstream enforces destination/redirect/origin, byte/hash/cancel limits and current method/grant/revision/quota/revoke. Explicit address bindings remain; granted HTTPS without them uses the released factory. Downloads grant no execution. Web v9 mounts published origins/handlers without reinterpretation, DOM translation, package rewriting or ambient credentials.\n\n## Runtime and authoring\n\n[Build tooling](../operations/redevplugin-cross-build.md) owns the pinned Rust/C/link toolchain, probes/cache/cancellation. Upstream owns actors, fresh invocation, bounded modules/fuel and signed deadlines. Distinguish cold preparation from warm timing. Pure Web needs no Worker forwarding; unused Surface methods cause no polling, and the last receiver drains calls/cancellation. Slots/frames/origins and opening/authority/resource/business traffic remain separate. Receiver silence is no overall latency evidence.\n\n[Package lifecycle](redevplugin-package-lifecycle.md) owns authoring/inspection/receipts. Generated Skills call the published CLI and grant nothing. Retain opaque workspace/artifact/inspection/request/instance references. Failed status is not absence or permission to install again; preview/formal grants are independent and draft deletion preserves installed plugins.\n\nResolve cwd from current owner-bound SourceScope, never a retained path. Missing source fails PLUGIN_WORKSPACE_UNAVAILABLE before admission without widening. Flower approval applies. Accepted reads/builds retain user/environment/live authority without minting sessions; preview/install need fresh channels. Disconnected artifacts remain reviewable. Author locks are atomically close-on-exec; never bypass locks/delete state. Preserve refresh selection/JSON/singleflight; review unknown effects. Relative tools use source cwd/published CLI. Artifact history/placement policies cannot weaken external version/exact-byte rules.\n\n## Web resources and review\n\nDirect Surface storage/settings use published SDK/resource lifetimes. Binary/WS and parent query/event/cancel bind exact gateway/scope/session ceilings/grants/quotas/revocation; malformed/stale/plugin-origin cannot reach management. Enforce read-only ceilings before effects and SQL path/value/complexity/concurrency limits. INVALID_RESPONSE is never empty storage/confirmed write. Packages retain SDKs until rebuilt. Qualify empty/populated and independent/reopened stores; snapshot watches are no journal.\n\nContext menus validate hints/geometry/source/port/frame/handle/sequence. Artifact annotations are untrusted metadata, never permission/DOM/dispatch authority. Ordinary packages need no publisher trust/signature/registration; official/community is display only. The [market](plugin-market-consumption.md) owns identity/provenance. Exact inspection/consent/receipt/independent grants and upstream update eligibility remain mandatory.",
+          "char_count": 4065
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Never mutate opaque SQL/generations or mint tokens/grants. Legacy/wrong/drifted/tampered/future roots fail unchanged. Conversion/history/schedule/claim/restart/uncertainty remain upstream; no retained user session for scheduling or replayed unknown write.",
-          "char_count": 255
+          "body": "Never mutate opaque SQL/generations or mint tokens/grants. Legacy/wrong/drifted/tampered/future stores fail unchanged. Conversion/history/schedule/claim/restart/uncertainty stay upstream. Never retain a user session for scheduling or replay an unknown write. Platform/runtime signing, leases and containment remain separate from ordinary package admission.",
+          "char_count": 356
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "Dependency pins and session/dependency_contract_test.go verify coordination. check-plugin-author-restart.mjs qualifies surviving child/same-draft restart. check_plugin_creation_model.mjs qualifies actual model/composer/context,comment/history/apply/install/restart/update/delete with live installed surface; canonical completion and used plugin.author are mandatory. Harness owns isolated profile/mock credentials; prompts cannot launch extra browsers/access keychain. Go fixtures retain narrower carrier boundaries; Git retains run inventories.",
-          "char_count": 545
+          "body": "Dependency/session tests verify coordination. Author-restart covers surviving children/same-draft restart. Creation-model acceptance requires canonical completion, actual plugin.author and installed surfaces through review/update/delete. Harnesses use isolated profiles/mock credentials, never user keychains; fixture evidence retains its carrier limits.",
+          "char_count": 354
         }
       ],
-      "snippet": "Redeven consumes coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Product adapters never recreate upstream runtime, permissions or storage. Failed binding grants nothing or closes host channels; request panic releases admiss",
+      "snippet": "Redeven consumes coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Product adapters never recreate upstream identity, runtime, permissions or storage. Failed binding grants nothing; panics release admission and stay contained",
       "links": [
+        {
+          "label": "plugin Flower",
+          "path": "ai/flower-plugin-conversations.md",
+          "concept_id": "ai.flower-plugin-conversations",
+          "title": "Flower conversations embedded in user plugins"
+        },
         {
           "label": "workflows",
           "path": "architecture/automation-workflows.md",
@@ -13279,6 +13366,12 @@
           "path": "architecture/plugin-market-consumption.md",
           "concept_id": "architecture.plugin-market-consumption",
           "title": "Plugin market consumption"
+        },
+        {
+          "label": "Package lifecycle",
+          "path": "architecture/redevplugin-package-lifecycle.md",
+          "concept_id": "architecture.redevplugin-package-lifecycle",
+          "title": "Plugin package and runtime lifecycle"
         },
         {
           "label": "Packages",
@@ -13455,7 +13548,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-05",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "adapters",
           "architecture",
@@ -13465,15 +13558,15 @@
         "title": "ReDevPlugin Redeven adapters",
         "type": "Architecture Boundary"
       },
-      "body_length": 3009,
+      "body_length": 2952,
       "summary": "Redeven binds authenticated sessions, source policy, business capabilities and placement to released ReDevPlugin. Market owns default transport;integration closes caller-owned package transport on failure/shutdown. Connector transports independently follow upstream pool lifecycle.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Host modules\nConstruct the released Host with Core, Runtime, IO, Web, Connectivity, Secrets, Process, Background and ExternalPackage modules. Product adapters supply authenticated identity, policy and resources. All sources share package inspection and durable installation; platform state stays opaque.\n\n## Network\nhostnetwork constructs without I/O. Explicit HTTP_PROXY/HTTPS_PROXY/ALL_PROXY either case,including empty/direct,plus standard NO_PROXY hostname/IP/CIDR. Otherwise macOS uses CFNetwork/bounded cancellable PAC,Linux normal OS routing;remote Runtime its own environment. Preserve configured route order. Only bodyless GET/HEAD may advance after pre-connection dial failure;no invented direct fallback,TLS/protocol/unknown retry or write replay even with idempotency header. Writes use freshHTTP1;transport cap8requests/read pool2idle per origin/30s.\n\nKeep TLS/system roots;proxy credentials stay proxy-hop only.\n\n## Reviewed connections\nInventory requires effective Read;review/approve/cancel/revoke authenticated admin+RWX. Exact cached session/nonempty private prefixes pass published destination classifier;deny metadata/unspecified/blanket prefixes. Upstream binds address/destination/revision/expiry/lease/revoke;install grants no connection.\n\nReview installed destinations, methods, prefixes, secret references and expiry. Owner/package/revision/policy changes retire pending UI. Unknown approval requires authoritative refresh before further writes. Close awaits cancellation and fences late replies. Market failure cannot suppress reconciliation. The 64MiB fixture uses 64 one-MiB requests per direction; released per-request quotas still apply.\n\n## Surfaces and origins\nOne Shell PluginPlatformClient/authenticated transport/shared scope owns placement. surface.methods receiver uses opening Read authority and registers/polls/responds only within validated surface/gateway/bridge/frame generation. Each intent still checks effect/policy/schema/confirmation;receiver grants no write authority. Placement/recovery cannot become identity,permission or second opening/catchup gate.\n\nDerive origins only from trusted product entry and released origin key. Local UI/AppServer strip parent credentials before released handler;Desktop/Gateway/Center route product transport. Platform owns assets/tickets/bridge. Ordinary HTTP loopback uses same isolated handler with exact current public parent/listener port,not management authority/private-bridge fallback.",
-          "char_count": 2477
+          "body": "## Host modules\nConstruct the released Host with Core, Runtime, IO, Web, Connectivity, Secrets, Process, Background and ExternalPackage modules. Product adapters supply authenticated identity, policy and resources. All sources share package inspection and durable installation; platform state stays opaque.\n\n## Network\nhostnetwork constructs without I/O. Explicit HTTP_PROXY/HTTPS_PROXY/ALL_PROXY either case,including empty/direct,plus standard NO_PROXY hostname/IP/CIDR. Otherwise macOS uses CFNetwork/bounded cancellable PAC,Linux normal OS routing;remote Runtime its own environment. Preserve configured route order. Only bodyless GET/HEAD may advance after pre-connection dial failure;no invented direct fallback,TLS/protocol/unknown retry or write replay even with idempotency header. Writes use freshHTTP1;transport cap8requests/read pool2idle per origin/30s.\n\nKeep TLS/system roots;proxy credentials stay proxy-hop only.\n\n## Reviewed connections\nInventory requires effective Read;review/approve/cancel/revoke authenticated admin+RWX. Exact cached session/nonempty private prefixes pass published destination classifier;deny metadata/unspecified/blanket prefixes. Upstream binds address/destination/revision/expiry/lease/revoke;install grants no connection.\n\nReview installed destinations, methods, prefixes, secret references and expiry. Owner/package/revision/policy changes retire pending UI. Unknown approval requires authoritative refresh before further writes. Close awaits cancellation and fences late replies. Market failure cannot suppress reconciliation. Qualification retains released per-request quotas.\n\n## Surfaces and origins\nOne Shell PluginPlatformClient/authenticated transport/shared scope owns placement. surface.methods receiver uses opening Read authority and registers/polls/responds only within validated surface/gateway/bridge/frame generation. Each intent still checks effect/policy/schema/confirmation;receiver grants no write authority. Placement/recovery cannot become identity,permission or second opening/catchup gate.\n\nDerive origins only from trusted product entry and released origin key. Local UI/AppServer strip parent credentials before released handler;Desktop/Gateway/Center route product transport. Platform owns assets/tickets/bridge. Ordinary HTTP loopback uses same isolated handler with exact current public parent/listener port,not management authority/private-bridge fallback.",
+          "char_count": 2429
         },
         {
           "id": "boundaries",
@@ -13486,16 +13579,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/redevpluginintegration/integration.go:240` - Source.",
-          "char_count": 72
-        }
-      ],
-      "evidence": [
-        {
-          "id": "redeven:internal/redevpluginintegration/integration.go:240:source.",
-          "source": "redeven:internal/redevpluginintegration/integration.go",
-          "line": 240,
-          "description": "Source."
+          "body": "`internal/redevpluginintegration/` owns these product adapters.",
+          "char_count": 63
         }
       ],
       "snippet": "Redeven binds authenticated sessions, source policy, business capabilities and placement to released ReDevPlugin. Market owns default transport;integration closes caller-owned package transport on failure/shutdown. Connector transports inde",
@@ -17778,6 +17863,12 @@
       "snippet": "Flower qualification requires complete conversations, responsive interaction and supervised cleanup. Record clean source identity, tools, published dependencies and metrics; product/dependency changes invalidate timing. Policy-only edits ma",
       "backlinks": [
         {
+          "label": "Flower conversations embedded in user plugins",
+          "path": "ai/flower-plugin-conversations.md",
+          "concept_id": "ai.flower-plugin-conversations",
+          "title": "Flower conversations embedded in user plugins"
+        },
+        {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
@@ -19076,32 +19167,40 @@
         "title": "Plugin integration gate",
         "type": "Release Contract"
       },
-      "body_length": 5022,
-      "summary": "Plugin gate checks released ReDevPlugin Host/market against Redeven authority, placement, renderer and Desktop lifecycle. Use published packages/isolated profiles; copied platform paths, implicit grants, second bridges and stale projections fail instead of fabricating integration.",
+      "body_length": 3536,
+      "summary": "Qualify published ReDevPlugin against Redeven authority, placement and runtime lifetime using isolated profiles/exact artifacts. Copied contracts, implicit grants and stale projections fail.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "The focused gate checks authenticated Host construction, owner/session mapping,\norigin/CSRF/action policy, runtime path/target/hash/health/lease replay, storage,\nnetwork, events and canonical AppServer/Local UI delegation.\n\nPackage checks bind exact publisher/plugin/instance, source provenance, inspected\nbytes/hash and owner/session. Public URL, GitHub and upload share inspect-review\nadmission and released durable install receipts/query reconciliation. Installation\nenables the package but grants no permissions; unknown effects never replay.\nMarket previews and progress consume verified facts, never a second parser.\n\nUI checks cover generated DTOs/revisions, generic permission IDs and review,\nFIFO confirmation, close-before-placement, Shell-root Activity windows, persisted\nWorkbench widgets, exact-surface reconciliation and cross-placement ordering.\nThe dependency scan rejects copied platform code, legacy proxy/bootstrap/base64\npackages and a second bridge. Mock containers alone do not qualify integration.\n\n## First presentation qualification\n\n`desktop/scripts/check-plugin-first-presentation.mjs` uses a verified bundle,\npublic Weather/Mind Map packages and isolated state. It holds a module response\nor one original initialization bridge message, then forwards unchanged to the\nreal Host/Worker over session HTTP. It changes theme during opening, samples frames,\nand checks retained DOM/input across modes and fresh identity after close.\nReports bind package hashes and bundle identity; supervised cleanup is required.\nThe driver retires its held restoration request when forwarding it once; cleanup\nmust not evaluate the old frame after close/reopen. Release waits are bounded.\n\nOptional reviewed package fixtures use `REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES`\nwith explicit package name and content/control/module selectors. The driver records\ncomputed background/text colors, content opacity/transform and finite CSS motion\nat `app_ready`, then compares 24 consecutive frames. Light/dark normal and held-module\ncases cover latest-theme delivery and retained search input across modes. These\nare visual correctness assertions, not opening-latency or runtime-performance gates.\nAn HTML dark class and stable geometry alone do not certify stable pixels.\n\n## Native retained-state qualification\n\n`desktop/scripts/check-plugin-storage-recovery.mjs` requires an explicit verified Desktop bundle. Published owner APIs seed an isolated legacy installation and author workspace. The native lane reproduces unavailable admission, stops the isolated Runtime, relocates opaque bytes, verifies exact package/instance retention, executes a real WASM worker through the dedicated-origin sandbox, commits an inspected update and repeats execution after restart. Creation history remains reachable over the live plugin window. Its report records bundle identity, assertions and owned-process cleanup. A passed synthetic seed does not certify an arbitrary user profile: inspect its actual relocation inputs, including dependency links and conflicting targets. Never report that profile recovered without applying and verifying its supported transaction.\n\nThe existing author-restart lane separately verifies composer/draft continuity and retained terminal state. On failure it preserves the visible readiness diagnostics and isolated Runtime stderr before owned cleanup, so a hidden composer cannot be mistaken for lost draft data. Both lanes are explicit acceptance, not additions to the pre-push gate.",
-          "char_count": 3505
+          "body": "`scripts/check_plugin_integration.sh` checks owner/session, origin/CSRF/effect policy, observability, exact source/package inspection, runtime target/hash/lease, AppServer/Local UI routes, permissions/FIFO confirmation, Activity/Workbench placement and close reconciliation. Lost install replies query the same durable request; execution status is distinct from mutation outcome. No duplicate parser or unknown-write replay. Mock containers cannot qualify real runtime behavior.\n\n`desktop/scripts/check-plugin-storage-recovery.mjs` requires a verified Desktop bundle and published owner APIs. In isolated state qualify unavailable admission, stopped-runtime opaque relocation, exact identities, sandbox WASM execution, inspected update, restart execution and reachable author history. Record bundle/process cleanup. Actual user-profile recovery additionally requires inspecting dependency links/conflicts and verifying its supported transaction.\n\n## First presentation qualification\n\n`desktop/scripts/check-plugin-first-presentation.mjs` uses a verified bundle,\npublic Weather/Mind Map packages and isolated state. It holds a module response\nor one original initialization bridge message, then forwards unchanged to the\nreal Host/Worker over session HTTP. It changes theme during opening, samples frames,\nand checks retained DOM/input across modes and fresh identity after close.\nReports bind package hashes and bundle identity; supervised cleanup is required.\nThe driver retires its held restoration request when forwarding it once; cleanup\nmust not evaluate the old frame after close/reopen. Release waits are bounded.\n\nOptional reviewed package fixtures use `REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES`\nwith explicit package name and content/control/module selectors. The driver records\ncomputed background/text colors, content opacity/transform and finite CSS motion\nat `app_ready`, then compares 24 consecutive frames. Light/dark normal and held-module\ncases cover latest-theme delivery and retained search input across modes. These\nare visual correctness assertions, not opening-latency or runtime-performance gates.\nAn HTML dark class and stable geometry alone do not certify stable pixels.\n\nAuthor-restart verifies composer/draft and terminal continuity; retain visible readiness diagnostics/stderr on failure. Hidden composers do not prove lost data. These lanes are explicit, outside pre-push.\n\n[Plugin Flower](../ai/flower-plugin-conversations.md) requires installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Shared Flower changes also require full long-thread qualification. Integration checks cannot substitute for native/model/performance evidence.",
+          "char_count": 2703
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "The main CI and release gate owns validation ordering and exact-main provenance. This concept owns only integration behavior and its focused renderer/Desktop evidence; it does not create a second package parser, release manifest, or transport implementation.",
-          "char_count": 258
+          "body": "CI/release owns validation order/exact-main provenance. This gate introduces no second release manifest, package parser or transport.",
+          "char_count": 133
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "November8 macOSARM64,published ReDevPlugin3.24.1/Floe0.101.1: retained-state/sandbox/Worker/update/restart/history/uninstall passed scoped runs,not live generation. Author restart exposed first-read404 before access registration; activation barrier repair passed both lanes/five repeats with zero owned processes,removing barrier reproduced404. Earlier passes never qualify repair.\n\nAuthorized offline relocation retained nine opaque entries,55link targets/inodes/config;selected local profile retained three installs/two authors after restart. Initial mistaken remote selection remains failed. Rebased214c0b839/rebuilt1a3b8aec6fed verified native retention/update/restart/history/cleanup,no unrecovered-profile claim. scripts/check_plugin_integration.sh owns reproducibility; Git retains exact runtime digests and /tmp/plugin-{readiness,activation-fixed,profile-recovery,rebased-native} report identities/adverse attempts.",
-          "char_count": 923
+          "body": "November 8 macOS ARM64/ReDevPlugin 3.24.1/Floe 0.101.1 qualified isolated retention/Worker/update/restart. Activation repair passed both lanes/five repeats; removal reproduced first-read 404. Earlier passes and wrong remote selection do not certify recovery. Rebased 214c0b839/rebuilt 1a3b8aec6fed and /tmp/plugin-{readiness,activation-fixed,profile-recovery,rebased-native} retain profile-specific identities/cleanup; do not generalize to other profiles.",
+          "char_count": 455
         }
       ],
-      "snippet": "Plugin gate checks released ReDevPlugin Host/market against Redeven authority, placement, renderer and Desktop lifecycle. Use published packages/isolated profiles; copied platform paths, implicit grants, second bridges and stale projections",
+      "snippet": "Qualify published ReDevPlugin against Redeven authority, placement and runtime lifetime using isolated profiles/exact artifacts. Copied contracts, implicit grants and stale projections fail.",
+      "links": [
+        {
+          "label": "Plugin Flower",
+          "path": "ai/flower-plugin-conversations.md",
+          "concept_id": "ai.flower-plugin-conversations",
+          "title": "Flower conversations embedded in user plugins"
+        }
+      ],
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -21755,12 +21854,6 @@
           "path": "ai/flower-plugin-catalogs.md",
           "concept_id": "ai.flower-plugin-catalogs",
           "title": "Flower plugin catalog integration"
-        },
-        {
-          "label": "Flower MCP runtime",
-          "path": "ai/mcp-runtime.md",
-          "concept_id": "ai.mcp-runtime",
-          "title": "Flower MCP runtime"
         },
         {
           "label": "Redeven OKF Bundle",
@@ -25170,5 +25263,5 @@
       ]
     }
   ],
-  "source_sha256": "8d49ddfc633ae40960e93b6e6bac47157214f511cd99c15b2516f338dcbaf1ac"
+  "source_sha256": "34d1afe72e91dac0f02afd610e2504d391c1b9d9c5d4236a12c8ab50fb0ebaac"
 }

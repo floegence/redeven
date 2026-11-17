@@ -1824,7 +1824,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   deleteThread?: (threadID: string) => Promise<void>;
   resolveHandler: (input?: FlowerResolveHandlerInput) => Promise<FlowerRouterDecision>;
   loadAttachmentCapability?: (modelID: string) => Promise<FlowerAttachmentCapability>;
-  createAttachmentStagingScope?: (targetID?: string) => Promise<FlowerAttachmentStagingScope>;
+  createAttachmentStagingScope?: (targetID?: string, target?: Readonly<{ kind: 'draft' | 'thread' }>) => Promise<FlowerAttachmentStagingScope>;
   bindAttachmentStagingScope?: (scope: FlowerAttachmentStagingScope, threadID: string) => Promise<FlowerAttachmentStagingScope>;
   releaseAttachmentStagingScope?: (scope: FlowerAttachmentStagingScope) => Promise<void>;
   uploadAttachment?: (input: FlowerAttachmentUploadInput) => Promise<FlowerStagedAttachment>;
@@ -1846,8 +1846,12 @@ export type FlowerSurfaceAdapter = Readonly<{
     interaction_id?: string; fps?: number;
   }>) => Promise<void>;
   computerManagement?: FlowerComputerManagement;
+  /** A trusted carrier may host the official computer settings outside the view. */
+  openComputerSettings?: (threadID: string, kind: 'settings' | 'connection' | 'installation' | 'desktop_setup') => Promise<void>;
   resolveStorageGeneration?: () => Promise<string>;
   launchTurn: (input: FlowerTurnLaunchInput) => Promise<FlowerTurnLaunchReceipt>;
+  /** Exact host namespace used by canonical user/steering item identities. */
+  canonicalTurnRequestID?: (threadID: string, clientRequestID: string) => string;
   manageGoal?: (input: FlowerGoalInput) => Promise<FlowerGoalResult>;
   compactThreadContext?: (threadID: string, input: FlowerCompactContextInput) => Promise<FlowerRuntimeCurrentView>;
   retryThread: (threadID: string) => Promise<void>;
@@ -1858,6 +1862,8 @@ export type FlowerSurfaceAdapter = Readonly<{
   loadTaskFiles?: (threadID: string, cursor?: string, signal?: AbortSignal) => Promise<FlowerTaskFiles>;
   cleanTaskFiles?: (threadID: string) => Promise<void>;
   loadTaskFile?: (threadID: string, path: string, working: boolean, signal: AbortSignal) => Promise<Blob>;
+  /** Trusted host destination selection for embedded or native carriers. */
+  exportFile?: (file: Blob, name: string) => Promise<void>;
   /** Downloads are host-owned and continue after the file dialog closes. */
   downloadTaskFile?: (threadID: string, path: string, working: boolean) => Promise<void>;
   downloadTaskMaterial?: (threadID: string, item: FlowerTaskMaterial) => Promise<void>;

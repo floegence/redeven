@@ -36,12 +36,30 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 	if db == nil {
 		return errors.New("threads store not ready")
 	}
-	if len(requests) > 0 {
-		raw, err := json.Marshal(struct {
-			Model          string
-			Options        RunOptions
-			SubmissionMode string `json:",omitempty"`
-		}{requests[0].Model, requests[0].Options, requests[0].SubmissionMode})
+	_, pluginInvocation := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
+	if len(requests) > 0 || pluginInvocation {
+		frozen := frozenExecutionConfig{Options: RunOptions{PermissionType: permissionType}}
+		if len(requests) > 0 {
+			frozen.Model = requests[0].Model
+			frozen.Options = requests[0].Options
+			frozen.SubmissionMode = requests[0].SubmissionMode
+		}
+		if plugin, ok := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority); ok {
+			frozen.Plugin = &plugin
+		} else {
+			existing, err := db.GetExecutionAuthority(ctx, requestKey)
+			if err != nil {
+				return err
+			}
+			if existing != nil && existing.ExecutionConfigJSON != "" {
+				var saved frozenExecutionConfig
+				if err := json.Unmarshal([]byte(existing.ExecutionConfigJSON), &saved); err != nil {
+					return err
+				}
+				frozen.Plugin = saved.Plugin
+			}
+		}
+		raw, err := json.Marshal(frozen)
 		if err != nil {
 			return err
 		}

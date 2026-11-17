@@ -14,6 +14,9 @@ import (
 // after the thread runtime updates its current view; provider continuation is
 // dispatched independently by Floret.
 func (s *Service) SubmitFlowerApproval(meta *session.Meta, req SubmitFlowerApprovalRequest) (SubmitFlowerApprovalResponse, error) {
+	return s.submitFlowerApproval(context.Background(), meta, req)
+}
+func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, req SubmitFlowerApprovalRequest) (SubmitFlowerApprovalResponse, error) {
 	if s == nil {
 		return SubmitFlowerApprovalResponse{}, errors.New("nil service")
 	}
@@ -43,10 +46,15 @@ func (s *Service) SubmitFlowerApproval(meta *session.Meta, req SubmitFlowerAppro
 	} else if !req.RejectAll && interactionID == "" {
 		return SubmitFlowerApprovalResponse{}, errors.New("invalid request")
 	}
-	if err := s.requireInteractiveThreadAuthority(context.Background(), meta.EndpointID, threadID); err != nil {
+	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
 		return SubmitFlowerApprovalResponse{}, err
 	}
-	unlockCanvas, err := s.lockTessivenExecution(context.Background(), threadID)
+	unlockPlugin, err := s.lockPluginTurnAdmission(ctx, threadID)
+	if err != nil {
+		return SubmitFlowerApprovalResponse{}, err
+	}
+	defer unlockPlugin()
+	unlockCanvas, err := s.lockTessivenExecution(ctx, threadID)
 	if err != nil {
 		return SubmitFlowerApprovalResponse{}, err
 	}
@@ -61,7 +69,7 @@ func (s *Service) SubmitFlowerApproval(meta *session.Meta, req SubmitFlowerAppro
 	}
 	if req.RejectAll {
 		interactionIDs = interactionIDs[:0]
-		view, viewErr := typed.View(context.Background(), identity.ThreadID(threadID))
+		view, viewErr := typed.View(ctx, identity.ThreadID(threadID))
 		if viewErr != nil {
 			return SubmitFlowerApprovalResponse{}, viewErr
 		}
@@ -81,7 +89,7 @@ func (s *Service) SubmitFlowerApproval(meta *session.Meta, req SubmitFlowerAppro
 		for _, id := range interactionIDs {
 			answers = append(answers, flruntime.InteractionAnswer{InteractionID: id, Approved: &approved})
 		}
-		result, respondErr := typed.Respond(context.Background(), flruntime.RespondInput{
+		result, respondErr := typed.Respond(ctx, flruntime.RespondInput{
 			ThreadID: identity.ThreadID(threadID), Answers: answers, RequestKey: flruntime.RequestKey(requestID),
 		})
 		if respondErr != nil {
@@ -90,7 +98,7 @@ func (s *Service) SubmitFlowerApproval(meta *session.Meta, req SubmitFlowerAppro
 		current = result
 	}
 	if current.ThreadID == "" {
-		current, err = typed.View(context.Background(), identity.ThreadID(threadID))
+		current, err = typed.View(ctx, identity.ThreadID(threadID))
 		if err != nil {
 			return SubmitFlowerApprovalResponse{}, err
 		}

@@ -10,23 +10,29 @@ export const FlowerAnswerActions: Component<{
   forkBusyLabel: string;
   settled: boolean;
   forkBusy: boolean;
-  onExport: () => boolean;
+  onExport: () => boolean | Promise<boolean>;
   onFork?: () => void;
 }> = props => {
+  const [exporting, setExporting] = createSignal(false);
+  let disposed = false;
   const [exported, setExported] = createSignal(false);
   let reset: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => { if (reset !== undefined) clearTimeout(reset); });
+  onCleanup(() => { disposed = true; if (reset !== undefined) clearTimeout(reset); });
   const date = () => new Date(props.timestamp);
   const validTime = () => props.timestamp > 0 && Number.isFinite(date().getTime());
   return <div class="flower-answer-actions">
     <div class="flower-answer-action-buttons">
       {props.copyButton}
       <button type="button" class="flower-answer-action" aria-label={exported() ? props.exportedLabel : props.exportLabel} title={exported() ? props.exportedLabel : props.exportLabel}
-        disabled={!props.settled} data-exported={exported()} onClick={() => {
-          if (!props.onExport()) return;
-          setExported(true);
-          if (reset !== undefined) clearTimeout(reset);
-          reset = setTimeout(() => setExported(false), 1600);
+        disabled={!props.settled || exporting()} aria-busy={exporting()} data-exported={exported()} onClick={async () => {
+          if (exporting()) return;
+          setExporting(true);
+          try {
+            if (!await props.onExport() || disposed) return;
+            setExported(true);
+            if (reset !== undefined) clearTimeout(reset);
+            reset = setTimeout(() => setExported(false), 1600);
+          } finally { if (!disposed) setExporting(false); }
         }}>
         <Show when={exported()} fallback={<Download size={14} strokeWidth={1.75} aria-hidden="true" />}><Check size={14} strokeWidth={1.75} aria-hidden="true" /></Show>
       </button>
