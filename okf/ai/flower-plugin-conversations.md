@@ -23,7 +23,7 @@ Trusted parent dialogs own grants, connection/provider management, mandatory nat
 
 pluginflower owns bindings, immutable membership, drafts/outbox and lifecycle/cleanup receipts, never messages. Bind before visibility. Ordinary list/search/direct/history/events/files/computer/orphan paths exclude plugin roots/descendants; guessed IDs and other bindings grant no access.
 
-View close detaches observation without canceling work. Drafts/files survive fresh origins; flush before close and retain conflicting intent. Unknown sends retain original request identity for authoritative lookup, without replay/replacement creation. Scoped cursors reconnect with current-state reset, not a journal.
+Integration.Close owns observers/reconciliation independently of the canceled construction deadline. View close detaches observation without canceling work. Drafts/files survive fresh origins; flush before close and retain conflicting intent. Unknown sends retain original request identity for authoritative lookup, without replay/replacement creation. Scoped cursors reconnect with current-state reset, not a journal.
 
 Retain uninstall seals history/clears grants; purge records cleanup before canonical deletion. Recovery exchanges both datasets once by verified plan hash. Unknown receipts seal exact binding IDs; original-plan successful commit/status reconciles regardless of audit order. Reinstall cannot resolve uncertainty. Resume cleanup before Floret activation; upstream stores stay opaque.
 

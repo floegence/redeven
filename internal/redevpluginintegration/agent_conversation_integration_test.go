@@ -89,7 +89,7 @@ func TestInstalledPluginFlowerHeadlessObserverPublishesContractSnapshot(t *testi
 	}
 }
 
-func TestInstalledPluginFlowerObserverSurvivesOpeningRequest(t *testing.T) {
+func TestInstalledPluginFlowerObserverSurvivesConstructionAndOpeningRequest(t *testing.T) {
 	f := newInstalledConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}, "fixture")
 	binding, err := f.call("agent.conversation.bind", map[string]any{"object_key": "observation", "profile": map[string]any{"id": "assistant", "instructions": "Help", "methods": []string{}}})
 	if err != nil {
@@ -200,7 +200,11 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 	if fixture.configure != nil {
 		fixture.configure(&options)
 	}
-	integration, err := New(t.Context(), options)
+	// The product cancels its bounded initialization context as soon as New
+	// returns. Integration.Close, not that opening deadline, owns live work.
+	constructionCtx, finishConstruction := context.WithCancel(t.Context())
+	integration, err := New(constructionCtx, options)
+	finishConstruction()
 	if err != nil {
 		t.Fatal(err)
 	}

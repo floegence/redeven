@@ -146,7 +146,10 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 	}
 
 	if opts.Flower != nil {
-		flowerCtx, cancel := context.WithCancel(ctx)
+		// ctx bounds construction and is canceled by the product after readiness.
+		// The integration owns observers/reconciliation until Close; failed or
+		// abandoned construction also closes this owner through closers below.
+		flowerCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 		opts.flowerAdapter = &agentConversationAdapter{provider: opts.Flower, ctx: flowerCtx, cancel: cancel, lifecycleWake: make(chan struct{}, 1)}
 		closers = append(closers, opts.flowerAdapter.Close)
 	}

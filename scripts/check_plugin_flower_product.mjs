@@ -98,6 +98,8 @@ await writeFile(
 );
 const processEnvironment = { ...process.env, HOME: home, GOWORK: 'off' };
 let runtime, browser, page;
+let pluginCredential = '';
+let pluginSessionReady = false;
 const errors = [];
 const startProduct = async () => {
   const startup = path.join(reportRoot, 'startup.json');
@@ -122,9 +124,15 @@ const startProduct = async () => {
 const openProduct = async (ready, draftID) => {
   browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US', colorScheme: 'light' });
+  pluginCredential='';pluginSessionReady=false;
+  // Reuse only the opaque credential issued to this disposable browser's own
+  // authenticated Local UI generation. Never fabricate a session or log it.
+  context.on('request', request=>{ const value=request.headers()['x-redeven-plugin-session'];if(value)pluginCredential=value; });
+  context.on('response', response=>{ if(new URL(response.url()).pathname==='/api/local/plugin/session/ready' && response.status()===204) pluginSessionReady=true; });
   const url = new URL('_redeven_proxy/env/', ready.local_ui_url);
   if (draftID) url.searchParams.set('plugin_draft', draftID);
   ({ page } = await openEnvPage(context, url.href));
+  page.on('console', message => {if(message.type()==='error') (report.consoleErrors??=[]).push(message.text());});
   page.on('pageerror', error => errors.push({ phase: report.phase, message: error.message, stack: error.stack }));
   page.on('framenavigated', frame => {
     const url = new URL(frame.url() || 'about:blank');
@@ -132,15 +140,19 @@ const openProduct = async (ready, draftID) => {
   });
   page.on('response', async response => {
     const pathname = new URL(response.url()).pathname;
-    if (response.status() >= 400 && pathname.includes('/plugin-creation/')) {
+    if (response.status() >= 400 && (pathname.includes('/_redevplugin/') || pathname.includes('/api/plugins/flower/'))) {
       const body = await response.text().catch(() => 'Response body unavailable');
-      (report.failedRequests ??= []).push({ pathname, status: response.status(), body });
+      let code;try{code=JSON.parse(body).error?.code;}catch{}
+      if(response.status()===409 && code==='PLUGIN_CONFIRMATION_REQUIRED'){report.confirmationChallenges=(report.confirmationChallenges??0)+1;return;}
+      let rpc;try{rpc=response.request().postDataJSON();}catch{}
+      (report.failedRequests ??= []).push({ pathname, status: response.status(), method:rpc?.method, operation:rpc?.params?.operation, body });
     }
   });
 };
 
 const client = new PluginPlatformClient({ fetch: async (input, init = {}) => {
-  const headers = Object.fromEntries(new Headers(init.headers));
+  await expect.poll(()=>pluginSessionReady && !!pluginCredential,{timeout:30000}).toBe(true);
+  const headers = {...Object.fromEntries(new Headers(init.headers)), 'X-Redeven-Plugin-Session':pluginCredential, 'X-ReDevPlugin-CSRF':'redeven-env-v1', Origin:new URL(page.url()).origin};
   const body = init.body instanceof Blob ? Buffer.from(await init.body.arrayBuffer()) : init.body;
   const response = await page.request.fetch(new URL(String(input), page.url()).href, { method: init.method, headers, data: body });
   return new Response(await response.body(), { status: response.status(), headers: response.headers() });
@@ -148,8 +160,12 @@ const client = new PluginPlatformClient({ fetch: async (input, init = {}) => {
 const openInstalled = async () => {
   await page.getByRole('tab', {name:'Activity',exact:true}).click();
   await page.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button',{name:'Plugins',exact:true}).click();
-  await page.locator('[data-plugin-center-market-action]').click();
-  await page.getByRole('tab',{name:/^Installed/}).click();
+  const installedTab=page.getByRole('tab',{name:/^Installed/});
+  if(!await installedTab.isVisible()) {
+    try {await page.locator('[data-plugin-center-market-action]').click({timeout:5000});}
+    catch(error) {if(!await installedTab.isVisible())throw error;}
+  }
+  await installedTab.click();
   const card=page.locator('[data-plugin-directory-card]').filter({hasText:'Flower integration acceptance'});
   await card.getByRole('button',{name:'Open',exact:true}).click();
   const host=page.locator('[data-redeven-plugin-activity-window]').filter({visible:true});
@@ -224,9 +240,12 @@ try {
   await expect(surface.frame.locator('.flower-composer')).toContainText('product-unsent.txt');
   report.assertions.push('390px layout and a complete product restart preserve isolated canonical history, draft and unsent attachment');
   assert.deepEqual(errors,[]);
+  assert.deepEqual(report.failedRequests??[],[]);
   report.passed=true;
 } catch(error) {
   report.error=String(error);
+  if(report.pluginInstanceID) report.diagnostics=await client.listDiagnosticEvents({plugin_instance_id:report.pluginInstanceID,limit:50}).catch(error=>({error:String(error)}));
+  if(report.pluginInstanceID) report.executions=await client.listExecutions({plugin_instance_id:report.pluginInstanceID,limit:50}).catch(error=>({error:String(error)}));
   if(page){report.visibleText=await page.locator('body').innerText().catch(()=>'');await page.screenshot({path:path.join(reportRoot,'failure.png')}).catch(()=>{});}
   throw error;
 } finally {
