@@ -206,9 +206,10 @@ it('renders distinct legacy Kubernetes icons in host cards, folded groups and th
   await page.screenshot({ element: host, path: '../../.vitest-attachments/legacy-kubernetes-icons-high-contrast.png' });
   await media.emulateMediaPreferences({ forcedColors: 'none' });
   await page.getByRole('button', { name: 'Collapse group', exact: true }).click();
-  await expect.poll(() => host.querySelectorAll('.tessiven-service').length).toBe(8);
+  await expect.poll(() => host.querySelectorAll('.tessiven-service').length).toBe(4);
   expect([...host.querySelectorAll('.tessiven-service svg')].map(icon => (icon as SVGSVGElement).dataset.kind))
-    .toEqual(services.slice(0, 8).map(service => service.icon));
+    .toEqual(services.slice(0, 4).map(service => service.icon));
+  expect(host.querySelector('.tessiven-group-services .tessiven-more')).not.toBeNull();
   expect(version.document).toEqual(before);
 });
 

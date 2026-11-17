@@ -1,0 +1,645 @@
+{
+  "apiVersion": "redeven.io/tessiven/v1.1.0",
+  "kind": "ServiceCanvas",
+  "metadata": {
+    "title": "Kubernetes control-plane reference"
+  },
+  "nodes": [
+    {
+      "id": "n-client",
+      "name": "client",
+      "runtimeRef": "conceptual:k8s-ref-arch/client-01"
+    },
+    {
+      "id": "n-lb-1",
+      "name": "lb 1",
+      "runtimeRef": "conceptual:k8s-ref-arch/cp-lb-01"
+    },
+    {
+      "id": "n-lb-2",
+      "name": "lb 2",
+      "runtimeRef": "conceptual:k8s-ref-arch/cp-lb-02"
+    },
+    {
+      "id": "n-api-1",
+      "name": "api 1",
+      "runtimeRef": "conceptual:k8s-ref-arch/api-01"
+    },
+    {
+      "id": "n-api-2",
+      "name": "api 2",
+      "runtimeRef": "conceptual:k8s-ref-arch/api-02"
+    },
+    {
+      "id": "n-api-3",
+      "name": "api 3",
+      "runtimeRef": "conceptual:k8s-ref-arch/api-03"
+    },
+    {
+      "id": "n-etcd-1",
+      "name": "etcd 1",
+      "runtimeRef": "conceptual:k8s-ref-arch/etcd-01"
+    },
+    {
+      "id": "n-etcd-2",
+      "name": "etcd 2",
+      "runtimeRef": "conceptual:k8s-ref-arch/etcd-02"
+    },
+    {
+      "id": "n-etcd-3",
+      "name": "etcd 3",
+      "runtimeRef": "conceptual:k8s-ref-arch/etcd-03"
+    },
+    {
+      "id": "n-ctrl-1",
+      "name": "ctrl 1",
+      "runtimeRef": "conceptual:k8s-ref-arch/ctrl-01"
+    },
+    {
+      "id": "n-ctrl-2",
+      "name": "ctrl 2",
+      "runtimeRef": "conceptual:k8s-ref-arch/ctrl-02"
+    },
+    {
+      "id": "n-ctrl-3",
+      "name": "ctrl 3",
+      "runtimeRef": "conceptual:k8s-ref-arch/ctrl-03"
+    },
+    {
+      "id": "n-addon-1",
+      "name": "addon 1",
+      "runtimeRef": "conceptual:k8s-ref-arch/addon-01"
+    },
+    {
+      "id": "n-addon-2",
+      "name": "addon 2",
+      "runtimeRef": "conceptual:k8s-ref-arch/addon-02"
+    },
+    {
+      "id": "n-addon-3",
+      "name": "addon 3",
+      "runtimeRef": "conceptual:k8s-ref-arch/addon-03"
+    },
+    {
+      "id": "n-app-1",
+      "name": "app 1",
+      "runtimeRef": "conceptual:k8s-ref-arch/app-01"
+    },
+    {
+      "id": "n-app-2",
+      "name": "app 2",
+      "runtimeRef": "conceptual:k8s-ref-arch/app-02"
+    },
+    {
+      "id": "n-app-3",
+      "name": "app 3",
+      "runtimeRef": "conceptual:k8s-ref-arch/app-03"
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-access",
+      "name": "Client access",
+      "nodeRefs": [
+        "n-client"
+      ]
+    },
+    {
+      "id": "g-lb",
+      "name": "Control-plane load balancers",
+      "nodeRefs": [
+        "n-lb-1",
+        "n-lb-2"
+      ]
+    },
+    {
+      "id": "g-apiserver",
+      "name": "API servers",
+      "nodeRefs": [
+        "n-api-1",
+        "n-api-2",
+        "n-api-3"
+      ]
+    },
+    {
+      "id": "g-etcd",
+      "name": "External etcd pool",
+      "nodeRefs": [
+        "n-etcd-1",
+        "n-etcd-2",
+        "n-etcd-3"
+      ]
+    },
+    {
+      "id": "g-controllers",
+      "name": "Scheduler and controllers",
+      "nodeRefs": [
+        "n-ctrl-1",
+        "n-ctrl-2",
+        "n-ctrl-3"
+      ]
+    },
+    {
+      "id": "g-addon-nodes",
+      "name": "Cluster add-ons",
+      "nodeRefs": [
+        "n-addon-1",
+        "n-addon-2",
+        "n-addon-3"
+      ]
+    },
+    {
+      "id": "g-app-nodes",
+      "name": "Application workloads",
+      "nodeRefs": [
+        "n-app-1",
+        "n-app-2",
+        "n-app-3"
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "svc-kubectl",
+      "name": "kubectl / CI",
+      "kind": "api"
+    },
+    {
+      "id": "svc-cp-lb",
+      "name": "HAProxy / keepalived",
+      "kind": "gateway"
+    },
+    {
+      "id": "svc-apiserver",
+      "name": "kube-apiserver",
+      "kind": "api"
+    },
+    {
+      "id": "svc-scheduler",
+      "name": "kube-scheduler",
+      "kind": "scheduler"
+    },
+    {
+      "id": "svc-controller-manager",
+      "name": "kube-controller-manager",
+      "kind": "controller"
+    },
+    {
+      "id": "svc-etcd",
+      "name": "etcd",
+      "kind": "coordination"
+    },
+    {
+      "id": "svc-node-base",
+      "name": "Node components",
+      "kind": "node_agent"
+    },
+    {
+      "id": "svc-coredns",
+      "name": "CoreDNS",
+      "kind": "dns"
+    },
+    {
+      "id": "svc-ingress",
+      "name": "Ingress controller",
+      "kind": "ingress"
+    },
+    {
+      "id": "svc-metrics-server",
+      "name": "metrics-server",
+      "kind": "metrics"
+    },
+    {
+      "id": "svc-app",
+      "name": "Application",
+      "kind": "workload"
+    }
+  ],
+  "instances": [
+    {
+      "id": "i-kubectl",
+      "serviceRef": "svc-kubectl",
+      "nodeRef": "n-client",
+      "role": "standalone"
+    },
+    {
+      "id": "i-cp-lb-1",
+      "serviceRef": "svc-cp-lb",
+      "nodeRef": "n-lb-1",
+      "role": "primary"
+    },
+    {
+      "id": "i-cp-lb-2",
+      "serviceRef": "svc-cp-lb",
+      "nodeRef": "n-lb-2",
+      "role": "replica"
+    },
+    {
+      "id": "i-apiserver-1",
+      "serviceRef": "svc-apiserver",
+      "nodeRef": "n-api-1",
+      "role": "peer"
+    },
+    {
+      "id": "i-apiserver-2",
+      "serviceRef": "svc-apiserver",
+      "nodeRef": "n-api-2",
+      "role": "peer"
+    },
+    {
+      "id": "i-apiserver-3",
+      "serviceRef": "svc-apiserver",
+      "nodeRef": "n-api-3",
+      "role": "peer"
+    },
+    {
+      "id": "i-scheduler-1",
+      "serviceRef": "svc-scheduler",
+      "nodeRef": "n-ctrl-1",
+      "role": "primary"
+    },
+    {
+      "id": "i-scheduler-2",
+      "serviceRef": "svc-scheduler",
+      "nodeRef": "n-ctrl-2",
+      "role": "replica"
+    },
+    {
+      "id": "i-scheduler-3",
+      "serviceRef": "svc-scheduler",
+      "nodeRef": "n-ctrl-3",
+      "role": "replica"
+    },
+    {
+      "id": "i-controller-manager-1",
+      "serviceRef": "svc-controller-manager",
+      "nodeRef": "n-ctrl-1",
+      "role": "primary"
+    },
+    {
+      "id": "i-controller-manager-2",
+      "serviceRef": "svc-controller-manager",
+      "nodeRef": "n-ctrl-2",
+      "role": "replica"
+    },
+    {
+      "id": "i-controller-manager-3",
+      "serviceRef": "svc-controller-manager",
+      "nodeRef": "n-ctrl-3",
+      "role": "replica"
+    },
+    {
+      "id": "i-etcd-1",
+      "serviceRef": "svc-etcd",
+      "nodeRef": "n-etcd-1",
+      "role": "peer"
+    },
+    {
+      "id": "i-etcd-2",
+      "serviceRef": "svc-etcd",
+      "nodeRef": "n-etcd-2",
+      "role": "peer"
+    },
+    {
+      "id": "i-etcd-3",
+      "serviceRef": "svc-etcd",
+      "nodeRef": "n-etcd-3",
+      "role": "peer"
+    },
+    {
+      "id": "i-node-base-api-1",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-api-1",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-api-2",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-api-2",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-api-3",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-api-3",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-ctrl-1",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-ctrl-1",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-ctrl-2",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-ctrl-2",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-ctrl-3",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-ctrl-3",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-addon-1",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-addon-1",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-addon-2",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-addon-2",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-addon-3",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-addon-3",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-app-1",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-app-1",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-app-2",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-app-2",
+      "role": "standalone"
+    },
+    {
+      "id": "i-node-base-app-3",
+      "serviceRef": "svc-node-base",
+      "nodeRef": "n-app-3",
+      "role": "standalone"
+    },
+    {
+      "id": "i-coredns-1",
+      "serviceRef": "svc-coredns",
+      "nodeRef": "n-addon-1",
+      "role": "peer"
+    },
+    {
+      "id": "i-coredns-2",
+      "serviceRef": "svc-coredns",
+      "nodeRef": "n-addon-2",
+      "role": "peer"
+    },
+    {
+      "id": "i-ingress-1",
+      "serviceRef": "svc-ingress",
+      "nodeRef": "n-addon-1",
+      "role": "peer"
+    },
+    {
+      "id": "i-ingress-2",
+      "serviceRef": "svc-ingress",
+      "nodeRef": "n-addon-2",
+      "role": "peer"
+    },
+    {
+      "id": "i-ingress-3",
+      "serviceRef": "svc-ingress",
+      "nodeRef": "n-addon-3",
+      "role": "peer"
+    },
+    {
+      "id": "i-metrics-server-1",
+      "serviceRef": "svc-metrics-server",
+      "nodeRef": "n-addon-3",
+      "role": "standalone"
+    },
+    {
+      "id": "i-app-1",
+      "serviceRef": "svc-app",
+      "nodeRef": "n-app-1",
+      "role": "peer"
+    },
+    {
+      "id": "i-app-2",
+      "serviceRef": "svc-app",
+      "nodeRef": "n-app-2",
+      "role": "peer"
+    },
+    {
+      "id": "i-app-3",
+      "serviceRef": "svc-app",
+      "nodeRef": "n-app-3",
+      "role": "peer"
+    }
+  ],
+  "resources": [
+    {
+      "id": "res-ingress-lb",
+      "name": "ingress-lb",
+      "kind": "load_balancer"
+    },
+    {
+      "id": "res-domain",
+      "name": "domain",
+      "kind": "domain"
+    },
+    {
+      "id": "res-registry",
+      "name": "registry",
+      "kind": "external"
+    },
+    {
+      "id": "res-storage",
+      "name": "storage",
+      "kind": "nas"
+    }
+  ],
+  "relations": [
+    {
+      "id": "r-kubectl-lb",
+      "from": "svc-kubectl",
+      "to": "svc-cp-lb",
+      "kind": "calls",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-lb-apiserver",
+      "from": "svc-cp-lb",
+      "to": "svc-apiserver",
+      "kind": "forwards",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-scheduler-apiserver",
+      "from": "svc-scheduler",
+      "to": "svc-apiserver",
+      "kind": "calls",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-controller-apiserver",
+      "from": "svc-controller-manager",
+      "to": "svc-apiserver",
+      "kind": "calls",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-apiserver-etcd",
+      "from": "svc-apiserver",
+      "to": "svc-etcd",
+      "kind": "writes",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-nodebase-apiserver",
+      "from": "svc-node-base",
+      "to": "svc-apiserver",
+      "kind": "calls",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-nodebase-registry",
+      "from": "svc-node-base",
+      "to": "res-registry",
+      "kind": "accesses",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-coredns-apiserver",
+      "from": "svc-coredns",
+      "to": "svc-apiserver",
+      "kind": "reads",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-ingress-apiserver",
+      "from": "svc-ingress",
+      "to": "svc-apiserver",
+      "kind": "reads",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-metrics-apiserver",
+      "from": "svc-metrics-server",
+      "to": "svc-apiserver",
+      "kind": "calls",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-ingresslb-ingress",
+      "from": "res-ingress-lb",
+      "to": "svc-ingress",
+      "kind": "forwards",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-domain-ingresslb",
+      "from": "res-domain",
+      "to": "res-ingress-lb",
+      "kind": "resolves",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-ingress-app",
+      "from": "svc-ingress",
+      "to": "svc-app",
+      "kind": "forwards",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-app-coredns",
+      "from": "svc-app",
+      "to": "svc-coredns",
+      "kind": "calls",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-app-storage",
+      "from": "svc-app",
+      "to": "res-storage",
+      "kind": "mounts",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-etcd-1-2",
+      "from": "i-etcd-1",
+      "to": "i-etcd-2",
+      "kind": "peers",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-etcd-2-3",
+      "from": "i-etcd-2",
+      "to": "i-etcd-3",
+      "kind": "peers",
+      "evidenceRefs": []
+    },
+    {
+      "id": "r-etcd-3-1",
+      "from": "i-etcd-3",
+      "to": "i-etcd-1",
+      "kind": "peers",
+      "evidenceRefs": []
+    }
+  ],
+  "presentation": {
+    "direction": "DOWN",
+    "groupLayouts": {
+      "g-etcd": {
+        "flow": "row"
+      }
+    },
+    "initiallyExpanded": [
+      "g-access",
+      "g-lb",
+      "g-apiserver",
+      "g-etcd",
+      "g-controllers",
+      "g-addon-nodes",
+      "g-app-nodes"
+    ],
+    "order": [
+      "g-access",
+      "res-domain",
+      "g-lb",
+      "res-ingress-lb",
+      "g-apiserver",
+      "g-etcd",
+      "g-controllers",
+      "g-addon-nodes",
+      "g-app-nodes",
+      "res-registry",
+      "res-storage"
+    ],
+    "layers": [
+      [
+        "g-access",
+        "res-domain"
+      ],
+      [
+        "g-lb",
+        "res-ingress-lb"
+      ],
+      [
+        "g-apiserver"
+      ],
+      [
+        "g-etcd"
+      ],
+      [
+        "g-controllers"
+      ],
+      [
+        "g-addon-nodes"
+      ],
+      [
+        "g-app-nodes"
+      ],
+      [
+        "res-registry",
+        "res-storage"
+      ]
+    ]
+  }
+}
