@@ -23,10 +23,15 @@ export function PluginFlowerApprovalDialog(props: {
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal('');
   const [review] = createResource(async () => {
-    const approval: unknown = JSON.parse(String(input.approval_json ?? ''));
-    const result = await fetchSessionJSON<Review>(endpoint, { method: 'POST', body: JSON.stringify({ ...scope, approval }), signal: controller.signal });
-    if (!controller.signal.aborted) props.onPresented();
-    return result;
+    try {
+      const approval: unknown = JSON.parse(String(input.approval_json ?? ''));
+      const result = await fetchSessionJSON<Review>(endpoint, { method: 'POST', body: JSON.stringify({ ...scope, approval }), signal: controller.signal });
+      if (!controller.signal.aborted) props.onPresented();
+      return result;
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
+      return undefined;
+    }
   });
   const cancel = () => { if (!saving()) props.queue.rejectActive(props.entry.id); };
   const confirm = async () => {
@@ -48,7 +53,7 @@ export function PluginFlowerApprovalDialog(props: {
     <div class="space-y-4" data-plugin-flower-approval>
       <p class="font-medium">{props.entry.owner.displayName || props.entry.owner.pluginID}</p>
       <Show when={review.loading}><p role="status">{i18n.t('common.status.loading')}</p></Show>
-      <Show when={error() || review.error}><p role="alert" class="break-words text-sm text-destructive">{error() || String(review.error)}</p></Show>
+      <Show when={error()}><p role="alert" class="break-words text-sm text-destructive">{error()}</p></Show>
       <Show when={review()}>{value => <>
         <p>{i18n.t(value().approved ? 'uiCopy.pluginFlower.approveSelected' : 'uiCopy.pluginFlower.rejectSelected')}</p>
         <For each={value().items}>{item => {

@@ -48,21 +48,26 @@ export function PluginFlowerConfigurationDialog(props: {
   let addedConnection = '';
   const computerProposal = (() => { try { return JSON.parse(String(input.proposal_json ?? '{}')); } catch { return {}; } })();
   const [config, { mutate: updateConfig }] = createResource(async () => {
-    const value = await fetchSessionJSON<Configuration>(`${endpoint}?${new URLSearchParams(scope)}`, { method: 'GET', signal: abort.signal });
-    setModel(value.conversation?.model_id || value.conversation_preferences?.model_id || value.grants.model_id || value.models.current_model);
-    setPermission(value.conversation?.permission_type || value.grants.permission_type || 'approval_required');
-    setTools(value.grants.host_tools ?? []);
-    setSkills(value.grants.skills ?? []);
-    setConnections(value.grants.mcp ?? []);
-    // A proposal selects the initial control only. Save is the sole grant.
-    if (typeof input.proposal_json === 'string') {
-      try {
-        const proposal = JSON.parse(input.proposal_json) as Record<string, unknown>;
-        if (area === 'permissions' && ['readonly', 'approval_required', 'full_access'].includes(String(proposal.permission_type))) setPermission(String(proposal.permission_type));
-        if (area === 'models' && value.models.directory.models.some(item => item.id === proposal.model_id && item.state === 'ready')) setModel(String(proposal.model_id));
-      } catch { /* Malformed proposals leave the authoritative selection intact. */ }
+    try {
+      const value = await fetchSessionJSON<Configuration>(`${endpoint}?${new URLSearchParams(scope)}`, { method: 'GET', signal: abort.signal });
+      setModel(value.conversation?.model_id || value.conversation_preferences?.model_id || value.grants.model_id || value.models.current_model);
+      setPermission(value.conversation?.permission_type || value.grants.permission_type || 'approval_required');
+      setTools(value.grants.host_tools ?? []);
+      setSkills(value.grants.skills ?? []);
+      setConnections(value.grants.mcp ?? []);
+      // A proposal selects the initial control only. Save is the sole grant.
+      if (typeof input.proposal_json === 'string') {
+        try {
+          const proposal = JSON.parse(input.proposal_json) as Record<string, unknown>;
+          if (area === 'permissions' && ['readonly', 'approval_required', 'full_access'].includes(String(proposal.permission_type))) setPermission(String(proposal.permission_type));
+          if (area === 'models' && value.models.directory.models.some(item => item.id === proposal.model_id && item.state === 'ready')) setModel(String(proposal.model_id));
+        } catch { /* Malformed proposals leave the authoritative selection intact. */ }
+      }
+      return value;
+    } catch (cause) {
+      if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
+      return undefined;
     }
-    return value;
   });
   const finishManagement = async () => {
     const slot = managing(); setManaging('');
@@ -101,7 +106,7 @@ export function PluginFlowerConfigurationDialog(props: {
     <div class="space-y-4" data-plugin-flower-configuration>
       <div><p class="font-semibold">{props.entry.owner.displayName || props.entry.owner.pluginID}</p><p class="mt-1 text-sm text-muted-foreground">{i18n.t('uiCopy.pluginFlower.scope')}</p></div>
       <Show when={config.loading}><p role="status">{i18n.t('common.status.loading')}</p></Show>
-      <Show when={error() || config.error}><p role="alert" class="break-words text-sm text-destructive">{error() || String(config.error)}</p></Show>
+      <Show when={error()}><p role="alert" class="break-words text-sm text-destructive">{error()}</p></Show>
       <Show when={config()}>{current => <fieldset disabled={saving()} class="space-y-3">
         <legend class="mb-3 font-medium">{area ? i18n.t(`uiCopy.pluginFlower.${area}`) : ''}</legend>
         <Show when={area === 'models'}><SettingsSelect value={model()} ariaLabel={i18n.t('uiCopy.pluginFlower.models')} onOptionSelect={option => setModel(option.value)} options={current().models.directory.models.map(item => ({ value: item.id, label: item.label || item.id, disabled: item.state !== 'ready' }))} /></Show>
@@ -143,17 +148,18 @@ function MCPChoice(props: { scope: Record<string, string>; slot: { id: string; d
     const selected = props.value!;
     return fetchSessionJSON<Catalog>(endpoint, { method: 'POST', signal: props.signal, body: JSON.stringify({ ...props.scope, connection_id: selected.id, revision: selected.revision, input: { operation: 'catalog/read' } }) });
   });
+  const currentCatalog = () => catalog.error ? undefined : catalog();
   const toggle = (items: string[] | undefined, value: string, selected: boolean) => selected ? [...new Set([...(items ?? []), value])] : (items ?? []).filter(item => item !== value);
   return <section class="space-y-3 rounded-lg border p-3">
     <div><p class="font-medium">{props.slot.id}</p><p class="text-xs text-muted-foreground">{props.slot.description}</p></div>
     <SettingsSelect value={props.value?.id ?? ''} ariaLabel={props.slot.id} onOptionSelect={option => selectConnection(option.value)} options={[{ value: '', label: i18n.t('uiCopy.pluginFlower.noSelection') }, ...props.config.mcp.filter(server => !server.native_slot || server.native_slot === props.slot.id).map(server => ({ value: server.id, label: server.name || server.id, disabled: !server.enabled || !server.checked_at }))]} />
     <Show when={props.config.can_manage_connections}><button type="button" class="rounded-md border px-3 py-2 text-sm" onClick={props.onManage}>{i18n.t('uiCopy.pluginFlower.manageConnections')}</button></Show>
     <Show when={props.value}>
-      <For each={(catalog()?.tools ?? props.config.mcp_tools.filter(tool => tool.namespace === props.value?.id))}>{tool => <Choice label={tool.description || tool.name} selected={props.value?.access.tool_digests?.[tool.name] === tool.schema_digest} onChange={selected => {
+      <For each={(currentCatalog()?.tools ?? (catalog.error ? [] : props.config.mcp_tools.filter(tool => tool.namespace === props.value?.id)))}>{tool => <Choice label={tool.description || tool.name} selected={props.value?.access.tool_digests?.[tool.name] === tool.schema_digest} onChange={selected => {
         const next = { ...props.value!.access.tool_digests }; if (selected) next[tool.name] = tool.schema_digest; else delete next[tool.name]; update({ ...props.value!.access, tool_digests: next });
       }} />}</For>
       <Show when={catalog.error}><p role="alert" class="text-xs text-destructive">{String(catalog.error)}</p></Show>
-      <Show when={catalog()}>{items => <>
+      <Show when={currentCatalog()}>{items => <>
         <For each={items().resources}>{resource => <Choice label={resource.name || resource.uri} description={resource.uri} selected={props.value?.access.resource_uris?.includes(resource.uri) ?? false} onChange={selected => update({ ...props.value!.access, resource_uris: toggle(props.value!.access.resource_uris, resource.uri, selected) })} />}</For>
         <For each={items().templates}>{template => <Choice label={template.name || template.uriTemplate} description={i18n.t('uiCopy.pluginFlower.templateScope', { uri: template.uriTemplate })} selected={props.value?.access.resource_templates?.some(item => item.uri === template.uriTemplate) ?? false} onChange={selected => update({ ...props.value!.access, resource_templates: [...(props.value!.access.resource_templates ?? []).filter(item => item.uri !== template.uriTemplate), ...(selected ? [{ uri: template.uriTemplate }] : [])] })} />}</For>
         <For each={items().prompts}>{prompt => <Choice label={prompt.name} description={prompt.description} selected={props.value?.access.prompt_names?.includes(prompt.name) ?? false} onChange={selected => update({ ...props.value!.access, prompt_names: toggle(props.value!.access.prompt_names, prompt.name, selected) })} />}</For>

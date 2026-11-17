@@ -13,10 +13,11 @@ vi.mock('@floegence/floe-webapp-core/ui', () => ({ Button: (props: JSX.ButtonHTM
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.replaceChildren(); vi.clearAllMocks(); });
 
-async function mount(armed = true) {
+async function mount(armed = true, loadError = '') {
   api.mockImplementation(async (_path: string, init: RequestInit) => init.method === 'POST' ? {
     review_id: 'review', approved: true, items: [{ interaction: { id: 'canonical', approval: { label: 'Apply change' } }, method: 'document.apply', arguments: { value: 'actual arguments' }, plan: { summary: 'Actual preflight plan' } }],
   } : { reviewed: true });
+  if (loadError) api.mockRejectedValueOnce(new Error(loadError));
   const queue = createPluginConfirmationQueue();
   const owner = { pluginID: 'document', pluginInstanceID: 'installation', surfaceID: 'panel', canConfirm: () => true };
   const pending = Promise.resolve(queue.createHandler(owner)({ requestId: 'approve', method: 'agent.conversation.approve', requestHash: 'request', planHash: 'plan', confirmationTokenId: 'token', signal: new AbortController().signal,
@@ -25,7 +26,8 @@ async function mount(armed = true) {
   const presented = vi.fn();
   const entry = queue.active()!;
   dispose = render(() => <PluginFlowerApprovalDialog entry={entry} queue={queue} onPresented={presented} approvalArmed={() => armed} />, container);
-  await vi.waitFor(() => expect(presented).toHaveBeenCalledTimes(1));
+  if (loadError) await vi.waitFor(() => expect(container.querySelector('[role=alert]')?.textContent).toContain(loadError));
+  else await vi.waitFor(() => expect(presented).toHaveBeenCalledTimes(1));
   return { container, pending, queue };
 }
 it('presents canonical arguments and preflight before authorizing the exact review', async () => {
@@ -37,6 +39,13 @@ it('presents canonical arguments and preflight before authorizing the exact revi
   container.querySelector<HTMLButtonElement>('[data-plugin-flower-approve]')!.click();
   await expect(pending).resolves.toEqual({ confirmed: true });
   expect(JSON.parse(api.mock.calls.find(([, input]) => input.method === 'PUT')![1].body)).toEqual({ installation: 'installation', binding_id: 'binding', conversation_id: 'conversation', review_id: 'review' });
+});
+it('keeps a failed initial review visible and cancellable without authorizing', async () => {
+  const { container, pending } = await mount(true, 'AI service is unavailable');
+  expect(container.querySelector<HTMLButtonElement>('[data-plugin-flower-approve]')!.disabled).toBe(true);
+  [...container.querySelectorAll('button')].find(button => button.textContent === 'common.actions.cancel')!.click();
+  await expect(pending).resolves.toEqual({ confirmed: false });
+  expect(api.mock.calls.filter(([, input]) => input.method === 'PUT')).toHaveLength(0);
 });
 it('keeps replacement approvals inert and cancellation does not authorize', async () => {
   const { container, pending } = await mount(false);

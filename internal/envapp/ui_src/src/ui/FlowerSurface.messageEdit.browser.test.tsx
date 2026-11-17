@@ -529,7 +529,7 @@ describe('Flower latest message editing', () => {
   Object.defineProperty(picker,'files',{configurable:true,value:[new File(['test'],'notes.txt',{type:'text/plain'})]});picker.dispatchEvent(new Event('change',{bubbles:true}));
   await waitFor(()=>!!surface.querySelector('[data-attachment-status="staged_ready"]'));send(surface);
   await waitFor(()=>edit.mock.calls.length===1);
-  expect(scope).toHaveBeenCalledWith('edit-message');expect(upload).toHaveBeenCalledOnce();
+  expect(scope).toHaveBeenCalledWith('edit-message', { kind: 'thread' });expect(upload).toHaveBeenCalledOnce();
   expect(edit.mock.calls[0]![1]).toMatchObject({item_id:'user:old',attachment_ids:['added'],retained_reference_ids:['ref-old'],staging_scope:{staging_scope_id:'edit-scope',target_id:'edit-message'}});
  });
 

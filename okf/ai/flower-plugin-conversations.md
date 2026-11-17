@@ -17,7 +17,7 @@ Consume coordinated ReDevPlugin 3.31.1/Floe 0.101.44. Register contracts 1.1.0 a
 
 The closed redeven.flower.client/1 catalog provides history, model/reasoning, pins, queue/edit/fork, Goal/compaction, files, input/approval, live state and computer interaction. Byte schemas match JSON Base64. Host export handles empty/binary files up to 16 MiB. Workspace reads require file_read; creation adds file_write/full_access and Git filesystem coordination. Favorites and model/reasoning/directory preferences belong to the binding; revision conflicts fail without replay. Creation freezes only binding defaults, never ordinary personal defaults.
 
-Trusted parent dialogs own grants, connection/provider management, mandatory native approval and official computer settings. Never disclose host credentials/confirmation IDs. Computer actions resolve the owned conversation; reread access and exact target after confirmation.
+Trusted parent dialogs own grants, connection/provider management, mandatory native approval and official computer settings. Their routes acquire generation leases after permission checks; load failures stay visible and cancellable. Never disclose host credentials/confirmation IDs. Computer actions resolve the owned conversation; reread access and exact target after confirmation.
 
 ## Isolation and lifetime
 

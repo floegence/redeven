@@ -14,11 +14,12 @@ vi.mock('./PluginFlowerConnectionManager', () => ({ default: (props: { onAdded: 
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.replaceChildren(); vi.clearAllMocks(); });
 
-async function mount() {
+async function mount(loadError = '') {
   api.mockImplementation(async (_path: string, input: RequestInit) => input.method === 'GET' ? {
     revision: 7, profile: { host_tools: ['terminal_exec', 'file_apply_patch'] }, grants: { host_tools: ['terminal_exec'] },
     models: { current_model: 'provider/model', directory: { models: [] } }, skills: [], mcp: [], mcp_tools: [],
   } : { revision: 8, available: true, unavailable_reasons: [] });
+  if (loadError) api.mockRejectedValueOnce(new Error(loadError));
   const queue = createPluginConfirmationQueue();
   const owner = { pluginID: 'device', pluginInstanceID: 'installation', surfaceID: 'panel', canConfirm: () => true };
   const pending = Promise.resolve(queue.createHandler(owner)({ requestId: 'configure', method: 'agent.conversation.configure', requestHash: 'request', planHash: 'plan', confirmationTokenId: 'token', signal: new AbortController().signal,
@@ -27,9 +28,18 @@ async function mount() {
   let armed = false;
   const entry = queue.active()!;
   dispose = render(() => <PluginFlowerConfigurationDialog entry={entry} queue={queue} onPresented={() => { armed = true; }} approvalArmed={() => armed} />, container);
-  await vi.waitFor(() => expect(container.querySelectorAll('input')).toHaveLength(2));
+  if (loadError) await vi.waitFor(() => expect(container.querySelector('[role=alert]')?.textContent).toContain(loadError));
+  else await vi.waitFor(() => expect(container.querySelectorAll('input')).toHaveLength(2));
   return { container, pending, queue };
 }
+
+it('keeps an initial configuration failure visible and cancellable', async () => {
+  const { container, pending } = await mount('AI service is unavailable');
+  expect(container.querySelector<HTMLButtonElement>('[data-plugin-flower-save]')!.disabled).toBe(true);
+  [...container.querySelectorAll('button')].find(button => button.textContent === 'common.actions.cancel')!.click();
+  await expect(pending).resolves.toEqual({ confirmed: false });
+  expect(api.mock.calls.filter(([, input]) => input.method === 'PUT')).toHaveLength(0);
+});
 
 it('keeps a plugin proposal untrusted and saves only the reviewed selection', async () => {
   const { container, pending } = await mount();

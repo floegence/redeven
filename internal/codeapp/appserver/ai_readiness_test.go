@@ -187,6 +187,37 @@ func TestAIReadinessRoutesUseOneLeaseAndOneUnavailableEnvelope(t *testing.T) {
 	}
 }
 
+func TestPluginFlowerTrustedRoutesAcquireOnlyAfterPermission(t *testing.T) {
+	for _, route := range []struct{ method, path string }{
+		{http.MethodPost, "approval"},
+		{http.MethodPut, "approval"},
+		{http.MethodPost, "computer"},
+		{http.MethodPost, "configuration"},
+		{http.MethodPut, "configuration"},
+	} {
+		t.Run(route.method+"/"+route.path, func(t *testing.T) {
+			provider := &controlledAIServiceProvider{service: new(ai.Service), snapshot: AIReadinessSnapshot{State: AIReadinessReady}}
+			endpoint := "/_redeven_proxy/api/plugins/flower/" + route.path
+			reader, origin := newAIReadinessTestServer(t, provider, session.Meta{CanRead: true})
+			denied := serveAIReadinessTestRequest(reader, origin, route.method, endpoint, []byte("{"))
+			if denied.Code != http.StatusForbidden {
+				t.Fatalf("denied response = %d: %s", denied.Code, denied.Body.String())
+			}
+			if acquires, releases, _ := provider.counts(); acquires != 0 || releases != 0 {
+				t.Fatalf("denied request acquired service: %d, %d", acquires, releases)
+			}
+			full, origin := newAIReadinessTestServer(t, provider, session.Meta{CanRead: true, CanWrite: true, CanExecute: true})
+			accepted := serveAIReadinessTestRequest(full, origin, route.method, endpoint, []byte("{"))
+			if accepted.Code != http.StatusBadRequest {
+				t.Fatalf("ready handler response = %d: %s", accepted.Code, accepted.Body.String())
+			}
+			if acquires, releases, _ := provider.counts(); acquires != 1 || releases != 1 {
+				t.Fatalf("ready request lease counts = %d, %d", acquires, releases)
+			}
+		})
+	}
+}
+
 func TestAIReadinessDoesNotBlockSettingsOrSecretRoutes(t *testing.T) {
 	provider := &controlledAIServiceProvider{
 		snapshot: AIReadinessSnapshot{State: AIReadinessBlocked, ReasonCode: "environment_permission_error"},
