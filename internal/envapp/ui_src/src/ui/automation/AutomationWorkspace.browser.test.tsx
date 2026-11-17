@@ -3060,3 +3060,20 @@ it("explains a missing required run choice instead of disabling the submit actio
   await page.getByRole("button",{name:"Run now",exact:true}).click();
   await expect.element(page.getByRole("alert")).toHaveTextContent("Complete the required fields to run. Region");expect(submitted).toBe(false);
 });
+it("takes an unpublished trigger directly to publication without enabling it",async()=>{
+  versionFixture();state.publishedVersion=state.publishedRevision=0;state.versions=[];
+  await mount(1200,true,false);
+  await page.getByRole("button",{name:"Scheduled",exact:true}).click();
+  const inspector=page.getByRole("dialog").filter({has:page.getByRole("button",{name:"Publish version",exact:true})});
+  await inspector.getByRole("button",{name:"Publish version",exact:true}).click();
+  await page.getByRole("dialog",{name:"Publish version",exact:true}).getByRole("button",{name:"Publish version",exact:true}).click();
+  await expect.poll(()=>state.publishedVersion).toBe(1);
+  expect(state.schedule).toBeUndefined();expect(state.runRequest).toBeUndefined();
+});
+it("takes empty workflow run history to publication before a first run",async()=>{
+  versionFixture();state.publishedVersion=state.publishedRevision=0;state.versions=[];
+  await mount(1200,true,false);await page.getByRole("button",{name:"Runs",exact:true}).click();
+  await page.getByRole("button",{name:"Publish version",exact:true}).click();
+  await expect.element(page.getByRole("dialog",{name:"Publish version",exact:true})).toBeVisible();
+  expect(state.runRequest).toBeUndefined();
+});

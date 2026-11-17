@@ -34,3 +34,7 @@
 .automation-publication-ready p { margin: 0; font-size: 13px; line-height: 1.8; color: var(--muted-foreground); }
 @container (max-width: 440px) { .automation-review-options { grid-template-columns: minmax(0,1fr); } }
 @media (prefers-reduced-motion: reduce) { .automation-review-options > section { transition: none; } }
+.automation-review-progress progress { appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--muted); }
+.automation-review-progress progress::-webkit-progress-bar { background: var(--muted); }
+.automation-review-progress progress::-webkit-progress-value { background: var(--foreground); border-radius: 999px; }
+.automation-review-progress progress::-moz-progress-bar { background: var(--foreground); border-radius: 999px; }

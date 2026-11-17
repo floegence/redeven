@@ -35,6 +35,7 @@ const response = (input: RequestInfo | URL) => {
   if (path.endsWith('/options')) return json({ models: [{ id: 'test/model' }], default_directory: '/work' });
   if (path.endsWith('/workflows')) return json([workflow()]);
   if (path.endsWith('/runs')) return json({ items: [] });
+  if (path.endsWith('/latest-edit')) return json(null);
   if (path.endsWith('/schedule')) return json(null);
   if (path.endsWith('/schedule-history')) return json([]);
   if (path.endsWith('/workflows/saved')) return json(workflow());
