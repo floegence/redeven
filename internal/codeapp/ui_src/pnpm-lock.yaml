@@ -21,8 +21,8 @@ importers:
   .:
     dependencies:
       '@floegence/floe-webapp-boot':
-        specifier: 0.101.46
-        version: 0.101.46
+        specifier: 0.101.47
+        version: 0.101.47
       '@floegence/flowersec-core':
         specifier: 5.12.0
         version: 5.12.0
@@ -250,8 +250,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@floegence/floe-webapp-boot@0.101.46':
-    resolution: {integrity: sha512-KlnIZMzPIzKra5m+wONe8hwp6/5z38XGN4NpEpclAA97vO+4AU4DzFWIhz9SAWLsqXxE9x7V25V1i6S47dZRdQ==}
+  '@floegence/floe-webapp-boot@0.101.47':
+    resolution: {integrity: sha512-y/R34aCnw9Jk74IWpcvGkjIt23oKi2uqqr+uZoG2FpHBKluGMqUChTSmIqfyyya/8mOi0hdVOtxzD+TTbCiYTw==}
     engines: {node: '>=24.20.0'}
 
   '@floegence/flowersec-core@5.12.0':
@@ -1205,7 +1205,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@floegence/floe-webapp-boot@0.101.46':
+  '@floegence/floe-webapp-boot@0.101.47':
     dependencies:
       '@floegence/flowersec-core': 5.12.0
       '@noble/hashes': 2.4.0

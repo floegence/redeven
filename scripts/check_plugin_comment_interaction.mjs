@@ -31,7 +31,13 @@ async function measureTransition(selector, action) {
 page.on('pageerror', error => report.errors.push(error.message));
 // Exercise the production capture pipeline against real browser pixels. Native
 // Electron capture is qualified separately by check-plugin-comment-capture.
-await page.exposeFunction('captureCommentPixels', async region => [...await page.screenshot({ clip: region })]);
+let releaseFirstCapture;
+const firstCaptureReady = new Promise(resolve => { releaseFirstCapture = resolve; });
+let captures = 0;
+await page.exposeFunction('captureCommentPixels', async region => {
+  if (++captures === 1) await firstCaptureReady;
+  return [...await page.screenshot({ clip: region })];
+});
 await page.addInitScript(() => {
   window.redevenDesktopShell = { captureScreenshot: async ({ region }) => ({ png: new Uint8Array(await window.captureCommentPixels(region)) }) };
 });
@@ -56,6 +62,7 @@ try {
   await expect(page.locator('[data-plugin-comment-hover]')).toContainText('h1');
   await target.hover();
   const outline = page.locator('[data-plugin-comment-hover]');
+  await expect(target).toHaveCSS('cursor', 'default');
   await expect(outline).toBeVisible();
   await expect(outline).toContainText('button');
   const box = await target.boundingBox();
@@ -64,11 +71,17 @@ try {
   for (const key of ['x','y','width','height']) assert.ok(Math.abs(box[key] - highlighted[key]) < 2, `Live ${key} matches actual DOM`);
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-hover-light.png') });
   await target.click();
+  await expect.poll(() => captures).toBe(1);
+  await expect(target).toHaveCSS('cursor', 'default');
+  await target.click();
+  await expect(target).toHaveText('Count 0');
+  assert.equal(captures, 1, 'Input during acquisition cannot recapture or activate the plugin');
+  releaseFirstCapture();
   const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
   await expect(editor).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
   await expect(target).toHaveText('Count 0');
-  await editor.fill('Make this button clearer');
+  await expect(page.getByRole('button', { name: 'Add comment', exact: true })).toBeEnabled();
   await expect(page.locator('.plugin-comment-target-line')).toContainText('button');
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-selected-light.png') });
   report.assertions.push('Visible labeled entry; real pointer hover highlights the exact DOM; selection captures without activating the plugin');
@@ -83,10 +96,21 @@ try {
   await page.mouse.move(canvasBox.x + canvasBox.width * .8, canvasBox.y + canvasBox.height * .65, { steps: 8 });
   await page.mouse.up();
   await expect(editor).toBeVisible();
+  await expect(page.locator('.plugin-comment-count')).toHaveText('2');
+  await expect(canvas).toHaveCSS('cursor', 'default');
+  await expect(canvas.locator('[data-annotation-index="0"] text')).toHaveCSS('cursor', 'default');
+  await expect(page.getByRole('button', { name: 'Add comment', exact: true })).toHaveCSS('cursor', 'default');
+  await expect(page.getByRole('button', { name: 'Send comments (2)', exact: true })).toBeDisabled();
   await editor.fill('More breathing room');
+  await page.getByRole('group', { name: 'Comments', exact: true }).getByRole('button', { name: 'Comment 1', exact: true }).click();
+  await expect(editor).toHaveValue('');
+  await expect(page.locator('.plugin-comment-target-line')).toContainText('button');
+  await editor.fill('Make this button clearer');
+  await page.getByRole('group', { name: 'Comments', exact: true }).getByRole('button', { name: 'Comment 2', exact: true }).click();
   await page.getByRole('button', { name: 'Close comment', exact: true }).click();
   await page.getByRole('button', { name: 'Undo comment change', exact: true }).click();
   await expect(page.locator('.plugin-comment-count')).toHaveText('1');
+  await expect(editor).toHaveValue('Make this button clearer');
   await page.getByRole('button', { name: 'Redo comment change', exact: true }).click();
   await expect(page.locator('.plugin-comment-count')).toHaveText('2');
   await expect(editor).toHaveValue('More breathing room');
@@ -96,9 +120,10 @@ try {
   await page.getByRole('button', { name: 'Undo comment change', exact: true }).click();
   await expect(page.locator('.plugin-comment-count')).toHaveText('2');
   await expect(editor).toHaveValue('More breathing room');
-  report.assertions.push('Image-only second region; undo and redo preserve text; cancel all returns to live DOM hover and can itself be undone');
+  report.assertions.push('Multiple regions can be placed before writing; later descriptions retain the first DOM target and image-only second region; undo/redo preserve text and cancellation returns to live hover');
   await page.getByRole('button', { name: 'Exit comment mode', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume comments', exact: false })).toBeVisible();
+  await expect(target).toHaveCSS('cursor', 'pointer');
   await target.click(); await expect(frame.getByRole('button', { name: 'Count 1', exact: true })).toBeVisible();
   await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
@@ -129,9 +154,14 @@ try {
   await expect(editor).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
   await page.getByRole('button', { name: 'Close comment', exact: true }).click();
+  await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
+  await expect(page.locator('.plugin-comment-count')).toHaveText('1');
+  await page.locator('.plugin-comment-frozen-canvas [data-annotation-index="0"] text').click();
+  await expect(editor).toHaveValue('');
+  await page.getByRole('button', { name: 'Remove comment 1', exact: true }).click();
   await expect(page.locator('.plugin-comment-frozen-canvas')).toHaveCount(0);
   await target.hover(); await expect(outline).toBeVisible();
-  report.assertions.push('Narrow dark layout keeps labeled entry and recovery controls; closing an empty accidental selection restores live hover');
+  report.assertions.push('Narrow dark layout retains unwritten markers when closing the editor; explicit removal of the final marker restores live inspection');
   const region = await frame.locator('.metrics').boundingBox();
   await page.mouse.move(region.x + 8, region.y + 8); await page.mouse.down();
   await page.mouse.move(region.x + region.width - 8, region.y + region.height - 8, { steps: 8 }); await page.mouse.up();
@@ -149,26 +179,49 @@ try {
   await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await page.getByRole('button', { name: '评论', exact: true }).click();
+  await expect(target).toHaveCSS('cursor', 'default');
   await target.hover(); await expect(outline).toBeVisible();
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-hover-zh-CN.png') });
   await target.click(); await expect(page.locator('.plugin-comment-attachment-image img')).toBeVisible();
-  await page.locator('.plugin-snapshot-comment textarea').fill('让这个按钮更醒目，并与整体界面保持一致。');
+  const descriptions = ['让这个按钮更醒目，并与整体界面保持一致。', '调整这片区域的间距。', '优化这里的文字对比度。'];
+  for (const rect of [{ x: .55, y: .4, width: .25, height: .2 }, { x: .2, y: .7, width: .25, height: .15 }]) {
+    await page.getByRole('button', { name: '添加评论', exact: true }).click();
+    await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + box.width * rect.x, box.y + box.height * rect.y); await page.mouse.down();
+    await page.mouse.move(box.x + box.width * (rect.x + rect.width), box.y + box.height * (rect.y + rect.height), { steps: 8 }); await page.mouse.up();
+    await expect(page.locator('.plugin-snapshot-comment textarea')).toBeVisible();
+  }
+  await expect(page.locator('.plugin-comment-count')).toHaveText('3');
+  await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-multiple-unwritten-zh-CN.png') });
+  for (let index = 0; index < descriptions.length; index++) {
+    await page.locator('.plugin-comment-number-strip button').nth(index).click();
+    await expect(page.locator('.plugin-snapshot-comment textarea')).toHaveValue('');
+    await page.locator('.plugin-snapshot-comment textarea').fill(descriptions[index]);
+    if (index < descriptions.length - 1) await expect(page.locator('.floe-prompt-card-submit')).toBeDisabled();
+  }
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-selected-zh-CN.png') });
   await page.locator('.floe-prompt-card-submit').click();
   await expect.poll(() => page.locator('#submission').textContent()).not.toBe('');
   const sent = JSON.parse(await page.locator('#submission').textContent());
   const visual = JSON.parse(sent.context.context[0].content).visual_comment;
   assert.equal(visual.comments[0].dom_target.tag, 'button');
-  assert.equal(visual.comments[0].marker, 1);
+  assert.deepEqual(visual.comments.map(comment => comment.marker), [1, 2, 3]);
+  assert.deepEqual(visual.comments.map(comment => comment.text), descriptions);
+  assert.deepEqual(visual.comments.slice(1).map(comment => comment.dom_target), [undefined, undefined]);
+  assert.ok(visual.comments.slice(1).every(comment => comment.annotation.kind === 'rectangle'));
+  assert.equal(sent.prompt, descriptions.map((text, index) => `[${index + 1}] ${text}`).join('\n\n'));
   assert.equal(sent.files[0].sha256, visual.annotated_sha256);
   assert.equal(sent.files[1].sha256, visual.original_sha256);
   await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
   await page.getByRole('button', { name: '评论', exact: true }).click();
+  await expect(target).toHaveCSS('cursor', 'default');
   await target.hover(); await expect(outline).toBeVisible();
-  report.assertions.push('Simplified Chinese entry, comment card and submission work through the same real pointer flow');
+  report.assertions.push('Simplified Chinese flow places three unwritten regions first, fills them by numbered tabs and submits three matching comments on one immutable screenshot');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await page.locator('.plugin-comment-toolbar').evaluate(element => getComputedStyle(element).transitionDuration), '0s');
   assert.equal(await outline.evaluate(element => getComputedStyle(element).transitionDuration), '0s');
+  report.assertions.push('Live inspection, frozen regions, numbered pins and comment controls retain the arrow cursor; Done restores the application pointer');
   report.assertions.push('Reduced motion removes review transitions; accepted UI submission contains matching original and annotated image hashes with the numbered DOM target');
   assert.deepEqual(report.errors, []);
   report.passed = true;
@@ -177,6 +230,7 @@ try {
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-failure.png') });
   throw error;
 } finally {
+  releaseFirstCapture();
   await writeFile(evidence, JSON.stringify(report, null, 2) + '\n');
   await browser.close();
 }

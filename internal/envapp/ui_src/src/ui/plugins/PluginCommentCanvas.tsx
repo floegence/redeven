@@ -69,7 +69,7 @@ export function PluginCommentCanvas(props: {
     <Show when={frozen.mounted() && renderedCapture()}>
       <div ref={setFrozenElement} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
         <ImageAnnotationSurface src={url()} width={renderedCapture()!.width} height={renderedCapture()!.height}
-          label={i18n.t('uiCopy.plugin.creation.frozenFrame')} annotations={annotations()} marker={annotations().length + 1}
+          label={i18n.t('uiCopy.plugin.creation.frozenFrame')} annotations={annotations()} marker={annotations().length + 1} cursor="default"
           onSelect={index => props.onSelect(placedComments()[index].index)} onChange={props.onAdd} disabled={props.sending} />
       </div>
     </Show>

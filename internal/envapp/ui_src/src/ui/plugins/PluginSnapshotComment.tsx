@@ -116,7 +116,7 @@ export function PluginSnapshotComment(props: {
       containsTarget={target => target instanceof Element && Boolean(target.closest('.plugin-comment-detail, .plugin-comment-frozen-canvas, .plugin-comment-toolbar'))}
       attachment={attachment()}
       tools={<>
-        <Button size="sm" variant="ghost" icon={Plus} class="plugin-comment-add" disabled={!url() || locked() || !active().text.trim() || draft().comments.length >= PLUGIN_COMMENT_LIMIT}
+        <Button size="sm" variant="ghost" icon={Plus} class="plugin-comment-add" disabled={!url() || locked() || draft().comments.length >= PLUGIN_COMMENT_LIMIT}
           onClick={props.onClose}>{i18n.t('uiCopy.plugin.creation.addComment')}</Button>
         <Show when={!draft().capture}><Button size="sm" variant="ghost" icon={Camera} aria-label={i18n.t('uiCopy.plugin.creation.retakeScreenshot')} disabled={locked()} onClick={props.onCapture} /></Show>
         <Button size="sm" variant="ghost" icon={Trash2} disabled={locked()} aria-label={i18n.t('uiCopy.plugin.creation.removeComment', { number: activeIndex() + 1 })} onClick={() => props.onRemove(activeIndex())} />
@@ -166,7 +166,7 @@ export function PluginSnapshotComment(props: {
         <Show when={draft().capture && url()}>
           <ImageAnnotationSurface src={url()} width={draft().capture!.width} height={draft().capture!.height} label={i18n.t('uiCopy.plugin.creation.frozenFrame')}
             annotation={reviewAnnotation()} annotations={annotations()} activeIndex={reviewActiveIndex()}
-            marker={reviewMarker()}
+            marker={reviewMarker()} cursor="default"
             onSelect={index => { setAdding(false); props.onSelect(index); detailEditor?.focus({ preventScroll: true }); }}
             onChange={annotation => { if (adding()) { props.onAdd(annotation); setAdding(false); } else props.onAnnotation(annotation); detailEditor?.focus({ preventScroll: true }); }} disabled={annotationDisabled()} panning={annotationPanning()} zoom={zoom()} showAnnotation={showAnnotation()} />
         </Show>

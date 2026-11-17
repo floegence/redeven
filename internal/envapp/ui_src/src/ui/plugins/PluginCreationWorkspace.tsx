@@ -105,7 +105,9 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [commentSaved, setCommentSaved] = createSignal(true);
   const [commentSending, setCommentSending] = createSignal(false);
   const [commentCapturing, setCommentCapturing] = createSignal(false);
-  const liveSelectionEnabled = createMemo(() => commentMode() && !commentDraft().capture && !commentCapturing() && !commentOpen());
+  // Keep input interception and its arrow cursor until the user exits review,
+  // including screenshot acquisition and the frozen image's decode/entry.
+  const previewInspectionEnabled = createMemo(() => props.visible && commentMode());
   const [commentPreparing, setCommentPreparing] = createSignal(false);
   const [commentError, setCommentError] = createSignal('');
   const [annotatedComment, setAnnotatedComment] = createSignal<File>();
@@ -158,10 +160,12 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const addComment = (annotation: ImageAnnotation) => {
     const value = commentDraft();
     if (!value.capture || commentSending()) return;
-    const empty = value.comments.findIndex(comment => !comment.text.trim());
-    if (empty >= 0) {
-      editComment({ ...value, comments: value.comments.map((comment, index) => index === empty ? { id: comment.id, text: '', annotation } : comment) });
-      setActiveComment(empty);
+    // A placed marker is a draft even before its description is written. Only
+    // an unplaced retained draft needs its first region instead of a new comment.
+    const unplaced = value.comments.findIndex(comment => !comment.annotation);
+    if (unplaced >= 0) {
+      editComment({ ...value, comments: value.comments.map((comment, index) => index === unplaced ? { id: comment.id, text: comment.text, annotation } : comment) });
+      setActiveComment(unplaced);
     } else {
       if (value.comments.length >= PLUGIN_COMMENT_LIMIT) { setCommentError(i18n.t('uiCopy.plugin.creation.commentLimit')); setCommentOpen(true); return; }
       editComment({ ...value, comments: [...value.comments, { id: crypto.randomUUID(), text: '', annotation }] });
@@ -201,7 +205,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const closeComment = () => {
     if (commentSending()) return;
     captureAbort?.abort(); captureAbort = undefined; setCommentCapturing(false); setCommentOpen(false); setCommentReviewOpen(false);
-    if (selectedComment().annotation && !selectedComment().text.trim()) removeComment(activeComment());
   };
   const exitCommentMode = () => { closeComment(); setCommentMode(false); setSelectionPreview(undefined); };
   const discardComments = () => {
@@ -217,11 +220,16 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     const source = redo ? commentRedo() : commentUndo(), previous = source.at(-1);
     if (!previous) return;
     const current = { draft: commentDraft(), active: activeComment() };
+    // Structural undo must not erase descriptions written after placement.
+    // Removed comments recover their own text from the history entry.
+    const text = new Map(current.draft.comments.map(comment => [comment.id, comment.text]));
+    const restored = { ...previous.draft, comments: previous.draft.comments.map(comment =>
+      text.has(comment.id) ? { ...comment, text: text.get(comment.id)! } : comment) };
     batch(() => {
       if (redo) { setCommentRedo(source.slice(0, -1)); setCommentUndo(entries => [...entries, current]); }
       else { setCommentUndo(source.slice(0, -1)); setCommentRedo(entries => [...entries, current]); }
       lastCommentEdit = ''; setCommentError(''); setSelectionPreview(undefined);
-      saveComment(previous.draft); setActiveComment(previous.active);
+      saveComment(restored); setActiveComment(previous.active);
       setCommentOpen(Boolean(previous.draft.capture));
       if (!previous.draft.capture) setCommentReviewOpen(false);
     });
@@ -291,9 +299,10 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     if (commentDraft().capture) setCommentOpen(true);
   };
   const observeSelection = (event: PluginSurfaceSelectionEvent) => {
-    if (!props.visible || !commentMode() || commentDraft().capture || commentCapturing() || !event.isCurrent()) return;
-    if (event.phase === 'cancel') exitCommentMode();
-    else if (event.phase === 'select') { setSelectionPreview(undefined); selectComment(event); }
+    if (!props.visible || !commentMode() || !event.isCurrent()) return;
+    if (event.phase === 'cancel') { exitCommentMode(); return; }
+    if (commentDraft().capture || commentCapturing() || commentOpen()) return;
+    if (event.phase === 'select') { setSelectionPreview(undefined); selectComment(event); }
     else setSelectionPreview(event.bounds ? event : undefined);
   };
   const commentSendable = () => Boolean(props.visible && !applying() && !leaving() && !deleting()
@@ -1310,7 +1319,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
                   visible={props.visible && (!narrow() || tab() === 'preview')}
                   onError={fail}
                   onContextMenu={selectComment}
-                  selectionEnabled={liveSelectionEnabled()}
+                  selectionEnabled={previewInspectionEnabled()}
                   onSelection={observeSelection}
                   registerClose={(close) => {
                     setPreviewClose(() => close);
