@@ -1887,7 +1887,7 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		}
 		return r.callMCPWithImages(ctx, toolName, args)
 	}
-	if strings.HasPrefix(toolName, "thread_") {
+	if isThreadQueryTool(toolName) {
 		if r.host.queryThreads == nil {
 			return nil, errors.New("thread query is unavailable")
 		}

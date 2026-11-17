@@ -54,6 +54,23 @@ func toolSuccessSummary(toolName string) string {
 	}
 }
 
+func toolSuccessDetails(toolName string, data any) string {
+	switch toolName {
+	case "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate":
+		// Invocation success does not establish process exit or output coverage.
+		facts, _ := data.(map[string]any)
+		if facts["status"] == terminalProcessStatusRunning {
+			return "Terminal process is still running. Use terminal_read with this process_id to collect needed output."
+		}
+		if facts["completed"] == true {
+			return "Terminal process exited; see status and exit_code. Read any remaining output needed for the task."
+		}
+		return "Terminal process completion is unconfirmed; inspect the observation and available output."
+	default:
+		return "tool execution completed"
+	}
+}
+
 func (h *builtInToolHandler) Execute(ctx context.Context, call ToolCall) (result ToolResult, err error) {
 	if h == nil || h.r == nil {
 		return ToolResult{}, fmt.Errorf("tool handler unavailable")
@@ -111,7 +128,7 @@ func (h *builtInToolHandler) Execute(ctx context.Context, call ToolCall) (result
 			ToolName:    toolName,
 			Status:      toolResultStatusSuccess,
 			Summary:     toolSuccessSummary(toolName),
-			Details:     "tool execution completed",
+			Details:     toolSuccessDetails(toolName, data),
 			Data:        data,
 			Truncated:   truncated,
 			Attachments: append([]ToolAttachment(nil), outcome.Attachments...),

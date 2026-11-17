@@ -3,7 +3,7 @@ type: Integration Contract
 title: Flower canonical thread queries
 tags: [flower, floret, tools, authorization, queries]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -43,6 +43,8 @@ Continue from its returned offset; it is not a global conversation index. Both
 reconstruct readable scope, including canvas/automation restrictions, and
 require exact reference thread membership on every call. References grant no
 authority; source completeness, preview omission and execution stay separate.
+All three tools dispatch through the same explicit thread-query membership check;
+the `thread_` name prefix does not identify the complete tool family.
 
 ## Authorization owner
 
@@ -75,6 +77,9 @@ filters without exposing those filters to Flower's model tools.
 - [Tool contract and adapter](../../internal/ai/thread_query_tools.go).
 - [Retained readers](../../internal/ai/tool_output_read.go) and
   [public-runtime acceptance](../../internal/ai/tool_output_retention_integration_test.go).
+- [Provider-boundary acceptance](../../internal/ai/tool_evidence_integration_test.go)
+  executes an advertised `tool_output_search`, reads its matched byte range with
+  `thread_read`, and verifies the previously omitted UTF-8 source at the model.
 - [Browsing validation](../../internal/ai/thread_query_tools_test.go) and
   [scope/cursor tests](../../internal/ai/thread_reference_query_test.go).
   [dependency boundary gate](../../scripts/check_floret_dependency_boundary.sh).

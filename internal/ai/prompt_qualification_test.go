@@ -159,6 +159,7 @@ func promptQualificationCases() []promptQualificationCase {
 	}
 	cases = append(cases, patchPromptQualificationCases()...)
 	cases = append(cases, toolGuidanceQualificationCases()...)
+	cases = append(cases, evidencePromptQualificationCases()...)
 	for i := range cases {
 		tc := &cases[i]
 		switch tc.name {

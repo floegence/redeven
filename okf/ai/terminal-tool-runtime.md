@@ -18,6 +18,13 @@ not termination. Commands have a disclosed 30-minute lifetime. Terminate/Service
 shutdown stop owned processes; cancellation during initial exec wait stops the
 command, while later read cancellation preserves it.
 
+A successful tool invocation does not establish process completion. Result details
+use the existing process facts to distinguish still running, exited and unconfirmed
+completion; `status`/`exit_code` retain their meanings. Completion also does not
+establish that the model has read all output. Read remaining pages when the task
+needs them; sufficient inline evidence needs no extra read. Output limits remain
+context-protection backstops, with existing budgets and retained-source ownership.
+
 Simple text/rule reads and discovery use shared [file tools](tool-permission-runtime.md#file-inspection).
 Shell remains available for pipelines/specialized formats; browser previews use
 managed discover/select/exec. Guidance never changes ownership or permission.
@@ -94,6 +101,9 @@ status or provider dispatch.
 - [Passive completion](../../internal/ai/terminal_delivery_integration_test.go):
   real PTY success, failure, cancellation, runtime limit, explicit read, shutdown,
   large/synchronous output, original-tool Activity, restart and user follow-up.
+- [Provider-boundary evidence](../../internal/ai/tool_evidence_integration_test.go):
+  gated running process, truthful invocation details, incremental output through
+  exit, and search/read of a retained middle omitted from the initial overview.
 - [PTY retention](../../internal/ai/terminal_output_retention_test.go): exact
   hash, live/sealed pages, start/middle/end, model search, UI source, restart/Fork,
   lock responsiveness and pre-read authorization. `FLORET_OUTPUT_QUALIFICATION=1`

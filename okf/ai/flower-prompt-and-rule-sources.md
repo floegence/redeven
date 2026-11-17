@@ -53,6 +53,12 @@ require trace review; file counts alone are not a quality verdict. Set
 `REDEVEN_FLOWER_OUTPUT_CHOICE_E2E=1`, the existing prompt provider/source-state and
 fresh report-directory variables, and `REDEVEN_FLOWER_PROMPT_REPEATS` (1–5).
 
+Conclusions rely on content actually read;
+running results, completion notices and truncated previews require further reads
+only when needed for the task. Observations, inferences and unverified advice stay
+distinct. Sufficient evidence needs no extra read. This adds no prescribed
+workflow or output form and remains within the existing 2,000-byte budget.
+
 Default discovery still has three computer entry points. Definitions allow loops,
 conditions and multiple pages within the existing budget. Selection/help responses
 own exact signatures, snapshot shape, document-bound refs, automatic image output,
@@ -70,5 +76,10 @@ Redeven owns Flower's product identity, output guidance and tool adaptation. Pub
 - redeven:internal/ai/prompt_builder_tool_routing_test.go
 - redeven:internal/ai/output_surface_integration_test.go
 - redeven:internal/ai/output_choice_qualification_test.go
+- [Evidence qualification](../../internal/ai/tool_evidence_qualification_test.go)
+  checks running results, body-free completion notices, omitted previews and
+  sufficient inline evidence. The configured-provider lane tests next-step
+  behavior; [Service acceptance](../../internal/ai/tool_evidence_integration_test.go)
+  verifies real dispatch and output retrieval separately.
 
 Managed skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.

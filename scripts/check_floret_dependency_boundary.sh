@@ -87,7 +87,8 @@ if rg -n --glob '*.go' --glob '!**/*_test.go' 'WithAgentManualCompactions|Manual
 fi
 require_source internal/ai/stop_thread.go 'typed.Cancel'
 require_source internal/ai/queue.go 'flruntime.ThreadQueueController'
-require_source internal/ai/queue.go 'controller.SendQueuedNow'
+require_source internal/ai/queue.go 'flruntime.ThreadSteeringController'
+require_source internal/ai/queue.go 'controller.SteerQueued'
 require_source internal/ai/queue.go 'editor.EditQueued'
 require_source internal/ai/approval_command.go '.Respond('
 require_source internal/ai/retry_thread_continuation.go '.Retry('
