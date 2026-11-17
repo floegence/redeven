@@ -1052,6 +1052,8 @@
 }
 
 .container-compact-filter, .container-compact-more { display: none; }
+.container-compact-filter-trigger { position: relative; display: flex; align-items: center; justify-content: center; height: 44px; width: 44px; border-radius: 6px; cursor: pointer; }
+.container-compact-filter-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); top: 6px; right: 6px; }
 @container containers (width < 768px) {
   .container-resource-toolbar { flex-wrap: nowrap; gap: 8px; min-height: 44px; }
   .container-resource-toolbar .container-search-control { width: auto; min-width: 128px; flex: 1 1 128px; }
@@ -1060,8 +1062,6 @@
   .container-resource-toolbar .container-column-picker,
   .container-resource-toolbar .container-charts-toggle { display: none; }
   .container-compact-filter, .container-compact-more { display: block; flex-shrink: 0; }
-  .container-compact-filter-trigger { position: relative; display: flex; align-items: center; justify-content: center; height: 44px; width: 44px; border-radius: 6px; cursor: pointer; }
-  .container-compact-filter-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); top: 6px; right: 6px; }
   .container-toolbar-actions { gap: 8px; margin: 0; }
   .container-resource-toolbar button { min-width: 44px; height: 44px; padding: 0; }
   .container-resource-toolbar button > svg { margin: 0; }
