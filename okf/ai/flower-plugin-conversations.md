@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Flower conversations embedded in user plugins
 tags: [flower, plugins, capabilities, isolation]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -23,6 +23,10 @@ Trusted parent dialogs own grants, connection/provider management, mandatory nat
 
 pluginflower owns bindings, immutable membership, drafts/outbox and lifecycle/cleanup receipts, never messages. Bind before visibility. Ordinary list/search/direct/history/events/files/computer/orphan paths exclude plugin roots/descendants; guessed IDs and other bindings grant no access.
 
+Author previews register the same published conversation capability and official view as installed plugins. Each released `authoring.Environment` retains its own Host, grants, package instance and session validation. The shared Flower adapter routes native methods, confirmations and MCP resources by that environment's current preview instance; it never retries a failed dispatch on the installed Host. The in-memory environment registration ends with its Host and is rebuilt from the released snapshot on reopen. Automation work authority stays unavailable in previews.
+
+Preview audit IDs are local to each isolated platform store, so product lifecycle receipts include the preview instance as well as the event ID. Installed receipt identities remain unchanged. Draft deletion first uninstalls only its preview with `DeleteData` through the published Host, then closes/removes the workspace. Actual audit outcomes drive the existing canonical conversation cleanup; interrupted removal resumes without reinstalling or affecting the formally installed copy.
+
 Integration.Close owns observers/reconciliation independently of the canceled construction deadline. View close detaches observation without canceling work. Drafts/files survive fresh origins; flush before close and retain conflicting intent. Unknown sends retain original request identity for authoritative lookup, without replay/replacement creation. Scoped cursors reconnect with current-state reset, not a journal.
 
 Retain uninstall seals history/clears grants; purge records cleanup before canonical deletion. Recovery exchanges both datasets once by verified plan hash. Unknown receipts seal exact binding IDs; original-plan successful commit/status reconciles regardless of audit order. Reinstall cannot resolve uncertainty. Resume cleanup before Floret activation; upstream stores stay opaque.
@@ -36,5 +40,7 @@ Profiles declare methods/Skills and role-selected user Skills. MCP binds exact I
 [MCP runtime](mcp-runtime.md) owns content/local OAuth and explicit unsupported capability flags. Background scheduling is separately authorized, never a retained browser session.
 
 # Evidence
+
+[Author preview regressions](../../internal/redevpluginintegration/author_flower_test.go) cover capability admission, independent grants/history, observer revocation, reopen identity and idempotent deletion. Shared native-method and MCP tests run against both installed and author Hosts. `REDEVEN_AUTHOR_FLOWER_BROWSER=1` enables `TestAuthorFlowerBrowser`: a deterministic provider drives the real author workspace, published SDK, official Flower view, native method and trusted mandatory approval; reload and 390px layout checks retain evidence under `REDEVEN_AUTHOR_FLOWER_REPORT_DIR`. No user state or model credentials are used.
 
 plugin_conversation_*/pluginflower tests cover authority, quotas, lifecycle and uncertain effects. Installed tests cover native methods, stdio/HTTP MCP, legacy contracts and recovery; browsers cover drafts, OAuth/computer management and exports. Opt-in TestInstalledPluginFlowerRealDeepSeek verifies unchanged source-profile hashes, public SDK/official bundle, mandatory approval, receipt loss and fresh-origin draft/files. Its parent is a fixture. `check_plugin_flower_product.mjs` separately installs the exported package into an isolated real binary and checks production approval, hidden history and restart persistence. [Full long-thread qualification](../operations/flower-long-thread-gate.md) remains mandatory and separate.

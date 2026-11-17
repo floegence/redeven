@@ -47,6 +47,12 @@ func TestInstalledFlowerMCPProcessHelper(t *testing.T) {
 }
 
 func TestInstalledPluginFlowerNativeMCPUsesPlatformResources(t *testing.T) {
+	qualifyConversationNativeMCP(t, false)
+}
+func TestAuthorFlowerNativeMCPUsesPlatformResources(t *testing.T) {
+	qualifyConversationNativeMCP(t, true)
+}
+func qualifyConversationNativeMCP(t *testing.T, preview bool) {
 	for _, transport := range []string{"stdio", "streamable_http"} {
 		t.Run(transport, func(t *testing.T) {
 			var requests atomic.Int32
@@ -89,7 +95,29 @@ func TestInstalledPluginFlowerNativeMCPUsesPlatformResources(t *testing.T) {
 					m["surfaces"].([]any)[0].(map[string]any)["web"].(map[string]any)["network"] = []any{map[string]any{"connector_id": "board", "transport": "http", "operations": []string{"http_stream"}, "http_methods": []string{"GET", "POST", "DELETE"}}}
 				}
 			}
+			if preview {
+				configure := fixture.configure
+				fixture.configure = func(options *Options) {
+					if configure != nil {
+						configure(options)
+					}
+					configureAuthorConversation(t, options)
+				}
+			}
 			f := newInstalledConversationFixtureWith(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}, "fixture", fixture)
+			if preview {
+				d, ctx, owner, artifact := stageAuthorConversation(t, f, "native-mcp-preview")
+				env, err := f.integration.author.environment(ctx, owner, d.WorkspaceID, f.meta)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = env.Apply(ctx, artifact.ID); err != nil {
+					t.Fatal(err)
+				}
+				f.installed = env.Snapshot().PluginInstanceID
+				f.ctx = ctx
+				openConversationSurface(t, f, env.Host(), nil)
+			}
 			binding, err := f.call("agent.conversation.bind", map[string]any{"object_key": "board-one", "profile": map[string]any{"id": "assistant", "instructions": "Inspect the board", "methods": []string{}, "mcp_slots": []any{map[string]any{"id": "board", "description": "Board", "required": true}}, "mcp_components": []pluginflower.MCPComponent{component}}})
 			if err != nil {
 				t.Fatal(err)
@@ -109,20 +137,20 @@ func TestInstalledPluginFlowerNativeMCPUsesPlatformResources(t *testing.T) {
 			if requests.Load() != 0 {
 				t.Fatal("ungranted MCP reached resource")
 			}
-			records, err := f.integration.host.ListPlugins(f.ctx)
+			records, err := f.platform.ListPlugins(f.ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
 			record := records[0]
-			if _, err := f.integration.host.GrantPermission(f.ctx, host.GrantPermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch}); err != nil {
+			if _, err := f.platform.GrantPermission(f.ctx, host.GrantPermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch}); err != nil {
 				t.Fatal(err)
 			}
 			if transport == "streamable_http" {
-				review, err := f.integration.host.ReviewConnection(f.ctx, host.ReviewConnectionRequest{PluginInstanceID: f.installed, ConnectorID: "board", Destination: strings.TrimSuffix(component.URL, "/mcp"), PrivatePrefixes: []string{"127.0.0.1/32"}, HTTPMethods: []string{"GET", "POST", "DELETE"}})
+				review, err := f.platform.ReviewConnection(f.ctx, host.ReviewConnectionRequest{PluginInstanceID: f.installed, ConnectorID: "board", Destination: strings.TrimSuffix(component.URL, "/mcp"), PrivatePrefixes: []string{"127.0.0.1/32"}, HTTPMethods: []string{"GET", "POST", "DELETE"}})
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := f.integration.host.ApproveConnection(f.ctx, host.ConnectionReviewRequest{PluginInstanceID: f.installed, ReviewID: review.ReviewID}); err != nil {
+				if _, err := f.platform.ApproveConnection(f.ctx, host.ConnectionReviewRequest{PluginInstanceID: f.installed, ReviewID: review.ReviewID}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -180,12 +208,12 @@ func TestInstalledPluginFlowerNativeMCPUsesPlatformResources(t *testing.T) {
 			if _, err := call("mcp.content", map[string]any{"slot": "board", "request": map[string]any{"operation": "resources/read", "uri": "board://other"}}); err == nil {
 				t.Fatal("unselected resource admitted")
 			}
-			records, err = f.integration.host.ListPlugins(f.ctx)
+			records, err = f.platform.ListPlugins(f.ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
 			record = records[0]
-			if _, err := f.integration.host.RevokePermission(f.ctx, host.RevokePermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch}); err != nil {
+			if _, err := f.platform.RevokePermission(f.ctx, host.RevokePermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch}); err != nil {
 				t.Fatal(err)
 			}
 			f.refreshMCPGateway(t)
@@ -202,7 +230,7 @@ func TestInstalledPluginFlowerNativeMCPUsesPlatformResources(t *testing.T) {
 
 func (f *installedConversationFixture) refreshMCPGateway(t *testing.T) {
 	t.Helper()
-	records, err := f.integration.host.ListPlugins(f.ctx)
+	records, err := f.platform.ListPlugins(f.ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,15 +240,15 @@ func (f *installedConversationFixture) refreshMCPGateway(t *testing.T) {
 			revision = record.ManagementRevision
 		}
 	}
-	bootstrap, err := f.integration.host.OpenSurface(f.ctx, host.OpenSurfaceRequest{PluginInstanceID: f.installed, SurfaceID: "document.view", ExpectedManagementRevision: revision})
+	bootstrap, err := f.platform.OpenSurface(f.ctx, host.OpenSurfaceRequest{PluginInstanceID: f.installed, SurfaceID: "document.view", ExpectedManagementRevision: revision})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.integration.host.PrepareSurface(f.ctx, host.PrepareSurfaceRequest{SurfaceInstanceID: bootstrap.SurfaceInstanceID, AssetTicket: bootstrap.AssetTicket}); err != nil {
+	if _, err := f.platform.PrepareSurface(f.ctx, host.PrepareSurfaceRequest{SurfaceInstanceID: bootstrap.SurfaceInstanceID, AssetTicket: bootstrap.AssetTicket}); err != nil {
 		t.Fatal(err)
 	}
 	handshake := bridge.Handshake{PluginID: bootstrap.PluginID, SurfaceID: bootstrap.SurfaceID, SurfaceInstanceID: bootstrap.SurfaceInstanceID, ActiveFingerprint: bootstrap.ActiveFingerprint, BridgeNonce: bootstrap.BridgeNonce, AssetSessionNonce: bootstrap.AssetSessionNonce, ManagementRevision: bootstrap.ManagementRevision, RevokeEpoch: bootstrap.RevokeEpoch}
-	gateway, err := f.integration.host.MintBridgeToken(f.ctx, host.MintBridgeTokenRequest{Handshake: handshake, BridgeChannelID: bootstrap.SurfaceInstanceID, HandshakeTranscriptSHA256: bridge.HandshakeTranscriptSHA256(handshake, bootstrap.SurfaceInstanceID)})
+	gateway, err := f.platform.MintBridgeToken(f.ctx, host.MintBridgeTokenRequest{Handshake: handshake, BridgeChannelID: bootstrap.SurfaceInstanceID, HandshakeTranscriptSHA256: bridge.HandshakeTranscriptSHA256(handshake, bootstrap.SurfaceInstanceID)})
 	if err != nil {
 		t.Fatal(err)
 	}

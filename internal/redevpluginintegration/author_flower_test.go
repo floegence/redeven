@@ -1,0 +1,379 @@
+package redevpluginintegration
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redevplugin/v3/pkg/authoring"
+	"github.com/floegence/redevplugin/v3/pkg/execution"
+	"github.com/floegence/redevplugin/v3/pkg/host"
+	"github.com/floegence/redevplugin/v3/pkg/manifest"
+	"github.com/floegence/redevplugin/v3/pkg/permissions"
+)
+
+func authorConversationFixture(t *testing.T, provider config.AIProvider, ui ...string) *installedConversationFixture {
+	t.Helper()
+	return newInstalledConversationFixtureWith(t, provider, "fixture", installedConversationOptions{uiSource: ui, manifest: func(m map[string]any) {
+		if len(ui) == 0 {
+			return
+		}
+		methods := m["methods"].([]any)
+		for _, raw := range methods {
+			method := raw.(map[string]any)
+			if method["method"] != "document.apply" {
+				continue
+			}
+			confirmed := make(map[string]any)
+			for k, v := range method {
+				confirmed[k] = v
+			}
+			confirmed["method"] = "document.confirmedApply"
+			confirmed["confirmation"] = map[string]any{"mode": "required"}
+			m["methods"] = append(methods, confirmed)
+			break
+		}
+	}, configure: func(options *Options) { configureAuthorConversation(t, options) }})
+}
+
+func configureAuthorConversation(t *testing.T, options *Options) {
+	t.Helper()
+	store, err := plugincreation.Open(filepath.Join(options.StateDir, "drafts.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	options.PluginCreation = plugincreation.New(store)
+}
+
+// Use the released source compiler and immutable artifact store. No preview
+// Host, grants, capability dispatcher or package admission is simulated.
+func stageAuthorConversation(t *testing.T, f *installedConversationFixture, request string) (plugincreation.Draft, context.Context, authoring.Owner, authoring.Artifact) {
+	t.Helper()
+	a := f.integration.author
+	d, err := a.drafts.Create(f.ctx, f.meta, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, owner, err := a.context(f.ctx, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.store.Initialize(ctx, owner, d.WorkspaceID, "conversation-preview", "Conversation preview", "web"); err != nil {
+		t.Fatal(err)
+	}
+	w, err := a.store.Get(ctx, owner, d.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := zip.NewReader(bytes.NewReader(f.packageBytes), int64(len(f.packageBytes)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range archive.File {
+		if file.FileInfo().IsDir() {
+			continue
+		}
+		reader, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := io.ReadAll(reader)
+		_ = reader.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if file.Name == "manifest.json" {
+			var source map[string]any
+			if err = json.Unmarshal(raw, &source); err != nil {
+				t.Fatal(err)
+			}
+			source["schema_version"] = "redevplugin.source.v1"
+			source["plugin"] = map[string]any{"slug": "conversation-preview", "display_name": "Conversation preview", "version": "1.0.0"}
+			source["publisher"] = map[string]any{"display_name": "Local Generated"}
+			sourceRaw, _ := json.Marshal(source)
+			if err = os.WriteFile(filepath.Join(w.SourceDirectory, "manifest.json"), sourceRaw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, raw, err = manifest.DecodeAuthorCanonical(bytes.NewReader(sourceRaw))
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		dest := filepath.Join(w.SourceDirectory, "dist", file.Name)
+		if err = os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(dest, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	artifact, err := a.store.Capture(ctx, owner, d.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d, ctx, owner, artifact
+}
+
+func TestAuthorFlowerPreviewAdmitsConversationCapability(t *testing.T) {
+	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}})
+	d, ctx, owner, artifact := stageAuthorConversation(t, f, "preview-capability")
+	env, err := f.integration.author.environment(ctx, owner, d.WorkspaceID, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = env.Apply(ctx, artifact.ID); err != nil {
+		t.Fatalf("apply Flower preview: %v", err)
+	}
+	if env.Snapshot().ArtifactID != artifact.ID || env.Snapshot().PluginInstanceID == "" {
+		t.Fatalf("preview did not activate: %+v", env.Snapshot())
+	}
+}
+
+func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
+	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}})
+	type preview struct {
+		fixture               *installedConversationFixture
+		draft                 plugincreation.Draft
+		artifact              authoring.Artifact
+		binding, conversation string
+	}
+	bind := func(f *installedConversationFixture) (string, string) {
+		t.Helper()
+		binding, err := f.call("agent.conversation.bind", map[string]any{"object_key": "same-object", "profile": map[string]any{"id": "assistant", "instructions": "Help", "methods": []string{}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		conversation, err := f.call("agent.conversation.open", map[string]any{"binding_id": binding["binding_id"], "key": "same-key"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return binding["binding_id"].(string), conversation["conversation_id"].(string)
+	}
+	formalBinding, formalConversation := bind(f)
+	previews := []preview{}
+	for _, name := range []string{"first", "second"} {
+		d, ctx, owner, artifact := stageAuthorConversation(t, f, name)
+		env, err := f.integration.author.environment(ctx, owner, d.WorkspaceID, f.meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = env.Apply(ctx, artifact.ID); err != nil {
+			t.Fatal(err)
+		}
+		p := *f
+		p.ctx = ctx
+		p.installed = env.Snapshot().PluginInstanceID
+		// Formal grants must not be inherited by the preview.
+		_, err = env.Host().CallInstalledCapability(ctx, host.InstalledCapabilityRequest{PluginInstanceID: p.installed, Method: "agent.conversation.bind", Params: map[string]any{"object_key": "same-object", "profile": map[string]any{"id": "assistant", "instructions": "Help", "methods": []any{}}}})
+		if !errors.Is(err, permissions.ErrPermissionDenied) {
+			t.Fatalf("preview inherited permission: %v", err)
+		}
+		openConversationSurface(t, &p, env.Host(), nil)
+		binding, conversation := bind(&p)
+		if binding == formalBinding || conversation == formalConversation {
+			t.Fatal("preview reused installed conversation")
+		}
+		previews = append(previews, preview{&p, d, artifact, binding, conversation})
+	}
+	if previews[0].binding == previews[1].binding {
+		t.Fatal("preview workspaces shared a binding")
+	}
+	p := previews[0]
+	if _, err := p.fixture.call("agent.conversation.get", map[string]any{"binding_id": previews[1].binding, "conversation_id": previews[1].conversation}); err == nil {
+		t.Fatal("cross-workspace conversation access")
+	}
+	scope := p.fixture.ctx
+	request := p.fixture.gateway
+	request.Method = "agent.conversation.observe"
+	request.Params = map[string]any{"binding_id": p.binding, "conversation_id": p.conversation}
+	observed, err := p.fixture.platform.CallPluginMethod(scope, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := p.fixture.platform.ListPlugins(scope)
+	if err != nil || len(records) != 1 {
+		t.Fatalf("preview inventory: %v %v", records, err)
+	}
+	r := records[0]
+	if _, err = p.fixture.platform.RevokePermission(scope, host.RevokePermissionRequest{PluginInstanceID: r.PluginInstanceID, PermissionID: "agent.conversation.read", ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch}); err != nil {
+		t.Fatal(err)
+	}
+	deadline, cancel := context.WithTimeout(scope, 5*time.Second)
+	defer cancel()
+	for {
+		state, err := p.fixture.platform.GetExecution(deadline, observed.ExecutionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state.Status != execution.StatusRunning && state.Status != execution.StatusCancelRequested {
+			break
+		}
+		select {
+		case <-deadline.Done():
+			t.Fatalf("revoked observer remains active: %+v", state)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if _, err := p.fixture.call("agent.conversation.get", map[string]any{"binding_id": p.binding, "conversation_id": p.conversation}); err == nil {
+		t.Fatal("revoked preview still authorized")
+	}
+	if _, err := f.call("agent.conversation.get", map[string]any{"binding_id": formalBinding, "conversation_id": formalConversation}); err != nil {
+		t.Fatalf("preview revocation affected formal plugin: %v", err)
+	}
+	// A new Integration reconstructs routing from the released preview snapshot.
+	options := f.integration.author.options
+	if err = f.integration.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := New(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+	f.service.SetPluginFlowerHost(reopened.FlowerHost())
+	f.integration = reopened
+	p = previews[1]
+	p.fixture.integration = reopened
+	ctx, owner, err := reopened.author.context(f.ctx, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := reopened.author.environment(ctx, owner, p.draft.WorkspaceID, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env.Snapshot().ArtifactID != p.artifact.ID || env.Snapshot().PluginInstanceID != p.fixture.installed {
+		t.Fatal("restart changed preview identity")
+	}
+	p.fixture.ctx = ctx
+	openConversationSurface(t, p.fixture, env.Host(), nil)
+	binding, conversation := bind(p.fixture)
+	if binding != p.binding || conversation != p.conversation {
+		t.Fatal("restart lost preview conversation")
+	}
+	for range 2 {
+		if err = reopened.author.RemoveWorkspace(ctx, f.meta, p.draft.WorkspaceID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ownerKey := pluginflower.Owner{User: f.meta.UserPublicID, Environment: f.meta.EndpointID, Installation: p.fixture.installed}
+	for {
+		b, err := f.store.Get(ctx, ownerKey, p.binding)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b.Lifecycle == "deleted" {
+			break
+		}
+		select {
+		case <-deadline.Done():
+			t.Fatalf("deleted preview retained active binding: %+v", b)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if _, err := p.fixture.call("agent.conversation.get", map[string]any{"binding_id": p.binding, "conversation_id": p.conversation}); err == nil {
+		t.Fatal("deleted preview still usable")
+	}
+	formalOwner := pluginflower.Owner{User: f.meta.UserPublicID, Environment: f.meta.EndpointID, Installation: f.installed}
+	if b, err := f.store.Get(ctx, formalOwner, formalBinding); err != nil || b.Lifecycle != "active" {
+		t.Fatalf("preview deletion touched formal binding: %+v %v", b, err)
+	}
+}
+
+// Browser acceptance keeps model output deterministic while using the real
+// product authoring UI, published bridge/SDK, native dispatcher and Flower view.
+func TestAuthorFlowerBrowser(t *testing.T) {
+	if os.Getenv("REDEVEN_AUTHOR_FLOWER_BROWSER") != "1" {
+		t.Skip("explicit browser qualification")
+	}
+	reports := os.Getenv("REDEVEN_AUTHOR_FLOWER_REPORT_DIR")
+	if reports == "" {
+		reports = t.TempDir()
+	}
+	if err := os.MkdirAll(reports, 0700); err != nil {
+		t.Fatal(err)
+	}
+	var calls, nativeResults atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Input []map[string]any `json:"input"`
+			Tools []map[string]any `json:"tools"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, "invalid request", 400)
+			return
+		}
+		calls.Add(1)
+		hasResult := false
+		wantsApproval := false
+		for _, m := range body.Input {
+			if m["type"] == "message" && m["role"] == "user" {
+				raw, _ := json.Marshal(m)
+				wantsApproval = bytes.Contains(raw, []byte("confirmed preview change"))
+				hasResult = false
+			}
+			if m["type"] == "function_call_output" {
+				hasResult = true
+				raw, _ := json.Marshal(m)
+				if bytes.Contains(raw, []byte("browser-document-observed")) {
+					nativeResults.Add(1)
+				}
+			}
+		}
+		wanted := "document.read:"
+		args := "{}"
+		if wantsApproval {
+			wanted = "document.confirmedApply:"
+			args = `{"value":"preview-approval-verified"}`
+		}
+		var method string
+		for _, tool := range body.Tools {
+			description, _ := tool["description"].(string)
+			if strings.HasPrefix(description, wanted) {
+				method, _ = tool["name"].(string)
+			}
+		}
+		output := []any{map[string]any{"type": "message", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": "preview-reply-verified browser-document-observed"}}}}
+		if !hasResult && method != "" {
+			output = []any{map[string]any{"type": "function_call", "id": "preview-read", "call_id": "preview-read", "name": method, "arguments": args}}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		raw, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"id": "preview-reply", "status": "completed", "output": output}})
+		fmt.Fprintf(w, "data: %s\n\n", raw)
+	}))
+	defer provider.Close()
+	ui := buildPluginFlowerBrowser(t, t.Context(), reports)
+	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}, ui)
+	d, ctx, owner, artifact := stageAuthorConversation(t, f, "browser-preview")
+	env, err := f.integration.author.environment(ctx, owner, d.WorkspaceID, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = env.Apply(ctx, artifact.ID); err != nil {
+		t.Fatal(err)
+	}
+	p := *f
+	p.ctx = ctx
+	p.installed = env.Snapshot().PluginInstanceID
+	openConversationSurface(t, &p, env.Host(), nil)
+	qualifyGeneratedAuthorBrowser(t, ctx, f.integration, f.service, f.meta, d.WorkspaceID, p.installed, false, reports, "scripts/check_plugin_author_flower_browser.mjs")
+	if calls.Load() < 3 || nativeResults.Load() == 0 {
+		t.Fatalf("browser never completed native method and model roundtrip: %d", calls.Load())
+	}
+}

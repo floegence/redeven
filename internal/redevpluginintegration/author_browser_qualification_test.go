@@ -21,7 +21,7 @@ import (
 
 // Only the loopback authenticated carrier is a fixture. The author/formal Host,
 // product surface components, released SDK and generated application are real.
-func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integration *Integration, svc *ai.Service, meta *session.Meta, workspace, instance string, formal bool, reports string) {
+func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integration *Integration, svc *ai.Service, meta *session.Meta, workspace, instance string, formal bool, reports string, scripts ...string) {
 	t.Helper()
 	repo, err := filepath.Abs("../..")
 	if err != nil {
@@ -101,6 +101,40 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 			integration.Handler().ServeHTTP(w, WithRouteRole(bound, RouteRoleEnvTrusted))
 			return
 		}
+		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval" {
+			cookie, cookieErr := r.Cookie("author-qualification")
+			if cookieErr != nil || cookie.Value != "authenticated" {
+				http.Error(w, "session required", 401)
+				return
+			}
+			var result any
+			var err error
+			if r.Method == http.MethodPost {
+				var input ai.PluginFlowerApprovalRequest
+				err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&input)
+				if err == nil {
+					result, err = svc.PreparePluginFlowerApproval(r.Context(), meta, input)
+				}
+			} else if r.Method == http.MethodPut {
+				var input ai.PluginFlowerApprovalDecision
+				err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&input)
+				if err == nil {
+					err = svc.AuthorizePluginFlowerApproval(r.Context(), meta, input)
+					result = map[string]bool{"reviewed": err == nil}
+				}
+			} else {
+				http.Error(w, "method not allowed", 405)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if err != nil {
+				w.WriteHeader(400)
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "data": result})
+			return
+		}
 		// Only the read-only product draft carrier is supplied by the fixture.
 		// Mutations and exact-byte installation run through real product routes.
 		if r.URL.Path == "/_redeven_proxy/api/plugin-creation/drafts/"+draft.ID && r.Method == http.MethodGet {
@@ -136,7 +170,11 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 	if formal {
 		name = "installed-browser.json"
 	}
-	command := exec.CommandContext(ctx, "node", "scripts/check_plugin_author_browser.mjs", "--run", parent, filepath.Join(reports, name))
+	script := "scripts/check_plugin_author_browser.mjs"
+	if len(scripts) > 0 {
+		script = scripts[0]
+	}
+	command := exec.CommandContext(ctx, "node", script, "--run", parent, filepath.Join(reports, name))
 	command.Dir = repo
 	if out, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("generated application browser: %v\n%s", err, out)

@@ -402,9 +402,8 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 	}
 	closers = append(closers, observabilityStore.Close)
 	observability := newObservabilityAdapter(observabilityStore, opts.Audit, opts.Diagnostics)
-	if withAssets {
-		observability.flowerStore = opts.FlowerStore
-	}
+	observability.flowerStore = opts.FlowerStore
+	observability.flowerPreview = !withAssets
 	if opts.flowerAdapter != nil {
 		observability.flowerWake = opts.flowerAdapter.wakeLifecycle
 	}
@@ -476,7 +475,7 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 		}
 		capabilities = &host.CapabilityModule{Registry: registry}
 	}
-	if withAssets && opts.flowerAdapter != nil {
+	if opts.flowerAdapter != nil {
 		contracts, e := agentconversation.SupportedContracts()
 		if e != nil {
 			return host.Config{}, nil, nil, e

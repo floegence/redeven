@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// InstallationLifecycle is accepted only from the installed Host's durable
+// InstallationLifecycle is accepted only from a platform Host's durable
 // audit exporter. It contains no caller-selected owner or restoration target.
 // The platform remains authoritative for installation and data recovery.
 type InstallationLifecycle struct {

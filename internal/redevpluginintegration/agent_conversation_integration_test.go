@@ -159,6 +159,7 @@ func (p *conversationServiceProvider) set(s *ai.Service) { p.mu.Lock(); p.servic
 
 type installedConversationFixture struct {
 	integration  *Integration
+	platform     *host.Host
 	packageBytes []byte
 	service      *ai.Service
 	store        *pluginflower.Store
@@ -290,48 +291,59 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 		t.Fatal(err)
 	}
 	installed := installInspectedTestPackage(t, ctx, integration.host, inspected.InspectionID, inspected.InspectedHashes.PackageSHA256)
+	f := &installedConversationFixture{packageBytes: bytes.Clone(archive.Bytes()), integration: integration, service: svc, store: store, meta: meta, ctx: ctx, installed: installed.PluginInstanceID}
+	openConversationSurface(t, f, integration.host, fixture.grants)
+	return f
+}
+
+func openConversationSurface(t *testing.T, f *installedConversationFixture, platform *host.Host, grants []string) {
+	t.Helper()
+	ctx := f.ctx
 	current := func() registry.PluginRecord {
 		t.Helper()
-		records, err := integration.host.ListPlugins(ctx)
+		records, err := platform.ListPlugins(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, r := range records {
-			if r.PluginInstanceID == installed.PluginInstanceID {
+			if r.PluginInstanceID == f.installed {
 				return r
 			}
 		}
 		t.Fatal("installation missing")
 		return registry.PluginRecord{}
 	}
-	for _, permission := range append([]string{"agent.conversation.read", "agent.conversation.write", "agent.conversation.execute", "agent.conversation.delete", "agent.conversation.manage"}, fixture.grants...) {
+	for _, permission := range append([]string{"agent.conversation.read", "agent.conversation.write", "agent.conversation.execute", "agent.conversation.delete", "agent.conversation.manage"}, grants...) {
 		r := current()
-		if _, err := integration.host.GrantPermission(ctx, host.GrantPermissionRequest{PluginInstanceID: r.PluginInstanceID, PermissionID: permission, ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch}); err != nil {
+		if _, err := platform.GrantPermission(ctx, host.GrantPermissionRequest{PluginInstanceID: r.PluginInstanceID, PermissionID: permission, ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	r := current()
-	bootstrap, err := integration.host.OpenSurface(ctx, host.OpenSurfaceRequest{PluginInstanceID: r.PluginInstanceID, SurfaceID: "document.view", SurfaceInstanceID: "flower-surface", ExpectedManagementRevision: r.ManagementRevision})
+	bootstrap, err := platform.OpenSurface(ctx, host.OpenSurfaceRequest{PluginInstanceID: r.PluginInstanceID, SurfaceID: "document.view", SurfaceInstanceID: "flower-surface", ExpectedManagementRevision: r.ManagementRevision})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := integration.host.PrepareSurface(ctx, host.PrepareSurfaceRequest{SurfaceInstanceID: bootstrap.SurfaceInstanceID, AssetTicket: bootstrap.AssetTicket}); err != nil {
+	if _, err := platform.PrepareSurface(ctx, host.PrepareSurfaceRequest{SurfaceInstanceID: bootstrap.SurfaceInstanceID, AssetTicket: bootstrap.AssetTicket}); err != nil {
 		t.Fatal(err)
 	}
 	handshake := bridge.Handshake{PluginID: bootstrap.PluginID, SurfaceID: bootstrap.SurfaceID, SurfaceInstanceID: bootstrap.SurfaceInstanceID, ActiveFingerprint: bootstrap.ActiveFingerprint, BridgeNonce: bootstrap.BridgeNonce, AssetSessionNonce: bootstrap.AssetSessionNonce, ManagementRevision: bootstrap.ManagementRevision, RevokeEpoch: bootstrap.RevokeEpoch}
-	gateway, err := integration.host.MintBridgeToken(ctx, host.MintBridgeTokenRequest{Handshake: handshake, BridgeChannelID: "flower-bridge", HandshakeTranscriptSHA256: bridge.HandshakeTranscriptSHA256(handshake, "flower-bridge")})
+	gateway, err := platform.MintBridgeToken(ctx, host.MintBridgeTokenRequest{Handshake: handshake, BridgeChannelID: "flower-bridge", HandshakeTranscriptSHA256: bridge.HandshakeTranscriptSHA256(handshake, "flower-bridge")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	receiver := host.SurfaceMethodsRequest{PluginInstanceID: r.PluginInstanceID, SurfaceInstanceID: "flower-surface", BridgeChannelID: "flower-bridge", GatewayToken: gateway.GatewayToken, Operation: "register", Methods: []string{"document.read", "document.apply"}}
-	registered, err := integration.host.SurfaceMethods(ctx, receiver)
+	registered, err := platform.SurfaceMethods(ctx, receiver)
 	if err != nil {
 		t.Fatal(err)
 	}
 	receiver.ReceiverID = registered.ReceiverID
 	receiver.Methods = nil
-	return &installedConversationFixture{packageBytes: bytes.Clone(archive.Bytes()), integration: integration, service: svc, store: store, meta: meta, ctx: ctx, installed: r.PluginInstanceID, gateway: host.CallMethodRequest{PluginInstanceID: r.PluginInstanceID, SurfaceInstanceID: receiver.SurfaceInstanceID, BridgeChannelID: receiver.BridgeChannelID, GatewayToken: gateway.GatewayToken}, receiver: receiver}
+	f.platform = platform
+	f.gateway = host.CallMethodRequest{PluginInstanceID: r.PluginInstanceID, SurfaceInstanceID: receiver.SurfaceInstanceID, BridgeChannelID: receiver.BridgeChannelID, GatewayToken: gateway.GatewayToken}
+	f.receiver = receiver
 }
+
 func (f *installedConversationFixture) call(method string, params map[string]any) (map[string]any, error) {
 	req := f.gateway
 	req.Method = method
@@ -343,7 +355,7 @@ func (f *installedConversationFixture) call(method string, params map[string]any
 	if err = json.Unmarshal(encoded, &req.Params); err != nil {
 		return nil, err
 	}
-	out, err := f.integration.host.CallPluginMethod(f.ctx, req)
+	out, err := f.platform.CallPluginMethod(f.ctx, req)
 	if err != nil {
 		business, _ := host.AsValidatedCapabilityBusinessError(err)
 		return nil, fmt.Errorf("%w (business=%+v request=%t response=%t)", err, business, errors.Is(err, host.ErrMethodRequestContract), errors.Is(err, host.ErrMethodResponseContract))
@@ -358,6 +370,14 @@ func (f *installedConversationFixture) call(method string, params map[string]any
 }
 
 func TestInstalledPluginFlowerExecutesNativeMethodAndKeepsHistoryScoped(t *testing.T) {
+	qualifyConversationNativeMethod(t, false)
+}
+
+func TestAuthorFlowerExecutesNativeMethodAndKeepsHistoryScoped(t *testing.T) {
+	qualifyConversationNativeMethod(t, true)
+}
+
+func qualifyConversationNativeMethod(t *testing.T, preview bool) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -397,7 +417,24 @@ func TestInstalledPluginFlowerExecutesNativeMethodAndKeepsHistoryScoped(t *testi
 		emit(map[string]any{"type": "response.completed", "response": map[string]any{"id": "reply", "status": "completed", "output": output}})
 	}))
 	defer provider.Close()
-	f := newInstalledConversationFixture(t, config.AIProvider{ID: "deepseek", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}, "fixture")
+	configuration := config.AIProvider{ID: "deepseek", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}
+	var f *installedConversationFixture
+	if preview {
+		f = authorConversationFixture(t, configuration)
+		d, ctx, owner, artifact := stageAuthorConversation(t, f, "native-method-preview")
+		env, err := f.integration.author.environment(ctx, owner, d.WorkspaceID, f.meta)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = env.Apply(ctx, artifact.ID); err != nil {
+			t.Fatal(err)
+		}
+		f.installed = env.Snapshot().PluginInstanceID
+		f.ctx = ctx
+		openConversationSurface(t, f, env.Host(), nil)
+	} else {
+		f = newInstalledConversationFixture(t, configuration, "fixture")
+	}
 	binding, err := f.call("agent.conversation.bind", map[string]any{"object_key": "document-alpha", "profile": map[string]any{"id": "assistant", "instructions": "Use document methods to perform requested work.", "methods": []string{"document.read", "document.apply"}}})
 	if err != nil {
 		t.Fatal("public bind", err)
@@ -425,7 +462,7 @@ func TestInstalledPluginFlowerExecutesNativeMethodAndKeepsHistoryScoped(t *testi
 	defer cancel()
 	var native host.SurfaceMethodsResult
 	for {
-		native, err = f.integration.host.SurfaceMethods(ctx, claim)
+		native, err = f.platform.SurfaceMethods(ctx, claim)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -443,7 +480,7 @@ func TestInstalledPluginFlowerExecutesNativeMethodAndKeepsHistoryScoped(t *testi
 	complete.Operation = "complete"
 	complete.InvocationID = native.Invocation.InvocationID
 	complete.Data = map[string]any{"value": "plugin-flower-verified"}
-	if _, err := f.integration.host.SurfaceMethods(ctx, complete); err != nil {
+	if _, err := f.platform.SurfaceMethods(ctx, complete); err != nil {
 		t.Fatal(err)
 	}
 	ticker := time.NewTicker(10 * time.Millisecond)

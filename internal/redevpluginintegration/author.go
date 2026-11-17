@@ -157,6 +157,26 @@ func (a *authorBackend) RemoveWorkspace(ctx context.Context, meta *session.Meta,
 			return plugincreation.ErrConflict
 		}
 	}
+	if a.options.flowerAdapter != nil {
+		env, err := a.environment(ctx, o, id, meta)
+		if errors.Is(err, authoring.ErrWorkspaceNotFound) {
+			// The platform may already have tombstoned this workspace before
+			// the product deletion receipt committed. Finish its removal only.
+			return a.store.Remove(ctx, o, id)
+		}
+		if err != nil {
+			return err
+		}
+		records, err := env.Host().ListPlugins(ctx)
+		if err != nil {
+			return err
+		}
+		for _, record := range records {
+			if _, err := env.Host().UninstallPlugin(ctx, host.UninstallRequest{PluginInstanceID: record.PluginInstanceID, ExpectedManagementRevision: record.ManagementRevision, DeleteData: true}); err != nil {
+				return err
+			}
+		}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if e, ok := a.environments[id]; ok {
@@ -240,6 +260,7 @@ func (a *authorBackend) environment(ctx context.Context, o authoring.Owner, id s
 		return existing.environment, nil
 	}
 	var sessions *sessionAdapter
+	var removeFlower func()
 	env, err := a.store.OpenEnvironment(ctx, o, id, authoring.EnvironmentOptions{Router: a.router, Guard: a.sessions, Configure: func(ctx context.Context, root string) (host.Config, func() error, error) {
 		config, resolved, cleanup, err := buildHostAdapters(ctx, root, a.options, false)
 		if err != nil {
@@ -250,10 +271,19 @@ func (a *authorBackend) environment(ctx context.Context, o authoring.Owner, id s
 		if _, err = resolved.resolver.ResolveSession(ctx, meta.ChannelID); err != nil {
 			return config, cleanup, err
 		}
-		return config, cleanup, nil
+		return config, func() error {
+			if removeFlower != nil {
+				removeFlower()
+				a.options.flowerAdapter.wakeLifecycle()
+			}
+			return cleanup()
+		}, nil
 	}})
 	if err != nil {
 		return nil, err
+	}
+	if a.options.flowerAdapter != nil {
+		removeFlower = a.options.flowerAdapter.native.addPreview(env, sessions.resolver)
 	}
 	a.environments[id] = authorEnvironment{env, sessions, o}
 	return env, nil

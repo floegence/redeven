@@ -25,8 +25,9 @@ type observabilityAdapter struct {
 	audit       *auditlog.Store
 	diagnostics *diagnostics.Store
 	// A wake-up only. The consumer reads current authority outside Host locks.
-	flowerWake  func()
-	flowerStore *pluginflower.Store
+	flowerWake    func()
+	flowerStore   *pluginflower.Store
+	flowerPreview bool
 }
 
 func newObservabilityAdapter(primary *observability.SQLiteStore, audit *auditlog.Store, diagnostic *diagnostics.Store) *observabilityAdapter {
@@ -48,7 +49,14 @@ func (o *observabilityAdapter) AppendPluginAudit(ctx context.Context, event obse
 			deleted, _ := event.Details["delete_data"].(bool)
 			source, _ := event.Details["source_plugin_instance_id"].(string)
 			planHash, _ := event.Details["plan_hash"].(string)
-			if err := o.flowerStore.ApplyInstallationLifecycle(ctx, pluginflower.InstallationLifecycle{EventID: event.EventID, Installation: event.PluginInstanceID, SourceInstallation: source, PlanHash: planHash, Operation: operation, Outcome: outcome, DeleteData: deleted}); err != nil {
+			// Each isolated platform audit store assigns its own event IDs.
+			// Keep released installed receipts unchanged; preview receipts bind
+			// their globally generated instance as well as that local event ID.
+			eventID := event.EventID
+			if o.flowerPreview {
+				eventID = "preview:" + event.PluginInstanceID + ":" + eventID
+			}
+			if err := o.flowerStore.ApplyInstallationLifecycle(ctx, pluginflower.InstallationLifecycle{EventID: eventID, Installation: event.PluginInstanceID, SourceInstallation: source, PlanHash: planHash, Operation: operation, Outcome: outcome, DeleteData: deleted}); err != nil {
 				return err
 			}
 		}

@@ -24,7 +24,7 @@ var _ ai.PluginFlowerMCPHost = (*pluginFlowerNativeHost)(nil)
 // request and byte stream retains the original invocation and its independent
 // process/network grant; no ambient process or HTTP client is substituted.
 func (h *pluginFlowerNativeHost) ConnectMCP(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding, component pluginflower.MCPComponent, options *mcp.ClientOptions) (*mcp.ClientSession, error) {
-	ctx, err := h.context(ctx, meta, source)
+	ctx, platform, err := h.context(ctx, meta, source)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (h *pluginFlowerNativeHost) ConnectMCP(ctx context.Context, meta *session.M
 		if err != nil {
 			return nil, err
 		}
-		resource, err := h.host.OpenCapabilityProcess(ctx, source, process.StartRequest{Program: component.Command, Argv: component.Args, SecretReferences: references, ClientKey: "flower-mcp:" + requestID.String()})
+		resource, err := platform.OpenCapabilityProcess(ctx, source, process.StartRequest{Program: component.Command, Argv: component.Args, SecretReferences: references, ClientKey: "flower-mcp:" + requestID.String()})
 		if err != nil {
 			return nil, err
 		}
@@ -75,24 +75,25 @@ type pluginMCPHTTPTransport struct {
 }
 
 func (t pluginMCPHTTPTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	ctx, err := t.h.context(request.Context(), t.meta, t.source)
+	ctx, platform, err := t.h.context(request.Context(), t.meta, t.source)
 	if err != nil {
 		return nil, err
 	}
-	return t.h.host.OpenCapabilityHTTP(ctx, t.source, t.connector, request)
+	return platform.OpenCapabilityHTTP(ctx, t.source, t.connector, request)
 }
 
 // Only the authenticated settings path installs the private AI inspection
 // context. The platform creates an execute Source; callers cannot forge one.
 func (h *pluginFlowerNativeHost) InspectMCP(ctx context.Context, meta *session.Meta, request ai.PluginFlowerMCPConfigurationRequest) (json.RawMessage, error) {
-	if h == nil || h.host == nil || h.sessions == nil || meta == nil {
+	platform, sessions, err := h.target(request.Installation)
+	if err != nil || meta == nil {
 		return nil, pluginflower.ErrUnavailable
 	}
-	scope, err := h.sessions.ResolveSession(ctx, meta.ChannelID)
+	scope, err := sessions.ResolveSession(ctx, meta.ChannelID)
 	if err != nil {
 		return nil, err
 	}
-	current, err := h.sessions.ResolveCurrentMeta(ctx, scope)
+	current, err := sessions.ResolveCurrentMeta(ctx, scope)
 	if err != nil || current.UserPublicID != meta.UserPublicID || current.EndpointID != meta.EndpointID || current.ChannelID != meta.ChannelID {
 		return nil, pluginflower.ErrUnavailable
 	}
@@ -101,7 +102,7 @@ func (h *pluginFlowerNativeHost) InspectMCP(ctx context.Context, meta *session.M
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.host.CallInstalledCapability(ctx, host.InstalledCapabilityRequest{PluginInstanceID: request.Installation, Method: "agent.conversation.client.execute", Params: map[string]any{"binding_id": request.BindingID, "protocol": ai.PluginFlowerClientProtocol, "operation": "mcp.inspect", "input_json": string(raw)}})
+	result, err := platform.CallInstalledCapability(ctx, host.InstalledCapabilityRequest{PluginInstanceID: request.Installation, Method: "agent.conversation.client.execute", Params: map[string]any{"binding_id": request.BindingID, "protocol": ai.PluginFlowerClientProtocol, "operation": "mcp.inspect", "input_json": string(raw)}})
 	if err != nil {
 		return nil, err
 	}

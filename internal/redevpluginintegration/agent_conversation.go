@@ -16,6 +16,7 @@ import (
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redevplugin/v3/pkg/authoring"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	"github.com/floegence/redevplugin/v3/pkg/manifest"
@@ -258,38 +259,79 @@ func (a *agentConversationAdapter) observe(ctx context.Context, meta *session.Me
 	return capability.Result{Data: map[string]any{}}, nil
 }
 
+// The shared AI service routes by the exact instance selected by each live
+// author Environment. It never retries an operation on another Host. Platform
+// validation still owns fingerprints, session authority, grants and revisions.
 type pluginFlowerNativeHost struct {
 	host     *host.Host
 	sessions *sessionResolver
+	mu       sync.RWMutex
+	previews map[*authoring.Environment]*sessionResolver
 }
 
-func (h *pluginFlowerNativeHost) context(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (context.Context, error) {
-	if h == nil || h.host == nil || meta == nil {
-		return ctx, pluginflower.ErrUnavailable
+func (h *pluginFlowerNativeHost) addPreview(env *authoring.Environment, sessions *sessionResolver) func() {
+	h.mu.Lock()
+	if h.previews == nil {
+		h.previews = make(map[*authoring.Environment]*sessionResolver)
+	}
+	h.previews[env] = sessions
+	h.mu.Unlock()
+	return func() { h.mu.Lock(); delete(h.previews, env); h.mu.Unlock() }
+}
+
+func (h *pluginFlowerNativeHost) target(instance string) (*host.Host, *sessionResolver, error) {
+	if h == nil || instance == "" {
+		return nil, nil, pluginflower.ErrUnavailable
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	var selected *host.Host
+	var sessions *sessionResolver
+	for env, resolver := range h.previews {
+		if env.Snapshot().PluginInstanceID == instance {
+			if selected != nil {
+				return nil, nil, pluginflower.ErrUnavailable
+			}
+			selected, sessions = env.Host(), resolver
+		}
+	}
+	if selected == nil {
+		selected, sessions = h.host, h.sessions
+	}
+	if selected == nil || sessions == nil {
+		return nil, nil, pluginflower.ErrUnavailable
+	}
+	return selected, sessions, nil
+}
+
+func (h *pluginFlowerNativeHost) context(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (context.Context, *host.Host, error) {
+	platform, sessions, err := h.target(source.PluginInstanceID)
+	if err != nil || meta == nil {
+		return ctx, nil, pluginflower.ErrUnavailable
 	}
 	expected := sessionctx.Context{OwnerUserHash: source.OwnerUserHash, OwnerEnvHash: source.OwnerEnvHash, OwnerSessionHash: source.OwnerSessionHash, SessionChannelIDHash: source.SessionChannelIDHash, CanRead: meta.CanRead, CanWrite: meta.CanWrite}
-	current, err := h.sessions.ResolveCurrentMeta(ctx, expected)
+	current, err := sessions.ResolveCurrentMeta(ctx, expected)
 	if err != nil || current.UserPublicID != meta.UserPublicID || current.EndpointID != meta.EndpointID || current.ChannelID != meta.ChannelID {
-		return ctx, pluginflower.ErrUnavailable
+		return ctx, nil, pluginflower.ErrUnavailable
 	}
 	if !permissionAllowsEffect(sessionPermissions{read: current.CanRead, write: current.CanWrite, execute: current.CanExecute, admin: current.CanAdmin}, manifest.MethodEffect(source.Effect)) {
-		return ctx, pluginflower.ErrUnavailable
+		return ctx, nil, pluginflower.ErrUnavailable
 	}
 	ctx = sessionctx.WithContext(ctx, expected)
-	return ctx, h.host.ValidateCapabilityContinuation(ctx, source)
+	return ctx, platform, platform.ValidateCapabilityContinuation(ctx, source)
 }
 
 func (h *pluginFlowerNativeHost) Validate(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) error {
-	_, err := h.context(ctx, meta, source)
+	_, _, err := h.context(ctx, meta, source)
 	return err
 }
 
 func (h *pluginFlowerNativeHost) Methods(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding, names []string) ([]ai.PluginFlowerMethod, error) {
-	ctx, err := h.context(ctx, meta, source)
+	ctx, platform, err := h.context(ctx, meta, source)
 	if err != nil {
 		return nil, err
 	}
-	methods, err := h.host.DescribeCapabilityMethods(ctx, source, names)
+	methods, err := platform.DescribeCapabilityMethods(ctx, source, names)
 	if err != nil {
 		return nil, err
 	}
@@ -326,11 +368,11 @@ func (h *pluginFlowerNativeHost) Invoke(ctx context.Context, meta *session.Meta,
 }
 
 func (h *pluginFlowerNativeHost) PrepareConfirmation(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding, method string, args map[string]any) (ai.PluginFlowerNativeConfirmation, error) {
-	ctx, err := h.context(ctx, meta, source)
+	ctx, platform, err := h.context(ctx, meta, source)
 	if err != nil {
 		return ai.PluginFlowerNativeConfirmation{}, err
 	}
-	result, err := h.host.PrepareCapabilityMethodConfirmation(ctx, source, host.CapabilityMethodRequest{Method: method, Params: args})
+	result, err := platform.PrepareCapabilityMethodConfirmation(ctx, source, host.CapabilityMethodRequest{Method: method, Params: args})
 	if err != nil {
 		return ai.PluginFlowerNativeConfirmation{}, err
 	}
@@ -338,11 +380,11 @@ func (h *pluginFlowerNativeHost) PrepareConfirmation(ctx context.Context, meta *
 }
 
 func (h *pluginFlowerNativeHost) InvokeConfirmed(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding, method string, args map[string]any, confirmation string) (any, error) {
-	ctx, err := h.context(ctx, meta, source)
+	ctx, platform, err := h.context(ctx, meta, source)
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.host.InvokeCapabilityMethod(ctx, source, host.CapabilityMethodRequest{Method: method, Params: args, ConfirmationID: confirmation})
+	result, err := platform.InvokeCapabilityMethod(ctx, source, host.CapabilityMethodRequest{Method: method, Params: args, ConfirmationID: confirmation})
 	if err != nil {
 		return nil, err
 	}

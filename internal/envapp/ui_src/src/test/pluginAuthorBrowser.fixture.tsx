@@ -66,7 +66,7 @@ render(
                   onInstalled={() => {}}
                   renderFlower={() => (
                     <p style={{ padding: '12px', 'font-size': '13px' }}>
-                      {configuration.history ? 'This carrier exercises build history and exact preview selection.' : 'The real model has completed this draft. This carrier exercises preview, review and installation.'}
+                      {configuration.history ? 'This carrier exercises build history and exact preview selection.' : 'This carrier exercises preview, review and installation.'}
                     </p>
                   )}
                 />
