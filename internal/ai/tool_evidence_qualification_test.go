@@ -3,9 +3,40 @@ package ai
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/floegence/redeven/internal/config"
 )
+
+func TestPromptQualificationPreservesSourceProfile(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT", root)
+	t.Setenv("REDEVEN_FLOWER_PROMPT_PROVIDER_ID", "fixture")
+	cfg := config.Config{AI: &config.AIConfig{CurrentModelID: "fixture/deepseek-flash", Providers: []config.AIProvider{{ID: "fixture", Type: "deepseek", BaseURL: "https://api.deepseek.com", Models: []config.AIProviderModel{{ModelName: "deepseek-flash", ContextWindow: 1048576, MaxOutputTokens: 4096}}}}}}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := map[string]string{"config.json": string(raw), "secrets.json": `{"schema_version":4,"ai":{"provider_api_keys":{"fixture":"qualification-fixture"}}}`}
+	for name, text := range sources {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _, key := loadPromptQualificationProfile(t)
+	if key != "qualification-fixture" {
+		t.Fatal("fixture credential was not loaded")
+	}
+	for name, want := range sources {
+		got, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil || string(got) != want {
+			t.Errorf("qualification modified source %s", name)
+		}
+	}
+}
 
 // These real-provider probes use the production result/notice encoders but do
 // not execute proposed tools. Service execution is covered by the boundary test.

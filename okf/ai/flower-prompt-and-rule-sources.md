@@ -43,6 +43,9 @@ HTML qualification accepts both explicit preview fences and complete documents
 in plain HTML fences, matching the existing renderer; source fragments remain code.
 
 Synthetic receipts never execute proposed tools; the Service lane runs inside disposable state. Skipped paid runs are not new model qualification, and historical scores do not establish quality for this prompt.
+The configured-provider lane copies configuration and credentials into private
+temporary files before loading storage readers, so automatic migrations cannot
+modify the source profile. Source bytes must remain unchanged after qualification.
 
 The opt-in `TestE2E_FlowerOutputChoice` lane uses the configured DeepSeek profile
 and isolated synthetic workspaces. It records complete turns, provider requests,

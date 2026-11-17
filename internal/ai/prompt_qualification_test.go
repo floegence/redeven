@@ -590,6 +590,19 @@ func checkPromptQualificationObserve(r ModelGatewayResult) error {
 func loadPromptQualificationProfile(t *testing.T) (config.AIProvider, config.AIProviderModel, string) {
 	t.Helper()
 	root := os.Getenv("REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT")
+	// Storage readers may migrate on load. Qualification must never upgrade
+	// the user's live configuration or credentials as a side effect of reading.
+	snapshot := t.TempDir()
+	for _, name := range []string{"config.json", "secrets.json"} {
+		raw, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal("qualification source profile unavailable")
+		}
+		if err := os.WriteFile(filepath.Join(snapshot, name), raw, 0600); err != nil {
+			t.Fatal("qualification profile snapshot unavailable")
+		}
+	}
+	root = snapshot
 	cfg, err := config.Load(filepath.Join(root, "config.json"))
 	if err != nil || cfg.AI == nil {
 		t.Fatal("production configuration unavailable")
