@@ -10,6 +10,11 @@ import { PluginSurfaceBody } from '../ui/plugins/PluginSurfaceFrame';
 import { createPluginConfirmationQueue, PluginConfirmationDialog } from '../ui/plugins/PluginConfirmationQueue';
 import { createPluginSurfacePlacementCoordinator, createRedevenPluginPlatform } from '../ui/plugins/pluginPlatform';
 import type { PluginSurfaceLaunchTarget } from '../ui/plugins/pluginTypes';
+import { SettingsPanelContext } from '../../../../settings_ui/src/SettingsPanelHost';
+import type { SettingsTarget } from '../../../../settings_ui/src/settingsSession';
+import { parsePluginSettingsResource } from '../ui/plugins/pluginSettingsTarget';
+import { PluginAuthorAccess } from '../ui/plugins/PluginAuthorAccess';
+import { Dialog } from '../ui/primitives/EnvAppModal';
 
 const configuration: { draftID: string; workspaceID: string; formal: boolean; history?: boolean; comments?: boolean; target: PluginSurfaceLaunchTarget } =
   await (await fetch('/qualification.json')).json();
@@ -18,6 +23,8 @@ const platform = createRedevenPluginPlatform();
 const coordinator = createPluginSurfacePlacementCoordinator(platform.client);
 const confirmations = createPluginConfirmationQueue();
 const [visible, setVisible] = createSignal(true);
+const [settings, setSettings] = createSignal<SettingsTarget | null>(null);
+const settingsTarget = () => parsePluginSettingsResource(settings()?.resource);
 let close: (() => Promise<boolean>) | null = null;
 const fail = (error: unknown) => {
   document.querySelector('#failure')!.textContent += String(error);
@@ -26,6 +33,7 @@ render(
   () => (
     <FloeConfigProvider>
       <I18nProvider>
+        <SettingsPanelContext.Provider value={{ open: setSettings, close: () => setSettings(null), target: settings, present: () => !!settings(), register: () => () => {} }}>
         <header
           style={{
             height: '44px',
@@ -102,6 +110,13 @@ render(
         <pre id="failure" role="alert" />
         <script id="submission" type="application/json" />
         <PluginConfirmationDialog queue={confirmations} />
+        <Dialog open={!!settings()} onOpenChange={open => { if (!open) setSettings(null); }} title="Preview permissions">
+          <Show when={settingsTarget()}>{target => <div data-preview-settings-instance={target().pluginInstanceID}>
+            <PluginAuthorAccess workspaceID={target().workspaceID} pluginInstanceID={target().pluginInstanceID!}
+              canManage visible={!!settings()} onChanged={async () => {}} onError={fail} />
+          </div>}</Show>
+        </Dialog>
+        </SettingsPanelContext.Provider>
       </I18nProvider>
     </FloeConfigProvider>
   ),

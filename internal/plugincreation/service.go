@@ -160,7 +160,7 @@ func (s *Service) ThreadSourceScope(ctx context.Context, meta *session.Meta, thr
 // AuthorOperation resolves the workspace only from the exact dedicated thread.
 // Model text, paths and draft IDs cannot select somebody else's project.
 func (s *Service) AuthorOperation(ctx context.Context, meta *session.Meta, thread, operation string, args map[string]any) (any, error) {
-	if meta == nil || !meta.CanRead || operation != "status" && (!meta.CanWrite || !meta.CanExecute) {
+	if meta == nil || !meta.CanRead || operation != "status" && operation != "read_guide" && (!meta.CanWrite || !meta.CanExecute) {
 		return nil, ErrNotFound
 	}
 	o, err := OwnerFromSession(meta)

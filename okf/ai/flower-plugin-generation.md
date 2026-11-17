@@ -3,7 +3,7 @@ type: AI Product Contract
 title: Flower plugin generation
 tags: [ai, flower, plugins, floret]
 lifecycle: contract
-reviewed_at: "2026-11-14"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -22,6 +22,33 @@ Each draft owns one canonical conversation and opaque platform workspace. All ow
 Authenticated runs resolve `plugin.author` into shared `work_binding` ModelContextSnapshot; Floret chronologically compares/adopts it. Unchanged guidance adds no reference, ordinary threads omit it, and history persists. Turns/input/approval/compaction/Goal continuations use authenticated environment HTTP, never synthetic Local UI authority. Freeze exact canonical create command before thread creation, bind owner/user/environment before root settings; reused IDs cannot adopt unrelated work. Reopen/delete reconciles interrupted settings admission under the same request without replaying a turn.
 
 Each authoring thread has its own [working directory](flower-task-files.md); platform source is a separate explicit project target. Only platform-resolved managed source joins filesystem scope; retain task-file isolation and ordinary effect approval. Exclude other projects/platform state/task directories. Admitted source work survives disconnect under original user/environment/current policy, without reviving expired sessions. Explicit Retry binds current channel authority and preserves options/failed record. Build/capture may finish offline; install readiness is session-bound and re-reviewed on reconnect. Status/initialize/rename/build/capture require owned thread. Initialize persists concise localized title unless user supplied one; rename binds revision/owner/thread. Source/build names confer no installed authority. Long-log truncation preserves structured status; legacy names project without writes.
+
+## Capability references and preview facts
+
+`plugin_author_get_status` includes the released documentation catalog and an
+exact `author_preview` inspection. `plugin_author_read_guide` accepts a catalog
+ID only, requires the owned creation thread and read permission, and returns the
+imported platform version, upstream reference, contract-derived declarations and
+Redeven product notes. Documentation is capability context, never a user request
+or authorization. Generic SDK/contract knowledge stays upstream; product notes
+explain trusted configuration and settings placement.
+
+The released inspection reports the applied artifact, generation, instance,
+package hash, authorization revisions and observation time. Bindings do not
+declare methods or grant permissions. Contract methods absent from the manifest
+report `method_not_declared`; existing declarations may report missing grants,
+policy denial or unavailable adapters. Failed/disconnected reads are explicitly
+`unavailable`; `not_applied` means no current preview, not a grant diagnosis.
+Optional binding/method filters report match counts without substituting targets.
+Long model results preserve exact identity and complete blockers for visible
+methods, explicit partial-inventory counts and retained full output.
+
+Inspection creates no conversation, invokes no model and changes no grants.
+Use [preview capability checks](../ui/plugin-creation-interaction.md) for current
+admission facts, then exercise the actual requested application flow. Neither
+these facts nor `ready_for_install` proves business completion. Configuration uses
+the published `agent.configure` request and trusted Redeven review/save; its
+availability response does not imply that configuration is unsupported.
 
 ## Candidate and installation lifecycle
 
@@ -52,5 +79,13 @@ Ordinary tools perform authorized local work; deliver sources/packages to the us
 No direct registry writes, minted tokens, product-route asset exposure, inspection/source-policy bypass, broker-external grants or business adapters before platform context. Fix shared mechanics upstream. Development runtime evidence cannot replace release signing/packaging.
 
 # Evidence
+
+`author_capabilities_test.go` exercises released contracts against binding-only
+and declared-but-ungranted previews, exact UI/model identity, isolation and
+disconnection without provider work. AI final-encoding tests retain declarations,
+partial-inventory markers and full output. Author browser acceptance starts with
+no preview grants and uses the real permission editor before trusted model
+selection and a deterministic provider/native-method roundtrip. This qualifies
+the supplied platform path, not arbitrary generated application quality.
 
 `system_skills/redeven-plugin-authoring/SKILL.md` and AI authoring/scope/thread/budget tests cover dedicated guidance/authority. `author_icon_qualification_test.go` checks artifact/package contracts, not conversion aesthetics. PluginFlowerAdmission uses fixtures; PluginCanvasWorkflow captures real animated WebGL and verifies pixels/annotations/export/frame retention/recovery. `desktop/scripts/check-plugin-comment-capture.mjs` exercises production preload/IPC/compositor after query navigation, excluding comment chrome. `plugin_comment_image_integration_test.go` checks native images, immutable outbox admission and restart bytes. These do not qualify an arbitrary generated plugin's business logic.

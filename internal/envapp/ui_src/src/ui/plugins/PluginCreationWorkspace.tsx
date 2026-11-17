@@ -42,6 +42,7 @@ import { screenshotSHA256, emptyPluginComment, PLUGIN_COMMENT_LIMIT, type Plugin
 import { PluginCreationCanvasBackground } from './PluginCreationCanvasBackground';
 import { PluginCreationPlaceholder } from './PluginCreationPlaceholder';
 import { PluginAuthorPreview } from './PluginAuthorPreview';
+import { PluginAuthorCapabilities } from './PluginAuthorCapabilities';
 import type { ExternalPluginInspection, PluginSurfaceLaunchTarget } from './pluginTypes';
 import type {
   FlowerComposerDraftCoordinator,
@@ -81,6 +82,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [composerSaving, setComposerSaving] = createSignal(false);
   const [composerSaved, setComposerSaved] = createSignal(false);
   const [renameOpen, setRenameOpen] = createSignal(false);
+  const [capabilitiesOpen, setCapabilitiesOpen] = createSignal(false);
   const [name, setName] = createSignal('');
   const [error, setError] = createSignal('');
   const [packageConflict, setPackageConflict] = createSignal(false);
@@ -1113,6 +1115,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             ...(narrow() && snapshot()?.artifacts.length ? [{ id: 'versions', label: i18n.t('uiCopy.plugin.creation.previewVersions'), disabled: versionSelectionDisabled(), children: versionItems() }] : []),
             ...(!currentInstalled() && installedInstance() && props.onOpenInstalled ? [{ id: 'open', label: i18n.t('common.actions.open'), disabled: openingInstalled() }] : []),
             ...(narrow() && preview() ? [{ id: 'comment', label: i18n.t('uiCopy.plugin.creation.comment') }] : []),
+            ...(draft()?.workspace_id ? [{ id: 'capabilities', label: i18n.t('uiCopy.plugin.creation.capabilities.action'), disabled: applying() || previewClosed() }] : []),
             ...(settingsHost && snapshot()?.preview.plugin_instance_id ? [{ id: 'permissions', label: i18n.t('uiCopy.plugin.external.permissions') }] : []),
             { id: 'checks', label: i18n.t('uiCopy.plugin.creation.checks') },
             { id: 'rename', label: i18n.t('uiCopy.plugin.creation.rename') },
@@ -1125,6 +1128,8 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               void openInstalled();
             } else if (id === 'comment') {
               toggleCommentMode();
+            } else if (id === 'capabilities') {
+              setCapabilitiesOpen(true);
             } else if (id === 'permissions') {
               const owner = draft(), instance = snapshot()?.preview.plugin_instance_id;
               if (owner?.workspace_id && instance) settingsHost?.open({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: owner.id, workspaceID: owner.workspace_id, pluginInstanceID: instance }) });
@@ -1145,6 +1150,10 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             onExit={exitCommentMode} onReview={() => { setCommentReviewOpen(true); setCommentOpen(true); }}
             onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments} />
       </header>
+      <PluginAuthorCapabilities open={capabilitiesOpen() && props.visible && !applying() && !previewClosed()}
+        workspaceID={draft()?.workspace_id ?? ''} artifactID={snapshot()?.preview.artifact_id}
+        onOpenChange={setCapabilitiesOpen}
+        onPermissions={settingsHost ? target => settingsHost.open({ section: 'plugins', resource: pluginAuthorSettingsResource(target) }) : undefined} />
       <Show when={error()}>
         <div role="alert" class="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs text-destructive">
           <span class="min-w-0 flex-1 break-words">{error()}</span>

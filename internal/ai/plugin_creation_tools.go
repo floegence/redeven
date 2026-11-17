@@ -22,7 +22,9 @@ func builtInPluginAuthorToolDefinitions() []ToolDef {
 		defs = append(defs, ToolDef{Name: name, Description: description, InputSchema: toolSchemaRaw(map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}), Mutating: mutating, RequiresApproval: mutating, Visibility: visibility, Capabilities: capabilities, Source: "builtin", Namespace: "builtin.plugin_author", Priority: 100})
 	}
 	text := map[string]any{"type": "string", "minLength": 1, "maxLength": 120}
-	add("plugin_author_get_status", "Read the current dedicated plugin draft's managed source directory and retained build artifacts. Available only in a plugin creation conversation.", map[string]any{}, []string{}, false)
+	identifier := map[string]any{"type": "string", "minLength": 1}
+	add("plugin_author_get_status", "Read this draft's source, builds, version-bound documentation catalog and exact preview capability inspection. Distinguishes undeclared methods, missing grants and policy blockers. Unavailable inspection is unknown, not empty grants; no work is dispatched. Optional binding_id and method filter preview details only.", map[string]any{"binding_id": identifier, "method": identifier}, []string{}, false)
+	add("plugin_author_read_guide", "Read a version-bound author reference from the documentation catalog returned by plugin_author_get_status. Includes published contract-derived method declarations and host integration notes. Never grants permissions or executes plugin work.", map[string]any{"document_id": text}, []string{"document_id"}, false)
 	add("plugin_author_rename", "Set this creation project's title from the user's naming intent. Read plugin_author_get_status for project.revision first. Keep source plugin.display_name aligned through ordinary source edits and rebuild; this tool does not change installed package bytes or identity.", map[string]any{"title": map[string]any{"type": "string", "minLength": 1, "maxLength": 120}, "revision": map[string]any{"type": "integer", "minimum": 1}}, []string{"title", "revision"}, true)
 	add("plugin_author_initialize", "Initialize this draft's empty managed source using a short lowercase slug and the released platform template. Publication identity is generated; inspect status first.", map[string]any{"slug": map[string]any{"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}, "display_name": text, "template": map[string]any{"type": "string", "enum": []string{"web", "data", "files", "monitor", "worker"}}}, []string{"slug", "display_name", "template"}, true)
 	add("plugin_author_build", "Run this project's declared author pipeline under the current execution approval. Returns actual stages, an immutable artifact and ready_for_install from platform inspection. Resolve a failed installation_check before handoff; session_required means the artifact is retained and installation review awaits workspace reconnection, so do not rebuild for it. Never installs or grants permissions. Failed builds retain the last usable artifact.", map[string]any{}, []string{}, true)
@@ -37,6 +39,8 @@ func (r *run) execPluginAuthorTool(ctx context.Context, meta *session.Meta, name
 	switch name {
 	case "plugin_author_get_status":
 		operation = "status"
+	case "plugin_author_read_guide":
+		operation = "read_guide"
 	case "plugin_author_initialize":
 		operation = "initialize"
 	case "plugin_author_rename":
@@ -48,7 +52,7 @@ func (r *run) execPluginAuthorTool(ctx context.Context, meta *session.Meta, name
 	default:
 		return nil, errors.New("unknown plugin author operation")
 	}
-	if operation != "initialize" && operation != "rename" && len(args) != 0 {
+	if operation != "initialize" && operation != "rename" && operation != "status" && operation != "read_guide" && len(args) != 0 {
 		return nil, errors.New("unexpected plugin author arguments")
 	}
 	return r.host.pluginCreation.AuthorOperation(ctx, meta, r.host.authorityThreadID, operation, args)

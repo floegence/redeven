@@ -21,6 +21,14 @@ Released transports honor request-time proxy/PAC and OS DNS/VPN; private/synthet
 
 ## Runtime and authoring
 
+ReDevPlugin owns versioned author references, contract-derived method examples
+and canonical capability inspection. Redeven exposes those released APIs through
+owned creation tools and trusted preview UI; product notes/settings navigation
+remain host policy. Inspection reads one current authorization snapshot and the
+registered adapters; it is neither invocation authority nor business readiness.
+Do not reconstruct it from private platform databases or duplicate permission
+evaluation in the host. Preview and installed instances retain independent grants.
+
 [Build tooling](../operations/redevplugin-cross-build.md) owns the pinned Rust/C/link toolchain, probes/cache/cancellation. Upstream owns actors, fresh invocation, bounded modules/fuel and signed deadlines. Distinguish cold preparation from warm timing. Pure Web needs no Worker forwarding; unused Surface methods cause no polling, and the last receiver drains calls/cancellation. Slots/frames/origins and opening/authority/resource/business traffic remain separate. Receiver silence is no overall latency evidence.
 
 [Package lifecycle](redevplugin-package-lifecycle.md) owns authoring/inspection/receipts. Generated Skills call the published CLI and grant nothing. Retain opaque workspace/artifact/inspection/request/instance references. Failed status is not absence or permission to install again; preview/formal grants are independent and draft deletion preserves installed plugins.

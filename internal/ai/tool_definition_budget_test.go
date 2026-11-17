@@ -123,7 +123,7 @@ func TestFlowerToolDefinitionBudget(t *testing.T) {
 							wantComputer = []string{"computer_exec", "computer_list_targets", "computer_select_target"}
 						}
 						if fixture.authoring {
-							required = append(required, "plugin_author_get_status", "plugin_author_initialize", "plugin_author_rename", "plugin_author_build", "plugin_author_capture")
+							required = append(required, "plugin_author_get_status", "plugin_author_read_guide", "plugin_author_initialize", "plugin_author_rename", "plugin_author_build", "plugin_author_capture")
 						}
 						expected := append(slices.Clone(required), wantComputer...)
 						slices.Sort(expected)

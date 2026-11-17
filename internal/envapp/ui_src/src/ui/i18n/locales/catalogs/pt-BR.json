@@ -7586,7 +7586,24 @@
         "screenshotReview": "Revisão da captura",
         "reviewComments": "Ver comentários ({count})",
         "resumeComments": "Retomar comentários",
-        "reviewCommentHint": "Esta imagem está congelada. Clique ou arraste para adicionar comentários; cancele tudo para selecionar elementos ao vivo novamente."
+        "reviewCommentHint": "Esta imagem está congelada. Clique ou arraste para adicionar comentários; cancele tudo para selecionar elementos ao vivo novamente.",
+        "capabilities": {
+          "action": "Verificar capacidades",
+          "title": "Capacidades da prévia",
+          "version": "Prévia {version}",
+          "note": "Somente os métodos usados pelo plugin precisam de declaração e permissão. Esta verificação não executa modelos nem valida o fluxo do aplicativo.",
+          "empty": "Esta prévia não declara vínculos de capacidades.",
+          "notApplied": "Aplique uma compilação para verificar suas capacidades.",
+          "loadFailed": "Não foi possível verificar esta prévia. Tente novamente.",
+          "undeclared": "Método não declarado",
+          "permissionRequired": "Permissão necessária",
+          "adapterUnavailable": "Adaptador do host indisponível",
+          "contractUnavailable": "Contrato indisponível",
+          "blocked": "Bloqueado",
+          "noBlockers": "Nenhum impedimento de acesso encontrado",
+          "confirmation": "Exige confirmação ao usar",
+          "permissions": "Ver permissões"
+        }
       },
       "addPlugin": "Adicionar plugin"
     },

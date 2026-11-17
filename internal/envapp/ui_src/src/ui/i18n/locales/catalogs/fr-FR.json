@@ -7586,7 +7586,24 @@
         "screenshotReview": "Revue de la capture",
         "reviewComments": "Voir les commentaires ({count})",
         "resumeComments": "Reprendre les commentaires",
-        "reviewCommentHint": "Cette image est figée. Cliquez ou faites glisser pour ajouter des commentaires ; annulez tout pour sélectionner à nouveau les éléments en direct."
+        "reviewCommentHint": "Cette image est figée. Cliquez ou faites glisser pour ajouter des commentaires ; annulez tout pour sélectionner à nouveau les éléments en direct.",
+        "capabilities": {
+          "action": "Vérifier les capacités",
+          "title": "Capacités de l’aperçu",
+          "version": "Aperçu {version}",
+          "note": "Seules les méthodes utilisées par le plugin doivent être déclarées et autorisées. Cette vérification n’exécute aucun modèle et ne valide pas le fonctionnement de l’application.",
+          "empty": "Cet aperçu ne déclare aucune liaison de capacité.",
+          "notApplied": "Appliquez une compilation pour vérifier ses capacités.",
+          "loadFailed": "Impossible de vérifier cet aperçu. Réessayez.",
+          "undeclared": "Méthode non déclarée",
+          "permissionRequired": "Autorisation requise",
+          "adapterUnavailable": "Adaptateur hôte indisponible",
+          "contractUnavailable": "Contrat indisponible",
+          "blocked": "Bloqué",
+          "noBlockers": "Aucun obstacle d’accès détecté",
+          "confirmation": "Confirmation requise à l’utilisation",
+          "permissions": "Voir les autorisations"
+        }
       },
       "addPlugin": "Ajouter un plugin"
     },

@@ -14,6 +14,7 @@ import (
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionhop"
+	"github.com/floegence/redevplugin/v3/pkg/authorguide"
 	"github.com/floegence/redevplugin/v3/pkg/authoring"
 	"github.com/floegence/redevplugin/v3/pkg/authorproject"
 	"github.com/floegence/redevplugin/v3/pkg/host"
@@ -192,12 +193,31 @@ func (a *authorBackend) RemoveWorkspace(ctx context.Context, meta *session.Meta,
 	return a.store.Remove(ctx, o, id)
 }
 func (a *authorBackend) AuthorOperation(ctx context.Context, meta *session.Meta, id, operation string, args map[string]any) (any, error) {
-	o, err := a.sourceOwner(meta, operation != "status")
+	o, err := a.sourceOwner(meta, operation != "status" && operation != "read_guide")
 	if err != nil {
 		return nil, err
 	}
 	switch operation {
+	case "read_guide":
+		if _, err := a.store.Get(ctx, o, id); err != nil {
+			return nil, err
+		}
+		name, ok := args["document_id"].(string)
+		if !ok || len(args) != 1 {
+			return nil, plugincreation.ErrInvalid
+		}
+		document, err := authorguide.Read(name)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"reference": document, "host": pluginAuthorHostGuide}, nil
 	case "status":
+		for key, value := range args {
+			text, ok := value.(string)
+			if (key != "binding_id" && key != "method") || !ok || len(text) == 0 {
+				return nil, plugincreation.ErrInvalid
+			}
+		}
 		w, err := a.store.Get(ctx, o, id)
 		if err != nil {
 			return nil, err
@@ -215,7 +235,15 @@ func (a *authorBackend) AuthorOperation(ctx context.Context, meta *session.Meta,
 			return nil, err
 		}
 		draft, err := a.drafts.Store.ForWorkspace(ctx, owner, id)
-		return map[string]any{"workspace": w, "artifacts": artifacts, "build": report, "project": draft}, err
+		if err != nil {
+			return nil, err
+		}
+		preview := a.inspectAuthorPreview(ctx, meta, id)
+		binding, _ := args["binding_id"].(string)
+		method, _ := args["method"].(string)
+		filterAuthorInspection(&preview, binding, method)
+		return map[string]any{"workspace": w, "artifacts": artifacts, "build": report, "project": draft,
+			"documentation": authorguide.Catalog(), "preview_inspection": preview}, nil
 	case "initialize":
 		slug, _ := args["slug"].(string)
 		name, _ := args["display_name"].(string)
@@ -490,6 +518,14 @@ func (a *authorBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "private, no-store")
 		_, _ = w.Write(content)
+		return
+	}
+	if operation == "capabilities" && r.Method == http.MethodGet {
+		if d.Lifecycle != "active" {
+			authorJSON(w, nil, plugincreation.ErrDeleting)
+			return
+		}
+		authorJSON(w, a.inspectAuthorPreview(ctx, meta, id), nil)
 		return
 	}
 	if operation == "status" && r.Method == http.MethodGet {

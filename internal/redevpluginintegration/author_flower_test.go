@@ -64,7 +64,7 @@ func configureAuthorConversation(t *testing.T, options *Options) {
 
 // Use the released source compiler and immutable artifact store. No preview
 // Host, grants, capability dispatcher or package admission is simulated.
-func stageAuthorConversation(t *testing.T, f *installedConversationFixture, request string) (plugincreation.Draft, context.Context, authoring.Owner, authoring.Artifact) {
+func stageAuthorConversation(t *testing.T, f *installedConversationFixture, request string, transforms ...func(map[string]any)) (plugincreation.Draft, context.Context, authoring.Owner, authoring.Artifact) {
 	t.Helper()
 	a := f.integration.author
 	d, err := a.drafts.Create(f.ctx, f.meta, request)
@@ -107,6 +107,9 @@ func stageAuthorConversation(t *testing.T, f *installedConversationFixture, requ
 			source["schema_version"] = "redevplugin.source.v1"
 			source["plugin"] = map[string]any{"slug": "conversation-preview", "display_name": "Conversation preview", "version": "1.0.0"}
 			source["publisher"] = map[string]any{"display_name": "Local Generated"}
+			for _, transform := range transforms {
+				transform(source)
+			}
 			sourceRaw, _ := json.Marshal(source)
 			if err = os.WriteFile(filepath.Join(w.SourceDirectory, "manifest.json"), sourceRaw, 0600); err != nil {
 				t.Fatal(err)
@@ -323,8 +326,10 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	var calls, nativeResults atomic.Int32
+	var selectedModelUsed atomic.Bool
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
+			Model string           `json:"model"`
 			Input []map[string]any `json:"input"`
 			Tools []map[string]any `json:"tools"`
 		}
@@ -333,6 +338,9 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 			return
 		}
 		requestNumber := calls.Add(1)
+		if body.Model == "deepseek-v4-pro" {
+			selectedModelUsed.Store(true)
+		}
 		hasResult := false
 		wantsApproval := false
 		for _, m := range body.Input {
@@ -372,7 +380,7 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 	}))
 	defer provider.Close()
 	ui := buildPluginFlowerBrowser(t, t.Context(), reports)
-	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}, ui)
+	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}, {ModelName: "deepseek-v4-pro"}}}, ui)
 	d, ctx, owner, artifact := stageAuthorConversation(t, f, "browser-preview")
 	env, err := f.integration.author.environment(ctx, owner, d.WorkspaceID, f.meta)
 	if err != nil {
@@ -384,7 +392,10 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 	p := *f
 	p.ctx = ctx
 	p.installed = env.Snapshot().PluginInstanceID
-	openConversationSurface(t, &p, env.Host(), nil)
+	// First-use acceptance starts without preview grants. The browser must review
+	// capability facts and grant each permission through the trusted product UI.
+	// Opening the surface itself requires grants. Leave it unopened until the
+	// browser grants them through the exact preview's trusted settings.
 	defer func() {
 		if !t.Failed() {
 			return
@@ -394,7 +405,8 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 			conversations, _ := f.store.Conversations(context.Background(), b.Owner, b.ID)
 			for _, c := range conversations {
 				raw, _ := json.Marshal(map[string]any{"thread_id": c.ThreadID, "input": map[string]any{}})
-				out, err := p.call("agent.conversation.client.read", map[string]any{"binding_id": b.ID, "protocol": ai.PluginFlowerClientProtocol, "operation": "thread.get", "input_json": string(raw)})
+				out, err := env.Host().CallInstalledCapability(ctx, host.InstalledCapabilityRequest{PluginInstanceID: p.installed,
+					Method: "agent.conversation.client.read", Params: map[string]any{"binding_id": b.ID, "protocol": ai.PluginFlowerClientProtocol, "operation": "thread.get", "input_json": string(raw)}})
 				if err != nil {
 					t.Logf("preview diagnosis: %v", err)
 					continue
@@ -405,7 +417,8 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 						ErrorDetail string `json:"run_error_detail"`
 					} `json:"current"`
 				}
-				outputJSON, _ := out["output_json"].(string)
+				data, _ := out.Data.(map[string]any)
+				outputJSON, _ := data["output_json"].(string)
 				if json.Unmarshal([]byte(outputJSON), &detail) == nil {
 					t.Logf("preview terminal failure: %s %s", detail.Current.ErrorCode, detail.Current.ErrorDetail)
 				}
@@ -415,5 +428,8 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 	qualifyGeneratedAuthorBrowser(t, ctx, f.integration, f.service, f.meta, d.WorkspaceID, p.installed, false, reports, "scripts/check_plugin_author_flower_browser.mjs")
 	if calls.Load() < 4 || nativeResults.Load() == 0 {
 		t.Fatalf("browser never completed native method and model roundtrip: %d", calls.Load())
+	}
+	if !selectedModelUsed.Load() {
+		t.Fatal("trusted model selection never reached the provider")
 	}
 }

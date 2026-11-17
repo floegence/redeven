@@ -7582,7 +7582,24 @@
         "screenshotReview": "截圖檢閱",
         "reviewComments": "查看評論（{count}）",
         "resumeComments": "繼續評論",
-        "reviewCommentHint": "目前為定格截圖。按一下或框選以新增評論；全部取消可重新比對即時元素。"
+        "reviewCommentHint": "目前為定格截圖。按一下或框選以新增評論；全部取消可重新比對即時元素。",
+        "capabilities": {
+          "action": "能力檢查",
+          "title": "預覽能力檢查",
+          "version": "預覽 {version}",
+          "note": "只需為外掛程式實際使用的方法宣告並授權。這項檢查不會呼叫模型，也不代表應用程式流程已驗證。",
+          "empty": "目前預覽未宣告任何能力綁定。",
+          "notApplied": "套用一個建置版本後即可檢查其能力。",
+          "loadFailed": "無法檢查目前預覽，請重試。",
+          "undeclared": "未宣告方法",
+          "permissionRequired": "需要授權",
+          "adapterUnavailable": "主機配接器無法使用",
+          "contractUnavailable": "契約無法使用",
+          "blocked": "已封鎖",
+          "noBlockers": "未發現存取阻礙",
+          "confirmation": "使用時需要確認",
+          "permissions": "檢視權限"
+        }
       },
       "addPlugin": "新增外掛"
     },

@@ -27,6 +27,16 @@ Create is idempotent/URL-durable. Authority-free IndexedDB stores unsent text/Fi
 
 ## Preview, install and comments
 
+More > Capabilities opens an explicit, cancellable read of the current preview.
+The dialog distinguishes absent method declarations, missing permissions,
+unavailable contracts/adapters and policy blockers. No observed blocker means
+only admission facts; it does not assert model or application success. A failed
+read removes stale results and offers Retry; an unapplied preview has its own
+empty state. Closing, hiding, changing workspace or applying another artifact
+invalidates pending results. The fixed-footer View permissions action uses the returned exact preview
+settings target, never an installed-instance fallback. This read grants nothing
+and does not reload the plugin frame or start a conversation.
+
 Published isolated author sandbox survives conversation loading. Successful builds auto-apply immutable artifact IDs through normal unsaved-close review; failed builds retain good preview/diagnostics. Selector shows build/version/localized time, moving into More on narrow screens. Historical selection pins exact artifact in authenticated workspace-local storage; Follow latest resumes. Selection never rewrites source. Comment editing, install review, unknown outcomes and hidden workspaces defer automatic changes. Canceled automatic close pins current; failed apply pauses its target. Persist selection before apply; reconcile lost responses without latest fallback or repeated confirmed switches. Serialize arrivals. Every artifact/platform generation gets a fresh container even for equal bytes. Confirmed close followed by failed update rereads authority before reopening; canceled close retains original. Back/Forward await close/persistence.
 
 Primary action is Install, Update for a different displayed artifact, Open for exact installed artifact. Review only displayed immutable bytes against the formal instance; pause automatic preview changes through review/install. Conflicts offer explicit localized Flower repair via outbox, preserving ordinary composer and overflow Open. New builds cannot replace reviewed bytes. Equal metadata/scope/revision cannot restart save feedback. Changed release bytes require higher SemVer. Reload reconciles original installation; unknown blocks replacement, committed install survives inventory failure and later builds update that instance. Only authoritative not_committed permits fresh review. Grants remain separate.

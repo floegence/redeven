@@ -7586,7 +7586,24 @@
         "screenshotReview": "Revisar captura",
         "reviewComments": "Ver comentarios ({count})",
         "resumeComments": "Continuar comentarios",
-        "reviewCommentHint": "La imagen está congelada. Haz clic o arrastra para añadir comentarios; cancela todo para volver a seleccionar elementos en vivo."
+        "reviewCommentHint": "La imagen está congelada. Haz clic o arrastra para añadir comentarios; cancela todo para volver a seleccionar elementos en vivo.",
+        "capabilities": {
+          "action": "Comprobar capacidades",
+          "title": "Capacidades de la vista previa",
+          "version": "Vista previa {version}",
+          "note": "Solo los métodos que utiliza el plugin necesitan declaración y permisos. Esta comprobación no ejecuta modelos ni verifica el flujo de la aplicación.",
+          "empty": "Esta vista previa no declara vínculos de capacidades.",
+          "notApplied": "Aplica una compilación para comprobar sus capacidades.",
+          "loadFailed": "No se pudo comprobar esta vista previa. Inténtalo de nuevo.",
+          "undeclared": "Método no declarado",
+          "permissionRequired": "Se requiere permiso",
+          "adapterUnavailable": "Adaptador del host no disponible",
+          "contractUnavailable": "Contrato no disponible",
+          "blocked": "Bloqueado",
+          "noBlockers": "No se detectaron impedimentos de acceso",
+          "confirmation": "Requiere confirmación al usarlo",
+          "permissions": "Ver permisos"
+        }
       },
       "addPlugin": "Añadir plugin"
     },

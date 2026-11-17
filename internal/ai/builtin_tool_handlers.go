@@ -233,6 +233,11 @@ func normalizeTruncatedToolPayload(toolName string, payload any) (any, bool, err
 				truncated = true
 			}
 		}
+		cut, err := boundAuthorCapabilityPreview(record)
+		if err != nil {
+			return nil, false, err
+		}
+		truncated = truncated || cut
 		return record, truncated, nil
 	case "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate":
 		// Pagination owns output and cursor together; never truncate this page again.

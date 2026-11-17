@@ -1,6 +1,7 @@
 # Redeven OKF Update Log
 
 - 2026-11-17: Preserve each placed screenshot annotation before description entry; document multi-region drafting, explicit removal, restart retention, complete numbered submission and upstream-owned arrow cursors during review.
+- 2026-11-17: Added released author references and exact preview capability inspection, distinguishing method declarations, grants and policy; documented trusted permission navigation and first-use configuration acceptance.
 - 2026-11-17: Reduced Flower context to local working facts, removed repeated device-location comparisons and automatic environment-skill injection, and documented target-preserving CLI qualification.
 - 2026-11-17: Documented isolated Flower capability registration in author previews, exact Host routing, preview lifecycle receipts and deterministic/browser acceptance.
 - 2026-11-17: Separated per-thread default working directories from explicit projects, plugin sources and workflow outputs; documented production launch independence, historical execution authority and private file navigation.

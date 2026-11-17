@@ -1019,6 +1019,23 @@ export const enUS = defineDictionary({
       backToWorkbench: 'Back to Workbench',
       backToActivity: 'Back to Activity',
       creation: {
+        capabilities: {
+          "action": "Capabilities",
+          "title": "Preview capabilities",
+          "version": "Preview {version}",
+          "note": "Only methods used by the plugin need declarations and access. These checks do not run a model or verify the application workflow.",
+          "empty": "This preview declares no capability bindings.",
+          "notApplied": "Apply a build to inspect its capabilities.",
+          "loadFailed": "Could not inspect this preview. Try again.",
+          "undeclared": "Method not declared",
+          "permissionRequired": "Permission required",
+          "adapterUnavailable": "Host adapter unavailable",
+          "contractUnavailable": "Contract unavailable",
+          "blocked": "Blocked",
+          "noBlockers": "No access blockers found",
+          "confirmation": "Requires confirmation when used",
+          "permissions": "View permissions"
+        },
         recentlyEdited: "Recently edited",
         searchHistory: "Search creation history",
         noMatchingHistory: "No matching projects.",

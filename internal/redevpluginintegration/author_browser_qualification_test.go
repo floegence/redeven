@@ -101,6 +101,32 @@ func qualifyGeneratedAuthorBrowser(t *testing.T, ctx context.Context, integratio
 			integration.Handler().ServeHTTP(w, WithRouteRole(bound, RouteRoleEnvTrusted))
 			return
 		}
+		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/configuration" {
+			cookie, cookieErr := r.Cookie("author-qualification")
+			if cookieErr != nil || cookie.Value != "authenticated" {
+				http.Error(w, "session required", 401)
+				return
+			}
+			var result any
+			var err error
+			if r.Method == http.MethodGet {
+				query := r.URL.Query()
+				result, err = svc.GetPluginFlowerConfiguration(r.Context(), meta, ai.PluginFlowerConfigurationScope{
+					Installation: query.Get("installation"), BindingID: query.Get("binding_id"), ConversationID: query.Get("conversation_id"),
+				})
+			} else if r.Method == http.MethodPut {
+				var input ai.PluginFlowerConfigurationPatch
+				err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&input)
+				if err == nil {
+					result, err = svc.UpdatePluginFlowerConfiguration(r.Context(), meta, input)
+				}
+			} else {
+				http.Error(w, "method not allowed", 405)
+				return
+			}
+			authorJSON(w, result, err)
+			return
+		}
 		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval" {
 			cookie, cookieErr := r.Cookie("author-qualification")
 			if cookieErr != nil || cookie.Value != "authenticated" {

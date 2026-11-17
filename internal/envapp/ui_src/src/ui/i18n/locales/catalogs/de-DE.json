@@ -7586,7 +7586,24 @@
         "screenshotReview": "Screenshot prüfen",
         "reviewComments": "Kommentare ansehen ({count})",
         "resumeComments": "Kommentare fortsetzen",
-        "reviewCommentHint": "Das Bild ist eingefroren. Klicken oder ziehen, um Kommentare hinzuzufügen. Alle verwerfen, um wieder Live-Elemente auszuwählen."
+        "reviewCommentHint": "Das Bild ist eingefroren. Klicken oder ziehen, um Kommentare hinzuzufügen. Alle verwerfen, um wieder Live-Elemente auszuwählen.",
+        "capabilities": {
+          "action": "Funktionen prüfen",
+          "title": "Funktionen der Vorschau",
+          "version": "Vorschau {version}",
+          "note": "Nur vom Plugin verwendete Methoden benötigen eine Deklaration und Zugriffsrechte. Diese Prüfung führt kein Modell aus und überprüft nicht den Anwendungsablauf.",
+          "empty": "Diese Vorschau deklariert keine Funktionsbindungen.",
+          "notApplied": "Wenden Sie einen Build an, um dessen Funktionen zu prüfen.",
+          "loadFailed": "Die Vorschau konnte nicht geprüft werden. Versuchen Sie es erneut.",
+          "undeclared": "Methode nicht deklariert",
+          "permissionRequired": "Berechtigung erforderlich",
+          "adapterUnavailable": "Host-Adapter nicht verfügbar",
+          "contractUnavailable": "Vertrag nicht verfügbar",
+          "blocked": "Blockiert",
+          "noBlockers": "Keine Zugriffshindernisse festgestellt",
+          "confirmation": "Bestätigung bei Verwendung erforderlich",
+          "permissions": "Berechtigungen anzeigen"
+        }
       },
       "addPlugin": "Plugin hinzufügen"
     },

@@ -103,6 +103,15 @@ func TestDraftNamesFollowGenerationAndAuthorizedConversation(t *testing.T) {
 	}
 	readonly := *meta
 	readonly.CanWrite = false
+	readonly.CanExecute = false
+	for _, operation := range []string{"status", "read_guide"} {
+		if _, err = svc.AuthorOperation(t.Context(), &readonly, "thread", operation, nil); err != nil {
+			t.Fatalf("read-only %s rejected: %v", operation, err)
+		}
+		if _, err = svc.AuthorOperation(t.Context(), &readonly, "foreign-thread", operation, nil); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%s escaped the dedicated thread: %v", operation, err)
+		}
+	}
 	if _, err = svc.AuthorOperation(t.Context(), &readonly, "thread", "rename", map[string]any{"title": "Read only", "revision": float64(d.Revision)}); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}

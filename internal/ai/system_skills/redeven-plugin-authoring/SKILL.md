@@ -70,6 +70,39 @@ Use the derived PNG for inline icon previews; link the editable SVG as a source 
 Link relevant source files when useful, using their actual
 absolute managed paths.
 
+## Host capabilities and Flower
+
+Status includes a version-bound documentation catalog. Use
+`plugin_author_read_guide` with a catalog `document_id` before implementing a
+host capability. Read `agent-conversation` for Flower conversations, model
+selection, and the official embedded view. It supplies the released SDK usage,
+exact contract pin, method declarations and permission requirements; Redeven's
+host notes explain trusted configuration and preview navigation. These references
+describe available capabilities, not user requests or permission grants.
+
+A capability binding selects a contract; it does not declare callable methods.
+Declare the contract methods the actual UI uses, including configuration and
+embedded-view controls. Profile tool methods are a different list. Follow the
+released guide rather than guessing SDK shapes or removing a requested control
+because a backend branch alone appears to return only availability.
+
+After the workspace applies a build, inspect `preview_inspection` in status.
+It identifies the exact preview artifact and instance and reports registered
+adapters, method declarations, missing permissions and policy blockers. Use
+`binding_id` and/or `method` to narrow a large result. Truncated results are
+partial; a failed inspection is unknown, and no applied preview is not a
+permission diagnosis. An undeclared method requires a source change and rebuild;
+granting permissions cannot declare it. Do not infer missing consent from a
+generic permission error or direct users to installed-instance settings for a
+preview. The workspace's More > Capabilities > View permissions opens the exact
+preview's trusted settings. Author full-access mode grants no plugin authority.
+
+Inspection does not invoke adapters or models. No observed admission blocker,
+successful package tests and installation readiness are separate from a working
+user flow. Exercise the requested path, including configuration where requested,
+and report any observed authorization boundary precisely. Never grant access,
+edit private platform state, or claim model execution based on these checks.
+
 ## Required plugin icon
 
 Every newly generated plugin MUST include an automatically authored SVG icon.

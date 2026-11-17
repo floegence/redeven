@@ -7582,7 +7582,24 @@
         "screenshotReview": "スクリーンショットの確認",
         "reviewComments": "コメントを表示（{count}）",
         "resumeComments": "コメントを再開",
-        "reviewCommentHint": "静止画像です。クリックやドラッグでコメントを追加できます。すべて取り消すと、実際の要素を再選択できます。"
+        "reviewCommentHint": "静止画像です。クリックやドラッグでコメントを追加できます。すべて取り消すと、実際の要素を再選択できます。",
+        "capabilities": {
+          "action": "機能を確認",
+          "title": "プレビューの機能",
+          "version": "プレビュー {version}",
+          "note": "宣言とアクセス権が必要なのは、プラグインが使用するメソッドだけです。この確認ではモデルの実行やアプリの動作検証は行いません。",
+          "empty": "このプレビューには機能のバインドが宣言されていません。",
+          "notApplied": "ビルドを適用すると機能を確認できます。",
+          "loadFailed": "プレビューを確認できませんでした。もう一度お試しください。",
+          "undeclared": "メソッドが未宣言",
+          "permissionRequired": "権限が必要",
+          "adapterUnavailable": "ホストアダプターを利用できません",
+          "contractUnavailable": "契約を利用できません",
+          "blocked": "ブロックされています",
+          "noBlockers": "アクセスを妨げる条件は見つかりませんでした",
+          "confirmation": "使用時に確認が必要",
+          "permissions": "権限を表示"
+        }
       },
       "addPlugin": "プラグインを追加"
     },

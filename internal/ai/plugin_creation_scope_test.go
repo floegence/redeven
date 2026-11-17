@@ -270,7 +270,7 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 		}
 	}
 	assertAuthorTools(ordinaryRun, 0)
-	assertAuthorTools(r, 5)
+	assertAuthorTools(r, 6)
 	r.ensureSkillManager().userHome = t.TempDir()
 	contextSnapshot, err = r.collectModelContextSnapshot(t.Context(), FlowerPermissionFullAccess, time.Now)
 	if err != nil || !strings.Contains(modelContextSnapshotText(contextSnapshot), pluginAuthoringSkillName) {

@@ -1,6 +1,29 @@
 import { PluginPlatformClient, type FetchLike } from '@floegence/redevplugin-ui';
 import { fetchAuthenticatedReDevPlugin, redevPluginAPIPath } from './pluginPlatform';
 import type { ExternalPluginInspection, ReDevPluginRecord } from './pluginTypes';
+import type { PluginAuthorSettingsTarget } from './pluginSettingsTarget';
+export type AuthorCapabilityInspection = Readonly<{
+  scope: 'author_preview';
+  state: 'unavailable' | 'not_applied' | 'observed';
+  platform_version: string;
+  code?: string;
+  settings_target?: PluginAuthorSettingsTarget;
+  preview?: {
+    workspace_id: string; artifact_id: string; generation: number;
+    capabilities?: {
+      plugin_instance_id: string; plugin_version: string; package_sha256: string; observed_at: string;
+      bindings: readonly {
+        binding_id: string;
+        contract: { contract_id: string; contract_version: string };
+        contract_available: boolean; adapter_registered: boolean; official_view: boolean;
+        methods: readonly {
+          method: string; declared: boolean; confirmation_required: boolean;
+          required_permissions: readonly string[]; missing_permissions: readonly string[]; blockers: readonly string[];
+        }[];
+      }[];
+    };
+  };
+}>;
 export type AuthorArtifact = Readonly<{
   artifact_id: string;
   plugin_id: string;
@@ -66,6 +89,8 @@ const loadCatalog = async (id: string) => (await createAuthorPlatformClient(id).
 // IMPORTANT: Settings discovery only reads identity; never resume, apply, or create a preview.
 export const authorPreviewIdentity = (id: string, signal?: AbortSignal) =>
   request<Pick<AuthorSnapshot, 'preview'>>(id, 'status', undefined, signal);
+export const inspectAuthorCapabilities = (id: string, signal?: AbortSignal) =>
+  request<AuthorCapabilityInspection>(id, 'capabilities', undefined, signal);
 export const authorStatus = async (id: string): Promise<AuthorSnapshot> => {
   const state = await request<Omit<AuthorSnapshot, 'plugins'>>(id, 'status');
   return { ...state, plugins: state.preview.plugin_instance_id ? await loadCatalog(id) : [] };

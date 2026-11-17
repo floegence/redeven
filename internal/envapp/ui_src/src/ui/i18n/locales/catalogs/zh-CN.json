@@ -7582,7 +7582,24 @@
         "screenshotReview": "截图审阅",
         "reviewComments": "查看评论（{count}）",
         "resumeComments": "继续评论",
-        "reviewCommentHint": "当前为定格截图。单击或框选添加评论；全部取消可重新匹配实时元素。"
+        "reviewCommentHint": "当前为定格截图。单击或框选添加评论；全部取消可重新匹配实时元素。",
+        "capabilities": {
+          "action": "能力检查",
+          "title": "预览能力检查",
+          "version": "预览 {version}",
+          "note": "仅需为插件实际使用的方法声明并授权。这项检查不会调用模型，也不代表应用流程已验证。",
+          "empty": "当前预览未声明任何能力绑定。",
+          "notApplied": "应用一个构建版本后即可检查其能力。",
+          "loadFailed": "无法检查当前预览，请重试。",
+          "undeclared": "未声明方法",
+          "permissionRequired": "需要授权",
+          "adapterUnavailable": "宿主适配器不可用",
+          "contractUnavailable": "契约不可用",
+          "blocked": "已阻止",
+          "noBlockers": "未发现访问限制",
+          "confirmation": "使用时需要确认",
+          "permissions": "查看权限"
+        }
       },
       "addPlugin": "新增插件"
     },

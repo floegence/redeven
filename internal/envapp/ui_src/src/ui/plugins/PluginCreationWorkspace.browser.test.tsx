@@ -750,3 +750,20 @@ it('routes preview permissions to the global settings dialog with exact author i
   expect(settingsOpen).toHaveBeenCalledWith({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'preview-exact' }) });
   expect(document.querySelector('[data-plugin-author-access]')).toBeNull();
 });
+
+it('opens capability inspection and uses its observed preview for settings', async () => {
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (...args) => String(args[0]).endsWith('/capabilities')
+    ? Response.json({ data: { scope: 'author_preview', state: 'observed', platform_version: '3.33.0',
+      settings_target: { kind: 'author_preview', draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'inspected-preview' },
+      preview: { artifact_id: 'build', workspace_id: 'author-1', generation: 1, capabilities: { plugin_instance_id: 'inspected-preview', plugin_version: '1.0.0', bindings: [] } },
+    } }) : original(...args));
+  const { settingsOpen } = mount();
+  await expect.element(page.getByText('Task timer', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Capabilities', exact: true }).click();
+  await expect.element(page.getByText('This preview declares no capability bindings.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
+  expect(settingsOpen).toHaveBeenCalledExactlyOnceWith({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'inspected-preview' }) });
+  expect(vi.mocked(fetch).mock.calls.filter(([input]) => /grant|install|surface\/open/u.test(String(input)))).toHaveLength(0);
+});
