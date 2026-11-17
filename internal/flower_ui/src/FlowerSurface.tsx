@@ -2724,13 +2724,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const displayedWorkingDirectory = createMemo(() => {
     if (selectedThreadDetailPending()) return '';
     if (selectedThreadID()) return selectedThreadWorkingDirectory();
-    const draftPath = draftWorkingDirectory();
-    if (draftPath) return draftPath;
+    if (currentComposerSessionDraft().workingDirDraft !== undefined) return draftWorkingDirectory();
     if (props.embeddedConversation) return '';
-    return normalizeAbsolutePath(newConversationDefaults()?.working_dir ?? '') || defaultWorkingDirectory();
+    return normalizeAbsolutePath(newConversationDefaults()?.working_dir ?? '');
   });
   const displayedWorkingDirectoryLabel = createMemo(() => (
-    basenameFromAbsolutePath(displayedWorkingDirectory(), selectedThreadID() ? copy().threadList.workingDirectoryLabel : copy().chat.projectDirectoryLabel)
+    !displayedWorkingDirectory() ? copy().chat.scratchWorkspace : basenameFromAbsolutePath(displayedWorkingDirectory(), selectedThreadID() ? copy().threadList.workingDirectoryLabel : copy().chat.projectDirectoryLabel)
   ));
   const canPickWorkingDirectory = createMemo(() => (
     settingsReady()
@@ -2740,8 +2739,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && !surfaceWarmupActive()
   ));
   const workingDirectoryPickerTitle = createMemo(() => (
-    `${copy().chat.workingDirPickerTitle}: ${displayedWorkingDirectory() || copy().threadList.workingDirectoryLabel}`
+    `${copy().chat.workingDirPickerTitle}: ${displayedWorkingDirectory() || copy().chat.scratchWorkspace}`
   ));
+  const selectWorkingDirectory = (path: string) => {
+    if (!canPickWorkingDirectory()) return;
+    const sessionKey = currentComposerSessionKey();
+    const adapter = props.adapter;
+    updateComposerSessionDraft(sessionKey, draft => ({ ...draft, workingDirDraft: path }));
+    setWorkingDirectoryPickerOpen(false);
+    void rememberConversationPreference(adapter, { working_dir: path }).then(preferences => {
+      if (!preferences || !preferenceAdapterCurrent(adapter)) return;
+      updateComposerSessionDraft(sessionKey, draft => draft.workingDirDraft === path
+        ? { ...draft, workingDirDraft: preferences.working_dir ?? '' } : draft);
+    }).catch(error => {
+      if (preferenceAdapterCurrent(adapter)) notifyConversationPreferenceError(modelErrorMessage(error));
+    });
+  };
   const openWorkingDirectoryPicker = () => {
     if (canPickWorkingDirectory()) setWorkingDirectoryPickerOpen(true);
   };
@@ -5635,7 +5648,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ...(provisionalSettings ? {
         ...(provisionalSettings.tessiven_canvas_id ? { tessiven_canvas_id: provisionalSettings.tessiven_canvas_id } : {}),
         model_id: provisionalSettings.model_id || base.model_id,
-        working_dir: provisionalSettings.working_dir || base.working_dir,
+        working_dir: provisionalSettings.working_dir,
         permission_type: provisionalSettings.permission_type,
         ...(provisionalSettings.reasoning_selection
           ? { reasoning_selection: provisionalSettings.reasoning_selection }
@@ -6987,7 +7000,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           ...(!admittedThreadID && draftPermissionType ? { permission_type: draftPermissionType } : {}),
           ...(!admittedThreadID && draftModelID ? { model_id: draftModelID } : {}),
           ...(!admittedThreadID && draftReasoningSelection ? { reasoning_selection: draftReasoningSelection } : {}),
-          ...(!admittedThreadID && draftWorkingDir ? { working_dir: draftWorkingDir } : {}),
+          ...(!admittedThreadID ? { working_dir: draftWorkingDir } : {}),
         };
         const provisionalThreadSettings = !admittedThreadID && frozenPermissionType
           ? {
@@ -7695,7 +7708,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ...(contextAction ? { context_action: contextAction } : {}),
       model_id: selectedComposerModelID(),
       permission_type: composerPermissionType(),
-      ...(displayedWorkingDirectory() ? { working_dir: displayedWorkingDirectory() } : {}),
+      working_dir: selectedThread()?.thread_workspace ? selectedThread()?.project_dir ?? '' : displayedWorkingDirectory(),
       ...(serializeFlowerReasoningSelection(composerLaunchReasoningSelection()) ? { reasoning_selection: serializeFlowerReasoningSelection(composerLaunchReasoningSelection()) } : {}),
       decision: capturedDecision,
     };
@@ -13980,6 +13993,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     expanded={workingDirectoryPickerOpen()}
                     onClick={openWorkingDirectoryPicker}
                   />
+                  <Show when={displayedWorkingDirectory()}>
+                    <button type="button" class="flower-working-directory-control flower-working-directory-clear" aria-label={copy().chat.useScratchWorkspace}
+                      title={copy().chat.useScratchWorkspace} disabled={!canPickWorkingDirectory()}
+                      onClick={() => selectWorkingDirectory('')}><X class="h-3.5 w-3.5" aria-hidden="true" /></button>
+                  </Show>
                 </div>
               </Show>
             )}
@@ -16202,22 +16220,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         title={copy().chat.workingDirPickerTitle}
         class="flower-working-dir-picker"
         confirmText={copy().chat.workingDirPickerConfirm}
-        onSelect={(selectedPath) => {
-          if (!canPickWorkingDirectory()) return;
-          const realPath = selectedPath;
-          if (!realPath) return;
-          const sessionKey = currentComposerSessionKey();
-          const adapter = props.adapter;
-          updateComposerSessionDraft(sessionKey, draft => ({ ...draft, workingDirDraft: realPath }));
-          setWorkingDirectoryPickerOpen(false);
-          void rememberConversationPreference(adapter, { working_dir: realPath }).then(preferences => {
-            if (!preferences || !preferenceAdapterCurrent(adapter)) return;
-            updateComposerSessionDraft(sessionKey, draft => draft.workingDirDraft === realPath
-              ? { ...draft, workingDirDraft: preferences.working_dir } : draft);
-          }).catch(error => {
-            if (preferenceAdapterCurrent(adapter)) notifyConversationPreferenceError(modelErrorMessage(error));
-          });
-        }}
+        onSelect={selectWorkingDirectory}
       />
       <Show when={computerStageAvailable() && selectedComputerStage()}>
         {(stage) => {

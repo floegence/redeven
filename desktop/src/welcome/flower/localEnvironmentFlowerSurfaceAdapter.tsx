@@ -719,7 +719,6 @@ export async function prepareLocalEnvironmentFlowerTurnInput(
       ]);
       return { ...snapshot, conversation_preferences: preferences };
     },
-    getWorkingDirectoryPathContext: async () => mapRuntimeWorkingDirectoryPathContext(await runtimeJSON<RuntimeFSPathContextResponse>(bridge, 'GET', '/_redeven_proxy/api/fs/path_context')),
   }, input);
 }
 

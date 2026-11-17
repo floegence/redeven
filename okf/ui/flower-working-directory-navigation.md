@@ -3,20 +3,20 @@ type: UI Contract
 title: Flower working directory navigation
 tags: [ui, flower, filesystem, terminal, workbench]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
-Flower owns draft/thread directory intent; Env App destination navigation. The [conversation sidebar](flower-thread-sidebar.md#directory-view) can start a new draft from a listed directory. Conversation transcript and thread-list menus expose browsing, opening a terminal, and copying the working directory.
+Flower owns draft/thread directory intent; Env App destination navigation. The [conversation sidebar](flower-thread-sidebar.md#directory-view) can start a new draft from a listed directory. Private thread-directory actions open temporary files in the conversation file panel; external directory menus retain folder, terminal and copy actions.
 
 # Contract
 
 [Directory selection](filesystem-picker-navigation.md) owns validation; this contract owns entry points and destinations.
 
 ## Header and new-conversation entry points
-The full-page header has a borderless folder/name browse button; new-conversation welcome selects the draft directory without persistent full-path secondary text. Only picker confirmation remembers a validated real directory. Browsing, cancellation, suggestions and destination navigation never write it; created-thread directories remain immutable.
+The full-page header has a borderless folder/name browse button for external working directories; private directories use conversation file actions. New-conversation welcome selects the draft directory without persistent full-path secondary text. Picker confirmation remembers a validated real directory; the adjacent accessible × explicitly clears the choice and remembers temporary-workspace mode. Both controls remain visible on mobile. Browsing, cancellation, suggestions and destination navigation never write it; created-thread directories remain immutable.
 
-This supplies a draft-only directory override and follows normal admission validation; it does not remember a new personal default or modify an existing conversation.
+New chats inherit the last choice until the user changes or clears it. Omitted `working_dir` inherits the personal preference; an explicit empty string overrides it and selects no project. With no prior choice, there is also no project. Every new thread uses its own scratch as cwd, independently of the selected project. HTTP, plugin and one-shot launch preparation preserve this distinction. Persist the project choice, including empty; `project_dir` exposes it separately from actual `working_dir` and `thread_workspace`. The empty draft shows the localized Temporary workspace label; sidebar grouping uses project identity and shares one no-project group. Private directory actions open authorized task files; Fork gets its own scratch. Sidebar directory-group actions supply a draft-only override and never change personal preferences.
 
 ## Directory and menu ownership
 Right-click captures its row's thread/directory without loading, selecting or acknowledging it. Updates cannot retarget actions; handled child events cannot open outer menus. Copy/cancel restores valid triggers without scrolling.

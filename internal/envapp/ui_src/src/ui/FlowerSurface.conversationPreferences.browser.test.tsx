@@ -28,7 +28,7 @@ function fixture() {
   const save = vi.fn(async (patch: FlowerConversationPreferencePatch) => {
     preferences = { ...preferences, revision: preferences.revision + 1,
       ...(patch.model_id ? { model_id: patch.model_id } : {}),
-      ...(patch.working_dir ? { working_dir: patch.working_dir } : {}),
+      ...(patch.working_dir !== undefined ? { working_dir: patch.working_dir } : {}),
       reasoning_by_model: { ...preferences.reasoning_by_model, ...(patch.reasoning ? { [patch.reasoning.model_id]: patch.reasoning.selection } : {}) },
     };
     return preferences;
@@ -69,6 +69,33 @@ function newChat(surface: HTMLElement) {
 beforeEach(async () => { await page.viewport(1280, 900); });
 
 describe('Flower personal new-conversation preferences', () => {
+  it.each([1280, 390])('clears the remembered directory with the adjacent button and retains scratch mode after reload at %i px', async width => {
+    await page.viewport(width, 900);
+    const f = fixture();
+    let surface = renderSurfaceWithDraftCoordinator(f.base, f.drafts);
+    await waitFor(() => surface.querySelector<HTMLButtonElement>('.flower-working-directory-select')?.title.includes('/project-a') === true);
+    const clear = surface.querySelector<HTMLButtonElement>('button[aria-label="Use temporary workspace"]')!;
+    expect(clear).toBeTruthy();
+    expect(clear.parentElement).toBe(surface.querySelector('.flower-working-directory-select')!.parentElement);
+    await userEvent.click(clear);
+    await waitFor(() => f.save.mock.calls.length === 1);
+    expect(f.save).toHaveBeenCalledWith({ working_dir: '' });
+    expect(f.preferences().working_dir).toBe('');
+    expect(surface.querySelector('.flower-working-directory-select')?.textContent).toContain('Temporary workspace');
+    expect(surface.querySelector('button[aria-label="Use temporary workspace"]')).toBeNull();
+    await page.screenshot({ path: `__screenshots__/flower-scratch-choice-${width}.png` });
+    expect(f.base.launchTurn).not.toHaveBeenCalled();
+    disposeRenderedSurface(surface); surface.remove();
+    surface = renderSurfaceWithDraftCoordinator(f.base, createFlowerComposerDraftCoordinator());
+    await waitFor(() => modelControl(surface)?.textContent?.includes('gpt-5.2') === true);
+    expect(surface.querySelector('.flower-working-directory-select')?.textContent).toContain('Temporary workspace');
+    await userEvent.fill(surface.querySelector<HTMLTextAreaElement>('textarea')!, 'Work in a temporary workspace');
+    const submit = surface.querySelector<HTMLButtonElement>('.flower-composer-submit')!;
+    await waitFor(() => !submit.disabled);
+    submit.click();
+    await waitFor(() => vi.mocked(f.base.launchTurn).mock.calls.length === 1);
+    expect(f.base.launchTurn).toHaveBeenCalledWith(expect.objectContaining({ working_dir: '' }));
+  });
   it('starts a directory conversation with a draft-only working directory', async () => {
     const f = fixture();
     const surface = renderSurfaceWithDraftCoordinator(f.base, f.drafts);

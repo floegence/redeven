@@ -127,9 +127,6 @@ func (s *Service) validateConversationPreferencePatch(ctx context.Context, meta 
 		update.ModelID = &modelID
 	}
 	if patch.WorkingDir != nil {
-		if strings.TrimSpace(*patch.WorkingDir) == "" {
-			return threadstore.ConversationPreferencePatch{}, errors.New("missing working_dir")
-		}
 		directory, err := s.ValidateWorkingDir(*patch.WorkingDir)
 		if err != nil {
 			return threadstore.ConversationPreferencePatch{}, err

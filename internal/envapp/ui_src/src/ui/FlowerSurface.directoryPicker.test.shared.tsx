@@ -2,7 +2,7 @@ import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/f
 import type { DirectoryFavorites } from '@floegence/floe-webapp-core/ui';
 import { createDirectoryFavoritesClient } from '../../../../flower_ui/src/filePicker/directoryFavorites';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { adapter, flush, renderSurfaceWithDraftCoordinator, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, flush, renderSurfaceWithDraftCoordinator, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { restoreTransportOutbox } from '../../../../flower_ui/src/transportOutbox';
 
@@ -22,10 +22,10 @@ const context = { agentHomePathAbs: home, homePathAbs: home, defaultRootId: 'hom
 ] };
 function button(label: string) { return Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label)!; }
 async function setup(pathContext = context, history: ReturnType<typeof thread>[] = [], favorites?: DirectoryFavorites, overrides: Partial<FlowerSurfaceAdapter> = {}) {
-  const a = { ...adapter(), directoryFavorites: favorites ? () => favorites : undefined, listThreads: vi.fn(async () => history), openWorkingDirectoryInFileBrowser: vi.fn(async () => undefined), getWorkingDirectoryPathContext: vi.fn(async () => pathContext), ...overrides, listWorkingDirectoryEntries: vi.fn(overrides.listWorkingDirectoryEntries ?? (async (_input: { path: string; showHidden?: boolean }) => [])) };
+  const a = { ...adapter(), loadSettings: vi.fn(async () => ({ ...settingsSnapshot(), conversation_preferences: { revision: 1, working_dir: home, reasoning_by_model: {} } })), directoryFavorites: favorites ? () => favorites : undefined, listThreads: vi.fn(async () => history), openWorkingDirectoryInFileBrowser: vi.fn(async () => undefined), getWorkingDirectoryPathContext: vi.fn(async () => pathContext), ...overrides, listWorkingDirectoryEntries: vi.fn(overrides.listWorkingDirectoryEntries ?? (async (_input: { path: string; showHidden?: boolean }) => [])) };
   const drafts = createFlowerComposerDraftCoordinator();
   const host = renderSurfaceWithDraftCoordinator(a, drafts);
-  await waitFor(() => host.querySelector<HTMLElement>('.flower-working-directory-select')?.title.includes(pathContext.roots.find((root) => root.id === pathContext.defaultRootId)!.pathAbs) === true);
+  await waitFor(() => host.querySelector<HTMLElement>('.flower-working-directory-select')?.title.includes(home) === true);
   const open = async () => {
     host.querySelector<HTMLButtonElement>('.flower-working-directory-select')!.click();
     await waitFor(() => !!document.querySelector('[data-filesystem-picker]'));
@@ -193,12 +193,12 @@ describe('Flower published absolute directory picker', () => {
     expect(f.a.launchTurn).toHaveBeenCalledWith(expect.objectContaining({ working_dir: home }));
   });
 
-  it('uses the declared default root for both display and creation', async () => {
+  it('retains the remembered directory even when the filesystem default root changes', async () => {
     const f = await setup({ ...context, defaultRootId: 'project', roots: [
       { id: 'project', label: 'Project', pathAbs: target, kind: 'custom', permissions: { read: true, write: false } },
     ] });
     await f.send();
-    expect(f.a.launchTurn).toHaveBeenCalledWith(expect.objectContaining({ working_dir: target }));
+    expect(f.a.launchTurn).toHaveBeenCalledWith(expect.objectContaining({ working_dir: home }));
   });
   it('commits an external path to the draft only on confirmation, and reopens at that path', async () => {
     const f = await setup(); await f.open(); await f.navigate(target);

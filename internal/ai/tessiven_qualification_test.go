@@ -88,7 +88,7 @@ func TestE2E_TessivenRealProviderCreateEditRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	report["canvas_id"] = canvas.Canvas.ID
-	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "review-thread", Title: "Review canvas", ModelID: modelID, WorkingDir: home, PermissionType: config.AIPermissionFullAccess, TessivenCanvasID: canvas.Canvas.ID})
+	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "review-thread", Title: "Review canvas", ModelID: modelID, WorkingDir: new(home), PermissionType: config.AIPermissionFullAccess, TessivenCanvasID: canvas.Canvas.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

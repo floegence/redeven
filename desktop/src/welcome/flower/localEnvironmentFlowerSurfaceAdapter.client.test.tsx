@@ -646,7 +646,7 @@ describe('Local Environment Flower surface adapter', () => {
       throw new Error(`unexpected path: ${request.path}`);
     });
     const prepared = await prepareLocalEnvironmentFlowerTurnInput(bridge, { client_request_id: 'default-memory', prompt: 'hello' });
-    expect(prepared).toMatchObject({ model_id: 'default/gpt-4.1', working_dir: '/home/agent', permission_type: 'approval_required', reasoning_selection: { level: 'default' } });
+    expect(prepared).toMatchObject({ model_id: 'default/gpt-4.1', working_dir: '', permission_type: 'approval_required', reasoning_selection: { level: 'default' } });
     expect(vi.mocked(bridge.requestRuntimeFlower).mock.calls.every(([request]) => request.method === 'GET')).toBe(true);
   });
 

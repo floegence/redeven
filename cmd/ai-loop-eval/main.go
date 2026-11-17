@@ -418,7 +418,7 @@ func runTask(
 		Title:          "eval-" + task.ID,
 		ModelID:        modelID,
 		PermissionType: task.Runtime.PermissionType,
-		WorkingDir:     sandbox.WorkspacePath,
+		WorkingDir:     new(sandbox.WorkspacePath),
 	})
 	if err != nil {
 		return failedTaskResult(task, sourceWorkspace, sandbox, inputs, "create_thread_failed", err)

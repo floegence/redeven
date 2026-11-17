@@ -8,6 +8,11 @@ import {
 } from './flowerTurnAdmission';
 
 describe('Flower turn admission', () => {
+  it('distinguishes an omitted directory from an explicitly cleared directory on the wire', () => {
+    const input = { launch: { client_request_id: 'clear-directory', prompt: 'hello' }, modelID: 'provider/model', attachmentIDs: [] };
+    expect(buildFlowerTurnHTTPBody(input).create).not.toHaveProperty('working_dir');
+    expect(buildFlowerTurnHTTPBody({ ...input, launch: { ...input.launch, working_dir: '' } }).create).toHaveProperty('working_dir', '');
+  });
   it.each(['steer', 'queue'] as const)('preserves %s intent in new and existing HTTP submissions', (submission_mode) => {
     for (const thread_id of [undefined, 'thread']) {
       const body = buildFlowerTurnHTTPBody({ launch: { client_request_id: 'key', prompt: 'input', thread_id, submission_mode }, modelID: 'provider/model', attachmentIDs: [] });

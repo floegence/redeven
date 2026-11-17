@@ -153,7 +153,7 @@ func TestPluginDraftCannotAdoptAnExistingOrdinaryRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := CreateThreadRequest{ClientRequestID: "first-launch", WorkingDir: source.Directory, managedSource: &source, pluginDraftID: draft.ID}
+	req := CreateThreadRequest{ClientRequestID: "first-launch", WorkingDir: new(source.Directory), managedSource: &source, pluginDraftID: draft.ID}
 	raw, _ := json.Marshal(req)
 	if _, err := store.FreezeLaunch(t.Context(), owner, draft.ID, req.ClientRequestID, string(raw)); err != nil {
 		t.Fatal(err)
@@ -212,7 +212,7 @@ func TestPluginDraftCreateIdentityCannotBecomeAnOrdinaryRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := CreateThreadRequest{ClientRequestID: "owned-launch", WorkingDir: source.Directory, managedSource: &source, pluginDraftID: draft.ID}
+	req := CreateThreadRequest{ClientRequestID: "owned-launch", WorkingDir: new(source.Directory), managedSource: &source, pluginDraftID: draft.ID}
 	raw, _ := json.Marshal(req)
 	if _, err := store.FreezeLaunch(t.Context(), owner, draft.ID, req.ClientRequestID, string(raw)); err != nil {
 		t.Fatal(err)

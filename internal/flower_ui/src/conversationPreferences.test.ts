@@ -4,6 +4,15 @@ import type { FlowerConversationPreferences, FlowerSettingsSnapshot } from './co
 
 describe('Flower explicit preference writes', () => {
   afterEach(() => vi.useRealTimers());
+  it('inherits the last directory only when omitted and preserves an explicit clear', async () => {
+    let snapshot: FlowerSettingsSnapshot = { defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [], conversation_preferences: { revision: 1, working_dir: '/remembered', reasoning_by_model: {} } };
+    const source = { loadSettings: async () => snapshot };
+    const input = { client_request_id: 'scratch', prompt: 'inspect' };
+    expect(await prepareFlowerNewConversationInput(source, input)).toMatchObject({ working_dir: '/remembered' });
+    expect(await prepareFlowerNewConversationInput(source, { ...input, working_dir: '' })).toMatchObject({ working_dir: '' });
+    snapshot = { ...snapshot, conversation_preferences: { revision: 2, working_dir: '', reasoning_by_model: {} } };
+    expect(await prepareFlowerNewConversationInput(source, input)).toMatchObject({ working_dir: '' });
+  });
   it('freezes one-shot launch fields without mutating memory and leaves existing threads alone', async () => {
     const preferences: FlowerConversationPreferences = { revision: 1, model_id: 'provider/a', working_dir: '/remembered', reasoning_by_model: { 'provider/a': { level: 'default', budget_tokens: 4096 } } };
     let snapshot: FlowerSettingsSnapshot = { defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [], conversation_preferences: preferences };

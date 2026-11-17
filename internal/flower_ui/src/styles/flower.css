@@ -12243,7 +12243,11 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-component-shell[data-flower-interaction-mode="mobile"] {
   .flower-empty-state { justify-content: center; padding: 12px; }
   .flower-empty-suggestion-label { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--muted-foreground); }
-  .flower-empty-hero, .flower-empty-hint { display: none; }
+  .flower-empty-hero { margin-bottom: 12px; max-width: 100%; }
+  .flower-empty-hero-badge, .flower-empty-hero > h2, .flower-empty-hint { display: none; }
+  .flower-new-working-directory { max-width: 100%; }
+  .flower-new-working-directory .flower-working-directory-control { min-height: 44px; }
+  .flower-working-directory-clear { min-width: 44px; flex-shrink: 0; justify-content: center; }
   .flower-empty-suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 420px; }
   .flower-empty-suggestion { padding: 14px; flex-direction: column; align-items: flex-start; min-height: 112px; gap: 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--card); }
   .flower-empty-suggestion-action { font-size: 13px; line-height: 1.5; }

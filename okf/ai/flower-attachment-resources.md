@@ -26,7 +26,7 @@ Floret v7.51.1 exposes user and confirmed tool descriptors canonically. Retentio
 attachment_materialize requires current execution/canonical authorization, RWX and normal write policy. Create a unique regular scratch copy using cancellable 32 KiB streaming with exact size/SHA-256; image locators retain bounded validation. Failure deletes private staging, repeated names never overwrite edited copies, and output exposes only the work path.
 
 ## Lifetime
-Cleanup removes work copies, never original inputs/images. Retained references permit rematerialization after cleanup/restart/compaction/parent deletion. Historical Fork inherits refs only through its canonical cut and separately copies current scratch/staging. Product settings/claims publish transactionally without another admitted-message map.
+Cleanup removes work copies, never original inputs/images. Retained references permit rematerialization after cleanup/restart/compaction/parent deletion. Historical Fork inherits refs only through its canonical cut and separately copies current scratch. Product settings/claims publish transactionally without another admitted-message map.
 
 Files derives input/media pages from public windows with current product authorization. Last-reference inventory includes inactive paths/queued inputs but grants no read authority. External files/deliveries retain destinations and survive cleanup. Existing upload/media backup scope excludes disposable task files.
 

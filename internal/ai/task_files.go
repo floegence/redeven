@@ -17,7 +17,7 @@ import (
 )
 
 // taskFileSpace owns disposable working files, never final user files.
-type taskFileSpace struct{ Root, Scratch, Staging string }
+type taskFileSpace struct{ Root, Scratch string }
 type taskFileManager struct {
 	mu      sync.Mutex
 	active  map[string]int
@@ -150,7 +150,7 @@ func taskFiles(state, thread string) (taskFileSpace, error) {
 		return taskFileSpace{}, errors.New("task file identity unavailable")
 	}
 	root := filepath.Join(state, "task-files", thread)
-	return taskFileSpace{Root: root, Scratch: filepath.Join(root, "scratch"), Staging: filepath.Join(root, "staging")}, nil
+	return taskFileSpace{Root: root, Scratch: filepath.Join(root, "scratch")}, nil
 }
 
 func openTaskFilesParent(state string, create bool) (*os.Root, error) {
@@ -184,19 +184,48 @@ func openTaskFileRoot(state, thread string, create bool) (*os.Root, error) {
 		base.Close()
 		base = child
 	}
-	for _, name := range []string{"scratch", "staging"} {
-		child, err := openTaskDirectory(base, name, create)
-		if !create && errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
+	child, err := openTaskDirectory(base, "scratch", create)
+	if err != nil && (create || !errors.Is(err, os.ErrNotExist)) {
+		return nil, err
+	}
+	if child != nil {
 		child.Close()
 	}
 	result := base
 	base = nil
 	return result, nil
+}
+
+// Visit working entries in bounded batches, preserving thread ownership metadata.
+func forEachTaskWorkingFile(ctx context.Context, root *os.Root, visit func(string) error) error {
+	dir, err := root.Open(".")
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		entries, readErr := dir.ReadDir(128)
+		for _, entry := range entries {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if entry.Name() == taskForkSourceFile || entry.Name() == threadWorkspaceOwnerFile {
+				continue
+			}
+			if err := visit(entry.Name()); err != nil {
+				return err
+			}
+		}
+		if readErr == io.EOF {
+			return nil
+		}
+		if readErr != nil {
+			return readErr
+		}
+	}
 }
 
 func openTaskDirectory(base *os.Root, name string, create bool) (*os.Root, error) {
@@ -250,13 +279,11 @@ func existingTaskFiles(state, thread string) (taskFileSpace, error) {
 	if err := verifyThreadWorkspaceOwner(root, thread); err != nil {
 		return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
 	}
-	for _, name := range []string{"scratch", "staging"} {
-		dir, err := openTaskDirectory(root, name, false)
-		if err != nil {
-			return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
-		}
-		dir.Close()
+	dir, err := openTaskDirectory(root, "scratch", false)
+	if err != nil {
+		return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
 	}
+	dir.Close()
 	realState, err := filepath.EvalSymlinks(state)
 	if err != nil {
 		return taskFileSpace{}, err
@@ -300,17 +327,16 @@ func (r *run) taskEnvironment(env []string) ([]string, error) {
 	}
 	// Preserve OS temp conventions (notably short Unix socket paths). Long-lived
 	// task intermediates use explicit scratch; HOME and tool caches stay unchanged.
-	values := map[string]string{"FLOWER_SCRATCH_DIR": space.Scratch, "FLOWER_STAGING_DIR": space.Staging}
-	out := make([]string, 0, len(env)+len(values))
+	out := make([]string, 0, len(env)+1)
 	for _, entry := range env {
 		k, _, _ := strings.Cut(entry, "=")
-		if _, ok := values[k]; !ok && k != "FLOWER_OUTPUT_DIR" {
+		switch k {
+		case "FLOWER_SCRATCH_DIR", "FLOWER_STAGING_DIR", "FLOWER_OUTPUT_DIR":
+		default:
 			out = append(out, entry)
 		}
 	}
-	for _, k := range []string{"FLOWER_SCRATCH_DIR", "FLOWER_STAGING_DIR"} {
-		out = append(out, k+"="+values[k])
-	}
+	out = append(out, "FLOWER_SCRATCH_DIR="+space.Scratch)
 	return out, nil
 }
 

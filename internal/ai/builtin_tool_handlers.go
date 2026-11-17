@@ -571,7 +571,7 @@ func builtInToolDefinitions() []ToolDef {
 		},
 		{
 			Name:        "file_present",
-			Description: "Verify an existing authorized regular file and expose it in the task file list. Returns its absolute path, size, MIME and SHA-256. Does not create, move or upload files. Rejects files under application state, including task scratch and staging directories.",
+			Description: "Verify an existing authorized regular file and expose it in the task file list. Returns its absolute path, size, MIME and SHA-256. Does not create, move or upload files. Rejects files under application state, including task scratch directories.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{"file_path": map[string]any{"type": "string"}, "title": map[string]any{"type": "string", "maxLength": 240}}, "required": []string{"file_path"}, "additionalProperties": false}),
 			Visibility:  ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, Source: "builtin", Namespace: "builtin.file", Priority: 100,
 		},

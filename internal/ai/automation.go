@@ -82,7 +82,7 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 	} else if !errors.Is(err, automation.ErrNotFound) {
 		return "", err
 	}
-	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: r.Definition.Model, WorkingDir: directory, PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
+	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: r.Definition.Model, WorkingDir: new(directory), PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
 	return response.ThreadID, err
 }
 func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (automation.ExecutionStatus, error) {
@@ -222,7 +222,7 @@ func (s *Service) PrepareAutomationDesigner(ctx context.Context, meta *session.M
 	} else if !errors.Is(err, automation.ErrNotFound) {
 		return nil, err
 	}
-	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: w.Definition.Model, WorkingDir: w.Definition.WorkingDirectory, PermissionType: string(FlowerPermissionApprovalRequired)})
+	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: w.Definition.Model, WorkingDir: new(w.Definition.WorkingDirectory), PermissionType: string(FlowerPermissionApprovalRequired)})
 }
 
 // SendAutomationDesignerTurn binds a submitted pending composer to this workflow's

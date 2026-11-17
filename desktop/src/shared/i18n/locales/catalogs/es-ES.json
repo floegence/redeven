@@ -1128,7 +1128,9 @@
       "messageEditRetry": "Comprobar y reintentar",
       "messageEditPrevious": "Versión anterior",
       "messageEditUseVersion": "Usar esta versión",
-      "originalImage": "Captura original"
+      "originalImage": "Captura original",
+      "scratchWorkspace": "Espacio de trabajo temporal",
+      "useScratchWorkspace": "Usar un espacio de trabajo temporal"
     },
     "threadList": {
       "title": "Conversaciones",

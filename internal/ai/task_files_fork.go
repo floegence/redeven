@@ -60,11 +60,13 @@ func stageForkTaskFiles(ctx context.Context, state, sourceID, requestKey, item s
 		return fail(err)
 	}
 	defer src.Close()
-	observed := map[string]os.FileInfo{}
-	for _, name := range []string{"scratch", "staging"} {
-		if err = copyTaskTree(ctx, src, dst, name, observed); err != nil {
-			return fail(fmt.Errorf("copy fork working files: %w", err))
-		}
+	before, err := src.Stat(".")
+	if err != nil {
+		return fail(err)
+	}
+	observed := map[string]os.FileInfo{".": before}
+	if err = forEachTaskWorkingFile(ctx, src, func(name string) error { return copyTaskTree(ctx, src, dst, name, observed) }); err != nil {
+		return fail(fmt.Errorf("copy fork working files: %w", err))
 	}
 	for name, before := range observed {
 		if err = ctx.Err(); err != nil {
@@ -202,8 +204,8 @@ func taskForkContext(space taskFileSpace) (string, error) {
 	if err != nil || source == nil {
 		return "", err
 	}
-	// Every ancestor uses the same relative scratch/staging layout, including nested forks.
-	return "- Fork working files: independent copies of files available when this fork was created from thread " + source.ThreadID + ". These are current files, not a historical filesystem snapshot. Inherited scratch/staging paths map by relative path to the current task directories, including paths from earlier ancestors. Ancestor task directories are outside this task's authority. Files outside the task directories remain at their existing shared locations.", nil
+	// Preserve ancestor task-root-relative paths, including nested forks.
+	return "- Fork working files: independent copies of files available when this fork was created from thread " + source.ThreadID + ". These are current files, not a historical filesystem snapshot. Inherited paths under each ancestor's task-files/<ThreadID>/ root map by relative path to the current task root, including paths from earlier ancestors. Existing scratch and other subdirectories keep their names. Ancestor task directories are outside this task's authority. Files outside the task directories remain at their existing shared locations.", nil
 }
 func sameTaskFile(a, b os.FileInfo) bool {
 	return a != nil && b != nil && os.SameFile(a, b) && a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())

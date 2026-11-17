@@ -254,8 +254,7 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 		}
 		runtimeLines = append(runtimeLines,
 			"- Task scratch directory: "+space.Scratch+" (FLOWER_SCRATCH_DIR). Each thread owns its independent directory; relative paths resolve from the working directory above. Historical paths remain historical facts and must not be silently substituted.",
-			"- Task staging directory: "+space.Staging+" (FLOWER_STAGING_DIR)",
-			"- Task file lifecycle: scratch and staging are retained across turns and removed by task-file cleanup or conversation deletion. Files outside the task directories are excluded from this cleanup.",
+			"- Task file lifecycle: scratch files and existing working subdirectories are retained across turns and removed by task-file cleanup or conversation deletion. Files outside the task directories are excluded from this cleanup.",
 		)
 		forkContext, err := taskForkContext(space)
 		if err != nil {

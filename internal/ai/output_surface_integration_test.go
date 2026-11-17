@@ -55,7 +55,9 @@ func TestFlowerProviderSurfacePreservesOutputCapabilitiesWithoutDeliveryWorkflow
 		checkContains(body.Instructions, "html preview")
 		checkAbsent(body.Instructions, "Save final deliverables")
 		checkAbsent(string(body.Input), "Final deliverables:")
-		for _, fact := range []string{work, "FLOWER_SCRATCH_DIR", "FLOWER_STAGING_DIR", "retained across turns", "task-file cleanup"} {
+		checkAbsent(string(body.Input), "FLOWER_STAGING_DIR")
+		checkAbsent(string(body.Input), "Task staging directory:")
+		for _, fact := range []string{work, "FLOWER_SCRATCH_DIR", "retained across turns", "task-file cleanup"} {
 			checkContains(string(body.Input), fact)
 		}
 		tools := map[string]string{}

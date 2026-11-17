@@ -670,7 +670,7 @@ func (s *Service) CreateThread(ctx context.Context, meta *session.Meta, title st
 		Title:           title,
 		ModelID:         modelID,
 		PermissionType:  strings.TrimSpace(permissionType),
-		WorkingDir:      workingDir,
+		WorkingDir:      new(workingDir),
 	})
 }
 
@@ -760,11 +760,14 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 	if err != nil {
 		return threadstore.ThreadSettings{}, err
 	}
-	workingDir := strings.TrimSpace(req.WorkingDir)
+	workingDir := ""
+	if req.WorkingDir != nil {
+		workingDir = strings.TrimSpace(*req.WorkingDir)
+	}
 	if req.TessivenCanvasID != "" {
 		workingDir = ""
 	}
-	if workingDir == "" && req.TessivenCanvasID == "" && req.automationWork == nil && req.pluginDraftID == "" {
+	if req.WorkingDir == nil && req.TessivenCanvasID == "" && req.automationWork == nil && req.pluginDraftID == "" {
 		workingDir = preferences.WorkingDir
 	}
 	scope := s.scope
@@ -921,7 +924,10 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		if legacyCreate && req.managedSource == nil {
 			legacy := t.WorkingDir
 			if req.TessivenCanvasID != "" {
-				legacy = strings.TrimSpace(req.WorkingDir)
+				legacy = ""
+				if req.WorkingDir != nil {
+					legacy = strings.TrimSpace(*req.WorkingDir)
+				}
 				if legacy == "" {
 					preferences, err := s.conversationPreferencesForCreate(ctx, meta)
 					if err != nil {
@@ -1001,10 +1007,9 @@ func (s *Service) ValidateWorkingDir(workingDir string) (string, error) {
 	if s == nil {
 		return "", errors.New("nil service")
 	}
-	fallbackWorkingDir := strings.TrimSpace(s.agentHomeDir)
 	workingDir = strings.TrimSpace(workingDir)
 	if workingDir == "" {
-		workingDir = fallbackWorkingDir
+		return "", nil
 	}
 	return validateThreadWorkingDir(workingDir, s.scope)
 }

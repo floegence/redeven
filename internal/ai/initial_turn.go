@@ -43,7 +43,7 @@ func (s *Service) sendInitialUserTurn(ctx context.Context, meta *session.Meta, r
 		if e != nil {
 			return fail(initialTurnPhaseLookupFrozenState, e)
 		}
-		create.WorkingDir = source.Directory
+		create.WorkingDir = new(source.Directory)
 		create.managedSource = &source
 		create.pluginDraftID = req.PluginDraftID
 	}

@@ -6106,7 +6106,9 @@
       "messageEditRetry": "확인 후 다시 시도",
       "messageEditPrevious": "이전 버전",
       "messageEditUseVersion": "이 버전 사용",
-      "originalImage": "원본 스크린샷"
+      "originalImage": "원본 스크린샷",
+      "scratchWorkspace": "임시 작업 공간",
+      "useScratchWorkspace": "임시 작업 공간 사용"
     },
     "threadList": {
       "title": "대화",

@@ -139,7 +139,7 @@ func TestThreadWorkspaceCanvasChildForkAndCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "canvas", TessivenCanvasID: canvas.Canvas.ID, WorkingDir: project})
+	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "canvas", TessivenCanvasID: canvas.Canvas.ID, WorkingDir: new(project)})
 	if err != nil {
 		t.Fatal(err)
 	}

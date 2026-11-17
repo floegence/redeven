@@ -121,6 +121,14 @@ func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T)
 	if err != nil || view.ProjectDir != chosen || view.ModelID != model {
 		t.Fatalf("new defaults: %+v %v", view, err)
 	}
+	cleared := pluginConversationPreferences{WorkingDir: new("")}
+	_, scratch, err := svc.openPluginConversation(t.Context(), meta, owner, binding.ID, "scratch", "", &cleared)
+	if err != nil || !scratch.ThreadWorkspace || scratch.ProjectDir != "" {
+		t.Fatalf("explicit plugin clear restored remembered project: %+v %v", scratch, err)
+	}
+	if _, _, err := svc.openPluginConversation(t.Context(), meta, owner, binding.ID, "scratch", "", &pluginConversationPreferences{WorkingDir: &chosen}); !errors.Is(err, pluginflower.ErrConflict) {
+		t.Fatalf("plugin replay replaced cleared project choice: %v", err)
+	}
 	ordinaryModel := "openai/gpt-4o-mini"
 	zero := int64(0)
 	if _, err := svc.PatchConversationPreferences(t.Context(), meta, ConversationPreferencePatch{ExpectedRevision: &zero, ModelID: &ordinaryModel, WorkingDir: &chosen}); err != nil {

@@ -265,7 +265,7 @@ type CreateThreadRequest struct {
 	Title              string                      `json:"title"`
 	ModelID            string                      `json:"model_id,omitempty"`
 	PermissionType     string                      `json:"permission_type,omitempty"`
-	WorkingDir         string                      `json:"working_dir,omitempty"`
+	WorkingDir         *string                     `json:"working_dir,omitempty"`
 	ReasoningSelection config.AIReasoningSelection `json:"reasoning_selection,omitempty"`
 }
 

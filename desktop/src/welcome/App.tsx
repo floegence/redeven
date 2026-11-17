@@ -6293,7 +6293,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         prompt,
         model_id: input.model_id,
         context_action: input.intent.context_action,
-        working_dir: input.intent.suggested_working_dir,
+        working_dir: input.intent.suggested_working_dir || undefined,
       });
       flowerTurnLauncherRequest = await stageFlowerTurnLauncherAttachments(
         flowerTurnLauncherAdapter,

@@ -586,6 +586,8 @@ export const flowerSurfaceEnUS = {
     resizeConversationsLabel: 'Resize conversations',
     entryLabel: 'Flower',
     newChat: 'New chat',
+    scratchWorkspace: 'Temporary workspace',
+    useScratchWorkspace: 'Use temporary workspace',
     workingDirPickerHomeLabel: 'Home',
     projectDirectoryLabel: 'Project directory',
     workingDirPickerTitle: 'Select project directory',

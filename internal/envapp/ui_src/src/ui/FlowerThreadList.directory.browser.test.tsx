@@ -72,6 +72,19 @@ function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'g
 }
 
 describe('Flower directory navigation', () => {
+  it('groups scratch conversations together without using private paths as directory choices', async () => {
+    const ui = mount();
+    ui.setItems([
+      { ...item('scratch-a', '/state/task-files/a', 0), thread_workspace: true, project_dir: '' },
+      { ...item('scratch-b', '/state/task-files/b', 1), thread_workspace: true, project_dir: '' },
+      item('project', '/project', 2),
+    ]);
+    await userEvent.click(page.getByRole('radio', { name: copy.viewByDirectory }));
+    await frame();
+    expect(ui.order().sort()).toEqual(['', '/project']);
+    expect(ui.header('').textContent).toContain(copy.noDirectory);
+    expect(ui.onNew).not.toHaveBeenCalled();
+  });
   it.each([220, 272, 380])('gives directory conversations the full row width at %spx', async width => {
     const ui = mount();
     ui.host.style.width = `${width}px`;

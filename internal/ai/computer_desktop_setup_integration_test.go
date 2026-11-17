@@ -146,7 +146,7 @@ func TestDesktopSetupQuestionPreservesCanonicalWaitAndDoesNotReplay(t *testing.T
 	if err != nil || !strings.Contains(string(public), `"kind":"desktop_setup"`) || !strings.Contains(string(public), `"tool_call_id":"blocked-desktop"`) {
 		t.Fatalf("public current view lost setup evidence: %s %v", public, err)
 	}
-	repairRequest := SendUserTurnRequest{Create: &CreateThreadRequest{ClientRequestID: "desktop-repair", ModelID: "openai/gpt-5-mini", PermissionType: string(FlowerPermissionFullAccess), WorkingDir: state},
+	repairRequest := SendUserTurnRequest{Create: &CreateThreadRequest{ClientRequestID: "desktop-repair", ModelID: "openai/gpt-5-mini", PermissionType: string(FlowerPermissionFullAccess), WorkingDir: new(state)},
 		Input:   RunInput{Text: "Install the missing desktop fixture on the current runtime and verify it.", ContextAction: threadReferenceAction(flowerThreadReferenceRuntimeID(meta.EndpointID), thread.ThreadID)},
 		Options: RunOptions{PermissionType: config.AIPermissionFullAccess}}
 	repair, err := svc.SendUserTurn(t.Context(), meta, repairRequest)

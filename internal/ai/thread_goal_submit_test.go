@@ -47,7 +47,7 @@ func TestThreadGoalSubmissionStartsUpdatesStopsAndReplays(t *testing.T) {
 		}
 	}
 	meta := testSendTurnMeta()
-	request := ThreadGoalRequest{StorageGeneration: svc.storageGeneration, ClientRequestID: "submit-new", Operation: "submit", Text: "Deliver the verified result", NewThread: &CreateThreadRequest{ModelID: "openai/gpt-5-mini", WorkingDir: state}}
+	request := ThreadGoalRequest{StorageGeneration: svc.storageGeneration, ClientRequestID: "submit-new", Operation: "submit", Text: "Deliver the verified result", NewThread: &CreateThreadRequest{ModelID: "openai/gpt-5-mini", WorkingDir: new(state)}}
 	result, started, err := svc.ManageThreadGoal(t.Context(), meta, request)
 	if err != nil || result.Conflict || started.TurnID == "" || started.Goal.Text != request.Text {
 		t.Fatalf("result=%+v view=%+v err=%v", result, started, err)

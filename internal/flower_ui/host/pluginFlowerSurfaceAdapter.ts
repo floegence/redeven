@@ -160,7 +160,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
         await reviewNewPermission(input.permission_type);
         const conversation = await request<PluginFlowerConversationIdentity>('write', 'conversation.open', { key: input.client_request_id, preferences: {
           ...(input.model_id ? { model_id: input.model_id } : {}), ...(input.permission_type ? { permission_type: input.permission_type } : {}),
-          ...(input.working_dir ? { working_dir: input.working_dir } : {}), ...(input.reasoning_selection ? { reasoning_selection: serializeFlowerReasoningSelection(input.reasoning_selection) } : {}),
+          ...(input.working_dir !== undefined ? { working_dir: input.working_dir } : {}), ...(input.reasoning_selection ? { reasoning_selection: serializeFlowerReasoningSelection(input.reasoning_selection) } : {}),
         } });
         threadID = conversation.thread_id;
       }

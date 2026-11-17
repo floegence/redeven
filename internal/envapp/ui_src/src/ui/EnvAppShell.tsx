@@ -3252,10 +3252,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (flowerTurnLauncherRequest?.client_request_id !== clientRequestID) {
       const prepared = await prepareFlowerNewConversationInput({
         loadSettings: adapter.loadSettings,
-        getWorkingDirectoryPathContext: adapter.getWorkingDirectoryPathContext!,
       }, {
         client_request_id: clientRequestID, thread_id: threadID, prompt: trimmedPrompt, model_id: input.model_id,
-        context_action: input.intent.context_action, working_dir: input.intent.suggested_working_dir,
+        context_action: input.intent.context_action, working_dir: input.intent.suggested_working_dir || undefined,
       });
       flowerTurnLauncherRequest = await stageFlowerTurnLauncherAttachments(adapter, prepared,
         input.intent.pending_attachments ?? [], {

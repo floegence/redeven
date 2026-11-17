@@ -26,7 +26,10 @@ func TestForkWorkingFilesAreIndependentAndReplayDoesNotOverwrite(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(parent.Scratch, "data.csv"), []byte("4,8,15"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(parent.Staging, "draft.txt"), []byte("draft"), 0600); err != nil {
+	if err = os.Mkdir(filepath.Join(parent.Root, "staging"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(parent.Root, "staging", "draft.txt"), []byte("draft"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	req := ForkThreadRequest{ClientRequestID: "working-files-fork", Title: "Fork"}
@@ -42,7 +45,7 @@ func TestForkWorkingFilesAreIndependentAndReplayDoesNotOverwrite(t *testing.T) {
 	if got, err := os.ReadFile(data); err != nil || string(got) != "4,8,15" {
 		t.Fatalf("fork lost working data: %q %v", got, err)
 	}
-	if got, err := os.ReadFile(filepath.Join(child.Staging, "draft.txt")); err != nil || string(got) != "draft" {
+	if got, err := os.ReadFile(filepath.Join(child.Root, "staging", "draft.txt")); err != nil || string(got) != "draft" {
 		t.Fatalf("fork lost staging: %q %v", got, err)
 	}
 	if err = os.WriteFile(data, []byte("child edit"), 0600); err != nil {

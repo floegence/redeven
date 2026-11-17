@@ -912,6 +912,8 @@ export type FlowerSurfaceCopy = Readonly<{
     resizeConversationsLabel: string;
     entryLabel: string;
     newChat: string;
+    scratchWorkspace: string;
+    useScratchWorkspace: string;
     workingDirPickerHomeLabel: string;
     projectDirectoryLabel: string;
     workingDirPickerTitle: string;
@@ -1505,6 +1507,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     resizeConversationsLabel: 'Resize conversations',
     entryLabel: 'Flower',
     newChat: 'New chat',
+    scratchWorkspace: 'Temporary workspace',
+    useScratchWorkspace: 'Use temporary workspace',
     workingDirPickerHomeLabel: 'Home',
     projectDirectoryLabel: 'Project directory',
     workingDirPickerTitle: 'Select project directory',

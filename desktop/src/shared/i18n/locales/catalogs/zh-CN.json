@@ -1128,7 +1128,9 @@
       "messageEditRetry": "核查并重试",
       "messageEditPrevious": "上一版本",
       "messageEditUseVersion": "使用此版本",
-      "originalImage": "原始截图"
+      "originalImage": "原始截图",
+      "scratchWorkspace": "临时工作区",
+      "useScratchWorkspace": "使用临时工作区"
     },
     "threadList": {
       "title": "对话",

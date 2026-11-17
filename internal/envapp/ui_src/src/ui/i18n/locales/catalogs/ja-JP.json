@@ -6106,7 +6106,9 @@
       "messageEditRetry": "確認して再試行",
       "messageEditPrevious": "前のバージョン",
       "messageEditUseVersion": "このバージョンを使用",
-      "originalImage": "元のスクリーンショット"
+      "originalImage": "元のスクリーンショット",
+      "scratchWorkspace": "一時ワークスペース",
+      "useScratchWorkspace": "一時ワークスペースを使用"
     },
     "threadList": {
       "title": "会話",

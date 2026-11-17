@@ -9,18 +9,14 @@ import type {
 /** Resolve a one-shot root launch once, before uploads/admission. The caller
  * retains this input for unknown-admission retries; this never saves memory. */
 export async function prepareFlowerNewConversationInput(
-  source: Required<Pick<FlowerSurfaceAdapter, 'loadSettings' | 'getWorkingDirectoryPathContext'>>,
+  source: Pick<FlowerSurfaceAdapter, 'loadSettings'>,
   input: FlowerTurnLaunchInput,
 ): Promise<FlowerTurnLaunchInput> {
   if (input.thread_id?.trim()) return input;
   const snapshot = await source.loadSettings();
   const preferences = snapshot.conversation_preferences;
   const modelID = input.model_id?.trim() || preferences?.model_id?.trim() || snapshot.model_directory?.current_model_id?.trim() || snapshot.model_profile?.current_model_id?.trim();
-  let workingDir = input.working_dir?.trim() || preferences?.working_dir?.trim();
-  if (!workingDir) {
-    const context = await source.getWorkingDirectoryPathContext();
-    workingDir = context.roots.find(root => root.id === context.defaultRootId)?.pathAbs || context.agentHomePathAbs;
-  }
+  const workingDir = input.working_dir !== undefined ? input.working_dir.trim() : preferences?.working_dir?.trim() ?? '';
   return structuredClone({ ...input, model_id: modelID, working_dir: workingDir,
     permission_type: input.permission_type ?? snapshot.defaults.permission_type,
     reasoning_selection: input.reasoning_selection ?? preferences?.reasoning_by_model[modelID ?? ''] ?? { level: 'default' },

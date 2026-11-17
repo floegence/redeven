@@ -19,7 +19,7 @@ parentheses. It supplies no report examples, default artifact requirement,
 task-category output policy or general tool-order preference. Existing authorized
 file previews own opening; references do not grant file access.
 
-[Task-file context](flower-task-files.md) describes actual scratch/staging paths,
+[Task-file context](flower-task-files.md) describes actual scratch paths,
 environment variables, retention, cleanup and Fork ownership. It does not assign
 a final output destination. Tool descriptions own operation inputs, effects and
 constraints. `file_present` exposes an existing authorized regular file in the

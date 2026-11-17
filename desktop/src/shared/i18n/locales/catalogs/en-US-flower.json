@@ -860,7 +860,9 @@
     "messageEditRetry": "Check and retry",
     "messageEditPrevious": "Previous version",
     "messageEditUseVersion": "Use this version",
-    "originalImage": "Original screenshot"
+    "originalImage": "Original screenshot",
+    "scratchWorkspace": "Temporary workspace",
+    "useScratchWorkspace": "Use temporary workspace"
   },
   "threadList": {
     "title": "Conversations",

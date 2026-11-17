@@ -1128,7 +1128,9 @@
       "messageEditRetry": "Prüfen und erneut versuchen",
       "messageEditPrevious": "Vorherige Version",
       "messageEditUseVersion": "Diese Version verwenden",
-      "originalImage": "Originaler Screenshot"
+      "originalImage": "Originaler Screenshot",
+      "scratchWorkspace": "Temporärer Arbeitsbereich",
+      "useScratchWorkspace": "Temporären Arbeitsbereich verwenden"
     },
     "threadList": {
       "title": "Unterhaltungen",

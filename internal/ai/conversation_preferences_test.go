@@ -55,7 +55,7 @@ func TestConversationPreferencesResolveOnlyNewThreadsAndSurviveRestart(t *testin
 	if remembered.ModelID != modelA || remembered.WorkingDir != directory || remembered.ReasoningSelectionJSON != `{"level":"off"}` {
 		t.Fatalf("new defaults=%+v", remembered)
 	}
-	explicit := create(CreateThreadRequest{ModelID: modelB, WorkingDir: home, ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelDefault}})
+	explicit := create(CreateThreadRequest{ModelID: modelB, WorkingDir: new(home), ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelDefault}})
 	if explicit.ModelID != modelB || explicit.WorkingDir != home || explicit.ReasoningSelectionJSON == remembered.ReasoningSelectionJSON {
 		t.Fatalf("explicit defaults=%+v", explicit)
 	}

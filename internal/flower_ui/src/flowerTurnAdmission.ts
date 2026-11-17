@@ -84,7 +84,7 @@ export function buildFlowerTurnHTTPBody(input: Readonly<{
       model_id: modelID,
       ...(permissionType ? { permission_type: permissionType } : {}),
       ...(input.reasoningSelection ? { reasoning_selection: input.reasoningSelection } : {}),
-      ...(workingDir ? { working_dir: workingDir } : {}),
+      ...(input.launch.working_dir !== undefined ? { working_dir: workingDir } : {}),
     };
   return {
     ...(input.launch.submission_mode ? { submission_mode: input.launch.submission_mode } : {}),

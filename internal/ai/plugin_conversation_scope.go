@@ -379,7 +379,7 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 		if defaults.ModelID != "" {
 			initial.ModelID = defaults.ModelID
 		}
-		initial.WorkingDir = defaults.WorkingDir
+		initial.WorkingDir = new(defaults.WorkingDir)
 		if initial.PermissionType == "" {
 			initial.PermissionType = "approval_required"
 		}
@@ -390,7 +390,7 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 			if preferences.PermissionType != "" {
 				initial.PermissionType = preferences.PermissionType
 			}
-			if preferences.WorkingDir != "" {
+			if preferences.WorkingDir != nil {
 				initial.WorkingDir = preferences.WorkingDir
 			}
 			initial.ReasoningSelection = preferences.ReasoningSelection

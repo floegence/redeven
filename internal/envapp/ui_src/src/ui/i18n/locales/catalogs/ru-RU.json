@@ -6227,7 +6227,9 @@
       "messageEditRetry": "Проверить и повторить",
       "messageEditPrevious": "Предыдущая версия",
       "messageEditUseVersion": "Использовать эту версию",
-      "originalImage": "Исходный снимок"
+      "originalImage": "Исходный снимок",
+      "scratchWorkspace": "Временная рабочая область",
+      "useScratchWorkspace": "Использовать временную рабочую область"
     },
     "threadList": {
       "title": "Беседы",

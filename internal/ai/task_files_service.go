@@ -163,7 +163,7 @@ func (s *Service) GetTaskFiles(ctx context.Context, meta *session.Meta, threadID
 // Read directory entries in fixed batches; a huge single directory must not
 // allocate or enumerate its entire contents before the visible limit applies.
 func scanTaskWorkingFiles(ctx context.Context, root *os.Root, absolute string, out *FlowerTaskFiles) error {
-	pending := []string{"scratch", "staging"}
+	pending := []string{"."}
 	visited := 0
 	for len(pending) > 0 {
 		name := pending[len(pending)-1]
@@ -182,6 +182,9 @@ func scanTaskWorkingFiles(ctx context.Context, root *os.Root, absolute string, o
 			}
 			entries, readErr := directory.ReadDir(128)
 			for _, entry := range entries {
+				if name == "." && (entry.Name() == taskForkSourceFile || entry.Name() == threadWorkspaceOwnerFile) {
+					continue
+				}
 				visited++
 				if visited > 10000 {
 					out.WorkingTruncated = true
@@ -277,16 +280,12 @@ func (s *Service) CleanTaskFiles(ctx context.Context, meta *session.Meta, thread
 		return err
 	}
 	defer root.Close()
-	for _, name := range []string{"scratch", "staging"} {
-		if err = ctx.Err(); err != nil {
-			return err
-		}
-		if err = root.RemoveAll(name); err != nil {
-			return err
-		}
-		if err = root.Mkdir(name, 0700); err != nil {
-			return err
-		}
+	if err := forEachTaskWorkingFile(ctx, root, root.RemoveAll); err != nil {
+		return err
+	}
+	// Keep the established cwd available after explicit cleanup.
+	if err := root.Mkdir("scratch", 0700); err != nil {
+		return err
 	}
 	return nil
 }

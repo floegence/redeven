@@ -46,7 +46,7 @@ func TestPluginConversationContinuesAfterSourceRelocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner, _ := plugincreation.OwnerFromSession(meta)
-	req := CreateThreadRequest{ClientRequestID: "relocated-launch", WorkingDir: source.Directory, managedSource: &source, pluginDraftID: draft.ID}
+	req := CreateThreadRequest{ClientRequestID: "relocated-launch", WorkingDir: new(source.Directory), managedSource: &source, pluginDraftID: draft.ID}
 	raw, _ := json.Marshal(req)
 	if _, err := store.FreezeLaunch(t.Context(), owner, draft.ID, req.ClientRequestID, string(raw)); err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An arbitrary create request cannot claim managed source authority.
-	req := CreateThreadRequest{ClientRequestID: "managed-create", WorkingDir: source.Directory}
+	req := CreateThreadRequest{ClientRequestID: "managed-create", WorkingDir: new(source.Directory)}
 	if _, err = svc.buildThreadCreateSettings(t.Context(), meta, req); err == nil {
 		t.Fatal("unbound create admitted private source")
 	}
@@ -353,7 +353,7 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pendingRequest := CreateThreadRequest{ClientRequestID: "discard-pending-create", WorkingDir: pendingSource.Directory}
+	pendingRequest := CreateThreadRequest{ClientRequestID: "discard-pending-create", WorkingDir: new(pendingSource.Directory)}
 	raw, err := json.Marshal(pendingRequest)
 	if err != nil {
 		t.Fatal(err)
@@ -393,7 +393,7 @@ func TestPluginDraftRecoversOwnershipBeforeSettingsAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := CreateThreadRequest{ClientRequestID: "crash-launch", WorkingDir: source.Directory}
+	request := CreateThreadRequest{ClientRequestID: "crash-launch", WorkingDir: new(source.Directory)}
 	raw, _ := json.Marshal(request)
 	draft, err = store.FreezeLaunch(t.Context(), owner, draft.ID, request.ClientRequestID, string(raw))
 	if err != nil {

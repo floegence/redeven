@@ -7,7 +7,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Redeven owns PTYs and bounded output; Floret v7 owns canonical tool calls, interactions, effect attempts, results and Activity. [Task-file placement](flower-task-files.md) supplies thread scratch/staging through child-only environment variables while preserving project cwd and OS temporary path conventions.
+Redeven owns PTYs and bounded output; Floret v7 owns canonical tool calls, interactions, effect attempts, results and Activity. [Task-file placement](flower-task-files.md) supplies thread scratch through the child-only `FLOWER_SCRATCH_DIR` environment variable while preserving project cwd and OS temporary path conventions.
 
 # Contract
 
