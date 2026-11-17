@@ -36,6 +36,14 @@ real Host/Worker over session HTTP. It changes theme during opening, samples fra
 and checks retained DOM/input across modes and fresh identity after close.
 Reports bind package hashes and bundle identity; supervised cleanup is required.
 
+Optional reviewed package fixtures use `REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES`
+with explicit package name and content/control/module selectors. The driver records
+computed background/text colors, content opacity/transform and finite CSS motion
+at `app_ready`, then compares 24 consecutive frames. Light/dark normal and held-module
+cases cover latest-theme delivery and retained search input across modes. These
+are visual correctness assertions, not opening-latency or runtime-performance gates.
+An HTML dark class and stable geometry alone do not certify stable pixels.
+
 ## Native retained-state qualification
 
 `desktop/scripts/check-plugin-storage-recovery.mjs` requires an explicit verified Desktop bundle. Published owner APIs seed an isolated legacy installation and author workspace. The native lane reproduces unavailable admission, stops the isolated Runtime, relocates opaque bytes, verifies exact package/instance retention, executes a real WASM worker through the dedicated-origin sandbox, commits an inspected update and repeats execution after restart. Creation history remains reachable over the live plugin window. Its report records bundle identity, assertions and owned-process cleanup. A passed synthetic seed does not certify an arbitrary user profile: inspect its actual relocation inputs, including dependency links and conflicting targets. Never report that profile recovered without applying and verifying its supported transaction.

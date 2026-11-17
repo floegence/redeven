@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createDesktopTestSession } from '../../scripts/desktop_test_session.mjs';
 import { installInspectedPackage, waitFor } from '../../scripts/smoke_desktop_plugins.mjs';
 import { verifyPluginFirstPresentation } from '../../scripts/smoke_desktop_plugin_first_presentation.mjs';
+import { verifyPluginInitialMotion } from '../../scripts/smoke_desktop_plugin_initial_motion.mjs';
 
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 600000 });
 await session.run(async () => {
@@ -20,7 +21,10 @@ await session.run(async () => {
   const bundle = process.env.REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT;
   assert.ok(bundle && path.isAbsolute(bundle), 'Select a verified published-source Desktop bundle');
   const packages = JSON.parse(process.env.REDEVEN_PLUGIN_PRESENTATION_PACKAGES ?? '[]');
-  assert.equal(packages.length, 2, 'Supply the verified public Weather and Mind Map package paths');
+  assert.ok(packages.length >= 2, 'Supply verified public Weather and Mind Map packages and optional reviewed motion fixtures');
+  const motionCases = JSON.parse(process.env.REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES ?? '[]');
+  assert.ok(Array.isArray(motionCases));
+  assert.ok(motionCases.every(value => ['name', 'input', 'content', 'controls', 'modulePattern'].every(key => typeof value[key] === 'string' && value[key])));
   assert.ok(packages.every(value => typeof value === 'string' && path.isAbsolute(value)));
   const manifest = JSON.parse(await readFile(path.join(bundle, 'desktop-bundle-manifest.json'), 'utf8'));
   const directory = await session.directory(await mkdtemp(path.join(tmpdir(), 'redeven-plugin-presentation-')));
@@ -51,7 +55,7 @@ await session.run(async () => {
   });
   const evidence = path.resolve(process.env.REDEVEN_PLUGIN_PRESENTATION_REPORT_DIR ?? path.join(desktop, 'dist/plugin-first-presentation'));
   await mkdir(evidence, { recursive: true });
-  const report = { passed: false, bundle: manifest, packages: [], scope: 'Isolated native Desktop; public official packages; real Host, sandbox and Worker' };
+  const report = { passed: false, bundle: manifest, packages: [], scope: 'Isolated native Desktop; public official packages and optional reviewed fixtures; real Host, sandbox and Worker' };
   let page, credential;
   try {
     const context = application.context();
@@ -115,6 +119,9 @@ await session.run(async () => {
     }
     await page.reload();
     Object.assign(report, await verifyPluginFirstPresentation(page, evidence));
+    report.passed = false;
+    report.motionCases = await verifyPluginInitialMotion(page, evidence, motionCases);
+    report.passed = true;
   } catch (error) {
     report.failure = error.message;
     await page?.screenshot({ path: path.join(evidence, 'failure.png') }).catch(() => {});
