@@ -25,7 +25,7 @@ Contents starts closed in retained right drawer,jump closes/replacement resets/n
 
 ## Conversation tables
 
-Flower keeps authorized file references in Markdown table cells and places their rich previews below the table at conversation width. Identical media references within a table share one preview. Table columns never constrain document/toolbar width; resizing retains the preview owner. Source authorization, sandboxing and host file-opening actions remain unchanged.
+Flower keeps authorized file references in Markdown table cells and places their rich previews below the table at conversation width. Identical media references within a table share one preview. Table columns never constrain document/toolbar width; resizing retains the preview owner. Message links resolve once from the conversation directory; document-internal links resolve from their source document. Source authorization, sandboxing and host file-opening actions remain unchanged.
 
 ## HTML
 

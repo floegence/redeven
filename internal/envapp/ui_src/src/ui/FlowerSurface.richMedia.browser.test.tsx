@@ -503,12 +503,12 @@ describe('Flower inline media', () => {
     await page.screenshot({ path: './__screenshots__/redeven-flower-rich-media-mobile.png' });
   });
 
-  it('opens local Markdown report links through the host file-preview window', async () => {
+  it.each(['./report.md', './nested/report.md', '../report.md'])('opens local Markdown report link %s relative to the conversation directory', async href => {
     await page.viewport(1200, 900);
-    const reportPath = '/workspace/reports/openai-cache-audit/report.md';
+    const reportPath = new URL(href, 'file:///workspace/reports/openai-cache-audit/').pathname;
     const seed = thread({ thread_id: 'markdown-report-link', title: 'Markdown report', working_dir: '/workspace/reports/openai-cache-audit', messages: [{
       id: 'report-reply', role: 'assistant', status: 'complete', turn_id: 'report-turn', created_at_ms: 2,
-      content: '[View the full report](./report.md)',
+      content: `| File | Notes |\n| --- | --- |\n| [View the full report](${href}) | Reference |`,
     }] });
     const openMessageFile = vi.fn(async () => undefined);
     const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed],
@@ -521,7 +521,7 @@ describe('Flower inline media', () => {
     const link = runtime.querySelector<HTMLAnchorElement>('a.flower-chat-md-link')!;
     await userEvent.click(link);
     await vi.waitFor(() => expect(openMessageFile).toHaveBeenCalledWith(expect.objectContaining({ path: reportPath, action: 'preview' })));
-    expect(link.getAttribute('href')).toBe('./report.md');
+    expect(link.getAttribute('href')).toBe(href);
   });
 
   it('keeps media nodes and their resource resolution stable through streaming and completion', async () => {

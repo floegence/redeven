@@ -163,7 +163,9 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     activeLinkController?.abort();
     const controller = new AbortController();
     activeLinkController = controller;
-    const source = { kind: 'html' as const, src: href, title: link.textContent?.trim() ?? '' };
+    // The link originates in this message, like inline document content.
+    // Using its destination as the source would resolve relative segments twice.
+    const source = { kind: 'html' as const, html: '', title: link.textContent?.trim() ?? '' };
     void Promise.resolve()
       .then(() => openMediaLink(source, href, controller.signal))
       .catch(error => {
