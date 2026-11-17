@@ -6920,6 +6920,8 @@
       "community": "コミュニティ",
       "emptyView": "このビューにプラグインはありません。",
       "centerTitle": "プラグインセンター",
+      "backToWorkbench": "Workbench に戻る",
+      "backToActivity": "Activity に戻る",
       "officialOnly": "公式のみ",
       "openSources": "外部ソース",
       "catalogDescription": "このランタイムの公式プラグインと外部プラグインをインストール・管理します。",

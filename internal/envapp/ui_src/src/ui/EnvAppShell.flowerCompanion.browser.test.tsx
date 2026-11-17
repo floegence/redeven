@@ -1603,6 +1603,40 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')?.dataset.pageVisible).toBe('true');
   });
 
+  it.each(['return', 'mode'] as const)('returns to the retained Workbench from Plugin Center through %s', async entry => {
+    testRealPluginDock = true; testRealPluginCenter = true; testRealFlowerLauncher = true; testRealFlowerPreview = true;
+    pluginCreationInventory = { items: [] };
+    await page.viewport(1280, 800);
+    await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    const mode = page.getByRole('tab', { name: 'Workbench', exact: true });
+    await mode.click();
+    await expect.poll(() => document.querySelector('[data-workbench-dock-action="plugins"]')).not.toBeNull();
+    const canvas = document.querySelector<HTMLElement>('[data-plugin-creation-content-host="workbench"]')!;
+    const trigger = canvas.querySelector<HTMLButtonElement>('[data-workbench-dock-action="plugins"]')!;
+    const flower = document.querySelector('#redeven-activity-flower-product');
+    await page.elementLocator(trigger).click();
+    await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
+    const center = document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')!;
+    const search = center.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
+    await page.elementLocator(search).fill('Keep my search');
+    if (entry === 'return') {
+      const back = page.getByRole('button', { name: 'Back to Workbench', exact: true });
+      await expect.element(back).toBeVisible();
+      await expect.element(back).toHaveTextContent('Back to Workbench');
+      await back.click();
+    } else await mode.click();
+    await expect.poll(() => center.dataset.pageVisible).toBe('false');
+    expect(document.querySelector('[data-plugin-creation-content-host="workbench"]')).toBe(canvas);
+    expect(document.querySelector('#redeven-activity-flower-product')).toBe(flower);
+    await expect.element(page.elementLocator(trigger)).toBeVisible();
+    await expect.element(entry === 'return' ? page.elementLocator(trigger) : mode).toHaveFocus();
+    expect(trigger.getAttribute('aria-expanded')).not.toBe('true');
+    await page.elementLocator(trigger).click();
+    await expect.poll(() => center.dataset.pageVisible).toBe('true');
+    expect(document.querySelector('[data-plugin-center-search]')).toBe(search);
+    expect(search.value).toBe('Keep my search');
+  });
+
   it('uses the pinned Activity document from the launcher and keeps it beneath unrelated windows', async () => {
     testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginPages = true; pluginDocumentFixture = true;
     await page.viewport(1280, 800);
@@ -2671,7 +2705,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       const search = center.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
       await page.elementLocator(search).fill('keep this search');
       await page.screenshot({ path: `__screenshots__/plugin-center-page-${width}-${theme}.png` });
-      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await page.getByRole('button', { name: 'Back to Activity', exact: true }).click();
       await expect.poll(() => center.dataset.pageVisible).toBe('false');
       expect(fixture.input.value).toBe('Retain my ordinary draft');
       await enter();
@@ -2688,6 +2722,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
         expect(search.value).toBe('keep this search');
         await page.screenshot({ path: `__screenshots__/plugin-center-page-workbench-${theme}.png` });
+        await page.getByRole('button', { name: 'Back to Workbench', exact: true }).click();
+        await expect.poll(() => center.dataset.pageVisible).toBe('false');
+        await expect.poll(() => document.activeElement).toBe(workbench());
       }
     },
   );
@@ -2730,7 +2767,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       expect(center.inert).toBe(mode === 'mobile');
       expect(search.value).toBe('Focus');
       if (mode !== 'mobile') {
-        for (const nextMode of ['Activity', 'Workbench']) {
+        const currentMode = document.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim();
+        for (const nextMode of currentMode === 'Activity' ? ['Workbench', 'Activity'] : ['Activity', 'Workbench']) {
           await page.getByRole('tab', { name: nextMode, exact: true }).click();
           await expect.element(page.elementLocator(windowSurface)).toBeVisible();
           expect(frame.contentDocument).toBe(pluginDocument);
@@ -3002,7 +3040,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
   });
 
-  it.each(['saved', 'canceled'].flatMap(outcome => ['desktop-terminal', 'mobile-files', 'mobile-flower', 'mobile-terminal', 'pinned-plugin', 'more-codespaces'].map(destination => ({ outcome, destination }))))('waits for creation persistence before $destination navigation: $outcome', async ({ outcome, destination }) => {
+  it.each(['saved', 'canceled'].flatMap(outcome => ['desktop-terminal', 'mobile-files', 'mobile-flower', 'mobile-terminal', 'pinned-plugin', 'more-codespaces', 'workbench-return'].map(destination => ({ outcome, destination }))))('waits for creation persistence before $destination navigation: $outcome', async ({ outcome, destination }) => {
     let finish!: () => void;
     const pending = new Promise<void>(resolve => { finish = resolve; });
     const navigate = vi.fn(async (commit: () => unknown) => {
@@ -3030,13 +3068,19 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       await page.elementLocator(document.querySelector('[data-plugin-quick-pin]')!).click();
       await expect.element(page.getByRole('button', { name: 'Pinned plugin', exact: true })).toBeVisible();
     }
+    if (destination === 'workbench-return') {
+      await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+      await expect.poll(() => document.querySelector('[data-plugin-creation-content-host=workbench]')).not.toBeNull();
+    }
     const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.element(page.getByRole('button', { name: 'Return to creation history', exact: true })).toBeVisible();
     const label = destination === 'pinned-plugin' ? 'Pinned plugin' : destination === 'mobile-files' ? 'File Browser' : destination === 'mobile-flower' ? 'Flower' : 'Terminal';
     const rail = document.querySelector(mobile ? '[data-floe-shell-slot=mobile-tab-bar]' : '[data-floe-shell-slot=activity-bar]')!;
-    if (destination === 'more-codespaces') {
+    if (destination === 'workbench-return') {
+      await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+    } else if (destination === 'more-codespaces') {
       await userEvent.click(rail.querySelector('[aria-controls=redeven-activity-more]')!);
       await expect.element(page.getByRole('dialog', { name: 'More', exact: true })).toBeVisible();
       expect(navigate).not.toHaveBeenCalled();

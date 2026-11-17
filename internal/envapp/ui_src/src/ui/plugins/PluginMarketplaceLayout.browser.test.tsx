@@ -79,7 +79,7 @@ for (const fixture of [
   { width: 1440, theme: 'dark', locale: 'en-US' },
   { width: 1024, theme: 'light', locale: 'zh-TW' },
   { width: 1024, theme: 'dark', locale: 'de-DE' },
-]) it(`keeps a composed marketplace at ${fixture.width}px in ${fixture.locale}`, async () => {
+] as const) it(`keeps a composed marketplace at ${fixture.width}px in ${fixture.locale}`, async () => {
   localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, fixture.locale);
   document.documentElement.classList.add(fixture.theme);
   await page.viewport(fixture.width, 850);
@@ -89,7 +89,7 @@ for (const fixture of [
   const [items, setItems] = createSignal([item()]);
   const [loading, setLoading] = createSignal(false);
   dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items: items() }}
-    loading={loading()} canManagePlugins canOpenPluginSurfaces onClose={() => {}} onCreatePlugin={() => {}} onOpenDrafts={() => {}} onRefresh={() => {}} onCommand={() => {}} />
+    loading={loading()} canManagePlugins canOpenPluginSurfaces returnLabel={createTestI18nHelpers(fixture.locale).t('uiCopy.plugin.backToWorkbench')} onClose={() => {}} onCreatePlugin={() => {}} onOpenDrafts={() => {}} onRefresh={() => {}} onCommand={() => {}} />
   </I18nProvider></FloeConfigProvider>, host);
   await expect.poll(() => host.querySelector('[data-plugin-directory-card]')).not.toBeNull();
   await Promise.all(host.getAnimations({ subtree: true }).map(animation => animation.finished));
@@ -117,6 +117,11 @@ for (const fixture of [
     return { top: rect.top, height: rect.height };
   });
   expect(host.querySelector('[data-plugin-center-search]')!.getBoundingClientRect().width).toBeGreaterThanOrEqual(180);
+  const back = host.querySelector<HTMLElement>('[data-plugin-center-close]')!;
+  expect(back.textContent).toContain(createTestI18nHelpers(fixture.locale).t('uiCopy.plugin.backToWorkbench'));
+  expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+  expect(back.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.querySelector('[data-plugin-center-search]')!.getBoundingClientRect().top);
+  if (fixture.width < 1024) expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   const initialGeometry = geometry();
   setLoading(true);
   await expect.poll(() => host.querySelector('[data-plugin-center-refresh]')!.getAttribute('aria-busy')).toBe('true');
@@ -211,6 +216,7 @@ for (const fixture of [
     return entries;
   });
   dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items }}
+    returnLabel={i18n.t('uiCopy.plugin.backToWorkbench')}
     loading={false} canManagePlugins canOpenPluginSurfaces onClose={() => {}} onCreatePlugin={() => {}}
     onOpenDrafts={() => {}} onRefresh={() => {}} onCommand={() => {}} />
   </I18nProvider></FloeConfigProvider>, host);
@@ -220,6 +226,11 @@ for (const fixture of [
     const rect = host.querySelector(selector)!.getBoundingClientRect();
     return { top: rect.top, height: rect.height };
   });
+  const back = host.querySelector<HTMLElement>('[data-plugin-center-close]')!;
+  expect(back.textContent).toContain(createTestI18nHelpers(fixture.locale).t('uiCopy.plugin.backToWorkbench'));
+  expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+  expect(back.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.querySelector('[data-plugin-center-search]')!.getBoundingClientRect().top);
+  if (fixture.width < 1024) expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   const initialGeometry = geometry();
   const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role=tab]')];
   let selected = i18n.t('uiCopy.plugin.categoryAll');

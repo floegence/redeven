@@ -6920,6 +6920,8 @@
       "community": "커뮤니티",
       "emptyView": "이 보기에는 플러그인이 없습니다.",
       "centerTitle": "플러그인 센터",
+      "backToWorkbench": "Workbench로 돌아가기",
+      "backToActivity": "Activity로 돌아가기",
       "officialOnly": "공식 플러그인만",
       "openSources": "외부 소스",
       "catalogDescription": "이 런타임에서 공식 및 외부 플러그인을 설치하고 관리합니다.",

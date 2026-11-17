@@ -1,8 +1,10 @@
 import '../../index.css';
 
 import { createSignal } from 'solid-js';
-import { NotificationProvider } from '@floegence/floe-webapp-core';
+import { FloeConfigProvider, ThemeProvider, NotificationProvider } from '@floegence/floe-webapp-core';
 import { render } from 'solid-js/web';
+import { WorkbenchSurface, createDefaultWorkbenchState, type WorkbenchWidgetDefinition } from '@floegence/floe-webapp-core/workbench';
+import { Grid3x3 } from '@floegence/floe-webapp-core/icons';
 import { afterEach, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { PluginCenterPageFixture } from './pluginCenterPage.testHarness';
@@ -69,7 +71,7 @@ function mountWorkbench(items: PluginInventoryItem[] = [item]) {
     }>
       <PluginCenterView visible={open()} focusRequest={focusRequest()} selectedInventoryKey={selected()}
         projection={{ items }} loading={false} canManagePlugins canOpenPluginSurfaces
-        onRefresh={onRefresh} onCommand={onCommand} onClose={close} />
+        onRefresh={onRefresh} onCommand={onCommand} onClose={close} returnLabel="Back to Workbench" />
     </PluginCenterPageFixture>
   </NotificationProvider>, host);
   const enter = async (details = false) => {
@@ -225,4 +227,58 @@ it('opens an interactive page outside the inert Workbench after a Dock interacti
   expect(document.querySelector('[data-floe-dialog-mode]')).toBeNull();
   expect(fixture.host.querySelector('[data-test-workbench-background]')?.hasAttribute('inert')).toBe(false);
   await expect.poll(() => document.activeElement).toBe(fixture.host.querySelector('[data-test-launcher]'));
+});
+
+
+it('restores the actual canvas viewport, window geometry and edited content without a layout jump', async () => {
+  await page.viewport(1440, 900);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const definitions: WorkbenchWidgetDefinition[] = [{ type: 'notes', label: 'Notes', icon: Grid3x3,
+    defaultTitle: 'Notes', defaultSize: { width: 380, height: 280 },
+    body: props => <textarea aria-label={`Draft ${props.widgetId}`} /> }];
+  const initial = createDefaultWorkbenchState(definitions);
+  initial.viewport = { x: 72, y: 46, scale: 0.8 };
+  initial.widgets = [0, 1].map(index => ({ id: `note-${index}`, type: 'notes', title: `Notes ${index + 1}`,
+    x: 80 + index * 460, y: 80 + index * 120, width: 380, height: 280, z_index: index + 1, created_at_unix_ms: 1 }));
+  initial.selectedWidgetId = 'note-0';
+  const [state, setState] = createSignal(initial);
+  const [open, setOpen] = createSignal(false);
+  let trigger: HTMLButtonElement | null = null;
+  dispose = render(() => <FloeConfigProvider config={{ storage: { enabled: false } }}><ThemeProvider><NotificationProvider>
+    <PluginCenterPageFixture open={open()} background={
+      <WorkbenchSurface state={state} setState={setState} widgetDefinitions={definitions} enableKeyboard={!open()}
+        dockActions={[{ id: 'plugins', label: 'Plugins', icon: Grid3x3, active: open(), buttonRef: button => { trigger = button; }, onActivate: () => setOpen(true) }]} />
+    }>
+      <PluginCenterView visible={open()} projection={{ items: [item] }} loading={false} canManagePlugins canOpenPluginSurfaces
+        onRefresh={() => {}} onCommand={() => {}} returnLabel="Back to Workbench"
+        onClose={() => { setOpen(false); queueMicrotask(() => trigger?.focus({ preventScroll: true })); }} />
+    </PluginCenterPageFixture>
+  </NotificationProvider></ThemeProvider></FloeConfigProvider>, host);
+  const draft = page.getByRole('textbox', { name: 'Draft note-0', exact: true });
+  await draft.fill('Keep this unfinished canvas draft');
+  const input = host.querySelector<HTMLTextAreaElement>('[aria-label="Draft note-0"]')!;
+  const widgets = [...host.querySelectorAll<HTMLElement>('.workbench-widget')];
+  expect(widgets).toHaveLength(2);
+  await Promise.all(host.getAnimations({ subtree: true }).map(animation => animation.finished));
+  const snapshot = JSON.stringify(state());
+  const geometry = () => widgets.map(widget => { const r = widget.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+  const before = geometry();
+  for (let visit = 0; visit < 3; visit++) {
+    await page.elementLocator(trigger!).click();
+    await expect.element(page.getByRole('button', { name: 'Back to Workbench', exact: true })).toBeVisible();
+    expect(input.closest('[inert]')).not.toBeNull();
+    await page.getByRole('button', { name: 'Back to Workbench', exact: true }).click();
+    await expect.element(page.elementLocator(trigger!)).toHaveFocus();
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      expect(geometry()).toEqual(before);
+      expect(input.closest('[inert]')).toBeNull();
+      expect(getComputedStyle(input).visibility).toBe('visible');
+    }
+    expect(JSON.stringify(state())).toBe(snapshot);
+    expect([...host.querySelectorAll('.workbench-widget')]).toEqual(widgets);
+    expect(host.querySelector('[aria-label="Draft note-0"]')).toBe(input);
+    expect(input.value).toBe('Keep this unfinished canvas draft');
+  }
 });

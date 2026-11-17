@@ -1416,9 +1416,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const pluginsPanelOpen = () => layout.isMobile() ? mobileNavigationPage() === 'plugins' : pluginPanelState().open;
   const pluginsPanelTrigger = () => pluginPanelState().trigger;
   const pluginsPanelPlacement = () => pluginPanelState().placement;
-  const pluginEntryBindings = new Map<string, () => void>();
+  const pluginEntryBindings = new Map<'activity' | 'workbench', { button: HTMLButtonElement; dispose: () => void }>();
   const bindPluginEntry = (placement: 'activity' | 'workbench', button: HTMLButtonElement | null) => {
-    pluginEntryBindings.get(placement)?.();
+    pluginEntryBindings.get(placement)?.dispose();
     pluginEntryBindings.delete(placement);
     if (!button) return;
     if (placement === 'activity') updatePluginPanel({ trigger: button });
@@ -1433,12 +1433,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     };
     button.addEventListener('pointerenter', enter);
     button.addEventListener('keydown', key);
-    pluginEntryBindings.set(placement, () => {
+    pluginEntryBindings.set(placement, { button, dispose: () => {
       button.removeEventListener('pointerenter', enter);
       button.removeEventListener('keydown', key);
-    });
+    } });
   };
-  onCleanup(() => pluginEntryBindings.forEach(dispose => dispose()));
+  onCleanup(() => pluginEntryBindings.forEach(binding => binding.dispose()));
   const [externalDockDragController, setExternalDockDragController] = createSignal<WorkbenchExternalDockDragController | null>(null);
   const pluginDockPinsKey = createMemo(() => pluginDockPinsStorageKey(String(envId() ?? 'default')));
   const [pluginPlacementPins, setPluginPlacementPins] = createSignal<PluginPlacementPins>({
@@ -2222,8 +2222,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const backFromPluginCenter = () => {
     closePluginCenter();
     queueMicrotask(() => {
-      const trigger = pluginsPanelTrigger();
-      (trigger?.isConnected ? trigger : notesViewportAnchor())?.focus({ preventScroll: true });
+      const trigger = layout.isMobile() ? pluginsPanelTrigger() : pluginEntryBindings.get(viewMode())?.button;
+      const target = trigger?.isConnected && trigger.getClientRects().length && !trigger.closest('[inert], [aria-hidden="true"]')
+        ? trigger : notesViewportAnchor();
+      target?.focus({ preventScroll: true });
     });
   };
 
@@ -4368,6 +4370,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           onCreatePlugin={openPluginCreation}
           onOpenDrafts={() => openPluginDraft('library')}
           onClose={backFromPluginCenter}
+          returnLabel={i18n.t(viewMode() === 'workbench' ? 'uiCopy.plugin.backToWorkbench' : 'uiCopy.plugin.backToActivity')}
         />
   );
 
@@ -5367,10 +5370,19 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       <Show when={!layout.isMobile()}>
         <EnvDisplayModeSwitcher
           mode={viewModeSelection.visual()}
-          onChange={(mode) => viewModeSelection.request(mode, {
-            surfaceId: activeSurface(),
-            focusSurface: mode !== 'activity',
-          })}
+          onChange={(mode) => {
+            // Re-selecting the current workspace is explicit navigation back to
+            // its retained content. Switching modes still carries the page.
+            if (mode === viewMode() && pluginPageOpen()) {
+              if (pluginCreationOpen()) leavePluginCreation(() => undefined);
+              else closePluginCenter();
+              return;
+            }
+            viewModeSelection.request(mode, {
+              surfaceId: activeSurface(),
+              focusSurface: mode !== 'activity',
+            });
+          }}
         />
       </Show>
       <TopBarIconButton

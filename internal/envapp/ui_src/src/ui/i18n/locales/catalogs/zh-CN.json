@@ -6920,6 +6920,8 @@
       "community": "社区",
       "emptyView": "此视图中没有插件。",
       "centerTitle": "插件中心",
+      "backToWorkbench": "返回 Workbench",
+      "backToActivity": "返回 Activity",
       "officialOnly": "仅限官方插件",
       "openSources": "开放来源",
       "catalogDescription": "为此运行时安装和管理官方及外部插件。",

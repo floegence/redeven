@@ -7041,6 +7041,8 @@
       "community": "Сообщество",
       "emptyView": "В этом представлении нет плагинов.",
       "centerTitle": "Центр плагинов",
+      "backToWorkbench": "Назад в Workbench",
+      "backToActivity": "Назад в Activity",
       "officialOnly": "Только официальные",
       "openSources": "Внешние источники",
       "catalogDescription": "Устанавливайте официальные и внешние плагины для этой среды выполнения и управляйте ими.",

@@ -6920,6 +6920,8 @@
       "community": "社群",
       "emptyView": "此檢視中沒有外掛程式。",
       "centerTitle": "外掛程式中心",
+      "backToWorkbench": "返回 Workbench",
+      "backToActivity": "返回 Activity",
       "officialOnly": "僅限官方",
       "openSources": "開放安裝來源",
       "catalogDescription": "為此執行環境安裝及管理官方與外部外掛程式。",

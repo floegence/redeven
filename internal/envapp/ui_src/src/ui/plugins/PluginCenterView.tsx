@@ -72,6 +72,7 @@ export type PluginCenterViewProps = {
   runtimeRecoveryByInstanceID?: Readonly<Record<string, PluginRuntimeRecoveryPresentation>>;
   onRetryRuntimeRecovery?: (pluginInstanceID?: string) => Promise<unknown> | unknown;
   onClose?: () => void;
+  returnLabel?: string;
   onRefresh: () => Promise<unknown> | unknown;
   onRefreshInstalled?: () => Promise<unknown> | unknown;
   onCommand: (command: PluginLifecycleCommand, signal: AbortSignal) => Promise<unknown> | unknown;
@@ -619,6 +620,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
       onCreatePlugin={props.onCreatePlugin}
       onOpenDrafts={props.onOpenDrafts}
       onClose={props.onClose}
+      returnLabel={props.returnLabel}
       feedback={allItems().length > 0 && errorMessage() ? [{ id: 'inventory', severity: 'error', summary: errorMessage()!, detail: <Show when={!canManage()}><p>{i18n.t('uiCopy.plugin.permissionsAdminRequired')}</p></Show>, actions: <Button size="sm" variant="outline" disabled={loading() || refreshPending()} onClick={() => void refreshInventory()}>{i18n.t('common.actions.retry')}</Button> }] : []}
       runtimeRecovery={props.runtimeRecovery}
       onRetryRuntimeRecovery={props.onRetryRuntimeRecovery}
@@ -935,6 +937,7 @@ function PluginCenterShell(props: {
   onCreatePlugin?: () => void;
   onOpenDrafts?: () => void;
   onClose?: () => void;
+  returnLabel?: string;
   children: JSX.Element;
 }): JSX.Element {
   const i18n = useI18n();
@@ -1003,23 +1006,24 @@ function PluginCenterShell(props: {
   return (
     <section ref={(element) => { props.rootRef?.(element); }} data-plugin-center-view onKeyDown={props.onKeyDown} tabIndex={-1} class="redeven-plugin-motion relative flex h-full min-h-0 min-w-0 flex-col text-foreground animate-in fade-in motion-reduce:animate-none">
       <header class="w-full shrink-0 border-b bg-background" data-plugin-center-toolbar>
+        <Show when={props.onClose}>
+          <div data-plugin-center-navigation class="flex min-w-0 items-center px-3 pt-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              data-plugin-center-close
+              class="h-11 shrink-0 gap-1.5 px-2 sm:h-8"
+              aria-label={props.returnLabel ?? i18n.t('common.actions.back')}
+              title={props.returnLabel ?? i18n.t('common.actions.back')}
+              onClick={() => props.onClose?.()}
+            >
+              <ArrowLeft class="h-3.5 w-3.5" />
+              <span>{props.returnLabel ?? i18n.t('common.actions.back')}</span>
+            </Button>
+          </div>
+        </Show>
         <div class="flex w-full min-w-0 flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap" data-plugin-center-toolbar-primary>
-          <Show when={props.showTitle !== false || props.onClose}><div class="flex min-w-0 shrink-0 items-center gap-2">
-            <Show when={props.onClose}>
-              <Button
-                variant="ghost"
-                size="icon"
-                data-plugin-center-close
-                class="h-11 w-11 shrink-0 sm:h-8 sm:w-8"
-                aria-label={i18n.t('common.actions.back')}
-                title={i18n.t('common.actions.back')}
-                onClick={() => props.onClose?.()}
-              >
-                <ArrowLeft class="h-3.5 w-3.5" />
-              </Button>
-            </Show>
-            <Show when={props.showTitle !== false}><h1 class="truncate text-[length:var(--floe-type-body)] font-medium">{i18n.t('uiCopy.plugin.centerTitle')}</h1></Show>
-          </div></Show>
+          <Show when={props.showTitle !== false}><h1 class="min-w-0 shrink-0 truncate text-[length:var(--floe-type-body)] font-medium">{i18n.t('uiCopy.plugin.centerTitle')}</h1></Show>
           <div data-plugin-center-search-controls class="flex min-w-0 flex-1 items-center gap-2 sm:ml-auto">
           <label class="relative block min-w-0 flex-1">
               <span class="sr-only">{i18n.t('uiCopy.plugin.searchPlaceholder')}</span>

@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-14"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Redeven owns retained Plugin Center navigation, search, selection and authoring;
 
 ## Management and navigation
 
-Center is a lazy retained Applications page using shell chrome, not another Activity item/modal/drawer. Mode changes resize the same content; Back returns to the prior surface, shell navigation leaves, Escape closes narrow details/nested dialogs. Preserve search/filter/selection/scroll. Lock/recovery keeps covered pages mounted/inert and yields windows. Global Settings/confirmations sit outside transformed/inert Workbench ancestors and gate input/portals through exit.
+Center is a lazy retained Applications page using shell chrome, not another Activity item/modal/drawer. A persistent, borderless text return control above the management toolbar names the current workspace (Back to Workbench/Activity), including compact layouts and details. Back reveals the retained canvas/page and focuses its current visible plugin entry, falling back to the content host; never focus an entry from another hidden mode. Selecting the already-current shell mode also returns to its workspace and keeps focus on that mode tab. Creation departure still awaits save/leave review. Switching to the other mode resizes the same plugin content. Shell destination navigation leaves; Escape closes narrow details/nested dialogs. Preserve canvas viewport/windows/drafts and Center search/filter/selection/scroll without remount, layout travel or a new transition layer. Lock/recovery keeps covered pages mounted/inert and yields windows. Global Settings/confirmations sit outside transformed/inert Workbench ancestors and gate input/portals through exit.
 
 Applications uses Floe's bounded trigger-anchored viewport portal; Workbench keeps local Dock material. Documents never remount/reparent on launch. Hover opens Applications without focus/navigation. The measured trigger-panel corridor permits traversal both ways; leaving removes hover immediately, without delay/exit layer. Focused controls/nested menus retain interaction; outside click, external iframe entry, blur or hiding dismisses it. Click/Enter opens the remembered plugin destination (default Center), idempotently if current; Arrow Down opens the positioned keyboard launcher. Touch navigates via plugin tab and opens Applications through More→Plugins. Mobile actions await presence before focus/navigation. Floe supplies button refs/geometry; Redeven owns actions.
 
@@ -58,5 +58,7 @@ Details discovers retained data read-only even when enabled; date/instance suffi
 Delete awaits preview close/revocation/platform removal; canceled close preserves drafts, rejected delete reopens fresh preview only while active. Retire SDK before routes. Management grants no execution. Global placement covers Settings/confirmations, not ordinary widget menus.
 
 # Evidence
+
+`EnvAppShell.flowerCompanion.browser.test.tsx` reproduces and verifies explicit Workbench return, mode re-selection, current-mode focus and creation leave review. `PluginCenterWorkbench.browser.test.tsx` covers retained page state and nested input ownership; `PluginMarketplaceLayout.browser.test.tsx` covers readable localized return controls, compact targets and stable toolbar geometry.
 
 November 9–14 published Floe/ReDevPlugin browser and native Desktop qualification covered retained navigation, hover corridors/immediate dismissal, focus/mobile handoff, toolbar geometry, exact historical preview/reload/Follow latest, pin styling and cleanup. `check_plugin_creation_model.mjs` generated/revised/installed/restarted a real timer via native comments; deleting its creation retained the installed timer. No page errors; owned processes/temporary credentials were removed and source profile unchanged. IndexedDB/outbox fixtures cover lost receipts; recovery fixtures cover exact commits/authority/locales. Navigation-only fixtures establish no model execution or build-stage streaming. Git retains detailed run inventories.

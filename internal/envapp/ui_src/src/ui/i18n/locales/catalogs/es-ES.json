@@ -6920,6 +6920,8 @@
       "community": "Comunidad",
       "emptyView": "No hay plugins en esta vista.",
       "centerTitle": "Centro de plugins",
+      "backToWorkbench": "Volver a Workbench",
+      "backToActivity": "Volver a Activity",
       "officialOnly": "Solo oficiales",
       "openSources": "Fuentes abiertas",
       "catalogDescription": "Instala y gestiona plugins oficiales y externos para este entorno de ejecución.",

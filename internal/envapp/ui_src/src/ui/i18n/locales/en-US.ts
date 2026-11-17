@@ -1016,6 +1016,8 @@ export const enUS = defineDictionary({
       community: 'Community',
       emptyView: 'No plugins in this view.',
       centerTitle: 'Plugin Center',
+      backToWorkbench: 'Back to Workbench',
+      backToActivity: 'Back to Activity',
       creation: {
         recentlyEdited: "Recently edited",
         searchHistory: "Search creation history",
