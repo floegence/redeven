@@ -60,6 +60,7 @@ type Store struct {
 }
 
 var schemaStatements = []string{
+	`CREATE TABLE conversation_preferences (binding_id TEXT PRIMARY KEY REFERENCES bindings(id),revision INTEGER NOT NULL,value_json TEXT NOT NULL)`,
 	`CREATE TABLE installation_lifecycle_receipts (event_id TEXT PRIMARY KEY,installation TEXT NOT NULL,source_installation TEXT NOT NULL DEFAULT '',plan_hash TEXT NOT NULL DEFAULT '',operation TEXT NOT NULL,outcome TEXT NOT NULL,payload_digest TEXT NOT NULL,created_at INTEGER NOT NULL)`,
 	`CREATE TABLE installation_recovery_resolutions (plan_hash TEXT PRIMARY KEY,installation TEXT NOT NULL,source_installation TEXT NOT NULL,state TEXT NOT NULL CHECK(state='applied'))`,
 	`CREATE TABLE bindings (id TEXT PRIMARY KEY,owner_user TEXT NOT NULL,owner_env TEXT NOT NULL,installation TEXT NOT NULL,object_key TEXT NOT NULL,profile_id TEXT NOT NULL,fingerprint TEXT NOT NULL,profile_json TEXT NOT NULL,context_json TEXT NOT NULL DEFAULT '{}',grants_json TEXT NOT NULL DEFAULT '{}',revision INTEGER NOT NULL CHECK(revision>0),lifecycle TEXT NOT NULL CHECK(lifecycle IN ('active','suspended','deleting','deleted')),created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)`,
@@ -642,6 +643,9 @@ func (s *Store) FinishDeleteBinding(ctx context.Context, owner Owner, id string)
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM composer_drafts WHERE binding_id=?`, id); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM conversation_preferences WHERE binding_id=?`, id); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM directory_preferences WHERE binding_id=?`, id); err != nil {

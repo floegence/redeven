@@ -13,6 +13,7 @@ type Selection = {
   access: { tool_digests?: Record<string, string>; resource_uris?: string[]; resource_templates?: { uri: string; parameters?: Record<string, string[]> }[]; prompt_names?: string[] };
 };
 type Configuration = {
+  conversation_preferences?: { model_id?: string; revision: number };
   can_manage_connections: boolean;
   revision: number;
   profile: { title?: string; host_tools?: string[]; mcp_slots?: { id: string; description: string; required: boolean }[] };
@@ -48,7 +49,7 @@ export function PluginFlowerConfigurationDialog(props: {
   const computerProposal = (() => { try { return JSON.parse(String(input.proposal_json ?? '{}')); } catch { return {}; } })();
   const [config, { mutate: updateConfig }] = createResource(async () => {
     const value = await fetchSessionJSON<Configuration>(`${endpoint}?${new URLSearchParams(scope)}`, { method: 'GET', signal: abort.signal });
-    setModel(value.conversation?.model_id || value.grants.model_id || value.models.current_model);
+    setModel(value.conversation?.model_id || value.conversation_preferences?.model_id || value.grants.model_id || value.models.current_model);
     setPermission(value.conversation?.permission_type || value.grants.permission_type || 'approval_required');
     setTools(value.grants.host_tools ?? []);
     setSkills(value.grants.skills ?? []);
@@ -85,7 +86,7 @@ export function PluginFlowerConfigurationDialog(props: {
       : area === 'permissions' ? { permission_type: permission() }
       : { host_tools: tools() };
     try {
-      await fetchSessionJSON(endpoint, { method: 'PUT', body: JSON.stringify({ ...scope, revision: current.revision, ...(current.conversation ? { conversation_revision: current.conversation.settings_revision } : {}), area, ...patch }), signal: abort.signal });
+      await fetchSessionJSON(endpoint, { method: 'PUT', body: JSON.stringify({ ...scope, revision: current.revision, ...(area==='models' && !current.conversation ? {preference_revision:current.conversation_preferences?.revision}:{}), ...(current.conversation ? { conversation_revision: current.conversation.settings_revision } : {}), area, ...patch }), signal: abort.signal });
       props.queue.approveActive(props.entry.id);
     } catch (cause) { if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setSaving(false); }

@@ -2,9 +2,49 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"reflect"
 )
+
+func init() {
+	pluginFlowerClientOperations["preferences.get"] = pluginOperation("read", func(ctx context.Context, c pluginClientScope, _ pluginEmpty) (pluginflower.ConversationPreferences, error) {
+		return c.service.pluginFlower.ConversationPreferences(ctx, c.owner, c.bindingID)
+	})
+	pluginFlowerClientOperations["preferences.patch"] = pluginOperation("write", func(ctx context.Context, c pluginClientScope, patch ConversationPreferencePatch) (pluginflower.ConversationPreferences, error) {
+		if err := requireRWX(c.meta); err != nil {
+			return pluginflower.ConversationPreferences{}, err
+		}
+		if patch.WorkingDir != nil {
+			if _, err := c.workspaceScope(ctx); err != nil {
+				return pluginflower.ConversationPreferences{}, err
+			}
+		}
+		update, err := c.service.validateConversationPreferencePatch(ctx, c.meta, patch)
+		if err != nil {
+			return pluginflower.ConversationPreferences{}, err
+		}
+		current, err := c.service.pluginFlower.ConversationPreferences(ctx, c.owner, c.bindingID)
+		if err != nil {
+			return current, err
+		}
+		if update.ModelID != nil {
+			current.ModelID = *update.ModelID
+		}
+		if update.WorkingDir != nil {
+			current.WorkingDir = *update.WorkingDir
+		}
+		if update.Reasoning != nil {
+			var selection config.AIReasoningSelection
+			if err := json.Unmarshal([]byte(update.Reasoning.SelectionJSON), &selection); err != nil {
+				return current, err
+			}
+			current.ReasoningByModel[update.Reasoning.ModelID] = selection
+		}
+		return c.service.pluginFlower.SaveConversationPreferences(ctx, c.owner, c.bindingID, update.ExpectedRevision, current)
+	})
+}
 
 type pluginConversationPreferences struct {
 	ModelID            string                      `json:"model_id,omitempty"`

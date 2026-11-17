@@ -23,4 +23,4 @@ The [host boundary](redevplugin-boundary.md) owns platform separation. Activity,
 
 # Evidence
 
-`internal/redevpluginintegration/integration.go` constructs Host. `pluginWebBrowser.fixture.ts` explicitly qualifies Center/Gateway Web modules, browser Worker, Canvas, private storage, binary roundtrip and close/revoke; it does not qualify backend WASM. `TestPublishedAuthorWorkerRunsThroughRedevenRuntime` uses the released worker-template package and verified product runtime to check WASM results, structured rejection and a subsequent successful invocation.
+`pluginWebBrowser.fixture.ts` qualifies Web modules, browser Worker/Canvas, storage/binary I/O and close/revoke. `TestPublishedAuthorWorkerRunsThroughRedevenRuntime` separately qualifies published backend WASM results and rejection/recovery.

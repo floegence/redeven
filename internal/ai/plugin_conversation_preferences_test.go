@@ -3,6 +3,9 @@ package ai
 import (
 	"encoding/json"
 	"errors"
+	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redevplugin/v3/pkg/capability"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -42,5 +45,107 @@ func TestPluginConversationCreationFreezesPreferencesAndRejectsEscalation(t *tes
 	}
 	if replay, _, err := svc.OpenPluginConversation(t.Context(), meta, owner, b.ID, "intent", ""); err != nil || replay.ThreadID != c.ThreadID {
 		t.Fatalf("ordinary reopen: %+v %v", replay, err)
+	}
+}
+
+func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T) {
+	meta := testSendTurnMeta()
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	chosen := filepath.Join(home, "chosen")
+	if err := os.Mkdir(chosen, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "flower.sqlite")
+	store, err := pluginflower.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := newSendTurnTestServiceWithActivation(t, true, func(o *Options) { o.PluginFlower = store; o.AgentHomeDir = home })
+	defer svc.Close()
+	svc.SetPluginFlowerHost(&pluginFlowerTestHost{})
+	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "plugin"}
+	binding, err := store.Bind(t.Context(), owner, "one", "assistant", "fingerprint", json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[],"host_tools":["file_read"]}`), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, err = store.SetGrants(t.Context(), owner, binding.ID, binding.Revision, json.RawMessage(`{"host_tools":["file_read"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := store.Bind(t.Context(), owner, "two", "assistant", "fingerprint", binding.Profile, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(patch ConversationPreferencePatch) (pluginflower.ConversationPreferences, error) {
+		raw, _ := json.Marshal(patch)
+		value, err := svc.PluginFlowerClient(t.Context(), meta, owner, binding.ID, capability.ExecutionBinding{PluginInstanceID: owner.Installation, ActiveFingerprint: "fingerprint", Effect: capability.EffectWrite}, PluginFlowerClientProtocol, "write", "preferences.patch", raw)
+		var out pluginflower.ConversationPreferences
+		if err == nil {
+			err = json.Unmarshal(value, &out)
+		}
+		return out, err
+	}
+	revision := int64(0)
+	model := "openai/gpt-5-mini"
+	patch := ConversationPreferencePatch{ExpectedRevision: &revision, ModelID: &model, WorkingDir: &chosen, Reasoning: &ConversationReasoningPreference{ModelID: model, Selection: config.AIReasoningSelection{Level: config.AIReasoningLevelDefault}}}
+	saved, err := call(patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Revision != 1 || saved.WorkingDir != chosen || saved.ModelID != model {
+		t.Fatalf("saved: %+v", saved)
+	}
+	if _, err := call(patch); !errors.Is(err, pluginflower.ErrConflict) {
+		t.Fatalf("stale write: %v", err)
+	}
+	revision = saved.Revision
+	bad := "missing/model"
+	patch.ModelID = &bad
+	if _, err := call(patch); err == nil {
+		t.Fatal("invalid model accepted")
+	}
+	foreign := owner
+	foreign.User = "someone-else"
+	if _, err := store.ConversationPreferences(t.Context(), foreign, binding.ID); !errors.Is(err, pluginflower.ErrUnavailable) {
+		t.Fatalf("foreign read: %v", err)
+	}
+	isolated, err := store.ConversationPreferences(t.Context(), owner, other.ID)
+	if err != nil || isolated.Revision != 0 {
+		t.Fatalf("binding leaked: %+v %v", isolated, err)
+	}
+	ordinary, err := svc.GetConversationPreferences(t.Context(), meta)
+	if err != nil || ordinary.Revision != 0 {
+		t.Fatalf("ordinary defaults changed: %+v %v", ordinary, err)
+	}
+	c, view, err := svc.OpenPluginConversation(t.Context(), meta, owner, binding.ID, "saved", "")
+	if err != nil || view.WorkingDir != chosen || view.ModelID != model {
+		t.Fatalf("new defaults: %+v %v", view, err)
+	}
+	ordinaryModel := "openai/gpt-4o-mini"
+	zero := int64(0)
+	if _, err := svc.PatchConversationPreferences(t.Context(), meta, ConversationPreferencePatch{ExpectedRevision: &zero, ModelID: &ordinaryModel, WorkingDir: &chosen}); err != nil {
+		t.Fatal(err)
+	}
+	_, isolatedView, err := svc.OpenPluginConversation(t.Context(), meta, owner, other.ID, "empty", "")
+	if err != nil || isolatedView.ModelID == ordinaryModel || isolatedView.WorkingDir == chosen {
+		t.Fatalf("ordinary defaults leaked into plugin: %+v %v", isolatedView, err)
+	}
+	if err := svc.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = pluginflower.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	read, err := store.ConversationPreferences(t.Context(), owner, binding.ID)
+	if err != nil || read.Revision != saved.Revision || read.WorkingDir != chosen {
+		t.Fatalf("restart: %+v %v", read, err)
+	}
+	if c.ThreadID == "" {
+		t.Fatal("missing canonical conversation")
 	}
 }

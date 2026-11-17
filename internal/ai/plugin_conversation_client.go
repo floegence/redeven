@@ -241,14 +241,21 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		if err != nil {
 			return pluginBindingDescription{}, err
 		}
+		preferences, err := c.service.pluginFlower.ConversationPreferences(ctx, c.owner, c.bindingID)
+		if err != nil {
+			return pluginBindingDescription{}, err
+		}
 		if grants.ModelID != "" {
 			models.CurrentModel = grants.ModelID
+		}
+		if preferences.ModelID != "" {
+			models.CurrentModel = preferences.ModelID
 		}
 		permission := grants.PermissionType
 		if permission == "" {
 			permission = "approval_required"
 		}
-		return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, HostTools: grants.HostTools, PermissionType: permission, StorageGeneration: c.service.StorageGeneration()}, nil
+		return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, HostTools: grants.HostTools, PermissionType: permission, StorageGeneration: c.service.StorageGeneration(), Preferences: preferences}, nil
 	}),
 	"conversation.resolve": pluginOperation("read", func(ctx context.Context, c pluginClientScope, in pluginIDInput) (pluginConversationIdentity, error) {
 		conversation, err := c.service.pluginFlower.Conversation(ctx, c.owner, c.bindingID, in.ID)
@@ -414,12 +421,13 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 }
 
 type pluginBindingDescription struct {
-	Title             string          `json:"title"`
-	Revision          int64           `json:"revision"`
-	Models            *ModelsResponse `json:"models"`
-	HostTools         []string        `json:"host_tools"`
-	PermissionType    string          `json:"permission_type"`
-	StorageGeneration string          `json:"storage_generation"`
+	Preferences       pluginflower.ConversationPreferences `json:"conversation_preferences"`
+	Title             string                               `json:"title"`
+	Revision          int64                                `json:"revision"`
+	Models            *ModelsResponse                      `json:"models"`
+	HostTools         []string                             `json:"host_tools"`
+	PermissionType    string                               `json:"permission_type"`
+	StorageGeneration string                               `json:"storage_generation"`
 }
 type pluginConversationIdentity struct {
 	ConversationID string `json:"conversation_id"`

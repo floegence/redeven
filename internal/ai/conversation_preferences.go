@@ -102,48 +102,9 @@ func (s *Service) PatchConversationPreferences(ctx context.Context, meta *sessio
 	if db == nil {
 		return ConversationPreferences{}, errors.New("threads store not ready")
 	}
-	update := threadstore.ConversationPreferencePatch{ExpectedRevision: *patch.ExpectedRevision}
-	if patch.ModelID != nil {
-		modelID := strings.TrimSpace(*patch.ModelID)
-		if err := s.validateConversationPreferenceModel(ctx, meta, modelID); err != nil {
-			return ConversationPreferences{}, err
-		}
-		update.ModelID = &modelID
-	}
-	if patch.WorkingDir != nil {
-		if strings.TrimSpace(*patch.WorkingDir) == "" {
-			return ConversationPreferences{}, errors.New("missing working_dir")
-		}
-		directory, err := s.ValidateWorkingDir(*patch.WorkingDir)
-		if err != nil {
-			return ConversationPreferences{}, err
-		}
-		update.WorkingDir = &directory
-	}
-	if patch.Reasoning != nil {
-		modelID := strings.TrimSpace(patch.Reasoning.ModelID)
-		if err := s.validateConversationPreferenceModel(ctx, meta, modelID); err != nil {
-			return ConversationPreferences{}, err
-		}
-		capability, _, _, err := s.threadReasoningDefaults(ctx, meta, modelID)
-		if err != nil {
-			return ConversationPreferences{}, err
-		}
-		selection, err := config.CanonicalAIReasoningSelection(capability, patch.Reasoning.Selection)
-		if err != nil {
-			return ConversationPreferences{}, reasoningSelectionError(modelID, err)
-		}
-		if selection.IsZero() {
-			selection.Level = config.AIReasoningLevelDefault
-		}
-		if err := config.ValidateAIReasoningSelection(capability, selection); err != nil {
-			return ConversationPreferences{}, reasoningSelectionError(modelID, err)
-		}
-		body, err := json.Marshal(selection)
-		if err != nil {
-			return ConversationPreferences{}, err
-		}
-		update.Reasoning = &threadstore.ModelReasoningPreference{ModelID: modelID, SelectionJSON: string(body)}
+	update, err := s.validateConversationPreferencePatch(ctx, meta, patch)
+	if err != nil {
+		return ConversationPreferences{}, err
 	}
 	stored, err := db.PatchConversationPreferences(ctx, conversationPreferenceScope(meta), update)
 	if err != nil {
@@ -152,9 +113,65 @@ func (s *Service) PatchConversationPreferences(ctx context.Context, meta *sessio
 	return conversationPreferencesView(stored)
 }
 
+// Both official and plugin surfaces validate the same model, reasoning and path contract.
+func (s *Service) validateConversationPreferencePatch(ctx context.Context, meta *session.Meta, patch ConversationPreferencePatch) (threadstore.ConversationPreferencePatch, error) {
+	if patch.ExpectedRevision == nil || *patch.ExpectedRevision < 0 {
+		return threadstore.ConversationPreferencePatch{}, errors.New("missing expected_revision")
+	}
+	update := threadstore.ConversationPreferencePatch{ExpectedRevision: *patch.ExpectedRevision}
+	if patch.ModelID != nil {
+		modelID := strings.TrimSpace(*patch.ModelID)
+		if err := s.validateConversationPreferenceModel(ctx, meta, modelID); err != nil {
+			return threadstore.ConversationPreferencePatch{}, err
+		}
+		update.ModelID = &modelID
+	}
+	if patch.WorkingDir != nil {
+		if strings.TrimSpace(*patch.WorkingDir) == "" {
+			return threadstore.ConversationPreferencePatch{}, errors.New("missing working_dir")
+		}
+		directory, err := s.ValidateWorkingDir(*patch.WorkingDir)
+		if err != nil {
+			return threadstore.ConversationPreferencePatch{}, err
+		}
+		update.WorkingDir = &directory
+	}
+	if patch.Reasoning != nil {
+		modelID := strings.TrimSpace(patch.Reasoning.ModelID)
+		if err := s.validateConversationPreferenceModel(ctx, meta, modelID); err != nil {
+			return threadstore.ConversationPreferencePatch{}, err
+		}
+		capability, _, _, err := s.threadReasoningDefaults(ctx, meta, modelID)
+		if err != nil {
+			return threadstore.ConversationPreferencePatch{}, err
+		}
+		selection, err := config.CanonicalAIReasoningSelection(capability, patch.Reasoning.Selection)
+		if err != nil {
+			return threadstore.ConversationPreferencePatch{}, reasoningSelectionError(modelID, err)
+		}
+		if selection.IsZero() {
+			selection.Level = config.AIReasoningLevelDefault
+		}
+		if err := config.ValidateAIReasoningSelection(capability, selection); err != nil {
+			return threadstore.ConversationPreferencePatch{}, reasoningSelectionError(modelID, err)
+		}
+		body, err := json.Marshal(selection)
+		if err != nil {
+			return threadstore.ConversationPreferencePatch{}, err
+		}
+		update.Reasoning = &threadstore.ModelReasoningPreference{ModelID: modelID, SelectionJSON: string(body)}
+	}
+	return update, nil
+}
+
 // Only authenticated, stable scopes have personal defaults. Callers without a
 // stable product identity cannot read another user's preferences.
 func (s *Service) conversationPreferencesForCreate(ctx context.Context, meta *session.Meta) (ConversationPreferences, error) {
+	// Plugin creation has already frozen its binding defaults. Global personal
+	// preferences must never fill an omitted field across that ownership boundary.
+	if _, scoped := pluginScope(ctx); scoped {
+		return ConversationPreferences{}, nil
+	}
 	scope := conversationPreferenceScope(meta)
 	if scope.NamespacePublicID == "" || scope.EndpointID == "" || scope.UserPublicID == "" {
 		return ConversationPreferences{}, nil

@@ -54,3 +54,38 @@ it('routes computer authorization to trusted host settings and verifies the revi
   expect(f.configure).toHaveBeenLastCalledWith('computer','selected',{access});
   expect(f.request.mock.calls.some(([effect])=>effect!=='read')).toBe(false);
 });
+
+
+it('persists future conversation defaults through the isolated preference transport', async () => {
+  const f = fixture();
+  const { adapter } = await createPluginFlowerSurfaceAdapter({transport:f.transport,bindingID:'binding',conversationID:'conversation',signal:new AbortController().signal});
+  let revision = 4;
+  f.request.mockImplementation(async (_effect, operation, input) => {
+    if (operation === 'preferences.get') return {revision, reasoning_by_model:{}};
+    if (operation === 'preferences.patch') {
+      expect(input).toEqual({expected_revision:4, reasoning:{model_id:'model',selection:{level:'off'}}});
+      return {revision:++revision,reasoning_by_model:{model:{level:'off'}}};
+    }
+    throw new Error(`Unexpected operation ${operation}`);
+  });
+  expect(adapter.saveConversationPreferences).toBeTypeOf('function');
+  const saved = await adapter.saveConversationPreferences!({reasoning:{model_id:'model',selection:{level:'off'}}});
+  expect(saved.revision).toBe(5);
+  expect(f.configure).not.toHaveBeenCalled();
+});
+
+it('rejects a computer selection when the trusted host did not select that exact target', async () => {
+  const f=fixture();
+  const {adapter}=await createPluginFlowerSurfaceAdapter({transport:f.transport,bindingID:'binding',conversationID:'conversation',signal:new AbortController().signal});
+  let target='other';
+  f.request.mockImplementation(async (_effect,operation)=>{
+    if(operation==='computer.candidates') return {candidates:[{candidate_ref:'candidate',target_id:'wanted'}]};
+    if(operation==='thread.conversation') return {conversation_id:'selected',thread_id:'thread',revision:1};
+    if(operation==='computer.target') return {id:target};
+    throw new Error(operation);
+  });
+  await expect(adapter.computerManagement!.selectCandidate('thread','candidate')).rejects.toThrow('not selected');
+  target='wanted';
+  await expect(adapter.computerManagement!.selectCandidate('thread','candidate')).resolves.toEqual({id:'wanted'});
+  expect(f.configure).toHaveBeenLastCalledWith('computer','selected',{candidate_ref:'candidate'});
+});

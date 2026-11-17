@@ -1,10 +1,11 @@
-import type { FlowerApprovalCommandResult, FlowerComputerAccess, FlowerGoal, FlowerPermissionType, FlowerRouterDecision, FlowerRuntimeCurrentView, FlowerSettingsSnapshot, FlowerSurfaceAdapter } from '../src/contracts/flowerSurfaceContracts';
+import type { FlowerApprovalCommandResult, FlowerConversationPreferences, FlowerComputerInventory, FlowerTargetDescriptor, FlowerComputerAccess, FlowerGoal, FlowerPermissionType, FlowerRouterDecision, FlowerRuntimeCurrentView, FlowerSettingsSnapshot, FlowerSurfaceAdapter } from '../src/contracts/flowerSurfaceContracts';
 import { createRuntimeFlowerSurfaceAdapter, type FlowerRuntimeTransport } from '../src/runtimeFlowerSurfaceAdapter';
 import type { FlowerLiveTransportFrame } from '../src/flowerLiveWire';
 import { readFlowerModelDirectory, withFlowerModelDirectory } from '../src/modelDirectory';
 import { buildFlowerQueuedEditHTTPBody, buildFlowerTurnHTTPBody, flowerTurnAdmissionError, normalizeFlowerTurnLaunchReceipt, type FlowerTurnHTTPResponse } from '../src/flowerTurnAdmission';
 import { serializeFlowerReasoningSelection } from '../src/reasoning';
 import { createPluginFlowerMedia } from './pluginFlowerMedia';
+import { createFlowerConversationPreferenceClient } from '../src/conversationPreferences';
 import { createDirectoryFavoritesClient } from '../src/filePicker/directoryFavorites';
 import { createSignal } from 'solid-js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -12,7 +13,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 
 export type PluginFlowerEffect = 'read' | 'write' | 'execute' | 'delete';
 export type PluginFlowerConversationIdentity = { conversation_id: string; thread_id: string; revision: number };
-type BindingDescription = { title: string; revision: number; models: unknown; host_tools: string[] | null; permission_type: FlowerPermissionType; storage_generation: string };
+type BindingDescription = { conversation_preferences: FlowerConversationPreferences; title: string; revision: number; models: unknown; host_tools: string[] | null; permission_type: FlowerPermissionType; storage_generation: string };
 
 /** Product transport over the released agent.conversation capability. It has no
  * URL, ambient session, provider key, or arbitrary RPC dispatcher. */
@@ -39,6 +40,10 @@ export async function createPluginFlowerSurfaceAdapter(options: {
   options.signal.throwIfAborted();
   const [grantedTools,setGrantedTools]=createSignal(description.host_tools ?? []);
   const media = createPluginFlowerMedia(bridge, options.signal);
+  const preferences = createFlowerConversationPreferenceClient({
+    load: signal => request('read','preferences.get',{},signal),
+    patch: patch => request('write','preferences.patch',patch),
+  }, {signal: options.signal});
   let favorites: ReturnType<typeof createDirectoryFavoritesClient> | undefined;
   const directoryFavorites: NonNullable<FlowerSurfaceAdapter['directoryFavorites']> = message => {
     favorites ??= createDirectoryFavoritesClient((method,path,signal) => method==='GET' ? request('read','workspace.favorites',{},signal) : request('write','workspace.favorite.set',{path,favorite:method==='PUT'},signal));
@@ -59,6 +64,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
     const directory = readFlowerModelDirectory(current.models);
     return withFlowerModelDirectory({
       defaults: { permission_type: current.permission_type, computer_use_enabled: (current.host_tools ?? []).some(tool => tool.startsWith('computer_') || tool.startsWith('browser_')) },
+      conversation_preferences: current.conversation_preferences,
       model_profile: { schema_version: 1, current_model_id: directory.current_model_id, providers: [] }, provider_secrets: [],
     }, directory);
   };
@@ -136,6 +142,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
     runtime, signal: options.signal, transport,
     mapperOptions: { runtimeID, runtimeKind: 'env_local', sourceLabel: runtime.display_name, targetLabels: [runtime.display_name], originEnvPublicID: options.bindingID },
     loadSettings, loadModelDirectory: async () => readFlowerModelDirectory((await request<BindingDescription>('read', 'binding.describe', {})).models),
+    saveConversationPreferences: patch => preferences.save(patch),
     saveDefaultPermission: type => settingsAfter(() => bridge.configure('permissions', undefined, { permission_type: type })),
     saveComputerUseEnabled: enabled => settingsAfter(() => bridge.configure('computer', undefined, { enabled })),
     saveModelProfile: draft => settingsAfter(() => bridge.configure('models', undefined, draft)),
@@ -204,7 +211,15 @@ export async function createPluginFlowerSurfaceAdapter(options: {
     computerManagement: {
       loadEnvironment: () => thread('read','computer.environment',initial.thread_id),
       listCandidates: id => thread('read','computer.candidates',id),
-      selectCandidate: async (id,candidateRef) => { await configureThread('computer',id,{candidate_ref:candidateRef}); return thread('read','computer.target',id); },
+      selectCandidate: async (id,candidateRef) => {
+        const inventory = await thread<FlowerComputerInventory>('read','computer.candidates',id);
+        const candidate = inventory.candidates.find(item=>item.candidate_ref===candidateRef);
+        if (!candidate?.target_id) throw new Error('The requested computer target is unavailable.');
+        await configureThread('computer',id,{candidate_ref:candidateRef});
+        const target = await thread<FlowerTargetDescriptor>('read','computer.target',id);
+        if (target.id!==candidate.target_id) throw new Error('The requested computer target was not selected.');
+        return target;
+      },
       loadAccess: id => thread('read','computer.access',id),
       saveAccess: async (id,access) => {
         await configureThread('computer',id,{access});

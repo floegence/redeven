@@ -372,6 +372,14 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 			return c, nil, err
 		}
 		initial := pluginConversationPreferences{ModelID: grants.ModelID, PermissionType: grants.PermissionType}
+		defaults, err := s.pluginFlower.ConversationPreferences(ctx, owner, bindingID)
+		if err != nil {
+			return c, nil, err
+		}
+		if defaults.ModelID != "" {
+			initial.ModelID = defaults.ModelID
+		}
+		initial.WorkingDir = defaults.WorkingDir
 		if initial.PermissionType == "" {
 			initial.PermissionType = "approval_required"
 		}
@@ -382,8 +390,13 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 			if preferences.PermissionType != "" {
 				initial.PermissionType = preferences.PermissionType
 			}
-			initial.WorkingDir = preferences.WorkingDir
+			if preferences.WorkingDir != "" {
+				initial.WorkingDir = preferences.WorkingDir
+			}
 			initial.ReasoningSelection = preferences.ReasoningSelection
+		}
+		if initial.ReasoningSelection.IsZero() {
+			initial.ReasoningSelection = defaults.ReasoningByModel[initial.ModelID]
 		}
 		if !pluginPermissionWithin(initial.PermissionType, grants.PermissionType) {
 			return c, nil, pluginflower.ErrUnavailable

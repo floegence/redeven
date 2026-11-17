@@ -140,6 +140,22 @@ func TestInstalledPluginFlowerRealDeepSeek(t *testing.T) {
 			}
 		}
 	}})
+	// Export only the ordinary package bytes for independent product-binary acceptance.
+	// No source credentials or temporary host database are included.
+	if target := os.Getenv("REDEVEN_PLUGIN_FLOWER_EXPORT_PACKAGE"); target != "" {
+		if !filepath.IsAbs(target) || browserDirectory == "" {
+			t.Fatal("package export requires an absolute path and browser qualification")
+		}
+		file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, writeErr := file.Write(f.packageBytes)
+		closeErr := file.Close()
+		if writeErr != nil || closeErr != nil {
+			t.Fatalf("package export: %v %v", writeErr, closeErr)
+		}
+	}
 	ctx, cancel := context.WithTimeout(f.ctx, 5*time.Minute)
 	defer cancel()
 	f.ctx = ctx

@@ -21,15 +21,16 @@ type PluginFlowerConfigurationScope struct {
 }
 
 type PluginFlowerConfiguration struct {
-	CanManageConnections bool                  `json:"can_manage_connections"`
-	Revision             int64                 `json:"revision"`
-	Profile              pluginflower.Profile  `json:"profile"`
-	Grants               pluginflower.Grants   `json:"grants"`
-	Conversation         *ThreadView           `json:"conversation,omitempty"`
-	Models               *ModelsResponse       `json:"models"`
-	Skills               []SkillCatalogEntry   `json:"skills"`
-	MCP                  []MCPServerView       `json:"mcp"`
-	MCPTools             []PluginFlowerMCPTool `json:"mcp_tools"`
+	Preferences          pluginflower.ConversationPreferences `json:"conversation_preferences"`
+	CanManageConnections bool                                 `json:"can_manage_connections"`
+	Revision             int64                                `json:"revision"`
+	Profile              pluginflower.Profile                 `json:"profile"`
+	Grants               pluginflower.Grants                  `json:"grants"`
+	Conversation         *ThreadView                          `json:"conversation,omitempty"`
+	Models               *ModelsResponse                      `json:"models"`
+	Skills               []SkillCatalogEntry                  `json:"skills"`
+	MCP                  []MCPServerView                      `json:"mcp"`
+	MCPTools             []PluginFlowerMCPTool                `json:"mcp_tools"`
 }
 
 type PluginFlowerMCPTool struct {
@@ -39,6 +40,7 @@ type PluginFlowerMCPTool struct {
 }
 
 type PluginFlowerConfigurationPatch struct {
+	PreferenceRevision *int64 `json:"preference_revision,omitempty"`
 	PluginFlowerConfigurationScope
 	Revision             int64                        `json:"revision"`
 	ConversationRevision *int64                       `json:"conversation_revision,omitempty"`
@@ -112,6 +114,10 @@ func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *sessio
 	out.CanManageConnections = meta.CanAdmin
 	out.Revision = binding.Revision
 	out.Profile, err = pluginflower.DecodeProfile(binding.Profile)
+	if err != nil {
+		return out, err
+	}
+	out.Preferences, err = s.pluginFlower.ConversationPreferences(ctx, binding.Owner, binding.ID)
 	if err != nil {
 		return out, err
 	}
@@ -217,7 +223,18 @@ func (s *Service) UpdatePluginFlowerConfiguration(ctx context.Context, meta *ses
 			}
 			return s.pluginFlowerBindingView(binding)
 		}
-		grants.ModelID = *patch.ModelID
+		preferences, err := s.pluginFlower.ConversationPreferences(ctx, binding.Owner, binding.ID)
+		if err != nil {
+			return PluginFlowerBinding{}, err
+		}
+		if patch.PreferenceRevision == nil {
+			return PluginFlowerBinding{}, pluginflower.ErrInvalid
+		}
+		preferences.ModelID = *patch.ModelID
+		if _, err := s.pluginFlower.SaveConversationPreferences(ctx, binding.Owner, binding.ID, *patch.PreferenceRevision, preferences); err != nil {
+			return PluginFlowerBinding{}, err
+		}
+		return s.pluginFlowerBindingView(binding)
 	case (patch.Area == "tools" || patch.Area == "computer") && patch.HostTools != nil:
 		grants.HostTools = slices.Clone(*patch.HostTools)
 	case patch.Area == "skills" && patch.Skills != nil:
