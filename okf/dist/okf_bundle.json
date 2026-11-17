@@ -7849,7 +7849,7 @@
         "title": "Flower conversations embedded in user plugins",
         "type": "Architecture Contract"
       },
-      "body_length": 3979,
+      "body_length": 4141,
       "summary": "Published agent.conversation embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK/Source/permissions/resources; Floret owns history/execution.",
       "sections": [
         {
@@ -7863,8 +7863,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "plugin_conversation_*/pluginflower tests cover authority, quotas, lifecycle and uncertain effects. Installed tests cover native methods, stdio/HTTP MCP, legacy contracts and recovery; browsers cover drafts, OAuth/computer management and exports. Opt-in TestInstalledPluginFlowerRealDeepSeek verifies unchanged source-profile hashes, public SDK/official bundle, mandatory approval, receipt loss and fresh-origin draft/files. Its authenticated parent is a fixture. [Full long-thread qualification](../operations/flower-long-thread-gate.md) remains mandatory and separate.",
-          "char_count": 569
+          "body": "plugin_conversation_*/pluginflower tests cover authority, quotas, lifecycle and uncertain effects. Installed tests cover native methods, stdio/HTTP MCP, legacy contracts and recovery; browsers cover drafts, OAuth/computer management and exports. Opt-in TestInstalledPluginFlowerRealDeepSeek verifies unchanged source-profile hashes, public SDK/official bundle, mandatory approval, receipt loss and fresh-origin draft/files. Its parent is a fixture. `check_plugin_flower_product.mjs` separately installs the exported package into an isolated real binary and checks production approval, hidden history and restart persistence. [Full long-thread qualification](../operations/flower-long-thread-gate.md) remains mandatory and separate.",
+          "char_count": 731
         }
       ],
       "snippet": "Published agent.conversation embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK/Source/permissions/resources; Floret owns history/execution.",
@@ -25263,5 +25263,5 @@
       ]
     }
   ],
-  "source_sha256": "7bd786bd046ae5aa0d77637a05464c7f120759d1c41c35a2cd9c6dae2f67de3d"
+  "source_sha256": "06eea557c01110d1160a3011472579564d681d62980bfb2aca1cad796fab0157"
 }

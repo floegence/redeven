@@ -59,7 +59,8 @@ func TestThreadBrowseSchemasExcludeAdvancedQueries(t *testing.T) {
 }
 
 func TestThreadBrowseMapsOnlyNecessaryInputs(t *testing.T) {
-	svc := newSendTurnTestService(t)
+	// Install the recording runtime before any startup worker can observe it.
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	runtime := &threadQueryRecordingRuntime{ThreadService: svc.threadRuntime}
 	svc.threadRuntime = runtime
@@ -87,7 +88,8 @@ func TestThreadBrowseMapsOnlyNecessaryInputs(t *testing.T) {
 }
 
 func TestThreadBrowseRejectsAdvancedAndUnscopedInputs(t *testing.T) {
-	svc := newSendTurnTestService(t)
+	// Install the recording runtime before any startup worker can observe it.
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	for _, args := range []map[string]any{
 		{"object": "messages"}, {"object": "tool_calls"}, {"object": "messages", "thread_id": "thread", "title": "needle"},
@@ -171,7 +173,8 @@ func (r threadQueryFailureRuntime) Aggregate(context.Context, threadquery.Scope,
 }
 
 func TestThreadQueryToolPreservesRuntimeFailures(t *testing.T) {
-	svc := newSendTurnTestService(t)
+	// Install the recording runtime before any startup worker can observe it.
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	base := svc.threadRuntime
 	defer func() { svc.threadRuntime = base }()
@@ -194,7 +197,8 @@ func TestThreadQueryToolPreservesRuntimeFailures(t *testing.T) {
 }
 
 func TestThreadQueryIndexNotReadyIsRetryableAndNeverLooksPartial(t *testing.T) {
-	svc := newSendTurnTestService(t)
+	// Install the recording runtime before any startup worker can observe it.
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	base := svc.threadRuntime
 	defer func() { svc.threadRuntime = base }()
@@ -219,7 +223,8 @@ func TestThreadQueryIndexNotReadyIsRetryableAndNeverLooksPartial(t *testing.T) {
 }
 
 func TestThreadQueryInvocationDescription(t *testing.T) {
-	svc := newSendTurnTestService(t)
+	// Install the recording runtime before any startup worker can observe it.
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	svc.threadRuntime = &threadQueryRecordingRuntime{ThreadService: svc.threadRuntime}
 	for _, name := range []string{"thread_query", "thread_read"} {
