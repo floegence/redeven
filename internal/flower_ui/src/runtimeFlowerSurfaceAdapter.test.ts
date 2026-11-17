@@ -1211,8 +1211,8 @@ describe('passive terminal completion', () => {
       expect(loaded.thread.turns).toHaveLength(1);
       expect(loaded.thread.turns?.[0].final_item_ids).toEqual(['answer-running']);
       expect(loaded.thread.messages.filter(message => message.role === 'user')).toHaveLength(1);
-      expect(loaded.current?.items.filter(item => item.kind === 'assistant').map(item => item.id)).toEqual(['answer-running']);
-      expect(loaded.current?.items.find(item => item.id === 'tool-command')).toMatchObject({
+      expect(loaded.current?.items?.filter(item => item.kind === 'assistant').map(item => item.id)).toEqual(['answer-running']);
+      expect(loaded.current?.items?.find(item => item.id === 'tool-command')).toMatchObject({
         turn_id: 'turn-request', activity: { status: 'success' },
       });
       const cache = createThreadCache().receiveCurrent({ thread: loaded.thread, version: loaded.current!.view_version }, { current: loaded.current }).cache;
