@@ -14,22 +14,9 @@ export function AutomationRevisionReview(props: {
 }) {
   return (
     <div class="automation-revision-review">
-      <div class="automation-revision-grid">
-        <section
-          class="automation-revision"
-          aria-label={props.t('savedVersion')}
-        >
-          <header>
-            <h3>{props.t('savedVersion')}</h3>
-            <span>r{props.savedRevision}</span>
-          </header>
-        </section>
-        <section class="automation-revision" aria-label={props.t('yourDraft')}>
-          <header>
-            <h3>{props.t('yourDraft')}</h3>
-            <span>r{props.draftRevision}</span>
-          </header>
-        </section>
+      <div class="automation-revision-meta">
+        <span>{props.t('savedVersion')} <b>r{props.savedRevision}</b></span>
+        <span>{props.t('yourDraft')} <b>r{props.draftRevision}</b></span>
       </div>
       <AutomationChangeList
         changes={props.changes}

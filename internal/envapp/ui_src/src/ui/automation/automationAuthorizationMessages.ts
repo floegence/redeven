@@ -2,7 +2,7 @@ import type { RedevenLocale } from "../i18n";
 
 export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publishHelp" | "scope" | "details" | "none" | "readonly_local" | "readonly_network" | "mutation" | "shell" | "delegation" | "open_world" | "interaction" | "other" | "edit" | "actions" | "active" | "changed" | "latestRun", string>> = {
   "en-US": {
-    "publishHelp": "Publish this version with the reviewed execution scope and expiry.",
+    "publishHelp": "Save this draft as a version with the permissions and expiry below. You can then run it from the canvas. Publishing does not start it.",
     "scope": "Flower can use",
     "details": "Authorization details",
     "none": "No optional tools selected",
@@ -21,7 +21,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "Latest run"
   },
   "zh-CN": {
-    "publishHelp": "发布此版本，并确认它的执行权限和有效期。",
+    "publishHelp": "将当前草稿保存为版本，并确认下方权限和有效期。发布后即可在画布中运行，发布本身不会启动流程。",
     "scope": "Flower 可使用",
     "details": "授权详情",
     "none": "未选择可选工具",
@@ -40,7 +40,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "最近运行"
   },
   "zh-TW": {
-    "publishHelp": "發佈此版本，並確認其執行權限與有效期限。",
+    "publishHelp": "將目前草稿儲存為版本，並確認下方權限與有效期限。發佈後即可在畫布中執行，發佈本身不會啟動流程。",
     "scope": "Flower 可使用",
     "details": "授權詳情",
     "none": "未選取選用工具",
@@ -59,7 +59,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "最近執行"
   },
   "ja-JP": {
-    "publishHelp": "確認した実行権限と有効期限で、このバージョンを公開します。",
+    "publishHelp": "下記の権限と有効期限で下書きをバージョンとして保存します。公開後にキャンバスから実行できます。公開だけでは実行されません。",
     "scope": "Flower が使用できる機能",
     "details": "承認の詳細",
     "none": "任意のツールは選択されていません",
@@ -78,7 +78,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "最新の実行"
   },
   "ko-KR": {
-    "publishHelp": "검토한 실행 권한과 만료일로 이 버전을 게시합니다.",
+    "publishHelp": "아래 권한과 유효 기간으로 초안을 버전으로 저장합니다. 게시 후 캔버스에서 실행할 수 있으며, 게시만으로 실행되지는 않습니다.",
     "scope": "Flower에서 사용할 수 있는 기능",
     "details": "승인 세부 정보",
     "none": "선택한 추가 도구 없음",
@@ -97,7 +97,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "최근 실행"
   },
   "de-DE": {
-    "publishHelp": "Veröffentlichen Sie diese Version mit den geprüften Ausführungsrechten und dem Ablaufdatum.",
+    "publishHelp": "Speichern Sie den Entwurf als Version mit den unten angegebenen Berechtigungen und dem Ablaufdatum. Danach können Sie ihn auf der Arbeitsfläche ausführen. Die Veröffentlichung startet ihn nicht.",
     "scope": "Flower darf",
     "details": "Berechtigungsdetails",
     "none": "Keine optionalen Werkzeuge ausgewählt",
@@ -116,7 +116,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "Letzte Ausführung"
   },
   "fr-FR": {
-    "publishHelp": "Publiez cette version avec les autorisations et la date d’expiration vérifiées.",
+    "publishHelp": "Enregistrez ce brouillon comme version avec les autorisations et la date d’expiration ci-dessous. Vous pourrez ensuite l’exécuter depuis le canevas. La publication ne lance pas l’exécution.",
     "scope": "Flower peut",
     "details": "Détails de l’autorisation",
     "none": "Aucun outil facultatif sélectionné",
@@ -135,7 +135,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "Dernière exécution"
   },
   "es-ES": {
-    "publishHelp": "Publica esta versión con los permisos de ejecución y la fecha de vencimiento revisados.",
+    "publishHelp": "Guarda el borrador como versión con los permisos y la caducidad indicados abajo. Después podrás ejecutarlo desde el lienzo. Publicarlo no inicia la ejecución.",
     "scope": "Flower puede",
     "details": "Detalles de autorización",
     "none": "No hay herramientas opcionales seleccionadas",
@@ -154,7 +154,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "Última ejecución"
   },
   "pt-BR": {
-    "publishHelp": "Publique esta versão com as permissões de execução e a validade revisadas.",
+    "publishHelp": "Salve o rascunho como uma versão com as permissões e a validade abaixo. Depois, você poderá executá-lo na tela do fluxo. Publicar não inicia a execução.",
     "scope": "O Flower pode",
     "details": "Detalhes da autorização",
     "none": "Nenhuma ferramenta opcional selecionada",
@@ -173,7 +173,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
     "latestRun": "Última execução"
   },
   "ru-RU": {
-    "publishHelp": "Опубликуйте эту версию с проверенными правами выполнения и сроком действия.",
+    "publishHelp": "Сохраните черновик как версию с указанными ниже разрешениями и сроком действия. Затем её можно запустить с холста. Публикация не запускает процесс.",
     "scope": "Flower может",
     "details": "Подробности разрешения",
     "none": "Дополнительные инструменты не выбраны",

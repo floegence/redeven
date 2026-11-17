@@ -38,6 +38,9 @@ import {
   Timer,
   Repeat2,
   Ellipsis,
+  GitCompareArrows,
+  LoaderCircle,
+  CircleAlert,
 } from "lucide-solid";
 import {
   Button,
@@ -103,6 +106,9 @@ import { AutomationChangeList } from "./AutomationChangeList";
 import { automationEditMessages } from "./automationEditMessages";
 import { AutomationVersions, type PublishedVersion } from "./AutomationVersions";
 import { automationVersionMessages } from "./automationVersionMessages";
+import { automationActionMessages } from "./automationActionMessages";
+
+type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string };
 
 export type AutomationWorkspaceProps = {
   ready?: boolean;
@@ -172,9 +178,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     tools?: AuthorizationTool[];
     default_directory: string;
   }>({ models: [], default_directory: props.defaultDirectory ?? "" });
-  const [issues, setIssues] = createSignal<
-    { node_id?: string; field: string; code: string }[]
-  >([]);
+  const [issues, setIssues] = createSignal<ValidationIssue[]>([]);
   const [filter, setFilter] = createSignal("all");
   const [inspector, setInspector] = createSignal<"node" | "workflow" | "">("");
   const [flowerOpen, setFlowerOpen] = createSignal(false);
@@ -197,9 +201,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setReviewChoices(choices);setReviewCandidate(result.definition);setReviewedChanges(result.changes);setReviewConflicts(result.conflicts);
   }
   type PendingEdit = { workflow: string; definition: Definition; request: { request_id: string; expected_revision: number; summary: string; operations: EditOperation[] } };
-  let pendingEdit: PendingEdit | undefined;
+  const [pendingEdit, setPendingEdit] = createSignal<PendingEdit>();
   const editCopy = () => automationEditMessages[i18n.locale()];
   const versionCopy = () => automationVersionMessages[i18n.locale()];
+  const actionCopy = () => automationActionMessages[i18n.locale()];
   const [versionsOpen, setVersionsOpen] = createSignal(false);
   async function restoreVersion(version: PublishedVersion) {
     const current = flow();
@@ -347,7 +352,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       Object.values(jsonErrors()).some(Boolean),
   );
   const runnable = createMemo(() => !!flow()?.published_version && flow()?.published_revision === flow()?.revision && !dirty() && !conflict() && !starterSession());
-  const versionLabel = () => conflict() ? versionCopy().review : dirty() ? t("dirty") : runnable() ? `${t("published")} · v${flow()?.published_version}` : flow()?.published_version ? versionCopy().unpublished : starterSession() ? versionCopy().draft : versionCopy().saved;
+  const versionLabel = () => conflict() ? actionCopy().changedElsewhere : dirty() ? t("dirty") : runnable() ? `${t("published")} · v${flow()?.published_version}` : flow()?.published_version ? versionCopy().unpublished : starterSession() ? versionCopy().draft : versionCopy().saved;
   const filtered = createMemo(() =>
     flows().filter(
       (f) =>
@@ -374,14 +379,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     try {
       await fn();
     } catch (e) {
-      if (
-        !(
-          conflict() &&
-          e instanceof LocalApiError &&
-          e.code === "AUTOMATION_CONFLICT"
-        )
-      )
-        fail(e);
+      if (conflict() && e instanceof LocalApiError && e.code === "AUTOMATION_CONFLICT") {
+        closeGrant();
+      } else fail(e);
     } finally {
       if (!disposed) setBusy(false);
     }
@@ -483,7 +483,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   async function open(item: Workflow, starter?: StarterSession, initialRun?: Run) {
     setGlobalRun(false);
-    setEditReceipt(undefined);pendingEdit=readUIStorageJSON<PendingEdit | undefined>(`${props.storageKey}:automation-edit:${item.id}`,undefined);
+    setEditReceipt(undefined);setPendingEdit(readUIStorageJSON<PendingEdit | undefined>(`${props.storageKey}:automation-edit:${item.id}`,undefined));
     setStarterSession(starter);
     setEditorID(starter ? item.id : readUIStorageJSON(composerKey(item.id), item.id));
     setFlowerMounted(false);
@@ -543,14 +543,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (sequence !== refreshSequence || disposed) return;
     const editedDuringOpen = JSON.stringify(draft()) !== openingDefinition;
     setFlow(latest);
-    if (pendingEdit && pendingEdit.workflow===item.id) {
+    const recoveringEdit = pendingEdit();
+    if (recoveringEdit && recoveringEdit.workflow===item.id) {
       try {
-        const receipt=await request<EditReceipt>(`/workflows/${item.id}/edits/${pendingEdit.request.request_id}`);
+        const receipt=await request<EditReceipt>(`/workflows/${item.id}/edits/${recoveringEdit.request.request_id}`);
         if(sequence!==refreshSequence||disposed)return;
         if(latest.revision===receipt.revision){
-          const matches=JSON.stringify(draft())===JSON.stringify(pendingEdit.definition);
+          const matches=JSON.stringify(draft())===JSON.stringify(recoveringEdit.definition);
           setBaseRevision(latest.revision);setDraftBase(clone(latest.definition));if(matches){setDraft(clone(latest.definition));removeUIStorageItem(cacheKey(item.id));}
-          setEditReceipt(receipt);setConflict(false);pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${item.id}`);
+          setEditReceipt(receipt);setConflict(false);setPendingEdit(undefined);removeUIStorageItem(`${props.storageKey}:automation-edit:${item.id}`);
         }
       } catch(error) {if(!(error instanceof LocalApiError && error.status===404))fail(error);}
     }
@@ -659,8 +660,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const current = flow(),
       value = draft();
     if (!current || !value) throw new Error(t("empty"));
-    if (Object.values(jsonErrors()).some(Boolean))
-      throw new Error(t("parameters"));
+    const invalidField = Object.entries(jsonErrors()).find(([, invalid]) => invalid)?.[0];
+    if (invalidField) {
+      locateChange(invalidField.split(":")[0].split("/"));
+      throw new Error(t("validation"));
+    }
     if (conflict()) throw new Error(t("conflict"));
     const starter = starterSession();
     if (starter) {
@@ -687,17 +691,17 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     let saved: Workflow;
     try {
       if (value.format===2 && !current.plugin) {
-        if (!pendingEdit) {
+        if (!pendingEdit()) {
           const operations=definitionEdits(draftBase()??current.definition,value);
           if (!operations.length) {setDraft(clone(current.definition));writeUIStorageJSON(cacheKey(current.id),null);return current;}
-          pendingEdit={workflow:current.id,definition:clone(value),request:{request_id:crypto.randomUUID(),expected_revision:baseRevision(),summary:editCopy().canvasEdit,operations}};
-          writeUIStorageJSON(`${props.storageKey}:automation-edit:${current.id}`,pendingEdit);
+          setPendingEdit({workflow:current.id,definition:clone(value),request:{request_id:crypto.randomUUID(),expected_revision:baseRevision(),summary:editCopy().canvasEdit,operations}});
+          writeUIStorageJSON(`${props.storageKey}:automation-edit:${current.id}`,pendingEdit());
         }
-        const intent=pendingEdit;
+        const intent=pendingEdit()!;
         const receipt=await request<EditReceipt>(`/workflows/${current.id}/edit`,intent.request);
         saved=await request<Workflow>(`/workflows/${current.id}`);
         if (disposed || flow()?.id!==current.id) return saved;
-        setEditReceipt(receipt);pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${current.id}`);
+        setEditReceipt(receipt);setPendingEdit(undefined);removeUIStorageItem(`${props.storageKey}:automation-edit:${current.id}`);
         if (saved.revision!==receipt.revision) {setConflict(true);throw new Error(t("conflict"));}
         if (JSON.stringify(draft())!==JSON.stringify(intent.definition)) {
           setFlow(saved);setBaseRevision(saved.revision);setDraftBase(clone(saved.definition));await refreshList();return saved;
@@ -707,7 +711,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       }
     } catch (e) {
       if (e instanceof LocalApiError && e.status>=400 && e.status<500) {
-        pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${current.id}`);
+        setPendingEdit(undefined);removeUIStorageItem(`${props.storageKey}:automation-edit:${current.id}`);
         if(e.code==="AUTOMATION_CONFLICT")setConflict(true);
       }
       throw e;
@@ -739,27 +743,33 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setPanel("reviewChanges");
     setError("");
   }
-  function resolveConflict(useSaved: boolean) {
+  const reviewStale = () => JSON.stringify(draft()) !== JSON.stringify(reviewOriginal());
+  async function resolveConflict(useSaved: boolean) {
     const latest = reviewedWorkflow();
-    if (!latest || latest.id !== flow()?.id || !useSaved && reviewConflicts().length>0) return;
-    if (useSaved) {
-      setHistory((h) => [...h.slice(-49), snapshot()]);
-      setFuture([]);
-      setDraft(clone(latest.definition));
-      setJSONDrafts({});
-      setJSONErrors({});
-      if (!latest.definition.nodes.some((n) => n.id === selected()))
-        setSelected(latest.definition.nodes[0]?.id ?? "");
-      writeUIStorageJSON(cacheKey(latest.id), null);
-    }
-    if(!useSaved && reviewCandidate())setDraft(clone(reviewCandidate()!));
-    setDraftBase(clone(latest.definition));
-    pendingEdit=undefined;removeUIStorageItem(`${props.storageKey}:automation-edit:${latest.id}`);
-    setFlow(latest);
-    setBaseRevision(latest.revision);
-    setConflict(false);
-    setPanel("");
-    setError("");
+    if (!latest || latest.id !== flow()?.id || !props.canWrite || !ready()) return;
+    if (reviewStale()) { await reviewChanges(); return; }
+    if (!useSaved && reviewConflicts().length > 0) return;
+    setHistory((h) => [...h.slice(-49), snapshot()]);
+    setFuture([]);
+    batch(() => {
+      if (useSaved) {
+        setDraft(clone(latest.definition));
+        setJSONDrafts({});
+        setJSONErrors({});
+        if (!latest.definition.nodes.some((n) => n.id === selected()))
+          setSelected(latest.definition.nodes[0]?.id ?? "");
+        writeUIStorageJSON(cacheKey(latest.id), null);
+      }
+      if(!useSaved && reviewCandidate())setDraft(clone(reviewCandidate()!));
+      setDraftBase(clone(latest.definition));
+      setPendingEdit(undefined);removeUIStorageItem(`${props.storageKey}:automation-edit:${latest.id}`);
+      setFlow(latest);
+      setBaseRevision(latest.revision);
+      setConflict(false);
+      setPanel("");
+      setError("");
+    });
+    if (!useSaved) await save();
   }
   async function syncCurrent(signal?: AbortSignal) {
     const id = flow()?.id;
@@ -997,8 +1007,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     });
     setSchedule(value);
   }
+  const issuePath = (issue: ValidationIssue) => issue.node_path?.length ? issue.node_path : issue.node_id ? [issue.node_id] : [];
+  function issueLabel(issue: ValidationIssue) {
+    const path = issuePath(issue);
+    let nodes = draft()?.nodes ?? [], title = t("workflow");
+    for (const id of path) { const target = nodes.find(node => node.id === id); if (!target) break; title = target.title; nodes = target.steps ?? []; }
+    const fields: Record<string, string> = { working_directory: "directory", output_directory: "flow.outputDirectory", max_concurrent: "concurrency", timeout_seconds: "timeout", output_schema: "outputFormat", depends_on: "dependencies", nodes: "canvas" };
+    return `${title} · ${t(fields[issue.field] ?? issue.field)}`;
+  }
+  function locateIssue(issue: ValidationIssue) {
+    closeGrant();
+    locateChange(issuePath(issue));
+    if (!issuePath(issue).length) setInspector("workflow");
+  }
   async function publish() {
-    if (!flow() || !props.canWrite) return;
+    if (!flow() || !props.canWrite || conflict()) return;
     const reviewed = JSON.stringify(draft());
     const sequence = grantSequence;
     if (starterSession()) await save();
@@ -1007,24 +1030,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const owner = flow()!;
     const tools = allowedTools().split(",").map(value => value.trim()).filter(Boolean);
     const expiresAt = new Date(`${expires()}T23:59:59`).toISOString();
-    const validation = await request<{ node_id?: string; field: string; code: string }[]>(
+    const validation = await request<ValidationIssue[]>(
       `/workflows/${owner.id}/validate`, { definition: draft() });
     if (disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
     if (reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
     setIssues(validation);
-    if (validation.length) {
-      if (validation[0].node_id) {
-        setSelected(validation[0].node_id);
-        setInspector("node");
-      } else setInspector("workflow");
-      setTab("canvas");
-      closeGrant();
-      throw new Error(t("validation"));
-    }
+    if (validation.length) return;
     const current = dirty() ? await save() : flow();
     if (!current || disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
     if (dirty() || reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
-    await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt });
+    try {
+      await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt });
+    } catch (error) {
+      if (error instanceof LocalApiError && error.code === "AUTOMATION_CONFLICT") setConflict(true);
+      throw error;
+    }
     const latest = await request<Workflow>(`/workflows/${current.id}`);
     if (disposed || flow()?.id !== owner.id) return;
     const editedDuringPublish = reviewed !== JSON.stringify(draft());
@@ -1135,7 +1155,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (editorID() !== owner || disposed || !ready() || !canEdit()) throw new Error(t("loadError"));
     setBusy(true);
     try {
-      let current = starterSession() || dirty() || pendingEdit ? await save() : flow();
+      let current = starterSession() || dirty() || pendingEdit() ? await save() : flow();
       if (dirty()) current = await save();
       if (!current || disposed || !ready() || !canEdit() || flow()?.id !== current.id) throw new Error(t("loadError"));
       return `${base}/workflows/${current.id}/designer-turns`;
@@ -1355,7 +1375,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     <div class="automation-card-actions"><Dropdown trigger={<Ellipsis size={17} />} triggerAriaLabel={`${authorizationCopy().actions}: ${item.definition.title}`} triggerClass="automation-card-menu" align="end"
                       disabled={!ready() || busy()} items={[
                         { id: "edit", label: authorizationCopy().edit, icon: () => <SlidersHorizontal size={15} /> },
-                        { id: "run", label: t("run"), icon: () => <Play size={15} />, disabled: !props.canWrite || !item.published_version || item.published_revision !== item.revision },
+                        { id: "run", label: item.published_version && item.published_revision === item.revision ? t("run") : versionCopy().publish, icon: () => item.published_version && item.published_revision === item.revision ? <Play size={15} /> : <Check size={15} />, disabled: !props.canWrite },
                         { id: "versions", label: versionCopy().history, icon: () => <History size={15} /> },
                         { id: "flower", label: t("askFlower"), icon: () => <FlowerIcon size={15} />, disabled: !props.canWrite || !!item.plugin || !props.renderFlower },
                         { id: "settings", label: t("settings"), icon: () => <SlidersHorizontal size={15} /> },
@@ -1363,7 +1383,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         { id: "delete", label: t("delete"), tone: "danger", disabled: !props.canWrite },
                       ]} onSelect={id => {
                         if (id === "delete") { setArchiveTarget(clone(item)); return; }
-                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "versions") setVersionsOpen(true); else if (id === "runs") showHistory(); else if (id === "run") await runNow(); else if (id === "flower") await design(); else if (id === "settings") setInspector("workflow"); });
+                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "versions") setVersionsOpen(true); else if (id === "runs") showHistory(); else if (id === "run") { if (conflict()) await reviewChanges(); else if (runnable()) await runNow(); else openGrant(); } else if (id === "flower") await design(); else if (id === "settings") setInspector("workflow"); });
                       }} /></div>
                     </article>
                   )}
@@ -1419,8 +1439,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </Button>
           </Show>
           <Show when={tab() === "canvas"}>
-            <Button variant="ghost" size="sm" class="automation-version-status" data-conflict={conflict()} aria-label={conflict() ? versionCopy().review : versionCopy().history} title={versionLabel()} disabled={busy() || !ready() || !!starterSession()}
-              onClick={() => conflict() ? void action(reviewChanges) : setVersionsOpen(true)}><History size={14}/><span role="status">{versionLabel()}</span></Button>
+            <Button variant="ghost" size="sm" class="automation-version-status" data-conflict={conflict()} aria-label={versionCopy().history} title={versionLabel()} disabled={busy() || !ready() || !!starterSession()}
+              onClick={() => setVersionsOpen(true)}><History size={14}/><span role="status">{versionLabel()}</span></Button>
           </Show>
           <Show when={tab() !== "runs"}><div class="automation-toolbar-actions">
             <Button
@@ -1434,10 +1454,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             >
               <SlidersHorizontal size={16} />
             </Button>
-            <Show when={!emptyDraft() || dirty()}><Button
+            <Show when={props.canWrite && !conflict() && (dirty() || starterSession() || pendingEdit()) && (!emptyDraft() || dirty())}><Button
               variant="ghost"
               size="sm"
-              disabled={busy() || !props.canWrite || (!dirty() && !starterSession() && !pendingEdit) || conflict()}
+              disabled={busy() || !ready()}
               onClick={() =>
                 void action(async () => {
                   await save();
@@ -1446,38 +1466,26 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             >
               {i18n.t("common.actions.save")}
             </Button></Show>
-            <Show when={!emptyDraft()}>
-            <Button
-              variant="ghost"
-              size="sm"
-              classList={{ "automation-primary": !runnable() }}
-              disabled={busy() || !props.canWrite || conflict()}
-              onClick={() => openGrant()}
-            >
-              <Check size={15} />
-              {versionCopy().publish}
-            </Button>
-            <Show when={draft()?.format !== 2}><Button
-              variant="ghost"
-              size="sm"
-              disabled={busy() || !props.canWrite || !!flow()?.plugin}
-              onClick={() => void action(openSchedule)}
-            >
-              <Clock size={15} />
-              {t("schedule")}
-            </Button></Show>
-            <Button
-              variant="ghost"
-              size="sm"
-              classList={{ "automation-primary": runnable() }}
-              aria-label={t("run")}
-              title={runnable() ? `${t("run")} · v${flow()?.published_version}` : versionCopy().runHelp}
-              disabled={busy() || !props.canWrite || !runnable()}
-              onClick={() => void action(runNow)}
-            >
-              <Play size={15} />
-              {t("run")}<Show when={runnable()}><span class="automation-run-version" aria-hidden="true">v{flow()?.published_version}</span></Show>
-            </Button>
+            <Show when={!emptyDraft() && draft()?.format !== 2}><Button
+              variant="ghost" size="sm" disabled={busy() || !props.canWrite || !ready() || !!flow()?.plugin}
+              onClick={() => void action(openSchedule)}><Clock size={15} />{t("schedule")}</Button></Show>
+            <Show when={props.canWrite && (conflict() || !emptyDraft())} fallback={<Show when={!props.canWrite}><span class="automation-action-note">{actionCopy().readOnly}</span></Show>}>
+              <Show when={runnable()}><Dropdown
+                trigger={<Ellipsis size={16} />} triggerAriaLabel={authorizationCopy().actions}
+                triggerClass="automation-toolbar-more" align="end" disabled={busy() || !ready()}
+                items={[{ id: "publish", label: versionCopy().publish, icon: () => <Check size={15} /> }]}
+                onSelect={() => openGrant()} /></Show>
+              <Button variant="default" size="sm" class="automation-primary automation-next-action"
+                aria-label={conflict() ? versionCopy().review : runnable() ? t("run") : versionCopy().publish}
+                aria-busy={busy()} disabled={busy() || !ready()}
+                title={!ready() ? actionCopy().reconnecting : conflict() ? actionCopy().reviewHelp : runnable() ? `${t("run")} · v${flow()?.published_version}` : authorizationCopy().publishHelp}
+                onClick={() => conflict() ? void action(reviewChanges) : runnable() ? void action(runNow) : openGrant()}>
+                <Show when={!busy()} fallback={<LoaderCircle size={15} class="automation-action-spinner" />}>
+                  <Show when={conflict()} fallback={<Show when={runnable()} fallback={<Check size={15} />}><Play size={15} /></Show>}><GitCompareArrows size={15} /></Show>
+                </Show>
+                {!ready() ? actionCopy().reconnecting : conflict() ? versionCopy().review : runnable() ? t("run") : versionCopy().publish}
+                <Show when={runnable()}><span class="automation-run-version" aria-hidden="true">v{flow()?.published_version}</span></Show>
+              </Button>
             </Show>
           </div></Show>
         </header>
@@ -2028,7 +2036,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </details>
                       </Show>
 </>}>
-                        <AutomationControlEditor draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={options().tools ?? []} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={!dirty() && !!flow()?.published_version && canEdit()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
+                        <AutomationControlEditor draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={options().tools ?? []} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={runnable() && canEdit()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
                           const current = flow()!, target = inspectedNode()!;
                           if (target.trigger?.cadence && enabled) {
                             const prior = await request<Schedule | null>(`/workflows/${current.id}/trigger-schedule/${target.id}`);
@@ -2197,10 +2205,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       variant="default"
                       size="sm"
                       class="automation-panel-primary"
-                      disabled={busy() || !props.canWrite || conflict()}
-                      onClick={() => void action(publish)}
+                      disabled={busy() || !props.canWrite || !ready()}
+                      onClick={() => void action(conflict() ? reviewChanges : publish)}
                     >
-                      {versionCopy().publish}
+                      {conflict() ? versionCopy().review : versionCopy().publish}
                     </Button>
                   </div>
                 ) : displayedPanel() === "schedule" ? (
@@ -2238,16 +2246,16 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       variant="default"
                       size="sm"
                       class="automation-panel-primary"
-                      disabled={busy() || !props.canWrite || reviewConflicts().length>0}
-                      onClick={() => resolveConflict(false)}
+                      disabled={busy() || !props.canWrite || !ready() || !reviewStale() && reviewConflicts().length>0}
+                      onClick={() => void action(() => resolveConflict(false))}
                     >
-                      {t("keepDraft")}
+                      {reviewStale() ? actionCopy().refreshReview : actionCopy().saveChanges}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      disabled={busy() || !props.canWrite}
-                      onClick={() => resolveConflict(true)}
+                      disabled={busy() || !props.canWrite || !ready()}
+                      onClick={() => void action(() => resolveConflict(true))}
                     >
                       {t("useSaved")}
                     </Button>
@@ -2268,9 +2276,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   </div>
                 </Show>
                 <Show when={displayedPanel() === "reviewChanges" && reviewedWorkflow() && reviewedDraft()}>
-                  <div class="automation-panel-content automation-conflict-review">
-                    <p>{t("conflictHelp")}</p>
-                    <For each={reviewConflicts()}>{change=><div class="automation-conflict-choice"><AutomationChangeList changes={[change]} definition={reviewedDraft()!.definition} locale={i18n.locale()} t={t}/><div><Button variant="ghost" size="sm" disabled={busy()} onClick={()=>void action(()=>chooseConflict(change,"saved"))}>{t("useSaved")}</Button><Button variant="ghost" size="sm" disabled={busy()} onClick={()=>void action(()=>chooseConflict(change,"draft"))}>{t("keepDraft")}</Button></div></div>}</For>
+                  <div class="automation-panel-content automation-conflict-review" tabIndex={0} role="region" aria-label={versionCopy().review}>
+                    <div class="automation-review-intro"><span class="automation-review-icon"><GitCompareArrows size={20}/></span><div><h2>{actionCopy().changedElsewhere}</h2><p>{actionCopy().reviewHelp}</p></div></div>
+                    <p class="automation-review-guidance" role="status">{reviewStale() ? actionCopy().reviewStale : reviewConflicts().length ? actionCopy().chooseChanges : actionCopy().reviewReady}</p>
+                    <For each={reviewConflicts()}>{change=><div class="automation-conflict-choice"><AutomationChangeList changes={[change]} definition={reviewedDraft()!.definition} locale={i18n.locale()} t={t}/><div><Button variant="ghost" size="sm" disabled={busy() || !props.canWrite || !ready()} onClick={()=>void action(()=>chooseConflict(change,"saved"))}>{t("useSaved")}</Button><Button variant="ghost" size="sm" disabled={busy() || !props.canWrite || !ready()} onClick={()=>void action(()=>chooseConflict(change,"draft"))}>{t("keepDraft")}</Button></div></div>}</For>
                     <AutomationRevisionReview saved={reviewedWorkflow()!.definition} draft={reviewedDraft()!.definition}
                       savedRevision={reviewedWorkflow()!.revision} draftRevision={reviewedDraft()!.revision} changes={reviewedChanges()} locale={i18n.locale()} t={t} onLocate={locateChange} />
 
@@ -2280,6 +2289,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   <div class="automation-panel-content automation-control-sheet"><fieldset class="automation-sheet-fields" disabled={!props.canWrite || busy()}>
                     <h2 class="automation-panel-title">{draft()?.title}</h2>
                     <p class="automation-panel-intro">{authorizationCopy().publishHelp}</p>
+                    <Show when={issues().length}><section class="automation-publication-issues" aria-label={t("validation") }>
+                      <div class="automation-publication-issues-heading"><CircleAlert size={16}/><p>{t("validation")}</p></div>
+                      <For each={issues()}>{issue => <Button variant="ghost" size="sm" onClick={() => locateIssue(issue)}><span>{issueLabel(issue)}</span><ArrowRight size={14}/></Button>}</For>
+                    </section></Show>
                     <Show when={flow()?.plugin}>
                       <p>
                         {t("pluginRequest")} · {flow()?.plugin?.work_id}
@@ -2579,29 +2592,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           })}>{t("delete")}</Button></div>}>
         <div class="automation-confirm-copy"><strong>{archiveTarget()?.definition.title}</strong><p>{t("deleteHelp")}</p></div>
       </Dialog></DialogPlacementProvider>
-      <Show when={issues().length}>
-        <div class="automation-validation" role="status"><span>{t("validation")}</span>
-          <For each={issues()}>
-            {(issue) => (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  if (issue.node_id) {
-                    setSelected(issue.node_id);
-                    setInspector("node");
-                  } else setInspector("workflow");
-                  setTab("canvas");
-                }}
-              >
-                {draft()?.nodes.find((n) => n.id === issue.node_id)?.title ??
-                  t("workflow")}{" "}
-                · {t(({ working_directory: "directory", max_concurrent: "concurrency", timeout_seconds: "timeout", output_schema: "outputFormat", depends_on: "dependencies", nodes: "canvas" } as Record<string, string>)[issue.field] ?? issue.field)}
-              </Button>
-            )}
-          </For>
-        </div>
-      </Show>
       <Show when={error()}>
         <div class="automation-error" role="alert">
           <span>{error()}</span>

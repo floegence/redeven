@@ -57,19 +57,9 @@
 .automation-confirm-copy strong { font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
 .automation-confirm-copy p { margin: 12px 0 0; color: var(--muted-foreground); font-size: 13px; line-height: 1.7; }
 .automation-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; width: 100%; }
-.automation-revision-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
-.automation-revision { min-width: 0; display: grid; grid-template-rows: subgrid; grid-row: span var(--automation-revision-rows); }
-.automation-revision + .automation-revision { border-left: 1px solid var(--border); padding-left: 24px; }
-.automation-revision header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0 12px; border-bottom: 1px solid var(--border); }
-.automation-revision header h3 { margin: 0; font-size: 12px; font-weight: 550; }
-.automation-revision header > span { color: var(--muted-foreground); font-size: 10px; font-variant-numeric: tabular-nums; }
-.automation-revision h4 { display: flex; align-items: center; gap: 8px; margin: 16px 0; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
-.automation-revision-field { margin: 14px 0; min-width: 0; }
-.automation-revision-field > span { color: var(--muted-foreground); font-size: 10px; }
-.automation-revision-field > p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; font-size: 12px; line-height: 1.7; max-height: 240px; overflow: auto; }
-.automation-revision-node { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); margin-top: 18px; }
-.automation-revision-kind { color: var(--muted-foreground); font-size: 10px; margin: -8px 0 12px; }
-.automation-revision-fields > summary { cursor: pointer; color: var(--muted-foreground); font-size: 10px; padding: 4px 0; }
+.automation-revision-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 11px; color: var(--muted-foreground); }
+.automation-revision-meta b { font-weight: 500; font-variant-numeric: tabular-nums; margin-left: 6px; }
+
 .automation-validation { align-items: center; }
 .automation-validation > span { font-size: 11px; color: var(--muted-foreground); margin-right: 6px; }
 .automation-run-group > summary::-webkit-details-marker { display: none; }
@@ -85,11 +75,7 @@
 .automation-result-detail[open] > summary::before { transform: rotate(90deg); }
 .automation-receipt { flex-basis: 100%; }
 .automation-attempt > code { overflow-wrap: anywhere; white-space: pre-wrap; color: var(--destructive); }
-@media (max-width: 560px) {
-  .automation-revision-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .automation-revision { display: block; grid-row: auto; }
-  .automation-revision + .automation-revision { border-left: 0; padding-left: 0; }
-}
+
 @media (pointer: coarse) {
   .automation-choice { min-height: 44px; }
   .automation-control-sheet .automation-disclosure > summary { min-height: 44px; }
@@ -114,3 +100,16 @@
 .automation-library-card footer { flex-wrap: wrap; }
 .automation-library-card footer .automation-status + .automation-status { margin-left: 0; }
 .automation-authorization .automation-disclosure > summary > span:first-child { margin-left: 0; font-size: 11px; }
+
+.automation-review-intro { display: flex; gap: 14px; align-items: flex-start; padding: 4px 0 16px; }
+.automation-review-icon { display: flex; padding: 10px; border-radius: 12px; background: var(--muted); color: var(--foreground); }
+.automation-review-intro h2 { margin: 0 0 6px; font-size: 15px; font-weight: 580; letter-spacing: -.015em; }
+.automation-review-intro p, .automation-review-guidance { margin: 0; font-size: 12px; line-height: 1.7; color: var(--muted-foreground); }
+.automation-review-guidance { margin: 0 0 20px; }
+.automation-publication-issues { margin: 20px 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted); }
+.automation-publication-issues-heading { display: flex; gap: 10px; align-items: flex-start; }
+.automation-publication-issues-heading svg { flex: 0 0 auto; margin-top: 2px; }
+.automation-publication-issues-heading p { margin: 0 0 10px; font-size: 12px; line-height: 1.6; }
+.automation-publication-issues button { width: 100%; height: auto; min-height: 36px; justify-content: space-between; gap: 12px; text-align: left; white-space: normal; font-size: 12px; }
+.automation-publication-issues button span { overflow-wrap: anywhere; }
+.automation-publication-issues button svg { flex-shrink: 0; }

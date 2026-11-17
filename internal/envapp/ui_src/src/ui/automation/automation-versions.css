@@ -37,8 +37,7 @@
 .automation-version-feedback { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 24px; background: var(--background); font-size: 12px; overflow-wrap: anywhere; }
 .automation-workspace .automation-version-status { display: inline-flex; gap: 6px; width: 172px; min-width: 0; justify-content: flex-start; color: var(--muted-foreground); flex-shrink: 0; }
 .automation-version-status span { overflow: hidden; text-overflow: ellipsis; }
-.automation-version-status[data-conflict=true] { color: var(--foreground); background: var(--muted); }
-.automation-version-status[data-conflict=true]::before { content: ''; width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: var(--primary); }
+.automation-version-status[data-conflict=true] { color: var(--muted-foreground); }
 .automation-run-version { opacity: .7; font-size: 10px; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
  .automation-workspace .automation-version-status { width: 36px; justify-content: center; padding: 0; }

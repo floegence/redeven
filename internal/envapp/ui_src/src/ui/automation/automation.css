@@ -1165,19 +1165,6 @@
   border-bottom: 1px solid var(--border);
   font-size: 11px;
 }
-.automation-validation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 8px 16px;
-  max-height: 120px;
-  overflow: auto;
-  background: var(--card);
-}
-.automation-validation button {
-  color: var(--error);
-  font-size: 10px;
-}
 .automation-error {
   position: absolute;
   bottom: 16px;
@@ -1518,4 +1505,17 @@
 .automation-run-row small {
   color: var(--muted-foreground);
   font-size: 10px;
+}
+
+/* One contextual next step; changing state never adds a toolbar row. */
+.automation-next-action { min-width: 116px; justify-content: center; white-space: nowrap; }
+.automation-toolbar-more { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--muted-foreground); }
+.automation-toolbar-more:hover { background: var(--muted); color: var(--foreground); }
+.automation-action-note { font-size: 11px; color: var(--muted-foreground); padding: 0 8px; }
+.automation-action-spinner { animation: automation-action-spin 1s linear infinite; }
+@keyframes automation-action-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .automation-action-spinner { animation: none; } }
+@media (max-width: 720px) {
+  .automation-toolbar-actions { justify-content: flex-end; min-height: 36px; }
+  .automation-toolbar-actions > button:first-child { margin-right: auto; }
 }
