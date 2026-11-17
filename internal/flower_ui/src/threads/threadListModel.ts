@@ -29,11 +29,16 @@ export function flowerDirectoryName(path: string): string {
   return parts.at(-1) ?? path;
 }
 
+// A thread's private cwd is storage, not a project grouping key.
+export function flowerThreadProjectDirectory(thread: FlowerThreadListItem): string {
+  return (thread.project_dir ?? (thread.thread_workspace ? '' : thread.working_dir)).trim();
+}
+
 export function groupFlowerThreadsByDirectory(threads: readonly FlowerThreadListItem[], order: readonly string[]): FlowerDirectoryGroup[] {
   const byPath = new Map<string, { path: string; threads: FlowerThreadListItem[]; runningCount: number }>();
   const sorted = [...threads].sort((a, b) => b.created_at_ms - a.created_at_ms || a.thread_id.localeCompare(b.thread_id));
   for (const thread of sorted) {
-    const path = thread.working_dir.trim();
+    const path = flowerThreadProjectDirectory(thread);
     let group = byPath.get(path);
     if (!group) { group = { path, threads: [], runningCount: 0 }; byPath.set(path, group); }
     // Pins have one global owner. Keep their workspace available for new chats,
@@ -120,7 +125,7 @@ export function filterFlowerThreadItems(threads: readonly FlowerThreadListItem[]
     thread.model_id,
     thread.source_label,
     thread.read_only_reason,
-    thread.working_dir,
+    thread.working_dir, thread.project_dir,
     ...thread.target_labels,
   ].join(' ').toLowerCase().includes(needle));
 }

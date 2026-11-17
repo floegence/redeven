@@ -71,8 +71,16 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 	}
 	tools = append(tools, "automation_read_context", "automation_contribute", "automation_submit_result")
 	directory := r.Definition.WorkingDirectory
-	if r.Definition.Format == automation.FlowFormat {
-		directory = a.Directory
+	if thread, err := s.automation.ThreadForWork(ctx, o, r.WorkflowID, r.ID, a.ID); err == nil {
+		settings, err := s.threadsDB.GetThreadSettings(ctx, meta.EndpointID, thread)
+		if err != nil {
+			return "", err
+		}
+		if settings != nil {
+			directory = settings.WorkingDir
+		}
+	} else if !errors.Is(err, automation.ErrNotFound) {
+		return "", err
 	}
 	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: r.Definition.Model, WorkingDir: directory, PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
 	return response.ThreadID, err

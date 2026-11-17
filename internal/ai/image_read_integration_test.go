@@ -41,6 +41,7 @@ func TestImageReadReachesNativeProviderAndSurvivesRestartForkAndFileDeletion(t *
 			var mu sync.Mutex
 			var requests [][]byte
 			var historicalLocator string
+			state := t.TempDir()
 			nativeReceived := make(chan struct{}, 1)
 			releaseNative := make(chan struct{})
 			var releaseOnce sync.Once
@@ -78,7 +79,7 @@ func TestImageReadReachesNativeProviderAndSurvivesRestartForkAndFileDeletion(t *
 					if !found {
 						t.Error("shared image_read absent from provider tools")
 					}
-					args := map[string]any{"file_path": "source.png"}
+					args := map[string]any{"file_path": filepath.Join(state, "source.png")}
 					if index == 3 {
 						mu.Lock()
 						args = map[string]any{"locator": historicalLocator}
@@ -111,7 +112,6 @@ func TestImageReadReachesNativeProviderAndSurvivesRestartForkAndFileDeletion(t *
 				writeDeepSeekIntegrationNaturalResponse(w, flusher, fmt.Sprintf("answer-%d", index), "The image contains a red square.")
 			}))
 			defer func() { release(); provider.Close() }()
-			state := t.TempDir()
 			frame := image.NewRGBA(image.Rect(0, 0, 3614, 1920))
 			for y := 100; y < 500; y++ {
 				for x := 100; x < 500; x++ {

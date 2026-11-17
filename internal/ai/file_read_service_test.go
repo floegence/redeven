@@ -2,6 +2,7 @@ package ai
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,10 +30,10 @@ func TestFileReadServiceProviderActivityAndRestart(t *testing.T) {
 			}
 			var requests atomic.Int32
 			calls := []struct{ name, id, args string }{
-				{"path_find", "discover", `{"root":".","name":"*.txt","type":"file"}`},
-				{"file_read", "page", `{"path":"note.txt","offset":2,"limit":400}`},
-				{"file_read_many", "batch", `{"paths":["note.txt","missing.txt"],"limit":2}`},
-				{"file_read", "tail", `{"path":"note.txt","offset":1200,"limit":400}`},
+				{"path_find", "discover", fmt.Sprintf(`{"root":%q,"name":"*.txt","type":"file"}`, root)},
+				{"file_read", "page", fmt.Sprintf(`{"path":%q,"offset":2,"limit":400}`, path)},
+				{"file_read_many", "batch", fmt.Sprintf(`{"paths":[%q,%q],"limit":2}`, path, filepath.Join(root, "missing.txt"))},
+				{"file_read", "tail", fmt.Sprintf(`{"path":%q,"offset":1200,"limit":400}`, path)},
 			}
 			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				var request map[string]any

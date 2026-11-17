@@ -126,3 +126,15 @@ func TestAIStopHTTPPreservesExactTargetAndRequestIdentity(t *testing.T) {
 		t.Fatalf("partial target HTTP status=%d", code)
 	}
 }
+
+func TestAIUserTurnErrorKeepsThreadWorkspaceRecoveryCode(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	writeAIUserTurnError(recorder, fmt.Errorf("prepare: %w: /private/state", ai.ErrThreadWorkspaceUnavailable))
+	var body apiResp
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.Code != http.StatusConflict || body.ErrorCode != "THREAD_WORKSPACE_UNAVAILABLE" || body.Error != ai.ErrThreadWorkspaceUnavailable.Error() {
+		t.Fatalf("unexpected response: %d %+v", recorder.Code, body)
+	}
+}

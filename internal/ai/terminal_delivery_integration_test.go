@@ -141,7 +141,7 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 				if _, err := process.Terminate(ctx); err != nil {
 					t.Fatal(err)
 				}
-			} else if err := os.WriteFile(filepath.Join(opts.AgentHomeDir, "completion-release"), nil, 0600); err != nil {
+			} else if err := os.WriteFile(filepath.Join(thread.WorkingDir, "completion-release"), nil, 0600); err != nil {
 				t.Fatal(err)
 			}
 			released = true
@@ -408,7 +408,7 @@ func TestTerminalSIGKILLPreservesUnknownWithoutReplay(t *testing.T) {
 	}
 	// The orphan fixture is bounded; allow it to exit before removing its directory.
 	time.Sleep(3 * time.Second)
-	raw, err := os.ReadFile(filepath.Join(root, "executions"))
+	raw, err := os.ReadFile(filepath.Join(root, "state", "task-files", ready["thread_id"], "scratch", "executions"))
 	if err != nil || string(raw) != "once" {
 		t.Fatalf("effect replayed: %q %v", raw, err)
 	}

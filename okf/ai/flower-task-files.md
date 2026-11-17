@@ -3,17 +3,25 @@ type: AI Runtime Contract
 title: Flower working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
-Runtime scratch/staging provides task-owned working storage retained across turns and subject to cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
+Every newly created Flower thread owns an independent default working directory in runtime state. Scratch/staging retains working files across turns and is subject to explicit cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
 
 # Contract
 
 ## Placement and authority
 
-StateDir/task-files/ThreadID/{scratch,staging},absolute roots shared by admission/context. Context supplies paths, environment variables and cleanup facts without assigning output destinations or prescribing file creation. Children get FLOWER_SCRATCH_DIR/STAGING_DIR,not OUTPUT_DIR;HOME/cwd/cache/TMPDIR unchanged. Reject escaping links/siblings without blanket external allowlist. File presentation accepts authorized regular files outside application state; scratch/staging cannot be presented as retained deliveries.
+`StateDir/task-files/ThreadID/scratch` is the default cwd; adjacent `staging` holds intermediate files. Ordinary chats, Tessiven, plugin creation, workflow designers/executors, children and Forks use the same host-owned placement. Create prepares the directories before publishing product settings. A complete `.workspace-owner` marker identifies the thread; `workspace_ready` distinguishes first preparation from lost or replaced storage. Missing directories, foreign markers and linked task roots fail without falling back to a project, Home or process cwd. Admission returns `THREAD_WORKSPACE_UNAVAILABLE` with localized recovery copy and the original unsent-message identity.
+
+The optional selected project remains `ThreadSettings.WorkingDir` for historical request identity; public `project_dir` exposes it separately from actual `working_dir` and `thread_workspace`. Model context and repository rule discovery distinguish the project from cwd. Repository tools use explicit project paths or command cwd. Embedded Tessiven never inherits ordinary project preferences. Plugin source comes from live platform ownership; automation attempts/shared/outputs remain explicit workflow targets. UI project selection, recent paths and project grouping use project identity; private directory actions open the conversation file panel and omit unsupported generic terminal routing.
+
+StateDir must be absolute. Task paths resolve its real location without changing other managers' configured path identity. Production needs installed runtime assets and embedded skills, not a source checkout or a particular launch directory. Context supplies actual paths, environment variables and cleanup facts without assigning output destinations or prescribing file creation. Children get FLOWER_SCRATCH_DIR/STAGING_DIR,not OUTPUT_DIR;HOME/cache/TMPDIR remain unchanged. Reject escaping links/siblings without blanket external allowlist. File presentation accepts authorized regular files outside application state; scratch/staging cannot be presented as retained deliveries.
+
+## Historical admission
+
+Product schema 13→14 adds workspace readiness and an immutable execution-authority `thread_workspace` flag. Migration preserves all existing directory strings and admitted options. Existing authorities remain in historical directory mode, including queued inputs, Retry and pending effects; new commands prepare a private directory lazily and select owned mode. Continuations copy the original authority mode. Neither startup nor admission rewrites canonical Floret history or relocates project files. Readiness updates advance the existing settings revision, so live clients observe changed directory semantics.
 
 ## Fork and recovery
 
@@ -33,7 +41,7 @@ Shared title/close/search/refresh,filters only multiple known kinds,removed choi
 
 ## Cleanup/deletion
 
-List<=200after10000entries with truncation/lower bound. Confirmed RWX cleanup pins roots/rejects links/checks opened identity,path alone grants nothing. Canonical active/queued/input/work/unreaped terminals block. Delete settles work/stops owned terminals,force explicitly cancels. Resume settings cleanup only after Summary ErrThreadDeleted. Maintenance50settings/pass/bounded waits,advance failure/retry next cycle. Files before product/child records,anchors last. Preserve uploads/images;delete releases claims while canonical queue/fork/ref retention remains. Finals excluded,archive no deletion/TTL,disclose project-local state.
+List<=200after10000entries with truncation/lower bound. Confirmed RWX cleanup pins roots/rejects links/checks opened identity,path alone grants nothing. Canonical active/queued/input/work/unreaped terminals block. Delete settles work/stops owned terminals,force explicitly cancels. Resume settings cleanup only after Summary ErrThreadDeleted. Maintenance50settings/pass/bounded waits,advance failure/retry next cycle. Files before product/child records,anchors last. Preserve uploads/images;delete releases claims while canonical queue/fork/ref retention remains. Finals excluded,archive no deletion/TTL,disclose project-local state. Cleanup recreates empty scratch/staging while retaining ownership, so the next turn has a valid cwd. Read-only file access never creates missing working directories.
 
 # Boundaries
 
@@ -41,4 +49,4 @@ Legacy tmp/task-evidence names prove no ownership:explicit inspect/delete only,n
 
 # Evidence
 
-task_files/conversation_files tests and both-host browser suites cover provenance/restart/partial reads/identity/cleanup. Opt-in real deepseek-flash task_files_qualification uses isolated unchanged config/secrets and checks explicitly requested scratch placement, cross-turn/Fork/ancestor cleanup/restart/finals.
+thread_workspace tests cover independent roots, arbitrary launch directories, embedded skills, actual relative file/shell execution, restart, historical authority and missing roots. Product schema tests verify migration preservation, restart idempotency and transactional failure/cancellation/panic rollback. task_files/conversation_files tests and both-host browser suites cover provenance/restart/partial reads/identity/cleanup. Opt-in real deepseek-flash task_files_qualification uses isolated unchanged config/secrets and checks explicitly requested scratch placement, cross-turn/Fork/ancestor cleanup/restart/finals.

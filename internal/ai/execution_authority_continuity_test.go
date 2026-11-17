@@ -157,7 +157,7 @@ func TestRetryThreadContinuationBindsAuthorityToEveryRetryTurn(t *testing.T) {
 		}
 		return current, nil
 	}
-	svc := &Service{threadsDB: store, threadRuntime: runtime, floretEffects: newFloretEffectAdapter()}
+	svc := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: runtime, floretEffects: newFloretEffectAdapter()}
 
 	for index, wantTurnID := range retryTurns {
 		meta.ChannelID += "-reconnected"
@@ -281,7 +281,7 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 		return runtime.send(ctx, flruntime.SendInput{ThreadID: input.ThreadID, Input: input.Input, RequestKey: input.RequestKey})
 	}
 	effects := newFloretEffectAdapter()
-	svc := &Service{threadsDB: store, threadRuntime: runtime, floretEffects: effects}
+	svc := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: runtime, floretEffects: effects}
 	effects.bind(svc)
 	parent := &run{
 		sessionMeta: meta, threadID: parentThreadID, turnID: "turn-parent", endpointID: meta.EndpointID,
@@ -390,7 +390,7 @@ func TestNewSubagentSettingsInheritEveryParentPermissionMode(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			service := &Service{threadsDB: store}
+			service := &Service{stateDir: t.TempDir(), threadsDB: store}
 			parent := &run{
 				endpointID: meta.EndpointID, threadID: "parent-" + permissionTypeString(permission),
 				permissionType: permission,
@@ -447,7 +447,7 @@ func TestSubagentSpawnReplayUsesExistingChildPermissionBeforeInputAdmission(t *t
 		childView.TurnID = identity.TurnID("turn-pending-child")
 		return childView, nil
 	}
-	service := &Service{threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+	service := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
 	parent := &run{
 		sessionMeta: meta, endpointID: meta.EndpointID, threadID: parentThreadID, turnID: "turn-pending-parent",
 		currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionFullAccess,
@@ -508,7 +508,7 @@ func TestHistoricalSubagentSpawnReplayKeepsOriginalInputAndPermission(t *testing
 		t.Fatal("historical spawn replay resubmitted its already-admitted child input")
 		return flruntime.ThreadView{}, nil
 	}
-	service := &Service{threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+	service := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
 	parent := &run{
 		sessionMeta: meta, endpointID: meta.EndpointID, threadID: parentThreadID, turnID: "turn-parent-legacy",
 		currentModelID: "anthropic/claude-sonnet", permissionType: FlowerPermissionFullAccess,
@@ -589,7 +589,7 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 			threadRuntime.steer = func(ctx context.Context, input flruntime.SteerInput) (flruntime.ThreadView, error) {
 				return threadRuntime.send(ctx, flruntime.SendInput{ThreadID: input.ThreadID, Input: input.Input, RequestKey: input.RequestKey})
 			}
-			service := &Service{threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+			service := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
 			parent := &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: parentID, turnID: "turn-parent", currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionReadonly}
 			runtime := newServiceFloretSubagentRuntime(service, parent)
 			args := map[string]any{"action": action, "target": childID, "task_name": "pending input", "task_description": "Investigate with terminal access.", "message": message}
@@ -601,7 +601,7 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 			}
 			meta.UserPublicID, meta.ChannelID = "user_new", "channel_new"
 			parent.permissionType = FlowerPermissionFullAccess
-			service = &Service{threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+			service = &Service{stateDir: service.stateDir, threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
 			runtime = newServiceFloretSubagentRuntime(service, parent)
 			if _, err := runtime.manage(ctx, "tool-pending-input", args); err != nil {
 				t.Fatalf("pending input replay=%v", err)

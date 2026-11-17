@@ -80,7 +80,7 @@ func TestConversationPreferencesResolveOnlyNewThreadsAndSurviveRestart(t *testin
 	bob := *meta
 	bob.UserPublicID = "bob"
 	isolated, err := svc.buildThreadCreateSettings(t.Context(), &bob, CreateThreadRequest{})
-	if err != nil || isolated.ModelID != modelB || isolated.WorkingDir != home {
+	if err != nil || isolated.ModelID != modelB || isolated.WorkingDir != "" {
 		t.Fatalf("user isolation=%+v err=%v", isolated, err)
 	}
 	// Rejected writes do not change any field, including a mixed valid/invalid patch.

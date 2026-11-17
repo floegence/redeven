@@ -108,7 +108,7 @@ func TestStorageTaskHTTPResolvesTitlesAndScopedLinks(t *testing.T) {
 			t.Fatal(response.Body.String())
 		}
 		item := out.Data.Entries[0]
-		if item.Available == foreign || item.CanClean == foreign || item.ID != thread.ThreadID || item.Bytes != 7 {
+		if item.Available == foreign || item.CanClean == foreign || item.ID != thread.ThreadID || item.Bytes != int64(7+len(thread.ThreadID)) {
 			t.Fatalf("%+v", item)
 		}
 		if foreign && item.Title != "" {
@@ -141,8 +141,8 @@ func TestStorageTaskCleanupInvalidatesCompletedInventory(t *testing.T) {
 	if response.Code != 200 {
 		t.Fatalf("%d %s", response.Code, response.Body.String())
 	}
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		t.Fatal("working files retained")
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatal("working directory must remain empty and usable", err)
 	}
 	if !srv.storageInspector.Read(false).Scanning {
 		t.Fatal("cleanup left snapshot fresh")

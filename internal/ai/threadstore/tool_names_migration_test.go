@@ -37,12 +37,16 @@ func TestToolNameMigrationStartupAndRollback(t *testing.T) {
 	for _, invalid := range []bool{false, true} {
 		t.Run(map[bool]string{false: "valid", true: "invalid"}[invalid], func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "threads.sqlite")
-			db := createReviewedSchemaDatabaseForTest(t, path)
+			createReviewedVersionDatabaseForTest(t, path, 12)
+			db, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
 			raw := `{"Options":{"tool_allowlist":["terminal.exec","ask_user"]},"keep":"terminal.exec"}`
 			if invalid {
 				raw = `{"Options":{"tool_allowlist":[1]}}`
 			}
-			_, err := db.Exec(`INSERT INTO ai_flower_execution_authority(request_key,thread_id,endpoint_id,user_public_id,permission_type,execution_config_json,created_at_unix_ms) VALUES('key','thread','env','user','readonly',?,1)`, raw)
+			_, err = db.Exec(`INSERT INTO ai_flower_execution_authority(request_key,thread_id,endpoint_id,user_public_id,permission_type,execution_config_json,created_at_unix_ms) VALUES('key','thread','env','user','readonly',?,1)`, raw)
 			if err != nil {
 				t.Fatal(err)
 			}

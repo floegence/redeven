@@ -1664,6 +1664,9 @@ func flowerParentEventReadErrorCode(leafID string, err error) string {
 func writeAIUserTurnError(w http.ResponseWriter, err error) {
 	response := apiResp{OK: false, Error: err.Error()}
 	switch {
+	case errors.Is(err, ai.ErrThreadWorkspaceUnavailable):
+		response.Error = ai.ErrThreadWorkspaceUnavailable.Error()
+		response.ErrorCode = "THREAD_WORKSPACE_UNAVAILABLE"
 	case errors.Is(err, ai.ErrPluginWorkspaceUnavailable):
 		response.Error = ai.ErrPluginWorkspaceUnavailable.Error()
 		response.ErrorCode = "PLUGIN_WORKSPACE_UNAVAILABLE"
@@ -1683,7 +1686,8 @@ func aiThreadActionHTTPStatus(err error) int {
 		return http.StatusServiceUnavailable
 	case errors.Is(err, sql.ErrNoRows), errors.Is(err, pluginflower.ErrUnavailable):
 		return http.StatusNotFound
-	case errors.Is(err, ai.ErrPluginWorkspaceUnavailable),
+	case errors.Is(err, ai.ErrThreadWorkspaceUnavailable),
+		errors.Is(err, ai.ErrPluginWorkspaceUnavailable),
 		errors.Is(err, flruntime.ErrRequestConflict),
 		errors.Is(err, tessiven.ErrFlowerThreadBusy),
 		errors.Is(err, tessiven.ErrFlowerThreadInactive),

@@ -346,6 +346,9 @@ func (service *Service) ensureChildThreadSettings(ctx context.Context, parent *r
 	child.PinRank = 0
 	child.SettingsCreatedAtUnixMs = 0
 	child.SettingsUpdatedAtUnixMs = 0
+	if err := service.prepareThreadWorkspace(&child); err != nil {
+		return err
+	}
 	return service.threadsDB.CreateThreadSettings(ctxOrBackground(ctx), child)
 }
 

@@ -480,11 +480,11 @@ it('releases ordinary loading on a receipt without current and retries unchanged
   expect(s.rows()).toHaveLength(0);
 });
 
-it('explains an unavailable plugin workspace inline and retains the same retry identity', async () => {
+it.each(['PLUGIN_WORKSPACE_UNAVAILABLE', 'THREAD_WORKSPACE_UNAVAILABLE'])('explains %s inline and retains the same retry identity', async code => {
   const s = await setup({ idle: true });
   s.type('Improve this plugin'); s.submit();
   await waitFor(() => s.launch.mock.calls.length === 1);
-  s.requests[0].reject(flowerTurnAdmissionError('rejected', Object.assign(new Error('internal directory detail'), { code: 'PLUGIN_WORKSPACE_UNAVAILABLE' })));
+  s.requests[0].reject(flowerTurnAdmissionError('rejected', Object.assign(new Error('internal directory detail'), { code })));
   await waitFor(() => s.rows()[0]?.dataset.flowerTransportDelivery === 'failed');
   expect(s.rows()).toHaveLength(1);
   expect(s.rows()[0].textContent).toContain('Your message was not submitted');

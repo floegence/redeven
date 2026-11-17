@@ -367,6 +367,12 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	if strings.TrimSpace(opts.StateDir) == "" {
 		return nil, errors.New("missing StateDir")
 	}
+	if !filepath.IsAbs(opts.StateDir) {
+		return nil, errors.New("StateDir must be absolute")
+	}
+	if err := os.MkdirAll(opts.StateDir, 0700); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(opts.AgentHomeDir) == "" {
 		return nil, errors.New("missing AgentHomeDir")
 	}
@@ -1558,8 +1564,12 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		referenceAuthority = &resolved
 	}
 	pctx, cancel = context.WithTimeout(context.Background(), persistTO)
-	workingDir, err := s.executionWorkingDir(pctx, meta, settings)
+	workingDir, err := s.executionWorkingDir(pctx, meta, settings, executionKey)
 	cancel()
+	if err != nil {
+		return nil, err
+	}
+	projectDir, err := s.executionProjectDir(context.Background(), meta, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -1575,7 +1585,7 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		PlatformHTTPTransport: s.platformHTTPTransport,
 		TaskFiles:             &s.taskFiles,
 		Log:                   s.log, StateDir: s.stateDir, AgentHomeDir: s.agentHomeDir,
-		WorkingDir: workingDir, FilesystemScope: s.scope, Shell: s.shell,
+		WorkingDir: workingDir, ProjectDir: projectDir, FilesystemScope: s.scope, Shell: s.shell,
 		HostCapabilities: hostCapabilities, AIConfig: cfg, SessionMeta: metaRef,
 		ResolveProviderKey: s.resolveProviderKey, ResolveWebSearchKey: s.resolveWebSearchKey, ChatGPT: s.chatGPT,
 		DesktopModelSource: desktopModelSource, ExecutionKey: executionKey,

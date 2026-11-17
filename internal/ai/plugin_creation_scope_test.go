@@ -80,7 +80,7 @@ func TestPluginConversationContinuesAfterSourceRelocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if effect.builder.workingDir != current.Directory {
+	if effect.builder.projectDir != current.Directory || effect.builder.workingDir == current.Directory {
 		t.Fatalf("execution cwd=%q", effect.builder.workingDir)
 	}
 	// An unavailable source never consumes the request identity.

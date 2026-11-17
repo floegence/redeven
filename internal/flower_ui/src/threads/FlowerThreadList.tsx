@@ -3,7 +3,7 @@ import { Card, Dialog, DialogPlacementProvider, StableText, Input, SegmentedCont
 import { flowerThreadIsStopping } from '../flowerSurfaceModel';
 import type { Component, JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { ArrowUp, ArrowDown, Clock, Copy, Folder, FolderOpen, GitBranch, Grid, MessageSquare, MoreHorizontal, Pencil, Plus, Refresh, Search, ShieldCheck, Trash, XCircle } from '@floegence/floe-webapp-core/icons';
 
@@ -12,6 +12,7 @@ import { animateFlowerThreadRowsChange, flowerThreadMotionDuration, FlowerThread
 import { FlowerThreadWave } from '../FlowerThreadWave';
 import type { FlowerThreadPinPosition } from '../contracts/flowerSurfaceContracts';
 import { FlowerContextMenu } from '../FlowerContextMenu';
+import { flowerThreadProjectDirectory } from './threadListModel';
 import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAvailability } from '../FlowerDirectoryMenuItems';
 
 import type { FlowerThreadListCopy, FlowerThreadTimeGroup } from '../copy';
@@ -225,6 +226,8 @@ type FlowerThreadContextMenuProps = Readonly<{
 }>;
 
 const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props) => {
+  // Like workingDirectory, routing belongs to the identity captured when the menu opens.
+  const privateWorkspace = untrack(() => props.item.thread_workspace);
   const action = (kind: FlowerThreadMenuAction) => {
     if (kind === 'fork' && !canForkThreadItem(props.item)) return;
     if (kind === 'pin' && !canPinThreadItem(props.item)) return;
@@ -268,7 +271,7 @@ const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props)
       <FlowerDirectoryMenuItems
         path={props.workingDirectory}
         copy={props.copy}
-        availability={props.directoryActions}
+        availability={privateWorkspace ? { browse: props.directoryActions?.browse } : props.directoryActions}
         onAction={(kind) => props.onAction(kind, { ...props.item, working_dir: props.workingDirectory })}
       />
       <div class="flower-thread-menu-separator" />
@@ -452,7 +455,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   };
   const togglePin = (item: FlowerThreadListItem, restore?: HTMLElement, panel = false) => {
     if (item.pinned && (panel || preferences().mode === 'directory')) {
-      const path = item.working_dir.trim();
+      const path = flowerThreadProjectDirectory(item);
       const projected = props.items.map(value => value.thread_id === item.thread_id ? { ...value, pinned: false } : value);
       const group = groupFlowerThreadsByDirectory(filterFlowerThreadItems(projected, panel ? workspaceQuery() : props.query), preferences().order).find(value => value.path === path);
       const index = group?.threads.findIndex(value => value.thread_id === item.thread_id) ?? -1;
@@ -482,7 +485,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     if (!item) return;
     if (props.query.trim()) { props.onQueryChange(''); return; }
     if (preferences().mode === 'directory' && !item.pinned) {
-      const path = item.working_dir.trim();
+      const path = flowerThreadProjectDirectory(item);
       const index = allDirectoryGroups().find(group => group.path === path)?.threads.findIndex(thread => thread.thread_id === threadID) ?? -1;
       if (index < 0) return;
       if (collapsed().has(path)) setCollapsed(previous => { const next = new Set(previous); next.delete(path); return next; });
@@ -938,7 +941,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
                 onDragOver={overDrag}
                 onDragEnd={cancelDrag}
                 onDrop={dropDrag}
-                dragging={drag()?.threadID === threadID || (!item().pinned && directoryDrag()?.path === item().working_dir.trim())}
+                dragging={drag()?.threadID === threadID || (!item().pinned && directoryDrag()?.path === flowerThreadProjectDirectory(item()))}
                 dropPosition={drag()?.target?.anchor_thread_id === threadID ? drag()?.target?.placement : undefined}
               />;
             }} />

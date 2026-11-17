@@ -441,7 +441,11 @@ func (s *Service) modelContextSnapshotForAdmission(ctx context.Context, meta *se
 	if err != nil {
 		return nil, err
 	}
-	workingDir, err := s.executionWorkingDir(ctx, meta, settings)
+	workingDir, err := s.executionWorkingDir(ctx, meta, settings, req.ClientRequestID)
+	if err != nil {
+		return nil, err
+	}
+	projectDir, err := s.executionProjectDir(ctx, meta, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +457,7 @@ func (s *Service) modelContextSnapshotForAdmission(ctx context.Context, meta *se
 	r := newRun(runOptions{
 		StateDir: s.stateDir, TaskFiles: &s.taskFiles, HostCapabilities: hostCapabilities,
 		PlatformHTTPTransport: s.platformHTTPTransport,
-		Log:                   s.log, AgentHomeDir: s.agentHomeDir, WorkingDir: workingDir, FilesystemScope: s.scope, Shell: s.shell,
+		Log:                   s.log, AgentHomeDir: s.agentHomeDir, WorkingDir: workingDir, ProjectDir: projectDir, FilesystemScope: s.scope, Shell: s.shell,
 		SessionMeta: &metaCopy, EndpointID: strings.TrimSpace(meta.EndpointID), ThreadID: strings.TrimSpace(req.ThreadID),
 		NoUserInteraction: req.Options.NoUserInteraction, FloretThreadRuntime: s.threadRuntime, SkillManager: s.skillManager, MCPManager: s.mcpManager,
 	})

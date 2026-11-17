@@ -42,6 +42,20 @@ async function fixture(overrides: Partial<FlowerSurfaceAdapter> = {}) {
 }
 
 describe('Flower working directory actions', () => {
+  it('opens a managed thread through its task file owner and omits unavailable terminal routing', async () => {
+    const owned = thread({ thread_id: 'directory-b', title: 'Private files', working_dir: '/state/task-files/b/scratch', project_dir: '/project', thread_workspace: true });
+    const loadTaskFiles = vi.fn(async () => ({ files: [], working: [], working_path: '/state/task-files/b', working_files: 0, working_bytes: 0, working_truncated: false, can_clean: true, state_in_workspace: false }));
+    const { surface, openFiles, openTerminal } = await fixture({ listThreads: async () => [thread({ thread_id: 'directory-a' }), owned], loadThread: async id => liveBootstrap(id === owned.thread_id ? owned : thread({ thread_id: id })), loadTaskFiles });
+    openMenu(surface.querySelector('[data-thread-id="directory-b"]')!);
+    expect([...document.querySelectorAll('[role=menuitem]')].some(item => item.textContent?.includes('Open terminal'))).toBe(false);
+    menuAction('Open folder').click();
+    await waitFor(() => loadTaskFiles.mock.calls.length > 0);
+    expect(loadTaskFiles).toHaveBeenCalledWith(owned.thread_id, undefined, expect.any(AbortSignal));
+    expect(openFiles).not.toHaveBeenCalled();
+    expect(openTerminal).not.toHaveBeenCalled();
+    expect(surface.querySelector('.flower-chat-header .flower-working-directory-browse')).toBeNull();
+  });
+
   it('copies a message through its existing copy boundary without selecting text first', async () => {
     const selected = thread({ thread_id: 'directory-a', title: 'Message menu', working_dir: '/workspace/a', messages: [{
       id: 'answer', role: 'assistant', content: 'A **formatted** answer', created_at_ms: 1, status: 'complete',

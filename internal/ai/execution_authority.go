@@ -36,6 +36,31 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 	if db == nil {
 		return errors.New("threads store not ready")
 	}
+	existingAuthority, err := db.GetExecutionAuthority(ctx, requestKey)
+	if err != nil {
+		return err
+	}
+	authority.ThreadWorkspace = true
+	if existingAuthority != nil {
+		authority.ThreadWorkspace = existingAuthority.ThreadWorkspace
+	} else if turnID != "" {
+		previous, err := db.GetExecutionAuthorityByTurn(ctx, threadID, turnID)
+		if err != nil {
+			return err
+		}
+		if previous != nil {
+			authority.ThreadWorkspace = previous.ThreadWorkspace
+		}
+	}
+	if authority.ThreadWorkspace {
+		settings, err := db.GetThreadSettings(ctx, meta.EndpointID, threadID)
+		if err != nil {
+			return err
+		}
+		if _, err := s.requireThreadWorkspace(ctx, settings); err != nil {
+			return err
+		}
+	}
 	_, pluginInvocation := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
 	if len(requests) > 0 || pluginInvocation {
 		frozen := frozenExecutionConfig{Options: RunOptions{PermissionType: permissionType}}

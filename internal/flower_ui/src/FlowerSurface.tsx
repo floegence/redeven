@@ -2660,7 +2660,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const recent = threads()
       .filter((thread) => !thread.parent_thread_id)
       .sort((left, right) => right.updated_at_ms - left.updated_at_ms || right.created_at_ms - left.created_at_ms);
-    return [...new Set(recent.map((thread) => normalizeAbsolutePath(thread.working_dir)).filter(Boolean))].slice(0, 10);
+    return [...new Set(recent.map((thread) => normalizeAbsolutePath(thread.project_dir ?? (thread.thread_workspace ? '' : thread.working_dir))).filter(Boolean))].slice(0, 10);
   });
   let filesystemRevision = 0;
   const filesystemScopeKey = createMemo(() => {
@@ -2726,10 +2726,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadID()) return selectedThreadWorkingDirectory();
     const draftPath = draftWorkingDirectory();
     if (draftPath) return draftPath;
+    if (props.embeddedConversation) return '';
     return normalizeAbsolutePath(newConversationDefaults()?.working_dir ?? '') || defaultWorkingDirectory();
   });
   const displayedWorkingDirectoryLabel = createMemo(() => (
-    basenameFromAbsolutePath(displayedWorkingDirectory(), copy().threadList.workingDirectoryLabel)
+    basenameFromAbsolutePath(displayedWorkingDirectory(), selectedThreadID() ? copy().threadList.workingDirectoryLabel : copy().chat.projectDirectoryLabel)
   ));
   const canPickWorkingDirectory = createMemo(() => (
     settingsReady()
@@ -3254,7 +3255,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       t.source_label ?? '',
       t.model_id ?? '',
       t.target_labels?.join('\x1e') ?? '',
-      t.working_dir ?? '',
+      t.working_dir ?? '', t.project_dir ?? '', String(t.thread_workspace ?? false),
       t.read_only_reason ?? '', t.summary_unavailable?.code ?? '',
       stableLiveSidebar ? 'live' : String(visibleThread.read_status.is_unread),
       stableLiveSidebar ? 'live' : String(flowerThreadActivityRevision(t.read_status.snapshot)),
@@ -3272,7 +3273,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     t.source_label,
     t.model_id,
     t.target_labels.join('\x1e'),
-    t.working_dir,
+    t.working_dir, t.project_dir, String(t.thread_workspace ?? false),
     t.read_only_reason ?? '', t.summary_unavailable?.code ?? '',
     SIDEBAR_STABLE_LIVE_STATUSES.has(t.status) ? 'live' : String(t.read_status.is_unread),
     SIDEBAR_STABLE_LIVE_STATUSES.has(t.status) ? 'live' : String(flowerThreadActivityRevision(t.read_status.snapshot)),
@@ -5103,9 +5104,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return;
       }
       if (action === 'browse_workdir') {
+        const thread = threadCache().summaries.get(request.thread_id);
+        if (thread?.thread_workspace && props.adapter.loadTaskFiles) {
+          if (selectedThreadID() === request.thread_id) setTaskFilesOpen(true);
+          else { setPendingTaskFilesThread(request.thread_id); selectThread(request.thread_id); }
+          return;
+        }
         await browseWorkingDirectory(target, restore);
         return;
       }
+      if (threadCache().summaries.get(request.thread_id)?.thread_workspace) return;
       const availability = directoryMenuAvailability().terminal;
       if (!availability?.enabled) throw new Error(availability?.reason || copy().threadList.workingDirectoryUnavailable);
       await props.adapter.openWorkingDirectoryInTerminal?.(target);
@@ -6749,13 +6757,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const frozenPermissionType = composerPermissionType();
     const frozenReasoningSelection = serializeFlowerReasoningSelection(composerLaunchReasoningSelection());
     const frozenWorkingDir = displayedWorkingDirectory();
-    if (!selectedID && workingDirectoryPickerAvailable() && !frozenWorkingDir) {
-      const failure = workingDirectoryDefaults()?.error;
-      notifyComposerError(workingDirectoryDefaults.loading
-        ? copy().filesystemPicker.loading
-        : failure ? formatFilesystemPickerError(failure, copy().filesystemPicker) : copy().filesystemPicker.unavailableContext);
-      return;
-    }
     const frozenDisplayedWorkingDir = displayedWorkingDirectory();
     const frozenCapabilityRevision = currentAttachmentSnapshot().capability?.revision;
     const operationClaim = operation.session.mutate((value) => (
@@ -8720,6 +8721,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     : entry.terminalError === 'storage_restored' ? copy().chat.restoredInputDescription
     : entry.terminalError === 'preparation_unavailable_after_restart' ? copy().chat.sendPreparationRecoveryDescription
     : entry.delivery === 'unknown' ? copy().chat.sendUnknownDescription
+    : entry.deliveryErrorCode === 'THREAD_WORKSPACE_UNAVAILABLE' ? copy().chat.threadWorkspaceUnavailable
     : entry.deliveryErrorCode === 'PLUGIN_WORKSPACE_UNAVAILABLE' ? copy().chat.pluginWorkspaceUnavailable
     : entry.deliveryError;
   const canonicalReferencePreviewAvailable = () => Boolean(props.adapter.openCanonicalReference || props.adapter.resolveCanonicalReference);
@@ -10272,7 +10274,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       selectionEnd: target.selectionEnd,
     });
     if (!token) return;
-    const root = normalizeFlowerComposerReferencePath(displayedWorkingDirectory());
+    const root = normalizeFlowerComposerReferencePath(selectedThread()?.project_dir || (selectedThread()?.thread_workspace ? defaultWorkingDirectory() : displayedWorkingDirectory()));
     const path = normalizeFlowerComposerReferencePath(candidate.path);
     const rootPrefix = root === '/' ? '/' : `${root}/`;
     const relative = path.startsWith(rootPrefix) ? path.slice(rootPrefix.length) : candidate.label;
@@ -10327,7 +10329,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     const token = composerReferenceToken();
     const signature = composerReferenceTokenSignature();
-    const rootPath = displayedWorkingDirectory();
+    const rootPath = selectedThread()?.project_dir || (selectedThread()?.thread_workspace ? defaultWorkingDirectory() : displayedWorkingDirectory());
     if (!composerReferenceIndex || !token || !signature || signature === composerReferenceDismissedSignature() || !rootPath) {
       composerReferenceIndex?.softAbort();
       return;
@@ -10400,7 +10402,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const retryComposerReferenceSearch = () => {
     const token = composerReferenceToken();
-    const rootPath = displayedWorkingDirectory();
+    const rootPath = selectedThread()?.project_dir || (selectedThread()?.thread_workspace ? defaultWorkingDirectory() : displayedWorkingDirectory());
     if (!composerReferenceIndex || !token || !rootPath) return;
     composerReferenceIndex.invalidate(props.adapter.runtime.runtime_id);
     void composerReferenceIndex.search({
@@ -13968,7 +13970,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             workingDirectory={(
               <Show when={presentation() !== 'companion' && workingDirectoryPickerAvailable()}>
                 <div class="flower-new-working-directory">
-                  <span class="flower-new-working-directory-label">{copy().threadList.workingDirectoryLabel}</span>
+                  <span class="flower-new-working-directory-label">{copy().chat.projectDirectoryLabel}</span>
                   <FlowerWorkingDirectoryControl
                     variant="select"
                     name={displayedWorkingDirectoryLabel()}
@@ -15399,6 +15401,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     )).join(' · ')}`;
   };
   const [taskFilesOpen, setTaskFilesOpen] = createSignal(false);
+  const [pendingTaskFilesThread, setPendingTaskFilesThread] = createSignal('');
+  createEffect(() => {
+    const target = pendingTaskFilesThread();
+    if (!target) return;
+    const pending = pendingThreadSelection();
+    if (pending && pending !== target) { setPendingTaskFilesThread(''); return; }
+    if (!pending && selectedThreadID() === target && !selectedThreadDetailPending()) {
+      setPendingTaskFilesThread('');
+      setTaskFilesOpen(true);
+    }
+  });
   const showTaskMaterialSource = async (itemID: string) => {
     const tid = selectedThreadID(), signal = navigationReadController.signal, epoch = liveTransport.connectionEpoch();
     if (!tid || !props.adapter.loadHistory) return;
@@ -15457,7 +15470,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const chatHeaderActions = () => (
           <div class="flower-chat-header-actions">
 
-            <Show when={!props.embeddedConversation && presentation() !== 'companion'}><FlowerWorkingDirectoryControl
+            <Show when={!selectedThread()?.thread_workspace && !props.embeddedConversation && presentation() !== 'companion'}><FlowerWorkingDirectoryControl
               variant="browse"
               name={displayedWorkingDirectoryLabel()}
               title={workingDirectoryBrowseTitle()}
@@ -16010,7 +16023,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <FlowerDirectoryMenuItems
                   path={target().path}
                   copy={copy().threadList}
-                  availability={directoryMenuAvailability()}
+                  availability={selectedThread()?.thread_workspace ? { browse: { enabled: Boolean(props.adapter.loadTaskFiles) } } : directoryMenuAvailability()}
                   onAction={(action) => {
                     const state = menu();
                     const request = target();

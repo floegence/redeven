@@ -30,18 +30,18 @@ func TestLocalToolFeedbackThroughProviderAndRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			tool, code := "file_apply_patch", "PATCH_VALIDATION_FAILED"
-			failed := map[string]any{"input": "*** Begin Patch\n*** Update File: edit.txt\n@@\n-missing\n+omega\n*** End Patch"}
-			corrected := map[string]any{"input": "*** Begin Patch\n*** Update File: edit.txt\n@@\n-alpha\n+omega\n beta\n*** End Patch"}
+			failed := map[string]any{"input": "*** Begin Patch\n*** Update File: " + path + "\n@@\n-missing\n+omega\n*** End Patch"}
+			corrected := map[string]any{"input": "*** Begin Patch\n*** Update File: " + path + "\n@@\n-alpha\n+omega\n beta\n*** End Patch"}
 			wantMeta := map[string]any{"effect": "none", "reason": "context_not_found", "chunk": float64(1), "patch_body_line": float64(1), "search_from_line": float64(1), "suggested_fixes": []any{"read the current file and regenerate the patch using its current text"}}
 			if scenario == "EOF mismatch" {
-				failed["input"] = "*** Begin Patch\n*** Update File: edit.txt\n@@\n-alpha\n+omega\n beta\n*** End of File\n*** End Patch"
+				failed["input"] = "*** Begin Patch\n*** Update File: " + path + "\n@@\n-alpha\n+omega\n beta\n*** End of File\n*** End Patch"
 				wantMeta["reason"], wantMeta["search_from_line"], wantMeta["source_line"] = "eof_context_mismatch", float64(2), float64(1)
 				wantMeta["suggested_fixes"] = []any{"read the file tail and correct the *** End of File marker or its context"}
 			} else if scenario == "directory conflict" {
 				tool, code = "terminal_exec", "INVALID_PATH"
 				command := "printf accepted >> marker.txt; pwd -P"
-				failed = map[string]any{"command": command, "cwd": ".", "workdir": "sub"}
-				corrected = map[string]any{"command": command, "cwd": "./sub", "workdir": sub}
+				failed = map[string]any{"command": command, "cwd": workspace, "workdir": sub}
+				corrected = map[string]any{"command": command, "cwd": filepath.Join(workspace, "sub"), "workdir": sub}
 				wantMeta = map[string]any{"reason": "conflicting_working_directories", "process_started": false}
 			}
 			assertFailure := func(payload map[string]any) {

@@ -68,7 +68,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 						// running state is deterministic regardless of machine speed.
 						command, yield = "while [ ! -f release ]; do sleep 0.01; done; printf 'OBSERVED-7319'", 100
 					}
-					call("terminal_exec", map[string]any{"command": command, "description": "Read evidence fixture", "yield_ms": yield})
+					call("terminal_exec", map[string]any{"command": command, "cwd": workspace, "description": "Read evidence fixture", "yield_ms": yield})
 					return
 				}
 				payload := localFeedbackWireResult(t, body, lastCall)

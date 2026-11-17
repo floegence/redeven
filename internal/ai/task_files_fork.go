@@ -26,8 +26,13 @@ func forkTaskStagingName(sourceID, requestKey string) string {
 
 // stageForkTaskFiles prepares a private copy. Only complete directories are
 // renamed into a thread root, before settings publish the fork to the product.
-func stageForkTaskFiles(ctx context.Context, state, sourceID, requestKey, item string) (*os.Root, string, func(), error) {
-	_, err := prepareTaskFiles(state, sourceID)
+func stageForkTaskFiles(ctx context.Context, state, sourceID, requestKey, item string, owned ...bool) (*os.Root, string, func(), error) {
+	var err error
+	if len(owned) > 0 && owned[0] {
+		_, err = existingTaskFiles(state, sourceID)
+	} else {
+		_, err = prepareTaskFiles(state, sourceID)
+	}
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -135,7 +140,7 @@ func publishedForkTaskFiles(base *os.Root, sourceID, targetID, item string) (boo
 	return true, nil
 }
 
-func inheritForkTaskFiles(ctx context.Context, state, sourceID, targetID, requestKey, item string) error {
+func inheritForkTaskFiles(ctx context.Context, state, sourceID, targetID, requestKey, item string, owned ...bool) error {
 	if _, err := taskFiles(state, targetID); err != nil {
 		return err
 	}
@@ -153,7 +158,7 @@ func inheritForkTaskFiles(ctx context.Context, state, sourceID, targetID, reques
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	base, staging, discard, err := stageForkTaskFiles(ctx, state, sourceID, requestKey, item)
+	base, staging, discard, err := stageForkTaskFiles(ctx, state, sourceID, requestKey, item, owned...)
 	if err != nil {
 		return err
 	}

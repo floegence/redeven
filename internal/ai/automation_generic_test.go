@@ -128,7 +128,19 @@ func testAutomationFixedToolBoundary(t *testing.T, changed, failedTail bool) {
 		}
 	}
 	attempt := current.Attempts[0]
-	data, err := os.ReadFile(filepath.Join(attempt.Directory, "intermediate.txt"))
+	// The same launch receipt must not change its creation settings or rerun tools.
+	replayed, replayErr := (AutomationExecutor{Service: svc}).Start(t.Context(), owner, current, attempt)
+	if replayErr != nil || replayed != attempt.ThreadID {
+		t.Fatalf("replayed attempt: %q %v", replayed, replayErr)
+	}
+	thread, err := svc.GetThread(t.Context(), meta, attempt.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if thread.WorkingDir == attempt.Directory || thread.WorkingDir == d.WorkingDirectory {
+		t.Fatal("execution borrowed a project or attempt cwd")
+	}
+	data, err := os.ReadFile(filepath.Join(thread.WorkingDir, "intermediate.txt"))
 	if changed {
 		if !os.IsNotExist(err) || current.Status != "failed" || attempt.FixedInvocation != nil {
 			t.Fatal("changed arguments reached the effect boundary", current.Status, attempt, err)

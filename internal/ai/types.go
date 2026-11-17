@@ -174,6 +174,8 @@ type ThreadView struct {
 	ModelID              string                        `json:"model_id"`
 	PermissionType       string                        `json:"permission_type"`
 	WorkingDir           string                        `json:"working_dir"`
+	ProjectDir           string                        `json:"project_dir,omitempty"`
+	ThreadWorkspace      bool                          `json:"thread_workspace"`
 	QueuedTurnCount      int                           `json:"queued_turn_count"`
 	QueuedTurns          []QueuedTurnView              `json:"queued_turns"`
 	RunStatus            string                        `json:"run_status"`

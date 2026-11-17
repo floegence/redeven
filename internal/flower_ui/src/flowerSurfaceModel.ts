@@ -44,6 +44,8 @@ export function projectFlowerThreadListItem(thread: FlowerThreadSnapshot, untitl
     title_status: thread.title_status,
     model_id: thread.model_id,
     working_dir: thread.working_dir,
+    project_dir: thread.project_dir,
+    thread_workspace: thread.thread_workspace,
     pinned: Number(thread.pinned_at_ms ?? 0) > 0,
     pin_rank: thread.pin_rank ?? 0,
     ...(Number(thread.pinned_at_ms ?? 0) > 0 ? { pinned_at_ms: Number(thread.pinned_at_ms) } : {}),

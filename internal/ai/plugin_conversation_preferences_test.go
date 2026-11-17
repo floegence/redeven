@@ -118,7 +118,7 @@ func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T)
 		t.Fatalf("ordinary defaults changed: %+v %v", ordinary, err)
 	}
 	c, view, err := svc.OpenPluginConversation(t.Context(), meta, owner, binding.ID, "saved", "")
-	if err != nil || view.WorkingDir != chosen || view.ModelID != model {
+	if err != nil || view.ProjectDir != chosen || view.ModelID != model {
 		t.Fatalf("new defaults: %+v %v", view, err)
 	}
 	ordinaryModel := "openai/gpt-4o-mini"
@@ -127,7 +127,7 @@ func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T)
 		t.Fatal(err)
 	}
 	_, isolatedView, err := svc.OpenPluginConversation(t.Context(), meta, owner, other.ID, "empty", "")
-	if err != nil || isolatedView.ModelID == ordinaryModel || isolatedView.WorkingDir == chosen {
+	if err != nil || isolatedView.ModelID == ordinaryModel || isolatedView.ProjectDir == chosen {
 		t.Fatalf("ordinary defaults leaked into plugin: %+v %v", isolatedView, err)
 	}
 	if err := svc.Close(); err != nil {

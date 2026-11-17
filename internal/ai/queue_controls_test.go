@@ -81,22 +81,28 @@ func TestQueuedMessageEditAndSendNowReachCanonicalProviderInput(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("chosen input never reached provider")
 	}
-	current, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(thread.ThreadID))
+	scope, err := svc.flowerHistoryScope(t.Context(), meta, thread.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, _, err := readFlowerHistory(t.Context(), svc.threadRuntime, scope, flruntime.ThreadWindowInput{ThreadID: identity.ThreadID(thread.ThreadID), Limit: 50, PreviewBytes: 1024})
 	if err != nil {
 		t.Fatal(err)
 	}
 	found := false
 	for _, item := range current.Items {
-		if item.Kind == flruntime.ThreadItemUser && item.Text == "Focus on the revised instruction" {
+		if item.Kind == flruntime.ThreadItemSteering && item.Text == "Focus on the revised instruction" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatal("edited user input missing from canonical history")
+		t.Fatal("edited steering input missing from canonical history")
 	}
+	// Send now is same-task steering. Replaying the original send returns its
+	// original queue receipt and must not admit a second input.
 	originalRequest := SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "chosen-queue-controls", Input: RunInput{Text: original}}
 	replayed, err := svc.SendUserTurn(t.Context(), meta, originalRequest)
-	if err != nil || replayed.TurnID != string(sent.TurnID) {
+	if err != nil || replayed.Kind != "queued" || replayed.QueueID != queued.QueueID {
 		t.Fatalf("original send replay after promotion: %+v %v", replayed, err)
 	}
 	originalRequest.Input.Text = "Focus on the revised instruction"

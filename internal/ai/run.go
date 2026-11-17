@@ -41,6 +41,7 @@ type runOptions struct {
 	TaskFiles             *taskFileManager
 	StateDir              string
 	AgentHomeDir          string
+	ProjectDir            string
 	WorkingDir            string
 	FilesystemScope       *filesystemscope.Registry
 	Shell                 string
@@ -102,6 +103,7 @@ type run struct {
 	stateDir           string
 	agentHomeDir       string
 	workingDir         string
+	projectDir         string
 	scope              *filesystemscope.Registry
 	shell              string
 	host               runHostCapabilities
@@ -317,6 +319,7 @@ func newRun(opts runOptions) *run {
 		stateDir:                     strings.TrimSpace(opts.StateDir),
 		agentHomeDir:                 agentHomeDir,
 		workingDir:                   workingDir,
+		projectDir:                   strings.TrimSpace(opts.ProjectDir),
 		scope:                        opts.FilesystemScope,
 		shell:                        strings.TrimSpace(opts.Shell),
 		host:                         opts.HostCapabilities,

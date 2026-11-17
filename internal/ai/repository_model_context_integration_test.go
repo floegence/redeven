@@ -122,7 +122,7 @@ func TestModelContextGitChangesStayInToolHistory(t *testing.T) {
 			writeAskUserIntegrationTextResponse(w, flusher, "done", "Workspace checked.")
 			return
 		}
-		args, _ := json.Marshal(map[string]any{"command": commands[index]})
+		args, _ := json.Marshal(map[string]any{"command": commands[index], "cwd": repo})
 		id := fmt.Sprintf("git-context-%d", index)
 		item := map[string]any{"type": "function_call", "id": id, "call_id": id, "name": "terminal_exec", "arguments": string(args)}
 		for _, event := range []string{"response.output_item.added", "response.output_item.done"} {

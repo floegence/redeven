@@ -150,7 +150,7 @@ func (s *Service) GetTaskFiles(ctx context.Context, meta *session.Meta, threadID
 		return out, err
 	}
 	if settings != nil {
-		cwd, e := s.executionWorkingDir(ctx, meta, settings)
+		cwd, e := s.executionProjectDir(ctx, meta, settings)
 		if e == nil {
 			if realCwd, e := filepath.EvalSymlinks(cwd); e == nil {
 				out.StateInWorkspace = taskPathWithin(stateReal, realCwd)
@@ -284,6 +284,9 @@ func (s *Service) CleanTaskFiles(ctx context.Context, meta *session.Meta, thread
 		if err = root.RemoveAll(name); err != nil {
 			return err
 		}
+		if err = root.Mkdir(name, 0700); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -297,12 +300,25 @@ func (s *Service) OpenTaskFile(ctx context.Context, meta *session.Meta, threadID
 		return nil, filesystemscope.ErrPathOutsideScope
 	}
 	if working {
+		settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+		if err != nil {
+			return nil, err
+		}
+		if settings != nil && settings.WorkspaceReady {
+			if _, err := existingTaskFiles(s.stateDir, threadID); err != nil {
+				return nil, err
+			}
+		}
 		release, err := s.taskFiles.acquire(ctx, threadID)
 		if err != nil {
 			return nil, err
 		}
 		defer release()
-		space, err := prepareTaskFiles(s.stateDir, threadID)
+		state, err := filepath.EvalSymlinks(s.stateDir)
+		if err != nil {
+			return nil, err
+		}
+		space, err := taskFiles(state, threadID)
 		if err != nil {
 			return nil, err
 		}

@@ -100,9 +100,12 @@ type ThreadSettings struct {
 	ModelID                string `json:"model_id"`
 	ReasoningSelectionJSON string `json:"reasoning_selection_json"`
 	PermissionType         string `json:"permission_type"`
-	WorkingDir             string `json:"working_dir"`
-	PinnedAtUnixMs         int64  `json:"pinned_at_unix_ms"`
-	PinRank                int64  `json:"pin_rank"`
+	// WorkingDir retains the selected project path and historical create identity.
+	// It is not the default execution cwd of a thread-owned workspace.
+	WorkingDir     string `json:"working_dir"`
+	WorkspaceReady bool   `json:"workspace_ready"`
+	PinnedAtUnixMs int64  `json:"pinned_at_unix_ms"`
+	PinRank        int64  `json:"pin_rank"`
 
 	SettingsCreatedAtUnixMs int64 `json:"settings_created_at_unix_ms"`
 	SettingsUpdatedAtUnixMs int64 `json:"settings_updated_at_unix_ms"`
@@ -120,7 +123,7 @@ type ThreadSettingsRecoveryCursor struct {
 }
 
 const threadSelectColumnsSQL = `
-  thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir,
+  thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready,
   pinned_at_unix_ms, pin_rank,
   settings_created_at_unix_ms, settings_updated_at_unix_ms
 `
@@ -142,6 +145,7 @@ func scanThreadRow(scan rowScanner, t *ThreadSettings) error {
 		&t.ReasoningSelectionJSON,
 		&t.PermissionType,
 		&t.WorkingDir,
+		&t.WorkspaceReady,
 		&t.PinnedAtUnixMs,
 		&t.PinRank,
 		&t.SettingsCreatedAtUnixMs,
@@ -495,9 +499,9 @@ func (s *Store) CreateThreadSettings(ctx context.Context, t ThreadSettings) erro
 	}
 	_, err = tx.ExecContext(ctx, `
 INSERT INTO ai_thread_settings(
-  thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir,
+  thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready,
   pinned_at_unix_ms, pin_rank, settings_created_at_unix_ms, settings_updated_at_unix_ms
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `,
 		t.ThreadID,
 		t.ParentThreadID,
@@ -507,6 +511,7 @@ INSERT INTO ai_thread_settings(
 		t.ReasoningSelectionJSON,
 		t.PermissionType,
 		t.WorkingDir,
+		t.WorkspaceReady,
 		nonNegativeInt64(t.PinnedAtUnixMs),
 		t.PinRank,
 		t.SettingsCreatedAtUnixMs,

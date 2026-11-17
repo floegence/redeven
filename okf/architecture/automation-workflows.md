@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Scheduled workflows and shared Flower work
 tags: [automation, flower, scheduling, context, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -31,7 +31,7 @@ One context revision spans goal/pinned definition/time/findings/decisions/result
 
 Fixed tools still run through configured model/canonical Flower, constrained to exact name/args and one retained invocation identity. Terminal retained tool result determines success even after model-response failure. Atomically retain full receipts in run files, bounded identity/path/original turn outcome in shared context. Size/response failure cannot make confirmed effects replayable. Output schema is tool receipt; custom schemas belong to Flower tasks. Changed args, second calls, missing results or uncertainty fail closed.
 
-Each run has an identity-bound directory under output root, separate from project: inputs/ holds JSON/reference bytes/digest-time-source manifest, steps/<execution-node>/attempt-N/ isolates attempts, shared/ is explicit collaboration, outputs/ arbitrary files. Not an OS sandbox. Capture fixed files at publication and latest files when workspace becomes ready, revalidating scope. Text/locations are untrusted; URL/directory hashes describe retained locations, not fetched contents. Nested IDs/hashed filenames avoid collisions; missing/replaced roots block and browsing cannot escape. Format-0 history preserves original fixed-read/escaped-HTML/artifact semantics. [Work profiles](flower-work-profiles.md) owns shared agent.work authority.
+Each run has an identity-bound directory under output root, separate from project: inputs/ holds JSON/reference bytes/digest-time-source manifest, steps/<execution-node>/attempt-N/ isolates attempts, shared/ is explicit collaboration, outputs/ arbitrary files. Each Flower attempt thread also owns its independent default cwd under Flower state; the project, attempt directory, shared directory and outputs are explicit targets in workflow context. Designer threads use the same placement without ordinary conversation directory inheritance. Neither directory layout is an OS sandbox. Capture fixed files at publication and latest files when workspace becomes ready, revalidating scope. Text/locations are untrusted; URL/directory hashes describe retained locations, not fetched contents. Nested IDs/hashed filenames avoid collisions; missing/replaced roots block and browsing cannot escape. Format-0 history preserves original fixed-read/escaped-HTML/artifact semantics. [Work profiles](flower-work-profiles.md) owns shared agent.work authority.
 
 ## Persistence and lifecycle
 

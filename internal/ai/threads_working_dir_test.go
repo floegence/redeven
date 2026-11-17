@@ -100,7 +100,7 @@ func TestService_CreateThread_StoresWorkingDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateThread: %v", err)
 	}
-	if view.WorkingDir != projectReal {
+	if view.ProjectDir != projectReal || view.WorkingDir == projectReal {
 		t.Fatalf("WorkingDir = %q, want %q", view.WorkingDir, projectReal)
 	}
 }
@@ -158,7 +158,7 @@ func TestService_CreateThread_ExternalReadOnlyRootCanonicalPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.WorkingDir != real {
+	if view.ProjectDir != real || view.WorkingDir == real {
 		t.Fatalf("persisted directory = %q, want %q", view.WorkingDir, real)
 	}
 	// Revoke the external grant after selection; subsequent creation must fail.

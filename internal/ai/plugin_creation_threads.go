@@ -12,9 +12,37 @@ import (
 
 var ErrPluginWorkspaceUnavailable = errors.New("plugin workspace source directory is unavailable")
 
-// Managed conversation paths are resolved from workspace ownership, never from
-// a retained absolute path. Ordinary conversations keep their chosen directory.
-func (s *Service) executionWorkingDir(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings) (string, error) {
+// New executions use thread-owned task directories. Already admitted executions
+// retain their original directory semantics.
+func (s *Service) executionWorkingDir(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings, requestKeys ...string) (string, error) {
+	if settings == nil {
+		return "", ErrThreadWorkspaceUnavailable
+	}
+	owned := true
+	if len(requestKeys) > 0 && requestKeys[0] != "" {
+		authority, err := s.threadsDB.GetExecutionAuthority(ctx, requestKeys[0])
+		if err != nil {
+			return "", err
+		}
+		if authority != nil {
+			if authority.ThreadID != settings.ThreadID || authority.EndpointID != settings.EndpointID {
+				return "", threadstore.ErrExecutionAuthorityConflict
+			}
+			owned = authority.ThreadWorkspace
+		}
+	}
+	if owned {
+		// Validate the plugin source even though it is now an explicit project
+		// target, never the default cwd of a new execution.
+		if _, err := s.executionProjectDir(ctx, meta, settings); err != nil {
+			return "", err
+		}
+		return s.requireThreadWorkspace(ctx, settings)
+	}
+	return s.executionProjectDir(ctx, meta, settings)
+}
+
+func (s *Service) executionProjectDir(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings) (string, error) {
 	if settings != nil && s.pluginCreation != nil {
 		source, found, err := s.pluginCreation.ThreadSourceScope(ctx, meta, settings.ThreadID)
 		if err != nil {
@@ -35,7 +63,7 @@ func (s *Service) executionWorkingDir(ctx context.Context, meta *session.Meta, s
 			return directory, nil
 		}
 	}
-	return threadWorkingDir(settings)
+	return settings.WorkingDir, nil
 }
 
 // Sidebar membership is product policy, derived only from durable project

@@ -240,6 +240,30 @@ func prepareTaskFiles(state, thread string) (taskFileSpace, error) {
 	}
 	return taskFiles(realState, thread)
 }
+
+func existingTaskFiles(state, thread string) (taskFileSpace, error) {
+	root, err := openTaskFileRoot(state, thread, false)
+	if err != nil {
+		return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
+	}
+	defer root.Close()
+	if err := verifyThreadWorkspaceOwner(root, thread); err != nil {
+		return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
+	}
+	for _, name := range []string{"scratch", "staging"} {
+		dir, err := openTaskDirectory(root, name, false)
+		if err != nil {
+			return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
+		}
+		dir.Close()
+	}
+	realState, err := filepath.EvalSymlinks(state)
+	if err != nil {
+		return taskFileSpace{}, err
+	}
+	return taskFiles(realState, thread)
+}
+
 func (r *run) prepareTaskFiles() (taskFileSpace, error) {
 	return r.prepareTaskFilesContext(context.Background())
 }
@@ -249,6 +273,17 @@ func (r *run) prepareTaskFilesContext(ctx context.Context) (taskFileSpace, error
 		return taskFileSpace{}, err
 	}
 	defer release()
+	state, err := filepath.EvalSymlinks(r.stateDir)
+	if err != nil {
+		return taskFileSpace{}, err
+	}
+	space, err := taskFiles(state, r.threadID)
+	if err != nil {
+		return taskFileSpace{}, err
+	}
+	if filepath.Clean(r.workingDir) == space.Scratch {
+		return existingTaskFiles(r.stateDir, r.threadID)
+	}
 	return prepareTaskFiles(r.stateDir, r.threadID)
 }
 func taskPathWithin(path, root string) bool {

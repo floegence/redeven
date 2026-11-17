@@ -47,6 +47,7 @@ ORDER BY name
 		"settings_updated_at_unix_ms",
 		"thread_id",
 		"working_dir",
+		"workspace_ready",
 	}
 	gotThreadSettingsColumns := schemaNamesForTest(t, store.db, `
 SELECT name

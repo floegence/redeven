@@ -65,7 +65,25 @@ func collectPromptWorkspaceContext(ctx context.Context, r *run, permission Flowe
 		workspace.Environment = promptEnvironmentFacts{PermissionType: permission}
 		return workspace
 	}
-	workspace.RepoRules, workspace.RepoRulesError = r.collectPromptRepoRuleFiles(ctx, workspace.Environment.WorkingDir)
+	ruleDirectory := workspace.Environment.WorkingDir
+	if r.stateDir != "" && r.threadID != "" {
+		state, err := filepath.EvalSymlinks(r.stateDir)
+		if err != nil {
+			workspace.RepoRulesError = err
+			return workspace
+		}
+		space, err := taskFiles(state, r.threadID)
+		if err != nil {
+			workspace.RepoRulesError = err
+			return workspace
+		}
+		if taskPathWithin(ruleDirectory, space.Root) {
+			ruleDirectory = r.projectDir
+		}
+	}
+	if ruleDirectory != "" {
+		workspace.RepoRules, workspace.RepoRulesError = r.collectPromptRepoRuleFiles(ctx, ruleDirectory)
+	}
 	return workspace
 }
 
@@ -220,6 +238,9 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 		}
 	}
 	runtimeLines := []string{"Tool execution environment: terminal_exec runs on the AI runtime host. A user-selected device may be different; selection does not route a command.", "- Working directory: " + workspace.Environment.WorkingDir}
+	if r.projectDir != "" {
+		runtimeLines = append(runtimeLines, "- Project directory: "+r.projectDir+". This is an explicit task target, not the default working directory or a permission grant. Use explicit paths or a command's cwd when working in this project.")
+	}
 	if threadID := strings.TrimSpace(r.threadID); threadID != "" {
 		runtimeLines = append(runtimeLines, "Current thread ID: "+threadID)
 	}
@@ -232,7 +253,7 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 			return nil, fmt.Errorf("%w: task files: %v", flruntime.ErrModelContextUnavailable, err)
 		}
 		runtimeLines = append(runtimeLines,
-			"- Task scratch directory: "+space.Scratch+" (FLOWER_SCRATCH_DIR)",
+			"- Task scratch directory: "+space.Scratch+" (FLOWER_SCRATCH_DIR). Each thread owns its independent directory; relative paths resolve from the working directory above. Historical paths remain historical facts and must not be silently substituted.",
 			"- Task staging directory: "+space.Staging+" (FLOWER_STAGING_DIR)",
 			"- Task file lifecycle: scratch and staging are retained across turns and removed by task-file cleanup or conversation deletion. Files outside the task directories are excluded from this cleanup.",
 		)

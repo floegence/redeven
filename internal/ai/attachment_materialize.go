@@ -57,7 +57,7 @@ func (r *run) toolAttachmentMaterialize(ctx context.Context, meta *session.Meta,
 		}
 		reader, name, mime, size, digest = file, opened.Upload.Info.Name, opened.Upload.Info.DetectedMediaType, opened.Upload.Info.SizeBytes, opened.Upload.Info.ContentSHA256
 	}
-	space, err := prepareTaskFiles(r.stateDir, r.threadID)
+	space, err := r.prepareTaskFilesContext(ctx)
 	if err != nil {
 		return nil, err
 	}

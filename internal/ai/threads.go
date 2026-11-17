@@ -54,17 +54,6 @@ func threadPermissionType(th *threadstore.ThreadSettings) (FlowerPermissionType,
 	return permissionType, nil
 }
 
-func threadWorkingDir(th *threadstore.ThreadSettings) (string, error) {
-	if th == nil {
-		return "", errors.New("thread working directory settings are missing")
-	}
-	workingDir := strings.TrimSpace(th.WorkingDir)
-	if workingDir == "" {
-		return "", errors.New("thread working directory setting is empty")
-	}
-	return workingDir, nil
-}
-
 func (s *Service) threadViewFromRecord(ctx context.Context, th *threadstore.ThreadSettings, current flruntime.ThreadView, summary *flruntime.ThreadSummary) (ThreadView, error) {
 	view, err := s.threadViewFromRuntimeCurrent(ctx, th, current, summary)
 	if err != nil {
@@ -87,7 +76,10 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 	if err != nil {
 		return ThreadView{}, err
 	}
-	workingDir, err := threadWorkingDir(th)
+	workingDir := th.WorkingDir
+	if th.WorkspaceReady {
+		workingDir, err = s.threadWorkspacePath(th.ThreadID)
+	}
 	if err != nil {
 		return ThreadView{}, err
 	}
@@ -105,6 +97,8 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 		ModelID:            strings.TrimSpace(th.ModelID),
 		PermissionType:     permissionTypeString(permissionType),
 		WorkingDir:         workingDir,
+		ProjectDir:         th.WorkingDir,
+		ThreadWorkspace:    th.WorkspaceReady,
 		RunStatus:          string(RunStateIdle),
 		ReasoningSelection: reasoningSelection,
 		// Model capability is live catalog state. Read projections preserve the
@@ -767,11 +761,11 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 		return threadstore.ThreadSettings{}, err
 	}
 	workingDir := strings.TrimSpace(req.WorkingDir)
-	if workingDir == "" {
-		workingDir = preferences.WorkingDir
+	if req.TessivenCanvasID != "" {
+		workingDir = ""
 	}
-	if workingDir == "" {
-		workingDir = strings.TrimSpace(s.agentHomeDir)
+	if workingDir == "" && req.TessivenCanvasID == "" && req.automationWork == nil && req.pluginDraftID == "" {
+		workingDir = preferences.WorkingDir
 	}
 	scope := s.scope
 	if req.managedSource != nil {
@@ -781,9 +775,11 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 			return threadstore.ThreadSettings{}, err
 		}
 	}
-	workingDir, err = validateThreadWorkingDir(workingDir, scope)
-	if err != nil {
-		return threadstore.ThreadSettings{}, err
+	if workingDir != "" {
+		workingDir, err = validateThreadWorkingDir(workingDir, scope)
+		if err != nil {
+			return threadstore.ThreadSettings{}, err
+		}
 	}
 	now := time.Now().UnixMilli()
 	return threadstore.ThreadSettings{
@@ -904,6 +900,44 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 	}
 	if err := s.admitTessivenThread(ctxOrBackground(ctx), t.ThreadID, req.TessivenCanvasID); err != nil {
 		return nil, err
+	}
+	existingWorkspace, err := db.GetThreadSettingsByCanonicalThreadID(ctx, t.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	if existingWorkspace == nil {
+		if err := s.prepareThreadWorkspace(&t); err != nil {
+			return nil, err
+		}
+	} else {
+		t.WorkspaceReady = existingWorkspace.WorkspaceReady
+		// Pre-v14 initial-command receipts compared the effective project/home
+		// path. Preserve that comparison only for an existing legacy identity.
+		originalAuthority, err := db.GetExecutionAuthority(ctx, clientRequestID)
+		if err != nil {
+			return nil, err
+		}
+		legacyCreate := !existingWorkspace.WorkspaceReady || originalAuthority != nil && !originalAuthority.ThreadWorkspace
+		if legacyCreate && req.managedSource == nil {
+			legacy := t.WorkingDir
+			if req.TessivenCanvasID != "" {
+				legacy = strings.TrimSpace(req.WorkingDir)
+				if legacy == "" {
+					preferences, err := s.conversationPreferencesForCreate(ctx, meta)
+					if err != nil {
+						return nil, err
+					}
+					legacy = preferences.WorkingDir
+				}
+			}
+			if legacy == "" {
+				legacy = s.agentHomeDir
+			}
+			t.WorkingDir, err = validateThreadWorkingDir(legacy, s.scope)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := db.AdoptCanonicalRootSettings(ctxOrBackground(ctx), t); err != nil {
 		return nil, err
@@ -1217,7 +1251,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
 			return nil, ErrThreadBusy
 		}
-		if err = inheritForkTaskFiles(ctxOrBackground(ctx), s.stateDir, sourceThreadID, current.ThreadID.String(), clientRequestID, strings.TrimSpace(req.SourceItemID)); err != nil {
+		if err = inheritForkTaskFiles(ctxOrBackground(ctx), s.stateDir, sourceThreadID, current.ThreadID.String(), clientRequestID, strings.TrimSpace(req.SourceItemID), source.WorkspaceReady); err != nil {
 			return nil, err
 		}
 	}
@@ -1225,6 +1259,13 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	now := time.Now().UnixMilli()
 	forked := *source
 	forked.ThreadID = current.ThreadID.String()
+	if existing == nil {
+		if err := s.prepareThreadWorkspace(&forked); err != nil {
+			return nil, err
+		}
+	} else {
+		forked.WorkspaceReady = existing.WorkspaceReady
+	}
 	forked.PinnedAtUnixMs = 0
 	forked.PinRank = 0
 	forked.SettingsCreatedAtUnixMs = now

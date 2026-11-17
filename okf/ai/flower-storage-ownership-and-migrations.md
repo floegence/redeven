@@ -51,6 +51,10 @@ A read-state failure cannot become a core Runtime constructor failure or a synth
 
 Redeven also owns the [Agent Plugins registry](flower-agent-plugins.md), snapshots and installation data. Its schema-1 SQLite store is separate from canonical conversation history; credential references resolve through SecretsStore schema 4. Neither owner decodes Floret records.
 
+## Thread directories
+
+Product schema 13→14 adds `workspace_ready` and `thread_workspace` to existing product settings/authority. [Working files](flower-task-files.md) owns placement and lifecycle. Migration preserves historical paths and execution configuration; historical authorities keep their directory mode, while new commands use thread-owned scratch. This is Redeven filesystem policy, with no Floret schema or upstream API change.
+
 ## Execution configuration
 Product schema 11 to 12 adds bounded execution configuration to the existing
 admission authority. It retains original provider/model and RunOptions for

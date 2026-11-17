@@ -190,3 +190,13 @@ describe('filterFlowerThreadItems', () => {
     expect(result[0].thread_id).toBe('a');
   });
 });
+
+it('groups thread-owned working directories by their explicit project', () => {
+  const groups = groupFlowerThreadsByDirectory([
+    thread({ thread_id: 'a', working_dir: '/state/task-files/a/scratch', project_dir: '/project', thread_workspace: true }),
+    thread({ thread_id: 'b', working_dir: '/state/task-files/b/scratch', project_dir: '/project', thread_workspace: true }),
+    thread({ thread_id: 'c', working_dir: '/state/task-files/c/scratch', thread_workspace: true }),
+  ], []);
+  expect(groups.find(group => group.path === '/project')?.threads.map(item => item.thread_id)).toEqual(['a', 'b']);
+  expect(groups.find(group => group.path === '')?.threads.map(item => item.thread_id)).toEqual(['c']);
+});

@@ -51,7 +51,7 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 		return err
 	}
 	settings.PermissionType = permissionType
-	if settings.ThreadID == "" || settings.EndpointID == "" || settings.NamespacePublicID == "" || settings.ModelID == "" || settings.WorkingDir == "" {
+	if settings.ThreadID == "" || settings.EndpointID == "" || settings.NamespacePublicID == "" || settings.ModelID == "" {
 		return errors.New("canonical root adoption settings are incomplete")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -77,10 +77,10 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 	}
 	now := time.Now().UnixMilli()
 	_, err = tx.ExecContext(ctx, `INSERT INTO ai_thread_settings(
-		thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir,
+		thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready,
 		pinned_at_unix_ms, settings_created_at_unix_ms, settings_updated_at_unix_ms
-	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
-		settings.NamespacePublicID, settings.ModelID, settings.ReasoningSelectionJSON, settings.PermissionType, settings.WorkingDir,
+	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
+		settings.NamespacePublicID, settings.ModelID, settings.ReasoningSelectionJSON, settings.PermissionType, settings.WorkingDir, settings.WorkspaceReady,
 		now, now)
 	if err != nil {
 		return err

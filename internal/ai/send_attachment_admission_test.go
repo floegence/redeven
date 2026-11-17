@@ -56,7 +56,7 @@ func TestExistingThreadClaimsStagedAttachmentBeforeAdmission(t *testing.T) {
 			}
 			if invalid == "initial" {
 				req.ThreadID, req.ClientRequestID = "", ""
-				req.Create = &CreateThreadRequest{ClientRequestID: scopeTarget, Title: "initial attachment", ModelID: thread.ModelID, WorkingDir: thread.WorkingDir}
+				req.Create = &CreateThreadRequest{ClientRequestID: scopeTarget, Title: "initial attachment", ModelID: thread.ModelID, WorkingDir: thread.ProjectDir}
 			}
 			if invalid == "missing_scope" {
 				req.StagingScopeID = ""

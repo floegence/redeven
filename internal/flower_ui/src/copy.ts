@@ -622,6 +622,7 @@ export type FlowerSurfaceCopy = Readonly<{
     sendAcceptedSyncing: string;
     preparingSend: string;
     sendFailed: string;
+    threadWorkspaceUnavailable: string;
     pluginWorkspaceUnavailable: string;
     sendUnknown: string;
     sendUnknownDescription: string;
@@ -912,6 +913,7 @@ export type FlowerSurfaceCopy = Readonly<{
     entryLabel: string;
     newChat: string;
     workingDirPickerHomeLabel: string;
+    projectDirectoryLabel: string;
     workingDirPickerTitle: string;
     workingDirPickerRecent: string;
     workingDirPickerConfirm: string;
@@ -1159,6 +1161,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     sendAcceptedSyncing: "Received, syncing",
     preparingSend: "Preparing message",
     sendFailed: "Send failed",
+    threadWorkspaceUnavailable: "The conversation working folder is unavailable. Your message was not submitted. Restore the folder, then retry.",
     pluginWorkspaceUnavailable: "The plugin source folder is unavailable. Your message was not submitted. Restore the workspace, then retry.",
     sendUnknown: "Confirmation needed",
     sendUnknownDescription: "The send result is unknown. Later messages are paused. Retry this same request or refresh the conversation.",
@@ -1503,7 +1506,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     entryLabel: 'Flower',
     newChat: 'New chat',
     workingDirPickerHomeLabel: 'Home',
-    workingDirPickerTitle: 'Select working directory',
+    projectDirectoryLabel: 'Project directory',
+    workingDirPickerTitle: 'Select project directory',
     workingDirPickerRecent: 'Recently used',
     workingDirPickerConfirm: 'Select',
   },

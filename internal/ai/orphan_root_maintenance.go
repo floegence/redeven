@@ -208,6 +208,9 @@ func (service *Service) AdoptOrphanCanonicalRoot(ctx context.Context, req AdoptO
 		ThreadID: req.ThreadID, EndpointID: req.EndpointID, NamespacePublicID: req.NamespacePublicID,
 		ModelID: req.ModelID, PermissionType: req.PermissionType, WorkingDir: req.WorkingDir,
 	}
+	if err := service.prepareThreadWorkspace(&settings); err != nil {
+		return 0, err
+	}
 	if err := service.threadsDB.AdoptCanonicalRootSettings(ctxOrBackground(ctx), settings); err != nil {
 		return 0, err
 	}
