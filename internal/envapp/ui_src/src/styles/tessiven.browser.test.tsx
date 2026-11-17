@@ -476,7 +476,7 @@ describe('Tessiven real graph interactions', () => {
     expect([...host.querySelectorAll('.floe-graph__edge')].map(edge => edge.parentElement!.getAttribute('data-graph-object')).sort())
       .toEqual(projectOverviewConnections(projected).edges.map(edge => edge.id).sort());
   });
-  it('preserves declared root layers and compacts layout across collapse and expand', async () => {
+  it('preserves declared root layers and their positions across collapse and expand', async () => {
     const document = structuredClone(hadoopDocument) as Version['document'];
     mount(10, { ...fixture(), document });
     await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(10);
@@ -495,7 +495,7 @@ describe('Tessiven real graph interactions', () => {
     expect([group('g-coord').style.left, group('g-coord').style.top]).toEqual(anchor);
     const collapsedRank = rank();
     expect(collapsedRank.every((value, index) => index === 0 || collapsedRank[index - 1]! < value)).toBe(true);
-    expect(Math.max(...collapsedRank) - Math.min(...collapsedRank)).toBeLessThan(fullBounds);
+    expect(Math.max(...collapsedRank) - Math.min(...collapsedRank)).toBe(fullBounds);
     await page.getByRole('button', { name: 'Expand group' }).click();
     await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(10);
     await expect.poll(() => Number.parseFloat(group('g-coord').style.width)).toBe(expandedWidth);

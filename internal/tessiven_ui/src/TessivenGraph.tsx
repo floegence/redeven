@@ -128,8 +128,6 @@ export function TessivenGraph(props: {
   const engine = createGraphLayoutEngine();
   let generation = 0,
     initialized = !!props.browseState;
-  let previousExpanded = new Set(expanded());
-  let positionMode: 'preferred' | 'compact' = 'preferred';
   let host: HTMLDivElement | undefined;
   const zoomAt = (factor: number, x: number, y: number, dx = 0, dy = 0) => {
     close();
@@ -273,36 +271,26 @@ export function TessivenGraph(props: {
   createEffect(() => {
     const projected = requestedProjection();
     props.onRenderState?.('loading');
-    const currentExpanded = expanded();
-    if (
-      currentExpanded.size !== previousExpanded.size ||
-      [...currentExpanded].some(id => !previousExpanded.has(id))
-    ) positionMode = 'compact';
-    previousExpanded = new Set(currentExpanded);
     const input = projected.graph;
     untrack(resetConnections);
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     const id = ++generation;
     setLayoutPending(true);
-    const anchor = untrack(() => {
-      const previous = layout().nodes;
-      const selectedNode = previous.find(node => node.id === selected()?.id);
-      const selectedVisible = projected.graph.nodes.some(node => node.id === selectedNode?.id);
-      const target = selectedVisible
-        ? selectedNode
-        : selectedNode?.parentId
-          ? previous.find(node => node.id === selectedNode.parentId)
-          : undefined;
-      return target && projected.graph.nodes.some(node => node.id === target.id) ? target : undefined;
-    });
+    const options = projectLayoutOptions(props.version.view.model, projected);
+    const previous = untrack(layout);
+    if (previous.nodes.length) {
+      // Browsing changes preserve the spatial map. Published preferred placement
+      // separates only collisions; freshly revealed children follow their parent.
+      const visible = new Set(input.nodes.map(node => node.id));
+      options.positions = previous.nodes.filter(node => visible.has(node.id))
+        .map(node => ({ nodeId: node.id, x: node.x, y: node.y }));
+      options.layers = undefined;
+    }
     void engine
       .layout(input, {
-        ...projectLayoutOptions(props.version.view.model, projected, positionMode),
+        ...options,
         routing: 'none',
-        anchor: anchor
-          ? { nodeId: anchor.id, position: { x: anchor.x, y: anchor.y } }
-          : undefined,
       })
       .then(async (geometry) => {
         if (id !== generation) return;
@@ -534,7 +522,6 @@ export function TessivenGraph(props: {
   }
   function updateServiceScope(scope: NodeServiceScope) {
     if (scope === serviceScope()) return;
-    positionMode = 'compact';
     close();
     if (props.onSelectionChange) select(null);
     setServiceScope(scope);
