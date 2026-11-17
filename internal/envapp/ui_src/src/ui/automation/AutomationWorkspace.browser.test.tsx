@@ -98,6 +98,10 @@ vi.mock("../services/sessionHTTP", () => ({
     options: { method: string; body?: string },
   ) => {
     state.calls.push(path);
+    if (path.endsWith("/file-content")) {
+      const content = "<h1>Retained report</h1>";
+      return { bytes: btoa(content), size: content.length, next_offset: content.length, version: "report-1", media_type: "text/html" };
+    }
     if (path.endsWith("/options"))
       return {
         models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model" }],
@@ -330,7 +334,6 @@ async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, s
         ready={typeof ready === "function" ? ready() : ready}
         canWrite={typeof canWrite === "function" ? canWrite() : canWrite}
         storageKey="acceptance"
-        previewFile={path => state.previews.push(path)}
         renderFlower={renderTestFlower}
       /></GlobalFlowerContextMenu>
     ),
@@ -1549,7 +1552,7 @@ it("keeps read-only authorization and schedule controls inert", async () => {
 
 it.each(["light", "dark"])("edits a generic workflow with nested steps, references and precise connections in %s", async theme => {
   document.documentElement.classList.toggle("dark", theme === "dark");
-  state.saved = { format: 2, title: "Morning research", goal: "Research and create files", model: "provider/model", working_directory: "/work", output_directory: "/runs", max_concurrent: 3, timeout_seconds: 600, allow_partial: false, nodes: [
+  state.saved = { format: 2, title: "Morning research", goal: "Research and create files", model: "provider/model", working_directory: "/work", max_concurrent: 3, timeout_seconds: 600, allow_partial: false, nodes: [
     { id: "research", title: "Research", kind: "task", instruction: "Discover relevant sources", depends_on: [] },
     { id: "parallel", title: "Verify sources", kind: "parallel", depends_on: [], concurrency: 3, steps: [{ id: "read", title: "Read", kind: "task", instruction: "Read the assigned source", depends_on: [] }, { id: "verify", title: "Verify", kind: "task", instruction: "Verify the evidence", depends_on: ["read"] }] },
   ] };
@@ -1623,7 +1626,14 @@ it("collects typed manual input and previews actual run files", async () => {
   await page.getByRole("button", { name: "Files", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "report.html", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "report.html", exact: true }).click();
-  expect(state.previews).toEqual(["/runs/flow/large/outputs/report.html"]);
+  await expect.element(page.getByRole("dialog", { name: "report.html", exact: true })).toBeVisible();
+  await expect.poll(() => state.calls.some(path => path.endsWith("/runs/large/file-content"))).toBe(true);
+  expect(state.previews).toEqual([]);
+  await expect.poll(() => document.querySelector('.flower-task-file-preview-dialog iframe')).not.toBeNull();
+  await page.screenshot({ path: "__screenshots__/managed-run-file-preview-light.png" });
+  document.documentElement.classList.add("dark");
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  await page.screenshot({ path: "__screenshots__/managed-run-file-preview-dark.png" });
 });
 
 it("preserves run input drafts and makes defaults and cleared optional fields match the submitted input", async () => {
@@ -1704,7 +1714,8 @@ it("shows large run directories in batches and retains the visible batch on refr
   expect(page.getByRole("button", { name: "result-0000.txt", exact: true }).element()).toBe(focused);
   expect(document.activeElement).toBe(focused);
   await page.getByRole("button", { name: "result-0501.txt", exact: true }).click();
-  expect(state.downloads.at(-1)).toContain("/runs/large/file");
+  await expect.element(page.getByRole("dialog", { name: "result-0501.txt", exact: true })).toBeVisible();
+  await expect.poll(() => state.calls.some(path => path.endsWith("/runs/large/file-content"))).toBe(true);
 });
 
 it("retains the selected run directory across status refresh and waits for workspace readiness", async () => {
@@ -2694,7 +2705,7 @@ it("shows bounded final outputs on the canvas and opens the selected real file",
   await expect.poll(() => host.querySelectorAll(".automation-output-file").length).toBe(6);
   const first = host.querySelector<HTMLButtonElement>(".automation-output-file")!;
   await userEvent.click(first);
-  expect(preview).toHaveBeenCalledWith("/runs/large/result-0000.txt");
+  expect(preview).toHaveBeenCalledWith("result-0000.txt");
   await page.getByRole("button", { name: "Show more files", exact: true }).click();
   expect(files).toHaveBeenCalledTimes(1);
   await userEvent.click(host.querySelector<HTMLButtonElement>(".automation-output-heading")!);
@@ -3488,4 +3499,16 @@ it.each(["read-only", "disconnected"] as const)("does not admit recovery for a %
  dispose=render(()=><I18nProvider><AutomationRunRecovery open run={failedRunFixture()} t={key=>automationText("en-US",key)} ready={mode!=="disconnected"} canWrite={mode!=="read-only"} onClose={()=>{}} onRetry={retry} onRefresh={async()=>{}}/></I18nProvider>,host);
  await expect.element(page.getByRole("button",{name:"Retry & continue",exact:true})).toBeDisabled();
  expect(retry).not.toHaveBeenCalled();
+});
+
+it("retains local draft edits while retiring their physical storage setting", async () => {
+  const definition = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research" };
+  definition.nodes = [{ id: "research", title: "Research", kind: "task", instruction: "Gather evidence" }, { id: "finish", title: "Finish", kind: "task", depends_on: ["research"] }];
+  state.saved = definition;
+  localStorage.setItem("acceptance:automation-draft:flow", JSON.stringify({ revision: 1, base: { ...definition, output_directory: "/old-runs" }, definition: { ...definition, title: "My retained draft", output_directory: "/old-runs" } }));
+  await mount(1200, true, false);
+  const cached = JSON.parse(localStorage.getItem("acceptance:automation-draft:flow")!);
+  expect(cached.definition.title).toBe("My retained draft");
+  expect(cached.definition).not.toHaveProperty("output_directory");
+  expect(cached.base).not.toHaveProperty("output_directory");
 });

@@ -57,7 +57,7 @@ func (s *Store) RetainFixedToolResult(r Run, a Attempt, data json.RawMessage) (s
 	if a.FixedInvocation == nil || !identityPattern.MatchString(a.ID) || !json.Valid(data) {
 		return "", ErrInvalid
 	}
-	root, err := workspaceRoot(r)
+	root, err := s.openWorkspace(r)
 	if err != nil {
 		return "", err
 	}

@@ -17,3 +17,10 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* An HTML document owns its colors. Transparent documents keep the browser's
+   light paper canvas instead of inheriting the surrounding application's theme. */
+.html-preview-frame {
+  color-scheme: light;
+  background-color: Canvas;
+}

@@ -595,6 +595,11 @@ func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, i
 	root := jsonValue(w.Definition.withNodeArray()).(map[string]any)
 	inverse := []EditOperation{}
 	for i, op := range req.Operations {
+		// Retained undo receipts may contain the retired placement field.
+		// Their business edits remain usable without restoring physical roots.
+		if internal && len(op.Target.NodePath) == 0 && op.Path == "/output_directory" {
+			continue
+		}
 		undo, e := applyEdit(root, op, internal)
 		if e != nil {
 			return EditReceipt{}, &EditError{Operation: i, Target: op.Target, Path: op.Path, Reason: e.Error()}
@@ -680,6 +685,8 @@ func pointerKey(key string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(key, "~", "~0"), "/", "~1")
 }
 func DiffDefinitions(before, after Definition) []DefinitionChange {
+	before.OutputDirectory = ""
+	after.OutputDirectory = ""
 	out := []DefinitionChange{}
 	var walk func(any, bool, any, bool, EditTarget, string)
 	walk = func(a any, ae bool, b any, be bool, target EditTarget, path string) {

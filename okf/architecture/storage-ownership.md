@@ -3,7 +3,7 @@ type: Storage Contract
 title: Product storage placement and lifecycle
 tags: [storage, desktop, plugins, skills, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -44,6 +44,12 @@ Plugin Center and Flower diagnostics remain independent; retired snapshots have 
 Move SQLite/sidecars opaquely; orphan sidecars fail. Explicit shared-skills copies retain originals; rewrite only product path metadata. The journal binds original bytes, source fingerprints and selected lexical/canonical prefix; external scope remains separate and source arguments must match. Fence admission until verified completion; interrupted moves/publication resume. Preserve interrupted copy stages: inspect, move outside the Environment without deletion, rerun/revalidate. Never invoke at startup; retain the guard while relocation is pending.
 
 `scripts/repair_prerelease_plugin_threads.py --state-dir <absolute> --bindings <json>` previews one-time post-relocation repair. Export bindings through the released owner API. Apply locks Runtime/author, verifies exact host DB kinds/versions and atomically updates matching directories only. Unknown state, unrelated paths or missing bindings fail unchanged; repeat is a no-op. Preserve frozen launches, other settings and upstream stores. Never invoke at startup.
+
+## Automation run relocation
+
+New automation runs use apps/automation/runs under the selected Environment, not Home/project defaults. Storage inspection accounts this location once and its Open action routes to Automation; external project/export files remain separately owned.
+
+`scripts/relocate_automation_workspaces.py --state-dir <absolute>` previews exact retained run directories; --apply requires stopped Runtime/automation owner locks. All runs/attempts must be terminal. Verify identity markers, ordinary unique files, nonlinked paths and disjoint roots; unknown database formats, changed sources and conflicting targets stop unchanged. The durable apps/automation/workspace-relocation.json journal fences Store startup until complete. Copy/flush/verify before publishing files and exact product run/attempt paths; preserve original definition/result/history bytes. previous_directory is an exact read alias, never a write redirect. Retain revisions of frozen effects; advance run/context revisions for changed location metadata. Cleanup verifies surviving source entries against the original inventory and never removes parents or siblings; interrupted copy/publication/cleanup resumes under the same locks. No startup relocation, generic cleanup or upstream store editing. Completed journals remain audit evidence.
 
 ## Upstream format boundary
 

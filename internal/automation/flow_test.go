@@ -17,7 +17,7 @@ func flowFixture(t *testing.T, nodes []Node) (*Store, *Engine, Run) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	d := Definition{Format: FlowFormat, Title: "Generic work", Goal: "Complete arbitrary work", Model: "test/model", WorkingDirectory: t.TempDir(), OutputDirectory: t.TempDir(), Nodes: nodes, MaxConcurrent: 3, TimeoutSeconds: 300}
+	d := Definition{Format: FlowFormat, Title: "Generic work", Goal: "Complete arbitrary work", Model: "test/model", WorkingDirectory: t.TempDir(), Nodes: nodes, MaxConcurrent: 3, TimeoutSeconds: 300}
 	w, err := s.Create(t.Context(), testOwner, "flow", d)
 	if err != nil {
 		t.Fatal(err)

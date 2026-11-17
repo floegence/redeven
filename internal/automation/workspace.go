@@ -41,8 +41,11 @@ func workspaceRoot(r Run) (*os.Root, error) {
 	return root, nil
 }
 func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
+	if err := s.checkWorkspacePath(r); err != nil {
+		return err
+	}
 	if r.WorkspaceReady {
-		root, err := workspaceRoot(r)
+		root, err := s.openWorkspace(r)
 		if root != nil {
 			root.Close()
 		}
@@ -60,7 +63,7 @@ func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
 			return err
 		}
 	}
-	root, err := workspaceRoot(r)
+	root, err := s.openWorkspace(r)
 	if err != nil {
 		return err
 	}
@@ -192,7 +195,7 @@ func captureReferences(d *Definition) error {
 	return nil
 }
 func (s *Store) prepareAttempt(ctx context.Context, o Owner, r Run, a Attempt, n Node) (Run, Attempt, error) {
-	root, err := workspaceRoot(r)
+	root, err := s.openWorkspace(r)
 	if err != nil {
 		return r, a, err
 	}
@@ -225,7 +228,7 @@ func (s *Store) Files(ctx context.Context, o Owner, id, path string) ([]Workspac
 	if err != nil {
 		return nil, err
 	}
-	root, err := workspaceRoot(r)
+	root, err := s.openWorkspace(r)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +271,7 @@ func (s *Store) File(ctx context.Context, o Owner, id, path string) (*os.File, e
 	if err != nil {
 		return nil, err
 	}
-	root, err := workspaceRoot(r)
+	root, err := s.openWorkspace(r)
 	if err != nil {
 		return nil, err
 	}
@@ -295,6 +298,7 @@ func (r Run) ReferenceBrief() string {
 	refs := definitionReferences(r.Definition)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Run files: %s\nInputs: %s\nWrite intermediate work inside the assigned attempt directory; shared/ is explicitly shared and outputs/ contains deliverables. Project/source directory: %s. These directories do not constitute an OS sandbox.\nRun input and reference manifest: inputs/input.json and inputs/references.json. Manifest digests describe captured bytes; URL/directory entries describe the location, not fetched remote contents.\n", r.Directory, filepath.Join(r.Directory, "inputs"), r.Definition.WorkingDirectory)
+	b.WriteString(r.RelocationBrief())
 	for _, scope := range slices.Sorted(maps.Keys(refs)) {
 		values := refs[scope]
 		for _, ref := range values {
@@ -349,4 +353,108 @@ func definitionMaterials(d Definition) map[string]json.RawMessage {
 	}
 	walk(d.Nodes, "nodes")
 	return out
+}
+
+// FileRelativePath resolves exact current or explicitly migrated run locations.
+// It never guesses a filename or rewrites evidence retained in model history.
+func (r Run) FileRelativePath(path string) (string, bool) {
+	if !filepath.IsAbs(path) {
+		return "", false
+	}
+	directories := []string{r.Directory, r.PreviousDirectory}
+	if real, err := filepath.EvalSymlinks(r.Directory); err == nil {
+		directories = append(directories, real)
+	}
+	for _, directory := range directories {
+		if directory == "" {
+			continue
+		}
+		relative, err := filepath.Rel(directory, filepath.Clean(path))
+		if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return filepath.ToSlash(relative), true
+		}
+	}
+	return "", false
+}
+
+// ManagedWorkspace distinguishes host placement from retained external roots.
+func (s *Store) ManagedWorkspace(r Run) bool {
+	relative, err := filepath.Rel(s.workspaceRoot, r.Directory)
+	return err == nil && relative != "." && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}
+
+// WorkspaceScope validates existing ownership before granting the exact run tree.
+func (s *Store) WorkspaceScope(r Run) (parent, directory string, err error) {
+	root, err := s.openWorkspace(r)
+	if err != nil {
+		return "", "", err
+	}
+	root.Close()
+	parent = s.workspaceRoot
+	if relative, e := filepath.Rel(parent, r.Directory); e != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		parent = filepath.Dir(r.Directory) // Retained pre-relocation workspace.
+	}
+	return parent, r.Directory, nil
+}
+
+// Offline relocation owns a durable admission fence until files and metadata agree.
+func checkWorkspaceRelocation(directory string) error {
+	path := filepath.Join(directory, "workspace-relocation.json")
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("automation relocation journal must be a regular file")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var record struct {
+		Version int    `json:"version"`
+		Status  string `json:"status"`
+	}
+	if json.Unmarshal(data, &record) != nil || record.Version != 1 || record.Status != "complete" {
+		return fmt.Errorf("automation workspace relocation is pending; stop the Environment and resume scripts/relocate_automation_workspaces.py --state-dir %q --apply", filepath.Dir(filepath.Dir(directory)))
+	}
+	return nil
+}
+
+func (s *Store) checkWorkspacePath(r Run) error {
+	relative, err := filepath.Rel(s.workspaceRoot, r.Directory)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return nil
+	}
+	path := s.workspaceRoot
+	for _, component := range append([]string{""}, strings.Split(relative, string(filepath.Separator))...) {
+		path = filepath.Join(path, component)
+		info, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("managed run path is not an owned directory: %w", ErrInvalid)
+		}
+	}
+	return nil
+}
+func (s *Store) openWorkspace(r Run) (*os.Root, error) {
+	if err := s.checkWorkspacePath(r); err != nil {
+		return nil, err
+	}
+	return workspaceRoot(r)
+}
+
+func (r Run) RelocationBrief() string {
+	if r.PreviousDirectory == "" {
+		return ""
+	}
+	return fmt.Sprintf("Run storage was explicitly relocated from %s to %s. Retained evidence may name the old location; resolve its run-relative files under the current directory. Never replay old absolute writes or change fixed tool arguments based on this notice.\n", r.PreviousDirectory, r.Directory)
 }

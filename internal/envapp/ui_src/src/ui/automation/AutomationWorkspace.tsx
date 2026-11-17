@@ -1,3 +1,4 @@
+import { AutomationFilePreview, type AutomationFileTarget } from "./AutomationFilePreview";
 import { createFlowerAskScope } from "../../../../../flower_ui/src/FlowerAskScope";
 import type { FlowerEmbeddedConversation } from "../../../../../flower_ui/src/FlowerSurface";
 import { flowerPageContextSnapshot } from "../../../../../flower_ui/src/flowerPageContext";
@@ -91,7 +92,7 @@ import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationControlEditor } from "./AutomationControlEditor";
 import { AutomationRunInput } from "./AutomationRunInput";
 import { AutomationRunRecovery } from "./AutomationRunRecovery";
-import { AutomationRunCanvas } from "./AutomationRunCanvas";
+import { AutomationRunCanvas, type AutomationRunFlowerSurfaceProps } from "./AutomationRunCanvas";
 import { editorCanvasGraph } from "./canvasLayout";
 import { AutomationRunHeader } from "./AutomationRunHeader";
 import { AutomationRuns } from "./AutomationRuns";
@@ -119,15 +120,20 @@ export type AutomationWorkspaceProps = {
   storageKey: string;
   defaultDirectory?: string;
   selectDirectory?: (current: string, onSelect: (path: string) => void) => void;
-  openFiles?: (path: string) => void;
-  previewFile?: (path: string) => void;
   renderFlower?: (props: AutomationFlowerSurfaceProps) => JSX.Element;
-  renderRunFlower?: (props: Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute">) => JSX.Element;
+  renderRunFlower?: (props: AutomationRunFlowerSurfaceProps) => JSX.Element;
 };
 const terminal = (state: string) =>
   ["completed", "failed", "partial", "canceled"].includes(state);
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+function editableDefinition(value: Definition): Definition {
+  const draft = clone(value) as Definition & { output_directory?: unknown };
+  delete draft.output_directory;
+  return draft;
+}
+
 export function AutomationWorkspace(props: AutomationWorkspaceProps) {
+  const [filePreview, setFilePreview] = createSignal<AutomationFileTarget>();
   const i18n = useI18n(),
     t = (key: string) => automationText(i18n.locale(), key),
     surfaceCopy = () => automationSurfaceMessages[i18n.locale()],
@@ -281,6 +287,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const selectedCanvasID = createMemo(() => selected() ? canvasID() : "");
   const [runs, setRuns] = createStore<RunSummary[]>([]);
   const [runPage, setRunPage] = createSignal("execution");
+  const [runFilesPath, setRunFilesPath] = createSignal("");
   const [historyCursors, setHistoryCursors] = createSignal<string[]>([""]);
   const [nextRunCursor, setNextRunCursor] = createSignal("");
   const [historyLoaded, setHistoryLoaded] = createSignal(false);
@@ -292,6 +299,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [run, setRun] = createSignal<Run>(),
     [error, setError] = createSignal(""),
     [busy, setBusy] = createSignal(false);
+  createEffect(on(() => [run()?.id, props.storageKey, ready()], () => setFilePreview(undefined)));
   const [panel, setPanel] = createSignal<
       "schedule" | "grant" | "reviewChanges" | "savedChanges" | ""
     >(""),
@@ -525,8 +533,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       base?: Definition;
     } | null;
     setBaseRevision(cached?.revision ?? item.revision);
-    setDraftBase(cached?.base ? clone(cached.base) : cached?.revision && cached.revision!==item.revision ? undefined : clone(item.definition));
-    setDraft(clone(cached?.definition ?? item.definition));
+    setDraftBase(cached?.base ? editableDefinition(cached.base) : cached?.revision && cached.revision!==item.revision ? undefined : clone(item.definition));
+    setDraft(editableDefinition(cached?.definition ?? item.definition));
     const openingDefinition = JSON.stringify(draft());
     setAllowedTools(item.plugin ? "" : item.definition.format === 2 ? "web_search_pages, web_fetch, file_read, file_write" : "web_search_pages, web_fetch");
     setVersionsOpen(false);
@@ -1048,7 +1056,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const path = issuePath(issue);
     let nodes = draft()?.nodes ?? [], title = t("workflow");
     for (const id of path) { const target = nodes.find(node => node.id === id); if (!target) break; title = target.title; nodes = target.steps ?? []; }
-    const fields: Record<string, string> = { working_directory: "directory", output_directory: "flow.outputDirectory", max_concurrent: "concurrency", timeout_seconds: "timeout", output_schema: "outputFormat", depends_on: "dependencies", nodes: "canvas" };
+    const fields: Record<string, string> = { working_directory: "directory", max_concurrent: "concurrency", timeout_seconds: "timeout", output_schema: "outputFormat", depends_on: "dependencies", nodes: "canvas" };
     return `${title} · ${t(fields[issue.field] ?? issue.field)}`;
   }
   function locateIssue(issue: ValidationIssue) {
@@ -1619,7 +1627,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     onWorkflow={flow()?.archived ? undefined : () => { setGlobalRun(false); showHistory(); setTab("canvas"); }} />
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
                     <AutomationRunCanvas run={current()} active={tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
-                      ready={ready()} onPreview={props.previewFile} onOpenDirectory={props.openFiles} onFiles={() => setRunPage("files")} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void refreshRuns().catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
+                      ready={ready()} onPreview={path => setFilePreview({ runID: current().id, path })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void refreshRuns().catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
                   <Show when={runPage() === "context"}>
                     <section class="automation-run-context" aria-label={t("context")}>
@@ -1645,7 +1653,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   <Show when={runPage() === "files"}>
                     <div class="automation-run-file-view">
                       <Show when={current().definition.format === 2} fallback={<AutomationArtifacts run={current()} locale={i18n.locale()} busy={busy()} t={t} onDownload={(id, artifactID) => void action(() => downloadArtifact(id, artifactID))} />}>
-                        <AutomationRunFiles ready={ready()} onPreview={props.previewFile} run={current()} t={t} onOpen={props.openFiles} />
+                        <AutomationRunFiles ready={ready()} onPreview={path => setFilePreview({ runID: current().id, path })} run={current()} t={t} initialPath={runFilesPath()} />
                       </Show>
                     </div>
                   </Show>
@@ -2644,6 +2652,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </Button>
         </div>
       </Show>
+      <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}><AutomationFilePreview target={filePreview()} onClose={() => setFilePreview(undefined)} /></DialogPlacementProvider>
       <Show when={busy()}>
         <div
           class="sr-only"

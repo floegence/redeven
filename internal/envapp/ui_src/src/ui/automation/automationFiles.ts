@@ -1,0 +1,59 @@
+import { loadFlowerTaskFile, openFlowerTaskFile, type FlowerTaskFileChunk } from "../downloads/flowerTaskFileDownload";
+import type { DownloadManager } from "../downloads/types";
+import type { FlowerSurfaceAdapter } from "../../../../../flower_ui/src";
+import { request, type Run } from "./api";
+
+export type AutomationFileTarget = { runID: string; path: string };
+export const readAutomationFile = (target: AutomationFileTarget, offset: number, signal: AbortSignal) =>
+  request<FlowerTaskFileChunk>(`/runs/${target.runID}/file-content`, { path: target.path, offset }, signal);
+
+export function downloadAutomationFile(manager: DownloadManager, selected: AutomationFileTarget) {
+  const target = { ...selected };
+  return manager.enqueue({ origin: "file_preview", entryKind: "file", source: {
+    kind: "automation_file", runID: target.runID, path: target.path, name: target.path.split("/").at(-1) || "file",
+    open: signal => openFlowerTaskFile(offset => readAutomationFile(target, offset, signal), signal),
+  } });
+}
+
+
+// These aliases are navigation facts only. The run endpoint reauthorizes the
+// owner and opens the relative path through its retained workspace handle.
+export function automationRelativePath(run: Pick<Run, "directory" | "previous_directory">, path: string): string | undefined {
+  for (const root of [run.directory, run.previous_directory]) {
+    if (!root || path !== root && !path.startsWith(root + "/")) continue;
+    const relative = path.slice(root.length + 1);
+    if (relative.split("/").some(part => part === ".." || part === ".") || [...relative].some(char => char === '\\' || char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return undefined;
+    return relative;
+  }
+  return undefined;
+}
+
+export function automationFileNavigation(
+  run: () => Run,
+  defaults: Pick<FlowerSurfaceAdapter, "loadMessageFile" | "openMessageFile">,
+  actions: { onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void },
+): Pick<FlowerSurfaceAdapter, "loadMessageFile" | "openMessageFile"> {
+  return {
+    loadMessageFile: async input => {
+      const current = run(), path = automationRelativePath(current, input.path);
+      if (path === undefined) {
+        if (!defaults.loadMessageFile) throw new Error("File preview is unavailable.");
+        return defaults.loadMessageFile(input);
+      }
+      const target = { runID: current.id, path };
+      const blob = await loadFlowerTaskFile(path, offset => readAutomationFile(target, offset, input.signal), input.signal);
+      // Flower's inline HTML contract consumes inert source, never a document URL.
+      return /\.html?$/iu.test(path) ? new Blob([blob], { type: "text/plain" }) : blob;
+    },
+    openMessageFile: async input => {
+      input.signal?.throwIfAborted();
+      const path = automationRelativePath(run(), input.path);
+      if (path === undefined) {
+        if (!defaults.openMessageFile) throw new Error("File preview is unavailable.");
+        return defaults.openMessageFile(input);
+      }
+      if (input.action === "reveal" || input.kind === "directory") actions.onOpenDirectory?.(input.kind === "directory" ? path : path.split("/").slice(0, -1).join("/"));
+      else actions.onPreview?.(path);
+    },
+  };
+}

@@ -3454,6 +3454,20 @@ func (r *run) runPathScope() (runPathScope, error) {
 			}
 		}
 	}
+	current, found, err := boundAutomationRun(context.Background(), r.host.automation, r.sessionMeta, r.host.authorityThreadID)
+	if err != nil {
+		return runPathScope{}, err
+	}
+	if found && r.host.automation.ManagedWorkspace(current) {
+		parent, directory, err := r.host.automation.WorkspaceScope(current)
+		if err != nil {
+			return runPathScope{}, err
+		}
+		registry, err = registry.WithPrivateRoot(parent, directory)
+		if err != nil {
+			return runPathScope{}, err
+		}
+	}
 	resolved, err := registry.Resolve(workingDir, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true})
 	if err != nil {
 		return runPathScope{}, errInvalidWorkingDir

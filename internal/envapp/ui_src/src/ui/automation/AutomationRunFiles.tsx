@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, useContext } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { Button } from "@floegence/floe-webapp-core/ui";
 import {
@@ -9,8 +9,10 @@ import {
   FolderOpen,
   RefreshCw,
 } from "lucide-solid";
-import { base, request, type Run } from "./api";
-import { fetchSessionHTTP } from "../services/sessionHTTP";
+import { request, type Run } from "./api";
+import { DownloadContext } from "../downloads/DownloadContext";
+import { AutomationFilePreview } from "./AutomationFilePreview";
+import { downloadAutomationFile, type AutomationFileTarget } from "./automationFiles";
 
 type Entry = {
   path: string;
@@ -20,11 +22,14 @@ type Entry = {
 };
 export function AutomationRunFiles(props: {
   ready?: boolean;
+  initialPath?: string;
   onPreview?: (path: string) => void;
   run?: Run;
   t: (key: string) => string;
   onOpen?: (path: string) => void;
 }) {
+  const downloads = useContext(DownloadContext);
+  const [preview, setPreview] = createSignal<AutomationFileTarget>();
   const [path, setPath] = createSignal("");
   const [files, setFiles] = createStore<Entry[]>([]);
   const [error, setError] = createSignal("");
@@ -32,7 +37,7 @@ export function AutomationRunFiles(props: {
   const [revision, setRevision] = createSignal(0);
   const [visibleCount, setVisibleCount] = createSignal(200);
   const runID = createMemo(() => props.run?.id);
-  createEffect(on(runID, () => { setPath(""); setError(""); }));
+  createEffect(on(() => [runID(), props.initialPath], () => { setPath(props.initialPath ?? ""); setError(""); setPreview(undefined); }));
   createEffect(on([runID, path], () => setVisibleCount(200)));
   createEffect(() => {
     const id = props.run?.id,
@@ -94,22 +99,8 @@ export function AutomationRunFiles(props: {
       clearInterval(timer);
     });
   });
-  const download = async (entry: Entry) => {
-    try {
-      const response = await fetchSessionHTTP(
-        `${base}/runs/${props.run!.id}/file`,
-        { method: "POST", body: JSON.stringify({ path: entry.path }) },
-      );
-      if (!response.ok) throw new Error(await response.text());
-      const url = URL.createObjectURL(await response.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = entry.path.split("/").at(-1)!;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      setError(String(error));
-    }
+  const download = (entry: Entry) => {
+    if (downloads && props.run) downloadAutomationFile(downloads, { runID: props.run.id, path: entry.path });
   };
   return (
     <section class="automation-run-files">
@@ -179,10 +170,8 @@ export function AutomationRunFiles(props: {
                     entry.directory
                       ? setPath(entry.path)
                       : props.onPreview
-                        ? props.onPreview(
-                            `${props.run!.directory}/${entry.path}`,
-                          )
-                        : void download(entry)
+                        ? props.onPreview(entry.path)
+                        : setPreview({ runID: props.run!.id, path: entry.path })
                   }
                 >
                   <span class="automation-file-symbol">
@@ -205,7 +194,7 @@ export function AutomationRunFiles(props: {
                     minute: "2-digit",
                   })}
                 </span>
-                <Show when={!entry.directory}>
+                <Show when={!entry.directory && downloads}>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -228,6 +217,7 @@ export function AutomationRunFiles(props: {
           </Show>
         </div>
       </Show>
+      <AutomationFilePreview target={preview()} onClose={() => setPreview(undefined)} />
     </section>
   );
 }

@@ -158,8 +158,8 @@ export function createDownloadManager(options: DownloadManagerOptions): Download
 
       stage = 'source';
       operation.controller.signal.throwIfAborted();
-      if (task.command.source.kind !== 'flower_file' && !options.source) throw new Error('Download source is unavailable.');
-      const source = task.command.source.kind === 'flower_file'
+      if (task.command.source.kind !== 'flower_file' && task.command.source.kind !== 'automation_file' && !options.source) throw new Error('Download source is unavailable.');
+      const source = task.command.source.kind === 'flower_file' || task.command.source.kind === 'automation_file'
         ? await task.command.source.open(operation.controller.signal)
         : await options.source!.open(task.command, operation.controller.signal);
       totalBytes = positiveInteger(source.totalBytes) ?? totalBytes;

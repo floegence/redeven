@@ -2,14 +2,13 @@ import { DirectoryPicker } from '@floegence/floe-webapp-core/ui';
 import { useEnvFilesystemPicker } from '../services/filesystemPicker';
 import { useI18n } from '../i18n';
 import { automationText } from '../automation/messages';
-import { createMemo, createSignal, onCleanup, useContext } from 'solid-js';
+import { createMemo, createSignal, onCleanup } from 'solid-js';
 import { createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src';
 import { EnvAIPage } from './EnvAIPage';
 import { useEnvContext } from './EnvContext';
+import { automationFileNavigation } from '../automation/automationFiles';
 import { AutomationWorkspace } from '../automation/AutomationWorkspace';
-import { FilePreviewContext } from "../widgets/FilePreviewContext";
 export default function EnvAutomationPage() {
-  const preview = useContext(FilePreviewContext);
   const picker = useEnvFilesystemPicker(),
     i18n = useI18n();
   const [select, setSelect] = createSignal<{
@@ -28,12 +27,10 @@ export default function EnvAutomationPage() {
     <>
       <AutomationWorkspace
         ready={ready()}
-        previewFile={preview ? path => void preview.openPreview({ id: path, path, name: path.split("/").at(-1) ?? path, type: "file" }) : undefined}
-        openFiles={path => void env.openFileBrowserAtPath(path)}
         selectDirectory={(path, accept) => setSelect({ path, accept })}
         canWrite={canWrite()}
         storageKey={env.flowerScopeKey?.() ?? env.env_id()}
-        renderRunFlower={surface => <EnvAIPage draftCoordinator={drafts} readOnly presentation="companion" engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} embeddedConversation={surface.embeddedConversation} />}
+        renderRunFlower={surface => <EnvAIPage draftCoordinator={drafts} readOnly fileNavigation={defaults => automationFileNavigation(() => surface.run, defaults, surface)} presentation="companion" engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} embeddedConversation={surface.embeddedConversation} />}
         renderFlower={(surface) => (
           <EnvAIPage
             draftCoordinator={drafts}

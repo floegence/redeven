@@ -341,17 +341,19 @@ func (r *run) taskEnvironment(env []string) ([]string, error) {
 }
 
 type deliveredFile struct {
-	FilePath   string `json:"file_path"`
-	Name       string `json:"name"`
-	Title      string `json:"title"`
-	MIME       string `json:"mime"`
-	Size       int64  `json:"size"`
-	ModifiedNS int64  `json:"modified_ns"`
-	SHA256     string `json:"sha256"`
-	EndpointID string `json:"endpoint_id"`
-	ThreadID   string `json:"thread_id"`
-	RunID      string `json:"run_id"`
-	TurnID     string `json:"turn_id"`
+	AutomationRunID string `json:"automation_run_id,omitempty"`
+	RunPath         string `json:"run_path,omitempty"`
+	FilePath        string `json:"file_path"`
+	Name            string `json:"name"`
+	Title           string `json:"title"`
+	MIME            string `json:"mime"`
+	Size            int64  `json:"size"`
+	ModifiedNS      int64  `json:"modified_ns"`
+	SHA256          string `json:"sha256"`
+	EndpointID      string `json:"endpoint_id"`
+	ThreadID        string `json:"thread_id"`
+	RunID           string `json:"run_id"`
+	TurnID          string `json:"turn_id"`
 }
 
 func (r *run) presentFile(ctx context.Context, path, title string) (deliveredFile, error) {
@@ -364,18 +366,26 @@ func (r *run) presentFile(ctx context.Context, path, title string) (deliveredFil
 	if err != nil {
 		return out, err
 	}
-	if r.stateDir != "" {
-		state, err := filepath.EvalSymlinks(r.stateDir)
+	f, managedPath, managed, err := openAutomationOutput(ctx, r.host.automation, r.sessionMeta, r.host.authorityThreadID, path)
+	if err != nil {
+		return out, err
+	}
+	if managed {
+		path = managedPath
+	} else {
+		if r.stateDir != "" {
+			state, err := filepath.EvalSymlinks(r.stateDir)
+			if err != nil {
+				return out, err
+			}
+			if taskPathWithin(path, state) {
+				return out, errors.New("final files must be outside application state or in this automation run's outputs directory")
+			}
+		}
+		f, err = scope.Registry.OpenRead(path)
 		if err != nil {
 			return out, err
 		}
-		if taskPathWithin(path, state) {
-			return out, errors.New("final files must be saved to the user destination, outside application state and task directories")
-		}
-	}
-	f, err := scope.Registry.OpenRead(path)
-	if err != nil {
-		return out, err
 	}
 	defer f.Close()
 	before, err := f.Stat()
@@ -432,7 +442,16 @@ func (r *run) presentFile(ctx context.Context, path, title string) (deliveredFil
 	if utf8.RuneCountInString(title) > 240 {
 		return out, fmt.Errorf("file title exceeds 240 characters")
 	}
-	return deliveredFile{FilePath: path, Name: filepath.Base(path), Title: title, MIME: taskFileMIME(path, prefix), Size: size, ModifiedNS: after.ModTime().UnixNano(), SHA256: hex.EncodeToString(hash.Sum(nil)), EndpointID: r.endpointID, ThreadID: thread, RunID: run, TurnID: turn}, nil
+	delivery := deliveredFile{FilePath: path, Name: filepath.Base(path), Title: title, MIME: taskFileMIME(path, prefix), Size: size, ModifiedNS: after.ModTime().UnixNano(), SHA256: hex.EncodeToString(hash.Sum(nil)), EndpointID: r.endpointID, ThreadID: thread, RunID: run, TurnID: turn}
+	if managed {
+		current, _, err := boundAutomationRun(ctx, r.host.automation, r.sessionMeta, r.host.authorityThreadID)
+		if err != nil {
+			return out, err
+		}
+		delivery.AutomationRunID = current.ID
+		delivery.RunPath, _ = current.FileRelativePath(path)
+	}
+	return delivery, nil
 }
 
 func taskFileMIME(path string, prefix []byte) string {

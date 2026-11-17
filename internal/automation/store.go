@@ -58,6 +58,10 @@ func Open(path string) (*Store, error) {
 		}
 	}()
 
+	if err := checkWorkspaceRelocation(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
+
 	verify := func(tx *sql.Tx) error {
 		var version int
 		if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
@@ -93,6 +97,15 @@ func Open(path string) (*Store, error) {
 		if len(expected) > 0 {
 			return ErrInvalid
 		}
+		if version >= 7 {
+			var invalid int
+			if err := tx.QueryRow("SELECT count(*) FROM workflows WHERE json_type(body,'$.definition.output_directory') IS NOT NULL").Scan(&invalid); err != nil {
+				return err
+			}
+			if invalid != 0 {
+				return fmt.Errorf("%w: physical run roots are not draft configuration", ErrInvalid)
+			}
+		}
 		if version >= 5 {
 			var invalid int
 			if err := tx.QueryRow("SELECT count(*) FROM workflows WHERE json_type(body,'$.definition.nodes') IS NULL OR json_type(body,'$.definition.nodes')='null'").Scan(&invalid); err != nil {
@@ -104,7 +117,7 @@ func Open(path string) (*Store, error) {
 		}
 		return nil
 	}
-	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 6, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
+	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 7, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 		for _, q := range []string{"ALTER TABLE grants RENAME TO grants_old", tables[2], "INSERT INTO grants(workflow_id,version,body) SELECT workflow_id,json_extract(body,'$.revision'),body FROM grants_old", "DROP TABLE grants_old"} {
 			if _, err := tx.Exec(q); err != nil {
 				return err
@@ -116,7 +129,12 @@ func Open(path string) (*Store, error) {
 		// revisions, creation request hashes, publications and runtime facts intact.
 		_, err := tx.Exec("UPDATE workflows SET body=json_set(body,'$.definition.nodes',json('[]')) WHERE json_type(body,'$.definition.nodes') IS NULL OR json_type(body,'$.definition.nodes')='null'")
 		return err
-	}}, {FromVersion: 5, ToVersion: 6, Apply: func(tx *sql.Tx) error { _, err := tx.Exec(editTable); return err }}}, Initialize: func(tx *sql.Tx) error {
+	}}, {FromVersion: 5, ToVersion: 6, Apply: func(tx *sql.Tx) error { _, err := tx.Exec(editTable); return err }}, {FromVersion: 6, ToVersion: 7, Apply: func(tx *sql.Tx) error {
+		// Storage placement is host policy. Retain publications, admitted runs,
+		// edit receipts and request hashes as historical evidence.
+		_, err := tx.Exec("UPDATE workflows SET body=json_remove(body,'$.definition.output_directory') WHERE json_type(body,'$.definition.output_directory') IS NOT NULL")
+		return err
+	}}}, Initialize: func(tx *sql.Tx) error {
 		for _, s := range tables {
 			if _, e := tx.Exec(s); e != nil {
 				return e
@@ -128,8 +146,13 @@ func Open(path string) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
+	directory, e := filepath.EvalSymlinks(filepath.Dir(path))
+	if e != nil {
+		_ = db.Close()
+		return nil, e
+	}
 	transferred = true
-	return &Store{db: db, processLock: processLock, workspaceRoot: filepath.Join(filepath.Dir(path), "runs")}, nil
+	return &Store{db: db, processLock: processLock, workspaceRoot: filepath.Join(directory, "runs")}, nil
 }
 
 // Recover the editable/published relationship from the retained definitions,
@@ -425,6 +448,7 @@ type Run struct {
 	Retries           []RetryRequest  `json:"retries,omitempty"`
 	Error             string          `json:"error,omitempty"`
 	Directory         string          `json:"directory,omitempty"`
+	PreviousDirectory string          `json:"previous_directory,omitempty"`
 	WorkspaceReady    bool            `json:"workspace_ready,omitempty"`
 	Execution         []Node          `json:"execution,omitempty"`
 	Input             json.RawMessage `json:"input,omitempty"`
@@ -561,11 +585,7 @@ func (s *Store) createRun(ctx context.Context, o Owner, id, request string, vers
 	}
 	r := Run{ID: runID, WorkflowID: id, DefinitionVersion: version, Definition: p.Definition, Revision: 1, ContextRevision: 1, Status: admitted, Purpose: purpose, TriggerID: request, ScheduledAt: at, CreatedAt: time.Now().UTC(), DeadlineAt: time.Now().UTC().Add(time.Duration(p.Definition.TimeoutSeconds) * time.Second), Attempts: []Attempt{}, Contributions: []Contribution{}, Artifacts: []Artifact{}}
 	if p.Definition.Format == FlowFormat {
-		root := p.Definition.OutputDirectory
-		if root == "" {
-			root = s.workspaceRoot
-		}
-		r.Directory = filepath.Join(root, id, r.CreatedAt.Format("2006-01-02_150405")+"_"+runID)
+		r.Directory = filepath.Join(s.workspaceRoot, id, r.CreatedAt.Format("2006-01-02_150405")+"_"+runID)
 		r.Execution = append([]Node(nil), p.Definition.Nodes...)
 		r.Input = input
 		r.Entry = entry

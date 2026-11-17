@@ -252,7 +252,7 @@ func TestAutomationGenericRoutesInputsTriggersWaitAndRunFiles(t *testing.T) {
 		}
 		return response
 	}
-	d := automation.Definition{Format: automation.FlowFormat, Title: "Generic", Goal: "Wait for an external event", OutputDirectory: t.TempDir(), MaxConcurrent: 1, TimeoutSeconds: 60, InputSchema: json.RawMessage(`{"type":"object","required":["build"],"properties":{"build":{"type":"integer"}},"additionalProperties":false}`), Nodes: []automation.Node{{ID: "event", Kind: "trigger", Title: "Event", Trigger: &automation.Trigger{Mode: "event", Overlap: "queue", Capacity: 1, QueueLimit: 2}}, {ID: "ready", Kind: "wait", Title: "Wait", DependsOn: []string{"event"}, Wait: &automation.Wait{Mode: "approval"}}}}
+	d := automation.Definition{Format: automation.FlowFormat, Title: "Generic", Goal: "Wait for an external event", MaxConcurrent: 1, TimeoutSeconds: 60, InputSchema: json.RawMessage(`{"type":"object","required":["build"],"properties":{"build":{"type":"integer"}},"additionalProperties":false}`), Nodes: []automation.Node{{ID: "event", Kind: "trigger", Title: "Event", Trigger: &automation.Trigger{Mode: "event", Overlap: "queue", Capacity: 1, QueueLimit: 2}}, {ID: "ready", Kind: "wait", Title: "Wait", DependsOn: []string{"event"}, Wait: &automation.Wait{Mode: "approval"}}}}
 	w, err := store.Create(t.Context(), owner, "generic", d)
 	if err != nil {
 		t.Fatal(err)
@@ -312,6 +312,14 @@ func TestAutomationGenericRoutesInputsTriggersWaitAndRunFiles(t *testing.T) {
 	}
 	if response := call("POST", "/runs/"+r.ID+"/file", map[string]any{"path": "outputs/result.txt"}); response.Code != 200 || response.Body.String() != "real bytes" {
 		t.Fatal(response.Code, response.Body.String())
+	}
+	if response := call("POST", "/runs/"+r.ID+"/file-content", map[string]any{"path": "outputs/result.txt", "offset": 5}); response.Code != 200 || !strings.Contains(response.Body.String(), `"next_offset":10`) || !strings.Contains(response.Body.String(), `"bytes":"Ynl0ZXM="`) {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	for _, input := range []map[string]any{{"path": "../automation.sqlite"}, {"path": "outputs/result.txt", "offset": -1}, {"path": "outputs/result.txt", "offset": 11}} {
+		if response := call("POST", "/runs/"+r.ID+"/file-content", input); response.Code == 200 {
+			t.Fatal("invalid file read accepted", input)
+		}
 	}
 	if response := call("POST", "/runs/"+r.ID+"/file", map[string]any{"path": "../automation.sqlite"}); response.Code == 200 {
 		t.Fatal("path traversal accepted")

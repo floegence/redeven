@@ -34,6 +34,7 @@ export function EnvSettingsDialog(props: {
   panels: readonly SettingsPanelRegistration[];
   pluginSettings?: PluginSettingsOwner;
   onOpenPluginCenter: () => void;
+  onOpenAutomation: () => void;
   onOpenServiceCanvas: (request?: TessivenOpenRequest) => void;
   onThemeSourceChange: (value: ThemeType) => boolean | Promise<boolean>;
   onShellThemeChange: (mode: FloeShellThemeMode, preset: string) => boolean | Promise<boolean>;
@@ -100,6 +101,7 @@ export function EnvSettingsDialog(props: {
           if (destination.tessivenCanvasID) props.onOpenServiceCanvas({ canvasID: destination.tessivenCanvasID, threadID: destination.threadID, nonce: Date.now() });
           else env.openFlowerConversation(destination.threadID);
         }
+        else if (destination.kind === 'automation') props.onOpenAutomation();
         else if (destination.kind === 'canvas') props.onOpenServiceCanvas();
         else if (destination.kind === 'surface') env.openSurface(destination.surface);
         else if (destination.kind === 'files') env.openFileBrowserAtPath(destination.path);

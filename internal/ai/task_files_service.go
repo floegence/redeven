@@ -93,21 +93,17 @@ func (s *Service) GetTaskFiles(ctx context.Context, meta *session.Meta, threadID
 		}
 		file := FlowerDeliveredFile{deliveredFile: result.Data, Status: "available"}
 		// Inspect actual destination against current policy; history grants no file access.
-		r := &run{agentHomeDir: s.agentHomeDir, workingDir: s.agentHomeDir, scope: s.scope}
-		resolved, e := r.runPathScope()
+		handle, resolvedPath, e := s.openDeliveredTaskFile(ctx, meta, threadID, file.FilePath)
+		if e == nil {
+			file.FilePath = resolvedPath
+		}
+
 		var info os.FileInfo
 		if e == nil {
-			var path string
-			path, e = resolved.ResolveExistingPath(file.FilePath)
-			if e == nil {
-				var handle *os.File
-				handle, e = resolved.Registry.OpenRead(path)
-				if e == nil {
-					info, e = handle.Stat()
-					_ = handle.Close()
-				}
-			}
+			info, e = handle.Stat()
+			_ = handle.Close()
 		}
+
 		switch {
 		case errors.Is(e, os.ErrNotExist):
 			file.Status = "missing"
@@ -332,23 +328,33 @@ func (s *Service) OpenTaskFile(ctx context.Context, meta *session.Meta, threadID
 		defer root.Close()
 		return root.Open(rel)
 	}
+	file, _, err := s.openDeliveredTaskFile(ctx, meta, threadID, path)
+	return file, err
+}
+
+// Callers establish canonical thread-read authority before opening a delivery.
+func (s *Service) openDeliveredTaskFile(ctx context.Context, meta *session.Meta, threadID, path string) (*os.File, string, error) {
+	if file, resolved, managed, err := openAutomationOutput(ctx, s.automation, meta, threadID, path); managed || err != nil {
+		return file, resolved, err
+	}
 	r := &run{agentHomeDir: s.agentHomeDir, workingDir: s.agentHomeDir, scope: s.scope}
 	scope, err := r.runPathScope()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	resolved, err := scope.Registry.Resolve(path, filesystemscope.ResolveOptions{RequireExisting: true})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	state, err := filepath.EvalSymlinks(s.stateDir)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if taskPathWithin(resolved.RealAbs, state) {
-		return nil, filesystemscope.ErrPathOutsideScope
+		return nil, "", filesystemscope.ErrPathOutsideScope
 	}
-	return scope.Registry.OpenRead(resolved.RealAbs)
+	file, err := scope.Registry.OpenRead(resolved.RealAbs)
+	return file, resolved.RealAbs, err
 }
 
 // Deleting a conversation releases only its owned disposable tree after writers settle.

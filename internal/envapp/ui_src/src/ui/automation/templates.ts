@@ -8,7 +8,6 @@ export function starterDefinition(
 ): Definition {
   const base: Definition = {
     format: 2,
-    output_directory: directory ? `${directory}/.redeven-runs` : "",
     title: translateAutomation(kind === 'blank' ? 'workflow' : kind),
     goal: translateAutomation(kind === 'blank' ? 'goal' : `${kind}Goal`),
     model,

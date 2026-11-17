@@ -12,7 +12,7 @@ export type StorageSnapshot = Readonly<{
 }>;
 export type StorageDestination = Readonly<
   { kind: 'settings'; section: SettingsSection } | { kind: 'surface'; surface: EnvSurfaceId }
-  | { kind: 'thread'; threadID: string; tessivenCanvasID?: string } | { kind: 'plugins' } | { kind: 'files'; path: string } | { kind: 'workbench' } | { kind: 'canvas' }
+  | { kind: 'thread'; threadID: string; tessivenCanvasID?: string } | { kind: 'plugins' } | { kind: 'files'; path: string } | { kind: 'workbench' } | { kind: 'canvas' } | { kind: 'automation' }
 >;
 
 // IMPORTANT: Inventory grants no deletion or migration authority. Only explicit
@@ -30,6 +30,7 @@ export function storageDestination(entry: StorageEntry): StorageDestination | un
     case 'code': return { kind: 'surface', surface: 'codespaces' };
     case 'terminal': return { kind: 'settings', section: 'terminal' };
     case 'favorites': return { kind: 'surface', surface: 'files' };
+    case 'automation': return { kind: 'automation' };
     case 'tessiven': return { kind: 'canvas' };
     case 'notes': case 'workbench': return { kind: 'workbench' };
     // Mixed caches, audit and coordination stores have no single cleanup UI.

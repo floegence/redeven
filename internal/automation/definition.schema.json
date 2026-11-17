@@ -41,10 +41,6 @@
     "format": {
       "const": 2
     },
-    "output_directory": {
-      "type": "string",
-      "description": "Absolute run file storage root; blank uses the private automation storage root. Project/source working_directory is distinct."
-    },
     "references": {
       "type": "array",
       "maxItems": 32,

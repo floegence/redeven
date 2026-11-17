@@ -70,7 +70,7 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flow, err := store.Create(t.Context(), owner, "design", automation.Definition{Format: automation.FlowFormat, Title: "Untitled workflow", Goal: "Define the work to automate", Model: modelID, WorkingDirectory: home, OutputDirectory: filepath.Join(home, "runs"), MaxConcurrent: 3, TimeoutSeconds: 300, Nodes: []automation.Node{}})
+	flow, err := store.Create(t.Context(), owner, "design", automation.Definition{Format: automation.FlowFormat, Title: "Untitled workflow", Goal: "Define the work to automate", Model: modelID, WorkingDirectory: home, MaxConcurrent: 3, TimeoutSeconds: 300, Nodes: []automation.Node{}})
 	if err != nil {
 		t.Fatal(err)
 	}

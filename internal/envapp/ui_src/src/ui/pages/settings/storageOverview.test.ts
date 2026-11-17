@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { formatStorageBytes, groupStorageEntries, orderStorageEntries, storageDestination, type StorageEntry } from './storageOverview';
 const entry = (id: string, bytes = 0): StorageEntry => ({ sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 250, files: 10 }], other_bytes: 0, other_count: 0, id, path: '/environment/task-files', bytes, present: true, complete: true, kind: 'persistent', backup: 'environment' });
 it('routes only declared owners and preserves plugin independence and opaque stores', () => {
+  expect(storageDestination(entry('automation'))).toEqual({ kind: 'automation' });
   expect(storageDestination(entry('plugins'))).toEqual({ kind: 'plugins' });
   expect(storageDestination(entry('snapshots'))).toBeUndefined();
   expect(storageDestination(entry('task_files'))).toEqual({ kind: 'surface', surface: 'ai' });

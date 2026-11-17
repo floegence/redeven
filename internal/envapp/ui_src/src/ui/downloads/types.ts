@@ -38,7 +38,17 @@ export type FlowerFileDownloadSourceSpec = Readonly<{
   open: (signal: AbortSignal) => ReturnType<RuntimeDownloadSource['open']>;
 }>;
 
-export type DownloadSourceSpec = RuntimeFileDownloadSourceSpec | DraftTextDownloadSourceSpec | PdfDraftDownloadSourceSpec | FlowerFileDownloadSourceSpec;
+export type AutomationFileDownloadSourceSpec = Readonly<{
+  kind: 'automation_file';
+  runID: string;
+  path: string;
+  name: string;
+  size?: number;
+  mime?: string;
+  open: (signal: AbortSignal) => ReturnType<RuntimeDownloadSource['open']>;
+}>;
+
+export type DownloadSourceSpec = AutomationFileDownloadSourceSpec | RuntimeFileDownloadSourceSpec | DraftTextDownloadSourceSpec | PdfDraftDownloadSourceSpec | FlowerFileDownloadSourceSpec;
 
 export type DownloadCommandOrigin =
   | 'file_browser_context_menu'

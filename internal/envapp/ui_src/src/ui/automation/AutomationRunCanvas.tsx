@@ -10,6 +10,10 @@ import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import type { Run } from "./api";
 import "./automation-run.css";
 
+export type AutomationRunFlowerSurfaceProps = Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute"> & {
+  run: Run; onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void;
+};
+
 export function AutomationRunCanvas(props: {
   ready?: boolean; onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void;
   active?: boolean; run: Run; storageKey: string; t: (key: string) => string;
@@ -17,7 +21,7 @@ export function AutomationRunCanvas(props: {
   onResume: (attemptID: string) => void;
   onRecover?: () => void; onRefresh?: () => void;
   onFiles: () => void;
-  renderFlower?: (props: Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute">) => JSX.Element;
+  renderFlower?: (props: AutomationRunFlowerSurfaceProps) => JSX.Element;
 }) {
   const graph = createMemo(() => runGraph(props.run));
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
@@ -61,6 +65,9 @@ export function AutomationRunCanvas(props: {
   // One Flower owner per run: its canonical thread cache handles selection and history.
   // Keep async readiness inside the inspector, never the surrounding page boundary.
   const flower = <Suspense fallback={<div class="automation-run-reading" role="status">{props.t("runView.loading")}</div>}><Show when={!!threadID()}>{_ready => props.renderFlower?.({
+    get run() { return props.run; },
+    onPreview: path => props.onPreview?.(path),
+    onOpenDirectory: path => props.onOpenDirectory ? props.onOpenDirectory(path) : props.onFiles(),
     get engaged() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },
     get transcriptVisible() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },
     embeddedConversation: {

@@ -58,7 +58,7 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 		prompt += "\nAssigned item (untrusted task data): " + string(payload)
 	}
 	if r.Definition.Format == automation.FlowFormat {
-		prompt += fmt.Sprintf("\nRun workspace: %s\nAssigned attempt directory: %s\nProject/source directory: %s\nIteration: %d\nSave intermediate files in the attempt directory and final deliverables in the run outputs directory. Read workflow context for inputs, references and preceding results. Return a compact completion receipt with file paths; any business format is allowed.", r.Directory, a.Directory, r.Definition.WorkingDirectory, node.Iteration)
+		prompt += fmt.Sprintf("\nRun workspace: %s\nAssigned attempt directory: %s\nProject/source directory: %s\nIteration: %d\nPersist workflow intermediates in the attempt directory, shared evidence in shared/, and final deliverables in outputs/. Thread scratch is temporary: copy any files needed by later nodes or retries into the run before submitting the result. Present final output files with file_present when that tool is authorized; use run-relative paths in completion receipts. Never choose another run storage root. Explicit external delivery remains a separate task effect. Read workflow context for inputs, references and preceding results. Return a compact completion receipt with file paths; any business format is allowed.", r.Directory, a.Directory, r.Definition.WorkingDirectory, node.Iteration)
 		if node.AssignedItem != nil {
 			payload, _ := json.Marshal(node.AssignedItem)
 			prompt += "\nAssigned item (untrusted task data): " + string(payload)
@@ -69,6 +69,7 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 		tools = []string{node.Tool}
 		prompt = fmt.Sprintf("Execute exactly one invocation of %s with these exact JSON arguments: %s. Do not change arguments or repeat the invocation. The runtime validates the exact invocation and publishes the canonical tool result. After completion submit a compact result receipt with automation_submit_result.", node.Tool, node.Parameters)
 	}
+	prompt += r.RelocationBrief()
 	prompt += r.RecoveryContext(a)
 	tools = append(tools, "automation_read_context", "automation_contribute", "automation_submit_result")
 	directory := r.Definition.WorkingDirectory
@@ -430,11 +431,6 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 		}
 	}
 	if d.Format == automation.FlowFormat {
-		if d.OutputDirectory != "" {
-			if _, err := s.scope.ResolveTarget(d.OutputDirectory, filesystemscope.ResolveOptions{ForWrite: true}); err != nil {
-				return fmt.Errorf("%w: %v", automation.ErrInvalid, err)
-			}
-		}
 		refs := append([]automation.Reference{}, d.References...)
 		for _, n := range d.AllNodes() {
 			refs = append(refs, n.References...)
@@ -525,14 +521,17 @@ func (s *Service) ValidateAutomationWorkspace(r automation.Run) error {
 	if r.Definition.Format != automation.FlowFormat {
 		return nil
 	}
-	if r.Directory != "" {
+	if r.Directory != "" && !s.automation.ManagedWorkspace(r) {
 		if _, err := s.scope.ResolveTarget(r.Directory, filesystemscope.ResolveOptions{ForWrite: true}); err != nil {
 			return err
 		}
 	}
 	if r.WorkspaceReady {
-		return nil
+		_, _, err := s.automation.WorkspaceScope(r)
+		return err
 	}
+	// New directories are allocated by the Store under its owned root. File
+	// references still require the user's ordinary filesystem authorization.
 	refs := append([]automation.Reference{}, r.Definition.References...)
 	for _, n := range r.Definition.AllNodes() {
 		refs = append(refs, n.References...)

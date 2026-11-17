@@ -41,7 +41,6 @@ export type FlowNode = {
 export type FlowReference = { id: string; kind: "text" | "file" | "directory" | "url"; label: string; value: string; mode: "fixed" | "latest" };
 export type Definition = {
   format?: number;
-  output_directory?: string;
   references?: FlowReference[];
   input_schema?: unknown;
   title: string;
@@ -108,6 +107,7 @@ export type Run = {
   retries?: RetryRequest[];
   workspace_ready?: boolean;
   directory?: string;
+  previous_directory?: string;
   execution?: FlowNode[];
   id: string;
   workflow_id: string;

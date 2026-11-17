@@ -91,7 +91,7 @@ func testAutomationFixedToolBoundary(t *testing.T, changed, failedTail bool) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	d := automation.Definition{Format: automation.FlowFormat, Title: "Write evidence", Goal: "Persist arbitrary intermediate files", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, OutputDirectory: filepath.Join(opts.AgentHomeDir, "runs"), MaxConcurrent: 1, TimeoutSeconds: 30, References: []automation.Reference{{ID: "style", Label: "Editorial guidance", Kind: "text", Mode: "fixed", Value: "Keep observed evidence separate from assumptions."}}, Nodes: []automation.Node{{ID: "write", Title: "Write evidence", Kind: "task", Tool: "file_write", Parameters: json.RawMessage(args)}}}
+	d := automation.Definition{Format: automation.FlowFormat, Title: "Write evidence", Goal: "Persist arbitrary intermediate files", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 1, TimeoutSeconds: 30, References: []automation.Reference{{ID: "style", Label: "Editorial guidance", Kind: "text", Mode: "fixed", Value: "Keep observed evidence separate from assumptions."}}, Nodes: []automation.Node{{ID: "write", Title: "Write evidence", Kind: "task", Tool: "file_write", Parameters: json.RawMessage(args)}}}
 	flow, err := store.Create(t.Context(), owner, "create", d)
 	if err != nil {
 		t.Fatal(err)

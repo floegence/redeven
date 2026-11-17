@@ -53,7 +53,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	permission := requiredPermissionRead
-	if r.Method != http.MethodGet && !(r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/files") || strings.HasSuffix(r.URL.Path, "/file") || strings.HasSuffix(r.URL.Path, "/diff"))) {
+	if r.Method != http.MethodGet && !(r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/files") || strings.HasSuffix(r.URL.Path, "/file") || strings.HasSuffix(r.URL.Path, "/file-content") || strings.HasSuffix(r.URL.Path, "/diff"))) {
 		permission = requiredPermissionFull
 	}
 	meta, ok := g.requirePermission(w, r, permission)
@@ -536,9 +536,10 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			writeAutomation(w, nil, automation.ErrNotFound)
 			return true
 		}
-		if len(parts) == 3 && r.Method == http.MethodPost && (parts[2] == "files" || parts[2] == "file") {
+		if len(parts) == 3 && r.Method == http.MethodPost && (parts[2] == "files" || parts[2] == "file" || parts[2] == "file-content") {
 			var req struct {
-				Path string `json:"path"`
+				Path   string `json:"path"`
+				Offset int64  `json:"offset,omitempty"`
 			}
 			if e = decodePluginDraftJSON(r, &req); e != nil {
 				writeAutomation(w, nil, automation.ErrInvalid)
@@ -555,6 +556,14 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			}
 			defer f.Close()
+			if parts[2] == "file-content" {
+				chunk, err := ai.ReadFlowerFileChunk(f, req.Offset)
+				if errors.Is(err, ai.ErrFlowerFileOffset) {
+					err = automation.ErrInvalid
+				}
+				writeAutomation(w, chunk, err)
+				return true
+			}
 			w.Header().Set("Content-Type", "application/octet-stream")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filepath.Base(req.Path)))

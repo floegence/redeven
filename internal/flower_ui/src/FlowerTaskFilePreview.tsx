@@ -1,3 +1,4 @@
+import "./styles/task-file-preview.css";
 import type { DiagramLabels } from '@floegence/floe-webapp-core/diagrams';
 import { lazy, Suspense, createEffect, createSignal, onCleanup, Show, type Component } from 'solid-js';
 import { SandboxedHtmlFrame } from '@floegence/floe-webapp-core/html-preview';

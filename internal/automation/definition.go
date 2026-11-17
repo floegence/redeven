@@ -39,7 +39,8 @@ func (o Owner) valid() bool {
 }
 
 type Definition struct {
-	Format           int             `json:"format,omitempty"`
+	Format int `json:"format,omitempty"`
+	// OutputDirectory is retained only in historical snapshots; new drafts reject it.
 	OutputDirectory  string          `json:"output_directory,omitempty"`
 	References       []Reference     `json:"references,omitempty"`
 	InputSchema      json.RawMessage `json:"input_schema,omitempty"`
@@ -301,6 +302,9 @@ var DefinitionSchema string
 
 // Drafts can be incomplete; graph identity, references and bounds remain strict.
 func (d Definition) checkDraft() error {
+	if d.OutputDirectory != "" {
+		return fmt.Errorf("%w: run storage is managed by the Environment", ErrInvalid)
+	}
 	for _, issue := range d.Validate() {
 		if issue.Field == "nodes" && issue.Code == "bounds" && len(d.Nodes) == 0 {
 			continue

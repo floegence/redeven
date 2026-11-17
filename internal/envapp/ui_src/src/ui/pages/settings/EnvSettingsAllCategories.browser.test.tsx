@@ -126,7 +126,7 @@ async function mount(width: number, locale: Locale = 'en-US', dark = false, host
     session.open({ section: 'appearance' });
     return <I18nProvider><FloeProvider config={{ theme: { storageKey: 'settings-acceptance-theme', defaultTheme: dark ? 'dark' : 'light', shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS, defaultSurfaceStyle: 'soft-neumorphic' } }}><TerminalSettingsAttachmentsProvider><TerminalOwner />
       <SettingsPanelContext.Provider value={{ ...session, register: () => () => {} }}>
-        <EnvSettingsDialog onOpenServiceCanvas={() => undefined} onOpenPluginCenter={() => undefined} session={session} panels={[]} onThemeSourceChange={() => true} onShellThemeChange={() => true}
+        <EnvSettingsDialog onOpenAutomation={() => undefined} onOpenServiceCanvas={() => undefined} onOpenPluginCenter={() => undefined} session={session} panels={[]} onThemeSourceChange={() => true} onShellThemeChange={() => true}
           pluginSettings={{ items: pluginProjection.items, ownerScope: {}, loading: false, canManage: true, refresh: async () => undefined, api: {
             listConnections: async () => ({ connections: [{ plugin_instance_id: 'metrics-instance', connector_id: 'workspace-api', transport: 'http', status: 'active', destination: 'https://api.example.com', revision: 1, scope: 'environment', http_methods: ['GET'], private_prefixes: [] }] }) as never,
             reviewConnection: api.mutations, approveConnection: api.mutations, cancelConnectionReview: api.mutations, revokeConnection: api.mutations,

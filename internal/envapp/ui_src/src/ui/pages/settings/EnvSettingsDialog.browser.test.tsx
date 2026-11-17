@@ -38,7 +38,7 @@ const snapshot: FlowerSettingsSnapshot = {
   provider_secrets: [{ provider_id: 'openai', provider_api_key_configured: true, web_search_api_key_configured: false }],
 };
 const storageTaskOwner = vi.hoisted(() => ({ canvasID: '' }));
-const storageNavigation = vi.hoisted(() => ({ thread: vi.fn(), plugins: vi.fn(), surface: vi.fn(), files: vi.fn(), workbench: vi.fn(), canvas: vi.fn() }));
+const storageNavigation = vi.hoisted(() => ({ thread: vi.fn(), plugins: vi.fn(), surface: vi.fn(), files: vi.fn(), workbench: vi.fn(), canvas: vi.fn(), automation: vi.fn() }));
 const terminals = vi.hoisted(() => ({ attach: vi.fn(), takeover: vi.fn(), configure: vi.fn(), getLayout: vi.fn(), putWidget: vi.fn(), stream: vi.fn(), refresh: vi.fn() }));
 const retention = { effective: { max_lines: 1000, max_bytes: 1048576 }, defaults: { max_lines: 1000, max_bytes: 1048576 }, overrides: null };
 const layout = { seq: 1, revision: 1, updated_at_unix_ms: 1, widgets: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', x: 0, y: 0, width: 600, height: 400, z_index: 1, created_at_unix_ms: 1 }], widget_states: [{ widget_id: 'widget-a', widget_type: 'redeven.terminal', revision: 1, updated_at_unix_ms: 1, state: { kind: 'terminal', session_ids: ['session-a'], font_size: 14, font_family_id: 'jetbrains' } }], sticky_notes: [], annotations: [], background_layers: [] };
@@ -76,7 +76,7 @@ vi.mock('./EnvSettingsPageContext', async original => {
 vi.mock('./sections/ConnectionSection', () => ({ ConnectionSection: () => <p>Generic current connection</p> }));
 vi.mock('../../services/localApi', async original => ({ ...await original<object>(), fetchLocalApiJSON: async (url: string) => {
   if (url.endsWith('/storage/tasks')) return { entries: [{ id: 'thread-storage', tessiven_canvas_id: storageTaskOwner.canvasID, title: 'Storage conversation', available: true, can_clean: true, complete: true, bytes: 100, files: 1 }], next_cursor: '' };
-  if (url.endsWith('/storage')) return { scanning: false, completed: 5, sampled_at: 1794801600000, volume: { total: 1000000000000, free: 640000000000, used: 360000000000 }, entries: ['plugins', 'skills', 'flower', 'snapshots', 'task_files'].map(id => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes: 1000, present: true, complete: true, sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 1000, files: 12 }], other_bytes: 0, other_count: 0 })) };
+  if (url.endsWith('/storage')) return { scanning: false, completed: 5, sampled_at: 1794801600000, volume: { total: 1000000000000, free: 640000000000, used: 360000000000 }, entries: ['plugins', 'skills', 'flower', 'snapshots', 'task_files', 'automation'].map(id => ({ id, path: `/environment/${id}`, kind: 'persistent', backup: 'environment', bytes: 1000, present: true, complete: true, sampled_at: 1794801600000, files: 12, directories: 2, parts: [{ name: 'data', kind: 'directory', bytes: 1000, files: 12 }], other_bytes: 0, other_count: 0 })) };
   if (url.includes('history-retention?')) return retention;
   if (url.includes('history-retention')) return { supported: true, can_manage: true, defaults: { max_lines: 1000, max_bytes: 1048576 } };
   throw new Error(`Unexpected settings request: ${url}`);
@@ -96,7 +96,7 @@ function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser'
     if (!session.target()) session.open({ section });
     return <I18nProvider><FloeProvider><TerminalSettingsAttachmentsProvider><LiveTerminalFixture /><SettingsPanelContext.Provider value={{ ...session, register, supportsResourceHeader: true }}>
       {contextualBrowser && <FlowerComputerConnections open={browserOpen()} onOpenChange={setBrowserOpen} threadID="context-thread" installationOnly adapter={adapter as never} copy={computerUseEnUS} />}
-      <EnvSettingsDialog onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
+      <EnvSettingsDialog onOpenAutomation={storageNavigation.automation} onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
   }, host);
 }
 it('retries a failed generic settings read within the current domain category', async () => {
@@ -517,7 +517,7 @@ it.each([1440, 320])('shows the path of a contextual browser owner without trans
 
 it.each([1440, 320])('renders storage in the actual retained dialog with one category title at %ipx', async width => {
   mount('storage'); await page.viewport(width, 900);
-  await expect.poll(() => document.querySelectorAll('.storage-usage-main').length).toBe(4);
+  await expect.poll(() => document.querySelectorAll('.storage-usage-main').length).toBe(5);
   expect(document.querySelector('[data-settings-card] h1')).toBeNull();
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   const list = dialog.querySelector<HTMLElement>('.storage-usage-group')!;
@@ -558,4 +558,14 @@ it('dismisses a storage explanation with Escape while retaining Settings and its
   await expect.element(page.getByRole('region', { name: 'Storage details for Flower' })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(session.target()).toBeNull();
+});
+
+it('opens Automation from its storage owner without exposing a database browser', async () => {
+  mount('storage');
+  const panel = page.getByTestId('settings-section-storage');
+  await panel.getByRole('button', { name: 'View Automations storage' }).click();
+  await panel.getByRole('button', { name: 'Open Automations', exact: true }).click();
+  expect(storageNavigation.automation).toHaveBeenCalledOnce();
+  expect(session.target()).toBeNull();
+  expect(storageNavigation.files).not.toHaveBeenCalled();
 });

@@ -70,7 +70,7 @@ func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if _, err = db.Exec(fmt.Sprintf("UPDATE workflows SET body=json_remove(body,'$.published_revision'); PRAGMA user_version=%d", version)); err != nil {
+				if _, err = db.Exec(fmt.Sprintf("DROP TABLE workflow_edits; UPDATE workflows SET body=json_remove(body,'$.published_revision'); PRAGMA user_version=%d", version)); err != nil {
 					t.Fatal(err)
 				}
 				if err = db.Close(); err != nil {
@@ -93,7 +93,7 @@ func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
 						}
 						defer db.Close()
 						var actualVersion int
-						if err := db.QueryRow("PRAGMA user_version").Scan(&actualVersion); err != nil || actualVersion != 5 {
+						if err := db.QueryRow("PRAGMA user_version").Scan(&actualVersion); err != nil || actualVersion != 7 {
 							t.Fatalf("startup %d: version=%d error=%v", startup, actualVersion, err)
 						}
 						retained, err := svc.automationStore.Get(t.Context(), owner, workflow.ID)
