@@ -93,10 +93,13 @@
 }
 .automation-change-target {
   justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
   height: auto;
   min-height: 24px;
   padding: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
   text-align: start;
   font-size: 12px;
 }

@@ -110,9 +110,20 @@ it.each(['light', 'dark'] as const)(
       path: `__screenshots__/changes-${theme}-1000.png`,
     });
     await page.viewport(390, 900);
+    // Match the available panel width after the Desktop rail and sheet padding.
+    host.style.maxWidth = '280px';
     await expect
       .poll(() => host.scrollWidth <= host.clientWidth + 1)
       .toBe(true);
+    for (const header of host.querySelectorAll('.automation-change > header')) {
+      const target = header.querySelector('.automation-change-target');
+      const kind = header.querySelector('.automation-change-kind');
+      if (target && kind) {
+        expect(target.getBoundingClientRect().right).toBeLessThanOrEqual(
+          kind.getBoundingClientRect().left - 8,
+        );
+      }
+    }
     expect(host.querySelectorAll('details[open]').length).toBe(1);
     await page.screenshot({ path: `__screenshots__/changes-${theme}-390.png` });
   },
