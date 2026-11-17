@@ -10301,7 +10301,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-06",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "architecture",
           "containers",
@@ -10311,15 +10311,15 @@
         "title": "Container resource capability, console and usage facts",
         "type": "Architecture Contract"
       },
-      "body_length": 4159,
+      "body_length": 5701,
       "summary": "Native resource services own endpoint-bound execution, admission and reconciliation; the console presents typed authorized facts and drafts. Disk usage never authorizes cleanup or overrides the reference preflight. [Runtime execution](containers-operation-observation.md#engine-execution) owns discovery, endpoint binding, typed CLI reads and normalization; [volume usage](#volume-observations) owns reference completeness and independent usage reads.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Authority\n- Strictly decode mutations and reject unknown fields. Keep uncertain outcomes explicit. Server gates `/_redeven_proxy/api/container-resources` and `container-resource-operations`; disabled controls are only presentation.\n- Renderer cannot construct argv, skip admission or mutate managed resources. DTOs expose typed redacted facts, excluding environment/label values, credentials, sockets/certificates, remote URLs and Compose paths. Terminal sessions retain Write/Execute checks.\n- [Console](#console) projects established targets/capabilities. Direct engine reachability proves resource readiness; host-service management state cannot replace that probe.\n\n## Console\n- Persist only resource view/key per `redeven.containers` instance. Preserve target identity even for same-name resources. Existing actions reuse their source; creation uses the sole compatible engine or asks Docker/Podman within its dialog.\n- One compact header owns refresh/Operations; Workbench suppresses duplicate title. [Operation observation](containers-operation-observation.md#operation-ownership) owns progress/errors.\n- Compose input is 1–8 ordered absolute YAML paths, optional absolute env-file and at most 16 profiles, represented as arrays. No retired directory-only or lazy-picker alternate path.\n- One `ContainerRunDraft`/serializer feeds existing preflight/hash/operation admission. Never persist environment values/host paths in UI state. Retain draft through preflight/confirmation; clear only on success or explicit close.\n- Use sortable desktop tables, fewer columns in narrow Workbench and mobile cards/full-screen details. Missing/stopped/unreachable/denied engines show detection state rather than stale inventory.\n- Keep restrained typography, semantic surfaces and brief bounded feedback; published primitives own menu/dialog position, focus and presence.\n- The log toolbar stays at content height; its viewer receives the remaining detail-body height, with the existing bounded gap and responsive wrapping. Sparse or empty logs must not stretch the toolbar.\n\n## Volume observations\nReferences include stopped containers; sizes report occupied bytes, never capacity. Failed size reads retain inventory with unavailable metrics.\n\n### Reference completeness\nVolume inventory and detail return `referenced_containers`, `used_by`, and `references_complete`. The native console renders incomplete observations as Unknown and excludes them from both In use and Unused filters. A partial Used by view may show known references together with an incomplete-inspection notice.\n\n### Disk usage\n`GET /container-resources/volume-disk-usage` is an independent, Read-only, no-store observation. Unexpected layouts fail visibly instead of being interpreted as an empty measurement.",
-          "char_count": 2776
+          "body": "## Authority\n- Strictly decode mutations and reject unknown fields. Keep uncertain outcomes explicit. Server gates `/_redeven_proxy/api/container-resources` and `container-resource-operations`; disabled controls are only presentation.\n- Renderer cannot construct argv, skip admission or mutate managed resources. DTOs expose typed redacted facts, excluding environment/label values, credentials, sockets/certificates, remote URLs and Compose paths. Terminal sessions retain Write/Execute checks.\n- [Console](#console) projects established targets/capabilities. Direct engine reachability proves resource readiness; host-service management state cannot replace that probe.\n\n## Console\n- Persist only resource view/key per `redeven.containers` instance. Preserve target identity even for same-name resources. Existing actions reuse their source; creation uses the sole compatible engine or asks Docker/Podman within its dialog.\n- One compact header owns refresh/Operations; Workbench suppresses duplicate title. [Operation observation](containers-operation-observation.md#operation-ownership) owns progress/errors.\n- Compose input is 1–8 ordered absolute YAML paths, optional absolute env-file and at most 16 profiles, represented as arrays. No retired directory-only or lazy-picker alternate path.\n- One `ContainerRunDraft`/serializer feeds existing preflight/hash/operation admission. Never persist environment values/host paths in UI state. Retain draft through preflight/confirmation; clear only on success or explicit close.\n- Use sortable desktop tables, fewer columns in narrow Workbench and mobile cards/full-screen details. Missing/stopped/unreachable/denied engines show detection state rather than stale inventory.\n- Desktop inventory separates search/actions from a quiet counted filter group; column settings use a distinct icon. Narrow surfaces keep one touch-sized toolbar and resource cards. Managed rows name the Web Service destination, empty filters offer a clear action, and result counts reflect the current query. Published primitives own menu/dialog position, focus and presence.\n- Mount details by endpoint-bound resource key, not inventory object identity. Same-resource refresh retains the detail shell, confirmed overview, log input/focus, scroll and ongoing log/stats subscriptions. Refresh details once after inventory settlement; retain confirmed detail on transient failure with visible retry feedback, but clear it on authorization failure or owner change.\n- Row keyboard navigation handles only the row itself; nested actions own their keys. Enter/Space opens details and focuses Back; returning restores the visible source row/card and list scroll. Clearing a search restores input focus.\n- Match skeleton and content geometry. Animate only bounded interaction feedback and initial detail identity; never fade/rebuild the inventory during refresh. Respect reduced motion and keep focus indicators visible.\n- The log toolbar stays at content height; its viewer receives the remaining detail-body height, with the existing bounded gap and responsive wrapping. Sparse or empty logs must not stretch the toolbar.\n\n## Volume observations\nReferences include stopped containers; sizes report occupied bytes, never capacity. Failed size reads retain inventory with unavailable metrics. Same-owner refresh retains confirmed size values and sort order while the next measurement is pending, with busy cells; completed measurements replace them, and owner changes clear them.\n\n### Reference completeness\nVolume inventory and detail return `referenced_containers`, `used_by`, and `references_complete`. The native console renders incomplete observations as Unknown and excludes them from both In use and Unused filters. A partial Used by view may show known references together with an incomplete-inspection notice.\n\n### Disk usage\n`GET /container-resources/volume-disk-usage` is an independent, Read-only, no-store observation. Unexpected layouts fail visibly instead of being interpreted as an empty measurement.",
+          "char_count": 4034
         },
         {
           "id": "boundaries",
@@ -10332,8 +10332,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/containerengine/container_exec.go` - Source.\n\n- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx` - Tests.",
-          "char_count": 149
+          "body": "- `redeven:internal/containerengine/container_exec.go` - Source.\n\n- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx` - Endpoint, permission, operation and volume-observation tests.\n- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.browser.test.tsx` - Published UI primitives, responsive theme/locale geometry, skeleton continuity, keyboard/focus, detail refresh and live-observation acceptance.",
+          "char_count": 433
         }
       ],
       "evidence": [
@@ -10343,9 +10343,14 @@
           "description": "Source."
         },
         {
-          "id": "redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx:0:tests.",
+          "id": "redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx:0:endpoint, permission, operation and volume-observation tests.",
           "source": "redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx",
-          "description": "Tests."
+          "description": "Endpoint, permission, operation and volume-observation tests."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.browser.test.tsx:0:published ui primitives, responsive theme/locale geometry, skeleton continuity, keyboard/focus, detail refresh and live-observation acceptance.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.browser.test.tsx",
+          "description": "Published UI primitives, responsive theme/locale geometry, skeleton continuity, keyboard/focus, detail refresh and live-observation acceptance."
         }
       ],
       "snippet": "Native resource services own endpoint-bound execution, admission and reconciliation; the console presents typed authorized facts and drafts. Disk usage never authorizes cleanup or overrides the reference preflight. [Runtime execution](conta",
@@ -25139,5 +25144,5 @@
       ]
     }
   ],
-  "source_sha256": "9c2ffd4ce123cbc5970f1bf76194fdcc3c75427fd41964686a433e855c1bb301"
+  "source_sha256": "af02d470ae0868bae32098aafba567fb7a681f605e89824ac48761865fc27073"
 }

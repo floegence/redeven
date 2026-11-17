@@ -676,6 +676,171 @@ describe('native Containers responsive product surface', () => {
     expect(mounted.host.querySelector('[data-container-resource-table]')).not.toBeNull();
   });
 
+  it('keeps detail DOM, log focus and observations stable during inventory refresh', async () => {
+    await page.viewport(1280, 800);
+    const api = await import('../services/containerResourcesApi');
+    const mounted = mount();
+    dispose = mounted.dispose;
+    await settle();
+    await page.getByText('postgres-development', { exact: true }).first().click();
+    await settle();
+    await page.getByRole('tab', { name: 'Logs', exact: true }).click();
+    await settle();
+    const root = mounted.host;
+    const article = root.querySelector('[data-container-detail-page]');
+    const input = root.querySelector<HTMLInputElement>('.container-tool-toolbar input')!;
+    await page.elementLocator(input).fill('connection');
+    const subscriptions = vi.mocked(api.subscribeContainerLogs).mock.calls.length;
+    const detailReads = browserHarness.resourceDetails.mock.calls.length;
+    const nextInventory = deferred<unknown[]>();
+    browserHarness.listResources.mockReturnValueOnce(nextInventory.promise);
+    root.querySelector<HTMLButtonElement>('[aria-label="Refresh"]')!.click();
+    await settle();
+    expect(root.querySelector('[data-container-detail-page]')).toBe(article);
+    expect(root.querySelector('.container-tool-toolbar input')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(browserHarness.resourceDetails.mock.calls.length).toBe(detailReads);
+    nextInventory.resolve([{ container_id: 'e2c83fcda4850de717be32128754ce4764efb434', name: 'postgres-development', state: 'running', image: { reference: 'postgres:17-alpine' } }]);
+    await settle();
+    expect(root.querySelector('[data-container-detail-page]')).toBe(article);
+    expect(root.querySelector('.container-tool-toolbar input')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('connection');
+    expect(vi.mocked(api.subscribeContainerLogs).mock.calls.length).toBe(subscriptions);
+    expect(browserHarness.resourceDetails.mock.calls.length).toBe(detailReads + 1);
+  });
+
+  it('retains confirmed overview while a detail refresh is pending', async () => {
+    const mounted = mount();
+    dispose = mounted.dispose;
+    await settle();
+    await page.getByText('postgres-development', { exact: true }).first().click();
+    await settle();
+    const detail = deferred<unknown>();
+    browserHarness.resourceDetails.mockReturnValue(detail.promise);
+    mounted.host.querySelector<HTMLButtonElement>('[aria-label="Refresh"]')!.click();
+    await settle();
+    expect(mounted.host.querySelector('[data-container-detail-loading]')).toBeNull();
+    expect(mounted.host.querySelector('[data-container-detail-grid]')?.textContent).toContain('Network mode');
+    detail.resolve({ runtime: { network_mode: 'updated-network' } });
+    await settle();
+    expect(mounted.host.querySelector('[data-container-detail-grid]')?.textContent).toContain('updated-network');
+  });
+
+  it('lets nested actions own keyboard activation and restores focus after details', async () => {
+    const mounted = mount();
+    dispose = mounted.dispose;
+    await settle();
+    const row = Array.from(mounted.host.querySelectorAll<HTMLElement>('[data-container-resource-row]')).find(row => row.textContent?.includes('postgres-development'))!;
+    const stop = row.querySelector<HTMLButtonElement>('[aria-label="Stop"]')!;
+    stop.focus();
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    stop.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(mounted.host.querySelector('[data-container-detail-page]')).toBeNull();
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    await settle();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await settle();
+    expect(document.activeElement?.textContent).toContain('postgres-development');
+    expect(document.activeElement?.hasAttribute('data-container-resource-row')).toBe(true);
+  });
+
+  it('keeps stats streams and chart nodes alive across refresh', async () => {
+    await page.viewport(1280, 800);
+    const api = await import('../services/containerResourcesApi');
+    const mounted = mount();
+    dispose = mounted.dispose;
+    await settle();
+    await page.getByRole('button', { name: 'Show charts', exact: true }).click();
+    const collectionSubscriptions = vi.mocked(api.subscribeContainerStatsCollection).mock.calls.length;
+    await page.getByText('postgres-development', { exact: true }).first().click();
+    await settle();
+    await page.getByRole('tab', { name: 'Stats', exact: true }).click();
+    await settle();
+    const chart = mounted.host.querySelector('[data-container-stats-dashboard]');
+    const subscriptions = vi.mocked(api.subscribeContainerStats).mock.calls.length;
+    mounted.host.querySelector<HTMLButtonElement>('[aria-label="Refresh"]')!.click();
+    await settle();
+    expect(mounted.host.querySelector('[data-container-stats-dashboard]')).toBe(chart);
+    expect(vi.mocked(api.subscribeContainerStats).mock.calls.length).toBe(subscriptions);
+    expect(vi.mocked(api.subscribeContainerStatsCollection).mock.calls.length).toBe(collectionSubscriptions);
+  });
+
+  it('recovers from empty filters and keeps search focus after clearing', async () => {
+    await page.viewport(1280, 800);
+    const mounted = mount();
+    dispose = mounted.dispose;
+    await settle();
+    const input = mounted.host.querySelector<HTMLInputElement>('.container-search-control input')!;
+    await page.elementLocator(input).fill('no-such-container');
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(mounted.host.querySelectorAll('[data-container-resource-row]')).toHaveLength(4);
+    await page.elementLocator(input).fill('postgres');
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('');
+  });
+
+  it.each([
+    { width: 1440, appearance: 'light', locale: 'zh-CN' },
+    { width: 1440, appearance: 'dark', locale: 'en-US' },
+    { width: 1024, appearance: 'light', locale: 'de-DE' },
+    { width: 768, appearance: 'light', locale: 'en-US' },
+    { width: 393, appearance: 'light', locale: 'zh-TW' },
+    { width: 320, appearance: 'dark', locale: 'en-US' },
+  ] as const)('keeps polished inventory controls readable at $width px in $locale $appearance', async ({ width, appearance, locale }) => {
+    await page.viewport(width, 900);
+    window.localStorage.setItem('redeven_ui_language_preference', locale);
+    browserHarness.listResources.mockResolvedValue([
+      { container_id: 'managed-1', name: 'redeven-mws-h5w7acj7iyyytnaju42tupwsa53liy', state: 'running', image: { reference: 'lscr.io/linuxserver/webtop:debian-xfce-e67d68c1' }, ports: [{ host_ip: '127.0.0.1', host_port: 58691, port: 3000, protocol: 'tcp' }], management: { managed: true, owner: { name: 'Webtop', service_id: 'webtop', kind: 'web_service' } } },
+      { container_id: 'postgres', name: 'postgres-development', state: 'running', image: { reference: 'postgres:17-alpine' }, ports: [{ host_ip: '127.0.0.1', host_port: 5432, port: 5432, protocol: 'tcp' }] },
+      { container_id: 'worker', name: 'background-worker', state: 'exited', image: { reference: 'ghcr.io/example/worker:latest' } },
+    ]);
+    const mounted = mount('activity', appearance);
+    dispose = mounted.dispose;
+    await settle();
+    await document.fonts.ready;
+    await expect.poll(() => mounted.host.querySelectorAll('[data-container-resource-row]').length).toBe(2);
+    const root = mounted.host.querySelector<HTMLElement>('[data-container-page]')!;
+    const toolbar = root.querySelector<HTMLElement>('.container-resource-toolbar')!;
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
+    expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth + 1);
+    const bounds = toolbar.getBoundingClientRect();
+    const controls = [...toolbar.querySelectorAll<HTMLElement>('input, button')].filter(element => element.getClientRects().length);
+    for (const control of controls) {
+      const rect = control.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
+      expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
+      if (width <= 768) expect(rect.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({ path: `__screenshots__/container-console-${width}-${appearance}-${locale}.png` });
+  });
+
+  it('keeps a 300-resource inventory responsive to search and preserves the matching row', async () => {
+    await page.viewport(1440, 900);
+    browserHarness.listResources.mockResolvedValue(Array.from({ length: 300 }, (_, index) => ({
+      container_id: `resource-${index}`, name: `service-${String(index).padStart(3, '0')}`, state: 'running', image: { reference: 'example/service:latest' },
+    })));
+    const mounted = mount();
+    dispose = mounted.dispose;
+    await settle();
+    const row = [...mounted.host.querySelectorAll<HTMLElement>('[data-container-resource-row]')].find(row => row.textContent?.includes('service-299'));
+    const input = mounted.host.querySelector<HTMLInputElement>('.container-search-control input')!;
+    input.focus();
+    const start = performance.now();
+    input.value = 'service-299';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await settle();
+    expect(performance.now() - start).toBeLessThan(250);
+    expect(mounted.host.querySelectorAll('[data-container-resource-row]')).toHaveLength(1);
+    expect(mounted.host.querySelector('[data-container-resource-row]')).toBe(row);
+    expect(document.activeElement).toBe(input);
+  });
+
   it('keeps the compact container header at the page top', async () => {
     const mounted = mount(); dispose = mounted.dispose;
     await settle();

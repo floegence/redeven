@@ -18,7 +18,7 @@ import './container-operation-dialogs.css';
 import { createEnvCachedResource, createEnvResourceCollection, isResourceAuthorizationError } from '../services/envResourceCache';
 import { containerInventorySnapshot, containerRuntimeSnapshot, containerServiceSnapshot } from '../services/envResourceSnapshots';
 import { writeTextToClipboard } from '../utils/clipboard';
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { useNotification, useViewActivation } from '@floegence/floe-webapp-core';
 import {
   Activity,
@@ -50,6 +50,7 @@ import {
   Refresh,
   Search,
   Settings,
+  SlidersHorizontal,
   StopFilled,
   Terminal,
   Trash,
@@ -208,7 +209,7 @@ type ReviewState = Readonly<{
 type ResourceFilter = 'all' | 'active' | 'inactive' | 'managed';
 type DetailTab = 'overview' | 'logs' | 'inspect' | 'mounts' | 'exec' | 'files' | 'stats' | 'layers' | 'used-by' | 'containers';
 type ResourceSortKey = 'status' | 'name' | 'secondary' | 'created' | 'size';
-type VolumeSizeState = Readonly<{ phase: 'loading' | 'unavailable' }> | Readonly<{ phase: 'ready'; sizes: ReadonlyMap<string, number> }>;
+type VolumeSizeState = Readonly<{ phase: 'loading' | 'unavailable' }> | Readonly<{ phase: 'ready'; sizes: ReadonlyMap<string, number>; refreshing?: boolean }>;
 type ResourceSortDirection = 'ascending' | 'descending';
 
 type DetailRecord = Readonly<Record<string, unknown>>;
@@ -781,6 +782,9 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   });
   const [detailState, setDetailState] = createSignal<ResourceDetailState>({ phase: 'idle' });
   const [detailRetry, setDetailRetry] = createSignal(0);
+  const [detailRefreshVersion, setDetailRefreshVersion] = createSignal(0);
+  const [detailRefreshing, setDetailRefreshing] = createSignal(false);
+  const [detailRefreshError, setDetailRefreshError] = createSignal(false);
   const [searchQuery, setSearchQuery] = createSignal('');
   const [resourceFilter, setResourceFilter] = createSignal<ResourceFilter>(defaultResourceFilter(restored.view));
   const resourceContext = (entry: ContainerResourceEntry) => ({
@@ -905,6 +909,8 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   let operationDetailsAbort: AbortController | null = null;
   let servicesLoadAbort: AbortController | null = null;
   let logViewElement: HTMLDivElement | undefined;
+  let detailBackElement: HTMLButtonElement | undefined;
+  let inventorySearchElement: HTMLInputElement | undefined;
   let inventoryScrollElement: HTMLDivElement | undefined;
   let storedInventoryScrollTop = 0;
   let relatedNavigationHistory: RelatedNavigationOrigin[] = [];
@@ -923,8 +929,8 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
     const state = consoleState();
     return state.phase === 'ready' ? state : null;
   });
-  const view = () => consoleState().target.view;
-  const selectedResourceKey = () => consoleState().target.selectedResourceKey;
+  const view = createMemo(() => consoleState().target.view);
+  const selectedResourceKey = createMemo(() => consoleState().target.selectedResourceKey);
   const runtimes = () => consoleState().runtimes;
   const readyRuntimes = createMemo(() => runtimes().filter((runtime): runtime is ReadyContainerRuntime => runtime.state === 'ready'));
   const containerRunTargets = createMemo(() => readyRuntimes());
@@ -941,6 +947,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
     if (!key) return null;
     return inventory().find((entry) => entry.key === key) ?? null;
   });
+  const selectedObservationKey = createMemo(() => selectedEntry()?.key ?? '');
   const selected = createMemo(() => selectedEntry()?.item ?? null);
   const selectedTarget = createMemo(() => selectedEntry()?.target ?? null);
   const selectedManagedOwner = createMemo(() => resourceManagement(selected())?.owner ?? null);
@@ -1001,11 +1008,16 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   const containerRunValid = createMemo(() => containerRunTargets().length > 0 && Object.keys(containerRunErrors()).length === 0);
   const activeOperationCount = createMemo(() => operations().filter(operationActive).length);
   const activeResourceCount = createMemo(() => inventory().filter((entry) => resourceActive(view(), entry.item)).length);
+  const inactiveResourceCount = createMemo(() => inventory().filter(entry => !resourceActive(view(), entry.item) && (view() !== 'volumes' || (entry.item as VolumeInventoryItem).references_complete)).length);
   const managedResourceCount = createMemo(() => inventory().filter((entry) => resourceManagement(entry.item)?.managed).length);
   function volumeSize(entry: ContainerResourceEntry): number | undefined {
     const state = volumeSizes().get(runtimeKey(entry.target));
     return state?.phase === 'ready' ? state.sizes.get((entry.item as VolumeInventoryItem).name) : undefined;
   }
+  const volumeSizeBusy = (entry: ContainerResourceEntry): boolean => {
+    const state = volumeSizes().get(runtimeKey(entry.target));
+    return state?.phase === 'loading' || (state?.phase === 'ready' && Boolean(state.refreshing));
+  };
   const volumeSizeLabel = (entry: ContainerResourceEntry): string => {
     const size = volumeSize(entry);
     if (size !== undefined) return size === 0 ? '0 B' : formatBytes(size);
@@ -1060,6 +1072,10 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
         : String(leftValue).localeCompare(String(rightValue), undefined, { numeric: true, sensitivity: 'base' });
       return sortDirection() === 'ascending' ? result : -result;
     });
+  });
+  const detailContentPhase = createMemo(() => {
+    const state = detailState();
+    return state.phase !== 'idle' && state.key === selectedResourceKey() ? state.phase : 'loading';
   });
   const selectedDetailRecord = createMemo(() => {
     const state = detailState();
@@ -1203,7 +1219,9 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   });
 
   const resetResourceContext = () => {
+    setVolumeSizes(new Map());
     setDetailState({ phase: 'idle' });
+    setDetailRetry(value => value + 1);
     setLogs(null);
     setStats(null);
     setStatsHistory([]);
@@ -1271,7 +1289,6 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
     const controller = new AbortController();
     consoleLoadAbort = controller;
     const generation = ++consoleLoadGeneration;
-    setVolumeSizes(new Map());
     const selectionRevision = consoleSelectionRevision;
     const accessGeneration = resources.access().generation;
     const current = () => generation === consoleLoadGeneration && !controller.signal.aborted && resources.ready() && resources.access().generation === accessGeneration;
@@ -1463,10 +1480,17 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
         return;
       }
       const readyTarget = { ...target, selectedResourceKey: selectedStillExists ? nextSelectedResourceKey : '' };
-      setConsoleState({ phase: 'ready', target: readyTarget, runtimes: nextRuntimes, inventory: entries, refreshing: false, refreshError: results.find(result => 'cause' in result)?.cause instanceof Error ? String(results.find(result => 'cause' in result)?.cause) : undefined });
+      batch(() => {
+        setConsoleState({ phase: 'ready', target: readyTarget, runtimes: nextRuntimes, inventory: entries, refreshing: false, refreshError: results.find(result => 'cause' in result)?.cause instanceof Error ? String(results.find(result => 'cause' in result)?.cause) : undefined });
+        if (results.some(result => !('cause' in result))) setDetailRefreshVersion(value => value + 1);
+      });
       if (target.view === 'volumes') {
         const volumeTargets = results.filter((result) => !('cause' in result) && result.items.length > 0).map((result) => result.runtime);
-        setVolumeSizes(new Map(volumeTargets.map((runtime) => [runtimeKey(runtime), { phase: 'loading' }])));
+        setVolumeSizes(previous => new Map(volumeTargets.map(runtime => {
+          const key = runtimeKey(runtime);
+          const confirmed = previous.get(key);
+          return [key, confirmed?.phase === 'ready' ? { ...confirmed, refreshing: true } : { phase: 'loading' }];
+        })));
         for (const runtime of volumeTargets) {
           const commitUsage = (state: VolumeSizeState) => {
             if (current()) setVolumeSizes((values) => new Map(values).set(runtimeKey(runtime), state));
@@ -1583,22 +1607,34 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
     onCleanup(unsubscribe);
   });
 
-  createEffect(() => {
-    detailRetry();
+  // Inventory presentation updates must not restart reads or replace confirmed detail content.
+  createEffect(on([selectedObservationKey, detailRetry, detailRefreshVersion], () => {
     const ready = readyConsole();
     const entry = selectedEntry();
+    setDetailRefreshError(false);
     if (!ready || !entry) {
       setDetailState({ phase: 'idle' });
+      setDetailRefreshing(false);
       return;
     }
+    const previous = detailState();
+    const retain = previous.phase === 'ready' && previous.key === entry.key;
     const identity = resourceIdentity(ready.target.view, entry.item);
     const controller = new AbortController();
-    setDetailState({ phase: 'loading', key: entry.key });
-    getContainerResourceDetails(ready.target.view, identity, entry.target.engine, entry.target.endpoint_id, controller.signal)
-      .then((value) => !controller.signal.aborted && setDetailState({ phase: 'ready', key: entry.key, value }))
-      .catch((cause) => !controller.signal.aborted && setDetailState({ phase: 'error', key: entry.key, code: cause instanceof LocalApiError ? cause.code : '' }));
+    if (!retain) setDetailState({ phase: 'loading', key: entry.key });
+    setDetailRefreshing(true);
+    void getContainerResourceDetails(ready.target.view, identity, entry.target.engine, entry.target.endpoint_id, controller.signal)
+      .then(value => {
+        if (!controller.signal.aborted) setDetailState({ phase: 'ready', key: entry.key, value });
+      })
+      .catch(cause => {
+        if (controller.signal.aborted) return;
+        if (retain && !isResourceAuthorizationError(cause)) setDetailRefreshError(true);
+        else setDetailState({ phase: 'error', key: entry.key, code: cause instanceof LocalApiError ? cause.code : '' });
+      })
+      .finally(() => { if (!controller.signal.aborted) setDetailRefreshing(false); });
     onCleanup(() => controller.abort());
-  });
+  }));
 
   createEffect(() => {
     if (!containerRunOpen()) return;
@@ -1631,11 +1667,11 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   });
 
 
-  createEffect(() => {
-    const ready = readyConsole();
-    const targets = readyRuntimesForView(ready?.runtimes ?? [], 'containers')
-      .filter((runtime) => runtime.capabilities?.collection_stats);
-    if (!ready || !chartsOpen() || ready.target.view !== 'containers' || targets.length === 0) {
+  const collectionTargets = createMemo(() => chartsOpen() && view() === 'containers'
+    ? readyRuntimesForView(readyConsole()?.runtimes ?? [], 'containers').filter(runtime => runtime.capabilities?.collection_stats)
+    : [], [], { equals: (previous, next) => previous.length === next.length && previous.every((runtime, index) => runtimeKey(runtime) === runtimeKey(next[index])) });
+  createEffect(on(collectionTargets, targets => {
+    if (targets.length === 0) {
       setCollectionStats(new Map());
       return;
     }
@@ -1653,9 +1689,9 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       return controller;
     });
     onCleanup(() => controllers.forEach((controller) => controller.abort()));
-  });
+  }));
 
-  createEffect(() => {
+  createEffect(on([selectedObservationKey, detailTab], () => {
     const ready = readyConsole();
     const entry = selectedEntry();
     if (!ready || !entry || detailTab() !== 'stats' || ready.target.view !== 'containers') return;
@@ -1682,9 +1718,9 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       active = false;
       controller.abort();
     });
-  });
+  }));
 
-  createEffect(() => {
+  createEffect(on([selectedObservationKey, detailTab], () => {
     const ready = readyConsole();
     const entry = selectedEntry();
     if (!ready || !entry || detailTab() !== 'logs' || ready.target.view !== 'containers') return;
@@ -1702,9 +1738,9 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       active = false;
       controller.abort();
     });
-  });
+  }));
 
-  createEffect(() => {
+  createEffect(on([selectedObservationKey, detailTab, detailRefreshVersion], () => {
     const ready = readyConsole();
     const entry = selectedEntry();
     if (!ready || !entry || detailTab() !== 'layers' || ready.target.view !== 'images') return;
@@ -1723,9 +1759,9 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       })
       .finally(() => active && setImageBuildHistoryLoading(false));
     onCleanup(() => { active = false; });
-  });
+  }));
 
-  createEffect(() => {
+  createEffect(on([selectedObservationKey, detailTab, detailRefreshVersion, filePath, canAdmin], () => {
     const ready = readyConsole();
     const entry = selectedEntry();
     if (!ready || !entry || detailTab() !== 'files' || ready.target.view !== 'volumes') return;
@@ -1741,7 +1777,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       .catch(() => active && setFileEntries([]))
       .finally(() => active && setFilesLoading(false));
     onCleanup(() => { active = false; });
-  });
+  }));
 
   onMount(() => void loadOperations());
   onCleanup(() => {
@@ -1804,6 +1840,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
     relatedNavigationHistory = [];
     storedInventoryScrollTop = inventoryScrollElement?.scrollTop ?? 0;
     setSelectedResourceKey(entry.key);
+    queueMicrotask(() => { if (selectedResourceKey() === entry.key) detailBackElement?.focus({ preventScroll: true }); });
     setDetailTab('overview');
     setLogs(null);
     setStats(null);
@@ -1975,9 +2012,14 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       void loadConsole(origin.state.target, { notifyIfSelectionMissing: true });
       return;
     }
+    const previousKey = selectedResourceKey();
     setSelectedResourceKey('');
     queueMicrotask(() => {
-      if (inventoryScrollElement) inventoryScrollElement.scrollTop = storedInventoryScrollTop;
+      if (!inventoryScrollElement) return;
+      inventoryScrollElement.scrollTop = storedInventoryScrollTop;
+      const source = Array.from(inventoryScrollElement.querySelectorAll<HTMLElement>('[data-resource-key]'))
+        .find(element => element.dataset.resourceKey === previousKey && element.getClientRects().length > 0);
+      (source ?? inventorySearchElement)?.focus({ preventScroll: true });
     });
   };
 
@@ -2841,9 +2883,10 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   };
 
   const handleTableKey = (event: KeyboardEvent, index: number) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return;
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' || event.key === ' ') {
       const item = filteredInventory()[index];
       if (item) selectResource(item);
       return;
@@ -2856,68 +2899,67 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   };
 
   const renderStructuredDetails = () => {
-    const item = selected();
-    if (!item) return null;
-    const record = selectedDetailRecord();
-    const runtime = detailRecord(record.runtime);
-    const image = detailRecord(record.image);
-    const createdAt = detailNumber(record, 'created_at_unix_ms');
-    const ports = detailArray(record, 'ports').map(formatPort).filter(Boolean);
-    const runtimeVisible = view() === 'containers' && (
-      detailString(runtime, 'network_mode')
-      || detailString(runtime, 'restart_policy')
-      || detailString(runtime, 'user')
-      || detailBoolean(runtime, 'privileged') !== undefined
-      || detailBoolean(runtime, 'read_only_root') !== undefined
+    const item = () => selected()!;
+    const record = selectedDetailRecord;
+    const runtime = () => detailRecord(record().runtime);
+    const image = () => detailRecord(record().image);
+    const createdAt = () => detailNumber(record(), 'created_at_unix_ms');
+    const ports = () => detailArray(record(), 'ports').map(formatPort).filter(Boolean);
+    const runtimeVisible = () => view() === 'containers' && (
+      detailString(runtime(), 'network_mode')
+      || detailString(runtime(), 'restart_policy')
+      || detailString(runtime(), 'user')
+      || detailBoolean(runtime(), 'privileged') !== undefined
+      || detailBoolean(runtime(), 'read_only_root') !== undefined
     );
     return (
       <div class="container-detail-stack" data-container-detail-grid>
         <DetailSection title={i18n.t('containers.inspector.overview')} icon={<Info class="h-4 w-4" />}>
           <dl>
             <Show when={view() === 'containers'}>
-              <Show when={detailString(image, 'reference') || (item as ContainerInventoryItem).image?.reference || (item as ContainerInventoryItem).image_id} fallback={<DetailRow label={i18n.t('containers.columns.image')} value="—" />} keyed>{(imageReference) => <DetailLinkRow label={i18n.t('containers.columns.image')} value={imageReference} onClick={() => { const entry = selectedEntry(); if (entry) openContainerImage(entry); }} />}</Show>
-              <Show when={detailString(record, 'health') || (item as ContainerInventoryItem).health}>{(health) => <DetailRow label={i18n.t('containers.columns.health')} value={localizedResourceStatus(health())} />}</Show>
-              <Show when={detailString(record, 'group_name') || (item as ContainerInventoryItem).group_name}>{(group) => <DetailRow label={i18n.t('containers.columns.group')} value={group()} />}</Show>
+              <Show when={detailString(image(), 'reference') || (item() as ContainerInventoryItem).image?.reference || (item() as ContainerInventoryItem).image_id} fallback={<DetailRow label={i18n.t('containers.columns.image')} value="—" />} keyed>{(imageReference) => <DetailLinkRow label={i18n.t('containers.columns.image')} value={imageReference} onClick={() => { const entry = selectedEntry(); if (entry) openContainerImage(entry); }} />}</Show>
+              <Show when={detailString(record(), 'health') || (item() as ContainerInventoryItem).health}>{(health) => <DetailRow label={i18n.t('containers.columns.health')} value={localizedResourceStatus(health())} />}</Show>
+              <Show when={detailString(record(), 'group_name') || (item() as ContainerInventoryItem).group_name}>{(group) => <DetailRow label={i18n.t('containers.columns.group')} value={group()} />}</Show>
             </Show>
             <Show when={view() === 'images'}>
-              <DetailRow label={i18n.t('containers.columns.size')} value={formatBytes(detailNumber(record, 'size_bytes') ?? (item as ImageInventoryItem).size_bytes)} />
-              <DetailRow label={i18n.t('containers.columns.usage')} value={detailNumber(record, 'referenced_containers') ?? (item as ImageInventoryItem).referenced_containers} />
-              <Show when={Array.isArray(record.layers)}><DetailRow label={i18n.t('containers.detail.layerCount')} value={String(detailArray(record, 'layers').length)} /></Show>
-              <Show when={detailString(record, 'digest') || (item as ImageInventoryItem).digest}>{(digest) => <DetailRow label={i18n.t('containers.columns.digest')} value={digest()} mono />}</Show>
+              <DetailRow label={i18n.t('containers.columns.size')} value={formatBytes(detailNumber(record(), 'size_bytes') ?? (item() as ImageInventoryItem).size_bytes)} />
+              <DetailRow label={i18n.t('containers.columns.usage')} value={detailNumber(record(), 'referenced_containers') ?? (item() as ImageInventoryItem).referenced_containers} />
+              <Show when={Array.isArray(record().layers)}><DetailRow label={i18n.t('containers.detail.layerCount')} value={String(detailArray(record(), 'layers').length)} /></Show>
+              <Show when={detailString(record(), 'digest') || (item() as ImageInventoryItem).digest}>{(digest) => <DetailRow label={i18n.t('containers.columns.digest')} value={digest()} mono />}</Show>
             </Show>
             <Show when={view() === 'volumes'}>
-              <DetailRow label={i18n.t('containers.columns.driver')} value={detailString(record, 'driver') || (item as VolumeInventoryItem).driver || '—'} />
-              <DetailRow label={i18n.t('containers.columns.scope')} value={detailString(record, 'scope') || (item as VolumeInventoryItem).scope || '—'} />
-              <DetailRow label={i18n.t('containers.columns.status')} value={renderVolumeUsage(record as VolumeInventoryItem)} />
+              <DetailRow label={i18n.t('containers.columns.driver')} value={detailString(record(), 'driver') || (item() as VolumeInventoryItem).driver || '—'} />
+              <DetailRow label={i18n.t('containers.columns.scope')} value={detailString(record(), 'scope') || (item() as VolumeInventoryItem).scope || '—'} />
+              <DetailRow label={i18n.t('containers.columns.status')} value={renderVolumeUsage(record() as VolumeInventoryItem)} />
               <Show when={selectedEntry()}>{(entry) => <DetailRow label={i18n.t('containers.volumeUsage.size')} value={volumeSizeLabel(entry())} />}</Show>
             </Show>
             <Show when={view() === 'compose-projects'}>
-              <DetailRow label={i18n.t('containers.columns.running')} value={`${detailNumber(record, 'running_count') ?? (item as ComposeProjectInventoryItem).running_count} / ${detailNumber(record, 'container_count') ?? (item as ComposeProjectInventoryItem).container_count}`} />
-              <DetailRow label={i18n.t('containers.columns.services')} value={detailNumber(record, 'service_count') ?? (item as ComposeProjectInventoryItem).service_count} />
-              <Show when={(item as ComposeProjectInventoryItem).saved}><DetailRow label={i18n.t('containers.compose.source')} value={(item as ComposeProjectInventoryItem).source || i18n.t('containers.compose.saved')} mono /></Show>
+              <DetailRow label={i18n.t('containers.columns.running')} value={`${detailNumber(record(), 'running_count') ?? (item() as ComposeProjectInventoryItem).running_count} / ${detailNumber(record(), 'container_count') ?? (item() as ComposeProjectInventoryItem).container_count}`} />
+              <DetailRow label={i18n.t('containers.columns.services')} value={detailNumber(record(), 'service_count') ?? (item() as ComposeProjectInventoryItem).service_count} />
+              <Show when={(item() as ComposeProjectInventoryItem).saved}><DetailRow label={i18n.t('containers.compose.source')} value={(item() as ComposeProjectInventoryItem).source || i18n.t('containers.compose.saved')} mono /></Show>
             </Show>
             <Show when={view() === 'pods'}>
-              <DetailRow label={i18n.t('containers.columns.running')} value={`${detailNumber(record, 'running_count') ?? (item as PodInventoryItem).running_count} / ${detailNumber(record, 'container_count') ?? (item as PodInventoryItem).container_count}`} />
+              <DetailRow label={i18n.t('containers.columns.running')} value={`${detailNumber(record(), 'running_count') ?? (item() as PodInventoryItem).running_count} / ${detailNumber(record(), 'container_count') ?? (item() as PodInventoryItem).container_count}`} />
             </Show>
-            <Show when={createdAt || (item as ContainerInventoryItem | ImageInventoryItem | VolumeInventoryItem | PodInventoryItem).created_at_unix_ms}>{(value) => <DetailRow label={i18n.t('containers.columns.created')} value={formatDate(Number(value()))} />}</Show>
+            <Show when={createdAt() || (item() as ContainerInventoryItem | ImageInventoryItem | VolumeInventoryItem | PodInventoryItem).created_at_unix_ms}>{(value) => <DetailRow label={i18n.t('containers.columns.created')} value={formatDate(Number(value()))} />}</Show>
           </dl>
         </DetailSection>
 
-        <Show when={runtimeVisible}>
+        <Show when={runtimeVisible()}>
           <DetailSection title={i18n.t('containers.inspector.runtime')} icon={<Cpu class="h-4 w-4" />}>
             <dl>
-              <Show when={detailString(runtime, 'network_mode')}>{(value) => <DetailRow label={i18n.t('containers.inspector.networkMode')} value={value()} mono />}</Show>
-              <Show when={detailString(runtime, 'restart_policy')}>{(value) => <DetailRow label={i18n.t('containers.fields.restartPolicy')} value={value()} mono />}</Show>
-              <Show when={detailString(runtime, 'user')}>{(value) => <DetailRow label={i18n.t('containers.inspector.user')} value={value()} mono />}</Show>
-              <Show when={detailBoolean(runtime, 'privileged') !== undefined}><DetailRow label={i18n.t('containers.inspector.privileged')} value={detailBoolean(runtime, 'privileged') ? i18n.t('common.actions.yes') : i18n.t('common.actions.no')} /></Show>
-              <Show when={detailBoolean(runtime, 'read_only_root') !== undefined}><DetailRow label={i18n.t('containers.inspector.readOnlyRoot')} value={detailBoolean(runtime, 'read_only_root') ? i18n.t('common.actions.yes') : i18n.t('common.actions.no')} /></Show>
+              <Show when={detailString(runtime(), 'network_mode')}>{(value) => <DetailRow label={i18n.t('containers.inspector.networkMode')} value={value()} mono />}</Show>
+              <Show when={detailString(runtime(), 'restart_policy')}>{(value) => <DetailRow label={i18n.t('containers.fields.restartPolicy')} value={value()} mono />}</Show>
+              <Show when={detailString(runtime(), 'user')}>{(value) => <DetailRow label={i18n.t('containers.inspector.user')} value={value()} mono />}</Show>
+              <Show when={detailBoolean(runtime(), 'privileged') !== undefined}><DetailRow label={i18n.t('containers.inspector.privileged')} value={detailBoolean(runtime(), 'privileged') ? i18n.t('common.actions.yes') : i18n.t('common.actions.no')} /></Show>
+              <Show when={detailBoolean(runtime(), 'read_only_root') !== undefined}><DetailRow label={i18n.t('containers.inspector.readOnlyRoot')} value={detailBoolean(runtime(), 'read_only_root') ? i18n.t('common.actions.yes') : i18n.t('common.actions.no')} /></Show>
             </dl>
           </DetailSection>
         </Show>
 
-        <Show when={ports.length > 0}>
+        <Show when={ports().length > 0}>
           <DetailSection title={i18n.t('containers.inspector.ports')} icon={<Activity class="h-4 w-4" />}>
-            <div class="flex flex-wrap gap-1.5"><For each={ports}>{(port) => <span class="container-detail-pill font-mono">{port}</span>}</For></div>
+            <div class="flex flex-wrap gap-1.5"><For each={ports()}>{(port) => <span class="container-detail-pill font-mono">{port}</span>}</For></div>
           </DetailSection>
         </Show>
 
@@ -2926,17 +2968,17 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   };
 
   const renderResourceActions = () => {
-    if (!selected() || selectedManagedOwner()) return null;
+    if (!selectedObservationKey() || selectedManagedOwner()) return null;
     if (view() === 'containers') {
-      const state = (selected() as ContainerInventoryItem).state;
+      const state = () => (selected() as ContainerInventoryItem).state;
       return (
         <>
-          <Show when={state !== 'running'}><Button size="sm" onClick={() => runAction('containers.start')} disabled={!canExecute()}><ActionGlyph method="containers.start" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.start')}</Button></Show>
+          <Show when={state() !== 'running'}><Button size="sm" onClick={() => runAction('containers.start')} disabled={!canExecute()}><ActionGlyph method="containers.start" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.start')}</Button></Show>
           <Show when={containerExecAvailable()}><Button size="sm" onClick={() => openExecTab()}><Terminal class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.exec.open')}</Button></Show>
-          <Show when={state === 'running'}><Button size="sm" variant="outline" onClick={() => runAction('containers.stop')} disabled={!canExecute()}><ActionGlyph method="containers.stop" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.stop')}</Button></Show>
+          <Show when={state() === 'running'}><Button size="sm" variant="outline" onClick={() => runAction('containers.stop')} disabled={!canExecute()}><ActionGlyph method="containers.stop" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.stop')}</Button></Show>
           <Button size="sm" variant="outline" onClick={() => runAction('containers.restart')} disabled={!canExecute()}><ActionGlyph method="containers.restart" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.restart')}</Button>
-          <Show when={state === 'running'}><Button size="sm" variant="ghost" onClick={() => runAction('containers.pause')} disabled={!canExecute()}><ActionGlyph method="containers.pause" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.pause')}</Button></Show>
-          <Show when={state === 'paused'}><Button size="sm" variant="ghost" onClick={() => runAction('containers.unpause')} disabled={!canExecute()}><ActionGlyph method="containers.unpause" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.resume')}</Button></Show>
+          <Show when={state() === 'running'}><Button size="sm" variant="ghost" onClick={() => runAction('containers.pause')} disabled={!canExecute()}><ActionGlyph method="containers.pause" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.pause')}</Button></Show>
+          <Show when={state() === 'paused'}><Button size="sm" variant="ghost" onClick={() => runAction('containers.unpause')} disabled={!canExecute()}><ActionGlyph method="containers.unpause" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.resume')}</Button></Show>
           <Button size="sm" variant="ghost" class="container-destructive-action" onClick={() => runAction('containers.kill')} disabled={!canExecute() || !canAdmin()}><ActionGlyph method="containers.kill" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.kill')}</Button>
           <Button size="sm" variant="ghost" class="container-destructive-action" onClick={() => runAction('containers.remove')} disabled={!canRWX() || !canAdmin()}><ActionGlyph method="containers.remove" class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.remove')}</Button>
         </>
@@ -3163,19 +3205,18 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
   const renderDetailContent = () => {
     const tab = detailTab();
     if (['overview', 'inspect', 'mounts', 'used-by', 'containers'].includes(tab)) {
-      const state = detailState();
-      if (state.phase === 'error' && state.key === selectedResourceKey()) return (
+      const phase = detailContentPhase();
+      if (phase === 'error') return (
         <div class="container-empty-inline" role="alert" data-container-detail-error>
           <AlertTriangle class="h-5 w-5" />
-          <strong>{i18n.t(state.code === 'COMPOSE_PROJECT_NOT_FOUND' ? 'containers.compose.notFound' : 'containers.detail.loadFailed')}</strong>
+          <strong>{i18n.t((detailState() as Extract<ResourceDetailState, { phase: 'error' }>).code === 'COMPOSE_PROJECT_NOT_FOUND' ? 'containers.compose.notFound' : 'containers.detail.loadFailed')}</strong>
           <Button size="sm" variant="outline" onClick={() => setDetailRetry((value) => value + 1)}><Refresh class="mr-1.5 h-3.5 w-3.5" />{i18n.t('containers.actions.retry')}</Button>
         </div>
       );
-      if (state.phase !== 'ready' || state.key !== selectedResourceKey()) return (
+      if (phase !== 'ready') return (
         <div class="container-detail-loading-fields" role="status" aria-busy="true" aria-label={i18n.t('containers.loading')} data-container-detail-loading><span /><span /><span /><span /></div>
       );
     }
-    const record = selectedDetailRecord();
     if (tab === 'overview') return renderStructuredDetails();
     if (tab === 'logs') return (
       <div class="container-tool-view">
@@ -3193,12 +3234,12 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
     if (tab === 'inspect') return (
       <div class="container-inspect-view">
         <div class="container-inspect-heading"><div><strong>{i18n.t('containers.detail.safeInspect')}</strong><span>{i18n.t('containers.detail.safeInspectHint')}</span></div><Show when={canAdmin()}><Button size="sm" variant="outline" onClick={() => void loadRawInspect()} disabled={rawInspectLoading()}>{i18n.t('containers.detail.rawJson')}</Button></Show></div>
-        <pre>{JSON.stringify(record, null, 2)}</pre>
+        <pre>{JSON.stringify(selectedDetailRecord(), null, 2)}</pre>
         <Show when={rawInspect()}><div class="container-raw-warning"><AlertTriangle class="h-4 w-4" />{i18n.t('containers.detail.rawWarning')}</div><pre data-container-raw-inspect>{JSON.stringify(rawInspect(), null, 2)}</pre></Show>
       </div>
     );
     if (tab === 'mounts') {
-      const mounts = detailArray(detailRecord(record.runtime), 'mounts');
+      const mounts = detailArray(detailRecord(selectedDetailRecord().runtime), 'mounts');
       const namedVolumes = mounts.map(detailRecord).filter((mount) => detailString(mount, 'source_kind') === 'named_volume' && detailString(mount, 'source'));
       const otherMounts = mounts.map(detailRecord).filter((mount) => detailString(mount, 'source_kind') !== 'named_volume' || !detailString(mount, 'source'));
       const mountMeta = (mount: DetailRecord) => `${detailString(mount, 'target') || '—'} · ${detailBoolean(mount, 'read_only') ? i18n.t('containers.detail.readOnly') : i18n.t('containers.detail.readWrite')}`;
@@ -3230,6 +3271,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       </Show>;
     }
     if (tab === 'layers') {
+      const record = selectedDetailRecord();
       const detailsLoaded = Object.keys(selectedDetailRecord()).length > 0;
       if (!detailsLoaded) return <div class="container-empty-inline">{i18n.t('containers.loading')}</div>;
       const layers = Array.isArray(record.layers) ? record.layers as readonly ContainerImageLayer[] : [];
@@ -3348,30 +3390,31 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       <div class="container-search-control">
         <Search class="h-4 w-4" aria-hidden="true" />
         <Input
+          ref={inventorySearchElement}
           value={pending ? '' : searchQuery()}
           onInput={(event) => setSearchQuery(event.currentTarget.value)}
           aria-label={i18n.t('containers.search.label')}
           placeholder={i18n.t('containers.search.label')}
           disabled={pending}
         />
-        <Show when={!pending && searchQuery()}><button type="button" class="container-search-clear" onClick={() => setSearchQuery('')} aria-label={i18n.t('containers.search.clear')}><X class="h-3.5 w-3.5" /></button></Show>
+        <Show when={!pending && searchQuery()}><button type="button" class="container-search-clear" onClick={() => { setSearchQuery(''); inventorySearchElement?.focus(); }} aria-label={i18n.t('containers.search.clear')}><X class="h-3.5 w-3.5" /></button></Show>
       </div>
       <div class="container-filter-switch" role="group" aria-label={i18n.t('containers.filters.label')}>
-        <button type="button" aria-pressed={resourceFilter() === 'all'} onClick={() => setResourceFilter('all')} disabled={pending}>{filterLabel('all')}</button>
-        <button type="button" aria-pressed={resourceFilter() === 'active'} onClick={() => setResourceFilter('active')} disabled={pending}>{filterLabel('active')}</button>
-        <button type="button" aria-pressed={resourceFilter() === 'inactive'} onClick={() => setResourceFilter('inactive')} disabled={pending}>{filterLabel('inactive')}</button>
-        <Show when={!pending && managedResourceCount() > 0}>
-          <button type="button" aria-pressed={resourceFilter() === 'managed'} onClick={() => setResourceFilter('managed')}>
+        <button type="button" aria-label={filterLabel('all')} aria-pressed={resourceFilter() === 'all'} onClick={() => setResourceFilter('all')} disabled={pending}><span>{filterLabel('all')}</span><span class="container-filter-count" aria-hidden="true">{inventory().length}</span></button>
+        <button type="button" aria-label={filterLabel('active')} aria-pressed={resourceFilter() === 'active'} onClick={() => setResourceFilter('active')} disabled={pending}><span>{filterLabel('active')}</span><span class="container-filter-count" aria-hidden="true">{activeResourceCount()}</span></button>
+        <button type="button" aria-label={filterLabel('inactive')} aria-pressed={resourceFilter() === 'inactive'} onClick={() => setResourceFilter('inactive')} disabled={pending}><span>{filterLabel('inactive')}</span><span class="container-filter-count" aria-hidden="true">{inactiveResourceCount()}</span></button>
+        <Show when={!pending && (managedResourceCount() > 0 || resourceFilter() === 'managed')}>
+          <button type="button" class="container-managed-filter" aria-label={filterLabel('managed')} aria-pressed={resourceFilter() === 'managed'} onClick={() => setResourceFilter('managed')}>
             <Lock class="h-3.5 w-3.5" />
             <span>{filterLabel('managed')}</span>
-            <span class="container-filter-count">{managedResourceCount()}</span>
+            <span class="container-filter-count" aria-hidden="true">{managedResourceCount()}</span>
           </button>
         </Show>
       </div>
       <div class="container-compact-filter"><Dropdown align="end" value={resourceFilter()}
         triggerAriaLabel={`${i18n.t('containers.filters.label')}: ${filterLabel(resourceFilter())}`}
         triggerClass="container-compact-filter-trigger" trigger={<><Filter class="h-4 w-4" /><Show when={resourceFilter() !== 'all'}><span class="container-compact-filter-dot" /></Show></>}
-        items={(['all', 'active', 'inactive', ...(managedResourceCount() > 0 ? ['managed'] : [])] as ResourceFilter[]).map(id => ({ id, label: filterLabel(id) }))}
+        items={(['all', 'active', 'inactive', ...(managedResourceCount() > 0 || resourceFilter() === 'managed' ? ['managed'] : [])] as ResourceFilter[]).map(id => ({ id, label: filterLabel(id) }))}
         onSelect={id => setResourceFilter(id as ResourceFilter)} />
       </div>
       <div class="container-toolbar-actions">
@@ -3413,7 +3456,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
             triggerAriaLabel={i18n.t('containers.columns.filter')}
             trigger={(
               <button type="button" class="container-icon-action inline-flex items-center justify-center" title={i18n.t('containers.columns.filter')}>
-                <Filter class="h-4 w-4" />
+                <SlidersHorizontal class="h-4 w-4" />
               </button>
             )}
           />
@@ -3449,6 +3492,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
         <Show when={view() === 'compose-projects'}><Button aria-label={i18n.t('containers.compose.add')} title={i18n.t('containers.compose.add')} size="sm" onClick={() => void openComposeEditor()} disabled={pending || !canRWX() || !canAdmin()}><Plus class="mr-1.5 h-3.5 w-3.5" /><span class="container-create-label">{i18n.t('containers.compose.add')}</span></Button></Show>
         <Show when={view() === 'pods'}><Button aria-label={i18n.t('containers.create.pod')} title={i18n.t('containers.create.pod')} size="sm" onClick={() => openCreation('pod')} disabled={pending || !canRWX()}><Plus class="mr-1.5 h-3.5 w-3.5" /><span class="container-create-label">{i18n.t('containers.create.pod')}</span></Button></Show>
       </div>
+      <div class="container-inventory-summary" role="status" aria-live="polite">{i18n.t('containers.summary.showing', { visible: filteredInventory().length, total: inventory().length })}</div>
     </section>
   );
 
@@ -3635,6 +3679,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
     <div class={`redeven-containers flex h-full min-h-0 flex-col ${redevenSurfaceRoleClass('main')}`} data-container-page data-env-reload-state={servicesOpen() ? servicesResource.data() !== undefined ? 'content' : containerServicesError() ? 'error' : 'pending' : readyConsole() ? 'content' : loading() ? 'pending' : 'error'} data-variant={props.variant ?? 'activity'} data-resource-view={view()}>
 
       <ContainersHeader feedback={[
+        ...(detailRefreshError() ? [{ id: 'detail', severity: 'error' as const, summary: i18n.t('containers.detail.loadFailed'), actions: <Button size="sm" variant="outline" onClick={() => setDetailRetry(value => value + 1)}>{i18n.t('containers.actions.retry')}</Button> }] : []),
         ...(readyConsole()?.refreshError ? [{ id: 'inventory', severity: 'error' as const, summary: readyConsole()!.refreshError!, actions: <Button size="sm" variant="outline" onClick={() => void reloadConsole(true)}>{i18n.t('containers.actions.retry')}</Button> }] : []),
         ...(servicesOpen() && containerServicesError() && containerServices().length > 0 ? [{ id: 'services', severity: 'error' as const, summary: i18n.t('containers.services.loadFailed'), detail: containerServicesError(), actions: <Button size="sm" variant="outline" onClick={() => void loadContainerServices()}>{i18n.t('containers.actions.retry')}</Button> }] : []),
       ]} controls={<>
@@ -3658,14 +3703,14 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
           slotClassNames={{ scrollContainer: 'container-resource-tabs__scroller', tab: 'container-resource-tabs__tab', indicator: 'container-tab-indicator' }}
         /></Show>} />
 
-      <main class="container-content min-h-0 flex-1 overflow-hidden" aria-busy={consoleBusy()}>
+      <main class="container-content min-h-0 flex-1 overflow-hidden" aria-busy={consoleBusy() || detailRefreshing()}>
         <Show when={servicesOpen()} fallback={<Show when={readyConsole()} fallback={renderConsoleFallback()}>
-        <Show when={selected()} keyed fallback={
+        <Show when={selectedObservationKey()} keyed fallback={
           <div class="container-list-page">
             {renderInventoryToolbar()}
             <Show when={chartsOpen() && view() === 'containers'}><div class="container-metrics-strip"><div><span>{i18n.t('containers.stats.cpu')}</span><strong>{[...collectionStats().values()].reduce((sum, item) => sum + item.cpu_percent, 0).toFixed(1)}%</strong></div><div><span>{i18n.t('containers.stats.memory')}</span><strong>{formatBytes([...collectionStats().values()].reduce((sum, item) => sum + item.memory_bytes, 0))}</strong></div><div><span>{i18n.t('containers.filters.active')}</span><strong>{activeResourceCount()}</strong></div></div></Show>
             <div class="container-inventory-scroll" data-floe-reload-scroll="container-inventory" ref={(element) => { inventoryScrollElement = element; }}>
-              <Show when={filteredInventory().length > 0} fallback={<div class="container-empty-state"><Search class="h-6 w-6" /><strong>{inventory().length ? i18n.t('containers.empty.filteredTitle') : i18n.t('containers.empty.title')}</strong></div>}>
+              <Show when={filteredInventory().length > 0} fallback={<div class="container-empty-state"><span class="container-empty-state__mark"><Show when={inventory().length || searchQuery()} fallback={<ViewIcon view={view()} class="h-5 w-5" />}><Search class="h-5 w-5" /></Show></span><strong>{inventory().length || searchQuery() ? i18n.t('containers.empty.filteredTitle') : i18n.t('containers.empty.title')}</strong><Show when={searchQuery() || resourceFilter() !== 'all'}><Button size="sm" variant="outline" onClick={() => { batch(() => { setSearchQuery(''); setResourceFilter('all'); }); inventorySearchElement?.focus(); }}>{i18n.t('containers.actions.clearFilters')}</Button></Show></div>}>
                   <div class="container-resource-table-shell" data-container-table-shell>
                     <table class="w-full text-left text-[length:var(--floe-type-body)]" data-container-resource-table>
                       {renderInventoryTableHeader()}
@@ -3675,20 +3720,20 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
                         const container = () => entry().item as ContainerInventoryItem;
                         const sample = () => view() === 'containers' ? statsForContainer(entry()) : undefined;
                         const contextRef = createFlowerContextTarget(() => resourceContext(entry()));
-                        return <tr ref={contextRef} tabindex={0} data-container-resource-row data-container-resource-row-index={index()} onClick={() => selectResource(entry())} onKeyDown={(event) => handleTableKey(event, index())}>
-                          <td><div class="container-name-cell"><ViewIcon view={view()} class="h-4 w-4" /><span class="container-resource-name" title={resourceName(view(), item())}>{resourceName(view(), item())}</span><Show when={view() === 'compose-projects' && (item() as ComposeProjectInventoryItem).saved}><span class="container-saved-project" title={(item() as ComposeProjectInventoryItem).source || i18n.t('containers.compose.saved')}><Check class="h-3 w-3" />{i18n.t('containers.compose.saved')}</span></Show><Show when={runtimeBadgeVisible(entry())}><span class="container-runtime-badge">{runtimeName(entry().target.engine)}</span></Show><Show when={resourceManagement(item())?.managed}><span class="container-managed-label" title={i18n.t('containers.managed.badge')}><Layers class="h-3.5 w-3.5" /></span></Show></div></td>
-                          <td class="container-status-column"><Show when={view() === 'volumes'} fallback={<Show when={view() === 'images'} fallback={renderStatus(resourceStatus(view(), item()))}><span class="container-usage-dot" data-active={resourceActive(view(), item())} /></Show>}><button type="button" class="container-volume-usage-link" onKeyDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); selectResource(entry()); setDetailTab('used-by'); }}>{renderVolumeUsage(item() as VolumeInventoryItem)}</button></Show></td>
-                          <Show when={view() === 'volumes' && showVolumeSizeColumn()}><td class="container-volume-size">{volumeSizeLabel(entry())}</td></Show>
-                          <Show when={showSecondaryColumn()}><td class="container-secondary-cell container-secondary-column" data-numeric={view() !== 'containers' && view() !== 'volumes'}><Show when={view() === 'containers'}><Show when={container().image_id || container().image?.reference || container().image?.digest} fallback="—"><button type="button" class="container-resource-link" onClick={(event) => { event.stopPropagation(); openContainerImage(entry()); }}>{container().image?.reference || container().image?.digest || container().image_id}</button></Show></Show><Show when={view() === 'images'}>{formatBytes((item() as ImageInventoryItem).size_bytes)}</Show><Show when={view() === 'volumes'}>{(item() as VolumeInventoryItem).driver || '—'}</Show><Show when={view() === 'compose-projects' || view() === 'pods'}>{(item() as ComposeProjectInventoryItem | PodInventoryItem).running_count} / {(item() as ComposeProjectInventoryItem | PodInventoryItem).container_count}</Show></td></Show>
-                          <Show when={view() === 'containers'}><Show when={showPortsColumn()}><td class="container-port-cell">{container().ports?.map(formatPort).filter(Boolean).slice(0, 2).join(', ') || '—'}</td></Show><Show when={chartsOpen()}><td class="tabular-nums">{sample() ? `${sample()!.cpu_percent.toFixed(1)}%` : '—'}</td><td class="tabular-nums">{formatBytes(sample()?.memory_bytes)}</td></Show></Show>
+                        return <tr ref={contextRef} tabindex={0} data-container-resource-row data-resource-key={key} data-container-resource-row-index={index()} onClick={() => selectResource(entry())} onKeyDown={(event) => handleTableKey(event, index())}>
+                          <td><div class="container-name-cell"><span class="container-resource-icon"><ViewIcon view={view()} class="h-4 w-4" /></span><span class="container-resource-name" title={resourceName(view(), item())}>{resourceName(view(), item())}</span><Show when={view() === 'compose-projects' && (item() as ComposeProjectInventoryItem).saved}><span class="container-saved-project" title={(item() as ComposeProjectInventoryItem).source || i18n.t('containers.compose.saved')}><Check class="h-3 w-3" />{i18n.t('containers.compose.saved')}</span></Show><Show when={runtimeBadgeVisible(entry())}><span class="container-runtime-badge">{runtimeName(entry().target.engine)}</span></Show><Show when={resourceManagement(item())?.managed}><span class="container-managed-label" title={i18n.t('containers.managed.badge')}><Lock class="h-3 w-3" /><span class="sr-only">{i18n.t('containers.managed.badge')}</span></span></Show></div></td>
+                          <td class="container-status-column"><Show when={view() === 'volumes'} fallback={<Show when={view() === 'images'} fallback={renderStatus(resourceStatus(view(), item()))}><span class="container-image-usage"><span class="container-usage-dot" data-active={resourceActive(view(), item())} />{i18n.t(resourceActive(view(), item()) ? 'containers.filters.inUse' : 'containers.filters.unused')}</span></Show>}><button type="button" class="container-volume-usage-link" onKeyDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); selectResource(entry()); setDetailTab('used-by'); }}>{renderVolumeUsage(item() as VolumeInventoryItem)}</button></Show></td>
+                          <Show when={view() === 'volumes' && showVolumeSizeColumn()}><td class="container-volume-size" aria-busy={volumeSizeBusy(entry())}>{volumeSizeLabel(entry())}</td></Show>
+                          <Show when={showSecondaryColumn()}><td class="container-secondary-cell container-secondary-column" data-numeric={view() !== 'containers' && view() !== 'volumes'}><Show when={view() === 'containers'}><Show when={container().image_id || container().image?.reference || container().image?.digest} fallback="—"><button type="button" class="container-resource-link" title={container().image?.reference || container().image?.digest || container().image_id} onClick={(event) => { event.stopPropagation(); openContainerImage(entry()); }}>{container().image?.reference || container().image?.digest || container().image_id}</button></Show></Show><Show when={view() === 'images'}>{formatBytes((item() as ImageInventoryItem).size_bytes)}</Show><Show when={view() === 'volumes'}>{(item() as VolumeInventoryItem).driver || '—'}</Show><Show when={view() === 'compose-projects' || view() === 'pods'}>{(item() as ComposeProjectInventoryItem | PodInventoryItem).running_count} / {(item() as ComposeProjectInventoryItem | PodInventoryItem).container_count}</Show></td></Show>
+                          <Show when={view() === 'containers'}><Show when={showPortsColumn()}><td class="container-port-cell" title={container().ports?.map(formatPort).filter(Boolean).join(', ')}>{container().ports?.map(formatPort).filter(Boolean).slice(0, 2).join(', ') || '—'}</td></Show><Show when={chartsOpen()}><td class="tabular-nums">{sample() ? `${sample()!.cpu_percent.toFixed(1)}%` : '—'}</td><td class="tabular-nums">{formatBytes(sample()?.memory_bytes)}</td></Show></Show>
                           <Show when={view() !== 'containers' && showCreatedColumn()}><td class="container-created-column"><span title={formatDate((item() as ImageInventoryItem | VolumeInventoryItem | PodInventoryItem).created_at_unix_ms)}>{(item() as ImageInventoryItem | VolumeInventoryItem | PodInventoryItem).created_at_unix_ms ? i18n.formatRelativeTime((item() as ImageInventoryItem | VolumeInventoryItem | PodInventoryItem).created_at_unix_ms!) : '—'}</span></td></Show>
-                          <td class="container-actions-column"><div class="container-row-actions"><Show when={resourceManagement(item())?.managed} fallback={<><Show when={view() === 'containers' && compact(container().state).toLowerCase() === 'running' && entry().target.capabilities?.exec}><Button size="sm" variant="ghost" class="container-icon-action" aria-label={i18n.t('containers.exec.open')} disabled={!canExecute()} onClick={(event) => { event.stopPropagation(); openExecTab(entry()); }}><Terminal class="h-4 w-4" /></Button></Show><Show when={view() === 'containers'}>{(() => { const method = () => resourceActive(view(), item()) ? 'containers.stop' : 'containers.start'; return <Button size="sm" variant="ghost" class="container-icon-action" aria-label={operationLabel(method())} disabled={!canExecute()} onClick={(event) => runRowAction(event, entry(), method())}><ActionGlyph method={method()} class="h-4 w-4" /></Button>; })()}</Show><Show when={view() === 'images'}><Button size="sm" variant="ghost" class="container-icon-action" aria-label={i18n.t('containers.actions.run')} disabled={!canRWX() || Boolean(pendingContainerCreateOperationID())} onClick={(event) => openImageRun(event, entry())}><Play class="h-4 w-4" /></Button></Show><Show when={view() === 'compose-projects'}>{(() => { const method = () => resourceActive(view(), item()) ? 'compose.projects.stop' : 'compose.projects.start'; return <Button size="sm" variant="ghost" class="container-icon-action" aria-label={operationLabel(method())} disabled={!canExecute()} onClick={(event) => runRowAction(event, entry(), method())}><ActionGlyph method={method()} class="h-4 w-4" /></Button>; })()}</Show><Show when={view() === 'pods'}>{(() => { const method = () => resourceActive(view(), item()) ? 'pods.stop' : 'pods.start'; return <Button size="sm" variant="ghost" class="container-icon-action" aria-label={operationLabel(method())} disabled={!canExecute()} onClick={(event) => runRowAction(event, entry(), method())}><ActionGlyph method={method()} class="h-4 w-4" /></Button>; })()}</Show>{renderRowOverflow(entry())}<ChevronRight class="h-4 w-4 text-muted-foreground" /></>}><Button size="sm" variant="ghost" onClick={(event) => { event.stopPropagation(); selectResource(entry()); queueMicrotask(openManagedService); }}><ExternalLink class="h-4 w-4" /></Button></Show></div></td>
+                          <td class="container-actions-column"><div class="container-row-actions"><Show when={resourceManagement(item())?.managed} fallback={<><Show when={view() === 'containers' && compact(container().state).toLowerCase() === 'running' && entry().target.capabilities?.exec}><Button size="sm" variant="ghost" class="container-icon-action" aria-label={i18n.t('containers.exec.open')} title={i18n.t('containers.exec.open')} disabled={!canExecute()} onClick={(event) => { event.stopPropagation(); openExecTab(entry()); }}><Terminal class="h-4 w-4" /></Button></Show><Show when={view() === 'containers'}>{(() => { const method = () => resourceActive(view(), item()) ? 'containers.stop' : 'containers.start'; return <Button size="sm" variant="ghost" class="container-icon-action" aria-label={operationLabel(method())} title={operationLabel(method())} disabled={!canExecute()} onClick={(event) => runRowAction(event, entry(), method())}><ActionGlyph method={method()} class="h-4 w-4" /></Button>; })()}</Show><Show when={view() === 'images'}><Button size="sm" variant="ghost" class="container-icon-action" aria-label={i18n.t('containers.actions.run')} title={i18n.t('containers.actions.run')} disabled={!canRWX() || Boolean(pendingContainerCreateOperationID())} onClick={(event) => openImageRun(event, entry())}><Play class="h-4 w-4" /></Button></Show><Show when={view() === 'compose-projects'}>{(() => { const method = () => resourceActive(view(), item()) ? 'compose.projects.stop' : 'compose.projects.start'; return <Button size="sm" variant="ghost" class="container-icon-action" aria-label={operationLabel(method())} title={operationLabel(method())} disabled={!canExecute()} onClick={(event) => runRowAction(event, entry(), method())}><ActionGlyph method={method()} class="h-4 w-4" /></Button>; })()}</Show><Show when={view() === 'pods'}>{(() => { const method = () => resourceActive(view(), item()) ? 'pods.stop' : 'pods.start'; return <Button size="sm" variant="ghost" class="container-icon-action" aria-label={operationLabel(method())} title={operationLabel(method())} disabled={!canExecute()} onClick={(event) => runRowAction(event, entry(), method())}><ActionGlyph method={method()} class="h-4 w-4" /></Button>; })()}</Show>{renderRowOverflow(entry())}<ChevronRight class="h-4 w-4 text-muted-foreground" /></>}><Button size="sm" variant="ghost" class="container-managed-action" aria-label={i18n.t('containers.managed.openService')} title={resourceManagement(item())?.owner?.name || i18n.t('containers.managed.openService')} onClick={(event) => { event.stopPropagation(); selectResource(entry()); queueMicrotask(openManagedService); }}><span>{i18n.t('containers.managed.openService')}</span><ExternalLink class="h-3.5 w-3.5" /></Button></Show></div></td>
                         </tr>;
                       }}</For></tbody>
                     </table>
                   </div>
                   <div class="container-mobile-list" data-container-mobile-list><For each={filteredInventory().map(entry => entry.key)}>{(key) => { const entry = () => inventoryByKey().get(key)!; const contextRef = createFlowerContextTarget(() => resourceContext(entry())); return (
-                    <button ref={contextRef} type="button" class="container-mobile-card" onClick={() => selectResource(entry())}>
+                    <button ref={contextRef} type="button" class="container-mobile-card" data-resource-key={key} onClick={() => selectResource(entry())}>
                       <span class="container-resource-icon" data-tone={resourceStatusTone(resourceStatus(view(), entry().item))}><ViewIcon view={view()} class="h-4 w-4" /></span>
                       <span class="min-w-0 flex-1"><strong title={resourceName(view(), entry().item)}>{resourceName(view(), entry().item)}</strong><small>{view() === 'volumes' ? volumeSizeLabel(entry()) : view() === 'containers' ? (entry().item as ContainerInventoryItem).image?.reference || '—' : view() === 'images' ? `${formatBytes((entry().item as ImageInventoryItem).size_bytes)} · ${i18n.t('containers.usage.containers', { count: (entry().item as ImageInventoryItem).referenced_containers ?? 0 })}` : resourceIdentity(view(), entry().item)}</small></span>
                       <Show when={view() === 'volumes'} fallback={<Show when={view() === 'images'} fallback={renderStatus(resourceStatus(view(), entry().item))}><span class="sr-only">{i18n.t('containers.usage.containers', { count: (entry().item as ImageInventoryItem).referenced_containers ?? 0 })}</span></Show>}>{renderVolumeUsage(entry().item as VolumeInventoryItem)}</Show>
@@ -3698,7 +3743,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
               </Show>
             </div>
           </div>
-        }>{(item) => <article ref={createFlowerContextTarget(() => ({ ...resourceContext(selectedEntry()!), state: { ...resourceContext(selectedEntry()!).state, tab: detailTab() } }))} class="container-detail-page" data-container-detail-page><div class="container-detail-header"><Button size="sm" variant="ghost" class="container-icon-action" aria-label={i18n.t('containers.detail.back')} onClick={closeDetails}><ArrowLeft class="h-4 w-4" /></Button><div class="container-resource-icon container-resource-icon--large" data-tone={resourceStatusTone(resourceStatus(view(), item))}><ViewIcon view={view()} class="h-4 w-4" /></div><div class="container-detail-identity"><span>{viewLabel(view())}</span><h2 title={resourceName(view(), item)}>{resourceName(view(), item)}</h2><Show when={resourceIdentity(view(), item) !== resourceName(view(), item)}><small title={resourceIdentity(view(), item)}>{shortResourceIdentity(resourceIdentity(view(), item))}</small></Show></div><Show when={view() === 'volumes'}>{renderVolumeUsage(item as VolumeInventoryItem)}</Show><Show when={view() !== 'images' && view() !== 'volumes'}>{renderStatus(resourceStatus(view(), item))}</Show><div class="container-detail-actions"><Show when={selectedManagedOwner()} keyed>{(owner) => <Button size="sm" variant="outline" onClick={openManagedService}><ExternalLink class="mr-1.5 h-3.5 w-3.5" />{owner.name}</Button>}</Show><Show when={!selectedManagedOwner()}>{renderResourceActions()}</Show></div></div><Tabs class="container-detail-tabs" items={detailTabItems()} activeId={detailTab()} onChange={(id) => selectDetailTab(id as DetailTab)} size="md" ariaLabel={viewLabel(view())} features={{ indicator: { mode: 'slider', thicknessPx: 2, colorToken: 'primary', animated: true }, containerBorder: false, scrollButtons: 'auto' }} slotClassNames={{ scrollContainer: 'container-detail-tabs__scroller', tab: 'container-detail-tabs__tab', indicator: 'container-tab-indicator' }} /><div class="container-detail-body"><Show when={detailTab() !== 'exec'}>{renderDetailContent()}</Show><Show when={view() === 'containers' && containerExecAvailable()}>{renderExecPanel()}</Show></div></article>}</Show>
+        }>{(key) => <article data-resource-key={key} ref={createFlowerContextTarget(() => ({ ...resourceContext(selectedEntry()!), state: { ...resourceContext(selectedEntry()!).state, tab: detailTab() } }))} class="container-detail-page" data-container-detail-page><div class="container-detail-header"><Button ref={detailBackElement} size="sm" variant="ghost" class="container-icon-action" aria-label={i18n.t('containers.detail.back')} onClick={closeDetails}><ArrowLeft class="h-4 w-4" /></Button><div class="container-resource-icon container-resource-icon--large" data-tone={resourceStatusTone(resourceStatus(view(), selected()!))}><ViewIcon view={view()} class="h-4 w-4" /></div><div class="container-detail-identity"><span>{viewLabel(view())}</span><h2 title={resourceName(view(), selected()!)}>{resourceName(view(), selected()!)}</h2><Show when={resourceIdentity(view(), selected()!) !== resourceName(view(), selected()!)}><small title={resourceIdentity(view(), selected()!)}>{shortResourceIdentity(resourceIdentity(view(), selected()!))}</small></Show></div><Show when={view() === 'volumes'}>{renderVolumeUsage(selected() as VolumeInventoryItem)}</Show><Show when={view() !== 'images' && view() !== 'volumes'}>{renderStatus(resourceStatus(view(), selected()!))}</Show><div class="container-detail-actions"><Show when={selectedManagedOwner()} keyed>{(owner) => <Button size="sm" variant="outline" onClick={openManagedService}><ExternalLink class="mr-1.5 h-3.5 w-3.5" />{owner.name}</Button>}</Show><Show when={!selectedManagedOwner()}>{renderResourceActions()}</Show></div></div><Tabs class="container-detail-tabs" items={detailTabItems()} activeId={detailTab()} onChange={(id) => selectDetailTab(id as DetailTab)} size="md" ariaLabel={viewLabel(view())} features={{ indicator: { mode: 'slider', thicknessPx: 2, colorToken: 'primary', animated: true }, containerBorder: false, scrollButtons: 'auto' }} slotClassNames={{ scrollContainer: 'container-detail-tabs__scroller', tab: 'container-detail-tabs__tab', indicator: 'container-tab-indicator' }} /><div class="container-detail-body"><Show when={detailTab() !== 'exec'}>{renderDetailContent()}</Show><Show when={view() === 'containers' && containerExecAvailable()}>{renderExecPanel()}</Show></div></article>}</Show>
         </Show>}>{renderContainerServicesPage()}</Show>
       </main>
 

@@ -77,6 +77,7 @@ vi.mock('@floegence/floe-webapp-core/icons', () => ({
   EyeOff: icon('eye-off'),
   FileText: icon('file'),
   Filter: icon('filter'),
+  SlidersHorizontal: icon('sliders'),
   Info: icon('info'),
   Layers: icon('layers'),
   Lock: icon('lock'),
@@ -395,6 +396,53 @@ describe('native Containers page', () => {
     expect(harness.storageWrites.some((entry) => entry.key === 'containers:widget-1')).toBe(true);
   });
 
+  it('retains measured volume sizes and sort order until refresh resolves', async () => {
+    harness.listResources.mockImplementation((view: string) => Promise.resolve(view === 'volumes' ? [
+      { name: 'a-large', references_complete: true, referenced_containers: 0 },
+      { name: 'b-small', references_complete: true, referenced_containers: 0 },
+    ] : []));
+    harness.volumeDiskUsage.mockResolvedValue({ volumes: [{ name: 'a-large', size_bytes: 2048 }, { name: 'b-small', size_bytes: 1024 }] });
+    const host = document.createElement('div');
+    document.body.append(host);
+    dispose = render(() => <EnvContainersPage />, host);
+    await settle();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(button => button.textContent?.includes('containers.views.volumes'))!.click();
+    await settle();
+    host.querySelector<HTMLButtonElement>('th.container-volume-size button')!.click();
+    expect(host.querySelector('tbody tr')?.textContent).toContain('b-small');
+    const usage = deferred<unknown>();
+    harness.volumeDiskUsage.mockReturnValueOnce(usage.promise);
+    host.querySelector<HTMLButtonElement>('[aria-label="containers.actions.refresh"]')!.click();
+    await settle();
+    expect(host.querySelector('tbody tr')?.textContent).toContain('b-small');
+    expect(host.querySelector('tbody .container-volume-size')?.textContent).toBe('1.0 KB');
+    usage.resolve({ volumes: [{ name: 'a-large', size_bytes: 512 }, { name: 'b-small', size_bytes: 1024 }] });
+    await settle();
+    expect(host.querySelector('tbody tr')?.textContent).toContain('a-large');
+    expect(host.querySelector('tbody .container-volume-size')?.textContent).toBe('512 B');
+  });
+
+  it('keeps confirmed details on transient refresh failure but removes them on denied refresh', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    harness.resourceDetails.mockResolvedValue({ runtime: { network_mode: 'confirmed-network' } });
+    dispose = render(() => <EnvContainersPage />, host);
+    await settle();
+    host.querySelector<HTMLElement>('tbody tr')!.click();
+    await settle();
+    const overview = host.querySelector('[data-container-detail-grid]');
+    harness.resourceDetails.mockRejectedValueOnce(new Error('connection lost'));
+    host.querySelector<HTMLButtonElement>('[aria-label="containers.actions.refresh"]')!.click();
+    await settle();
+    expect(host.querySelector('[data-container-detail-grid]')).toBe(overview);
+    expect(host.textContent).toContain('confirmed-network');
+    harness.resourceDetails.mockRejectedValueOnce(new LocalApiError({ status: 403, message: 'Denied' }));
+    host.querySelector<HTMLButtonElement>('[aria-label="containers.actions.refresh"]')!.click();
+    await settle();
+    expect(host.querySelector('[data-container-detail-grid]')).toBeNull();
+    expect(host.querySelector('[data-container-detail-error]')).not.toBeNull();
+  });
+
   it('loads volume sizes without blocking inventory and keeps unknown references out of unused', async () => {
     const usage = deferred<unknown>();
     harness.volumeDiskUsage.mockReturnValue(usage.promise);
@@ -416,10 +464,10 @@ describe('native Containers page', () => {
     expect(host.querySelector('.container-volume-usage-link')?.textContent).toContain('containers.filters.inUse');
     expect(host.querySelector('[data-unknown="true"]')?.textContent).toContain('containers.states.unknown');
     expect(host.querySelector('[data-container-page]')?.getAttribute('aria-busy')).not.toBe('true');
-    Array.from(host.querySelectorAll<HTMLButtonElement>('.container-filter-switch button')).find((button) => button.textContent === 'containers.filters.unused')!.click();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.container-filter-switch button')).find((button) => button.getAttribute('aria-label') === 'containers.filters.unused')!.click();
     expect(host.querySelectorAll('tbody tr')).toHaveLength(1);
     expect(host.querySelector('tbody')?.textContent).toContain('b-empty');
-    Array.from(host.querySelectorAll<HTMLButtonElement>('.container-filter-switch button')).find((button) => button.textContent === 'containers.filters.all')!.click();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.container-filter-switch button')).find((button) => button.getAttribute('aria-label') === 'containers.filters.all')!.click();
     usage.resolve({ sampled_at_unix_ms: 1, volumes: [{ name: 'a-data', size_bytes: 2048 }, { name: 'b-empty', size_bytes: 0 }, { name: 'c-unknown' }] });
     await settle();
     expect(Array.from(host.querySelectorAll('tbody .container-volume-size')).map((cell) => cell.textContent)).toEqual(['2.0 KB', '0 B', 'containers.volumeUsage.unavailable']);
@@ -1408,7 +1456,7 @@ describe('native Containers page', () => {
     expect(host.textContent).toContain('containers.states.running');
     expect(host.querySelectorAll('tbody tr')).toHaveLength(1);
     expect(host.querySelector('tbody tr')?.textContent).not.toContain('container-1');
-    expect(host.querySelector('.container-managed-label')?.textContent).toBe('');
+    expect(host.querySelector('.container-managed-label .sr-only')?.textContent).toBe('containers.managed.badge');
     const managedFilter = Array.from(host.querySelectorAll<HTMLButtonElement>('.container-filter-switch button'))
       .find((button) => button.textContent?.includes('containers.filters.managed'));
     expect(managedFilter?.querySelector('[data-icon="lock"]')).not.toBeNull();
@@ -1932,7 +1980,7 @@ describe('native Containers page', () => {
     document.body.append(host);
     dispose = render(() => <EnvContainersPage />, host);
     await settle();
-    Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.textContent === 'containers.filters.all')?.click();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.getAttribute('aria-label') === 'containers.filters.all')?.click();
     await settle();
 
     const create = Array.from(host.querySelectorAll('button')).find((button) => button.textContent?.includes('containers.create.container'));
@@ -1950,7 +1998,7 @@ describe('native Containers page', () => {
     document.body.append(host);
     dispose = render(() => <EnvContainersPage />, host);
     await settle();
-    Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.textContent === 'containers.filters.all')?.click();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.getAttribute('aria-label') === 'containers.filters.all')?.click();
     await settle();
 
     host.querySelector<HTMLButtonElement>('button[aria-label="containers.actions.start"]')?.click();
