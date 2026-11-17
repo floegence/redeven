@@ -49,7 +49,6 @@ const VISIBLE_ATTRIBUTES = new Set([
 
 const EXCEPTIONS: readonly Exception[] = [
   { file: 'src/ui/pages/EnvPortForwardsPage.tsx', kind: 'text', text: 'SHA-256', reason: 'Standard content-digest algorithm identifier beside the reviewed package hash.' },
-  { file: 'src/ui/plugins/PluginCreationPlaceholder.tsx', kind: 'text', text: 'Aa', reason: 'Decorative type specimen, not user-facing copy.' },
   { file: '../../tessiven_ui/src/TessivenDocumentDialog.tsx', kind: 'text', text: 'YAML', reason: 'Standard document format identifier.' },
   { file: 'src/ui/automation/AutomationArtifacts.tsx', kind: 'text', text: 'SHA-256', reason: 'Standard content-digest algorithm identifier paired with the retained artifact hash.' },
   { file: 'src/ui/automation/AutomationArtifacts.tsx', kind: 'expression', text: 'HTML', reason: 'Standard document format identifier.' },
