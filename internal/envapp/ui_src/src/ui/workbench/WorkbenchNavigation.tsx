@@ -21,6 +21,7 @@ export function WorkbenchNavigation(props: {
 }) {
   const i18n = useI18n();
   const [open, setOpen] = createSignal(false);
+  const [focusID, setFocusID] = createSignal<string>();
   const [trigger, setTrigger] = createSignal<HTMLButtonElement | null>(null);
   const [menu, setMenu] = createSignal<{
     entry: WorkbenchDockEntry;
@@ -52,7 +53,7 @@ export function WorkbenchNavigation(props: {
             aria-expanded={open()}
             aria-controls="redeven-workbench-more"
             aria-haspopup="dialog"
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => { setFocusID(undefined); setOpen((value) => !value); }}
             onKeyDown={(event) => {
               if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                 event.preventDefault();
@@ -70,11 +71,17 @@ export function WorkbenchNavigation(props: {
           open={open()}
           trigger={trigger()}
           activeID=""
+          focusID={focusID()}
           entries={overflow.entries.map((entry) => ({
             ...localizedEntry(entry),
             id: entry.key,
           }))}
           onClose={() => setOpen(false)}
+          onDragCancel={id => {
+            if (!props.enabled) return;
+            setFocusID(id);
+            setOpen(true);
+          }}
           onOpen={(key, button) => overflow.entries.find((entry) => entry.key === key)?.activate(button)}
           onPin={(key) => {
             lastPinned = overflow.entries.find((entry) => entry.key === key);

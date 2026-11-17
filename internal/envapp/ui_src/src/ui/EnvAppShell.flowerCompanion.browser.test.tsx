@@ -1488,6 +1488,16 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const more = () => rail().querySelector<HTMLButtonElement>('[aria-controls=redeven-activity-more]');
     const content = () => document.querySelector('[data-testid=activity-body-content]')?.getAttribute('data-active-id');
     const originalPage = content();
+    const motionFrames: Array<{ overflow: boolean; x: number; width: number; opacity: string }> = [];
+    let sampleFrame = 0;
+    const sample = () => {
+      const viewport = rail().firstElementChild as HTMLElement;
+      const retained = more()!;
+      const rect = retained.getBoundingClientRect();
+      motionFrames.push({ overflow: viewport.scrollHeight > viewport.clientHeight, x: rect.x, width: rect.width, opacity: getComputedStyle(retained).opacity });
+      sampleFrame = requestAnimationFrame(sample);
+    };
+    sample();
     for (const label of ['ai', 'files', 'terminal', 'monitor', 'ports', 'applications', 'automation']) {
       const button = rail().querySelector<HTMLButtonElement>(`[data-floe-bar-key="${label}"]`)!;
       expect(button, label).not.toBeNull();
@@ -1496,6 +1506,11 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       expect(rail().querySelector(`[data-floe-bar-key="${label}"]`)).toBeNull();
       expect(content()).toBe(originalPage);
     }
+    await new Promise(resolve => setTimeout(resolve, 220));
+    cancelAnimationFrame(sampleFrame);
+    expect(motionFrames.length).toBeGreaterThan(10);
+    expect(motionFrames.every(frame => !frame.overflow && frame.opacity === '1')).toBe(true);
+    expect(motionFrames.every(frame => Math.abs(frame.x - motionFrames[0].x) < .5 && Math.abs(frame.width - motionFrames[0].width) < .5)).toBe(true);
     await userEvent.click(more()!);
     for (const id of ['ai', 'files', 'terminal', 'monitor', 'codespaces', 'ports', 'applications', 'containers', 'tessiven', 'automation']) {
       const row = document.querySelector(`[data-activity-more-open="${id}"]`)!.parentElement!;

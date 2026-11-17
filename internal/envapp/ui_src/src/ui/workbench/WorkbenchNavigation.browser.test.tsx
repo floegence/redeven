@@ -11,6 +11,50 @@ import { WorkbenchNavigation } from './WorkbenchNavigation';
 import { RedevenWorkbenchSurface } from './surface/RedevenWorkbenchSurface';
 import { loadNavigationPlacements, saveNavigationPlacements } from '../services/navigationPlacement';
 
+it.each(['no-preference', 'reduce'])('creates hidden components from More and recovers canceled gestures with %s motion', async (reducedMotion) => {
+  await page.viewport(1100, 760);
+  await (commands as unknown as { emulateMediaPreferences: (value: { reducedMotion: string }) => Promise<void> }).emulateMediaPreferences({ reducedMotion });
+  const host = document.createElement('div');
+  host.style.height = '760px';
+  document.body.append(host);
+  const [state, setState] = createSignal(createDefaultWorkbenchState(definitions));
+  const hidden = ['widget:redeven.files', 'widget:redeven.terminal', 'tool:sticky-note'];
+  dispose = render(() => <FloeConfigProvider config={{ storage: { enabled: false } }}><ThemeProvider><I18nProvider>
+    <WorkbenchNavigation enabled placement={{ hidden, order: [] }} onChange={() => {}}>
+      {customization => <RedevenWorkbenchSurface state={state} setState={setState} widgetDefinitions={definitions}
+        filterBarWidgetTypes={['redeven.files', 'redeven.terminal']} dockCustomization={customization} />}
+    </WorkbenchNavigation>
+  </I18nProvider></ThemeProvider></FloeConfigProvider>, host);
+  const more = () => host.querySelector<HTMLButtonElement>('[data-workbench-dock-action=more]')!;
+  const drag = (key: string, outcome: 'canvas' | 'cancel' | 'quick-cancel' | 'dock' | 'blur') =>
+    (commands as unknown as { dragNavigationOverflow: (key: string, outcome: string) => Promise<void> }).dragNavigationOverflow(key, outcome);
+  const initial = state().widgets.length;
+  const initialNotes = state().stickyNotes?.length ?? 0;
+  await userEvent.click(more());
+  await drag('widget:redeven.files', 'canvas');
+  await expect.poll(() => state().widgets.length).toBe(initial + 1);
+  await expect.poll(() => document.getElementById('redeven-workbench-more')).toBeNull();
+  expect(state().widgets.at(-1)?.type).toBe('redeven.files');
+  expect(host.querySelector('[data-floe-bar-key="widget:redeven.files"]')).toBeNull();
+  for (const outcome of ['quick-cancel', 'cancel', 'dock'] as const) {
+    if (more().getAttribute('aria-expanded') !== 'true') await userEvent.click(more());
+    await drag('widget:redeven.terminal', outcome);
+    expect(state().widgets.length).toBe(initial + 1);
+    await expect.element(page.getByRole('dialog', { name: 'More', exact: true })).toBeVisible();
+    await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('widget:redeven.terminal');
+  }
+  await drag('widget:redeven.terminal', 'canvas');
+  await expect.poll(() => state().widgets.length).toBe(initial + 2);
+  await userEvent.click(more());
+  await drag('tool:sticky-note', 'canvas');
+  await expect.poll(() => state().stickyNotes?.length).toBe(initialNotes + 1);
+  expect(state().widgets.length).toBe(initial + 2);
+  await userEvent.click(more());
+  await drag('widget:redeven.files', 'blur');
+  expect(state().widgets.length).toBe(initial + 2);
+  expect(more().getAttribute('aria-expanded')).toBe('false');
+});
+
 let dispose: (() => void) | undefined;
 afterEach(async () => {
   dispose?.();

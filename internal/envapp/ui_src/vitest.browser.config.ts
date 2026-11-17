@@ -796,6 +796,34 @@ export default mergeConfig(viteConfig, defineConfig({
             to.y + (axis === 'y' ? to.height - 2 : to.height / 2), { steps: 8 });
           await page.mouse.up();
         },
+        dragNavigationOverflow: async ({ page }, key: string, outcome: 'canvas' | 'cancel' | 'quick-cancel' | 'dock' | 'blur') => {
+          const selector = `[data-activity-more-open="${key}"]`;
+          const frame = await frameForSelector(page, selector);
+          const source = await frame.locator(selector).boundingBox();
+          const canvas = await frame.locator('[data-floe-workbench-canvas-frame]').first().boundingBox();
+          const dock = await frame.locator('[data-workbench-dock-action=more]').boundingBox();
+          if (!source || !canvas || !dock) throw new Error('Overflow drag geometry is unavailable');
+          await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+          await page.mouse.down();
+          if (outcome === 'quick-cancel') {
+            await page.mouse.move(source.x + source.width / 2 + 8, source.y + source.height / 2);
+            await page.keyboard.press('Escape');
+            await page.mouse.up();
+            return;
+          }
+          await page.mouse.move(canvas.x + canvas.width * .65, canvas.y + canvas.height * .3, { steps: 10 });
+          // The gesture must outlive its exiting menu and keep capture on the stable Dock.
+          await frame.waitForFunction(() => !document.getElementById('redeven-workbench-more'));
+          if (process.env.REDEVEN_NAVIGATION_EVIDENCE_DIR && outcome === 'canvas') {
+            await mkdir(process.env.REDEVEN_NAVIGATION_EVIDENCE_DIR, { recursive: true });
+            await frame.locator('body').screenshot({ path: path.join(process.env.REDEVEN_NAVIGATION_EVIDENCE_DIR,
+              `${key.replace(/[^a-z0-9-]/gi, '-')}-drag.png`) });
+          }
+          if (outcome === 'cancel') await page.keyboard.press('Escape');
+          if (outcome === 'blur') await frame.evaluate(() => window.dispatchEvent(new Event('blur')));
+          if (outcome === 'dock') await page.mouse.move(dock.x + dock.width / 2, dock.y + dock.height / 2, { steps: 6 });
+          await page.mouse.up();
+        },
         dragWorkbenchPlugin: async ({ page }, delta: Readonly<{ x: number; y: number }>) => {
           const frame = await frameForSelector(page, '[data-plugin-continuity-canvas]');
           const handle = frame.locator('[data-floe-workbench-widget-id="plugin-continuity"] .workbench-widget__drag');

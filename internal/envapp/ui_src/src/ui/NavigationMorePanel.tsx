@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Component } from 'solid-js';
 import { Button, SurfaceAnchoredLayer, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
-import { WorkbenchDockPopoverSurface } from '@floegence/floe-webapp-core/workbench';
+import { WorkbenchDockPopoverSurface, type WorkbenchDockEntry } from '@floegence/floe-webapp-core/workbench';
 import { PinIcon } from './icons/PinIcon';
 import { useI18n } from './i18n';
 import { ENV_APP_FLOATING_LAYER } from './utils/envAppLayers';
@@ -10,6 +10,7 @@ export type NavigationMoreEntry = Readonly<{
   id: string;
   label: string;
   icon: Component<{ class?: string; active?: boolean }>;
+  beginDrag?: WorkbenchDockEntry['beginDrag'];
 }>;
 
 /** Product destinations and preferences; Floe owns viewport placement and presence. */
@@ -23,6 +24,8 @@ export function NavigationMorePanel(props: {
   onClose: () => void;
   onOpen: (id: string, trigger: HTMLButtonElement) => void;
   onPin: (id: string) => void;
+  onDragCancel?: (id: string) => void;
+  focusID?: string;
 }) {
   const i18n = useI18n();
   const [panel, setPanel] = createSignal<HTMLDivElement>();
@@ -77,6 +80,7 @@ export function NavigationMorePanel(props: {
     const frame = requestAnimationFrame(() => {
       if (!canceled && props.open)
         (
+          [...element.querySelectorAll<HTMLButtonElement>('[data-activity-more-open]')].find(button => button.dataset.activityMoreOpen === props.focusID) ??
           element.querySelector<HTMLButtonElement>('[aria-current="page"]') ??
           element.querySelector<HTMLButtonElement>('[data-activity-more-open]')
         )?.focus({ preventScroll: true });
@@ -150,6 +154,13 @@ export function NavigationMorePanel(props: {
             pinLabel={pinLabel()}
             onOpen={button => { close(true); props.onOpen(id, button); }}
             onPin={() => pin(id)}
+            onPointerDown={event => entry().beginDrag?.(event, {
+              onStart: () => close(),
+              onEnd: result => {
+                if (!result.dropped && !['window_blur', 'document_hidden', 'lost_pointer_capture'].includes(result.reason))
+                  props.onDragCancel?.(id);
+              },
+            })}
             onExited={() => setRetainedEntries(items => items.filter(item => item.id !== id))}
           />;
         }}
@@ -201,6 +212,7 @@ function NavigationMoreRow(props: {
   pinLabel: string;
   onOpen: (button: HTMLButtonElement) => void;
   onPin: () => void;
+  onPointerDown: (event: PointerEvent) => void;
   onExited: () => void;
 }) {
   const [element, setElement] = createSignal<HTMLDivElement>();
@@ -226,6 +238,10 @@ function NavigationMoreRow(props: {
             data-activity-more-open={props.entry.id}
             aria-current={props.active ? 'page' : undefined}
             class="activity-more-open flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-left text-sm outline-none focus-visible:bg-[var(--floe-state-hover)]"
+            classList={{ 'cursor-grab': Boolean(props.entry.beginDrag) }}
+            style={{ 'touch-action': props.entry.beginDrag ? 'none' : undefined }}
+            onPointerDown={props.onPointerDown}
+            onDragStart={event => event.preventDefault()}
             onClick={(event) => props.onOpen(event.currentTarget)}
           >
             <props.entry.icon class="h-5 w-5 shrink-0" active={props.active} />
