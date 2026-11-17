@@ -1,13 +1,16 @@
 package appserver
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
 
+	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/session"
 )
 
 const pluginCreationAPI = "/_redeven_proxy/api/plugin-creation"
@@ -73,8 +76,8 @@ func (g *Server) handlePluginCreationAPI(w http.ResponseWriter, r *http.Request)
 	if len(parts) == 1 && parts[0] == "drafts" {
 		if r.Method == http.MethodGet {
 			v, e := g.pluginCreation.Store.List(r.Context(), owner)
-			for i := range v {
-				v[i] = g.pluginCreation.PresentDraft(r.Context(), meta, v[i])
+			if e == nil {
+				g.presentPluginDrafts(r.Context(), meta, v)
 			}
 			writePluginDraftResult(w, v, e)
 			return true
@@ -105,7 +108,9 @@ func (g *Server) handlePluginCreationAPI(w http.ResponseWriter, r *http.Request)
 			return true
 		}
 		if len(parts) == 2 && r.Method == http.MethodGet {
-			writePluginDraftResult(w, g.pluginCreation.PresentDraft(r.Context(), meta, d), nil)
+			values := []plugincreation.Draft{d}
+			g.presentPluginDrafts(r.Context(), meta, values)
+			writePluginDraftResult(w, values[0], nil)
 			return true
 		}
 		if len(parts) == 3 && r.Method == http.MethodPost {
@@ -203,4 +208,63 @@ func (g *Server) handlePluginCreationAPI(w http.ResponseWriter, r *http.Request)
 	}
 	writeJSON(w, 404, apiResp{OK: false, Error: "not found"})
 	return true
+}
+
+// The owner-scoped inventory supplies exact thread IDs. Acquire Flower once for
+// the list and read summaries only; a failed read remains explicitly unknown.
+func (g *Server) presentPluginDrafts(ctx context.Context, meta *session.Meta, drafts []plugincreation.Draft) {
+	var svc *ai.Service
+	var readCtx context.Context
+	for _, draft := range drafts {
+		if draft.Lifecycle == "active" && draft.ThreadID != "" && g.aiProvider != nil {
+			current, currentCtx, _, release, err := g.aiProvider.AcquireAIService(ctx)
+			if release != nil {
+				defer release()
+			}
+			if err == nil && current != nil && currentCtx != nil {
+				svc, readCtx = current, currentCtx
+			}
+			break
+		}
+	}
+	for i, draft := range drafts {
+		draft = g.pluginCreation.PresentDraft(ctx, meta, draft)
+		runStatus := "idle"
+		if draft.Lifecycle == "active" && draft.ThreadID != "" {
+			runStatus = "unavailable"
+			if svc != nil {
+				if summary, err := svc.GetThreadSummary(readCtx, meta, draft.ThreadID); err == nil && summary != nil {
+					runStatus = summary.RunStatus
+					if summary.QueuedTurnCount > 0 && (runStatus == "idle" || runStatus == "success" || runStatus == "canceled") {
+						runStatus = "queued"
+					}
+				}
+			}
+		}
+		draft.WorkStatus = pluginDraftWorkStatus(draft, runStatus)
+		drafts[i] = draft
+	}
+}
+
+func pluginDraftWorkStatus(draft plugincreation.Draft, runStatus string) string {
+	switch {
+	case draft.Lifecycle != "active":
+		return draft.Lifecycle
+	case draft.LaunchPending:
+		return "queued"
+	case runStatus == "waiting_user" || runStatus == "waiting_approval":
+		return runStatus
+	case runStatus == "running" || draft.BuildStatus == "running":
+		return "running"
+	case runStatus == "queued":
+		return "queued"
+	case runStatus == "unavailable" || draft.BuildStatus == "unavailable":
+		return "unavailable"
+	case draft.BuildStatus == "failed" || draft.BuildStatus == "interrupted":
+		return "failed"
+	case runStatus == "idle" && draft.Version != "":
+		return "success"
+	default:
+		return runStatus
+	}
 }

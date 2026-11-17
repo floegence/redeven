@@ -297,7 +297,12 @@ func (s *Service) ResumePreparation(ctx context.Context, meta *session.Meta, id 
 	return s.Store.Activate(ctx, owner, id, workspace)
 }
 
-// PresentDraft resolves names and icons from verified platform artifacts.
+// ProjectPresentation is read-only platform metadata, never durable draft state.
+type ProjectPresentation struct {
+	Title, IconURL, Version, BuildStatus string
+}
+
+// PresentDraft resolves presentation from verified platform artifacts and builds.
 // It never changes the durable draft or replaces a user-assigned project title.
 func (s *Service) PresentDraft(ctx context.Context, meta *session.Meta, d Draft) Draft {
 	if d.Lifecycle != "active" || d.WorkspaceID == "" {
@@ -305,17 +310,22 @@ func (s *Service) PresentDraft(ctx context.Context, meta *session.Meta, d Draft)
 	}
 	backend, err := s.Backend()
 	if err != nil {
+		d.BuildStatus = "unavailable"
 		return d
 	}
 	if presentation, ok := backend.(interface {
-		ProjectPresentation(context.Context, *session.Meta, string) (string, string, error)
+		ProjectPresentation(context.Context, *session.Meta, string) (ProjectPresentation, error)
 	}); ok {
-		if title, icon, err := presentation.ProjectPresentation(ctx, meta, d.WorkspaceID); err == nil {
+		if value, err := presentation.ProjectPresentation(ctx, meta, d.WorkspaceID); err == nil {
 			if d.Title == "" {
-				d.Title = title
+				d.Title = value.Title
 			}
-			d.IconURL = icon
+			d.IconURL, d.Version, d.BuildStatus = value.IconURL, value.Version, value.BuildStatus
+		} else {
+			d.BuildStatus = "unavailable"
 		}
+	} else {
+		d.BuildStatus = "unavailable"
 	}
 	return d
 }

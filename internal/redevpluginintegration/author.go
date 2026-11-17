@@ -33,7 +33,10 @@ type authorEnvironment struct {
 	sessions    *sessionAdapter
 	owner       authoring.Owner
 }
-type authorPresentation struct{ artifactID, title, iconURL string }
+type authorPresentation struct {
+	artifactID string
+	value      plugincreation.ProjectPresentation
+}
 
 type authorBackend struct {
 	presentations map[string]authorPresentation
@@ -691,45 +694,55 @@ func (p authorPreviewPolicy) LocalGeneratedPluginsEnabled(ctx context.Context, s
 
 // ProjectPresentation projects the latest verified build without installation or
 // source-path guessing. Its URL binds immutable artifact identity and icon bytes.
-func (a *authorBackend) ProjectPresentation(ctx context.Context, meta *session.Meta, id string) (string, string, error) {
+func (a *authorBackend) ProjectPresentation(ctx context.Context, meta *session.Meta, id string) (plugincreation.ProjectPresentation, error) {
+	value := plugincreation.ProjectPresentation{}
 	ctx, owner, err := a.context(ctx, meta)
 	if err != nil {
-		return "", "", err
+		return value, err
+	}
+	// Build activity is live; only immutable artifact presentation is cached.
+	report, err := a.store.BuildReport(ctx, owner, id)
+	if err != nil {
+		return value, err
+	}
+	if report != nil {
+		value.BuildStatus = report.Status
 	}
 	artifacts, err := a.store.ListArtifacts(ctx, owner, id)
 	if err != nil || len(artifacts) == 0 {
-		return "", "", err
+		return value, err
 	}
 	artifact := artifacts[0]
 	a.mu.Lock()
 	cached, found := a.presentations[id]
 	a.mu.Unlock()
 	if found && cached.artifactID == artifact.ID {
-		return cached.title, cached.iconURL, nil
+		cached.value.BuildStatus = value.BuildStatus
+		return cached.value, nil
 	}
 	_, raw, err := a.store.ReadArtifact(ctx, owner, id, artifact.ID)
 	if err != nil {
-		return "", "", err
+		return value, err
 	}
 	pkg, err := pluginpkg.Read(ctx, bytes.NewReader(raw), int64(len(raw)), pluginpkg.DefaultReadLimits())
 	if err != nil {
-		return "", "", err
+		return value, err
 	}
 	icon, _, err := pluginpkg.ReadPresentationIcon(pkg)
 	if err != nil && !errors.Is(err, pluginpkg.ErrPresentationIconUnavailable) {
-		return "", "", err
+		return value, err
 	}
-	url := ""
 	if err == nil {
-		url = authorPrefix + id + "/icon/" + artifact.ID + "/" + icon.SHA256
+		value.IconURL = authorPrefix + id + "/icon/" + artifact.ID + "/" + icon.SHA256
 	}
+	value.Title, value.Version = pkg.Manifest.Plugin.DisplayName, pkg.Manifest.Plugin.Version
 	a.mu.Lock()
 	if a.presentations == nil {
 		a.presentations = map[string]authorPresentation{}
 	}
-	a.presentations[id] = authorPresentation{artifact.ID, pkg.Manifest.Plugin.DisplayName, url}
+	a.presentations[id] = authorPresentation{artifact.ID, value}
 	a.mu.Unlock()
-	return pkg.Manifest.Plugin.DisplayName, url, nil
+	return value, nil
 }
 
 // Formal installation readiness delegates to the released platform inspection.

@@ -194,6 +194,9 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 		return rr
 	}
 	firstPresentation := service.PresentDraft(ctx, meta, draft)
+	if firstPresentation.Version != artifact.Version || firstPresentation.Version == "" {
+		t.Fatalf("history lost verified version: %+v", firstPresentation)
+	}
 	if firstPresentation.IconURL == "" {
 		t.Fatal("verified icon missing before installation")
 	}
@@ -376,6 +379,9 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	nextPresentation := service.PresentDraft(ctx, meta, draft)
+	if nextPresentation.Version != "0.2.0" {
+		t.Fatalf("history retained a stale build version: %+v", nextPresentation)
+	}
 	if nextPresentation.IconURL == "" || nextPresentation.IconURL == firstPresentation.IconURL {
 		t.Fatal("changed icon did not invalidate presentation")
 	}

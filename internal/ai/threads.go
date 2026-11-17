@@ -433,6 +433,23 @@ func (s *Service) threadReasoningDefaults(ctx context.Context, meta *session.Met
 	return config.AIReasoningCapability{}, config.AIReasoningSelection{}, false, nil
 }
 
+// GetThreadSummary reads canonical activity without loading conversation bodies.
+func (s *Service) GetThreadSummary(ctx context.Context, meta *session.Meta, threadID string) (*ThreadView, error) {
+	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+	if err != nil || settings == nil {
+		return nil, err
+	}
+	summary, err := threadSummaryFromRuntime(ctxOrBackground(ctx), s.threadRuntime, identity.ThreadID(settings.ThreadID))
+	if err != nil {
+		return nil, err
+	}
+	view, err := s.threadViewFromSummary(ctx, settings, summary)
+	if err != nil {
+		return nil, err
+	}
+	return &view, nil
+}
+
 func (s *Service) GetThread(ctx context.Context, meta *session.Meta, threadID string) (*ThreadView, error) {
 	th, err := s.threadSettingsForRead(ctx, meta, threadID)
 	if err != nil || th == nil {

@@ -3,6 +3,9 @@ export type PluginDraft = Readonly<{
   id: string;
   title: string;
   icon_url?: string;
+  version?: string;
+  build_status?: string;
+  work_status?: 'preparing' | 'queued' | 'running' | 'waiting_user' | 'waiting_approval' | 'success' | 'failed' | 'canceled' | 'idle' | 'deleting' | 'deleted' | 'unavailable';
   revision: number;
   lifecycle: 'preparing' | 'active' | 'deleting' | 'deleted';
   launch_pending?: boolean;

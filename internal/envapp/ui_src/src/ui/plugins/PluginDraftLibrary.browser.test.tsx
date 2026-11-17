@@ -7,6 +7,7 @@ import { FloeConfigProvider } from '@floegence/floe-webapp-core';
 import { I18nProvider } from '../i18n';
 import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
 import { PluginDraftLibrary } from './PluginDraftLibrary';
+import type { PluginDraft } from './pluginCreationApi';
 import { bindSessionHTTP } from '../services/sessionHTTP';
 import { buildDesktopWindowChromeStyleText } from '../../../../../../desktop/src/shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../../../../../../desktop/src/shared/windowChromePlatform';
@@ -51,10 +52,10 @@ it('keeps the draft library and recovery action available when the list fails', 
 });
 
 const timestamp = Date.UTC(2026, 10, 7, 10, 30);
-const history = [
-  { id: 'older', title: 'Focus timer', revision: 1, lifecycle: 'active' as const, created_at: timestamp, updated_at: timestamp - 86400000 },
-  { id: 'latest', title: 'Workspace insights', revision: 2, lifecycle: 'active' as const, created_at: timestamp, updated_at: timestamp },
-  { id: 'untitled', title: '', revision: 1, lifecycle: 'preparing' as const, created_at: timestamp, updated_at: timestamp - 2000 },
+const history: PluginDraft[] = [
+  { id: 'older', title: 'Focus timer', revision: 1, lifecycle: 'active', work_status: 'success', version: '0.2.0', created_at: timestamp, updated_at: timestamp - 86400000 },
+  { id: 'latest', title: 'Workspace insights', revision: 2, lifecycle: 'active', work_status: 'running', version: '1.3.1', created_at: timestamp, updated_at: timestamp },
+  { id: 'untitled', title: '', revision: 1, lifecycle: 'preparing', work_status: 'preparing', created_at: timestamp, updated_at: timestamp - 2000 },
 ];
 
 function mountHistory(fetch: typeof globalThis.fetch) {
@@ -107,6 +108,49 @@ it('preserves history and search after refresh fails and retries without replaci
   await expect.element(page.getByRole('searchbox')).toHaveValue('Focus');
 });
 
+it('refreshes work status and verified versions in place without losing search or keyboard focus', async () => {
+  let current: PluginDraft = { ...history[1] };
+  const fetch = vi.fn(async () => Response.json({ ok: true, data: [current] }));
+  const { host, onOpen } = mountHistory(fetch);
+  await expect.element(page.getByText('Running', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('v1.3.1', { exact: true })).toBeVisible();
+  await page.getByRole('searchbox').fill('Workspace');
+  const entry = host.querySelector<HTMLButtonElement>('[data-plugin-history-entry="latest"]')!;
+  const height = entry.getBoundingClientRect().height;
+  entry.focus();
+  for (const [status, label] of [['waiting_user', 'Waiting Input'], ['waiting_approval', 'Waiting Approval'], ['success', 'Done'], ['failed', 'Failed'], ['canceled', 'Canceled']] as const) {
+    current = { ...current, work_status: status, version: status === 'success' ? '1.4.0' : current.version };
+    window.dispatchEvent(new Event('focus'));
+    await expect.element(page.getByText(label, { exact: true })).toBeVisible();
+    expect(host.querySelector('[data-plugin-history-entry="latest"]')).toBe(entry);
+    expect(document.activeElement).toBe(entry);
+    expect(entry.getBoundingClientRect().height).toBe(height);
+  }
+  await expect.element(page.getByText('v1.4.0', { exact: true })).toBeVisible();
+  await expect.element(page.getByRole('searchbox')).toHaveValue('Workspace');
+  await userEvent.keyboard('{Enter}');
+  expect(onOpen).toHaveBeenCalledWith('latest');
+});
+
+it('marks stale work status unavailable after a background refresh fails and recovers without inventing a version', async () => {
+  let offline = false;
+  const draft = { ...history[1], version: undefined };
+  const { host } = mountHistory(vi.fn(async () => offline
+    ? Response.json({ ok: false, error: 'offline' }, { status: 503 })
+    : Response.json({ ok: true, data: [draft] })));
+  await expect.element(page.getByText('Running', { exact: true })).toBeVisible();
+  expect(host.querySelector('.plugin-history-version')?.textContent).toBe('—');
+  offline = true;
+  window.dispatchEvent(new Event('focus'));
+  await expect.element(page.getByRole('alert')).toBeVisible();
+  await expect.element(page.getByText('Status unavailable', { exact: true })).toBeVisible();
+  expect(host.querySelector('[data-status="running"]')).toBeNull();
+  offline = false;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect.element(page.getByText('Running', { exact: true })).toBeVisible();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
 it('shows loading geometry until the read completes and never displays a false empty state', async () => {
   let resolve!: (response: Response) => void;
   const fixture = mountHistory(vi.fn(() => new Promise<Response>(done => { resolve = done; })));
@@ -129,7 +173,7 @@ it.each([
   await page.viewport(width, 800);
   const chinese = locale === 'zh-CN';
   const data = history.map((draft, index) => ({ ...draft, title: chinese ? ['专注计时器', '工作空间概览', ''][index] : draft.title }));
-  data.push({ ...history[0], id: 'long', title: chinese ? '用于多环境部署监控与资源管理的工作空间助手，包含运行状态和历史统计' : 'A workspace assistant with deployment monitoring and resource history across all environments', updated_at: timestamp - 3600000 });
+  data.push({ ...history[0], id: 'long', work_status: 'waiting_approval', version: '12.24.36-preview.20261117', title: chinese ? '用于多环境部署监控与资源管理的工作空间助手，包含运行状态和历史统计' : 'A workspace assistant with deployment monitoring and resource history across all environments', updated_at: timestamp - 3600000 });
   const fixture = mountHistory(vi.fn(async () => Response.json({ ok: true, data })));
   await expect.poll(() => fixture.host.querySelectorAll('[data-plugin-history-entry]').length).toBe(4);
   const toolbar = fixture.host.querySelector<HTMLElement>('header')!;

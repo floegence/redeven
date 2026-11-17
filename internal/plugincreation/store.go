@@ -41,6 +41,9 @@ type Draft struct {
 	ID                  string `json:"id"`
 	Title               string `json:"title"`
 	IconURL             string `json:"icon_url,omitempty"`
+	Version             string `json:"version,omitempty"`
+	BuildStatus         string `json:"build_status,omitempty"`
+	WorkStatus          string `json:"work_status,omitempty"`
 	Revision            int64  `json:"revision"`
 	Lifecycle           string `json:"lifecycle"`
 	WorkspaceID         string `json:"workspace_id,omitempty"`

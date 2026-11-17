@@ -14,7 +14,16 @@
 .plugin-history-mark { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 10px; background: var(--redeven-surface-panel-elevated, var(--muted)); color: var(--muted-foreground); }
 .plugin-history-identity { flex: 1; min-width: 0; }
 .plugin-history-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; line-height: 20px; }
-.plugin-history-time { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.plugin-history-meta { display: flex; align-items: center; gap: 12px; min-width: 0; margin-top: 5px; color: var(--muted-foreground); font-size: 11px; line-height: 16px; }
+.plugin-history-status { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
+.plugin-history-status > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-history-status i { width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .65; }
+.plugin-history-status[data-status='running'] { color: var(--info); }
+.plugin-history-status[data-status='running'] i { opacity: 1; }
+.plugin-history-status:is([data-status='waiting_user'], [data-status='waiting_approval'], [data-status='queued']) { color: var(--warning); }
+.plugin-history-status[data-status='failed'] { color: var(--error); }
+.plugin-history-version { min-width: 0; max-width: 18ch; padding-inline-start: 12px; border-inline-start: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plugin-history-time { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .plugin-history-action { display: flex; align-items: center; justify-content: flex-end; gap: 9px; max-width: 30%; color: var(--muted-foreground); font-size: 11px; line-height: 16px; }
 .plugin-history-entry:hover .plugin-history-action, .plugin-history-entry:focus-visible .plugin-history-action { color: var(--foreground); }
 .plugin-history-empty { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 80px 16px; text-align: center; color: var(--muted-foreground); font-size: 12px; }
@@ -27,6 +36,10 @@
   .plugin-history-tools > div { width: 60%; }
   .plugin-history-search { height: 44px; }
   .plugin-history-entry { gap: 12px; min-height: 80px; padding: 14px 8px; }
+  .plugin-history-meta { flex-wrap: wrap; column-gap: 10px; row-gap: 3px; }
+  .plugin-history-status { max-width: calc(100% - 62px); }
+  .plugin-history-version { max-width: min(18ch, 40%); padding-inline-start: 10px; }
+  .plugin-history-time { flex-basis: 100%; }
   .plugin-history-action > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .plugin-creation-history .plugin-history-create { width: 44px; min-height: 44px; padding: 0; }
   .plugin-history-create > span { display: none; }
@@ -34,6 +47,10 @@
 }
 @media (pointer: coarse) { .plugin-history-search { min-height: 44px; font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .plugin-history-entry { transition: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .plugin-history-status[data-status='running'] i { animation: plugin-history-working 2s ease-in-out infinite; }
+  @keyframes plugin-history-working { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+}
 @media (forced-colors: active) { .plugin-history-mark, .plugin-history-empty-mark { outline: 1px solid CanvasText; } }
 
 .plugin-history-tools[data-shell-navigation='true'] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }

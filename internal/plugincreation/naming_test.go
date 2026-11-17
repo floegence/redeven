@@ -25,8 +25,8 @@ func (b namingBackend) AuthorOperation(_ context.Context, _ *session.Meta, _ str
 	}
 	return map[string]any{"workspace": "workspace"}, nil
 }
-func (namingBackend) ProjectPresentation(context.Context, *session.Meta, string) (string, string, error) {
-	return "Generated timer", "/verified/icon", nil
+func (namingBackend) ProjectPresentation(context.Context, *session.Meta, string) (ProjectPresentation, error) {
+	return ProjectPresentation{Title: "Generated timer", IconURL: "/verified/icon", Version: "0.2.0"}, nil
 }
 
 func TestDraftNamesFollowGenerationAndAuthorizedConversation(t *testing.T) {
@@ -51,11 +51,11 @@ func TestDraftNamesFollowGenerationAndAuthorizedConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if shown := svc.PresentDraft(t.Context(), meta, d); shown.Title != "Generated timer" {
-		t.Fatal(shown.Title)
+	if shown := svc.PresentDraft(t.Context(), meta, d); shown.Title != "Generated timer" || shown.Version != "0.2.0" {
+		t.Fatal(shown)
 	}
 	stored, _ := store.Get(t.Context(), owner, d.ID)
-	if stored.Title != "" || stored.Revision != d.Revision {
+	if stored.Title != "" || stored.Version != "" || stored.Revision != d.Revision {
 		t.Fatal("read-only projection changed draft")
 	}
 	_, err = svc.AuthorOperation(t.Context(), meta, "thread", "initialize", map[string]any{"display_name": "Focus timer"})

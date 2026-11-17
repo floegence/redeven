@@ -253,7 +253,7 @@ func TestPointThreadReadsUsePublishedSummaryReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Creation can publish a summary asynchronously. Count only the three
+	// Creation can publish a summary asynchronously. Count only the four
 	// explicit reads under test, preserving exact per-operation assertions.
 	ctx := context.WithValue(t.Context(), pointReadCounterContextKey{}, true)
 	counter := &countingListThreadRuntime{ThreadService: svc.threadRuntime, foregroundOnly: true}
@@ -265,17 +265,39 @@ func TestPointThreadReadsUsePublishedSummaryReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	viewsBeforePublication := counter.views.Load()
+	view, err := svc.GetThreadSummary(ctx, meta, created.ThreadID)
+	if err != nil || view == nil || view.ThreadID != created.ThreadID || view.RunStatus != "idle" {
+		t.Fatalf("point summary: %+v %v", view, err)
+	}
 	if err := svc.publishCanonicalThreadSummary(ctx, meta.EndpointID, created.ThreadID); err != nil {
 		t.Fatal(err)
 	}
 	if got := counter.rootLists.Load(); got != 0 {
 		t.Fatalf("point reads enumerated root histories %d times", got)
 	}
-	if got := counter.summaries.Load(); got != 3 {
-		t.Fatalf("Summary calls = %d, want 3", got)
+	if got := counter.summaries.Load(); got != 4 {
+		t.Fatalf("Summary calls = %d, want 4", got)
 	}
 	if got := counter.views.Load(); got != viewsBeforePublication {
 		t.Fatalf("summary publication loaded %d full views; use one authoritative summary instead of combining independent lifecycle reads", got-viewsBeforePublication)
+	}
+	foreign := *meta
+	foreign.EndpointID = "foreign"
+	if view, _ := svc.GetThreadSummary(ctx, &foreign, created.ThreadID); view != nil {
+		t.Fatal("foreign endpoint read a summary")
+	}
+	foreign = *meta
+	foreign.NamespacePublicID = "foreign"
+	if view, _ := svc.GetThreadSummary(ctx, &foreign, created.ThreadID); view != nil {
+		t.Fatal("foreign namespace read a summary")
+	}
+	foreign = *meta
+	foreign.CanRead = false
+	if view, _ := svc.GetThreadSummary(ctx, &foreign, created.ThreadID); view != nil {
+		t.Fatal("summary read did not require read permission")
+	}
+	if counter.summaries.Load() != 4 {
+		t.Fatal("unauthorized reads reached canonical summary storage")
 	}
 }
 

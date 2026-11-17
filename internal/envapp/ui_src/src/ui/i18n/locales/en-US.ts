@@ -1037,6 +1037,10 @@ export const enUS = defineDictionary({
           "permissions": "View permissions"
         },
         recentlyEdited: "Recently edited",
+        historyVersion: "Latest build: {version}",
+        noHistoryVersion: "Build version unavailable",
+        preparingHistory: "Preparing",
+        statusUnavailable: "Status unavailable",
         searchHistory: "Search creation history",
         noMatchingHistory: "No matching projects.",
         clearSearch: "Clear search",

@@ -16,6 +16,22 @@ export function PluginDraftLibrary(props: { shellNavigation?: boolean; onOpen: (
   const [failed, setFailed] = createSignal(false);
   const [query, setQuery] = createSignal('');
   const title = (draft: PluginDraft) => draft.title.trim() || i18n.t('uiCopy.plugin.creation.untitled');
+  const workStatus = (draft: PluginDraft) => failed() ? 'unavailable' : draft.work_status ?? 'unavailable';
+  const statusLabel = (draft: PluginDraft) => {
+    switch (workStatus(draft)) {
+      case 'running': return i18n.t('flowerChat.sidebar.status.running');
+      case 'queued': return i18n.t('flowerChat.sidebar.status.queued');
+      case 'waiting_user': return i18n.t('flowerChat.sidebar.status.waitingInput');
+      case 'waiting_approval': return i18n.t('flowerChat.sidebar.status.waitingApproval');
+      case 'success': return i18n.t('flowerChat.sidebar.status.done');
+      case 'failed': return i18n.t('flowerChat.sidebar.status.failed');
+      case 'canceled': return i18n.t('flowerChat.sidebar.status.canceled');
+      case 'idle': return i18n.t('flowerChat.sidebar.status.idle');
+      case 'preparing': return i18n.t('uiCopy.plugin.creation.preparingHistory');
+      case 'deleting': return i18n.t('uiCopy.plugin.creation.deleting');
+      default: return i18n.t('uiCopy.plugin.creation.statusUnavailable');
+    }
+  };
   const visibleDrafts = createMemo(() => {
     const search = query().trim().toLocaleLowerCase(i18n.locale());
     return drafts().filter(draft => draft.lifecycle !== 'deleted' && title(draft).toLocaleLowerCase(i18n.locale()).includes(search))
@@ -28,12 +44,12 @@ export function PluginDraftLibrary(props: { shellNavigation?: boolean; onOpen: (
   const refetch = async (quiet = false) => {
     if (reading) return;
     reading = true;
-    if (!quiet) { setLoading(true); setFailed(false); }
+    if (!quiet) setLoading(true);
     try {
       const values = await listPluginDrafts();
       if (!disposed) { setHistory('drafts', reconcile(values, { key: 'id' })); setFailed(false); }
     } catch {
-      if (!disposed && !quiet) setFailed(true);
+      if (!disposed) setFailed(true);
     } finally {
       reading = false;
       if (!disposed) setLoading(false);
@@ -102,9 +118,19 @@ export function PluginDraftLibrary(props: { shellNavigation?: boolean; onOpen: (
                     <PluginIcon item={{ iconURL: draft.icon_url }} class="plugin-history-mark" />
                     <span class="plugin-history-identity">
                       <span class="plugin-history-title" title={title(draft)} dir="auto">{title(draft)}</span>
-                      <time class="plugin-history-time" dateTime={new Date(draft.updated_at).toISOString()}>
-                        {i18n.formatDateTime(draft.updated_at, { dateStyle: 'medium', timeStyle: 'short' })}
-                      </time>
+                      <span class="plugin-history-meta">
+                        <span class="plugin-history-status" data-status={workStatus(draft)} title={statusLabel(draft)}>
+                          <i aria-hidden="true" /><span>{statusLabel(draft)}</span>
+                        </span>
+                        <span class="plugin-history-version" title={draft.version ? i18n.t('uiCopy.plugin.creation.historyVersion', { version: draft.version }) : i18n.t('uiCopy.plugin.creation.noHistoryVersion')}>
+                          <Show when={draft.version} fallback={<span aria-label={i18n.t('uiCopy.plugin.creation.noHistoryVersion')}>—</span>}>
+                            <span aria-label={i18n.t('uiCopy.plugin.creation.historyVersion', { version: draft.version ?? '' })}>v{draft.version}</span>
+                          </Show>
+                        </span>
+                        <time class="plugin-history-time" dateTime={new Date(draft.updated_at).toISOString()}>
+                          {i18n.formatDateTime(draft.updated_at, { dateStyle: 'medium', timeStyle: 'short' })}
+                        </time>
+                      </span>
                     </span>
                     <span class="plugin-history-action"><span>{draft.lifecycle === 'deleting' ? i18n.t('uiCopy.plugin.creation.deleting') : i18n.t('uiCopy.plugin.creation.continue')}</span><ArrowRight class="h-3.5 w-3.5 shrink-0" aria-hidden="true" /></span>
                   </button>
