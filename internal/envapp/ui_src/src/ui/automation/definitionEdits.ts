@@ -28,6 +28,7 @@ export type DefinitionChange = {
   from?: EditTarget;
 };
 export type EditReceipt = {
+  restored_version?: number;
   undo_of?: string;
   request_id: string;
   workflow_id: string;

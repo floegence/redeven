@@ -1156,18 +1156,6 @@
   color: var(--muted-foreground);
   flex-basis: 100%;
 }
-.automation-conflict {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
-  padding: 8px 20px;
-  background: var(--muted);
-  font-size: 11px;
-}
-.automation-conflict span {
-  flex: 1;
-}
 
 .automation-claim {
   display: flex;
@@ -1323,10 +1311,6 @@
   }
   .automation-results {
     padding: 20px 16px;
-  }
-  .automation-conflict {
-    flex-wrap: wrap;
-    padding: 8px 12px;
   }
 }
 @media (pointer: coarse) {

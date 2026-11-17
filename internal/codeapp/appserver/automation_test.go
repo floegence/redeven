@@ -128,6 +128,24 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	if got := call("POST", "/workflows/"+flow.ID+"/publish", req); got.Code != 409 {
 		t.Fatal("stale publish accepted", got.Code)
 	}
+	meta.CanWrite = false
+	for _, path := range []string{"/versions", "/versions/1", "/versions?before=1"} {
+		if got := call("GET", "/workflows/"+flow.ID+path, nil); got.Code != 200 {
+			t.Fatal(path, got.Code, got.Body.String())
+		}
+	}
+	for _, query := range []string{"?before=0", "?before=-1", "?before=abc", "?before=1&before=2", "?owner=foreign"} {
+		if got := call("GET", "/workflows/"+flow.ID+"/versions"+query, nil); got.Code != 400 {
+			t.Fatal(query, got.Code)
+		}
+	}
+	if got := call("POST", "/workflows/"+flow.ID+"/restore-version", map[string]any{"request_id": "restore", "version": 1, "expected_revision": 2}); got.Code != 403 {
+		t.Fatal("readonly restore", got.Code)
+	}
+	if got := call("POST", "/workflows/"+flow.ID+"/diff", map[string]any{"before": definition, "after": definition}); got.Code != 200 {
+		t.Fatal("readonly comparison", got.Code)
+	}
+	meta.CanWrite = true
 	grant, err := store.Grant(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID)
 	if err != nil || grant.Authority.Namespace != "namespace" || grant.Authority.App != "app" {
 		t.Fatal(grant, err)
@@ -135,7 +153,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	for _, field := range []*string{&meta.UserPublicID, &meta.EndpointID} {
 		old := *field
 		*field = "foreign"
-		if got := call("GET", "/workflows/"+flow.ID, nil); got.Code != 404 {
+		if got := call("GET", "/workflows/"+flow.ID+"/versions/1", nil); got.Code != 404 {
 			t.Fatal("foreign read", got.Code)
 		}
 		*field = old

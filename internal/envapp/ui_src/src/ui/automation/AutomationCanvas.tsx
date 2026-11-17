@@ -64,6 +64,7 @@ export type CanvasControl = {
 export function AutomationCanvas(props: {
   active: boolean;
   inspect?: boolean;
+  initialMinScale?: number;
   progress?: (id: string) => JSX.Element;
   blockCount?: (id: string) => number;
   legacy?: boolean;
@@ -233,7 +234,7 @@ export function AutomationCanvas(props: {
     const width = Math.max(...visiblePoints().map((p) => p.x + p.width)) - left,
       height = Math.max(...visiblePoints().map((p) => p.y + p.height)) - top;
     const scale = Math.max(
-      initial && props.inspect ? 0.85 : 0.3,
+      initial && props.inspect ? props.initialMinScale ?? 0.85 : 0.3,
       Math.min(
         1,
         (host.clientWidth - 120) / width,

@@ -26,6 +26,8 @@ declare module "vitest/browser" {
 }
 import { GlobalFlowerContextMenu } from "../../../../../flower_ui/src/GlobalFlowerContextMenu";
 import { AutomationWorkspace } from "./AutomationWorkspace";
+import type { PublishedVersion } from "./AutomationVersions";
+import { automationVersionMessages } from "./automationVersionMessages";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { AutomationRunOutputs } from "./AutomationRunOutputs";
 import { AutomationRunFiles } from "./AutomationRunFiles";
@@ -66,6 +68,10 @@ const state = vi.hoisted(() => ({
   filePaths: [] as string[],
   fileCount: 0,
   flowerMounts: 0,
+  versions: [] as PublishedVersion[],
+  versionWait: undefined as Promise<void> | undefined,
+  versionError: false,
+  restoreReplyError: false,
   publishedVersion: 0,
   publishedRevision: 0,
   publishWait: undefined as Promise<void> | undefined,
@@ -159,6 +165,24 @@ vi.mock("../services/sessionHTTP", () => ({
       };
       return state.schedule;
     }
+    if (/\/versions(?:\?|$)/.test(path)) {
+      if (state.versionError) throw new Error("History unavailable");
+      const before = Number(new URL(path, "http://fixture").searchParams.get("before") ?? 0);
+      const items = [...state.versions].sort((a,b) => b.version-a.version).filter(v => !before || v.version < before);
+      return { items: items.slice(0,30).map(v => ({ version:v.version, title:v.definition.title, published_at:v.published_at })), next_before: items.length > 30 ? items[29].version : undefined };
+    }
+    if (/\/versions\/\d+$/.test(path)) { const version=structuredClone(state.versions.find(v => v.version===Number(path.split("/").at(-1)))); await state.versionWait; return version; }
+    if (path.endsWith("/restore-version")) {
+      const body=JSON.parse(options.body!);
+      if(state.receipts[body.request_id])return state.receipts[body.request_id];
+      if(body.expected_revision!==state.revision)throw new LocalApiError({message:"revision conflict",status:409,code:"AUTOMATION_CONFLICT"});
+      const next=structuredClone(state.versions.find(v=>v.version===body.version)!.definition);
+      state.saved=next;state.revision++;
+      const receipt={workflow_id:workflow.id,request_id:body.request_id,base_revision:body.expected_revision,revision:state.revision,changed:true,summary:`Restore version ${body.version}`,changes:fixtureDiff(definition,next),validation:[],created_at:new Date().toISOString()};
+      state.receipts[body.request_id]=receipt;
+      if(state.restoreReplyError){state.restoreReplyError=false;throw new Error("Response unavailable");}
+      return receipt;
+    }
     if(path.endsWith("/latest-edit"))return Object.values(state.receipts).at(-1)??null;
     if(path.includes("/edits/")){const receipt=state.receipts[path.split("/").at(-1)!];if(!receipt)throw new LocalApiError({message:"not found",status:404});return receipt;}
     if(path.endsWith("/review-edits")){const body=JSON.parse(options.body!);state.reviews.push(body);return {definition:body.draft,changes:fixtureDiff(definition,body.draft),conflicts:[]};}
@@ -190,7 +214,8 @@ vi.mock("../services/sessionHTTP", () => ({
       if (state.publishError) throw new Error("Authorization failed");
       state.publishBody = JSON.parse(options.body!);
       state.publishedVersion++;
-      state.publishedRevision = state.revision;
+      state.publishedRevision = ++state.revision;
+      state.versions.push({ workflow_id: workflow.id, version: state.publishedVersion, definition: structuredClone(definition), published_at: new Date().toISOString() });
       return { version: state.publishedVersion };
     }
     if (path.endsWith("/designer")) return { thread_id: "design-thread" };
@@ -280,6 +305,7 @@ afterEach(() => {
   state.runRequest = undefined; state.previews = []; state.filePaths = []; state.fileCount = 0;
   state.flowerMounts = 0;
   state.publishedVersion = state.publishedRevision = 0;
+  state.versions = []; state.versionWait = undefined; state.versionError = false; state.restoreReplyError = false;
   state.publishBody = undefined;
   state.publishWait = undefined; state.publishError = false; state.runUnauthorized = false; state.activity = undefined; state.activeRuns = 0;
   vi.restoreAllMocks();
@@ -467,10 +493,10 @@ it.each([390, 1200])(
     nodes[2].focus();
     expect(document.activeElement).toBe(nodes[2]);
     await page
-      .getByRole("button", { name: "Publish & authorize", exact: true })
+      .getByRole("button", { name: "Publish version", exact: true })
       .click();
     await expect
-      .element(page.getByText("Execution authorization", { exact: true }))
+      .element(page.getByRole("dialog", { name: "Publish version", exact: true }))
       .toBeVisible();
     expect(host.getBoundingClientRect().width).toBeLessThanOrEqual(width);
   },
@@ -1063,7 +1089,7 @@ it.each(["light", "dark"])(
       .getByRole("button", { name: "关闭", exact: true })
       .last()
       .click();
-    await page.getByRole("button", { name: "发布并授权", exact: true }).click();
+    await page.getByRole("button", { name: "发布版本", exact: true }).click();
     await settleFloatingWindows();
     await page.screenshot({
       path: `__screenshots__/redesign-grant-${theme}.png`,
@@ -1174,12 +1200,12 @@ it("synchronizes raw parameters when the source URL is edited", async () => {
 it("publishes the reviewed tools and enables an interval only after the separate schedule action", async () => {
   await mount(1200, true, false);
   await page
-    .getByRole("button", { name: "Publish & authorize", exact: true })
+    .getByRole("button", { name: "Publish version", exact: true })
     .click();
   await page.getByText("Authorization details", { exact: true }).click();
   await userEvent.click(page.getByRole("checkbox", { name: "Read webpages", exact: true }).element().closest("label")!);
   await page
-    .getByRole("button", { name: "Publish & authorize", exact: true })
+    .getByRole("button", { name: "Publish version", exact: true })
     .last()
     .click();
   await expect.poll(() => state.publishedVersion).toBe(1);
@@ -1347,7 +1373,7 @@ it("changes the node type in its titlebar and manages dependency chips without a
 it.each([
   ["Workflow settings", ".automation-inspector-window"],
   ["Schedule", ".automation-control-window"],
-  ["Publish & authorize", ".automation-control-window"],
+  ["Publish version", ".automation-control-window"],
 ])("retains %s content through closing and rapid reversal", async (label, selector) => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: label, exact: true }).click();
@@ -1384,7 +1410,7 @@ it("invalidates schedule previews on cadence edits, including a response that ar
 
 it("requires an independent confirmation to archive and returns focus on cancel", async () => {
   await mount(1200, true, false);
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await page.getByText("Manage workflow", { exact: true }).click();
   await page.getByRole("button", { name: "Delete workflow", exact: true }).click();
   await expect.element(page.getByRole("dialog", { name: "Delete workflow", exact: true })).toBeVisible();
@@ -1462,7 +1488,7 @@ it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { them
     await page.getByRole("menuitem", { name: "Minutes", exact: true }).click();
     await shot("schedule-completion");
     await close();
-    await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+    await page.getByRole("button", { name: "Publish version", exact: true }).click();
     await page.getByText("Manage workflow", { exact: true }).click();
     await shot("manage");
     await page.getByRole("button", { name: "Delete workflow", exact: true }).click();
@@ -1483,8 +1509,8 @@ it.each(["light", "dark"])("keeps validation and errors actionable in the %s the
   document.documentElement.classList.toggle("dark", theme === "dark");
   await mount(390, true, false);
   state.issues = [{ node_id: "research", field: "instruction", code: "required" }];
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).last().click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   await expect.element(page.getByRole("alert")).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: "Instruction", exact: true })).toBeVisible();
   await settleFloatingWindows();
@@ -1506,7 +1532,7 @@ it("keeps read-only authorization and schedule controls inert", async () => {
   await expect.element(page.getByRole("button", { name: "Enable schedule", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   setCanWrite(true);
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await page.getByText("Authorization details", { exact: true }).click();
   setCanWrite(false);
   await expect.element(page.getByRole("checkbox", { name: "Web search", exact: true })).toBeDisabled();
@@ -1699,12 +1725,12 @@ it("reviews generic tool grants from the live catalog and keeps invalid paramete
   const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
   state.saved = { ...starter, title: "Morning research", nodes: starter.nodes.slice(0, 2) };
   await mount(1200, true, false);
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await page.getByText("Authorization details", { exact: true }).click();
   await expect.element(page.getByRole("checkbox", { name: "file_write", exact: true })).toBeChecked();
   await page.getByRole("searchbox", { name: "Find a tool", exact: true }).fill("terminal");
   await userEvent.click(page.getByRole("checkbox", { name: "terminal_exec", exact: true }).element().closest("label")!);
-  await page.getByRole("dialog").getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish version", exact: true }).click();
   await expect.poll(() => state.publishBody?.tools).toContain("terminal_exec");
   await page.getByRole("button", { name: "Scheduled", exact: true }).click();
   await page.getByText("Advanced settings", { exact: true }).click();
@@ -1773,68 +1799,70 @@ it("opens and edits retained root nodes with null dependencies", async () => {
   expect(state.saved.nodes[0].instruction).toBe("Retained work remains editable");
 });
 
-it("reviews a concise scope and continues the initiating run after authorization", async () => {
+it("publishes a reviewed scope without running and then runs the explicit version", async () => {
   await mount(1200, true, false);
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   expect(document.querySelectorAll('.automation-control-window input[type="checkbox"]:not([hidden])').length).toBe(0);
   await expect.element(page.getByText("Access online information", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
+  await expect.poll(() => state.publishedVersion).toBe(1);
+  expect(state.runRequest).toBeUndefined();
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
   await expect.poll(() => state.runRequest?.version).toBe(1);
   expect(state.calls.filter(path => path.endsWith("/run"))).toHaveLength(1);
   expect(state.publishBody?.tools).toEqual(["web_search_pages", "web_fetch"]);
   expect(state.schedule).toBeUndefined();
 });
 
-
-it("cancels run authorization without publishing or running", async () => {
+it("cancels publication without publishing or running", async () => {
   await mount(1200, true, false);
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).last().click();
+});
+
+it("keeps failed publication recoverable without submitting a run", async () => {
+  await mount(1200, true, false); state.publishError = true;
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Authorization failed");
+  expect(state.runRequest).toBeUndefined();
+  state.publishError = false;
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   await expect.poll(() => state.publishedVersion).toBe(1);
   expect(state.runRequest).toBeUndefined();
 });
 
-it("keeps a failed authorization recoverable without submitting a run", async () => {
-  await mount(1200, true, false); state.publishError = true;
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
-  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent("Authorization failed");
-  expect(state.runRequest).toBeUndefined();
-  state.publishError = false;
-  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
-  await expect.poll(() => state.runRequest?.version).toBe(1);
-  expect(state.calls.filter(path => path.endsWith("/run"))).toHaveLength(1);
-});
-
-it("collects typed input after authorizing the initiating run", async () => {
+it("collects typed input only when the user runs the published version", async () => {
   const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
   state.saved = { ...starter, title: "Morning research", nodes: starter.nodes.slice(0, 2), input_schema: { type: "object", properties: { topic: { type: "string", title: "Topic" } }, required: ["topic"] } };
   await mount(1200, true, false);
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
-  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
-  await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Energy");
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   expect(state.runRequest).toBeUndefined();
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Energy");
   await page.getByRole("dialog", { name: "Run now", exact: true }).getByRole("button", { name: "Run now", exact: true }).click();
   expect(state.runRequest).toMatchObject({ version: 1, input: { topic: "Energy" } });
 });
 
-it.each(["close", "edit"])("does not start a run after %s during authorization", async mode => {
+it.each(["close", "edit"])("preserves changes after %s during publication without starting a run", async mode => {
   await mount(1200, true, false);
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   let release!: () => void;
   state.publishWait = new Promise<void>(resolve => { release = resolve; });
-  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
-  await expect.element(page.getByRole("button", { name: "Authorize & run", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
+  await expect.element(page.getByRole("button", { name: "Publish version", exact: true }).last()).toBeDisabled();
   if (mode === "close") await page.getByRole("button", { name: "Close", exact: true }).last().click();
   else await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Changed while publishing");
   release();
   await expect.poll(() => state.publishedVersion).toBe(1);
-  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
   expect(state.runRequest).toBeUndefined();
-  if (mode === "edit") await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Changed while publishing");
+  if (mode === "edit") {
+    await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toHaveValue("Changed while publishing");
+    await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
+  } else await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
 });
 
 it("shows execution separately from publication and manages workflows from the library", async () => {
@@ -1864,7 +1892,7 @@ it("shows execution separately from publication and manages workflows from the l
 it.each([["light", 1200], ["dark", 1200], ["light", 390], ["dark", 390]] as const)("presents compact authorization in %s at %i", async (theme, width) => {
   document.documentElement.classList.toggle("dark", theme === "dark");
   await mount(width, true, false);
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await settleFloatingWindows();
   await page.screenshot({ path: `__screenshots__/authorization-${theme}-${width}.png` });
   expect((await axe.run(document.body, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } })).violations.map(v => v.id)).toEqual([]);
@@ -1995,15 +2023,17 @@ it("prepares concurrent first submissions once and refuses an abandoned starter 
   expect(state.creates).toHaveLength(1);
 });
 
-it("creates the starter on an explicit run, then requires its normal authorization", async () => {
+it("persists and publishes a starter only through explicit publication, then runs separately", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   await page.getByRole("button", { name: /Daily news/ }).first().click();
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
-  expect(state.creates).toHaveLength(1);
-  expect(state.publishBody).toBeUndefined();
+  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
+  expect(state.creates).toHaveLength(0);
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
+  await expect.poll(() => state.publishedVersion).toBe(1);
   expect(state.runRequest).toBeUndefined();
-  await page.getByRole("button", { name: "Authorize & run", exact: true }).click();
+  await page.getByRole("button", { name: "Run now", exact: true }).click();
   await expect.poll(() => state.runRequest).toBeDefined();
   expect(state.creates).toHaveLength(1);
 });
@@ -2012,14 +2042,14 @@ it("does not publish after closing authorization while a starter is being persis
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   await page.getByRole("button", { name: /Daily news/ }).first().click();
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
   let release!: () => void;
   state.createWait = new Promise<void>(resolve => { release = resolve; });
-  await page.getByRole("button", { name: "Publish & authorize", exact: true }).last().click();
+  await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   await expect.poll(() => state.creates.length).toBe(1);
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   release();
-  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
+  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
   expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
 });
 
@@ -2650,4 +2680,137 @@ it('recovers a committed edit receipt after reopening without replaying or losin
  expect(host.querySelector('.automation-edit-receipt .automation-change-list')).toBeNull();
  await page.getByRole('button',{name:'Research',exact:true}).last().click();
  await expect.element(page.getByRole('textbox',{name:'Instruction',exact:true})).toHaveValue('Inspect the last 72 hours');
+});
+
+it("requires explicit publication before a draft can run", async () => {
+  await mount(1200, true, false);
+  await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeDisabled();
+  expect(state.publishBody).toBeUndefined();
+  expect(state.runRequest).toBeUndefined();
+});
+
+it("keeps conflict feedback in the toolbar without moving the canvas", async () => {
+  await mount(1200, true, false);
+  const canvas = host.querySelector(".automation-body")!;
+  const top = canvas.getBoundingClientRect().top;
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("My draft");
+  state.revision++;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Review changes", exact: true })).toBeVisible();
+  expect(canvas.getBoundingClientRect().top).toBe(top);
+  expect(host.querySelector(".automation-conflict")).toBeNull();
+});
+
+function versionFixture(count = 3) {
+  const starter = starterDefinition("news", key => automationText("en-US",key), "provider/model", "/work");
+  state.saved = {...starter,title:"Morning research",nodes:starter.nodes.slice(0,2)};
+  state.versions = Array.from({length:count},(_,i)=>({workflow_id:"flow",version:i+1,definition:{...structuredClone(state.saved!),goal:`Evidence window ${i+1}`,nodes:state.saved!.nodes.map((n,index)=>({...n,...(index ? {instruction:`Review evidence from version ${i+1}. Preserve source links.`} : {})}))},published_at:new Date(Date.UTC(2026,10,16-count+i,8)).toISOString()}));
+  state.saved=structuredClone(state.versions.at(-1)!.definition);
+  state.publishedVersion=count;state.publishedRevision=state.revision;
+}
+it.each([["light",1440],["dark",1440],["light",390],["dark",390]] as const)("reviews version history in %s at %s without altering the editor",async(theme,width)=>{
+  versionFixture();document.documentElement.classList.toggle("dark",theme==="dark");
+  await mount(width,true,false);
+  const canvas=host.querySelector(".automation-canvas"), top=host.querySelector(".automation-body")!.getBoundingClientRect().top;
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await expect.poll(()=>document.querySelectorAll(".automation-version-item").length).toBe(3);
+  await page.getByRole("button",{name:/^v1 /}).click();
+  await expect.poll(()=>document.querySelector(".automation-version-heading strong")?.textContent).toBe("v1");
+  await settleFloatingWindows();
+  expect(document.querySelectorAll(".automation-version-canvas .automation-port, .automation-version-canvas .automation-dock").length).toBe(0);
+  await page.screenshot({path:`__screenshots__/versions-${theme}-${width}.png`});
+  await page.getByRole("button",{name:"Compare with draft",exact:true}).click();
+  await expect.element(page.getByText("Evidence window 1",{exact:true})).toBeVisible();
+  await expect.element(page.getByRole("dialog").getByText("Evidence window 3",{exact:true})).toBeVisible();
+  await settleFloatingWindows();
+  await page.screenshot({path:`__screenshots__/version-changes-${theme}-${width}.png`});
+  const window=document.querySelector<HTMLElement>(".automation-versions-window")!;
+  expect(window.scrollWidth).toBeLessThanOrEqual(window.clientWidth+1);
+  expect((await axe.run(window,{runOnly:{type:"tag",values:["wcag2a","wcag2aa"]}})).violations.map(v=>v.id)).toEqual([]);
+  await page.getByRole("button",{name:"Close",exact:true}).last().click();
+  expect(host.querySelector(".automation-canvas")).toBe(canvas);
+  expect(host.querySelector(".automation-body")!.getBoundingClientRect().top).toBe(top);
+  expect(state.revision).toBe(1);expect(state.runRequest).toBeUndefined();
+});
+it("restores history as a draft and requires publication before running",async()=>{
+  versionFixture();await mount(1200,true,false);
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await page.getByRole("button",{name:/^v1 /}).click();
+  await page.getByRole("button",{name:"Restore as draft",exact:true}).click();
+  await expect.poll(()=>state.saved?.goal).toBe("Evidence window 1");
+  expect(state.publishedVersion).toBe(3);expect(state.versions[2].definition.goal).toBe("Evidence window 3");
+  expect(state.schedule).toBeUndefined();expect(state.runRequest).toBeUndefined();
+  await expect.element(page.getByRole("button",{name:"Run now",exact:true})).toBeDisabled();
+  await expect.element(page.getByRole("button",{name:"Undo change",exact:true})).toBeEnabled();
+});
+it("protects local draft edits and exposes history failures with retry",async()=>{
+  versionFixture();state.versionError=true;await mount(1200,true,false);
+  await page.getByRole("textbox",{name:"Workflow",exact:true}).fill("Local changes");
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await expect.element(page.getByText("History unavailable",{exact:true})).toBeVisible();
+  state.versionError=false;await page.getByRole("button",{name:"Try again",exact:true}).click();
+  await page.getByRole("button",{name:/^v1 /}).click();
+  await expect.element(page.getByRole("button",{name:"Restore as draft",exact:true})).toBeDisabled();
+  await expect.element(page.getByText("Save your changes before restoring a version.",{exact:true})).toBeVisible();
+  await expect.element(page.getByRole("textbox",{name:"Workflow",exact:true})).toHaveValue("Local changes");
+});
+it("pages older versions and fences late preview responses",async()=>{
+  versionFixture(65);await mount(1200,true,false);
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await expect.poll(()=>document.querySelectorAll(".automation-version-item").length).toBe(30);
+  await page.getByRole("button",{name:"Older versions",exact:true}).click();
+  await expect.poll(()=>document.querySelectorAll(".automation-version-item").length).toBe(60);
+  await page.getByRole("button",{name:"Older versions",exact:true}).click();
+  await expect.poll(()=>document.querySelectorAll(".automation-version-item").length).toBe(65);
+  let release!:()=>void;state.versionWait=new Promise<void>(resolve=>{release=resolve;});
+  await page.getByRole("button",{name:/^v1 /}).click();
+  state.versionWait=undefined;
+  await page.getByRole("button",{name:/^v2 /}).click();
+  await expect.poll(()=>document.querySelector(".automation-version-heading strong")?.textContent).toBe("v2");
+  release();
+  await expect.poll(()=>document.querySelector(".automation-version-heading strong")?.textContent).toBe("v2");
+  expect(state.saved?.goal).toBe("Evidence window 65");
+});
+it("retries an uncertain restoration with the original identity",async()=>{
+  versionFixture();await mount(1200,true,false);
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await page.getByRole("button",{name:/^v1 /}).click();
+  state.restoreReplyError=true;
+  await page.getByRole("button",{name:"Restore as draft",exact:true}).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Response unavailable");
+  await page.getByRole("button",{name:"Restore as draft",exact:true}).click();
+  await expect.poll(()=>document.querySelector(".automation-saved-changes")).not.toBeNull();
+  expect(state.revision).toBe(2);expect(Object.keys(state.receipts)).toHaveLength(1);
+});
+it("provides complete version vocabulary in every shipped locale",()=>{
+  const keys=Object.keys(automationVersionMessages['en-US']).sort();
+  for(const copy of Object.values(automationVersionMessages)){expect(Object.keys(copy).sort()).toEqual(keys);expect(Object.values(copy).every(value=>value.trim())).toBe(true);}
+});
+it("keeps saved draft changes distinct from the last published version in every run entry",async()=>{
+  versionFixture();await mount(1200,true,false);
+  await page.getByRole("textbox",{name:"Workflow",exact:true}).fill("Updated workflow");
+  await expect.element(page.getByRole("button",{name:"Run now",exact:true})).toBeDisabled();
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await expect.element(page.getByRole("button",{name:"Version history",exact:true})).toHaveTextContent("Unpublished changes");
+  await expect.element(page.getByRole("button",{name:"Run now",exact:true})).toBeDisabled();
+  await page.getByRole("button",{name:"Runs",exact:true}).click();
+  expect(document.querySelector(".automation-history .automation-empty button")).toBeNull();
+  await page.getByRole("button",{name:"Close",exact:true}).first().click();
+  await page.getByRole("button",{name:"Workflow actions: Updated workflow",exact:true}).click();
+  await expect.element(page.getByRole("menuitem",{name:"Run now",exact:true})).toBeDisabled();
+  expect(state.runRequest).toBeUndefined();expect(state.publishedVersion).toBe(3);
+});
+it("shows an empty version history and allows read-only version inspection",async()=>{
+  await mount(1200,false,false);
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await expect.element(page.getByText("No published versions",{exact:true})).toBeVisible();
+  expect(document.querySelector(".automation-version-footer button")).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  versionFixture();
+  dispose?.();host.remove();await mount(1200,false,false);
+  await page.getByRole("button",{name:"Version history",exact:true}).click();
+  await page.getByRole("button",{name:/^v1 /}).click();
+  await expect.element(page.getByRole("button",{name:"Restore as draft",exact:true})).toBeDisabled();
+  await page.getByRole("button",{name:"Compare with draft",exact:true}).click();
+  await expect.element(page.getByRole("dialog").getByText("Evidence window 1",{exact:true})).toBeVisible();
 });

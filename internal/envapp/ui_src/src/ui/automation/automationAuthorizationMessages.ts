@@ -1,10 +1,8 @@
 import type { RedevenLocale } from "../i18n";
 
-export const automationAuthorizationMessages: Record<RedevenLocale, Record<"authorizeRun" | "runHelp" | "publishHelp" | "scope" | "details" | "none" | "readonly_local" | "readonly_network" | "mutation" | "shell" | "delegation" | "open_world" | "interaction" | "other" | "edit" | "actions" | "active" | "changed" | "latestRun", string>> = {
+export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publishHelp" | "scope" | "details" | "none" | "readonly_local" | "readonly_network" | "mutation" | "shell" | "delegation" | "open_world" | "interaction" | "other" | "edit" | "actions" | "active" | "changed" | "latestRun", string>> = {
   "en-US": {
-    "authorizeRun": "Authorize & run",
-    "runHelp": "Authorize this version and start one run. This does not enable scheduled runs.",
-    "publishHelp": "Authorize this version until the expiry date. This does not enable scheduled runs.",
+    "publishHelp": "Publish this version with the reviewed execution scope and expiry.",
     "scope": "Flower can use",
     "details": "Authorization details",
     "none": "No optional tools selected",
@@ -23,9 +21,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "Latest run"
   },
   "zh-CN": {
-    "authorizeRun": "授权并运行",
-    "runHelp": "授权当前版本并运行一次。此操作不会启用定时运行。",
-    "publishHelp": "授权当前版本至到期时间。此操作不会启用定时运行。",
+    "publishHelp": "发布此版本，并确认它的执行权限和有效期。",
     "scope": "Flower 可使用",
     "details": "授权详情",
     "none": "未选择可选工具",
@@ -44,9 +40,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "最近运行"
   },
   "zh-TW": {
-    "authorizeRun": "授權並執行",
-    "runHelp": "授權目前版本並執行一次。此操作不會啟用排程執行。",
-    "publishHelp": "授權目前版本至到期時間。此操作不會啟用排程執行。",
+    "publishHelp": "發佈此版本，並確認其執行權限與有效期限。",
     "scope": "Flower 可使用",
     "details": "授權詳情",
     "none": "未選取選用工具",
@@ -65,9 +59,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "最近執行"
   },
   "ja-JP": {
-    "authorizeRun": "承認して実行",
-    "runHelp": "このバージョンを承認し、1回実行します。この操作では定期実行は有効になりません。",
-    "publishHelp": "有効期限までこのバージョンを承認します。この操作では定期実行は有効になりません。",
+    "publishHelp": "確認した実行権限と有効期限で、このバージョンを公開します。",
     "scope": "Flower が使用できる機能",
     "details": "承認の詳細",
     "none": "任意のツールは選択されていません",
@@ -86,9 +78,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "最新の実行"
   },
   "ko-KR": {
-    "authorizeRun": "승인 및 실행",
-    "runHelp": "현재 버전을 승인하고 한 번 실행합니다. 이 작업으로 예약 실행이 활성화되지는 않습니다.",
-    "publishHelp": "만료일까지 현재 버전을 승인합니다. 이 작업으로 예약 실행이 활성화되지는 않습니다.",
+    "publishHelp": "검토한 실행 권한과 만료일로 이 버전을 게시합니다.",
     "scope": "Flower에서 사용할 수 있는 기능",
     "details": "승인 세부 정보",
     "none": "선택한 추가 도구 없음",
@@ -107,9 +97,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "최근 실행"
   },
   "de-DE": {
-    "authorizeRun": "Erlauben und starten",
-    "runHelp": "Diese Version erlauben und einmal ausführen. Geplante Ausführungen werden dadurch nicht aktiviert.",
-    "publishHelp": "Diese Version bis zum Ablaufdatum erlauben. Geplante Ausführungen werden dadurch nicht aktiviert.",
+    "publishHelp": "Veröffentlichen Sie diese Version mit den geprüften Ausführungsrechten und dem Ablaufdatum.",
     "scope": "Flower darf",
     "details": "Berechtigungsdetails",
     "none": "Keine optionalen Werkzeuge ausgewählt",
@@ -128,9 +116,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "Letzte Ausführung"
   },
   "fr-FR": {
-    "authorizeRun": "Autoriser et exécuter",
-    "runHelp": "Autorisez cette version et lancez une exécution. Cette action n’active pas les exécutions planifiées.",
-    "publishHelp": "Autorisez cette version jusqu’à la date d’expiration. Cette action n’active pas les exécutions planifiées.",
+    "publishHelp": "Publiez cette version avec les autorisations et la date d’expiration vérifiées.",
     "scope": "Flower peut",
     "details": "Détails de l’autorisation",
     "none": "Aucun outil facultatif sélectionné",
@@ -149,9 +135,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "Dernière exécution"
   },
   "es-ES": {
-    "authorizeRun": "Autorizar y ejecutar",
-    "runHelp": "Autoriza esta versión y ejecútala una vez. Esta acción no activa ejecuciones programadas.",
-    "publishHelp": "Autoriza esta versión hasta la fecha de vencimiento. Esta acción no activa ejecuciones programadas.",
+    "publishHelp": "Publica esta versión con los permisos de ejecución y la fecha de vencimiento revisados.",
     "scope": "Flower puede",
     "details": "Detalles de autorización",
     "none": "No hay herramientas opcionales seleccionadas",
@@ -170,9 +154,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "Última ejecución"
   },
   "pt-BR": {
-    "authorizeRun": "Autorizar e executar",
-    "runHelp": "Autorize esta versão e execute uma vez. Esta ação não ativa execuções agendadas.",
-    "publishHelp": "Autorize esta versão até a data de expiração. Esta ação não ativa execuções agendadas.",
+    "publishHelp": "Publique esta versão com as permissões de execução e a validade revisadas.",
     "scope": "O Flower pode",
     "details": "Detalhes da autorização",
     "none": "Nenhuma ferramenta opcional selecionada",
@@ -191,9 +173,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"auth
     "latestRun": "Última execução"
   },
   "ru-RU": {
-    "authorizeRun": "Разрешить и запустить",
-    "runHelp": "Разрешите эту версию и запустите один раз. Это действие не включает запуски по расписанию.",
-    "publishHelp": "Разрешите эту версию до указанной даты. Это действие не включает запуски по расписанию.",
+    "publishHelp": "Опубликуйте эту версию с проверенными правами выполнения и сроком действия.",
     "scope": "Flower может",
     "details": "Подробности разрешения",
     "none": "Дополнительные инструменты не выбраны",

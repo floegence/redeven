@@ -49,6 +49,7 @@ type EditOperation struct {
 	Destination *EditDestination `json:"destination,omitempty"`
 }
 type EditRequest struct {
+	restoreVersion   int64
 	undoOf           string
 	RequestID        string          `json:"request_id"`
 	ExpectedRevision int64           `json:"expected_revision"`
@@ -69,16 +70,17 @@ type DefinitionChange struct {
 	From   *EditTarget      `json:"from,omitempty"`
 }
 type EditReceipt struct {
-	UndoOf       string             `json:"undo_of,omitempty"`
-	RequestID    string             `json:"request_id"`
-	WorkflowID   string             `json:"workflow_id"`
-	BaseRevision int64              `json:"base_revision"`
-	Revision     int64              `json:"revision"`
-	Changed      bool               `json:"changed"`
-	Summary      string             `json:"summary"`
-	Changes      []DefinitionChange `json:"changes"`
-	Validation   []ValidationIssue  `json:"validation"`
-	CreatedAt    time.Time          `json:"created_at"`
+	RestoredVersion int64              `json:"restored_version,omitempty"`
+	UndoOf          string             `json:"undo_of,omitempty"`
+	RequestID       string             `json:"request_id"`
+	WorkflowID      string             `json:"workflow_id"`
+	BaseRevision    int64              `json:"base_revision"`
+	Revision        int64              `json:"revision"`
+	Changed         bool               `json:"changed"`
+	Summary         string             `json:"summary"`
+	Changes         []DefinitionChange `json:"changes"`
+	Validation      []ValidationIssue  `json:"validation"`
+	CreatedAt       time.Time          `json:"created_at"`
 }
 type storedEdit struct {
 	Receipt EditReceipt     `json:"receipt"`
@@ -471,7 +473,7 @@ func applyEdit(root map[string]any, op EditOperation, internal bool) ([]EditOper
 	if err != nil {
 		return nil, err
 	}
-	if op.Op == "restore_collection" && internal {
+	if (op.Op == "restore_collection" || op.Op == "restore_field") && internal {
 		loc, _, err := locateField(base, op.Path)
 		if err != nil {
 			return nil, err
@@ -481,7 +483,8 @@ func applyEdit(root map[string]any, op EditOperation, internal bool) ([]EditOper
 		}
 		var value any
 		_ = decodeEditJSON(op.Value, &value)
-		return nil, loc.write(value, op.OldString == "true")
+		inverse := EditOperation{Op: "restore_field", Target: op.Target, Path: op.Path, Value: json.RawMessage(jsonText(loc.value)), OldString: fmt.Sprint(loc.exists), Expect: expectation(value, op.OldString == "true")}
+		return []EditOperation{inverse}, loc.write(value, op.OldString == "true")
 	}
 	if err = writableField(op.Target, op.Path); err != nil {
 		return nil, err
@@ -608,7 +611,7 @@ func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, i
 	}
 	changes := DiffDefinitions(w.Definition, definition)
 	changes = describeMoves(changes, req.Operations, w.Definition, definition)
-	receipt := EditReceipt{UndoOf: req.undoOf, RequestID: req.RequestID, WorkflowID: id, BaseRevision: w.Revision, Revision: w.Revision, Changed: len(changes) > 0, Summary: req.Summary, Changes: changes, Validation: definition.Validate(), CreatedAt: time.Now().UTC()}
+	receipt := EditReceipt{RestoredVersion: req.restoreVersion, UndoOf: req.undoOf, RequestID: req.RequestID, WorkflowID: id, BaseRevision: w.Revision, Revision: w.Revision, Changed: len(changes) > 0, Summary: req.Summary, Changes: changes, Validation: definition.Validate(), CreatedAt: time.Now().UTC()}
 	if receipt.Changed {
 		w.Definition = definition.withNodeArray()
 		w.Revision++

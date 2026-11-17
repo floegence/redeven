@@ -29,7 +29,7 @@ Every batch carries expected_revision and a stable request_id. Lookup the persis
 
 Receipts bind request/workflow/base/result revisions, actual changes, summary, validation and guarded inverse operations. Model acknowledgements preserve confirmed identity and bounded change locations, explicitly excluding large values; the same retained receipt supplies full user-visible differences. Unknown outcomes never imply that an edit failed. The canvas retains its pending request identity/payload across retry/reopen, including later local edits.
 
-Undo submits a new revision-bound transaction. Inverse field/member operations check the state they would replace; unrelated later edits remain. Conflicting later edits prevent undo. It is not a whole-definition rollback. Array deletion inverses guard the affected business array. Receipts are not an event-sourced definition store.
+Undo submits a new revision-bound transaction. Inverse field/member operations check the state they would replace; unrelated later edits remain. Conflicting later edits prevent undo. It is not a whole-definition rollback. Array deletion inverses guard the affected business array. Receipts are not an event-sourced definition store. Published-version restoration reuses the same atomic edit transaction and retained receipts. The server reads the selected immutable publication and records guarded inverse fields only for changed definition properties. A stable restoration identity binds the requested version and expected revision; restoring never changes publication or execution authority. Restored snapshots retain exact JSON numbers and captured references; subsequent publication captures fixed files again.
 
 ## Review and presentation
 

@@ -101,6 +101,8 @@ import { automationText } from "./messages";
 import { definitionEdits, type EditOperation, type EditReceipt, type DefinitionChange } from "./definitionEdits";
 import { AutomationChangeList } from "./AutomationChangeList";
 import { automationEditMessages } from "./automationEditMessages";
+import { AutomationVersions, type PublishedVersion } from "./AutomationVersions";
+import { automationVersionMessages } from "./automationVersionMessages";
 
 export type AutomationWorkspaceProps = {
   ready?: boolean;
@@ -197,6 +199,33 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   type PendingEdit = { workflow: string; definition: Definition; request: { request_id: string; expected_revision: number; summary: string; operations: EditOperation[] } };
   let pendingEdit: PendingEdit | undefined;
   const editCopy = () => automationEditMessages[i18n.locale()];
+  const versionCopy = () => automationVersionMessages[i18n.locale()];
+  const [versionsOpen, setVersionsOpen] = createSignal(false);
+  async function restoreVersion(version: PublishedVersion) {
+    const current = flow();
+    if (!current || current.id !== version.workflow_id || dirty() || conflict() || !canEdit()) return;
+    const key = `${props.storageKey}:automation-restore:${current.id}`;
+    const intent = readUIStorageJSON(key, { request_id: crypto.randomUUID(), expected_revision: current.revision, version: version.version });
+    if (intent.version !== version.version) throw new Error(versionCopy().restoreHelp);
+    writeUIStorageJSON(key, intent);
+    let receipt: EditReceipt;
+    try { receipt = await request<EditReceipt>(`/workflows/${current.id}/restore-version`, intent); }
+    catch (e) {
+      if (e instanceof LocalApiError && e.status >= 400 && e.status < 500) {
+        removeUIStorageItem(key);
+        if (e.code === "AUTOMATION_CONFLICT") setConflict(true);
+      }
+      throw e;
+    }
+    removeUIStorageItem(key);
+    if (disposed || flow()?.id !== current.id) return;
+    setEditReceipt(receipt);
+    await syncCurrent();
+    setVersionsOpen(false);
+    setPanel("savedChanges");
+    await refreshList();
+  }
+  const receiptSummary = (receipt: EditReceipt) => receipt.undo_of ? editCopy().undo : receipt.restored_version ? `${versionCopy().restored} · v${receipt.restored_version}` : receipt.summary;
   async function refreshEditReceipt(id: string) {
     const receipt = await request<EditReceipt | null>(`/workflows/${id}/latest-edit`);
     if (!disposed && flow()?.id === id && receipt?.changed) setEditReceipt(previous=>!previous||previous.revision<=receipt.revision?receipt:previous);
@@ -277,10 +306,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
     ),
     [requirement, setRequirement] = createSignal("");
-  const [runAfterGrant, setRunAfterGrant] = createSignal(false);
   let grantSequence = 0;
-  function openGrant(run = false) { grantSequence++; setRunAfterGrant(run); setPanel("grant"); }
-  function closeGrant() { grantSequence++; setRunAfterGrant(false); setPanel(""); }
+  function openGrant() { grantSequence++; setPanel("grant"); }
+  function closeGrant() { grantSequence++; setPanel(""); }
   const [runInputOpen, setRunInputOpen] = createSignal(false);
   const [archiveTarget, setArchiveTarget] = createSignal<Workflow>();
   const [intervalUnit, setIntervalUnit] = createSignal(3600000);
@@ -305,7 +333,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? inspector() === "node" ? node() ?? previous : previous : undefined);
   const displayedInspector = createMemo<"" | "node" | "workflow">(previous => flow() ? inspector() || previous : "", "");
   const inspectorOpen = createMemo(() => !!inspector() && !panel() && tab() === "canvas");
-  const displayedRunAfterGrant = createMemo<boolean>(previous => panel() === "grant" ? runAfterGrant() : previous, false);
   const displayedPanel = createMemo<"" | "schedule" | "grant" | "reviewChanges" | "savedChanges">(previous => flow() ? panel() || previous : "", "");
   const changesPanel = () => displayedPanel() === "reviewChanges" || displayedPanel() === "savedChanges";
   createEffect(() => {
@@ -319,6 +346,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       JSON.stringify(flow()?.definition) !== JSON.stringify(draft()) ||
       Object.values(jsonErrors()).some(Boolean),
   );
+  const runnable = createMemo(() => !!flow()?.published_version && flow()?.published_revision === flow()?.revision && !dirty() && !conflict() && !starterSession());
+  const versionLabel = () => conflict() ? versionCopy().review : dirty() ? t("dirty") : runnable() ? `${t("published")} · v${flow()?.published_version}` : flow()?.published_version ? versionCopy().unpublished : starterSession() ? versionCopy().draft : versionCopy().saved;
   const filtered = createMemo(() =>
     flows().filter(
       (f) =>
@@ -474,7 +503,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setDraft(clone(cached?.definition ?? item.definition));
     const openingDefinition = JSON.stringify(draft());
     setAllowedTools(item.plugin ? "" : item.definition.format === 2 ? "web_search_pages, web_fetch, file_read, file_write" : "web_search_pages, web_fetch");
-    setRunAfterGrant(false);
+    setVersionsOpen(false);
     grantSequence++;
     setArchiveTarget(undefined);
     setSelected("");
@@ -973,7 +1002,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (disposed || sequence !== grantSequence || !props.canWrite) return;
     if (reviewed !== JSON.stringify(draft())) throw new Error(t("dirty"));
     const owner = flow()!;
-    const continueRun = runAfterGrant();
     const tools = allowedTools().split(",").map(value => value.trim()).filter(Boolean);
     const expiresAt = new Date(`${expires()}T23:59:59`).toISOString();
     const validation = await request<{ node_id?: string; field: string; code: string }[]>(
@@ -993,37 +1021,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const current = dirty() ? await save() : flow();
     if (!current || disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
     if (dirty() || reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
-    const publication = await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt });
+    await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt });
     const latest = await request<Workflow>(`/workflows/${current.id}`);
     if (disposed || flow()?.id !== owner.id) return;
     const editedDuringPublish = reviewed !== JSON.stringify(draft());
     setFlow(latest);
     setBaseRevision(latest.revision);
+    setDraftBase(clone(latest.definition));
     if (!editedDuringPublish) setDraft(clone(latest.definition));
-    const shouldRun = continueRun && !editedDuringPublish && sequence === grantSequence && panel() === "grant" && props.canWrite && ready() &&
-      latest.published_version === publication.version && latest.published_revision === latest.revision;
     if (sequence === grantSequence) closeGrant();
-    // Publication and scheduling remain separate. Continue only this explicit run action.
-    if (shouldRun) await runNow();
     await refreshList();
   }
   async function runNow(provided?: { entry: string; input: unknown }) {
-    if (starterSession()) await save();
     const current = flow();
-    if (!current) return;
-    if (dirty()) {
-      await save();
-      if (disposed || flow()?.id !== current.id) return;
-      openGrant(true);
-      return;
-    }
-    if (
-      !current.published_version ||
-      current.published_revision !== current.revision
-    ) {
-      openGrant(true);
-      return;
-    }
+    if (!current || !runnable() || !props.canWrite || !ready()) return;
     if (!provided && (current.definition.input_schema || current.definition.nodes.some(n => n.trigger?.input !== undefined) || current.definition.nodes.filter(n => n.kind === "trigger").length > 1)) { setRunInputOpen(true); return; }
     const pendingKey = `${props.storageKey}:automation-pending-run:${current.id}`;
     type RunIntent = {
@@ -1336,14 +1347,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     <div class="automation-card-actions"><Dropdown trigger={<Ellipsis size={17} />} triggerAriaLabel={`${authorizationCopy().actions}: ${item.definition.title}`} triggerClass="automation-card-menu" align="end"
                       disabled={!ready() || busy()} items={[
                         { id: "edit", label: authorizationCopy().edit, icon: () => <SlidersHorizontal size={15} /> },
-                        { id: "run", label: t("run"), icon: () => <Play size={15} />, disabled: !props.canWrite },
+                        { id: "run", label: t("run"), icon: () => <Play size={15} />, disabled: !props.canWrite || !item.published_version || item.published_revision !== item.revision },
+                        { id: "versions", label: versionCopy().history, icon: () => <History size={15} /> },
                         { id: "flower", label: t("askFlower"), icon: () => <FlowerIcon size={15} />, disabled: !props.canWrite || !!item.plugin || !props.renderFlower },
                         { id: "settings", label: t("settings"), icon: () => <SlidersHorizontal size={15} /> },
                         { id: "runs", label: t("runs"), disabled: !item.activity },
                         { id: "delete", label: t("delete"), tone: "danger", disabled: !props.canWrite },
                       ]} onSelect={id => {
                         if (id === "delete") { setArchiveTarget(clone(item)); return; }
-                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "runs") showHistory(); else if (id === "run") await runNow(); else if (id === "flower") await design(); else if (id === "settings") setInspector("workflow"); });
+                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "versions") setVersionsOpen(true); else if (id === "runs") showHistory(); else if (id === "run") await runNow(); else if (id === "flower") await design(); else if (id === "settings") setInspector("workflow"); });
                       }} /></div>
                     </article>
                   )}
@@ -1398,13 +1410,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <Redo2 size={15} />
           </Button>
           </Show>
-          <Show when={tab() === "canvas" && (!emptyDraft() || dirty())}><span class="automation-version">
-            {tab() === "runs" && run() ? `v${run()!.definition_version}` : dirty()
-              ? t("dirty")
-              : flow()?.published_version
-                ? `${t("published")} · v${flow()?.published_version}`
-                : t("draft")}
-          </span></Show>
+          <Show when={tab() === "canvas"}>
+            <Button variant="ghost" size="sm" class="automation-version-status" data-conflict={conflict()} aria-label={conflict() ? versionCopy().review : versionCopy().history} title={versionLabel()} disabled={busy() || !ready() || !!starterSession()}
+              onClick={() => conflict() ? void action(reviewChanges) : setVersionsOpen(true)}><History size={14}/><span role="status">{versionLabel()}</span></Button>
+          </Show>
           <Show when={tab() !== "runs"}><div class="automation-toolbar-actions">
             <Button
               variant="ghost"
@@ -1433,11 +1442,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <Button
               variant="ghost"
               size="sm"
-              disabled={busy() || !props.canWrite}
+              classList={{ "automation-primary": !runnable() }}
+              disabled={busy() || !props.canWrite || conflict()}
               onClick={() => openGrant()}
             >
               <Check size={15} />
-              {t("publish")}
+              {versionCopy().publish}
             </Button>
             <Show when={draft()?.format !== 2}><Button
               variant="ghost"
@@ -1451,29 +1461,18 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <Button
               variant="ghost"
               size="sm"
-              class="automation-primary"
-              disabled={busy() || !props.canWrite}
+              classList={{ "automation-primary": runnable() }}
+              aria-label={t("run")}
+              title={runnable() ? `${t("run")} · v${flow()?.published_version}` : versionCopy().runHelp}
+              disabled={busy() || !props.canWrite || !runnable()}
               onClick={() => void action(runNow)}
             >
               <Play size={15} />
-              {t("run")}
+              {t("run")}<Show when={runnable()}><span class="automation-run-version" aria-hidden="true">v{flow()?.published_version}</span></Show>
             </Button>
             </Show>
           </div></Show>
         </header>
-        <Show when={conflict()}>
-          <div class="automation-conflict" role="status">
-            <span>{t("conflict")}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy()}
-              onClick={() => void action(reviewChanges)}
-            >
-              {t("reviewChanges")}
-            </Button>
-          </div>
-        </Show>
         <Show when={!emptyDraft() || editReceipt()}>
         <nav class="automation-tabs" aria-label={t("workflow")}>
           <For each={["canvas", "runs"] as const}>
@@ -1547,7 +1546,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             <section class="automation-run-results" hidden={tab() !== "runs"} inert={tab() !== "runs"}>
               <div class="automation-history-scroll" ref={historyList} hidden={!!run()} inert={!!run()}>
                 <AutomationRunHistory runs={runs} locale={i18n.locale()} t={t} loaded={historyLoaded()} loading={historyLoading()} error={historyError()}
-                  opening={openingRun()} ready={ready()} page={historyCursors().length - 1} hasNext={!!nextRunCursor()} canRun={props.canWrite && !busy()}
+                  opening={openingRun()} ready={ready()} page={historyCursors().length - 1} hasNext={!!nextRunCursor()} canRun={props.canWrite && !busy() && runnable()}
                   onOpen={id => void selectRun(id)} onRefresh={() => void refreshRuns().catch(fail)} onPage={direction => void changeHistoryPage(direction).catch(fail)} onRun={() => void action(runNow)} />
               </div>
               <Show when={run()}>{current => <>
@@ -2144,7 +2143,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               onChanged={designerAccepted()} renderSurface={props.renderFlower!}
               changeSummary={<Show when={editReceipt()}>{receipt =>
                 <div class="automation-edit-receipt">
-                  <div><span title={receipt().summary}>{receipt().undo_of ? editCopy().undo : receipt().summary}</span><small>r{receipt().revision}</small></div>
+                  <div><span title={receiptSummary(receipt())}>{receiptSummary(receipt())}</span><small>r{receipt().revision}</small></div>
                   <div class="automation-edit-actions">
                     <Button variant="ghost" size="sm" onClick={() => setPanel("savedChanges")}>{editCopy().view}<ArrowRight size={14}/></Button>
                     <Button variant="ghost" size="sm" disabled={busy() || dirty() || !props.canWrite} onClick={() => void action(undoSavedEdit)}>{editCopy().undo}</Button>
@@ -2160,7 +2159,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 if (!open) closeGrant();
               }}
               boundary={boundary()}
-              title={displayedPanel() === "savedChanges" ? editCopy().changes : displayedPanel() === "grant" && displayedRunAfterGrant() ? t("run") : t(displayedPanel())}
+              title={displayedPanel() === "savedChanges" ? editCopy().changes : displayedPanel() === "grant" ? versionCopy().publish : t(displayedPanel())}
               titleIcon={
                 displayedPanel() === "schedule" ? (
                   <Clock size={16} />
@@ -2190,10 +2189,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       variant="default"
                       size="sm"
                       class="automation-panel-primary"
-                      disabled={busy() || !props.canWrite}
+                      disabled={busy() || !props.canWrite || conflict()}
                       onClick={() => void action(publish)}
                     >
-                      {displayedRunAfterGrant() ? authorizationCopy().authorizeRun : t("publish")}
+                      {versionCopy().publish}
                     </Button>
                   </div>
                 ) : displayedPanel() === "schedule" ? (
@@ -2256,7 +2255,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               <aside class="automation-side-panel">
                 <Show when={displayedPanel() === "savedChanges" && editReceipt()}>
                   <div class="automation-panel-content automation-saved-changes">
-                    <div class="automation-saved-changes-heading"><p>{editReceipt()!.undo_of ? editCopy().undo : editReceipt()!.summary}</p><small>r{editReceipt()!.base_revision} → r{editReceipt()!.revision}</small></div>
+                    <div class="automation-saved-changes-heading"><p>{receiptSummary(editReceipt()!)}</p><small>r{editReceipt()!.base_revision} → r{editReceipt()!.revision}</small></div>
                     <AutomationChangeList changes={editReceipt()!.changes} definition={draft()!} locale={i18n.locale()} t={t} onLocate={locateChange}/>
                   </div>
                 </Show>
@@ -2272,7 +2271,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 <Show when={displayedPanel() === "grant"}>
                   <div class="automation-panel-content automation-control-sheet"><fieldset class="automation-sheet-fields" disabled={!props.canWrite || busy()}>
                     <h2 class="automation-panel-title">{draft()?.title}</h2>
-                    <p class="automation-panel-intro">{displayedRunAfterGrant() ? authorizationCopy().runHelp : authorizationCopy().publishHelp}</p>
+                    <p class="automation-panel-intro">{authorizationCopy().publishHelp}</p>
                     <Show when={flow()?.plugin}>
                       <p>
                         {t("pluginRequest")} · {flow()?.plugin?.work_id}
@@ -2554,6 +2553,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               </aside>
             </FloatingWindow>
           </Show>
+          <Show when={!starterSession()}><AutomationVersions open={versionsOpen()} ready={ready()} workflow={flow()!} draft={draft()!} boundary={boundary()} locale={i18n.locale()} t={t} storageKey={props.storageKey}
+            busy={busy()} dirty={dirty()} canRestore={canEdit() && !conflict()} onClose={() => setVersionsOpen(false)} onRestore={version => action(() => restoreVersion(version))}/></Show>
           <AutomationRunInput open={runInputOpen()} busy={busy()} definition={draft()} t={t} onClose={() => setRunInputOpen(false)} onRun={(entry, input) => void action(() => runNow({ entry, input }))} />
 
         </div>

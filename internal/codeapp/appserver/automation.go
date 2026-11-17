@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,7 +53,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	permission := requiredPermissionRead
-	if r.Method != http.MethodGet && !(r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/files") || strings.HasSuffix(r.URL.Path, "/file"))) {
+	if r.Method != http.MethodGet && !(r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/files") || strings.HasSuffix(r.URL.Path, "/file") || strings.HasSuffix(r.URL.Path, "/diff"))) {
 		permission = requiredPermissionFull
 	}
 	meta, ok := g.requirePermission(w, r, permission)
@@ -71,7 +72,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, automationAPI+"/"), "/")
 	if r.URL.RawQuery != "" {
 		query, parseErr := url.ParseQuery(r.URL.RawQuery)
-		isHistory := r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "workflows" && parts[2] == "runs"
+		isHistory := r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "workflows" && (parts[2] == "runs" || parts[2] == "versions")
 		isAllRuns := r.Method == http.MethodGet && len(parts) == 1 && parts[0] == "runs"
 		valid := parseErr == nil && (isHistory || isAllRuns)
 		for key, values := range query {
@@ -238,6 +239,29 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			writeAutomation(w, v, e)
 			return true
 		}
+		if len(parts) == 3 && parts[2] == "versions" && r.Method == http.MethodGet {
+			var before int64
+			if raw := r.URL.Query().Get("before"); raw != "" {
+				before, e = strconv.ParseInt(raw, 10, 64)
+				if e != nil || before < 1 {
+					writeAutomation(w, nil, automation.ErrInvalid)
+					return true
+				}
+			}
+			v, e := g.automation.Versions(r.Context(), o, id, before)
+			writeAutomation(w, v, e)
+			return true
+		}
+		if len(parts) == 4 && parts[2] == "versions" && r.Method == http.MethodGet {
+			version, err := strconv.ParseInt(parts[3], 10, 64)
+			if err != nil || version < 1 {
+				writeAutomation(w, nil, automation.ErrInvalid)
+				return true
+			}
+			v, e := g.automation.Publication(r.Context(), o, id, version)
+			writeAutomation(w, v, e)
+			return true
+		}
 		if len(parts) == 3 && parts[2] == "latest-edit" && r.Method == http.MethodGet {
 			receipt, err := g.automation.LatestEdit(r.Context(), o, id)
 			writeAutomation(w, receipt, err)
@@ -250,6 +274,15 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		}
 		if len(parts) == 3 && r.Method == http.MethodPost {
 			switch parts[2] {
+			case "restore-version":
+				var req automation.RestoreVersionRequest
+				if e = decodePluginDraftJSON(r, &req); e != nil {
+					writeAutomation(w, nil, automation.ErrInvalid)
+				} else {
+					v, e := g.automation.RestoreVersion(r.Context(), o, id, req)
+					writeAutomation(w, v, e)
+				}
+				return true
 			case "edit":
 				var req automation.EditRequest
 				if e = decodePluginDraftJSON(r, &req); e != nil {
