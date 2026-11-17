@@ -13,7 +13,7 @@ Published agent.conversation embeds official Flower or drives custom/headless UI
 
 ## Public integration
 
-Consume coordinated ReDevPlugin 3.32.0/Floe 0.101.44. Register contracts 1.1.0 and exact legacy 1.0.0. Import createAgentClient/defineAgentProfile from `@floegence/redevplugin-ui/agent-conversation`, bind objectKey/profile, open a conversation, call agent.mount. The host builds the official FlowerSurface; authors implement no chat transport.
+Consume coordinated ReDevPlugin 3.32.1/Floe 0.101.47. Register contracts 1.1.0 and exact legacy 1.0.0. Import createAgentClient/defineAgentProfile from `@floegence/redevplugin-ui/agent-conversation`, bind objectKey/profile, open a conversation, call agent.mount. The host builds the official FlowerSurface; authors implement no chat transport.
 
 The closed redeven.flower.client/1 catalog provides history, model/reasoning, pins, queue/edit/fork, Goal/compaction, files, input/approval, live state and computer interaction. Byte schemas match JSON Base64. Host export handles empty/binary files up to 16 MiB. Workspace reads require file_read; creation adds file_write/full_access and Git filesystem coordination. Favorites and model/reasoning/directory preferences belong to the binding; revision conflicts fail without replay. Creation freezes only binding defaults, never ordinary personal defaults.
 

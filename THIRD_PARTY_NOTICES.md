@@ -2787,7 +2787,7 @@ SOFTWARE.
 | github.com/floegence/floret/v7 | v7.116.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.116.0 | Detected from LICENSE. |
 | github.com/floegence/flowersec/flowersec-go/v5 | v5.12.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v5@v5.12.0 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
-| github.com/floegence/redevplugin/v3 | v3.32.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redevplugin/v3@v3.32.0 | Floegence first-party dependency. |
+| github.com/floegence/redevplugin/v3 | v3.32.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redevplugin/v3@v3.32.1 | Floegence first-party dependency. |
 | github.com/flynn/noise | v1.1.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/flynn/noise@v1.1.0 | Detected from LICENSE. |
 | github.com/go-chi/chi/v5 | v5.5.0 | MIT | Runtime | https://pkg.go.dev/github.com/go-chi/chi/v5@v5.5.0 | Detected from LICENSE. |
 | github.com/go-jose/go-jose/v4 | v4.1.6 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/go-jose/go-jose/v4@v4.1.6 | Detected from LICENSE. |
@@ -3055,11 +3055,8 @@ SOFTWARE.
 | @exodus/bytes | 1.15.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40exodus%2Fbytes/v/1.15.0 |  |
 | @exodus/bytes | 1.15.1 | MIT | Desktop shell | https://www.npmjs.com/package/%40exodus%2Fbytes/v/1.15.1 | License verified from the exact registry package manifest. |
 | @exodus/bytes | 1.16.0 | MIT | Env App UI | https://www.npmjs.com/package/%40exodus%2Fbytes/v/1.16.0 |  |
-| @floegence/floe-webapp-boot | 0.101.46 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-boot/v/0.101.46 |  |
-| @floegence/floe-webapp-boot | 0.101.47 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-boot/v/0.101.47 |  |
-| @floegence/floe-webapp-core | 0.101.46 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-core/v/0.101.46 |  |
+| @floegence/floe-webapp-boot | 0.101.47 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-boot/v/0.101.47 |  |
 | @floegence/floe-webapp-core | 0.101.47 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-core/v/0.101.47 |  |
-| @floegence/floe-webapp-protocol | 0.101.46 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.101.46 |  |
 | @floegence/floe-webapp-protocol | 0.101.47 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.101.47 |  |
 | @floegence/floebrowser | 0.1.28 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloebrowser/v/0.1.28 |  |
 | @floegence/floeterm-terminal-web | 0.20.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloeterm-terminal-web/v/0.20.0 | Built-in theme attribution and license texts are reproduced below from the verified 0.20.0 package. |
@@ -3070,8 +3067,8 @@ SOFTWARE.
 | @floegence/flowersec-node-native-linux-x64-gnu | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-x64-gnu/v/5.12.0 |  |
 | @floegence/flowersec-node-native | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native/v/5.12.0 |  |
 | @floegence/redeven-service-templates | 0.8.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredeven-service-templates/v/0.8.2 | Floegence first-party SDK; the catalog module license policy below also covers this SDK from the same v0.8.2 source release. The SDK manifest omits its license field. |
-| @floegence/redevplugin-contracts | 3.32.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-contracts/v/3.32.0 |  |
-| @floegence/redevplugin-ui | 3.32.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-ui/v/3.32.0 | License inherited from floegence/redevplugin root LICENSE. |
+| @floegence/redevplugin-contracts | 3.32.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-contracts/v/3.32.1 |  |
+| @floegence/redevplugin-ui | 3.32.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-ui/v/3.32.1 | License inherited from floegence/redevplugin root LICENSE. |
 | @fontsource-variable/inter | 5.2.8 | OFL-1.1 | Desktop shell, Env App UI | https://www.npmjs.com/package/%40fontsource-variable%2Finter/v/5.2.8 |  |
 | @fontsource/ibm-plex-mono | 5.3.0 | OFL-1.1 | Env App UI | https://www.npmjs.com/package/%40fontsource%2Fibm-plex-mono/v/5.3.0 |  |
 | @fontsource/iosevka | 5.2.5 | OFL-1.1 | Desktop shell, Env App UI | https://www.npmjs.com/package/%40fontsource%2Fiosevka/v/5.2.5 |  |
