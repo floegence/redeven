@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower child task navigation and detail window
 tags: [ai, flower, subagent_manage, ui]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -31,8 +31,11 @@ Floret remains the lifecycle owner described in [Subagent runtime](../ai/subagen
 
 Flower must not recover a missing child identity from activity sidecars, a title, a delegated approval alias, a fallback thread id, or local state.
 
-The dropdown lists tasks only. The empty trigger uses Floe's outline Workflow
-icon; canonical portrait stacks remain for existing agents. Empty dropdowns use
+The dropdown lists tasks only. The empty trigger and embedded conversation action
+use Flower's compact outline robot portrait, with rounded corners, an antenna
+and paired eyes. It inherits the control's foreground color across themes and
+interaction states; the control owns its accessible name. Canonical portrait
+stacks remain for existing agents. Empty dropdowns use
 a compact text row without an oversized illustration or placeholder card. The published
 SurfaceAnchoredLayer owns measured placement, local surface boundaries and
 viewport updates, with a six-pixel gap. Never position from an estimated menu
@@ -46,3 +49,4 @@ The detail window must not infer membership from activity, poll for updates, swi
 
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentDisclosure.browser.test.tsx` - Tests.
 - `redeven:internal/flower_ui/src/SubagentAvatarStack.tsx` - Source.
+- `redeven:internal/flower_ui/src/icons/FlowerSubagentIcon.tsx` - Generic subagent identity.

@@ -22895,7 +22895,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "ai",
           "flower",
@@ -22905,7 +22905,7 @@
         "title": "Flower child task navigation and detail window",
         "type": "UI Contract"
       },
-      "body_length": 3532,
+      "body_length": 3837,
       "summary": "Authorized parent inventory controls child navigation; canonical thread identity chooses portraits and task labels. Single-target operations place the compact portrait/name capsule beside the action title. A deferred target field reserves the same line from its summary, before action or identity reads finish.",
       "sections": [
         {
@@ -22919,15 +22919,15 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Flower must not recover a missing child identity from activity sidecars, a title, a delegated approval alias, a fallback thread id, or local state.\n\nThe dropdown lists tasks only. The empty trigger uses Floe's outline Workflow\nicon; canonical portrait stacks remain for existing agents. Empty dropdowns use\na compact text row without an oversized illustration or placeholder card. The published\nSurfaceAnchoredLayer owns measured placement, local surface boundaries and\nviewport updates, with a six-pixel gap. Never position from an estimated menu\nwidth. Shared floating presence retains entry/exit motion and disables exiting\ncontent; shared overlay masking owns outside dismissal. Arrow/Home/End navigation\nand Escape focus restoration remain product task-list semantics.\n\nThe detail window must not infer membership from activity, poll for updates, switch the selected parent conversation, persist a second transcript, or replay uncertain effects. [Subagent detail presentation](#task-presentation) owns parent membership, task labels, dropdown and operation capsules.",
-          "char_count": 1071
+          "body": "Flower must not recover a missing child identity from activity sidecars, a title, a delegated approval alias, a fallback thread id, or local state.\n\nThe dropdown lists tasks only. The empty trigger and embedded conversation action\nuse Flower's compact outline robot portrait, with rounded corners, an antenna\nand paired eyes. It inherits the control's foreground color across themes and\ninteraction states; the control owns its accessible name. Canonical portrait\nstacks remain for existing agents. Empty dropdowns use\na compact text row without an oversized illustration or placeholder card. The published\nSurfaceAnchoredLayer owns measured placement, local surface boundaries and\nviewport updates, with a six-pixel gap. Never position from an estimated menu\nwidth. Shared floating presence retains entry/exit motion and disables exiting\ncontent; shared overlay masking owns outside dismissal. Arrow/Home/End navigation\nand Escape focus restoration remain product task-list semantics.\n\nThe detail window must not infer membership from activity, poll for updates, switch the selected parent conversation, persist a second transcript, or replay uncertain effects. [Subagent detail presentation](#task-presentation) owns parent membership, task labels, dropdown and operation capsules.",
+          "char_count": 1283
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentDisclosure.browser.test.tsx` - Tests.\n- `redeven:internal/flower_ui/src/SubagentAvatarStack.tsx` - Source.",
-          "char_count": 169
+          "body": "- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentDisclosure.browser.test.tsx` - Tests.\n- `redeven:internal/flower_ui/src/SubagentAvatarStack.tsx` - Source.\n- `redeven:internal/flower_ui/src/icons/FlowerSubagentIcon.tsx` - Generic subagent identity.",
+          "char_count": 262
         }
       ],
       "evidence": [
@@ -22940,6 +22940,11 @@
           "id": "redeven:internal/flower_ui/src/SubagentAvatarStack.tsx:0:source.",
           "source": "redeven:internal/flower_ui/src/SubagentAvatarStack.tsx",
           "description": "Source."
+        },
+        {
+          "id": "redeven:internal/flower_ui/src/icons/FlowerSubagentIcon.tsx:0:generic subagent identity.",
+          "source": "redeven:internal/flower_ui/src/icons/FlowerSubagentIcon.tsx",
+          "description": "Generic subagent identity."
         }
       ],
       "snippet": "Authorized parent inventory controls child navigation; canonical thread identity chooses portraits and task labels. Single-target operations place the compact portrait/name capsule beside the action title. A deferred target field reserves t",
@@ -25144,5 +25149,5 @@
       ]
     }
   ],
-  "source_sha256": "af02d470ae0868bae32098aafba567fb7a681f605e89824ac48761865fc27073"
+  "source_sha256": "ed15d32ef64beec381e29b22ade6d49bde32dda6228d56edad73be045eda97e4"
 }

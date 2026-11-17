@@ -103,6 +103,7 @@ import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
 import { FlowerChatContextPreview, type FlowerContextSnapshotPreviewProps } from './chat/FlowerChatContextPreview';
 import { FlowerContextIcon } from './icons/FlowerContextIcon';
+import { FlowerSubagentIcon } from './icons/FlowerSubagentIcon';
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { parseChatContextAction, parseChatMessageReferences, visualCommentOriginalName } from './chat/flowerChatContextModel';
 import {
@@ -15393,7 +15394,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       label: () => copy().chat.newChat, icon: () => <Plus class="h-4 w-4" aria-hidden="true" />,
       disabled: surfaceWarmupActive, run: startCompose },
     { id: 'subagents', visible: () => true, label: subagentHeaderLabel,
-      icon: () => <Workflow class="h-4 w-4" aria-hidden="true" />,
+      icon: () => <FlowerSubagentIcon class="h-4 w-4" />,
       run: source => { subagentTriggerRef = source; openSubagents(); } },
     { id: 'settings', visible: () => true, label: () => copy().chat.settingsLabel,
       icon: () => <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings },
