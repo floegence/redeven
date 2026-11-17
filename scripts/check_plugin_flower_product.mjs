@@ -206,7 +206,7 @@ try {
   await surface.composer.fill('Read the document value with document.read and report its exact value.');
   await surface.frame.getByRole('button',{name:'Send',exact:true}).click();
   await expect(surface.frame.locator('.flower-chat-transcript')).toContainText('browser-document-observed',{timeout:90000});
-  await expect(surface.frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status','running',{timeout:90000});
+  await expect(surface.frame.locator('[data-flower-selected-thread-status]')).toHaveAttribute('data-flower-selected-thread-status','success',{timeout:90000});
   report.threadID=await surface.frame.locator('[data-flower-selected-thread-id]').getAttribute('data-flower-selected-thread-id');
   assert.ok(report.threadID);
   await surface.composer.fill('Set the document value to exactly product-approval-verified with document.confirmedApply. Use that exact method, wait for approval and read it back.');
@@ -216,7 +216,11 @@ try {
   await expect(surface.frame.locator('#value')).toHaveText('browser-document-observed');
   await page.locator('[data-plugin-flower-approve]').click();
   await expect(surface.frame.locator('#value')).toHaveText('product-approval-verified',{timeout:90000});
-  await expect(surface.frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status','running',{timeout:90000});
+  await expect(surface.frame.locator('[data-flower-selected-thread-status]')).toHaveAttribute('data-flower-selected-thread-status','success',{timeout:90000});
+  const activityLabels=await surface.frame.locator('[data-flower-activity-item-id] .flower-activity-inline-title').allTextContents();
+  assert.ok(activityLabels.some(label=>label.includes('document.confirmedApply')),'native method uses its declared user-facing label');
+  assert.ok(activityLabels.every(label=>! /\bplugin_[0-9a-f]{48}\b/u.test(label)),'internal native method hashes stay out of activity titles');
+  report.activityLabels=activityLabels;
   report.assertions.push('Actual DeepSeek drives native plugin methods; mandatory confirmation uses the production trusted dialog before any effect');
   const ordinary=await page.request.get(new URL('/_redeven_proxy/api/ai/threads/'+encodeURIComponent(report.threadID),page.url()).href);
   report.ordinaryRead={status:ordinary.status(),body:await ordinary.json()};

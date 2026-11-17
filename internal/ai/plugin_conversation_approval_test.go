@@ -15,6 +15,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/pluginflower"
@@ -22,6 +23,22 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 	"github.com/floegence/redevplugin/v3/pkg/mutation"
 )
+
+func TestPluginFlowerNativeActivityUsesDeclaredMethodLabel(t *testing.T) {
+	def := ToolDef{Name: "plugin_263a22e0ff9c2fa9236929a9b815d3269f3b4320cc0b9c6", Source: "plugin", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`), Presentation: aitools.ToolPresentationSpec{CallLabelFallback: "document.confirmedApply"}}
+	definition, err := floretToolDefinitionForSnapshot(def, PermissionSnapshot{PermissionType: FlowerPermissionApprovalRequired})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call, err := definition.Activity(fltools.Invocation[any]{Args: map[string]any{}})
+	if err != nil || call == nil || call.Label != "document.confirmedApply" {
+		t.Fatalf("plugin call presentation = %+v, %v", call, err)
+	}
+	invalid, err := definition.InvalidActivity(fltools.Invocation[map[string]any]{Args: map[string]any{}})
+	if err != nil || invalid == nil || invalid.Label != "document.confirmedApply" {
+		t.Fatalf("plugin invalid call presentation = %+v, %v", invalid, err)
+	}
+}
 
 type pluginConfirmationTestHost struct {
 	pluginFlowerTestHost

@@ -153,7 +153,7 @@ func buildFloretTools(r *run, activeTools []ToolDef, webBindings ...map[string]w
 				if err != nil {
 					return fltools.Result{}, err
 				}
-				if def.Source == "mcp" && toolResult.Activity != nil {
+				if (def.Source == "mcp" || def.Source == "plugin") && toolResult.Activity != nil {
 					toolResult.Activity.Label = activityPresentationLabel(def.Presentation.ResultLabelFallback)
 				}
 				return toolResult, nil
@@ -535,7 +535,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 				args = normalizeTerminalExecArgs(args)
 			}
 			activity := floretActivityForToolCall(toolName, args)
-			if def.Source == "mcp" && activity != nil {
+			if (def.Source == "mcp" || def.Source == "plugin") && activity != nil {
 				activity.Label = activityPresentationLabel(def.Presentation.CallLabelFallback)
 			}
 			return activity, nil
@@ -546,7 +546,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 				args = normalizeTerminalExecArgs(args)
 			}
 			activity := floretActivityForToolCall(toolName, args)
-			if def.Source == "mcp" && activity != nil {
+			if (def.Source == "mcp" || def.Source == "plugin") && activity != nil {
 				activity.Label = activityPresentationLabel(def.Presentation.CallLabelFallback)
 			}
 			return activity, nil
