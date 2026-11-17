@@ -21,3 +21,5 @@
 - 2026-11-16: Condensed repeated interaction rules and historical verification inventories after the source corpus exceeded its hard cap. Active constraints, adverse outcomes and source boundaries remain in their indexed concepts; Git retains detailed previous records.
 
 This log records maintenance only. Current behavior and acceptance belong to the indexed concepts, not a duplicate chronological rulebook.
+
+- 2026-11-17: Bound Flower window admission to observer ownership; document scoped automatic repair, transport reconnection and Goal confirmation reuse.

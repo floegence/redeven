@@ -54,7 +54,7 @@ it('adopts equal-version observation membership without scanning or remounting r
       expect(thread.messages).toBe(messages);
       expect(renders).toBe(1);
       cache.receiveUpdate({ thread_id: 'thread', base_version: 7, view_version: 8, facts: { activity: 'idle', queue_count: 0 },
-        items: [{ kind: 'replace', item_id: all[100].id, item: expanded.items[0] }] }, { installedInterest: true });
+        items: [{ kind: 'replace', item_id: all[100].id, item: expanded.items[0] }] }, { observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } });
       expect(cache.views.get('thread')!.version).toBe(8);
       expect(thread.turns?.[0].final_item_ids).toEqual(all.map(item => item.id));
     } finally { Object.defineProperty(raw, 200, { configurable: true, writable: true, value: historical }); }

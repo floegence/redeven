@@ -796,14 +796,14 @@ describe('bounded history windows', () => {
     expect(cache.views.get('a')!.thread.history_window).toEqual(full.window);
     cache = cache.receiveCurrent({ thread: project(full), version: 7 }, { current: full }).cache;
     expect(() => cache.receiveUpdate({ thread_id: 'a', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
-      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, items: [{ kind: 'replace', item_id: 'old', item: full.items![0] }] }, { installedInterest: true })).not.toThrow();
+      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, items: [{ kind: 'replace', item_id: 'old', item: full.items![0] }] }, { observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } })).not.toThrow();
     let failure: unknown;
     try {
       cache.receiveUpdate({ thread_id: 'a', turn_id: 'turn', run_id: 'run', base_version: 8, view_version: 9,
         facts: { activity: 'active', queue_count: 0 }, items: [
           { kind: 'replace', item_id: 'middle', item: { ...full.items![1], text: 'Must not leak' } },
           { kind: 'replace', item_id: 'missing', item: { ...full.items![0], id: 'missing' } },
-        ] }, { installedInterest: true });
+        ] }, { observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } });
     } catch (error) { failure = error; }
     expect(failure).toMatchObject({ flowerRuntimeDiagnostic: { operation: 'replace', baseVersion: 8, viewVersion: 9,
       observedVersion: 8, observedCount: 3, archivedCount: 0, present: false, identityMatches: true } });
@@ -820,7 +820,7 @@ describe('bounded history windows', () => {
     const release = cache.beginRuntimeRead('a');
     const result = cache.receiveUpdate({ thread_id: 'a', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
       facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
-      items: [{ kind: 'append', item_id: 'answer', append: { offset_bytes: 4, text: '!' } }] }, { installedInterest: true });
+      items: [{ kind: 'append', item_id: 'answer', append: { offset_bytes: 4, text: '!' } }] }, { observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } });
     expect(result.accepted).toBe(true);
     expect(cache.views.get('a')!.thread.messages[0].content).toBe('text!');
     const next = { ...current, view_version: 8, items: [{ ...current.items![0], text: 'text!' }] };
@@ -839,9 +839,9 @@ describe('bounded history windows', () => {
     const release = cache.beginRuntimeRead('a');
     cache.receiveUpdate({ thread_id: 'a', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
       facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
-      items: [{ kind: 'append', item_id: 'answer', append: { offset_bytes: 4, text: '!' } }] }, { installedInterest: true });
+      items: [{ kind: 'append', item_id: 'answer', append: { offset_bytes: 4, text: '!' } }] }, { observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } });
     expect(() => cache.receiveView({ thread: base, version: 7 }, { current })).toThrow('overtaken');
-    cache = cache.receiveView({ thread: base, version: 7 }, { current, installedBaseline: true }).cache;
+    cache = cache.receiveView({ thread: base, version: 7 }, { current, observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } }).cache;
     expect(cache.views.get('a')!.version).toBe(8);
     expect(cache.views.get('a')!.thread.messages[0].content).toBe('text!');
     release();

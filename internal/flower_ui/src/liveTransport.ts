@@ -1,5 +1,3 @@
-import { FlowerReadDeadlineError } from './requestDeadline';
-
 export type LiveTransportConnect<T> = (input: Readonly<{ signal: AbortSignal }>) => AsyncIterable<T>;
 
 export type LiveTransportState = Readonly<{
@@ -27,16 +25,14 @@ export type LiveTransport<T> = Readonly<{
 
 const RECONNECT_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000, 10_000] as const;
 
-// Only transport/read availability and lost observation continuity recover
-// automatically. Invalid contracts and authorization require explicit action.
+// Observation can always be rebuilt without replaying commands. Authorization
+// and explicit protocol incompatibility require a user or software change.
 function recoverable(error: unknown): boolean {
   if (error === undefined) return true;
   const status = Number((error as { status?: unknown })?.status ?? 0);
   const code = String((error as { code?: unknown })?.code ?? '').trim();
   if (status >= 400 && status < 500) return status === 408 || status === 429;
-  if (code === 'flower_live_version_error' || code === 'INVALID_JSON_RESPONSE') return false;
-  return error instanceof FlowerReadDeadlineError || status >= 500 && status <= 599
-    || ['transport', 'network_error', 'connection_closed', 'transport_unavailable', 'timeout', 'operation_failed', 'closed', 'going_away'].includes(code) || code === 'flower_live_sync_error' || code === 'flower_live_handshake_timeout';
+  return code !== 'flower_live_version_error';
 }
 
 type ConnectionAttempt = {

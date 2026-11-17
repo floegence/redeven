@@ -3,7 +3,7 @@ type: AI Interaction Contract
 title: Flower thread Goals
 tags: [ai, flower, goals, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ multiline text retains normal bounded autosizing. Native command conversion
 synchronizes the editable value even when the canonical draft stays empty, so
 the localized Goal placeholder appears immediately.
 
-Each popup opening confirms detail through the existing read coordinator before showing canonical text.
+A popup uses canonical Goal facts from the confirmed current reading interest without issuing another history query. When observation is unconfirmed, the existing read coordinator confirms the same interest before enabling editing. Adapters without bounded observation retain explicit confirmation. Auxiliary reads never author live membership; expected-version conflicts still require reviewing the current Goal and preserve the user's draft.
 
 A failed binding leaves the draft available for retry; no cross-thread target validation is relaxed and no attachment is uploaded twice.
 

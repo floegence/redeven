@@ -53,7 +53,7 @@ it('never replaces the selected transcript with loading across repeated 24-threa
   } finally { observer.disconnect(); }
 });
 
-function terminalStream(summaries: readonly FlowerThreadSnapshot[], recoveredSummaries = summaries) {
+function terminalStream(summaries: readonly FlowerThreadSnapshot[], recoveredSummaries = summaries, code = 'flower_live_version_error') {
   const failure = deferred<void>();
   const attempts: FlowerLiveStreamConnectInput[] = [];
   const connectLiveStream = vi.fn(async function* (input: FlowerLiveStreamConnectInput): AsyncIterable<FlowerLiveStreamEnvelope> {
@@ -61,7 +61,7 @@ function terminalStream(summaries: readonly FlowerThreadSnapshot[], recoveredSum
     yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: attempts.length > 1 ? recoveredSummaries : summaries };
     if (attempts.length === 1) {
       await failure.promise;
-      throw Object.assign(new Error('private encoding diagnostic'), { code: 'envelope_encoding_failed' });
+      throw Object.assign(new Error('private encoding diagnostic'), { code });
     }
     if (!input.signal.aborted) {
       await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -214,4 +214,29 @@ it('explains interrupted synchronization in the same notice when the transcript 
   const compact = notice.querySelector<HTMLButtonElement>('.flower-sync-minimize')!;
   compact.click();
   expect(notice.getAttribute('data-collapsed')).toBe('true');
+});
+
+
+it('automatically rebuilds an interrupted application stream while retaining content and draft references', async () => {
+  const selected = thread({ thread_id: 'auto-recovery', status: 'running' });
+  const completed = thread({ ...selected, status: 'success', active_run_id: undefined,
+    messages: [...selected.messages, { id: 'final-recovery', turn_id: 'turn-1', role: 'assistant', content: 'Automatically recovered result', status: 'complete', created_at_ms: 11_000 }] });
+  const stream = terminalStream([selected], [completed], 'envelope_encoding_failed');
+  const drafts = createFlowerComposerDraftCoordinator();
+  const command = vi.fn();
+  const runtime = renderSurfaceWithDraftCoordinator({ ...adapter(true), launchTurn: command,
+    listThreads: async () => [selected], connectLiveStream: stream.connectLiveStream,
+    loadThread: async () => liveBootstrap(stream.attempts.length > 1 ? completed : selected, stream.attempts.length > 1 ? 10 : 9),
+  }, drafts, { focusThreadRequest: { request_id: 'auto', thread_id: selected.thread_id } });
+  await waitFor(() => Boolean(runtime.querySelector('[data-flower-message-id]')));
+  const row = runtime.querySelector('[data-flower-message-id]');
+  const reference = { local_id: 'auto-reference', kind: 'file' as const, path: '/workspace/result.png', label: 'result.png' };
+  drafts.open(selected.thread_id).mutate(value => ({ ...value, text: 'Unsent input', references: [reference] }));
+  stream.fail();
+  await waitFor(() => runtime.textContent?.includes('Automatically recovered result') === true, 5000);
+  expect(stream.connectLiveStream).toHaveBeenCalledTimes(2);
+  expect(runtime.querySelector('[data-flower-message-id]')).toBe(row);
+  expect(drafts.read(selected.thread_id).value).toMatchObject({ text: 'Unsent input', references: [reference] });
+  expect(command).not.toHaveBeenCalled();
+  expect(runtime.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
 });

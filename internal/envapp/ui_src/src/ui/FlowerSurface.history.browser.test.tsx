@@ -420,7 +420,7 @@ describe('bounded Flower history', () => {
     expect(history).toHaveBeenCalledOnce();
   });
 
-  it('recovers one invalidated window without clearing content or looping on repeated pressure', async () => {
+  it('coalesces repeated invalidations and automatically restores each reading window', async () => {
     const { root, history, push } = await mount();
     await waitFor(() => root.textContent?.includes('Preview text expanded body!!') === true);
     const bubble = root.querySelector('.flower-history-message .flower-message-bubble');
@@ -430,13 +430,12 @@ describe('bounded Flower history', () => {
     await waitFor(() => history.mock.calls.length === calls + 1);
     expect(root.querySelector('.flower-thread-loading')).toBeNull();
     expect(root.querySelector('.flower-history-message .flower-message-bubble')).toBe(bubble);
-    invalidate();
-    await waitFor(() => Boolean(root.querySelector('.flower-thread-sync-error')));
+    invalidate(); invalidate();
+    await waitFor(() => history.mock.calls.length === calls + 2, 3000);
     await new Promise(resolve => setTimeout(resolve, 300));
-    expect(history.mock.calls.length).toBe(calls + 1);
-    expect(root.querySelector('.flower-workspace-sync')).toBeNull();
-    root.querySelector<HTMLButtonElement>('.flower-thread-sync-error button')!.click();
-    await waitFor(() => history.mock.calls.length === calls + 2);
+    expect(history.mock.calls.length).toBe(calls + 2);
+    expect(root.querySelector('.flower-workspace-sync, .flower-thread-sync-error')).toBeNull();
+    expect(root.querySelector('.flower-history-message .flower-message-bubble')).toBe(bubble);
   });
 
   it('retains visible live read ownership after each complete extent', async () => {

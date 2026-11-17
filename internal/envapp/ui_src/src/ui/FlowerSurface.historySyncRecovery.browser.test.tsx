@@ -6,7 +6,7 @@ import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurre
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { adapter, deferred, disposeRenderedSurface, readStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
-async function mount(initialFailures = 0) {
+async function mount(initialFailures = 0, memberCount = 3) {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'sync-history', title: 'History recovery', status: 'success', messages: [] });
   let refresh = initialFailures > 0;
@@ -17,6 +17,9 @@ async function mount(initialFailures = 0) {
     { id: 'earlier', ordinal: 2, kind: 'assistant', text: 'Earlier response', turn_id: 'turn', run_id: 'run' },
     { id: 'latest', ordinal: 3, kind: 'assistant', text: 'Accepted response', turn_id: 'turn', run_id: 'run' },
   ];
+  for (let index = 3; index < memberCount; index++) items.splice(items.length - 1, 0,
+    { id: 'member-' + index, ordinal: index, kind: 'assistant', text: 'Observed member ' + index, turn_id: 'turn', run_id: 'run' });
+  items.forEach((item, index) => { items[index] = { ...item, ordinal: index + 1, canonical_ordinal: index + 1 }; });
   const values: FlowerLiveStreamEnvelope[] = [];
   let wake: (() => void) | undefined;
   const push = (event: FlowerLiveStreamEnvelope) => { values.push(event); wake?.(); };
@@ -24,12 +27,13 @@ async function mount(initialFailures = 0) {
     signal.throwIfAborted();
     const boundary = Boolean(request.anchor_id);
     if (!boundary) attempt++;
-    const selected = !refresh ? items : boundary ? items.slice(0, 2) : items.slice(2);
+    const selected = !refresh ? request.observer_id ? items : items.slice(-50) : boundary ? items.slice(0, 2) : items.slice(2);
     if (refresh && !boundary && failures-- > 0) throw { code: 'transport' };
     const leaf = !refresh ? 'initial' : 'stable-' + attempt;
     const current: FlowerRuntimeCurrentView = {
       thread_id: seed.thread_id, view_version: refresh ? 8 : 7, activity: 'idle', last_outcome: 'completed',
       turn_id: 'turn', run_id: 'run', items: selected, interactions: [], queue: [],
+      goal: { version: 1, text: 'Keep live observation', status: 'active', actor: 'user' },
       turns: [{ turn_id: 'turn', run_id: 'run', started_at: '2026-10-26T00:00:00Z', ended_at: '2026-10-26T00:01:00Z',
         outcome: 'completed', elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000, final_item_ids: selected.filter(item => item.id === 'latest').map(item => item.id), final_boundary_complete: true }],
       window: { leaf_id: leaf, first_item_id: selected[0].id, last_item_id: selected.at(-1)!.id, has_before: refresh && !boundary, has_after: boundary },
@@ -37,16 +41,16 @@ async function mount(initialFailures = 0) {
     return { current, thread: applyFlowerRuntimeCurrentView({ ...seed, read_status: readStatus(false, refresh ? 3 : 2) }, current) };
   });
   const full = vi.fn(async () => { throw new Error('Unbounded history is forbidden'); });
-  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history, loadThread: full,
-    async *connectLiveStream({ signal }) {
+  const connect = vi.fn(async function* ({ signal }: { signal: AbortSignal }): AsyncGenerator<FlowerLiveStreamEnvelope> {
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'sync-observer', summaries: [seed] };
       const abort = () => wake?.(); signal.addEventListener('abort', abort, { once: true });
       try { while (!signal.aborted) { const next = values.shift(); if (next) yield next; else await new Promise<void>(resolve => { wake = resolve; }); } }
       finally { signal.removeEventListener('abort', abort); }
-    },
+    });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history, loadThread: full, connectLiveStream: connect,
   }, { focusThreadRequest: { request_id: 'open-sync', thread_id: seed.thread_id } });
   root.style.height = '780px';
-  return { root, history, full, push, refresh(count = 1) {
+  return { root, history, full, push, connect, items, refresh(count = 1) {
     refresh = true; failures = count;
     push({ schema_version: 3, kind: 'summary.batch', summaries: [{ ...seed, read_status: readStatus(false, 3) }] });
   }, recover() { failures = 0; } };
@@ -224,9 +228,9 @@ describe('Flower detail history recovery', () => {
   });
 });
 
-it('keeps the visible transcript and draft atomic while reporting a rejected turn reference', async () => {
+it('repairs a rejected turn reference in place and continues on the same workspace stream', async () => {
   const fixture = await mount();
-  const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const report = vi.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-message-id="latest"]')));
     const message = fixture.root.querySelector('[data-flower-message-id="latest"]');
@@ -243,16 +247,65 @@ it('keeps the visible transcript and draft atomic while reporting a rejected tur
           intermediate_item_ids: ['earlier'], final_boundary_complete: true }] },
       },
     });
-    await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-sync-state="failed"]')));
+    await waitFor(() => fixture.history.mock.calls.length === 2);
+    expect(fixture.connect).toHaveBeenCalledTimes(1);
+    expect(fixture.root.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
     expect(fixture.root.querySelector('[data-flower-message-id="latest"]')).toBe(message);
     expect(fixture.root.querySelector('[data-flower-message-id="earlier"]')).not.toBeNull();
     expect(composer.value).toBe('Keep my draft during a view failure');
     expect(document.activeElement).toBe(composer);
     expect([composer.selectionStart, composer.selectionEnd]).toEqual([5, 13]);
-    const diagnostic = report.mock.calls.find(call => call[0] === 'Flower live synchronization stopped.')?.[1];
+    const diagnostic = report.mock.calls.find(call => call[0] === 'Flower reading observation is recovering.')?.[1];
     expect(diagnostic).toMatchObject({ contract_field: 'intermediate_item_ids', contract_reason: 'missing_item', reference_item_id: 'earlier',
       thread_id: 'sync-history', base_version: 7, view_version: 8, reading_revision: request.reading_revision, changes_remove: 1,
       runtime_observedVersion: 7, candidate_items: 2 });
+    const repairedRevision = fixture.history.mock.calls.at(-1)![1].reading_revision;
+    fixture.push({ schema_version: 3, kind: 'thread.batch', reading_revision: repairedRevision,
+      update: { thread_id: 'sync-history', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
+        facts: { activity: 'idle', queue_count: 0, last_outcome: 'completed' },
+        items: [{ kind: 'replace', item_id: 'latest', item: { ...fixture.items.at(-1)!, text: 'Still streaming after repair' } }] } });
+    await waitFor(() => fixture.root.textContent?.includes('Still streaming after repair') === true);
+    expect(fixture.root.querySelector('[data-flower-message-id="latest"]')).toBe(message);
     expect(fixture.full).not.toHaveBeenCalled();
   } finally { report.mockRestore(); disposeRenderedSurface(fixture.root); }
+});
+
+
+it('opens a confirmed Goal without a history read and accepts the next 66-member delta', async () => {
+  const f = await mount(0, 66);
+  await waitFor(() => Boolean(f.root.querySelector('[data-flower-message-id="latest"]')));
+  const message = f.root.querySelector('[data-flower-message-id="latest"]');
+  const reads = f.history.mock.calls.length;
+  f.root.querySelector<HTMLButtonElement>('.flower-goal-tag')!.click();
+  await waitFor(() => document.querySelector<HTMLTextAreaElement>('.flower-goal-input')?.value === 'Keep live observation');
+  expect(f.history).toHaveBeenCalledTimes(reads);
+  const request = f.history.mock.calls.at(-1)![1];
+  f.push({ schema_version: 3, kind: 'thread.batch', reading_revision: request.reading_revision,
+    update: { thread_id: 'sync-history', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
+      facts: { activity: 'idle', queue_count: 0, last_outcome: 'completed' },
+      items: f.items.map(item => ({ kind: 'replace', item_id: item.id, item: { ...item, text: item.text + ' updated' } })) } });
+  await waitFor(() => f.root.textContent?.includes('Accepted response updated') === true);
+  expect(f.root.querySelector('[data-flower-message-id="latest"]')).toBe(message);
+  expect(f.root.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
+  expect(f.history).toHaveBeenCalledTimes(reads);
+  expect(f.connect).toHaveBeenCalledTimes(1);
+});
+
+it('repairs repeated invalidations without a retry ceiling or duplicate reads', async () => {
+  const f = await mount();
+  await waitFor(() => Boolean(f.root.querySelector('[data-flower-message-id="latest"]')));
+  const row = f.root.querySelector('[data-flower-message-id="latest"]');
+  for (let round = 0; round < 3; round++) {
+    const before = f.history.mock.calls.length;
+    const revision = f.history.mock.calls.at(-1)![1].reading_revision;
+    const invalidated: FlowerLiveStreamEnvelope = { schema_version: 3, kind: 'thread.batch', reading_revision: revision,
+      history_invalidated: { thread_id: 'sync-history' } };
+    f.push(invalidated); f.push(invalidated);
+    await waitFor(() => f.history.mock.calls.length === before + 1, 4000);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(f.root.querySelector('[data-flower-message-id="latest"]')).toBe(row);
+    expect(f.root.querySelector('.flower-thread-sync-error')).toBeNull();
+  }
+  expect(f.connect).toHaveBeenCalledTimes(1);
+  expect(f.full).not.toHaveBeenCalled();
 });

@@ -37,9 +37,59 @@ describe('Flower publication consistency at the consumer boundary', () => {
       cache = cache.receiveView({ thread: applyFlowerRuntimeCurrentView(summary, bounded), version: 8 }, { current: bounded }).cache;
       expect(cache.runtimeItemIDs('thread')).toEqual(['tail']);
       const received = cache.receiveUpdate({ thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 8, view_version: 9,
-        facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, items: [{ kind: 'replace', item_id: 'tail', item: { ...bounded.items![0], text: 'updated' } }] }, { installedInterest: true });
+        facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, items: [{ kind: 'replace', item_id: 'tail', item: { ...bounded.items![0], text: 'updated' } }] }, { observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } });
       expect(received.accepted).toBe(true);
       expect(cache.runtimeItem('thread', 'tail')?.text).toBe('updated');
+    } finally { dispose(); }
+  }));
+
+  it.each([13539, 13540])('keeps 66 observed members after an independent 50-item snapshot at version %i', version => createRoot(dispose => {
+    try {
+      const ids = Array.from({ length: 66 }, (_, index) => 'item-' + index);
+      const window = (selected: string[], viewVersion: number): FlowerRuntimeCurrentView => ({ ...current(selected, viewVersion),
+        items: selected.map(id => ({ ...current([id]).items![0], ordinal: ids.indexOf(id) + 1, canonical_ordinal: ids.indexOf(id) + 1 })),
+        turns: [{ ...turn, intermediate_item_ids: selected }],
+      });
+      const full = window(ids, 13539);
+      const observation = { observerID: 'observer', epoch: 8, revision: 46, slot: 'root' as const };
+      let cache = createThreadCache().receiveView({ thread: applyFlowerRuntimeCurrentView(summary, full), version: 13539 }, { current: full, observation }).cache;
+      const document = cache.runtimeDocument('thread');
+      const auxiliary = window(ids.slice(-50), version);
+      cache = cache.receiveView({ thread: applyFlowerRuntimeCurrentView(summary, auxiliary), version }, { current: auxiliary }).cache;
+      expect(cache.runtimeItemIDs('thread')).toEqual(ids);
+      expect(cache.runtimeDocument('thread')).toBe(document);
+      const received = cache.receiveUpdate({ thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 13539, view_version: 13540,
+        facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
+        items: full.items!.map(item => ({ kind: 'replace', item_id: item.id, item: { ...item, text: 'updated ' + item.id } })) }, { observation });
+      expect(received.accepted).toBe(true);
+      expect(received.cache.views.get('thread')!.version).toBe(13540);
+      expect(received.cache.runtimeItem('thread', ids[0])?.text).toBe('updated item-0');
+    } finally { dispose(); }
+  }));
+
+  it('fences foreign observers, old epochs and revisions while admitting the next correlated handoff', () => createRoot(dispose => {
+    try {
+      const full = current(['intro', 'tail']);
+      const observation = { observerID: 'observer', epoch: 8, revision: 46, slot: 'root' as const };
+      let cache = createThreadCache().select('thread').receiveView({ thread: applyFlowerRuntimeCurrentView(summary, full), version: 7 }, { current: full, observation }).cache;
+      const bounded = current(['tail']);
+      for (const stale of [{ ...observation, epoch: 7 }, { ...observation, revision: 45 }, { ...observation, observerID: 'foreign' }, { ...observation, slot: 'child' as const }]) {
+        cache = cache.receiveView({ thread: applyFlowerRuntimeCurrentView(summary, bounded), version: 7 }, { current: bounded, observation: stale }).cache;
+        expect(cache.runtimeItemIDs('thread')).toEqual(['intro', 'tail']);
+      }
+      const next = { ...observation, revision: 47 };
+      cache = cache.receiveView({ thread: applyFlowerRuntimeCurrentView(summary, bounded), version: 7 }, { current: bounded, observation: next }).cache;
+      expect(cache.runtimeItemIDs('thread')).toEqual(['tail']);
+      const staleDelta = { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 7, view_version: 8,
+        facts: { activity: 'active' as const, queue_count: 0 }, items: [{ kind: 'replace' as const, item_id: 'tail', item: { ...bounded.items![0], text: 'stale' } }] };
+      expect(cache.receiveUpdate(staleDelta, { observation }).accepted).toBe(false);
+      expect(cache.receiveUpdate(staleDelta).accepted).toBe(false);
+      expect(cache.runtimeItem('thread', 'tail')?.text).toBe('tail');
+      const document = cache.runtimeDocument('thread');
+      cache = cache.receiveView({ thread: applyFlowerRuntimeCurrentView(summary, bounded), version: 7 }, { current: bounded, observation: next }).cache;
+      expect(cache.runtimeDocument('thread')).toBe(document);
+      cache = cache.receiveView({ thread: applyFlowerRuntimeCurrentView(summary, full), version: 7 }, { current: full, observation }).cache;
+      expect(cache.runtimeItemIDs('thread')).toEqual(['tail']);
     } finally { dispose(); }
   }));
 
@@ -53,7 +103,7 @@ describe('Flower publication consistency at the consumer boundary', () => {
       const update = { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 8, view_version: 9,
         facts: { activity: 'active' as const, queue_count: 0 }, turns: { value: [turn] },
         items: [{ kind: 'replace' as const, item_id: 'tail', item: { ...bounded.items![0], text: 'must not leak' } }] };
-      try { cache.receiveUpdate(update, { installedInterest: true }); } catch (error) {
+      try { cache.receiveUpdate(update, { observation: { observerID: 'observer', epoch: 1, revision: 1, slot: 'root' } }); } catch (error) {
         failure = captureFlowerLiveFailure(error, { schema_version: 3, kind: 'thread.batch', reading_revision: 42, update }, 6);
       }
       expect(failure).toBeInstanceOf(FlowerTurnPresentationError);

@@ -10,6 +10,7 @@ import { retainEqualValue, retainThreadPresentation } from './presentationIdenti
 import { retainThreadFileActivityTargets } from './fileActivityTargets';
 import { FlowerLiveSyncError } from './flowerLiveWire';
 import { createRuntimeThreadRecord, type RuntimeThreadRecord } from './runtimeThreadRecord';
+import { recordFlowerWindowAdmission, captureFlowerWindowAdmission } from './flowerSyncDiagnostics';
 
 type ThreadDetail = Omit<FlowerThreadSnapshot, keyof ThreadTitleSnapshot>;
 type ThreadDetailView = Readonly<{ thread: ThreadDetail; version: number; contentRevision?: number }>;
@@ -178,7 +179,19 @@ export function threadSummaryNeedsDetail(
   return threadRuntimeStateKey(summary) !== threadRuntimeStateKey(detail);
 }
 
+/** Identifies one ephemeral backend reading interest, never a canonical revision. */
+export type ThreadObservation = Readonly<{ observerID: string; epoch: number; revision: number; slot: 'root' | 'child' }>;
+type ViewReceiveOptions = Readonly<{ preserveSummary?: boolean; current?: FlowerRuntimeCurrentView; observation?: ThreadObservation }>;
+
+function canAdmitObservation(previous: ThreadObservation | undefined, incoming: ThreadObservation | undefined, slotChanged: boolean): boolean {
+  if (!previous) return true;
+  if (!incoming || incoming.epoch < previous.epoch) return false;
+  if (incoming.epoch > previous.epoch) return true;
+  return incoming.observerID === previous.observerID && (incoming.slot === previous.slot ? incoming.revision >= previous.revision : slotChanged);
+}
+
 type CacheEntry = {
+  observation?: ThreadObservation;
   view: ThreadDetailView;
   usedAt: number;
   retainedBytes?: number;
@@ -207,10 +220,10 @@ export type ThreadCache = {
   hydrateItem(threadID: string, expected: FlowerRuntimeCurrentItem, loaded: FlowerRuntimeCurrentItem): boolean;
   receiveView(
     view: ThreadView,
-    options?: Readonly<{ preserveSummary?: boolean; current?: FlowerRuntimeCurrentView; installedBaseline?: boolean }>,
+    options?: ViewReceiveOptions,
   ): ThreadViewReceiveResult;
-  receiveCurrent(view: ThreadDetailView, options?: Readonly<{ preserveSummary?: boolean; current?: FlowerRuntimeCurrentView; installedBaseline?: boolean }>): ThreadViewReceiveResult;
-  receiveUpdate(update: FlowerRuntimeUpdate, options?: Readonly<{ installedInterest?: boolean }>): Readonly<{ cache: ThreadCache; observation?: FlowerRuntimeCurrentView; accepted: boolean }>;
+  receiveCurrent(view: ThreadDetailView, options?: ViewReceiveOptions): ThreadViewReceiveResult;
+  receiveUpdate(update: FlowerRuntimeUpdate, options?: Readonly<{ observation?: ThreadObservation }>): Readonly<{ cache: ThreadCache; observation?: FlowerRuntimeCurrentView; accepted: boolean }>;
   updateDetailAdjuncts(id: string, update: (thread: ThreadDetail) => ThreadDetail): ThreadCache;
   updateSummaryAdjuncts(id: string, update: (thread: ThreadDetail) => ThreadDetail): ThreadCache;
   evict(id: string): ThreadCache;
@@ -322,7 +335,7 @@ function createCache(
   reads: BaselineReads = new Map(),
   retainedIDs: ReadonlySet<string> = new Set(),
 ): ThreadCache {
-  const receive = (view: ThreadDetailView, title: ThreadTitleSnapshot | undefined, options?: Readonly<{ preserveSummary?: boolean; current?: FlowerRuntimeCurrentView; installedBaseline?: boolean }>): ThreadViewReceiveResult => {
+  const receive = (view: ThreadDetailView, title: ThreadTitleSnapshot | undefined, options?: ViewReceiveOptions): ThreadViewReceiveResult => {
     const id = view.thread.thread_id.trim();
     if (!id) return {
       cache,
@@ -333,17 +346,29 @@ function createCache(
     };
     const stored = views.get(id)?.view;
     const priorRuntime = views.get(id)?.runtime;
+    const admitted = canAdmitObservation(views.get(id)?.observation, options?.observation,
+      options?.observation?.slot === 'root' ? selectedId === id : retainedIDs.has(id) && selectedId !== id);
     const native = options?.current && priorRuntime;
-    const enriched = stored ? native ? stored.thread : retainThreadFileActivityTargets(view.thread, stored.thread) : undefined;
-    const navigationChanged = !!stored && (native ? priorRuntime.enrichFileTargets(view.thread) : enriched !== stored.thread);
+    const enriched = stored ? !admitted || native ? stored.thread : retainThreadFileActivityTargets(view.thread, stored.thread) : undefined;
+    const navigationChanged = admitted && !!stored && (native ? priorRuntime.enrichFileTargets(view.thread) : enriched !== stored.thread);
     const current = stored && navigationChanged ? { ...stored, thread: enriched! } : stored;
     const sameBaseline = Boolean(options?.current?.window && priorRuntime?.matchesBaseline(options.current));
     // Display bounds include archived history. Only the installed observation
     // can classify an equal-version authoritative window's actual membership.
-    const classified = options?.current?.window && current?.version === view.version
+    const classified = !admitted ? 'stale' : options?.current?.window && current?.version === view.version
       ? sameBaseline ? 'unchanged' : 'accepted' : classifyThreadView(current, view);
-    if (classified === 'stale' && options?.current?.window && reads.has(id) && !options.installedBaseline) throw new FlowerLiveSyncError('History read was overtaken by a newer baseline.');
-    const runtimeState = classified === 'unchanged' && options?.current?.window && reads.has(id) ? 'accepted' : classified;
+    if (admitted && classified === 'stale' && options?.current?.window && reads.has(id) && !options.observation) throw new FlowerLiveSyncError('History read was overtaken by a newer baseline.');
+    const ownershipChanged = admitted && options?.observation && (options.observation.epoch !== views.get(id)?.observation?.epoch
+      || options.observation.revision !== views.get(id)?.observation?.revision || options.observation.slot !== views.get(id)?.observation?.slot);
+    const runtimeState = classified === 'unchanged' && options?.current?.window && (reads.has(id) || ownershipChanged) ? 'accepted' : classified;
+    if (options?.current?.window && priorRuntime) recordFlowerWindowAdmission(priorRuntime, {
+      source: options.observation ? 'observed' : 'independent', admitted,
+      previousVersion: current?.version ?? 0, candidateVersion: view.version,
+      previousCount: priorRuntime.itemIDs().length, candidateCount: options.current.items?.length ?? 0,
+      epoch: options.observation?.epoch ?? 0, revision: options.observation?.revision ?? 0,
+      ownerEpoch: views.get(id)?.observation?.epoch ?? 0, ownerRevision: views.get(id)?.observation?.revision ?? 0,
+      slot: options.observation?.slot ?? 'none',
+    });
     const activityState = classifyThreadActivity(current, view);
     const settingsState = classifyThreadSettings(current, view);
     const currentSummary = summaries.get(id);
@@ -355,7 +380,7 @@ function createCache(
     // Continuous native updates already cover an older HTTP actor snapshot.
     // Its activity watermark can confirm retained content without replacing the
     // newer lifecycle. Reconnect resets version to zero before any such claim.
-    const nativeCoversRead = Boolean(current?.version && views.get(id)?.runtime && options?.current
+    const nativeCoversRead = Boolean(admitted && current?.version && views.get(id)?.runtime && options?.current
       && options.current.view_version === view.version && view.version <= current.version);
     const contentRevision = current && runtimeState === 'stale' && !nativeCoversRead ? current.contentRevision
       : runtimeState === 'accepted' ? incomingContentRevision
@@ -398,7 +423,7 @@ function createCache(
     const next = new Map(views);
     // Live traffic is not a user visit. Background updates cannot displace
     // the displayed thread or outrank previously visited conversations.
-    next.set(id, { view: initializedView, runtime, retainedBytes: undefined, usedAt: views.get(id)?.usedAt ?? (id === selectedId || retainedIDs.has(id) ? clock + 1 : 0) });
+    next.set(id, { view: initializedView, runtime, observation: runtimeState === 'accepted' && options?.observation || views.get(id)?.observation, retainedBytes: undefined, usedAt: views.get(id)?.usedAt ?? (id === selectedId || retainedIDs.has(id) ? clock + 1 : 0) });
     pruneDetails(next, selectedId, retainedIDs, reads);
     const summary = new Map(summaries);
     const metadata = options?.preserveSummary && currentSummary
@@ -465,7 +490,7 @@ function createCache(
       const nextID = id == null || id.trim() === '' ? null : id.trim();
       const next = touch(nextID ?? '');
       const previous = selectedId ? next.get(selectedId) : undefined;
-      if (previous) next.set(selectedId!, { ...previous, retainedBytes: undefined });
+      if (previous) next.set(selectedId!, { ...previous, observation: selectedId === nextID || retainedIDs.has(selectedId!) ? previous.observation : undefined, retainedBytes: undefined });
       pruneDetails(next, nextID, retainedIDs, reads);
       return createCache(nextID, summaries, next, clock + 1, reads, retainedIDs);
     },
@@ -476,7 +501,7 @@ function createCache(
       const nextViews = new Map(views);
       for (const id of retainedIDs) {
         const entry = nextViews.get(id);
-        if (entry && !nextIDs.has(id)) nextViews.set(id, { ...entry, retainedBytes: undefined });
+        if (entry && !nextIDs.has(id)) nextViews.set(id, { ...entry, observation: id === selectedId ? entry.observation : undefined, retainedBytes: undefined });
       }
       for (const id of nextIDs) {
         const entry = nextViews.get(id);
@@ -521,7 +546,11 @@ function createCache(
     receiveUpdate(update, options) {
       const entry = views.get(update.thread_id);
       const pending = reads.get(update.thread_id);
-      if (pending && entry?.view.thread.history_window && !options?.installedInterest) {
+      const owner = entry?.observation;
+      const observed = options?.observation;
+      if (owner && (!observed || owner.observerID !== observed.observerID || owner.epoch !== observed.epoch
+        || owner.revision !== observed.revision || owner.slot !== observed.slot)) return { cache, accepted: false };
+      if (pending && entry?.view.thread.history_window && !options?.observation) {
         if (pending.updates.length >= 64) throw new FlowerLiveSyncError('Flower baseline update queue overflow.');
         pending.updates.push(update);
         return { cache, accepted: false };
@@ -539,7 +568,9 @@ function createCache(
       const summary = summaries.get(update.thread_id);
       if (!summary) return { cache, accepted: false };
       const base = entry.runtime.initializeThread();
-      const applied = entry.runtime.apply(base, update);
+      let applied: ReturnType<RuntimeThreadRecord['apply']>;
+      try { applied = entry.runtime.apply(base, update); }
+      catch (error) { throw captureFlowerWindowAdmission(error, entry.runtime); }
       if (!applied) return { cache, accepted: false };
       // Indexed records publish their own affected fields. Workspace selection,
       // summaries and cache membership did not change.

@@ -65,29 +65,25 @@ describe('LiveTransport', () => {
     expect(disconnectedEpoch).toBeGreaterThan(connectedEpoch);
     stop(); vi.useRealTimers();
   });
-  it('reports a current-view contract failure once without reconnecting', async () => {
+  it('rebuilds observation after a current-view failure without user action', async () => {
     vi.useFakeTimers();
-    const connect = vi.fn(async function* () {
-      yield { kind: 'ready' };
-    });
-    const terminalErrors: unknown[] = [];
+    const fixture = controlledConnections<{ kind: string }>();
+    const terminal = vi.fn();
+    const onCurrent = vi.fn().mockImplementationOnce(() => { throw new Error('invalid current view'); });
     const transport = createLiveTransport<{ kind: string }>();
-    const stop = transport.start({
-      connect,
-      onCurrent: () => {
-        throw new Error('invalid current view');
-      },
-      onTerminalError: (error) => terminalErrors.push(error),
-    });
-
-    await vi.runAllTimersAsync();
-
-    expect(connect).toHaveBeenCalledTimes(1);
-    expect(terminalErrors).toHaveLength(1);
-    expect(String(terminalErrors[0])).toContain('invalid current view');
+    const stop = transport.start({ ...fixture, onCurrent, onTerminalError: terminal });
+    fixture.connections[0].push({ kind: 'ready' });
+    await vi.advanceTimersByTimeAsync(301);
+    expect(fixture.connect).toHaveBeenCalledTimes(2);
+    expect(fixture.connections[0].signal.aborted).toBe(true);
+    fixture.connections[1].push({ kind: 'ready' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(transport.state().status).toBe('ready');
+    expect(fixture.connect).toHaveBeenCalledTimes(2);
+    expect(terminal).not.toHaveBeenCalled();
     stop();
-    vi.useRealTimers();
   });
+
 });
 
 describe('LiveTransport recovery ownership', () => {
@@ -168,7 +164,7 @@ describe('LiveTransport recovery ownership', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('routes asynchronous application failure through one terminal boundary and cancels all observation', async () => {
+  it('reconnects once after a deferred application failure and fences late failures', async () => {
     vi.useFakeTimers();
     const fixture = controlledConnections<{ kind: string }>();
     const onTerminalError = vi.fn(); const onBoundary = vi.fn();
@@ -181,10 +177,12 @@ describe('LiveTransport recovery ownership', () => {
     transport.fail(error, failedEpoch); transport.fail(error, failedEpoch);
     fixture.connections[0]!.push({ kind: 'late' });
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(onTerminalError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(onTerminalError).not.toHaveBeenCalled();
     expect(onBoundary).toHaveBeenCalledOnce();
-    expect(fixture.connect).toHaveBeenCalledOnce();
-    expect(transport.state()).toMatchObject({ status: 'failed', error });
+    expect(fixture.connect).toHaveBeenCalledTimes(2);
+    fixture.connections[1].push({ kind: 'ready' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transport.state().status).toBe('ready');
     expect(vi.getTimerCount()).toBe(0);
     stop();
   });

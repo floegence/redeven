@@ -4,6 +4,17 @@ import { FlowerTurnPresentationError } from './runtimeCurrentView';
 type Diagnostic = Readonly<Record<string, string | number | boolean>>;
 // A failed Error owns a small structural receipt. No envelope or history is kept.
 const failures = new WeakMap<object, Diagnostic>();
+const windowAdmissions = new WeakMap<object, Diagnostic>();
+const failedAdmissions = new WeakMap<object, Diagnostic>();
+export function recordFlowerWindowAdmission(document: object, detail: Readonly<{
+  source: 'observed' | 'independent'; admitted: boolean; previousVersion: number; candidateVersion: number;
+  previousCount: number; candidateCount: number; epoch: number; revision: number; ownerEpoch: number; ownerRevision: number; slot: 'root' | 'child' | 'none';
+}>): void { windowAdmissions.set(document, Object.freeze(detail)); }
+export function captureFlowerWindowAdmission(error: unknown, document: object): unknown {
+  const detail = windowAdmissions.get(document);
+  if (detail && error && typeof error === 'object') failedAdmissions.set(error, detail);
+  return error;
+}
 const identity = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9:_-]{1,160}$/.test(value);
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
@@ -41,6 +52,7 @@ export function captureFlowerLiveFailure(error: unknown, envelope: FlowerLiveStr
 export function flowerSyncFailureDiagnostic(error: unknown): Diagnostic {
   if (!error || typeof error !== 'object') return {};
   const detail: Record<string, string | number | boolean> = { ...failures.get(error) };
+  for (const [key, value] of Object.entries(failedAdmissions.get(error) ?? {})) detail[`admission_${key}`] = value;
   if (error instanceof FlowerTurnPresentationError) {
     detail.contract_field = error.field;
     detail.contract_reason = error.reason;
