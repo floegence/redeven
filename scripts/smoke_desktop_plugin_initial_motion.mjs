@@ -85,6 +85,7 @@ export async function verifyPluginInitialMotion(page, reportRoot, definitions) {
         assert.equal(presentation.first.finiteMotion, 0, 'finite startup CSS motion is complete');
         assert.ok(presentation.first.controls.length >= 3, 'observe navigation, selector and search controls');
         for (const sample of presentation.frames) assert.deepEqual(sample, presentation.first, 'colors and content remain stable from readiness');
+        await page.screenshot({ path: path.join(reportRoot, `motion-${cases.length}-${colorScheme}.png`) });
         const input = frame.locator(definition.input);
         await input.fill('retained draft');
         const identity = await surfaceWindow.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id');
@@ -92,8 +93,6 @@ export async function verifyPluginInitialMotion(page, reportRoot, definitions) {
         assert.equal(await input.inputValue(), 'retained draft');
         assert.equal(await iframe.evaluate(node => node.isConnected), true);
         assert.equal(await surfaceWindow.locator('[data-plugin-surface-host]').getAttribute('data-surface-instance-id'), identity);
-        await input.fill('');
-        await page.screenshot({ path: path.join(reportRoot, `motion-${cases.length}-${colorScheme}.png`) });
         await surfaceWindow.getByRole('button', { name: 'Close', exact: true }).click();
         await surfaceWindow.waitFor({ state: 'detached' });
         cases.push({ name: definition.name, colorScheme, delayed, expectedTheme, presentation, retainedAcrossModes: true });
