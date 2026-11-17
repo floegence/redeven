@@ -13,6 +13,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai"
+	"github.com/floegence/redeven/internal/pluginflower"
 )
 
 func TestAIThreadActionHTTPStatusMapsStopOutcome(t *testing.T) {
@@ -25,6 +26,7 @@ func TestAIThreadActionHTTPStatusMapsStopOutcome(t *testing.T) {
 	}{
 		{name: "stale precise stop", err: flruntime.ErrRequestConflict, want: http.StatusConflict},
 		{name: "continuation retry unavailable", err: fmt.Errorf("%w: latest turn is not retryable", ai.ErrThreadContinuationRetryUnavailable), want: http.StatusConflict},
+		{name: "isolated plugin conversation", err: fmt.Errorf("%w", pluginflower.ErrUnavailable), want: http.StatusNotFound},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

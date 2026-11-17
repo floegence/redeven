@@ -140,6 +140,7 @@ const openProduct = async (ready, draftID) => {
   });
   page.on('response', async response => {
     const pathname = new URL(response.url()).pathname;
+    if(response.status()>=400) (report.httpErrors??=[]).push({phase:report.phase,pathname,status:response.status()});
     if (response.status() >= 400 && (pathname.includes('/_redevplugin/') || pathname.includes('/api/plugins/flower/'))) {
       const body = await response.text().catch(() => 'Response body unavailable');
       let code;try{code=JSON.parse(body).error?.code;}catch{}
@@ -218,7 +219,10 @@ try {
   await expect(surface.frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status','running',{timeout:90000});
   report.assertions.push('Actual DeepSeek drives native plugin methods; mandatory confirmation uses the production trusted dialog before any effect');
   const ordinary=await page.request.get(new URL('/_redeven_proxy/api/ai/threads/'+encodeURIComponent(report.threadID),page.url()).href);
+  report.ordinaryRead={status:ordinary.status(),body:await ordinary.json()};
   assert.equal(ordinary.status(),404,'ordinary Flower cannot retrieve plugin history');
+  assert.equal(report.ordinaryRead.body.ok,false);
+  assert.equal(report.ordinaryRead.body.error,'plugin conversation is unavailable');
   report.assertions.push('Ordinary Flower direct history refuses the plugin conversation');
   await surface.composer.fill('Product restart draft');
   await surface.frame.locator('input[type=file]').first().setInputFiles({name:'product-unsent.txt',mimeType:'text/plain',buffer:Buffer.from('Product attachment restored after restart.\n')});

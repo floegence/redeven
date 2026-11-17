@@ -48,6 +48,7 @@ import (
 	"github.com/floegence/redeven/internal/notes"
 	"github.com/floegence/redeven/internal/pathutil"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/pluginmarket"
 	"github.com/floegence/redeven/internal/portforward"
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
@@ -1680,7 +1681,7 @@ func aiThreadActionHTTPStatus(err error) int {
 		return http.StatusOK
 	case errors.Is(err, ai.ErrMessageEditUnconfirmed):
 		return http.StatusServiceUnavailable
-	case errors.Is(err, sql.ErrNoRows):
+	case errors.Is(err, sql.ErrNoRows), errors.Is(err, pluginflower.ErrUnavailable):
 		return http.StatusNotFound
 	case errors.Is(err, ai.ErrPluginWorkspaceUnavailable),
 		errors.Is(err, flruntime.ErrRequestConflict),
