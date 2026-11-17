@@ -3189,7 +3189,7 @@
               "flower",
               "runtime"
             ],
-            "summary": "Environment lifecycle goes through Redeven product operations, never guessed container/SSH/systemd/launchctl/process commands. Flower receives this rule from the standard redeven-environment skill; do not embed a second environment workflow into the global prompt.",
+            "summary": "Environment lifecycle goes through Redeven product operations, never guessed container/SSH/systemd/launchctl/process commands. Flower receives this rule from the standard redeven-environment skill; do not embed a second environment workflow into the global prompt.\n\nOrdinary files and shell commands use the local working environment. Tasks\ndirected at configured environments load the skill through `skill_use`, discover\ntargets when needed, and use the selected target for CLI operations. Follow-ups\nretain that target until a new selection replaces it. Unavailable targets never\nfall back to a local diagnostic. Environment cards provide facts and identity,\nwithout copying the skill instructions into each submission.",
             "section_count": 3
           },
           {
@@ -8031,7 +8031,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-16",
+        "reviewed_at": "2026-11-17",
         "tags": [
           "ai",
           "context",
@@ -8041,15 +8041,15 @@
         "title": "Flower prompt and rule sources",
         "type": "AI Prompt Contract"
       },
-      "body_length": 5201,
+      "body_length": 6789,
       "summary": "Every Flower run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and runtime facts do not impose a general file-delivery workflow.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "`internal/ai/prompt_builder.go` is the sole source of the base system prompt.\n\nThe base describes [inline HTML preview](../ui/flower-inline-media.md) support and\nabsolute-path Markdown link syntax, including angle brackets for spaces and\nparentheses. It supplies no report examples, default artifact requirement,\ntask-category output policy or general tool-order preference. Existing authorized\nfile previews own opening; references do not grant file access.\n\n[Task-file context](flower-task-files.md) describes actual scratch paths,\nenvironment variables, retention, cleanup and Fork ownership. It does not assign\na final output destination. Tool descriptions own operation inputs, effects and\nconstraints. `file_present` exposes an existing authorized regular file in the\ntask file list; it neither creates files nor imposes a task completion step.\n\n[Work profiles](../architecture/flower-work-profiles.md) retain actual required\ndomain results and submission interfaces. Optional results do not acquire a\npolicy limiting artifacts to explicit user requests.\n\nDiscovery checks symlinks and Git boundaries; incomplete discovery and context overflow fail admission rather than silently clipping facts.\n\n[Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.\n\nThere is no separate social or creative prompt path.\n\nDeterministic tests check the shared base across all 18 permission, profile and\nallowlist combinations and bound it to 2,000 bytes. A Service integration test\nchecks the final provider request, available file tools, runtime lifecycle facts\nand a text answer in the user-visible thread without generated files.\nHTML qualification accepts both explicit preview fences and complete documents\nin plain HTML fences, matching the existing renderer; source fragments remain code.\n\nSynthetic receipts never execute proposed tools; the Service lane runs inside disposable state. Skipped paid runs are not new model qualification, and historical scores do not establish quality for this prompt.\nThe configured-provider lane copies configuration and credentials into private\ntemporary files before loading storage readers, so automatic migrations cannot\nmodify the source profile. Source bytes must remain unchanged after qualification.\n\nThe opt-in `TestE2E_FlowerOutputChoice` lane uses the configured DeepSeek profile\nand isolated synthetic workspaces. It records complete turns, provider requests,\ntool results and files for repeated supplied-data, source-research, open-ended,\nHTML and Markdown requests, including a file follow-up. Explicit deliverables\ncheck contents, task-list availability and actionable links. Other output forms\nrequire trace review; file counts alone are not a quality verdict. Set\n`REDEVEN_FLOWER_OUTPUT_CHOICE_E2E=1`, the existing prompt provider/source-state and\nfresh report-directory variables, and `REDEVEN_FLOWER_PROMPT_REPEATS` (1–5).\n\nConclusions rely on content actually read;\nrunning results, completion notices and truncated previews require further reads\nonly when needed for the task. Observations, inferences and unverified advice stay\ndistinct. Sufficient evidence needs no extra read. This adds no prescribed\nworkflow or output form and remains within the existing 2,000-byte budget.\n\nDefault discovery still has three computer entry points. Definitions allow loops,\nconditions and multiple pages within the existing budget. Selection/help responses\nown exact signatures, snapshot shape, document-bound refs, automatic image output,\nbackend-specific coordinates and download handoff. Historical primitive consumers\nretain executable contracts under current permissions.",
-          "char_count": 3790
+          "body": "`internal/ai/prompt_builder.go` is the sole source of the base system prompt.\nReplies stay focused on the user's request; internal setup details are explained\nonly when needed for the task. This applies across tasks without special greeting\nor identity-answer templates.\n\nThe base describes [inline HTML preview](../ui/flower-inline-media.md) support and\nabsolute-path Markdown link syntax, including angle brackets for spaces and\nparentheses. It supplies no report examples, default artifact requirement,\ntask-category output policy or general tool-order preference. Existing authorized\nfile previews own opening; references do not grant file access.\n\n[Task-file context](flower-task-files.md) describes actual scratch paths,\nenvironment variables, retention, cleanup and Fork ownership. It does not assign\na final output destination. Tool descriptions own operation inputs, effects and\nconstraints. `file_present` exposes an existing authorized regular file in the\ntask file list; it neither creates files nor imposes a task completion step.\n\n[Work profiles](../architecture/flower-work-profiles.md) retain actual required\ndomain results and submission interfaces. Optional results do not acquire a\npolicy limiting artifacts to explicit user requests.\n\nDiscovery checks symlinks and Git boundaries; incomplete discovery and context overflow fail admission rather than silently clipping facts.\n\n[Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.\n\nThere is no separate social or creative prompt path.\n\nManaged context supplies local working facts: cwd, explicit project, scratch\nstorage, shell, accessible roots and permissions. It does not compare the runtime\nwith the user's viewing device or inject a runtime endpoint identifier. The\nterminal description defines local execution; configured-environment operations\nbelong to the discoverable [environment skill](redeven-env-operations.md).\nEnvironment cards carry selected-target identity and observations. They do not\nautomatically activate or append the skill body. The standard skill reader owns\ninstruction loading, and canonical references retain the target across follow-ups.\n\nDeterministic tests check the shared base across all 18 permission, profile and\nallowlist combinations and bound it to 2,000 bytes. A Service integration test\nchecks the final provider request, available file tools, runtime lifecycle facts\nand a text answer in the user-visible thread without generated files.\nHTML qualification accepts both explicit preview fences and complete documents\nin plain HTML fences, matching the existing renderer; source fragments remain code.\n\nSynthetic receipts never execute proposed tools; the Service lane runs inside disposable state. Skipped paid runs are not new model qualification, and historical scores do not establish quality for this prompt.\nThe configured-provider lane copies configuration and credentials into private\ntemporary files before loading storage readers, so automatic migrations cannot\nmodify the source profile. Source bytes must remain unchanged after qualification.\n\nThe opt-in `TestE2E_FlowerOutputChoice` lane uses the configured DeepSeek profile\nand isolated synthetic workspaces. It records complete turns, provider requests,\ntool results and files for repeated supplied-data, source-research, open-ended,\nHTML and Markdown requests, including a file follow-up. Explicit deliverables\ncheck contents, task-list availability and actionable links. Other output forms\nrequire trace review; file counts alone are not a quality verdict. Set\n`REDEVEN_FLOWER_OUTPUT_CHOICE_E2E=1`, the existing prompt provider/source-state and\nfresh report-directory variables, and `REDEVEN_FLOWER_PROMPT_REPEATS` (1–5).\n\nConclusions rely on content actually read;\nrunning results, completion notices and truncated previews require further reads\nonly when needed for the task. Observations, inferences and unverified advice stay\ndistinct. Sufficient evidence needs no extra read. This adds no prescribed\nworkflow or output form and remains within the existing 2,000-byte budget.\n\nDefault discovery still has three computer entry points. Definitions allow loops,\nconditions and multiple pages within the existing budget. Selection/help responses\nown exact signatures, snapshot shape, document-bound refs, automatic image output,\nbackend-specific coordinates and download handoff. Historical primitive consumers\nretain executable contracts under current permissions.",
+          "char_count": 4616
         },
         {
           "id": "boundaries",
@@ -8062,8 +8062,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- redeven:internal/ai/prompt_builder.go\n\n- redeven:internal/ai/prompt_builder_tool_routing_test.go\n- redeven:internal/ai/output_surface_integration_test.go\n- redeven:internal/ai/output_choice_qualification_test.go\n- [Evidence qualification](../../internal/ai/tool_evidence_qualification_test.go)\n  checks running results, body-free completion notices, omitted previews and\n  sufficient inline evidence. The configured-provider lane tests next-step\n  behavior; [Service acceptance](../../internal/ai/tool_evidence_integration_test.go)\n  verifies real dispatch and output retrieval separately.\n\nManaged skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.",
-          "char_count": 765
+          "body": "- redeven:internal/ai/prompt_builder.go\n\n- redeven:internal/ai/prompt_builder_tool_routing_test.go\n- redeven:internal/ai/output_surface_integration_test.go\n- redeven:internal/ai/output_choice_qualification_test.go\n- redeven:internal/ai/flower_environment_context_integration_test.go\n- redeven:internal/ai/environment_context_qualification_test.go\n- [Evidence qualification](../../internal/ai/tool_evidence_qualification_test.go)\n  checks running results, body-free completion notices, omitted previews and\n  sufficient inline evidence. The configured-provider lane tests next-step\n  behavior; [Service acceptance](../../internal/ai/tool_evidence_integration_test.go)\n  verifies real dispatch and output retrieval separately.\n\nManaged skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.\n\n`TestE2E_FlowerEnvironmentContext` is an opt-in Service qualification using the\nconfigured DeepSeek model with high reasoning and fresh conversations. It records\nthree identity answers, a greeting, an actual scratch-file read, selected-target\ninspection, a follow-up and an unavailable replacement target. A synthetic CLI\nreturns target facts without executing target commands or connecting to machines.\nSet `REDEVEN_FLOWER_ENVIRONMENT_E2E=1` with the existing source-state, provider and\nfresh report-directory variables. Review recorded answers as well as automated\nchecks; this lane does not qualify a real remote connection.",
+          "char_count": 1527
         }
       ],
       "snippet": "Every Flower run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and r",
@@ -8079,6 +8079,12 @@
           "path": "ai/flower-task-files.md",
           "concept_id": "ai.flower-task-files",
           "title": "Flower working files and deliverables"
+        },
+        {
+          "label": "environment skill",
+          "path": "ai/redeven-env-operations.md",
+          "concept_id": "ai.redeven-env-operations",
+          "title": "Redeven environment operations"
         },
         {
           "label": "Work profiles",
@@ -9811,7 +9817,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-17",
         "tags": [
           "ai",
           "cli",
@@ -9822,8 +9828,8 @@
         "title": "Redeven environment operations",
         "type": "AI Operation Contract"
       },
-      "body_length": 1294,
-      "summary": "Environment lifecycle goes through Redeven product operations, never guessed container/SSH/systemd/launchctl/process commands. Flower receives this rule from the standard redeven-environment skill; do not embed a second environment workflow into the global prompt.",
+      "body_length": 2167,
+      "summary": "Environment lifecycle goes through Redeven product operations, never guessed container/SSH/systemd/launchctl/process commands. Flower receives this rule from the standard redeven-environment skill; do not embed a second environment workflow into the global prompt.\n\nOrdinary files and shell commands use the local working environment. Tasks\ndirected at configured environments load the skill through `skill_use`, discover\ntargets when needed, and use the selected target for CLI operations. Follow-ups\nretain that target until a new selection replaces it. Unavailable targets never\nfall back to a local diagnostic. Environment cards provide facts and identity,\nwithout copying the skill instructions into each submission.",
       "sections": [
         {
           "id": "contract",
@@ -9836,15 +9842,15 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "`redeven env` and `redeven targets exec` output is sanitized for Flower and automation. Target execution JSON must include `target_id` and `execution_location` when execution occurs.\n\nIt can be used to invoke Redeven product commands, but it must not be described as remote execution unless the product command result itself contains target execution provenance such as `execution_location=ssh_target`.",
-          "char_count": 402
+          "body": "`redeven env` and `redeven targets exec` output is sanitized for Flower and automation. Target execution JSON must include `target_id` and `execution_location` when execution occurs.\n\nIt can be used to invoke Redeven product commands, but it must not be described as remote execution unless the product command result itself contains target execution provenance such as `execution_location=ssh_target`.\n\nUse confirmed results to explain outcomes in terms of the named environment.\nInternal target and execution identifiers belong in user-facing answers only\nwhen needed to disambiguate an operation or diagnose a failure.",
+          "char_count": 621
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:cmd/redeven/env.go:13` - Source.",
-          "char_count": 43
+          "body": "- `redeven:cmd/redeven/env.go:13` - Source.\n- [Environment skill](../../internal/ai/system_skills/redeven-environment/SKILL.md)\n- [Provider boundary and follow-up regression](../../internal/ai/flower_environment_context_integration_test.go)",
+          "char_count": 240
         }
       ],
       "evidence": [
@@ -9857,6 +9863,12 @@
       ],
       "snippet": "Environment lifecycle goes through Redeven product operations, never guessed container/SSH/systemd/launchctl/process commands. Flower receives this rule from the standard redeven-environment skill; do not embed a second environment workflow",
       "backlinks": [
+        {
+          "label": "Flower prompt and rule sources",
+          "path": "ai/flower-prompt-and-rule-sources.md",
+          "concept_id": "ai.flower-prompt-and-rule-sources",
+          "title": "Flower prompt and rule sources"
+        },
         {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
@@ -25479,5 +25491,5 @@
       ]
     }
   ],
-  "source_sha256": "467cb0e3f08cd0aa80af495788b0a71561797232c5a9e53d0d147ef45390bac3"
+  "source_sha256": "4ed0975409e63db772a8f0a36852c279e2ad812b563ceb87b842031810c68a02"
 }

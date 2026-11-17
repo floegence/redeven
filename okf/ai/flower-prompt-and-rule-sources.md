@@ -3,7 +3,7 @@ type: AI Prompt Contract
 title: Flower prompt and rule sources
 tags: [ai, flower, prompts, context]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -12,6 +12,9 @@ Every Flower run profile shares one host English base prompt defining assistant 
 # Contract
 
 `internal/ai/prompt_builder.go` is the sole source of the base system prompt.
+Replies stay focused on the user's request; internal setup details are explained
+only when needed for the task. This applies across tasks without special greeting
+or identity-answer templates.
 
 The base describes [inline HTML preview](../ui/flower-inline-media.md) support and
 absolute-path Markdown link syntax, including angle brackets for spaces and
@@ -34,6 +37,15 @@ Discovery checks symlinks and Git boundaries; incomplete discovery and context o
 [Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.
 
 There is no separate social or creative prompt path.
+
+Managed context supplies local working facts: cwd, explicit project, scratch
+storage, shell, accessible roots and permissions. It does not compare the runtime
+with the user's viewing device or inject a runtime endpoint identifier. The
+terminal description defines local execution; configured-environment operations
+belong to the discoverable [environment skill](redeven-env-operations.md).
+Environment cards carry selected-target identity and observations. They do not
+automatically activate or append the skill body. The standard skill reader owns
+instruction loading, and canonical references retain the target across follow-ups.
 
 Deterministic tests check the shared base across all 18 permission, profile and
 allowlist combinations and bound it to 2,000 bytes. A Service integration test
@@ -79,6 +91,8 @@ Redeven owns Flower's product identity, output guidance and tool adaptation. Pub
 - redeven:internal/ai/prompt_builder_tool_routing_test.go
 - redeven:internal/ai/output_surface_integration_test.go
 - redeven:internal/ai/output_choice_qualification_test.go
+- redeven:internal/ai/flower_environment_context_integration_test.go
+- redeven:internal/ai/environment_context_qualification_test.go
 - [Evidence qualification](../../internal/ai/tool_evidence_qualification_test.go)
   checks running results, body-free completion notices, omitted previews and
   sufficient inline evidence. The configured-provider lane tests next-step
@@ -86,3 +100,12 @@ Redeven owns Flower's product identity, output guidance and tool adaptation. Pub
   verifies real dispatch and output retrieval separately.
 
 Managed skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.
+
+`TestE2E_FlowerEnvironmentContext` is an opt-in Service qualification using the
+configured DeepSeek model with high reasoning and fresh conversations. It records
+three identity answers, a greeting, an actual scratch-file read, selected-target
+inspection, a follow-up and an unavailable replacement target. A synthetic CLI
+returns target facts without executing target commands or connecting to machines.
+Set `REDEVEN_FLOWER_ENVIRONMENT_E2E=1` with the existing source-state, provider and
+fresh report-directory variables. Review recorded answers as well as automated
+checks; this lane does not qualify a real remote connection.

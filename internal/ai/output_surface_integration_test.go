@@ -57,6 +57,16 @@ func TestFlowerProviderSurfacePreservesOutputCapabilitiesWithoutDeliveryWorkflow
 		checkAbsent(string(body.Input), "Final deliverables:")
 		checkAbsent(string(body.Input), "FLOWER_STAGING_DIR")
 		checkAbsent(string(body.Input), "Task staging directory:")
+		for _, irrelevant := range []string{"AI runtime host", "user-selected device", "Runtime endpoint ID:", "Selecting a computer target"} {
+			if strings.Contains(body.Instructions+string(body.Input), irrelevant) {
+				t.Errorf("ordinary request contains device-location guidance: %q", irrelevant)
+			}
+			for _, tool := range body.Tools {
+				if strings.Contains(tool.Description, irrelevant) {
+					t.Errorf("%s introduces device-location guidance: %q", tool.Name, irrelevant)
+				}
+			}
+		}
 		for _, fact := range []string{work, "FLOWER_SCRATCH_DIR", "retained across turns", "task-file cleanup"} {
 			checkContains(string(body.Input), fact)
 		}

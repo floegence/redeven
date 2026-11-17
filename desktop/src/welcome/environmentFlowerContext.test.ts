@@ -290,7 +290,7 @@ describe('environment Flower context envelope', () => {
     const action = buildEnvironmentFlowerContextAction(environment, 'Local · Ready', 'This environment');
 
     expect(action.context[0]?.title).toBe('This environment');
-    expect(action.context[0]?.content).toContain('User-selected device: This environment');
+    expect(action.context[0]?.content).toContain('Selected environment: This environment');
   });
 
   it('maps gateway environments to runtime_gateway session source', () => {

@@ -237,15 +237,12 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 			return nil, fmt.Errorf("%w: repository rule source %q: %s", flruntime.ErrModelContextUnavailable, file.Path, file.ReadError)
 		}
 	}
-	runtimeLines := []string{"Tool execution environment: terminal_exec runs on the AI runtime host. A user-selected device may be different; selection does not route a command.", "- Working directory: " + workspace.Environment.WorkingDir}
+	runtimeLines := []string{"- Working directory: " + workspace.Environment.WorkingDir}
 	if r.projectDir != "" {
 		runtimeLines = append(runtimeLines, "- Project directory: "+r.projectDir+". This is an explicit task target, not the default working directory or a permission grant. Use explicit paths or a command's cwd when working in this project.")
 	}
 	if threadID := strings.TrimSpace(r.threadID); threadID != "" {
 		runtimeLines = append(runtimeLines, "Current thread ID: "+threadID)
-	}
-	if endpoint := strings.TrimSpace(r.endpointID); endpoint != "" {
-		runtimeLines = append(runtimeLines, "Runtime endpoint ID: "+endpoint)
 	}
 	if r.stateDir != "" && r.threadID != "" {
 		space, err := r.prepareTaskFilesContext(ctx)

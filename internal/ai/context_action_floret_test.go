@@ -175,7 +175,7 @@ func TestFloretContextProjectionKeepsEnvironmentRoutingMetadataWithoutResourceAu
 	if err != nil {
 		t.Fatalf("floretContextProjectionForInput: %v", err)
 	}
-	if len(projection.Context) != 2 || len(projection.References) != 1 {
+	if len(projection.Context) != 1 || len(projection.References) != 1 {
 		t.Fatalf("projection=%#v, want one item and one reference", projection)
 	}
 	metadata := contextSnapshotMetadata(t, projection.Context[0])

@@ -56,7 +56,7 @@ func floretContextProjectionForInput(input RunInput, authority *flowerCanonicalR
 		hasReference := true
 		metadata := contextActionBaseMetadata(action)
 		title := nonEmptyString(item.Title, "Submitted context")
-		instruction := "Facts supplied with this reference (routing hints do not establish execution location):"
+		instruction := "Facts supplied with this reference:"
 		switch strings.TrimSpace(item.Kind) {
 		case contextActionKindReferenceSnapshot:
 			snapshot := item.ReferenceSnapshot
@@ -141,8 +141,8 @@ func floretContextProjectionForInput(input RunInput, authority *flowerCanonicalR
 			projection.References = append(projection.References, reference)
 		}
 		if action.Source.Surface == contextActionSurfaceWelcomeEnv {
-			title = "User-selected device"
-			instruction = "This is the device selected by the user. It does not change the tool execution environment."
+			title = "Selected environment"
+			instruction = "Environment selected for this request:"
 		}
 		raw, err := json.Marshal(metadata)
 		if err != nil {
@@ -154,14 +154,6 @@ func floretContextProjectionForInput(input RunInput, authority *flowerCanonicalR
 		}
 		projection.Context = append(projection.Context, snapshot)
 	}
-	if action.Source.Surface == contextActionSurfaceWelcomeEnv {
-		routing, err := systemSkillFS.ReadFile("system_skills/redeven-environment/SKILL.md")
-		if err != nil {
-			return floretContextProjection{}, fmt.Errorf("load environment routing skill: %w", err)
-		}
-		projection.Context = append(projection.Context, flruntime.MessageContextItem{Kind: "environment_routing", Title: "Environment inspection routing", Text: string(routing)})
-	}
-
 	return projection, nil
 }
 
