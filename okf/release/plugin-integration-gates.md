@@ -35,6 +35,8 @@ or one original initialization bridge message, then forwards unchanged to the
 real Host/Worker over session HTTP. It changes theme during opening, samples frames,
 and checks retained DOM/input across modes and fresh identity after close.
 Reports bind package hashes and bundle identity; supervised cleanup is required.
+The driver retires its held restoration request when forwarding it once; cleanup
+must not evaluate the old frame after close/reopen. Release waits are bounded.
 
 Optional reviewed package fixtures use `REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES`
 with explicit package name and content/control/module selectors. The driver records

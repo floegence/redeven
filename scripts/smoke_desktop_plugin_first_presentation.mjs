@@ -62,6 +62,26 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
         let intercepted = false;
         const pattern = '**/assets/index-*.js';
         let restoringFrame;
+        const releaseRestoration = async () => {
+          // Retire the driver-owned request before forwarding it. A successfully
+          // restored document may already be destroyed when case cleanup runs.
+          const frame = restoringFrame;
+          restoringFrame = undefined;
+          if (!frame || frame.isDetached()) return;
+          let timer;
+          try {
+            await Promise.race([
+              frame.evaluate(() => {
+                const request = window.__heldInitialRequest;
+                delete window.__heldInitialRequest;
+                request?.();
+              }),
+              new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error(`Restoration release timed out for ${plugin.name}`)), 10000);
+              }),
+            ]);
+          } finally { clearTimeout(timer); }
+        };
         const handler = async route => {
           const request = route.request();
           if (!new URL(request.url()).hostname.endsWith('.localhost') || intercepted) return route.continue();
@@ -130,7 +150,7 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
             await page.screenshot({ path: path.join(reportRoot, `${plugin.name}-${colorScheme}-${delayKind}-waiting.png`) });
           }
           release();
-          if (restoringFrame) await restoringFrame.evaluate(() => { window.__heldInitialRequest(); delete window.__heldInitialRequest; });
+          await releaseRestoration();
           await surfaceWindow.locator('[data-plugin-surface-host][data-surface-instance-id]').waitFor();
           const iframe = await surfaceWindow.locator('iframe').elementHandle();
           const frame = await iframe.contentFrame();
@@ -202,7 +222,7 @@ export async function verifyPluginFirstPresentation(page, reportRoot) {
           throw new Error(`${plugin.name}, ${colorScheme}, ${delayKind}: ${error.message}`, { cause: error });
         } finally {
           release();
-          if (restoringFrame) await restoringFrame.evaluate(() => { window.__heldInitialRequest?.(); delete window.__heldInitialRequest; }).catch(() => {});
+          await releaseRestoration();
           if (intercepted) await handled;
           if (delayKind !== 'none') await page.unroute(pattern, handler);
         }
