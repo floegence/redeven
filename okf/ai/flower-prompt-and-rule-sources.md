@@ -3,25 +3,31 @@ type: AI Prompt Contract
 title: Flower prompt and rule sources
 tags: [ai, flower, prompts, context]
 lifecycle: contract
-reviewed_at: "2026-10-28"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Every Flower run profile shares one host English base prompt defining Redeven assistant identity, visual output and local delivery. Visual output uses the existing [inline HTML preview](../ui/flower-inline-media.md) contract when it communicates better than text; ordinary nonvisual answers remain text.
+Every Flower run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and runtime facts do not impose a general file-delivery workflow.
 
 # Contract
 
 `internal/ai/prompt_builder.go` is the sole source of the base system prompt.
 
-Existing direct WebGL guidance remains unchanged.
+The base describes [inline HTML preview](../ui/flower-inline-media.md) support and
+absolute-path Markdown link syntax, including angle brackets for spaces and
+parentheses. It supplies no report examples, default artifact requirement,
+task-category output policy or general tool-order preference. Existing authorized
+file previews own opening; references do not grant file access.
 
-Delivering a created or confirmed local file requires a clickable Markdown link
-with a clear file name or title and the full absolute path. Plain text or inline
-code cannot be the only delivery entry point. Destinations containing spaces or
-parentheses use angle brackets, such as `[Report](</workspace/report (final).html>)`.
-Paths must not be invented and links must not use `file://`. Paths inside commands
-and code examples may remain code. Existing authorized file previews own opening;
-this prompt rule does not change historical messages or file authorization.
+[Task-file context](flower-task-files.md) describes actual scratch/staging paths,
+environment variables, retention, cleanup and Fork ownership. It does not assign
+a final output destination. Tool descriptions own operation inputs, effects and
+constraints. `file_present` exposes an existing authorized regular file in the
+task file list; it neither creates files nor imposes a task completion step.
+
+[Work profiles](../architecture/flower-work-profiles.md) retain actual required
+domain results and submission interfaces. Optional results do not acquire a
+policy limiting artifacts to explicit user requests.
 
 Discovery checks symlinks and Git boundaries; incomplete discovery and context overflow fail admission rather than silently clipping facts.
 
@@ -29,16 +35,23 @@ Discovery checks symlinks and Git boundaries; incomplete discovery and context o
 
 There is no separate social or creative prompt path.
 
-Deterministic tests require the exact base prompt across all 18 permission, profile
-and allowlist combinations, pin reviewed tool-definition hashes, check file-delivery
-requirements and bound the prompt to 2,000 bytes.
+Deterministic tests check the shared base across all 18 permission, profile and
+allowlist combinations and bound it to 2,000 bytes. A Service integration test
+checks the final provider request, available file tools, runtime lifecycle facts
+and a text answer in the user-visible thread without generated files.
+HTML qualification accepts both explicit preview fences and complete documents
+in plain HTML fences, matching the existing renderer; source fragments remain code.
 
 Synthetic receipts never execute proposed tools; the Service lane runs inside disposable state. Skipped paid runs are not new model qualification, and historical scores do not establish quality for this prompt.
 
-The base prompt adds one short execution strategy: use the most direct tool/API/CLI,
-batch known steps with scripts, inspect UI state as needed, and use reported
-effects/current state after interruption. This stays within the existing 2,000-byte
-budget; it does not add a procedural checklist.
+The opt-in `TestE2E_FlowerOutputChoice` lane uses the configured DeepSeek profile
+and isolated synthetic workspaces. It records complete turns, provider requests,
+tool results and files for repeated supplied-data, source-research, open-ended,
+HTML and Markdown requests, including a file follow-up. Explicit deliverables
+check contents, task-list availability and actionable links. Other output forms
+require trace review; file counts alone are not a quality verdict. Set
+`REDEVEN_FLOWER_OUTPUT_CHOICE_E2E=1`, the existing prompt provider/source-state and
+fresh report-directory variables, and `REDEVEN_FLOWER_PROMPT_REPEATS` (1–5).
 
 Default discovery still has three computer entry points. Definitions allow loops,
 conditions and multiple pages within the existing budget. Selection/help responses
@@ -55,5 +68,7 @@ Redeven owns Flower's product identity, output guidance and tool adaptation. Pub
 - redeven:internal/ai/prompt_builder.go
 
 - redeven:internal/ai/prompt_builder_tool_routing_test.go
+- redeven:internal/ai/output_surface_integration_test.go
+- redeven:internal/ai/output_choice_qualification_test.go
 
 Managed skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.

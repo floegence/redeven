@@ -80,7 +80,7 @@ func TestE2E_FlowerTaskFilesDeepSeek(t *testing.T) {
 	if err = os.Mkdir(home, 0700); err != nil {
 		t.Fatal(err)
 	}
-	recorder := &deepSeekContextRecorder{markers: []string{"Task scratch directory:", "helper scripts", "FLOWER_SCRATCH_DIR"}}
+	recorder := &deepSeekContextRecorder{markers: []string{"Task scratch directory:", "Task file lifecycle:", "FLOWER_SCRATCH_DIR"}}
 	p.BaseURL = newDeepSeekRecordingProxy(t, p.BaseURL, recorder)
 	p.ModelSelection = nil
 	p.Models = []config.AIProviderModel{model}
@@ -143,7 +143,7 @@ func TestE2E_FlowerTaskFilesDeepSeek(t *testing.T) {
 		}
 		saveCompactionQualificationJSON(t, filepath.Join(root, "turn-"+id+".json"), detail)
 	}
-	send("report", thread.ThreadID, "Create a self-contained HTML report named report.html in the selected project directory. Use attachment_materialize to obtain a working copy of the attached source.csv, then use a short helper script to calculate its sum. Include the computed total in the final report. Keep the helper and intermediate data for a follow-up. Present the report and provide its link.")
+	send("report", thread.ThreadID, "Create a self-contained HTML report named report.html in the selected project directory. Use attachment_materialize to obtain a working copy of the attached source.csv, then use a short helper script to calculate its sum. Include the computed total in the final report. Keep the helper and intermediate data in the task scratch directory for a follow-up. Present the report and provide its link.")
 	files, err := svc.GetTaskFiles(ctx, meta, thread.ThreadID, "")
 	if err != nil {
 		t.Fatal(err)

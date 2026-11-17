@@ -225,7 +225,7 @@ func TestForkWorkingFilesContextAndAtomicPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"source", "not a historical filesystem snapshot", "earlier ancestors", "Project files", "internally"} {
+	for _, want := range []string{"source", "not a historical filesystem snapshot", "earlier ancestors", "outside this task's authority", "existing shared locations"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing fork context %q: %s", want, text)
 		}

@@ -2336,7 +2336,7 @@
               "storage",
               "tools"
             ],
-            "summary": "Runtime scratch/staging holds intermediates,requested destination holds final deliverables. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.",
+            "summary": "Runtime scratch/staging provides task-owned working storage retained across turns and subject to cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.",
             "section_count": 3
           },
           {
@@ -2977,7 +2977,7 @@
               "flower",
               "prompts"
             ],
-            "summary": "Every Flower run profile shares one host English base prompt defining Redeven assistant identity, visual output and local delivery. Visual output uses the existing [inline HTML preview](../ui/flower-inline-media.md) contract when it communicates better than text; ordinary nonvisual answers remain text.",
+            "summary": "Every Flower run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and runtime facts do not impose a general file-delivery workflow.",
             "section_count": 3
           },
           {
@@ -8004,7 +8004,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-10-28",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "ai",
           "context",
@@ -8014,15 +8014,15 @@
         "title": "Flower prompt and rule sources",
         "type": "AI Prompt Contract"
       },
-      "body_length": 3156,
-      "summary": "Every Flower run profile shares one host English base prompt defining Redeven assistant identity, visual output and local delivery. Visual output uses the existing [inline HTML preview](../ui/flower-inline-media.md) contract when it communicates better than text; ordinary nonvisual answers remain text.",
+      "body_length": 4232,
+      "summary": "Every Flower run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and runtime facts do not impose a general file-delivery workflow.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "`internal/ai/prompt_builder.go` is the sole source of the base system prompt.\n\nExisting direct WebGL guidance remains unchanged.\n\nDelivering a created or confirmed local file requires a clickable Markdown link\nwith a clear file name or title and the full absolute path. Plain text or inline\ncode cannot be the only delivery entry point. Destinations containing spaces or\nparentheses use angle brackets, such as `[Report](\u003c/workspace/report (final).html\u003e)`.\nPaths must not be invented and links must not use `file://`. Paths inside commands\nand code examples may remain code. Existing authorized file previews own opening;\nthis prompt rule does not change historical messages or file authorization.\n\nDiscovery checks symlinks and Git boundaries; incomplete discovery and context overflow fail admission rather than silently clipping facts.\n\n[Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.\n\nThere is no separate social or creative prompt path.\n\nDeterministic tests require the exact base prompt across all 18 permission, profile\nand allowlist combinations, pin reviewed tool-definition hashes, check file-delivery\nrequirements and bound the prompt to 2,000 bytes.\n\nSynthetic receipts never execute proposed tools; the Service lane runs inside disposable state. Skipped paid runs are not new model qualification, and historical scores do not establish quality for this prompt.\n\nThe base prompt adds one short execution strategy: use the most direct tool/API/CLI,\nbatch known steps with scripts, inspect UI state as needed, and use reported\neffects/current state after interruption. This stays within the existing 2,000-byte\nbudget; it does not add a procedural checklist.\n\nDefault discovery still has three computer entry points. Definitions allow loops,\nconditions and multiple pages within the existing budget. Selection/help responses\nown exact signatures, snapshot shape, document-bound refs, automatic image output,\nbackend-specific coordinates and download handoff. Historical primitive consumers\nretain executable contracts under current permissions.",
-          "char_count": 2235
+          "body": "`internal/ai/prompt_builder.go` is the sole source of the base system prompt.\n\nThe base describes [inline HTML preview](../ui/flower-inline-media.md) support and\nabsolute-path Markdown link syntax, including angle brackets for spaces and\nparentheses. It supplies no report examples, default artifact requirement,\ntask-category output policy or general tool-order preference. Existing authorized\nfile previews own opening; references do not grant file access.\n\n[Task-file context](flower-task-files.md) describes actual scratch/staging paths,\nenvironment variables, retention, cleanup and Fork ownership. It does not assign\na final output destination. Tool descriptions own operation inputs, effects and\nconstraints. `file_present` exposes an existing authorized regular file in the\ntask file list; it neither creates files nor imposes a task completion step.\n\n[Work profiles](../architecture/flower-work-profiles.md) retain actual required\ndomain results and submission interfaces. Optional results do not acquire a\npolicy limiting artifacts to explicit user requests.\n\nDiscovery checks symlinks and Git boundaries; incomplete discovery and context overflow fail admission rather than silently clipping facts.\n\n[Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.\n\nThere is no separate social or creative prompt path.\n\nDeterministic tests check the shared base across all 18 permission, profile and\nallowlist combinations and bound it to 2,000 bytes. A Service integration test\nchecks the final provider request, available file tools, runtime lifecycle facts\nand a text answer in the user-visible thread without generated files.\nHTML qualification accepts both explicit preview fences and complete documents\nin plain HTML fences, matching the existing renderer; source fragments remain code.\n\nSynthetic receipts never execute proposed tools; the Service lane runs inside disposable state. Skipped paid runs are not new model qualification, and historical scores do not establish quality for this prompt.\n\nThe opt-in `TestE2E_FlowerOutputChoice` lane uses the configured DeepSeek profile\nand isolated synthetic workspaces. It records complete turns, provider requests,\ntool results and files for repeated supplied-data, source-research, open-ended,\nHTML and Markdown requests, including a file follow-up. Explicit deliverables\ncheck contents, task-list availability and actionable links. Other output forms\nrequire trace review; file counts alone are not a quality verdict. Set\n`REDEVEN_FLOWER_OUTPUT_CHOICE_E2E=1`, the existing prompt provider/source-state and\nfresh report-directory variables, and `REDEVEN_FLOWER_PROMPT_REPEATS` (1–5).\n\nDefault discovery still has three computer entry points. Definitions allow loops,\nconditions and multiple pages within the existing budget. Selection/help responses\nown exact signatures, snapshot shape, document-bound refs, automatic image output,\nbackend-specific coordinates and download handoff. Historical primitive consumers\nretain executable contracts under current permissions.",
+          "char_count": 3199
         },
         {
           "id": "boundaries",
@@ -8035,17 +8035,29 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- redeven:internal/ai/prompt_builder.go\n\n- redeven:internal/ai/prompt_builder_tool_routing_test.go\n\nManaged skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.",
-          "char_count": 272
+          "body": "- redeven:internal/ai/prompt_builder.go\n\n- redeven:internal/ai/prompt_builder_tool_routing_test.go\n- redeven:internal/ai/output_surface_integration_test.go\n- redeven:internal/ai/output_choice_qualification_test.go\n\nManaged skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.",
+          "char_count": 387
         }
       ],
-      "snippet": "Every Flower run profile shares one host English base prompt defining Redeven assistant identity, visual output and local delivery. Visual output uses the existing [inline HTML preview](../ui/flower-inline-media.md) contract when it communi",
+      "snippet": "Every Flower run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and r",
       "links": [
         {
           "label": "Agent Plugin skills",
           "path": "ai/flower-agent-plugins.md",
           "concept_id": "ai.flower-agent-plugins",
           "title": "Flower Agent Plugins"
+        },
+        {
+          "label": "Task-file context",
+          "path": "ai/flower-task-files.md",
+          "concept_id": "ai.flower-task-files",
+          "title": "Flower working files and deliverables"
+        },
+        {
+          "label": "Work profiles",
+          "path": "architecture/flower-work-profiles.md",
+          "concept_id": "architecture.flower-work-profiles",
+          "title": "Flower work profiles and installed-plugin Agent work"
         },
         {
           "label": "storage ownership",
@@ -8201,7 +8213,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "files",
           "flower",
@@ -8212,15 +8224,15 @@
         "title": "Flower working files and deliverables",
         "type": "AI Runtime Contract"
       },
-      "body_length": 5052,
-      "summary": "Runtime scratch/staging holds intermediates,requested destination holds final deliverables. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.",
+      "body_length": 5350,
+      "summary": "Runtime scratch/staging provides task-owned working storage retained across turns and subject to cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Placement and authority\n\nStateDir/task-files/ThreadID/{scratch,staging},absolute roots shared by admission/context. Finals use user project/destination regardless of temporary cwd. System placement overrides skill suggestions without filename heuristics/grants;source/build paths unchanged. Children get FLOWER_SCRATCH_DIR/STAGING_DIR,not OUTPUT_DIR;HOME/cwd/cache/TMPDIR unchanged. Reject escaping links/siblings without blanket external allowlist.\n\n## Fork and recovery\n\nFork copies current scratch/staging even historical cut,not snapshots;final/project shared. Gate source admission/cleanup,cancellably drain/reject unreaped processes. Rooted bounded copy preserves executable bits,checks identity/size/time/final tree,rejects external/hard links/special types,renames only completed private stage. Unadmitted invisible;canonical replay finishes publication without recopying edits. Source markers survive cleanup until deletion/recover context. Recheck owner before failed-copy removal. Startup/periodic50names batches skip in-flight,remove stages/marked forks lacking settings;orphan actions share gate. Retry same canonical ID/fresh copy. Nested ancestor suffix mapping,no history rewrite;ancestor cleanup preserves descendants.\n\n## Delivery and discovery\n\nfile_present validates/hashes authorized regular files outside app state with identity/size/mtime,cancellable;returns path/title/MIME/size/hash/time/endpoint/thread/turn/run,no move. Canonical successful results50/page,32KiB/record retain restart/Fork,no crawl/ledger. Availability checks size/mtime,not historical rehash;missing/changed/unavailable observational. Default deliveries/uploads,Process files separates temporary/tool images without retention change. Controller pages50/128byte preview through empty/search until cursor end,viewport-driven;initial sources may parallelize then serialize. Repeated cursor Retry,temporary/child preview pauses,no fullView scan. Same-owner refresh retains rows/focus/scroll,partial successes survive;scope/close abort+fence discovery/preview/download reads. Dialog bounds/keys/focus retained;query/filter/scroll on close,folder handoff closes. Env rich renderers;Desktop image/PDF/text/Markdown/opaqueHTML,other Download.\n\nloadTaskFile validates endpoint and authority every256KiB,version/offset drift rejects,preview20MiB/download streams. Desktop exact endpoint/query/cancel;Blob memory costs remain,no original publication by read.\n\n## Downloads and panel\n\nEnqueue before destination in one Shell Downloads owner(Env topbar/Desktop companion). Validated chunks for task files,attachment reader for uploads/images. Retry exact original source/thread/runtime,metadata no URL/Blob. Manager owns destination/progress/cancel/error/retry/finalization. Navigation stops previews,not admitted downloads;active download blocks cleanup. Late result cannot undo cancel,finalization cannot cancel. Native Reveal/Open,browser explicit handoff;retain until Shell exit/Clear finished,no OS import.\n\nShared title/close/search/refresh,filters only multiple known kinds,removed choice→All. No ambiguous totals/empty headers/manual paging;delivered=file_present. Preserve same-name image identity/time. Rows origin/size/lazy thumb/exceptional state,no success badge/MIME params/IDs/absolute tooltip path;paths action-only. Phone wraps with accessible controls. Temporary view only if present,Back/preview/confirmed cleanup,Process files no blanket delete. Restore scroll/focus,active work/downloads block;failed page Retry beside data,body-only scroll,locales/loading continuity.\n\n## Cleanup/deletion\n\nList\u003c=200after10000entries with truncation/lower bound. Confirmed RWX cleanup pins roots/rejects links/checks opened identity,path alone grants nothing. Canonical active/queued/input/work/unreaped terminals block. Delete settles work/stops owned terminals,force explicitly cancels. Resume settings cleanup only after Summary ErrThreadDeleted. Maintenance50settings/pass/bounded waits,advance failure/retry next cycle. Files before product/child records,anchors last. Preserve uploads/images;delete releases claims while canonical queue/fork/ref retention remains. Finals excluded,archive no deletion/TTL,disclose project-local state.",
-          "char_count": 4229
+          "body": "## Placement and authority\n\nStateDir/task-files/ThreadID/{scratch,staging},absolute roots shared by admission/context. Context supplies paths, environment variables and cleanup facts without assigning output destinations or prescribing file creation. Children get FLOWER_SCRATCH_DIR/STAGING_DIR,not OUTPUT_DIR;HOME/cwd/cache/TMPDIR unchanged. Reject escaping links/siblings without blanket external allowlist. File presentation accepts authorized regular files outside application state; scratch/staging cannot be presented as retained deliveries.\n\n## Fork and recovery\n\nFork copies current scratch/staging even historical cut,not snapshots;final/project shared. Model context states the independent-copy identity, relative-path mapping and ancestor access boundary without prescribing a communication workflow. Gate source admission/cleanup,cancellably drain/reject unreaped processes. Rooted bounded copy preserves executable bits,checks identity/size/time/final tree,rejects external/hard links/special types,renames only completed private stage. Unadmitted invisible;canonical replay finishes publication without recopying edits. Source markers survive cleanup until deletion/recover context. Recheck owner before failed-copy removal. Startup/periodic50names batches skip in-flight,remove stages/marked forks lacking settings;orphan actions share gate. Retry same canonical ID/fresh copy. Nested ancestor suffix mapping,no history rewrite;ancestor cleanup preserves descendants.\n\n## Delivery and discovery\n\nfile_present validates/hashes authorized regular files outside app state with identity/size/mtime,cancellable;returns path/title/MIME/size/hash/time/endpoint/thread/turn/run,no move. Canonical successful results50/page,32KiB/record retain restart/Fork,no crawl/ledger. Availability checks size/mtime,not historical rehash;missing/changed/unavailable observational. Default deliveries/uploads,Process files separates temporary/tool images without retention change. Controller pages50/128byte preview through empty/search until cursor end,viewport-driven;initial sources may parallelize then serialize. Repeated cursor Retry,temporary/child preview pauses,no fullView scan. Same-owner refresh retains rows/focus/scroll,partial successes survive;scope/close abort+fence discovery/preview/download reads. Dialog bounds/keys/focus retained;query/filter/scroll on close,folder handoff closes. Env rich renderers;Desktop image/PDF/text/Markdown/opaqueHTML,other Download.\n\nloadTaskFile validates endpoint and authority every256KiB,version/offset drift rejects,preview20MiB/download streams. Desktop exact endpoint/query/cancel;Blob memory costs remain,no original publication by read.\n\n## Downloads and panel\n\nEnqueue before destination in one Shell Downloads owner(Env topbar/Desktop companion). Validated chunks for task files,attachment reader for uploads/images. Retry exact original source/thread/runtime,metadata no URL/Blob. Manager owns destination/progress/cancel/error/retry/finalization. Navigation stops previews,not admitted downloads;active download blocks cleanup. Late result cannot undo cancel,finalization cannot cancel. Native Reveal/Open,browser explicit handoff;retain until Shell exit/Clear finished,no OS import.\n\nShared title/close/search/refresh,filters only multiple known kinds,removed choice→All. No ambiguous totals/empty headers/manual paging;delivered=file_present. Preserve same-name image identity/time. Rows origin/size/lazy thumb/exceptional state,no success badge/MIME params/IDs/absolute tooltip path;paths action-only. Phone wraps with accessible controls. Temporary view only if present,Back/preview/confirmed cleanup,Process files no blanket delete. Restore scroll/focus,active work/downloads block;failed page Retry beside data,body-only scroll,locales/loading continuity.\n\n## Cleanup/deletion\n\nList\u003c=200after10000entries with truncation/lower bound. Confirmed RWX cleanup pins roots/rejects links/checks opened identity,path alone grants nothing. Canonical active/queued/input/work/unreaped terminals block. Delete settles work/stops owned terminals,force explicitly cancels. Resume settings cleanup only after Summary ErrThreadDeleted. Maintenance50settings/pass/bounded waits,advance failure/retry next cycle. Files before product/child records,anchors last. Preserve uploads/images;delete releases claims while canonical queue/fork/ref retention remains. Finals excluded,archive no deletion/TTL,disclose project-local state.",
+          "char_count": 4473
         },
         {
           "id": "boundaries",
@@ -8233,12 +8245,18 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "task_files/conversation_files tests and both-host browser suites cover provenance/restart/partial reads/identity/cleanup. Opt-in real deepseek-flash task_files_qualification uses isolated unchanged config/secrets and checks cross-turn/Fork/ancestor cleanup/restart/finals.",
-          "char_count": 272
+          "body": "task_files/conversation_files tests and both-host browser suites cover provenance/restart/partial reads/identity/cleanup. Opt-in real deepseek-flash task_files_qualification uses isolated unchanged config/secrets and checks explicitly requested scratch placement, cross-turn/Fork/ancestor cleanup/restart/finals.",
+          "char_count": 312
         }
       ],
-      "snippet": "Runtime scratch/staging holds intermediates,requested destination holds final deliverables. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mi",
+      "snippet": "Runtime scratch/staging provides task-owned working storage retained across turns and subject to cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never",
       "backlinks": [
+        {
+          "label": "Flower prompt and rule sources",
+          "path": "ai/flower-prompt-and-rule-sources.md",
+          "concept_id": "ai.flower-prompt-and-rule-sources",
+          "title": "Flower prompt and rule sources"
+        },
         {
           "label": "AI terminal tool runtime",
           "path": "ai/terminal-tool-runtime.md",
@@ -11219,7 +11237,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-10",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "flower",
           "ownership",
@@ -11228,15 +11246,15 @@
         "title": "Flower work profiles and installed-plugin Agent work",
         "type": "Architecture Contract"
       },
-      "body_length": 3878,
+      "body_length": 3929,
       "summary": "Flower uses one owner-bound profile to adapt ordinary conversations, Tessiven, plugin authoring and workflow work to canonical Floret. Domain stores own results and lifecycle; profiles never grant authority. One declarative catalog scopes tools, skills and required results; live owner checks remain mandatory.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "flowerwork resolves one owner-bound thread profile: plugin authoring, Tessiven design, workflow design/execution or plugin analysis. Profiles supply guidance, tools, skills, result contracts and context references. Product stores retain lifecycle; Floret retains history, without a parallel ledger. Ordinary chats expose no owner-specific tools.\n\nOne profile catalog drives tool scoping, model-visible skill discovery and explicit skill activation. A new declared capability needs no business-name branch in these selectors. Owner adapters still validate live domain ownership; declarations never grant permission. Resolve work once when collecting a model-context snapshot and fail closed on an unavailable or conflicting owner.\n\nTyped result contracts declare kind, requirement, submission tool and domain guidance in canonical model context. Interactive discussion may finish without an artifact; existing Tessiven and ReDevPlugin owners validate their own versions/packages. Automated node results are required: the existing publication boundary validates the submitted candidate against the pinned node schema after canonical completion. Missing/invalid results fail; failed or unknown canonical turns never publish a candidate as successful. No extra turn lifecycle or artifact database is introduced.\n\nDesign reads/saves drafts without enabling execution. Reopening a workflow designer reads its retained thread binding; it never resubmits creation using changed title or permission settings. Workflow controls own run threads, rejecting ordinary chat mutation/fork/retry/queue/goal/subagent/computer/upload takeover. Tools recheck permissions and the original grant. Unattended Floret disables user input; optional Goal and all built-ins obey the exact final allowlist.\n\nInstalled plugins use published agent.work through the platform bridge. Retain its exact binding; revalidate instance/fingerprint/revisions/permissions/expiry before continuation. Plugin owner fields/new bindings cannot renew authority. Each request creates visible host review and permits at most one run after user model/directory selection and authorization. Analysis uses provided materials without arbitrary tool grants; author preview cannot borrow installed-host authority.\n\nPlugin analysis results must also fit the published agent.work response schema. Submission and canonical publication validate the stored JSON representation, including persistence escaping, through the upstream validator; maxLength counts Unicode characters, not UTF-8 bytes. Rejected submissions retain no candidate and return schema feedback for correction. Ordinary workflow submission keeps its 65,536-byte limit. Reads deliver valid retained results intact; a completed historical run with an undeliverable or missing result returns WORK_UNAVAILABLE without rewriting history or replaying work.",
-          "char_count": 2860
+          "body": "flowerwork resolves one owner-bound thread profile: plugin authoring, Tessiven design, workflow design/execution or plugin analysis. Profiles supply guidance, tools, skills, result contracts and context references. Product stores retain lifecycle; Floret retains history, without a parallel ledger. Ordinary chats expose no owner-specific tools.\n\nOne profile catalog drives tool scoping, model-visible skill discovery and explicit skill activation. A new declared capability needs no business-name branch in these selectors. Owner adapters still validate live domain ownership; declarations never grant permission. Resolve work once when collecting a model-context snapshot and fail closed on an unavailable or conflicting owner.\n\nTyped result contracts declare kind, requirement, submission tool and domain guidance in canonical model context. Optional results add no general artifact-creation policy; submission tools describe available interfaces. Existing Tessiven and ReDevPlugin owners validate their own versions/packages. Automated node results are required: the existing publication boundary validates the submitted candidate against the pinned node schema after canonical completion. Missing/invalid results fail; failed or unknown canonical turns never publish a candidate as successful. No extra turn lifecycle or artifact database is introduced.\n\nDesign reads/saves drafts without enabling execution. Reopening a workflow designer reads its retained thread binding; it never resubmits creation using changed title or permission settings. Workflow controls own run threads, rejecting ordinary chat mutation/fork/retry/queue/goal/subagent/computer/upload takeover. Tools recheck permissions and the original grant. Unattended Floret disables user input; optional Goal and all built-ins obey the exact final allowlist.\n\nInstalled plugins use published agent.work through the platform bridge. Retain its exact binding; revalidate instance/fingerprint/revisions/permissions/expiry before continuation. Plugin owner fields/new bindings cannot renew authority. Each request creates visible host review and permits at most one run after user model/directory selection and authorization. Analysis uses provided materials without arbitrary tool grants; author preview cannot borrow installed-host authority.\n\nPlugin analysis results must also fit the published agent.work response schema. Submission and canonical publication validate the stored JSON representation, including persistence escaping, through the upstream validator; maxLength counts Unicode characters, not UTF-8 bytes. Rejected submissions retain no candidate and return schema feedback for correction. Ordinary workflow submission keeps its 65,536-byte limit. Reads deliver valid retained results intact; a completed historical run with an undeliverable or missing result returns WORK_UNAVAILABLE without rewriting history or replaying work.",
+          "char_count": 2911
         },
         {
           "id": "boundaries",
@@ -11255,6 +11273,12 @@
       ],
       "snippet": "Flower uses one owner-bound profile to adapt ordinary conversations, Tessiven, plugin authoring and workflow work to canonical Floret. Domain stores own results and lifecycle; profiles never grant authority. One declarative catalog scopes t",
       "backlinks": [
+        {
+          "label": "Flower prompt and rule sources",
+          "path": "ai/flower-prompt-and-rule-sources.md",
+          "concept_id": "ai.flower-prompt-and-rule-sources",
+          "title": "Flower prompt and rule sources"
+        },
         {
           "label": "Scheduled workflows and shared Flower work",
           "path": "architecture/automation-workflows.md",
@@ -25263,5 +25287,5 @@
       ]
     }
   ],
-  "source_sha256": "576c05ef0122772c88486fa4fc3bebd3c7764fe76cf15e420e0548915b6b7a8b"
+  "source_sha256": "797d4c16f0af5f1952e52f3561c28c0bccc2ef1be0e53d92c849b23fb04ef885"
 }

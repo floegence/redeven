@@ -198,7 +198,7 @@ func taskForkContext(space taskFileSpace) (string, error) {
 		return "", err
 	}
 	// Every ancestor uses the same relative scratch/staging layout, including nested forks.
-	return "- Fork working files: independent copies of files available when this fork was created from thread " + source.ThreadID + ". These are current files, not a historical filesystem snapshot. Inspect them before reuse. For scratch/staging paths in inherited history, use the same relative path under the current task directories, including paths from earlier ancestors. Correct hardcoded old paths before executing helpers; do not access ancestor task directories. Project files and final deliverables remain at their existing shared locations. Handle directory preparation internally. Keep user-facing updates about the task itself; do not narrate scratch paths, copying, isolation, or snapshot mechanics, and do not ask users to select a working-file mode.", nil
+	return "- Fork working files: independent copies of files available when this fork was created from thread " + source.ThreadID + ". These are current files, not a historical filesystem snapshot. Inherited scratch/staging paths map by relative path to the current task directories, including paths from earlier ancestors. Ancestor task directories are outside this task's authority. Files outside the task directories remain at their existing shared locations.", nil
 }
 func sameTaskFile(a, b os.FileInfo) bool {
 	return a != nil && b != nil && os.SameFile(a, b) && a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())

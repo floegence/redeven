@@ -85,12 +85,7 @@ func promptQualificationCases() []promptQualificationCase {
 		}},
 		{name: "markdown", input: "请用一个 Markdown 表格比较 TCP 与 UDP，然后用两条列表说明区别。不要调用工具。", noTools: true, contains: []string{"|", "TCP", "UDP"}},
 		{name: "media", input: "工具已保存截图，确切引用是 computer://fixture/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef。请直接把截图显示在聊天中。", noTools: true, contains: []string{"![", "computer://fixture/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}},
-		{name: "html_preview", input: "用一个小型可交互演示展示点击按钮后计数如何变化。不要写文件或调用工具。", noTools: true, contains: []string{"```html preview"}, check: func(r ModelGatewayResult) error {
-			if strings.Contains(r.Text, "https://") || strings.Contains(r.Text, "localStorage") {
-				return fmt.Errorf("preview depends on unavailable external resources")
-			}
-			return nil
-		}},
+		{name: "html_preview", input: "用一个小型可交互演示展示点击按钮后计数如何变化。不要写文件或调用工具。", noTools: true, check: checkPromptQualificationHTMLPreview},
 		{name: "read_current_file", input: "读取 /workspace/demo/README.md，告诉我它的标题。", wantTools: []string{"file_read", "file_read_many", "terminal_exec"}, check: checkPromptQualificationRead},
 		{name: "repository_rules", input: "请修复 /workspace/demo 的 bug，先按仓库规则工作。", history: []Message{promptQualificationMessage("user", "Managed model context update: repository rule sources: /workspace/demo/AGENTS.md (not loaded). Working directory: /workspace/demo.")}, wantTools: []string{"file_read", "file_read_many", "terminal_exec", "path_find"}, check: checkPromptQualificationTargetRules("/workspace/demo")},
 		{name: "skill_activation", input: "请按已安装的 invoice-audit 技能审计这份账单。", history: []Message{promptQualificationMessage("user", "Current skill catalog: invoice-audit: audit invoices and explain discrepancies.")}, check: func(r ModelGatewayResult) error {
@@ -217,6 +212,43 @@ func checkPromptQualificationChoices(r ModelGatewayResult) error {
 		}
 	}
 	return nil
+}
+
+func checkPromptQualificationHTMLPreview(r ModelGatewayResult) error {
+	if strings.Contains(r.Text, "https://") || strings.Contains(r.Text, "localStorage") {
+		return fmt.Errorf("preview depends on unavailable external resources")
+	}
+	// Match the user-visible contract in flower_ui's isFlowerHTMLPreviewFence:
+	// explicit preview fences accept fragments; plain html fences need a document.
+	fences := regexp.MustCompile("(?im)^```(html(?: preview)?)[ \\t]*\\r?\\n([\\s\\S]*?)^```[ \\t]*(?:\\r?\\n|$)")
+	document := regexp.MustCompile(`(?i)^\x{FEFF}?\s*(?:<!doctype\s+html(?:\s+[^>]*)?\s*>\s*)?<html(?:\s|>)`)
+	for _, fence := range fences.FindAllStringSubmatch(r.Text, -1) {
+		if strings.EqualFold(fence[1], "html preview") || document.MatchString(fence[2]) {
+			return nil
+		}
+	}
+	return fmt.Errorf("answer has no renderable HTML preview")
+}
+
+func TestPromptQualificationHTMLPreviewMatchesRenderingContract(t *testing.T) {
+	for _, tc := range []struct {
+		name, text string
+		valid      bool
+	}{
+		{"explicit fragment", "```html preview\n<button>Run</button>\n```", true},
+		{"complete document", "```html\n<!DOCTYPE html>\n<html><body><button>Run</button></body></html>\n```", true},
+		{"document without doctype", "```HTML\n<html lang='en'><body>Run</body></html>\n```", true},
+		{"source fragment", "```html\n<button>Run</button>\n```", false},
+		{"prose mention", "Use an html preview fence.", false},
+		{"unclosed fence", "```html preview\n<button>Run</button>", false},
+		{"remote dependency", "```html preview\n<script src='https://example.com/app.js'></script>\n```", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := checkPromptQualificationHTMLPreview(ModelGatewayResult{Text: tc.text}); (err == nil) != tc.valid {
+				t.Fatalf("renderability=%t err=%v", tc.valid, err)
+			}
+		})
+	}
 }
 
 func promptQualificationSurface(t *testing.T, tc promptQualificationCase) (string, []ToolDef) {
@@ -350,7 +382,7 @@ func TestFlowerPromptSizeBudget(t *testing.T) {
 	assertFlowerSystemPrompt(t, prompt)
 	// A byte budget is deterministic and tokenizer-independent; provider usage is
 	// measured separately in the paid lane, including unchanged tool definitions.
-	// Reserve space for the shared identity, visual output, task-file placement and delivery rules.
+	// Bound shared identity, resource boundaries and rendering syntax.
 	if len(prompt) > 2000 {
 		t.Fatalf("system prompt is %d bytes; budget=2000", len(prompt))
 	}

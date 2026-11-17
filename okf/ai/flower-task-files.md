@@ -3,21 +3,21 @@ type: AI Runtime Contract
 title: Flower working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Runtime scratch/staging holds intermediates,requested destination holds final deliverables. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
+Runtime scratch/staging provides task-owned working storage retained across turns and subject to cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
 
 # Contract
 
 ## Placement and authority
 
-StateDir/task-files/ThreadID/{scratch,staging},absolute roots shared by admission/context. Finals use user project/destination regardless of temporary cwd. System placement overrides skill suggestions without filename heuristics/grants;source/build paths unchanged. Children get FLOWER_SCRATCH_DIR/STAGING_DIR,not OUTPUT_DIR;HOME/cwd/cache/TMPDIR unchanged. Reject escaping links/siblings without blanket external allowlist.
+StateDir/task-files/ThreadID/{scratch,staging},absolute roots shared by admission/context. Context supplies paths, environment variables and cleanup facts without assigning output destinations or prescribing file creation. Children get FLOWER_SCRATCH_DIR/STAGING_DIR,not OUTPUT_DIR;HOME/cwd/cache/TMPDIR unchanged. Reject escaping links/siblings without blanket external allowlist. File presentation accepts authorized regular files outside application state; scratch/staging cannot be presented as retained deliveries.
 
 ## Fork and recovery
 
-Fork copies current scratch/staging even historical cut,not snapshots;final/project shared. Gate source admission/cleanup,cancellably drain/reject unreaped processes. Rooted bounded copy preserves executable bits,checks identity/size/time/final tree,rejects external/hard links/special types,renames only completed private stage. Unadmitted invisible;canonical replay finishes publication without recopying edits. Source markers survive cleanup until deletion/recover context. Recheck owner before failed-copy removal. Startup/periodic50names batches skip in-flight,remove stages/marked forks lacking settings;orphan actions share gate. Retry same canonical ID/fresh copy. Nested ancestor suffix mapping,no history rewrite;ancestor cleanup preserves descendants.
+Fork copies current scratch/staging even historical cut,not snapshots;final/project shared. Model context states the independent-copy identity, relative-path mapping and ancestor access boundary without prescribing a communication workflow. Gate source admission/cleanup,cancellably drain/reject unreaped processes. Rooted bounded copy preserves executable bits,checks identity/size/time/final tree,rejects external/hard links/special types,renames only completed private stage. Unadmitted invisible;canonical replay finishes publication without recopying edits. Source markers survive cleanup until deletion/recover context. Recheck owner before failed-copy removal. Startup/periodic50names batches skip in-flight,remove stages/marked forks lacking settings;orphan actions share gate. Retry same canonical ID/fresh copy. Nested ancestor suffix mapping,no history rewrite;ancestor cleanup preserves descendants.
 
 ## Delivery and discovery
 
@@ -41,4 +41,4 @@ Legacy tmp/task-evidence names prove no ownership:explicit inspect/delete only,n
 
 # Evidence
 
-task_files/conversation_files tests and both-host browser suites cover provenance/restart/partial reads/identity/cleanup. Opt-in real deepseek-flash task_files_qualification uses isolated unchanged config/secrets and checks cross-turn/Fork/ancestor cleanup/restart/finals.
+task_files/conversation_files tests and both-host browser suites cover provenance/restart/partial reads/identity/cleanup. Opt-in real deepseek-flash task_files_qualification uses isolated unchanged config/secrets and checks explicitly requested scratch placement, cross-turn/Fork/ancestor cleanup/restart/finals.

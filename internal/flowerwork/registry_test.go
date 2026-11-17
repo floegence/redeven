@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/floegence/redeven/internal/session"
@@ -70,6 +71,18 @@ func TestResultContractPreservesDiscussionAndDomainValidation(t *testing.T) {
 	calls := 0
 	if err := required.Validate([]byte(`{}`), func(json.RawMessage) error { calls++; return invalid }); !errors.Is(err, invalid) || calls != 1 {
 		t.Fatalf("domain validator: calls=%d err=%v", calls, err)
+	}
+}
+
+func TestResultGuidanceDescribesDomainRequirements(t *testing.T) {
+	optional := ResultContract{Kind: "artifact", SubmissionTool: "publish", Description: "Publication validates the package."}
+	if got := optional.Guidance(); got != "Result contract: artifact. Submission tool: publish. Publication validates the package." {
+		t.Fatalf("optional result acquired a task policy: %q", got)
+	}
+	required := optional
+	required.Required = true
+	if !strings.Contains(required.Guidance(), "A structured result is required before this work can succeed.") {
+		t.Fatal("required publication contract disappeared")
 	}
 }
 

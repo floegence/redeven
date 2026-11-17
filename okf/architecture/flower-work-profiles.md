@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Flower work profiles and installed-plugin Agent work
 tags: [flower, ownership, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ flowerwork resolves one owner-bound thread profile: plugin authoring, Tessiven d
 
 One profile catalog drives tool scoping, model-visible skill discovery and explicit skill activation. A new declared capability needs no business-name branch in these selectors. Owner adapters still validate live domain ownership; declarations never grant permission. Resolve work once when collecting a model-context snapshot and fail closed on an unavailable or conflicting owner.
 
-Typed result contracts declare kind, requirement, submission tool and domain guidance in canonical model context. Interactive discussion may finish without an artifact; existing Tessiven and ReDevPlugin owners validate their own versions/packages. Automated node results are required: the existing publication boundary validates the submitted candidate against the pinned node schema after canonical completion. Missing/invalid results fail; failed or unknown canonical turns never publish a candidate as successful. No extra turn lifecycle or artifact database is introduced.
+Typed result contracts declare kind, requirement, submission tool and domain guidance in canonical model context. Optional results add no general artifact-creation policy; submission tools describe available interfaces. Existing Tessiven and ReDevPlugin owners validate their own versions/packages. Automated node results are required: the existing publication boundary validates the submitted candidate against the pinned node schema after canonical completion. Missing/invalid results fail; failed or unknown canonical turns never publish a candidate as successful. No extra turn lifecycle or artifact database is introduced.
 
 Design reads/saves drafts without enabling execution. Reopening a workflow designer reads its retained thread binding; it never resubmits creation using changed title or permission settings. Workflow controls own run threads, rejecting ordinary chat mutation/fork/retry/queue/goal/subagent/computer/upload takeover. Tools recheck permissions and the original grant. Unattended Floret disables user input; optional Goal and all built-ins obey the exact final allowlist.
 

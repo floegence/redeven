@@ -113,9 +113,6 @@ func TestTaskFilesCurrentPolicyAndWorkingDirectoryRemainIntact(t *testing.T) {
 			t.Fatal("fork shares working files")
 		}
 	}
-	if !strings.Contains(buildFlowerSystemPrompt(), "Save final deliverables") || !strings.Contains(buildFlowerSystemPrompt(), "file_present") {
-		t.Fatal("delivery contract absent")
-	}
 }
 
 func TestTaskFilesCleanupAuthorizationActivityAndDownloads(t *testing.T) {

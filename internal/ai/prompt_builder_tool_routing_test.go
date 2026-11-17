@@ -7,7 +7,7 @@ import (
 
 func assertFlowerSystemPrompt(t *testing.T, prompt string) {
 	t.Helper()
-	const want = flowerIdentityIntroduction + "\n\n" + flowerExecutionInstruction + "\n\n" + flowerHTMLPreviewInstruction + "\n\n" + flowerTaskFilesInstruction + "\n\n" + flowerFileDeliveryInstruction
+	const want = flowerIdentityIntroduction + "\n\n" + flowerResourceInstruction + "\n\n" + flowerHTMLPreviewInstruction + "\n\n" + flowerLocalFileLinks
 	if prompt != want {
 		t.Fatalf("core system prompt differs from its expected contract:\ngot: %q\nwant: %q", prompt, want)
 	}
@@ -32,20 +32,16 @@ func assertPromptNotContains(t *testing.T, prompt string, forbidden string) {
 	}
 }
 
-func TestFlowerPromptFileDeliveryContract(t *testing.T) {
+func TestFlowerPromptLocalFileLinkSyntax(t *testing.T) {
 	prompt := buildFlowerSystemPrompt()
 	for _, required := range []string{
-		"local file you created or confirmed exists",
-		"clickable Markdown link with a clear file name or title and the full absolute path",
-		"[Report](/workspace/report.html)",
-		"Never use a plain or inline-code path as the only delivery entry point",
-		"Wrap link destinations containing spaces or parentheses in angle brackets",
-		"[Report](</workspace/report (final).html>)",
-		"Do not invent paths or use file:// links",
-		"Paths inside commands and code examples may remain code",
+		"Local-file Markdown links use full absolute paths",
+		"angle brackets around destinations containing spaces or parentheses",
+		"Link only to existing files",
+		"do not use file:// URLs",
 	} {
 		if !strings.Contains(prompt, required) {
-			t.Errorf("file delivery instruction missing %q", required)
+			t.Errorf("local-file link syntax missing %q", required)
 		}
 	}
 }

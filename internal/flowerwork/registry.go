@@ -136,15 +136,17 @@ func (c ResultContract) Validate(result json.RawMessage, validate func(json.RawM
 }
 
 func (c ResultContract) Guidance() string {
-	requirement := "Artifacts are required only when the user requests a deliverable; discussion may finish without one."
+	guidance := "Result contract: " + c.Kind + "."
 	if c.Required {
-		requirement = "A structured result is required before this work can succeed."
+		guidance += " A structured result is required before this work can succeed."
 	}
-	submission := ""
 	if c.SubmissionTool != "" {
-		submission = " Submit with " + c.SubmissionTool + "."
+		guidance += " Submission tool: " + c.SubmissionTool + "."
 	}
-	return fmt.Sprintf("Result contract: %s. %s%s %s", c.Kind, requirement, submission, c.Description)
+	if c.Description != "" {
+		guidance += " " + c.Description
+	}
+	return guidance
 }
 
 // Skill visibility uses the same profile declarations as explicit activation.

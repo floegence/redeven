@@ -71,10 +71,6 @@ func promptBoundaryToolDefinitions(surface runToolSurface) ([]byte, error) {
 	definitions := make([]map[string]any, 0, len(surface.FloretToolItems))
 	for _, tool := range surface.FloretToolItems {
 		definition := tool.Definition
-		// Preserve the pre-delivery tool contract independently of the new tool.
-		if definition.Name == "file_present" {
-			continue
-		}
 		definitions = append(definitions, map[string]any{"name": definition.Name, "description": definition.Description, "input_schema": definition.InputSchema, "output_schema": definition.OutputSchema})
 	}
 	return json.Marshal(definitions)

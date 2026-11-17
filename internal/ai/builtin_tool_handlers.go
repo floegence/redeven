@@ -478,7 +478,7 @@ func builtInToolDefinitions() []ToolDef {
 	defs := []ToolDef{
 		{
 			Name:        "attachment_materialize",
-			Description: "Copy an admitted attachment or media:v1 image into this thread's scratch directory for local processing. Returns a new independent work file; never changes the original. Supply only its locator. Save final deliverables in the project or requested destination.",
+			Description: "Copy an admitted attachment or media:v1 image into this thread's scratch directory for local processing. Returns a new independent work file; never changes the original. Supply only its locator.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{"locator": map[string]any{"type": "string", "minLength": 1, "maxLength": 1024}}, "required": []string{"locator"}, "additionalProperties": false}),
 			Mutating:    true, RequiresApproval: true, Visibility: ToolVisibilityStandard,
 			Capabilities: []ToolCapabilityClass{ToolCapabilityMutation},
@@ -554,7 +554,7 @@ func builtInToolDefinitions() []ToolDef {
 		},
 		{
 			Name:        "file_present",
-			Description: "Verify and present an existing final deliverable at its user destination. Returns its absolute path, size, MIME and SHA-256. Never moves files or uploads bytes. Files under application state, including the scratch and staging directories listed in runtime context, are not final destinations. Call after writing the final destination.",
+			Description: "Verify an existing authorized regular file and expose it in the task file list. Returns its absolute path, size, MIME and SHA-256. Does not create, move or upload files. Rejects files under application state, including task scratch and staging directories.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{"file_path": map[string]any{"type": "string"}, "title": map[string]any{"type": "string", "maxLength": 240}}, "required": []string{"file_path"}, "additionalProperties": false}),
 			Visibility:  ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, Source: "builtin", Namespace: "builtin.file", Priority: 100,
 		},
