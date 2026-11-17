@@ -70,7 +70,7 @@ export async function captureManualScreenshot(source: ManualScreenshotSource, si
     captureStyle = document.createElement('style');
     // Transitions outrank even important opacity declarations; remove them so
     // a fading menu or comment card cannot leak into the captured pixels.
-    captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface, .floe-floating-menu[aria-hidden="true"], [data-flower-capture-exclude] { transition: none !important; animation: none !important; opacity: 0 !important; }';
+    captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface, .floe-floating-menu[aria-hidden="true"], [data-flower-capture-exclude], [data-floe-dialog-overlay-root]:has([data-flower-capture-exclude]) { transition: none !important; animation: none !important; opacity: 0 !important; }';
     document.head.append(captureStyle);
     await bounded(new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))), signal);
     check();

@@ -11,7 +11,7 @@ import { createPluginConfirmationQueue, PluginConfirmationDialog } from '../ui/p
 import { createPluginSurfacePlacementCoordinator, createRedevenPluginPlatform } from '../ui/plugins/pluginPlatform';
 import type { PluginSurfaceLaunchTarget } from '../ui/plugins/pluginTypes';
 
-const configuration: { draftID: string; workspaceID: string; formal: boolean; history?: boolean; target: PluginSurfaceLaunchTarget } =
+const configuration: { draftID: string; workspaceID: string; formal: boolean; history?: boolean; comments?: boolean; target: PluginSurfaceLaunchTarget } =
   await (await fetch('/qualification.json')).json();
 const release = bindSessionHTTP({ fetch: globalThis.fetch.bind(globalThis), events: async function* () {} });
 const platform = createRedevenPluginPlatform();
@@ -64,7 +64,21 @@ render(
                   onBack={() => setVisible(false)}
                   onSaved={() => {}}
                   onInstalled={() => {}}
-                  renderFlower={() => (
+                  renderFlower={options => configuration.comments ? options.embeddedConversation.render({
+                    conversation: <div style={{ padding: '24px 20px', 'font-size': '12px', 'line-height': '1.8', color: 'var(--muted-foreground)' }}>
+                      <strong style={{ color: 'var(--foreground)', 'font-weight': '500' }}>Revision notes</strong>
+                      <p>The preview is ready. Select an element or draw a region to leave feedback.</p>
+                    </div>,
+                    composer: null, submit: async () => {}, canSubmit: () => true,
+                    canSubmitMessage: () => true, threadID: () => 'qualification',
+                    actionLayout: () => 'chat', actions: () => [], actionOverlays: null,
+                    submitMessage: async message => {
+                      const files = await Promise.all((message.files ?? []).map(async file => ({ name: file.name, size: file.size,
+                        sha256: [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))].map(byte => byte.toString(16).padStart(2, '0')).join('') })));
+                      document.querySelector('#submission')!.textContent = JSON.stringify({ prompt: message.prompt, context: message.context, files });
+                      return true;
+                    },
+                  }) : (
                     <p style={{ padding: '12px', 'font-size': '13px' }}>
                       {configuration.history ? 'This carrier exercises build history and exact preview selection.' : 'This carrier exercises preview, review and installation.'}
                     </p>
@@ -86,6 +100,7 @@ render(
           </Show>
         </main>
         <pre id="failure" role="alert" />
+        <script id="submission" type="application/json" />
         <PluginConfirmationDialog queue={confirmations} />
       </I18nProvider>
     </FloeConfigProvider>

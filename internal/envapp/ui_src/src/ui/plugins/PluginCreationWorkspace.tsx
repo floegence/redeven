@@ -34,7 +34,7 @@ import { useSettingsPanelHost } from '../../../../../settings_ui/src/SettingsPan
 import { pluginAuthorSettingsResource } from './pluginSettingsTarget';
 import type { PluginSurfaceContextMenuEvent, PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { PluginCommentCanvas } from './PluginCommentCanvas';
-import { PluginCommentToolbar } from './PluginCommentToolbar';
+import { PluginCommentEntry, PluginCommentToolbar } from './PluginCommentToolbar';
 import { PluginSnapshotComment } from './PluginSnapshotComment';
 import { annotateImage, imagePointFromClient, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
 import { captureManualScreenshot, screenshotRegion } from '../../../../../flower_ui/src/manualScreenshot';
@@ -88,6 +88,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [reference, setReference] = createSignal(props.referenceThreadID);
   const [snapshot, setSnapshot] = createSignal<AuthorSnapshot>();
   const [commentOpen, setCommentOpen] = createSignal(false);
+  const [commentReviewOpen, setCommentReviewOpen] = createSignal(false);
   const [commentMode, setCommentMode] = createSignal(false);
   const [selectionPreview, setSelectionPreview] = createSignal<PluginSurfaceSelectionEvent>();
   const [commentAnchor, setCommentAnchor] = createSignal<{ x: number; y: number }>();
@@ -118,7 +119,9 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     const id = draft()?.id;
     if (id) {
       setCommentSaved(false);
-      commentSave = commentSave.catch(() => {}).then(() => savePluginComment(id, value));
+      // IndexedDB orders readwrite transactions on this store. Enqueue now so
+      // a discard is not delayed behind JS continuations for older snapshots.
+      commentSave = savePluginComment(id, value);
       const pending = commentSave;
       void pending.then(() => { if (pending === commentSave) setCommentSaved(true); }, fail);
     }
@@ -168,11 +171,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   };
   const removeComment = (index: number) => {
     if (commentSending()) return;
-    setCommentError('');
-    const comments = commentDraft().comments.filter((_, item) => item !== index);
-    editComment(comments.length ? { ...commentDraft(), comments } : emptyPluginComment());
-    setActiveComment(Math.max(0, Math.min(activeComment() - (index < activeComment() ? 1 : 0), comments.length - 1)));
-    if (!comments.length) setCommentOpen(false);
+    batch(() => {
+      setCommentError('');
+      const comments = commentDraft().comments.filter((_, item) => item !== index);
+      editComment(comments.length ? { ...commentDraft(), comments } : emptyPluginComment());
+      setActiveComment(Math.max(0, Math.min(activeComment() - (index < activeComment() ? 1 : 0), comments.length - 1)));
+      if (!comments.length) { setCommentOpen(false); setCommentReviewOpen(false); }
+    });
   };
   const commentRendering = createMemo(() => ({ capture: commentDraft().capture, annotations: commentDraft().comments.map(comment => comment.annotation) }), undefined,
     { equals: (a, b) => a.capture === b.capture && JSON.stringify(a.annotations) === JSON.stringify(b.annotations) });
@@ -195,7 +200,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   });
   const closeComment = () => {
     if (commentSending()) return;
-    captureAbort?.abort(); captureAbort = undefined; setCommentCapturing(false); setCommentOpen(false);
+    captureAbort?.abort(); captureAbort = undefined; setCommentCapturing(false); setCommentOpen(false); setCommentReviewOpen(false);
     if (selectedComment().annotation && !selectedComment().text.trim()) removeComment(activeComment());
   };
   const exitCommentMode = () => { closeComment(); setCommentMode(false); setSelectionPreview(undefined); };
@@ -203,7 +208,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     if (commentSending()) return;
     captureAbort?.abort(); captureAbort = undefined;
     batch(() => {
-      setCommentCapturing(false); setCommentOpen(false); setCommentError(''); setSelectionPreview(undefined);
+      setCommentCapturing(false); setCommentOpen(false); setCommentReviewOpen(false); setCommentError(''); setSelectionPreview(undefined);
       editComment(emptyPluginComment()); setActiveComment(0);
     });
   };
@@ -218,6 +223,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       lastCommentEdit = ''; setCommentError(''); setSelectionPreview(undefined);
       saveComment(previous.draft); setActiveComment(previous.active);
       setCommentOpen(Boolean(previous.draft.capture));
+      if (!previous.draft.capture) setCommentReviewOpen(false);
     });
   };
   const captureComment = async (uploaded?: File, selection?: PluginSurfaceContextMenuEvent | PluginSurfaceSelectionEvent) => {
@@ -312,7 +318,11 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           workspace_id: draft()?.workspace_id,
         }) },
       ]) });
-      if (accepted && commentDraft() === submitted) { saveComment(emptyPluginComment()); setCommentUndo([]); setCommentRedo([]); setActiveComment(0); setCommentOpen(false); setCommentMode(false); if (narrow()) setTab('conversation'); }
+      if (accepted && commentDraft() === submitted) batch(() => {
+        saveComment(emptyPluginComment()); setCommentUndo([]); setCommentRedo([]); setActiveComment(0);
+        setCommentOpen(false); setCommentReviewOpen(false); setCommentMode(false);
+        if (narrow()) setTab('conversation');
+      });
     } catch (e) { setCommentError(e instanceof Error ? e.message : String(e)); }
     finally { setCommentSending(false); }
   };
@@ -989,9 +999,11 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       data-landing={landing()}
       data-visible={props.visible}
       data-project-id={draft()?.id ?? ''}
+      data-comment-saved={commentSaved()}
       data-thread-id={draft()?.thread_id ?? ''}
     >
-      <header class="plugin-creation-toolbar">
+      <header class="plugin-creation-toolbar" data-comment-mode={commentMode()}>
+        <div class="plugin-creation-standard-toolbar" inert={commentMode()} aria-hidden={commentMode()}>
         <Show when={!props.shellNavigation}><Button
           size="icon"
           variant="ghost"
@@ -1005,7 +1017,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         <div class="plugin-creation-identity">
           <h1>{draft() ? title() : i18n.t('uiCopy.plugin.creationTitle')}</h1>
           <span class="plugin-creation-save-state" role="status">
-            {saving() || composerSaving() ? i18n.t('uiCopy.plugin.creation.saving')
+            {saving() || composerSaving() || !commentSaved() ? i18n.t('uiCopy.plugin.creation.saving')
               : draft() && composerSaved() ? i18n.t('uiCopy.plugin.creation.saved') : ''}
           </span>
         </div>
@@ -1058,6 +1070,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           <span id="plugin-creation-build-status" class="sr-only" role="status">{i18n.t('uiCopy.plugin.creation.checks')} · {buildLabel()}</span>
         </Show>
         <span class="plugin-creation-toolbar-space" />
+        <Show when={!landing() && (!narrow() || tab() === 'preview')}><PluginCommentEntry available={Boolean(preview())} busy={commentSending()} hasDraft={hasCommentDraft()} count={commentCount()} onEnter={toggleCommentMode} /></Show>
         <Show
           when={currentInstalled() && props.onOpenInstalled}
           fallback={
@@ -1117,6 +1130,11 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           triggerClass="inline-flex h-8 w-8 items-center justify-center rounded-control hover:bg-[var(--floe-state-hover)]"
           trigger={<MoreHorizontal class="h-4 w-4" />}
         />
+        </div>
+          <PluginCommentToolbar active={commentMode()} captured={Boolean(commentDraft().capture)}
+            count={commentCount()} hasDraft={hasCommentDraft() || commentCapturing()} busy={commentSending()} canUndo={commentUndo().length > 0 && !commentCapturing()} canRedo={commentRedo().length > 0 && !commentCapturing()}
+            onExit={exitCommentMode} onReview={() => { setCommentReviewOpen(true); setCommentOpen(true); }}
+            onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments} />
       </header>
       <Show when={error()}>
         <div role="alert" class="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs text-destructive">
@@ -1269,10 +1287,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               </Show>
             </div>
           </Dialog>
-          <PluginCommentToolbar active={commentMode()} available={Boolean(preview())} captured={Boolean(commentDraft().capture)} capturing={commentCapturing()}
-            count={commentCount()} hasDraft={hasCommentDraft() || commentCapturing()} busy={commentSending()} canUndo={commentUndo().length > 0 && !commentCapturing()} canRedo={commentRedo().length > 0 && !commentCapturing()}
-            onEnter={toggleCommentMode} onExit={exitCommentMode} onReview={() => setCommentOpen(true)}
-            onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments} />
+
           <div class="plugin-creation-canvas" data-canvas-size={canvasSize()}>
           <div ref={previewContent} class="plugin-creation-preview-content">
             <Show
@@ -1303,15 +1318,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
                 />
               )}
             </Show>
-            <Show when={commentMode()}><PluginCommentCanvas owner={previewContent} draft={commentDraft()} hover={selectionPreview()}
-              capturing={commentCapturing()} sending={commentSending()} onAdd={addComment} onSelect={selectSavedComment} /></Show>
+            <PluginCommentCanvas active={commentMode()} owner={previewContent} draft={commentDraft()} hover={selectionPreview()}
+              capturing={commentCapturing()} editing={commentOpen()} sending={commentSending()} onAdd={addComment} onSelect={selectSavedComment} />
           </div>
-          <Show when={commentOpen()}>
-            <PluginSnapshotComment owner={previewContent} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} preparing={commentPreparing()} sending={commentSending()}
+            <PluginSnapshotComment open={commentOpen()} reviewOpen={commentReviewOpen()} onReviewOpenChange={setCommentReviewOpen} owner={previewContent} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} preparing={commentPreparing()} sending={commentSending()}
               sendable={commentSendable()} error={commentError()} annotated={annotatedComment()} onText={changeComment} onAnnotation={changeAnnotation}
               canUndo={commentUndo().length > 0} canRedo={commentRedo().length > 0} onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments}
               onCapture={() => void captureComment()} onUpload={file => void captureComment(file)} onClose={closeComment} onSubmit={() => void sendComment()} />
-          </Show>
           </div>
         </section>
       </div>

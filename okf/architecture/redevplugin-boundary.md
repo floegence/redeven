@@ -41,7 +41,7 @@ Context menus and opt-in visual selection validate hints/geometry/source/port/fr
 
 [Plugin creation interaction](../ui/plugin-creation-interaction.md) owns explicit mode entry, recovery controls, quiet draft restoration and stable preview geometry.
 
-Floe owns numbered rendering and PNG export. Send one annotated image, its original and matching numbered comments with artifact/generation/version, dimensions, coordinate systems and hashes. DOM bounds are normalized preview coordinates; annotations are original-image pixels. Incomplete comments cannot submit. IndexedDB and bounded Desktop restart transfer retain exact bytes and selections. Released schema-1 drafts restore as schema-2 collections without changing images. Stale frames, changed viewports and failed/cancelled captures cannot replace retained screenshots. Screenshot capture excludes comment chrome, selection overlays and exiting menus, including their CSS transitions.
+Floe owns numbered rendering and PNG export, using identical fine blue/white outlines and compact badges on screen and in the exported attachment. Send one annotated image, its original and matching numbered comments with artifact/generation/version, dimensions, coordinate systems and hashes. DOM bounds are normalized preview coordinates; annotations are original-image pixels. Incomplete comments cannot submit. IndexedDB and bounded Desktop restart transfer retain exact bytes and selections. Released schema-1 drafts restore as schema-2 collections without changing images. Stale frames, changed viewports and failed/cancelled captures cannot replace retained screenshots. Screenshot capture excludes comment chrome, selection overlays and exiting menus, including their CSS transitions.
 
 # Boundaries
 

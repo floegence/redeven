@@ -9,6 +9,25 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1360, height: 900 }, locale: 'en-US' });
 page.setDefaultTimeout(15000);
 const report = { scope: 'Published ReDevPlugin Host, authenticated dedicated-origin iframe, real product comment UI and trusted pointer input. Fixture application and screenshot carrier; no generated selection callbacks.', assertions: [], errors: [], passed: false };
+async function measureTransition(selector, action) {
+  await page.evaluate(selector => {
+    window.commentMotion = new Promise(resolve => {
+      const start = performance.now(), samples = [];
+      const sample = () => {
+        const element = document.querySelector(selector), frame = document.querySelector('iframe');
+        samples.push({ opacity: element ? Number(getComputedStyle(element).opacity) : null, content: element?.textContent,
+          frame: frame?.getBoundingClientRect().toJSON() });
+        if (performance.now() - start < 500) requestAnimationFrame(sample); else resolve(samples);
+      };
+      requestAnimationFrame(sample);
+    });
+  }, selector);
+  await action();
+  const samples = await page.evaluate(() => window.commentMotion);
+  assert.ok(samples.some(sample => sample.opacity > .01 && sample.opacity < .99), `${selector} paints intermediate transition frames`);
+  for (const sample of samples) assert.deepEqual(sample.frame, samples[0].frame, 'Motion must not move or resize the iframe');
+  return samples;
+}
 page.on('pageerror', error => report.errors.push(error.message));
 // Exercise the production capture pipeline against real browser pixels. Native
 // Electron capture is qualified separately by check-plugin-comment-capture.
@@ -26,7 +45,12 @@ try {
   const entry = page.getByRole('button', { name: 'Comment', exact: true });
   await expect(entry).toHaveText('Comment');
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-entry-light.png') });
-  await entry.click();
+  const previewBounds = await page.locator('iframe').boundingBox();
+  const headerBounds = await page.locator('.plugin-creation-toolbar').boundingBox();
+  await measureTransition('.plugin-comment-toolbar', () => entry.click());
+  assert.deepEqual(await page.locator('iframe').boundingBox(), previewBounds);
+  assert.deepEqual(await page.locator('.plugin-creation-toolbar').boundingBox(), headerBounds);
+  assert.equal(await page.locator('.plugin-comment-toolbar').evaluate(element => element.parentElement.className), 'plugin-creation-toolbar');
   const heading = frame.getByRole('heading', { name: 'First revision', exact: true });
   await heading.hover();
   await expect(page.locator('[data-plugin-comment-hover]')).toContainText('h1');
@@ -34,7 +58,9 @@ try {
   const outline = page.locator('[data-plugin-comment-hover]');
   await expect(outline).toBeVisible();
   await expect(outline).toContainText('button');
-  const box = await target.boundingBox(), highlighted = await outline.boundingBox();
+  const box = await target.boundingBox();
+  await expect.poll(async () => { const current = await outline.boundingBox(); return Math.max(...['x','y','width','height'].map(key => Math.abs(box[key] - current[key]))); }).toBeLessThan(2);
+  const highlighted = await outline.boundingBox();
   for (const key of ['x','y','width','height']) assert.ok(Math.abs(box[key] - highlighted[key]) < 2, `Live ${key} matches actual DOM`);
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-hover-light.png') });
   await target.click();
@@ -46,7 +72,10 @@ try {
   await expect(page.locator('.plugin-comment-target-line')).toContainText('button');
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-selected-light.png') });
   report.assertions.push('Visible labeled entry; real pointer hover highlights the exact DOM; selection captures without activating the plugin');
-  await page.getByRole('button', { name: 'Close comment', exact: true }).click();
+  const exitFrames = await measureTransition('.plugin-snapshot-comment', () => page.getByRole('button', { name: 'Add comment', exact: true }).click());
+  assert.ok(exitFrames.filter(frame => frame.opacity > 0).every(frame => frame.content.includes('button · Count 0')), 'Card retains its selected object throughout exit');
+  report.assertions.push('Comment controls share the existing header; entry and card exit paint intermediate frames without changing iframe geometry or clearing card content early');
+  await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
   const canvas = page.locator('.plugin-comment-frozen-canvas svg');
   const canvasBox = await canvas.boundingBox();
   await page.mouse.move(canvasBox.x + canvasBox.width * .55, canvasBox.y + canvasBox.height * .4);
@@ -71,12 +100,13 @@ try {
   await page.getByRole('button', { name: 'Exit comment mode', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume comments', exact: false })).toBeVisible();
   await target.click(); await expect(frame.getByRole('button', { name: 'Count 1', exact: true })).toBeVisible();
+  await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await expect(page.locator('.plugin-comment-frozen-canvas')).toHaveCount(0);
   await page.getByRole('button', { name: 'Resume comments', exact: false }).click();
   await expect(page.locator('.plugin-comment-count')).toHaveText('2');
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-review-light.png') });
-  await page.getByRole('button', { name: 'View or adjust screenshot', exact: true }).click();
+  await page.getByRole('button', { name: 'Review comments (2)', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Screenshot', exact: true })).toBeVisible();
   await expect(page.locator('.plugin-comment-detail')).toHaveAttribute('data-floating-presence', 'open');
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-detail-light.png') });
@@ -116,6 +146,7 @@ try {
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.evaluate(() => localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
+  await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await page.getByRole('button', { name: '评论', exact: true }).click();
   await target.hover(); await expect(outline).toBeVisible();
@@ -123,9 +154,22 @@ try {
   await target.click(); await expect(page.locator('.plugin-comment-attachment-image img')).toBeVisible();
   await page.locator('.plugin-snapshot-comment textarea').fill('让这个按钮更醒目，并与整体界面保持一致。');
   await page.screenshot({ animations: 'disabled', path: evidence.replace('.json', '-selected-zh-CN.png') });
-  await page.getByRole('button', { name: '取消全部评论', exact: true }).click();
+  await page.locator('.floe-prompt-card-submit').click();
+  await expect.poll(() => page.locator('#submission').textContent()).not.toBe('');
+  const sent = JSON.parse(await page.locator('#submission').textContent());
+  const visual = JSON.parse(sent.context.context[0].content).visual_comment;
+  assert.equal(visual.comments[0].dom_target.tag, 'button');
+  assert.equal(visual.comments[0].marker, 1);
+  assert.equal(sent.files[0].sha256, visual.annotated_sha256);
+  assert.equal(sent.files[1].sha256, visual.original_sha256);
+  await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
+  await page.getByRole('button', { name: '评论', exact: true }).click();
   await target.hover(); await expect(outline).toBeVisible();
-  report.assertions.push('Simplified Chinese entry, comment card and cancellation work through the same real pointer flow');
+  report.assertions.push('Simplified Chinese entry, comment card and submission work through the same real pointer flow');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.locator('.plugin-comment-toolbar').evaluate(element => getComputedStyle(element).transitionDuration), '0s');
+  assert.equal(await outline.evaluate(element => getComputedStyle(element).transitionDuration), '0s');
+  report.assertions.push('Reduced motion removes review transitions; accepted UI submission contains matching original and annotated image hashes with the numbered DOM target');
   assert.deepEqual(report.errors, []);
   report.passed = true;
 } catch (error) {

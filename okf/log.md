@@ -2,6 +2,7 @@
 
 - 2026-11-17: Documented isolated Flower capability registration in author previews, exact Host routing, preview lifecycle receipts and deterministic/browser acceptance.
 - 2026-11-17: Separated per-thread default working directories from explicit projects, plugin sources and workflow outputs; documented production launch independence, historical execution authority and private file navigation.
+- 2026-11-17: Refine plugin comments around the existing authoring toolbar, retained animated card/canvas surfaces, contextual guidance and compact object previews. Document direct canvas continuation, detailed review and model-bound image correspondence.
 
 - 2026-11-17: Clarified explicit comment-mode entry, quiet draft restoration, DOM hover presentation and reversible screenshot review; added real Host pointer-interaction acceptance.
 

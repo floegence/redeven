@@ -44,14 +44,14 @@ importers:
         specifier: ^0.0.5
         version: 0.0.5
       '@floegence/floe-webapp-boot':
-        specifier: 0.101.45
-        version: 0.101.45
+        specifier: 0.101.46
+        version: 0.101.46
       '@floegence/floe-webapp-core':
-        specifier: 0.101.45
-        version: 0.101.45(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
+        specifier: 0.101.46
+        version: 0.101.46(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
       '@floegence/floe-webapp-protocol':
-        specifier: 0.101.45
-        version: 0.101.45(solid-js@1.9.17)
+        specifier: 0.101.46
+        version: 0.101.46(solid-js@1.9.17)
       '@floegence/floebrowser':
         specifier: 0.1.28
         version: 0.1.28
@@ -565,12 +565,12 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@floegence/floe-webapp-boot@0.101.45':
-    resolution: {integrity: sha512-8J2kjZIHu/HOYt/Halud3aZinui7VkGX2FN7wHCTkAAeK79m1xFLFGrZLL8fpHz/UWPZD+P4G04f+uigGpVg/A==}
+  '@floegence/floe-webapp-boot@0.101.46':
+    resolution: {integrity: sha512-KlnIZMzPIzKra5m+wONe8hwp6/5z38XGN4NpEpclAA97vO+4AU4DzFWIhz9SAWLsqXxE9x7V25V1i6S47dZRdQ==}
     engines: {node: '>=24.20.0'}
 
-  '@floegence/floe-webapp-core@0.101.45':
-    resolution: {integrity: sha512-P+rMy5Jxz9deY6IrddMvCDUA+gSgU07URccwgtehSOzuOzFGlqVElpo03Q9G4yf8AW9jarpfBhYyBXgLUv+2Vg==}
+  '@floegence/floe-webapp-core@0.101.46':
+    resolution: {integrity: sha512-sKcspGBhxZ2JbbvlaBoanQzpJERJuOlsrIEedWxvOVXs9dKRvyAkXXg/+/NpXcAJ/P/baKdggT+OBwNT1NL1lw==}
     engines: {node: '>=24.20.0'}
     peerDependencies:
       katex: 0.18.10
@@ -582,8 +582,8 @@ packages:
       pele:
         optional: true
 
-  '@floegence/floe-webapp-protocol@0.101.45':
-    resolution: {integrity: sha512-UDrzU46iBw+s3F0oMrC3mf2vIT0gYYRosgGyw0OGIxk+Yu54Dlw+nDxFwhxb/NrKVyj9aIh4j7s9uK0E6+IJcg==}
+  '@floegence/floe-webapp-protocol@0.101.46':
+    resolution: {integrity: sha512-D2z7cf9ulNhJIYVcB5hvJaU51g5EY0g3x8lIjLwMFyUqeL60RioMwJbUWpfbEGK9QTfG6f3euvS5L5h87NIxJA==}
     engines: {node: '>=24.20.0'}
     peerDependencies:
       solid-js: ^1.9.17
@@ -2689,7 +2689,7 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.4.0
 
-  '@floegence/floe-webapp-boot@0.101.45':
+  '@floegence/floe-webapp-boot@0.101.46':
     dependencies:
       '@floegence/flowersec-core': 5.12.0
       '@noble/hashes': 2.4.0
@@ -2697,7 +2697,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/floe-webapp-core@0.101.45(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
+  '@floegence/floe-webapp-core@0.101.46(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
     dependencies:
       clsx: 2.1.1
       diff: 8.0.4
@@ -2716,7 +2716,7 @@ snapshots:
       katex: 0.18.10
       pele: 1.13.0
 
-  '@floegence/floe-webapp-protocol@0.101.45(solid-js@1.9.17)':
+  '@floegence/floe-webapp-protocol@0.101.46(solid-js@1.9.17)':
     dependencies:
       '@floegence/flowersec-core': 5.12.0
       solid-js: 1.9.17

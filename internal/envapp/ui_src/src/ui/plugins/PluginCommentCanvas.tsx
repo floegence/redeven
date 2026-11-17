@@ -1,21 +1,29 @@
 import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { MousePointer2, Scan } from 'lucide-solid';
 import { ImageAnnotationSurface, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
+import { createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import type { PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { useI18n } from '../i18n';
 import type { PluginCommentSnapshot } from './pluginCommentSnapshot';
 
 /** Host presentation only. The platform owns iframe inspection and input interception. */
 export function PluginCommentCanvas(props: {
+  active: boolean;
   owner?: HTMLElement;
   draft: PluginCommentSnapshot;
   hover?: PluginSurfaceSelectionEvent;
   capturing: boolean;
+  editing: boolean;
   sending: boolean;
   onAdd: (annotation: ImageAnnotation) => void;
   onSelect: (index: number) => void;
 }): JSX.Element {
   const i18n = useI18n();
   const [url, setURL] = createSignal('');
+  const [renderedCapture, setRenderedCapture] = createSignal<PluginCommentSnapshot['capture']>();
+  const [frozenElement, setFrozenElement] = createSignal<HTMLDivElement>();
+  const frozen = createFloatingPresence({ open: () => props.active && Boolean(props.draft.capture) && renderedCapture()?.original === props.draft.capture?.original && Boolean(url()) && !props.capturing, element: frozenElement });
+  const [guidanceElement, setGuidanceElement] = createSignal<HTMLDivElement>();
   const [geometryRevision, setGeometryRevision] = createSignal(0);
   createEffect(() => {
     const owner = props.owner;
@@ -27,9 +35,13 @@ export function PluginCommentCanvas(props: {
   const original = createMemo(() => props.draft.capture?.original);
   createEffect(() => {
     const file = original();
-    if (!file) { setURL(''); return; }
-    const next = URL.createObjectURL(file); setURL(next);
-    onCleanup(() => URL.revokeObjectURL(next));
+    if (!file) return;
+    const capture = props.draft.capture;
+    const next = URL.createObjectURL(file), image = new Image();
+    let current = true;
+    image.src = next;
+    void image.decode().then(() => { if (current) { setRenderedCapture(capture); setURL(next); } }).catch(() => { if (current) setURL(''); });
+    onCleanup(() => { current = false; URL.revokeObjectURL(next); });
   });
   const hoverBox = createMemo(() => {
     geometryRevision();
@@ -40,7 +52,12 @@ export function PluginCommentCanvas(props: {
     return { left: `${rect.left - host.left + rect.width * bounds.x}px`, top: `${rect.top - host.top + rect.height * bounds.y}px`,
       width: `${rect.width * bounds.width}px`, height: `${rect.height * bounds.height}px` };
   });
-  const placedComments = () => props.draft.comments.flatMap((comment, index) => comment.annotation ? [{ annotation: comment.annotation, index }] : []);
+  const guidance = createFloatingPresence({ open: () => props.active && !props.editing && !props.capturing && !hoverBox(), element: guidanceElement });
+  const hoverGeometry = createMemo<JSX.CSSProperties>((previous) => hoverBox() ?? previous ?? {});
+  const hoverVisible = () => props.active && Boolean(hoverBox()) && !props.draft.capture && !props.capturing;
+  const renderedComments = createMemo<PluginCommentSnapshot['comments']>(previous =>
+    props.active && props.draft.capture ? props.draft.comments : previous ?? []);
+  const placedComments = () => renderedComments().flatMap((comment, index) => comment.annotation ? [{ annotation: comment.annotation, index }] : []);
   const annotations = () => placedComments().map(comment => comment.annotation);
   const label = () => {
     const hover = props.hover;
@@ -48,20 +65,25 @@ export function PluginCommentCanvas(props: {
     return `${hover.target.tag}${hover.target.role && hover.target.role !== hover.target.tag ? ` · ${hover.target.role}` : ''}`;
   };
   return <>
-    <div class="plugin-comment-mode-outline" data-flower-capture-exclude />
-    <Show when={props.draft.capture && url() && !props.capturing}>
-      <div class="plugin-comment-frozen-canvas" data-flower-capture-exclude>
-        <ImageAnnotationSurface src={url()} width={props.draft.capture!.width} height={props.draft.capture!.height}
+
+    <Show when={frozen.mounted() && renderedCapture()}>
+      <div ref={setFrozenElement} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
+        <ImageAnnotationSurface src={url()} width={renderedCapture()!.width} height={renderedCapture()!.height}
           label={i18n.t('uiCopy.plugin.creation.frozenFrame')} annotations={annotations()} marker={annotations().length + 1}
           onSelect={index => props.onSelect(placedComments()[index].index)} onChange={props.onAdd} disabled={props.sending} />
       </div>
     </Show>
-    <Show when={hoverBox() && !props.draft.capture && !props.capturing}>
-      <div class="plugin-comment-hover" data-plugin-comment-hover data-flower-capture-exclude style={hoverBox()}>
+      <div class="plugin-comment-hover" data-plugin-comment-hover={hoverVisible() ? '' : undefined} data-visible={hoverVisible()} aria-hidden={!hoverVisible()} data-flower-capture-exclude style={hoverGeometry()}>
         <span class="plugin-comment-hover-label" data-below={(props.hover?.bounds?.y ?? 0) * (props.hover?.viewport.height ?? 0) < 32}
           style={{ left: (props.hover?.bounds?.x ?? 0) > .65 ? 'auto' : '0', right: (props.hover?.bounds?.x ?? 0) > .65 ? '0' : 'auto' }}>
           <strong>{label()}</strong><span>{Math.round((props.hover?.bounds?.width ?? 0) * (props.hover?.viewport.width ?? 0))} × {Math.round((props.hover?.bounds?.height ?? 0) * (props.hover?.viewport.height ?? 0))}</span>
         </span>
+      </div>
+    <Show when={guidance.mounted()}>
+      <div ref={setGuidanceElement} class="plugin-comment-guidance" data-floating-presence={guidance.state()} data-flower-capture-exclude role="status">
+        <Show when={props.draft.capture} fallback={<MousePointer2 size={14} />}><Scan size={14} /></Show>
+        <span>{i18n.t(props.draft.capture ? 'uiCopy.plugin.creation.placeCommentHint' : 'uiCopy.plugin.creation.selectCommentHint')}</span>
+        <kbd>Esc</kbd>
       </div>
     </Show>
   </>;

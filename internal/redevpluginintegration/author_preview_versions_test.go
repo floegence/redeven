@@ -160,7 +160,7 @@ func qualifyAuthorWorkspaceBrowser(t *testing.T, browserScript, reports string) 
 		}
 		switch r.URL.Path {
 		case "/qualification.json":
-			_ = json.NewEncoder(w).Encode(map[string]any{"draftID": draft.ID, "workspaceID": draft.WorkspaceID, "firstArtifact": first.ID, "history": true})
+			_ = json.NewEncoder(w).Encode(map[string]any{"draftID": draft.ID, "workspaceID": draft.WorkspaceID, "firstArtifact": first.ID, "history": true, "comments": strings.Contains(browserScript, "comment")})
 		case "/qualification/build":
 			if r.Method != http.MethodPost {
 				w.WriteHeader(405)
