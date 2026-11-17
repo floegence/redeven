@@ -174,6 +174,14 @@ const openInstalled = async () => {
   await expect(frame.locator('#status')).toHaveText('Ready',{timeout:60000});
   return {host,frame,composer:frame.locator('.flower-composer textarea').first()};
 };
+const verifyVisibleFinalReply = async (surface) => {
+  const answer = surface.frame.locator('[data-flower-message-role="assistant"]').last();
+  await answer.scrollIntoViewIfNeeded();
+  await expect(answer).toBeVisible();
+  await expect.poll(() => answer.evaluate(node => [...node.querySelectorAll('.flower-chat-md-block')].some(block =>
+    block.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true }) &&
+    block.innerText.includes('product-approval-verified'))), { timeout: 30000 }).toBe(true);
+};
 try {
   await phase('Starting the isolated product');
   let ready=await startProduct();
@@ -232,9 +240,11 @@ try {
   await surface.composer.fill('Product restart draft');
   await surface.frame.locator('input[type=file]').first().setInputFiles({name:'product-unsent.txt',mimeType:'text/plain',buffer:Buffer.from('Product attachment restored after restart.\n')});
   await expect(surface.frame.locator('.flower-composer')).toContainText('product-unsent.txt');
+  await verifyVisibleFinalReply(surface);
   await page.screenshot({path:path.join(reportRoot,'official-plugin-desktop.png')});
   await page.setViewportSize({width:390,height:844});
   assert.equal(await surface.frame.locator('body').evaluate(body=>body.scrollWidth>innerWidth+1),false);
+  await verifyVisibleFinalReply(surface);
   await page.screenshot({path:path.join(reportRoot,'official-plugin-mobile.png')});
   await surface.host.getByRole('button',{name:'Close',exact:true}).click();
   await expect(surface.host).toHaveCount(0);
@@ -247,7 +257,9 @@ try {
   await expect(surface.frame.locator('.flower-chat-transcript')).toContainText('product-approval-verified');
   await expect(surface.composer).toHaveValue('Product restart draft');
   await expect(surface.frame.locator('.flower-composer')).toContainText('product-unsent.txt');
+  await verifyVisibleFinalReply(surface);
   report.assertions.push('390px layout and a complete product restart preserve isolated canonical history, draft and unsent attachment');
+  report.assertions.push('The final assistant reply is actually visible on desktop, at 390px and after a full restart');
   assert.deepEqual(errors,[]);
   assert.deepEqual(report.failedRequests??[],[]);
   report.passed=true;
