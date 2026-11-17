@@ -557,14 +557,7 @@ func normalizeStateRoot(raw string) string {
 	if clean != "" {
 		return clean
 	}
-	if env := strings.TrimSpace(os.Getenv("REDEVEN_GATEWAY_STATE_ROOT")); env != "" {
-		return env
-	}
-	home, err := os.UserHomeDir()
-	if err != nil || strings.TrimSpace(home) == "" {
-		return filepath.Join(".redeven", "gateways", "default", "state")
-	}
-	return filepath.Join(home, ".redeven", "gateways", "default", "state")
+	return gatewaystate.DefaultRoot()
 }
 
 func pidFilePath(stateRoot string) string {

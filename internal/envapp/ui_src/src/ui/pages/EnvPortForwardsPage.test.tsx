@@ -1944,6 +1944,31 @@ describe('EnvPortForwardsPage', () => {
     return {template, receipt, response, open, submit, findButton, setReject: (error: unknown) => { reject = error; }, setLookup: (value: typeof receipt | null) => { lookup = value; }, lookupCalls: () => lookupCalls, posts: () => localApiMocks.fetchLocalApiJSON.mock.calls.filter(([url, init]) => String(url).endsWith('/managed-web-services') && init?.method === 'POST')};
   }
 
+  it('reviews an instance-owned workspace when the template has no external default', async () => {
+    const fixture = installHandoffFixture();
+    fixture.template.default_workspace_path = '';
+    const normalFetch = localApiMocks.fetchLocalApiJSON.getMockImplementation()!;
+    const path = '/state/local-environment/apps/managed-web-services/instances/mws-handoff/workspace';
+    localApiMocks.fetchLocalApiJSON.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/install-plans')) {
+        expect(JSON.parse(String(init?.body)).workspace_path).toBe('');
+        return {service_id: 'mws-handoff', expires_at_unix_ms: Date.now() + 60000, plan_digest: 'managed-plan', workspace_path: path};
+      }
+      return normalFetch(url, init);
+    });
+    const dispose = render(() => <EnvPortForwardsPage />, host);
+    try {
+    await flushPage();
+    await fixture.open();
+    await waitForAssertion(() => expect(host.querySelector<HTMLElement>('[data-testid="managed-workspace-path"]')?.dataset.path).toBe(path));
+    expect(controlText(host)).not.toContain('The service can read and modify the selected folder.');
+    await fixture.submit();
+    expect(JSON.parse(String(fixture.posts()[0][1]?.body))).toMatchObject({workspace_path: path, plan_digest: 'managed-plan'});
+    fixture.response.resolve(fixture.receipt);
+    await flushPage();
+    } finally { dispose(); }
+  });
+
   it('keeps deployment visible when source inspection finds Docker unavailable', async () => {
     const fixture = installHandoffFixture();
     const normalFetch = localApiMocks.fetchLocalApiJSON.getMockImplementation()!;

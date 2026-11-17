@@ -401,7 +401,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		logger = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	}
 
-	uploadsDir := filepath.Join(strings.TrimSpace(opts.StateDir), "ai", "uploads")
+	uploadsDir := filepath.Join(storagecontract.LocationPath(strings.TrimSpace(opts.StateDir), "flower"), "uploads")
 	if !opts.skipStorageMaintenance {
 		if err := prepareFlowerStorage(ctx, opts); err != nil {
 			return nil, err
@@ -427,7 +427,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	threadsPath := filepath.Join(strings.TrimSpace(opts.StateDir), "ai", "threads.sqlite")
+	threadsPath := filepath.Join(storagecontract.LocationPath(strings.TrimSpace(opts.StateDir), "flower"), "threads.sqlite")
 	ts, err := threadstore.OpenWithPendingInputMigration(
 		ctx,
 		threadsPath,
@@ -512,7 +512,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		flowerRuntimeParentByThread:     make(map[string]string),
 		flowerRuntimeRouteKnown:         make(map[string]bool),
 		flowerSubagentBoundaryByThread:  make(map[string]string),
-		toolMedia:                       newToolMediaStore(filepath.Join(opts.StateDir, "computer", "keyframes")),
+		toolMedia:                       newToolMediaStore(storagecontract.LocationPath(opts.StateDir, "flower_media")),
 		uploadsDir:                      uploadsDir,
 		threadsDB:                       ts,
 		closeFloret:                     floretBootstrap.close,
@@ -530,6 +530,13 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		lifecycleCancel:                 lifecycleCancel,
 	}
 	svc.mcpManager.oauth = mcpauth.New(lifecycleCtx)
+	mcpManager.resolveWorkspace = func(path string) (string, error) {
+		svc.mu.Lock()
+		scope := svc.scope
+		svc.mu.Unlock()
+		resolved, err := scope.Resolve(path, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true, ForWrite: true})
+		return resolved.RealAbs, err
+	}
 	catalogRoot := strings.TrimSpace(opts.ModelCatalogDir)
 	if catalogRoot == "" {
 		catalogRoot = filepath.Join(opts.StateDir, "runtime", "model-catalog")

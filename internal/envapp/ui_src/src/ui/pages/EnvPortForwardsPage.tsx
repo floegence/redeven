@@ -2964,7 +2964,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   });
   const installSelection = createMemo(() => {
     const template = selectedTemplate();
-    if (!templateDrawerOpen() || templateDrawerView() !== 'install' || deploymentSourceLoading() || deploymentSourceError() || !template?.available || installedServiceForTemplate(template.template_id) || installSubmissions().some(item => item.template.service_family_id === template.service_family_id && item.phase !== 'failed') || !canManageManagedService() || templateRecommendationUnavailable() || !workspacePath().trim() || !requiredNoticesAccepted(template.notices, installNoticeAcceptances())) return null;
+    if (!templateDrawerOpen() || templateDrawerView() !== 'install' || deploymentSourceLoading() || deploymentSourceError() || !template?.available || installedServiceForTemplate(template.template_id) || installSubmissions().some(item => item.template.service_family_id === template.service_family_id && item.phase !== 'failed') || !canManageManagedService() || templateRecommendationUnavailable() || !requiredNoticesAccepted(template.notices, installNoticeAcceptances())) return null;
     const parameters = {...selectedTemplateRelease()?.parameters, ...installParameters()};
     if ((template.effective_spec?.parameters ?? template.spec?.parameters ?? []).some(parameter => parameter.required && !(parameters[parameter.name] ?? parameter.default ?? '').trim())) return null;
     return {
@@ -2994,12 +2994,13 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   };
   const workspaceUsesRecommendedPath = createMemo(() => {
     const template = selectedTemplate();
-    return Boolean(template?.default_workspace_path) && workspacePath() === template?.default_workspace_path;
+    return workspacePath() === (template?.default_workspace_path ?? "");
   });
   const workspacePickerInitialPath = createMemo(() => {
     if (!workspaceUsesRecommendedPath()) return workspacePath();
     const template = selectedTemplate();
     const recommended = template?.default_workspace_path ?? '';
+    if (!recommended) return template?.workspace_roots[0]?.path ?? '/';
     const roots = [...(template?.workspace_roots ?? [])].sort((left, right) => right.path.length - left.path.length);
     return roots.find((root) => {
       const prefix = root.path.replace(/[\\/]+$/, '');
@@ -3313,7 +3314,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     setSelectedTemplateID(template.template_id);
     setCatalogTemplateID(template.template_id);
 		setInstallParameters({});
-    setWorkspacePath(template.default_workspace_path);
+    setWorkspacePath(template.default_workspace_path ?? "");
     setManagedAccessMode(template.default_access_mode || 'unified_proxy');
     setInstallNoticeAcceptances({});
     setTemplateDrawerView('install');
@@ -4356,7 +4357,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                   </div>
                   <Show when={!workspaceUsesRecommendedPath()}>
                     <p class="service-install-warning"><AlertTriangle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{i18n.t('webServices.managed.workspaceCustomDescription')}</p>
-                    <Show when={template.default_workspace_path}><Button type="button" size="sm" variant="ghost" class="service-install-reset" onClick={() => setWorkspacePath(template.default_workspace_path)} disabled={managedInstallSubmitting()}><Refresh class="mr-1.5 h-3 w-3" aria-hidden="true" />{i18n.t('webServices.managed.restoreRecommendedWorkspace')}</Button></Show>
+                    <Button type="button" size="sm" variant="ghost" class="service-install-reset" onClick={() => setWorkspacePath(template.default_workspace_path ?? "")} disabled={managedInstallSubmitting()}><Refresh class="mr-1.5 h-3 w-3" aria-hidden="true" />{i18n.t('webServices.managed.restoreRecommendedWorkspace')}</Button>
                   </Show>
                 </section>
 

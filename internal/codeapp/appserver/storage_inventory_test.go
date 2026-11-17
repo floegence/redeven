@@ -132,3 +132,20 @@ func TestStorageInventoryPublishesBreakdownAndRetainsCachedValues(t *testing.T) 
 		t.Fatal("refresh failed to publish changes")
 	}
 }
+
+func TestStorageLocationsRequireAdminAndDoNotOpenFlowerForOtherOwners(t *testing.T) {
+	provider := &controlledAIServiceProvider{snapshot: AIReadinessSnapshot{State: AIReadinessBlocked}}
+	admin, origin := newAIReadinessTestServer(t, provider, session.Meta{CanRead: true, CanAdmin: true})
+	response := serveAIReadinessTestRequest(admin, origin, http.MethodGet, "/_redeven_proxy/api/storage/locations?source=installation", nil)
+	if response.Code != 200 || response.Header().Get("Cache-Control") != "no-store" || !strings.Contains(response.Body.String(), `"role":"installation"`) {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	denied, deniedOrigin := newAIReadinessTestServer(t, provider, session.Meta{CanRead: true})
+	response = serveAIReadinessTestRequest(denied, deniedOrigin, http.MethodGet, "/_redeven_proxy/api/storage/locations?source=installation", nil)
+	if response.Code != 403 {
+		t.Fatal(response.Code)
+	}
+	if acquires, _, _ := provider.counts(); acquires != 0 {
+		t.Fatal("opened Flower", acquires)
+	}
+}

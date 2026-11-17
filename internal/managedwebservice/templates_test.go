@@ -86,11 +86,8 @@ func TestDuplicateTemplateCreatesIndependentEditableDefinition(t *testing.T) {
 	if copy.Source != "custom" || !copy.Editable || copy.DerivedFromTemplateID != source.TemplateID || copy.DerivedFromRevision != source.Revision || copy.ServiceFamilyID == source.ServiceFamilyID {
 		t.Fatalf("duplicate = %+v, source = %+v", copy, source)
 	}
-	if source.DefaultWorkspacePath == "" || copy.DefaultWorkspacePath == "" || source.DefaultWorkspacePath == copy.DefaultWorkspacePath {
-		t.Fatalf("independent template workspaces = %q, %q", source.DefaultWorkspacePath, copy.DefaultWorkspacePath)
-	}
-	if filepath.Base(source.DefaultWorkspacePath) != source.TemplateID || filepath.Base(copy.DefaultWorkspacePath) != copy.TemplateID {
-		t.Fatalf("template-specific workspace suffixes = %q, %q", source.DefaultWorkspacePath, copy.DefaultWorkspacePath)
+	if source.DefaultWorkspacePath != "" || copy.DefaultWorkspacePath != "" {
+		t.Fatal("template workspaces must be allocated per instance")
 	}
 	for _, path := range []string{source.DefaultWorkspacePath, copy.DefaultWorkspacePath} {
 		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {

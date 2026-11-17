@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/floegence/redeven/internal/desktopbridge"
@@ -27,16 +26,8 @@ type Client struct {
 	transport                   *http.Transport
 }
 
-func DefaultRoot() string {
-	if root := strings.TrimSpace(os.Getenv("REDEVEN_GATEWAY_STATE_ROOT")); root != "" {
-		return root
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".redeven", "gateways", "default", "state")
-}
+func DefaultRoot() string { return gatewaystate.DefaultRoot() }
+
 func TokenPath(root string) string { return filepath.Join(root, "gateway-host-admin.json") }
 
 // ServiceRecord is the exact public record written by the official Gateway CLI.

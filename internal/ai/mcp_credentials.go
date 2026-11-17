@@ -21,6 +21,9 @@ func validateMCPStoredShape(data []byte, version int) error {
 		return errors.New("invalid MCP configuration; original file preserved")
 	}
 	for _, server := range raw.Servers {
+		if _, exists := server["workspace"]; exists && version < 4 {
+			return errors.New("invalid legacy MCP workspace; original file preserved")
+		}
 		for _, key := range []string{"credential_ref", "header_keys", "env_keys", "auth_method"} {
 			if _, ok := server[key]; ok && version < 3 {
 				return errors.New("invalid legacy MCP credentials; original file preserved")

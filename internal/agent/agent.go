@@ -48,6 +48,7 @@ import (
 	"github.com/floegence/redeven/internal/runtimeservice"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionrpc"
+	"github.com/floegence/redeven/internal/storagecontract"
 	syssvc "github.com/floegence/redeven/internal/sys"
 	"github.com/floegence/redeven/internal/terminal"
 	processruntime "github.com/floegence/redevplugin/v3/pkg/process"
@@ -72,7 +73,7 @@ func computerUseRuntime(stateDir string) (ai.TargetToolExecutor, ai.TargetResolv
 		if err == nil {
 			archive := filepath.Join(filepath.Dir(executable), "computer.zip")
 			if _, statErr := os.Stat(archive); statErr == nil {
-				helper, err = browserinstall.PrepareComputerHelpers(archive, filepath.Join(stateDir, "computer"))
+				helper, err = browserinstall.PrepareComputerHelpers(archive, storagecontract.LocationPath(stateDir, "computer"))
 			}
 		}
 		if err != nil {
@@ -96,9 +97,9 @@ func computerUseRuntime(stateDir string) (ai.TargetToolExecutor, ai.TargetResolv
 	if helper != "" {
 		target.State, target.PermissionState = "stopped", "not_checked"
 		_ = registry.Update(target)
-		executors["browser-main"] = ai.NewPlaywrightTargetExecutor(computerNodePath(helper), helper, filepath.Join(stateDir, "computer", "profiles"))
+		executors["browser-main"] = ai.NewPlaywrightTargetExecutor(computerNodePath(helper), helper, filepath.Join(storagecontract.LocationPath(stateDir, "computer"), "profiles"))
 		if connected := strings.TrimSpace(os.Getenv("REDEVEN_COMPUTER_CONNECTED_CDP_URL")); connected != "" {
-			connectedExecutor := ai.NewPlaywrightTargetExecutor(computerNodePath(helper), helper, filepath.Join(stateDir, "computer", "profiles"))
+			connectedExecutor := ai.NewPlaywrightTargetExecutor(computerNodePath(helper), helper, filepath.Join(storagecontract.LocationPath(stateDir, "computer"), "profiles"))
 			connectedExecutor.CDPURL = connected
 			connectedExecutor.TabID = strings.TrimSpace(os.Getenv("REDEVEN_COMPUTER_CONNECTED_TAB_ID"))
 			connectedExecutor.BrowserContextID = strings.TrimSpace(os.Getenv("REDEVEN_COMPUTER_CONNECTED_PROFILE_ID"))
@@ -112,8 +113,8 @@ func computerUseRuntime(stateDir string) (ai.TargetToolExecutor, ai.TargetResolv
 		executors["desktop-main"] = ai.NewNativeDesktopTargetExecutor(nativeHelper)
 	}
 	registerVirtualDesktop(stateDir, registry, executors)
-	runtime := ai.NewComputerUseRuntime(registry, executors, filepath.Join(stateDir, "computer", "keyframes"))
-	runtime.ConfigureManagedBrowser(filepath.Join(stateDir, "computer"))
+	runtime := ai.NewComputerUseRuntime(registry, executors, storagecontract.LocationPath(stateDir, "flower_media"))
+	runtime.ConfigureManagedBrowser(storagecontract.LocationPath(stateDir, "computer"))
 	return runtime, runtime
 }
 
@@ -148,7 +149,7 @@ func computerHelperCandidates(executablePath, stateDir string) []string {
 		filepath.Join(executableDir, "computer", "redevenComputerHost.mjs"),
 		filepath.Join(executableDir, "..", "Resources", "computer", "redevenComputerHost.mjs"),
 		filepath.Join(executableDir, "redevenComputerHost.mjs"),
-		filepath.Join(stateDir, "computer", "redevenComputerHost.mjs"),
+		filepath.Join(storagecontract.LocationPath(stateDir, "computer"), "redevenComputerHost.mjs"),
 	)
 	return candidates
 }
@@ -406,16 +407,16 @@ func New(opts Options) (*Agent, error) {
 		return nil, fmt.Errorf("load Runtime access identity: %w", err)
 	}
 	runtimeWorkloads := runtimeservice.NewWorkloadManager()
-	terminalManager := terminal.NewManagerWithScope(shell, filesystemScope, logger)
+	terminalManager := terminal.NewManagerWithStorage(shell, filesystemScope, storagecontract.TerminalShellInitRoot(stateDir), logger)
 	if err := terminalManager.SetHistoryRetentionDefaults(opts.Config.TerminalHistoryRetention); err != nil {
 		terminalManager.Cleanup()
 		return nil, fmt.Errorf("configure terminal history retention: %w", err)
 	}
-	if err := terminalManager.EnablePersistentGroups(filepath.Join(stateDir, "apps", "terminal", "groups.sqlite")); err != nil {
+	if err := terminalManager.EnablePersistentGroups(filepath.Join(storagecontract.LocationPath(stateDir, "terminal"), "groups.sqlite")); err != nil {
 		terminalManager.Cleanup()
 		return nil, fmt.Errorf("open terminal group catalog: %w", err)
 	}
-	if err := terminalManager.EnablePersistentViews(filepath.Join(stateDir, "apps", "terminal", "views.sqlite")); err != nil {
+	if err := terminalManager.EnablePersistentViews(filepath.Join(storagecontract.LocationPath(stateDir, "terminal"), "views.sqlite")); err != nil {
 		terminalManager.Cleanup()
 		return nil, fmt.Errorf("open terminal view catalog: %w", err)
 	}

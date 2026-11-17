@@ -578,3 +578,60 @@ func TestRetryUninstallRequiresNewReviewInsteadOfGuessingProgress(t *testing.T) 
 		t.Fatal("unreviewed retry changed workspace")
 	}
 }
+
+func TestManagedWorkspaceIdentityAndLifecycle(t *testing.T) {
+	manager, registry, home := newWorkspaceTestManager(t)
+	launcher := t.TempDir()
+	t.Chdir(launcher)
+	// Managed storage is available even when user projects have no writable root.
+	if err := manager.scope.UpdateFromConfig(&config.Config{AgentHomeDir: home, FilesystemScope: &config.FilesystemScope{
+		SchemaVersion: config.FilesystemScopeSchemaVersionV1, DefaultRootID: "home",
+		Roots: []config.FilesystemRootPolicy{{ID: "home", Label: "Home", Path: home, Kind: config.FilesystemRootHome, Permissions: config.FilesystemPermissionSet{Read: true}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := manager.resolveInstallWorkspace(filepath.Join(home, "external")); err == nil {
+		t.Fatal("widened external write scope")
+	}
+	path := manager.managedWorkspacePath("mws-managed")
+	resolved, ownership, err := manager.resolveServiceInstallWorkspace(path, "mws-managed")
+	if err != nil || resolved.RealAbs != path || ownership != workspaceOwnershipPending {
+		t.Fatalf("preflight: %+v %s %v", resolved, ownership, err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("preflight created files: %v", err)
+	}
+	service := persistWorkspaceTestService(t, registry, "mws-managed", path, ownership)
+	if err := manager.ensureInstallWorkspace(t.Context(), &service); err != nil {
+		t.Fatal(err)
+	}
+	if service.WorkspaceOwnership != workspaceOwnershipRedevenCreated {
+		t.Fatal(service.WorkspaceOwnership)
+	}
+	if _, err := manager.prepareServiceWorkspace(&service, workspaceVerifyExisting); err != nil {
+		t.Fatal(err)
+	}
+	sibling := manager.managedWorkspacePath("mws-other")
+	if _, _, err := manager.resolveServiceInstallWorkspace(sibling, service.ServiceID); err == nil {
+		t.Fatal("accepted another instance path")
+	}
+	if !manager.workspaceDeletionIsBroad(path) {
+		t.Fatal("generic state-directory deletion was weakened")
+	}
+	if err := manager.deleteServiceWorkspace(t.Context(), service); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.prepareServiceWorkspace(&service, workspaceCreateIfMissing); err == nil {
+		t.Fatal("recreated lost ready workspace")
+	}
+	if err := os.Symlink(home, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.deleteServiceWorkspace(t.Context(), service); err == nil {
+		t.Fatal("deleted a replacement symlink")
+	}
+	entries, _ := os.ReadDir(launcher)
+	if len(entries) != 0 {
+		t.Fatal("managed workspace wrote to launch directory")
+	}
+}

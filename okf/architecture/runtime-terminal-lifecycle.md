@@ -28,6 +28,8 @@ Runtime persists `terminal_history_retention` with nullable `max_lines`/`max_byt
 
 Session application reuses shell/container permission and ownership checks, is principal-bound, does not transfer controller ownership, and rejects stale attachments. Limits preserve process, live screen, geometry and content epoch, while invalidating historical snapshots through the upstream history epoch. No local implementation of terminal retention or RPC retry is introduced.
 
+Production initializes shell integration through published Floeterm directory injection at StateDir/cache/terminal/shell-init. Terminal state and group/view records remain under apps/terminal; no production initialization path derives from launcher cwd or the OS-wide cache.
+
 # Boundaries
 
 Terminal lifecycle depends on the published Floeterm and Flowersec interfaces. Redeven must not parse terminal bytes, keep another history, replay raw output, add browser VT/WASM fallbacks, or introduce a second attachment or controller owner. History and diagnostics remain observational and never become admission limits.

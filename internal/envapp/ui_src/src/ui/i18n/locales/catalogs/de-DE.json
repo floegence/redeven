@@ -8501,7 +8501,23 @@
       "runtime": "Laufzeitkoordination",
       "audit": "Audit",
       "diagnostics": "Diagnose",
-      "automation": "Automatisierungen"
+      "automation": "Automatisierungen",
+      "containers": "Container",
+      "access": "Zugangsdaten",
+      "access_identity": "Zugriffsidentität",
+      "tls": "Lokale HTTPS-Zertifikate",
+      "web_entry": "Webzugang",
+      "gateway": "Umgebungs-Gateway",
+      "catalog": "Umgebungskatalog",
+      "shared": "Gemeinsame Software",
+      "device_cache": "Geräte-Caches",
+      "installations": "Installierte Laufzeit",
+      "tools": "Ältere Werkzeuge",
+      "gateways": "Gateway-Dienste",
+      "maintenance": "Wartungsdaten",
+      "device_runtime": "Gerätelaufzeitstatus",
+      "desktop": "Desktop-Daten",
+      "mcp": "MCP-Verbindungen"
     },
     "kinds": {
       "identity": "Identität und Einstellungen",
@@ -8621,7 +8637,33 @@
         "logs": "Betriebsprotokolle. Diese Bezeichnung allein bedeutet nicht, dass Löschen sicher ist."
       }
     },
-    "retainedImages": "Screenshots und Bilder"
+    "retainedImages": "Screenshots und Bilder",
+    "placement": {
+      "deviceData": "Gerätedaten",
+      "externalLocations": "Verknüpfte Speicherorte",
+      "externalNote": "Die zuständigen Funktionen liefern diese Orte. Sie zählen nicht zum Gesamtspeicher. Vorhandene Dateien bleiben erhalten; verwalten oder entfernen Sie sie über die zuständige Funktion.",
+      "backupLabel": "Sicherungsumfang",
+      "environment": "Umgebungssicherung",
+      "device": "Gerätesicherung",
+      "external": "Separat sichern",
+      "rebuildable": "Wiederherstellbar",
+      "optional": "Optionale Diagnose oder Software",
+      "workflows": "Workflow-Entwürfe",
+      "publications": "Veröffentlichte Workflows",
+      "runs": "Bisherige Läufe",
+      "services": "Webdienste",
+      "mcp": "MCP-Verbindungen",
+      "browser": "Browserintegration",
+      "installation": "Laufzeitinstallation",
+      "desktop": "Dieser Desktop",
+      "project": "Projektverzeichnis",
+      "run_files": "Laufdateien",
+      "browser_extension": "Browsererweiterung",
+      "browser_registration": "Native-Messaging-Registrierung",
+      "desktop_state": "Einstellungen und Zugangsdaten",
+      "cache": "Cache",
+      "skills": "Verwaltete Skills"
+    }
   },
   "automation": {
     "title": "Automatisierungen"

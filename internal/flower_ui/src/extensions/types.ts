@@ -143,13 +143,16 @@ export type FlowerExtensionsAdapter = Readonly<{
 }>;
 export type SkillImportInput = Readonly<{ scope: string; url: string; repo: string; ref: string; paths: string[]; overwrite: boolean }>;
 export type MCPServerIdentity = Readonly<{ id: string; revision: number }>;
+export type MCPWorkspace = Readonly<{ mode: 'managed' | 'directory'; path?: string }>;
 export type MCPServerInput = Readonly<{
+  workspace?: MCPWorkspace;
   auth_method?: 'headers' | 'oauth';
   id?: string; revision: number; name?: string; transport: 'stdio' | 'http'; enabled: boolean;
   url?: string; command?: string; args?: string[];
   headers?: Record<string, string>; env?: Record<string, string>;
 }>;
 export type MCPServer = Readonly<{
+  workspace?: MCPWorkspace; working_directory?: string; workspace_required?: boolean;
   auth_method?: 'headers' | 'oauth';
   plugin_id?: string;
   icons?: readonly ExtensionIconSource[];

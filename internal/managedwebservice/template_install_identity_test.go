@@ -53,8 +53,8 @@ func TestMarketInstallIdentityAndWorkspaceAcrossDeployments(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			expected := filepath.Join(accepted.DefaultWorkspacePath, strings.TrimPrefix(plan.ServiceID, "mws_"))
-			if plan.WorkspacePath != expected || filepath.Base(accepted.DefaultWorkspacePath) != market.TemplateID {
+			expected := filepath.Join(m.stateDir, "instances", plan.ServiceID, "workspace")
+			if plan.WorkspacePath != expected || accepted.DefaultWorkspacePath != "" {
 				t.Fatalf("workspace does not follow template/instance identity: %s", plan.WorkspacePath)
 			}
 			// Both callers can preflight, but only one may commit the family.
@@ -89,7 +89,7 @@ func TestMarketInstallIdentityAndWorkspaceAcrossDeployments(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if copy.TemplateID == accepted.TemplateID || copy.ServiceFamilyID == accepted.ServiceFamilyID || copy.DefaultWorkspacePath == accepted.DefaultWorkspacePath {
+			if copy.TemplateID == accepted.TemplateID || copy.ServiceFamilyID == accepted.ServiceFamilyID {
 				t.Fatal("personal copy reused source identity or directory")
 			}
 			if _, err := m.PreflightInstall(ctx, CreateRequest{TemplateID: copy.TemplateID}); err != nil {

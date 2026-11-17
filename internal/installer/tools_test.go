@@ -73,7 +73,7 @@ func TestPublishRipgrepChecksNewAndReusedExecutables(t *testing.T) {
 					version = ripgrepVersion
 				}
 				source, digest := ripgrepFixture(t, "printf 'ripgrep "+version+"\\n'", 0755)
-				target := filepath.Join(home, ".redeven", "tools", "rg", ripgrepVersion, "fixture", "rg")
+				target := filepath.Join(home, "tools", "rg", ripgrepVersion, "fixture", "rg")
 				if reused {
 					data, err := os.ReadFile(source)
 					if err != nil {
@@ -95,7 +95,7 @@ func TestPublishRipgrepChecksNewAndReusedExecutables(t *testing.T) {
 				if (err == nil) != valid {
 					t.Fatalf("publication acceptance = %v, want %v: %v", err == nil, valid, err)
 				}
-				link, err := os.Readlink(filepath.Join(home, ".redeven", "bin", "rg"))
+				link, err := os.Readlink(filepath.Join(home, "rg"))
 				want := old
 				if valid {
 					want = target
@@ -134,7 +134,7 @@ func TestRequiredRipgrepFailureKeepsRuntimeActivation(t *testing.T) {
 		// This is a controller fixture, not signature-verification evidence.
 		verify: func(context.Context, []byte, []byte, []byte, string) error { return nil },
 		prepare: func(ctx context.Context, _ *downloader, c Config, _, _ string) error {
-			return publishRipgrep(ctx, c.Home, "fixture", tool, toolDigest)
+			return publishRipgrep(ctx, c.InstallDir, "fixture", tool, toolDigest)
 		},
 	})
 	if err == nil || !strings.Contains(err.Error(), "runtime activation was not changed") {
@@ -176,5 +176,29 @@ func TestPublishedRipgrepArchives(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCustomInstallationKeepsRipgrepInsideSelectedDirectory(t *testing.T) {
+	home, installation := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	source, digest := ripgrepFixture(t, "printf 'ripgrep "+ripgrepVersion+"\n'", 0755)
+	if err := publishRipgrep(t.Context(), installation, "fixture", source, digest); err != nil {
+		t.Fatal(err)
+	}
+	target, err := filepath.EvalSymlinks(filepath.Join(installation, "rg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := filepath.EvalSymlinks(installation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target != filepath.Join(canonical, "tools", "rg", ripgrepVersion, "fixture", "rg") {
+		t.Fatal(target)
+	}
+	entries, err := os.ReadDir(home)
+	if err != nil || len(entries) != 0 {
+		t.Fatal("installation wrote to Home", entries, err)
 	}
 }

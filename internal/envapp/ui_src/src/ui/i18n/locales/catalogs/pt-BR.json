@@ -8501,7 +8501,23 @@
       "runtime": "Coordenação do mecanismo",
       "audit": "Auditoria",
       "diagnostics": "Diagnóstico",
-      "automation": "Automações"
+      "automation": "Automações",
+      "containers": "Contêineres",
+      "access": "Credenciais de acesso",
+      "access_identity": "Identidade de acesso",
+      "tls": "Certificados HTTPS locais",
+      "web_entry": "Entrada web",
+      "gateway": "Gateway do ambiente",
+      "catalog": "Catálogo de ambientes",
+      "shared": "Software compartilhado",
+      "device_cache": "Caches do dispositivo",
+      "installations": "Mecanismo de execução instalado",
+      "tools": "Ferramentas anteriores",
+      "gateways": "Serviços Gateway",
+      "maintenance": "Registros de manutenção",
+      "device_runtime": "Estado do mecanismo de execução do dispositivo",
+      "desktop": "Dados do Desktop",
+      "mcp": "Conexões MCP"
     },
     "kinds": {
       "identity": "Identidade e ajustes",
@@ -8621,7 +8637,33 @@
         "logs": "Registros operacionais. A classificação por si só não garante uma exclusão segura."
       }
     },
-    "retainedImages": "Capturas de tela e imagens"
+    "retainedImages": "Capturas de tela e imagens",
+    "placement": {
+      "deviceData": "Dados do dispositivo",
+      "externalLocations": "Locais vinculados",
+      "externalNote": "Os locais são fornecidos pelas funções responsáveis e não entram no total de armazenamento. Os arquivos existentes permanecem no lugar; gerencie ou remova pela função responsável.",
+      "backupLabel": "Escopo do backup",
+      "environment": "Backup do ambiente",
+      "device": "Backup do dispositivo",
+      "external": "Backup separado",
+      "rebuildable": "Pode ser recriado",
+      "optional": "Diagnóstico ou software opcional",
+      "workflows": "Rascunhos de fluxos",
+      "publications": "Fluxos publicados",
+      "runs": "Execuções anteriores",
+      "services": "Serviços web",
+      "mcp": "Conexões MCP",
+      "browser": "Integração do navegador",
+      "installation": "Instalação do mecanismo de execução",
+      "desktop": "Este Desktop",
+      "project": "Diretório do projeto",
+      "run_files": "Arquivos de execução",
+      "browser_extension": "Extensão do navegador",
+      "browser_registration": "Registro de mensagens nativas",
+      "desktop_state": "Preferências e credenciais",
+      "cache": "Cache",
+      "skills": "Habilidades gerenciadas"
+    }
   },
   "automation": {
     "title": "Automações"

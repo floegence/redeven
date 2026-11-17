@@ -97,6 +97,7 @@ type Options struct {
 	// ConfigPath is the absolute path to the runtime config file.
 	// It is used to read and persist settings updates initiated from the Env App UI.
 	ConfigPath string
+	StateRoot  string
 	// SecretsStore holds user-managed secrets (such as AI provider API keys).
 	// If nil, the app server will derive a default secrets path from ConfigPath.
 	SecretsStore *settings.SecretsStore
@@ -246,13 +247,15 @@ func codeRuntimeSetupChunkIndexFromPath(rawPath string) (int64, bool) {
 }
 
 type Server struct {
-	automation          *automation.Store
-	automationSchedules *automation.Schedules
-	hostAccessMu        sync.RWMutex
-	log                 *slog.Logger
-	lifecycleMu         sync.Mutex
-	storageMu           sync.Mutex
-	storageInspector    *storagecontract.Inspector
+	automation             *automation.Store
+	automationSchedules    *automation.Schedules
+	hostAccessMu           sync.RWMutex
+	log                    *slog.Logger
+	lifecycleMu            sync.Mutex
+	storageMu              sync.Mutex
+	storageInspector       *storagecontract.Inspector
+	deviceStorageInspector *storagecontract.Inspector
+	stateRoot              string
 
 	backend            Backend
 	pf                 PortForwardBackend
@@ -491,6 +494,7 @@ func New(opts Options) (*Server, error) {
 		endPluginSession:      opts.EndPluginSession,
 		configPath:            strings.TrimSpace(opts.ConfigPath),
 		stateDir:              stateDir,
+		stateRoot:             opts.StateRoot,
 		localPermissionPolicy: localPermissionPolicy,
 		secrets:               secrets,
 		chatGPT:               chatGPTClient,
@@ -571,6 +575,10 @@ func (g *Server) Start(ctx context.Context) error {
 	if g.storageInspector != nil {
 		g.storageInspector.Close()
 	}
+	if g.deviceStorageInspector != nil {
+		g.deviceStorageInspector.Close()
+		g.deviceStorageInspector = nil
+	}
 	g.storageInspector = nil
 	g.storageMu.Unlock()
 
@@ -626,6 +634,10 @@ func (g *Server) closeServer(expected *http.Server) error {
 	g.storageMu.Lock()
 	if g.storageInspector != nil {
 		g.storageInspector.Close()
+	}
+	if g.deviceStorageInspector != nil {
+		g.deviceStorageInspector.Close()
+		g.deviceStorageInspector = nil
 	}
 	g.storageMu.Unlock()
 	g.ln = nil
@@ -3077,6 +3089,9 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/storage/locations":
+		g.handleStorageLocations(w, r, func() *ai.Service { acquireAI(); return aiSvc })
+		return
 	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/storage/tasks":
 		if _, ok := g.requirePermission(w, r, requiredPermissionAdmin); !ok {
 			return

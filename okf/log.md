@@ -28,3 +28,5 @@
 This log records maintenance only. Current behavior and acceptance belong to the indexed concepts, not a duplicate chronological rulebook.
 
 - 2026-11-17: Bound Flower window admission to observer ownership; document scoped automatic repair, transport reconnection and Goal confirmation reuse.
+
+- 2026-11-17: Unified host storage placement, explicit stdio MCP workspaces, instance-owned service workspaces, owner-reported external locations and device backup boundaries. Preserved historical paths and upstream-owned state.

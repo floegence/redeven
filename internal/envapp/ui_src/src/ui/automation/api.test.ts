@@ -103,6 +103,8 @@ it.each(SUPPORTED_LOCALES)('creates localized starter instructions with a stable
   expect(news.nodes[3].instruction).toBe(t('newsSynthesisInstruction') + '\n\n' + t('flow.fileReceiptInstruction'));
   expect(news.nodes[1].output_schema).toMatchObject({ type: 'array', items: { required: ['id', 'label', 'data'] } });
   expect(news.format).toBe(2);
+  expect(news).not.toHaveProperty("output_directory");
+  expect(news.working_directory).toBe("/work");
   expect(news.nodes.map(node => node.kind)).toEqual(['trigger', 'task', 'parallel', 'task']);
   expect(news.nodes[2].steps?.map(node => node.kind)).toEqual(['task', 'task']);
   const inspection = starterDefinition('inspection', t, 'provider/model', '/work');

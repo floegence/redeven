@@ -163,7 +163,7 @@ func (m *mcpManager) connectSelectedMCP(ctx context.Context, selection MCPConnec
 	if selected.nativeConnect != nil {
 		session, err = selected.nativeConnect(ctx, options)
 	} else {
-		session, err = connectMCP(ctx, config, options)
+		session, err = m.connect(ctx, config, options)
 	}
 	if err != nil {
 		release()

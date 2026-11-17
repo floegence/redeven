@@ -1215,3 +1215,24 @@ func nonNilContext(ctx context.Context) context.Context {
 	}
 	return ctx
 }
+
+// ManagedWorkspaceLocations is a bounded read of canonical service bindings.
+func (r *Registry) ManagedWorkspaceLocations(ctx context.Context, after string, limit int) ([]ManagedService, error) {
+	if limit < 1 || limit > 51 {
+		return nil, errors.New("invalid location page size")
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT service_id,workspace_path FROM managed_web_services WHERE service_id>? ORDER BY service_id LIMIT ?`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ManagedService{}
+	for rows.Next() {
+		var item ManagedService
+		if err := rows.Scan(&item.ServiceID, &item.WorkspacePath); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}

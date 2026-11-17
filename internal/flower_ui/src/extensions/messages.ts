@@ -1,5 +1,12 @@
 export const extensionMessages = {
   "en-US": {
+    "workspaceTitle": "Working directory",
+    "workspaceManaged": "Managed by Redeven",
+    "workspaceDirectory": "Choose a directory",
+    "workspaceChoose": "Select a working directory",
+    "workspaceRequired": "Choose the original directory or a new managed directory before starting this connection. Its previous launch directory was not recorded.",
+    "workspaceUnavailable": "The working directory is unavailable. Restore it or update this connection.",
+    "workspaceRetained": "Working files are retained when you remove the connection.",
     "title": "Extensions",
     "description": "Give Flower the instructions and tools it needs.",
     "back": "Back to chat",
@@ -61,6 +68,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "Sign in on the device hosting this connection."
   },
   "zh-CN": {
+    "workspaceTitle": "工作目录",
+    "workspaceManaged": "由 Redeven 管理",
+    "workspaceDirectory": "指定目录",
+    "workspaceChoose": "选择工作目录",
+    "workspaceRequired": "请先选择原目录或新的受管目录。此连接以前使用的启动目录未被记录。",
+    "workspaceUnavailable": "工作目录不可用。请恢复该目录或修改此连接。",
+    "workspaceRetained": "移除连接时会保留工作文件。",
     "title": "扩展",
     "description": "为 Flower 配置你的工作方法与工具。",
     "back": "返回对话",
@@ -119,6 +133,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "请在托管此连接的设备上登录。"
   },
   "zh-TW": {
+    "workspaceTitle": "工作目錄",
+    "workspaceManaged": "由 Redeven 管理",
+    "workspaceDirectory": "指定目錄",
+    "workspaceChoose": "選擇工作目錄",
+    "workspaceRequired": "請先選擇原目錄或新的受管目錄。此連線先前使用的啟動目錄未被記錄。",
+    "workspaceUnavailable": "工作目錄無法使用。請還原該目錄或修改此連線。",
+    "workspaceRetained": "移除連線時會保留工作檔案。",
     "title": "擴充功能",
     "description": "為 Flower 設定你的工作方式與工具。",
     "back": "返回對話",
@@ -177,6 +198,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "請在託管此連線的裝置上登入。"
   },
   "de-DE": {
+    "workspaceTitle": "Arbeitsverzeichnis",
+    "workspaceManaged": "Von Redeven verwaltet",
+    "workspaceDirectory": "Verzeichnis angeben",
+    "workspaceChoose": "Arbeitsverzeichnis auswählen",
+    "workspaceRequired": "Wählen Sie das ursprüngliche oder ein neues verwaltetes Verzeichnis. Das bisherige Startverzeichnis wurde nicht gespeichert.",
+    "workspaceUnavailable": "Das Arbeitsverzeichnis ist nicht verfügbar. Stellen Sie es wieder her oder ändern Sie diese Verbindung.",
+    "workspaceRetained": "Beim Entfernen der Verbindung bleiben die Arbeitsdateien erhalten.",
     "title": "Erweiterungen",
     "description": "Anleitungen und Werkzeuge für Flower.",
     "back": "Zurück zum Chat",
@@ -238,6 +266,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "Melden Sie sich auf dem Gerät an, das diese Verbindung hostet."
   },
   "es-ES": {
+    "workspaceTitle": "Directorio de trabajo",
+    "workspaceManaged": "Gestionado por Redeven",
+    "workspaceDirectory": "Elegir un directorio",
+    "workspaceChoose": "Seleccionar directorio de trabajo",
+    "workspaceRequired": "Elige el directorio original o uno nuevo gestionado antes de iniciar la conexión. El directorio anterior no se registró.",
+    "workspaceUnavailable": "El directorio de trabajo no está disponible. Restáuralo o modifica esta conexión.",
+    "workspaceRetained": "Los archivos de trabajo se conservan al eliminar la conexión.",
     "title": "Extensiones",
     "description": "Instrucciones y herramientas para Flower.",
     "back": "Volver al chat",
@@ -300,6 +335,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "Inicia sesión en el dispositivo que aloja esta conexión."
   },
   "fr-FR": {
+    "workspaceTitle": "Répertoire de travail",
+    "workspaceManaged": "Géré par Redeven",
+    "workspaceDirectory": "Choisir un répertoire",
+    "workspaceChoose": "Sélectionner un répertoire de travail",
+    "workspaceRequired": "Choisissez le répertoire initial ou un nouveau répertoire géré avant de démarrer cette connexion. Le précédent répertoire de lancement n’a pas été enregistré.",
+    "workspaceUnavailable": "Le répertoire de travail est indisponible. Restaurez-le ou modifiez cette connexion.",
+    "workspaceRetained": "Les fichiers de travail sont conservés lors de la suppression de la connexion.",
     "title": "Extensions",
     "description": "Des instructions et des outils pour Flower.",
     "back": "Retour au chat",
@@ -362,6 +404,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "Connectez-vous sur l’appareil qui héberge cette connexion."
   },
   "ja-JP": {
+    "workspaceTitle": "作業ディレクトリ",
+    "workspaceManaged": "Redeven が管理",
+    "workspaceDirectory": "ディレクトリを指定",
+    "workspaceChoose": "作業ディレクトリを選択",
+    "workspaceRequired": "接続を開始する前に、元のディレクトリまたは新しい管理ディレクトリを選択してください。以前の起動ディレクトリは記録されていません。",
+    "workspaceUnavailable": "作業ディレクトリを利用できません。復元するか、接続設定を変更してください。",
+    "workspaceRetained": "接続を削除しても作業ファイルは保持されます。",
     "title": "拡張機能",
     "description": "Flower に作業手順とツールを追加。",
     "back": "チャットに戻る",
@@ -420,6 +469,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "この接続をホストするデバイスでログインしてください。"
   },
   "ko-KR": {
+    "workspaceTitle": "작업 디렉터리",
+    "workspaceManaged": "Redeven에서 관리",
+    "workspaceDirectory": "디렉터리 지정",
+    "workspaceChoose": "작업 디렉터리 선택",
+    "workspaceRequired": "연결을 시작하기 전에 기존 디렉터리나 새 관리 디렉터리를 선택하세요. 이전 시작 디렉터리는 기록되지 않았습니다.",
+    "workspaceUnavailable": "작업 디렉터리를 사용할 수 없습니다. 디렉터리를 복원하거나 연결 설정을 변경하세요.",
+    "workspaceRetained": "연결을 제거해도 작업 파일은 유지됩니다.",
     "title": "확장 기능",
     "description": "Flower에 작업 지침과 도구를 추가하세요.",
     "back": "대화로 돌아가기",
@@ -478,6 +534,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "이 연결을 호스팅하는 기기에서 로그인하세요."
   },
   "pt-BR": {
+    "workspaceTitle": "Diretório de trabalho",
+    "workspaceManaged": "Gerenciado pelo Redeven",
+    "workspaceDirectory": "Escolher um diretório",
+    "workspaceChoose": "Selecionar diretório de trabalho",
+    "workspaceRequired": "Escolha o diretório original ou um novo diretório gerenciado antes de iniciar esta conexão. O diretório anterior não foi registrado.",
+    "workspaceUnavailable": "O diretório de trabalho está indisponível. Restaure-o ou altere esta conexão.",
+    "workspaceRetained": "Os arquivos de trabalho são mantidos ao remover a conexão.",
     "title": "Extensões",
     "description": "Instruções e ferramentas para o Flower.",
     "back": "Voltar à conversa",
@@ -540,6 +603,13 @@ export const extensionMessages = {
     "oauthLocalOnly": "Entre no dispositivo que hospeda esta conexão."
   },
   "ru-RU": {
+    "workspaceTitle": "Рабочая папка",
+    "workspaceManaged": "Управляется Redeven",
+    "workspaceDirectory": "Указать папку",
+    "workspaceChoose": "Выберите рабочую папку",
+    "workspaceRequired": "Перед запуском подключения выберите прежнюю папку или новую управляемую папку. Предыдущая папка запуска не была сохранена.",
+    "workspaceUnavailable": "Рабочая папка недоступна. Восстановите её или измените настройки подключения.",
+    "workspaceRetained": "При удалении подключения рабочие файлы сохраняются.",
     "title": "Расширения",
     "description": "Инструкции и инструменты для Flower.",
     "back": "Вернуться в чат",

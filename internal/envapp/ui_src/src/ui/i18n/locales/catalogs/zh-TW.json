@@ -8497,7 +8497,23 @@
       "runtime": "執行階段協調狀態",
       "audit": "稽核",
       "diagnostics": "診斷",
-      "automation": "自動化"
+      "automation": "自動化",
+      "containers": "容器",
+      "access": "存取憑證",
+      "access_identity": "存取身分",
+      "tls": "本機 HTTPS 憑證",
+      "web_entry": "網頁入口",
+      "gateway": "環境 Gateway",
+      "catalog": "環境目錄",
+      "shared": "共用軟體",
+      "device_cache": "裝置快取",
+      "installations": "已安裝執行階段",
+      "tools": "歷史工具",
+      "gateways": "Gateway 服務",
+      "maintenance": "維護紀錄",
+      "device_runtime": "裝置執行狀態",
+      "desktop": "Desktop 資料",
+      "mcp": "MCP 連線"
     },
     "kinds": {
       "identity": "身分與設定",
@@ -8617,7 +8633,33 @@
         "logs": "運作紀錄。僅憑日誌分類無法判斷刪除是否安全。"
       }
     },
-    "retainedImages": "螢幕擷取與圖片"
+    "retainedImages": "螢幕擷取與圖片",
+    "placement": {
+      "deviceData": "裝置資料",
+      "externalLocations": "綁定位置",
+      "externalNote": "位置由所屬功能提供，不計入儲存用量合計。既有檔案保留原位，請透過所屬功能管理或移除。",
+      "backupLabel": "備份範圍",
+      "environment": "環境備份",
+      "device": "裝置備份",
+      "external": "另行備份",
+      "rebuildable": "可重新產生",
+      "optional": "可選診斷或軟體",
+      "workflows": "工作流程草稿",
+      "publications": "已發佈工作流程",
+      "runs": "歷史執行",
+      "services": "Web 服務",
+      "mcp": "MCP 連線",
+      "browser": "瀏覽器整合",
+      "installation": "執行階段安裝",
+      "desktop": "本機 Desktop",
+      "project": "專案目錄",
+      "run_files": "執行檔案",
+      "browser_extension": "瀏覽器擴充功能",
+      "browser_registration": "原生訊息註冊",
+      "desktop_state": "偏好與憑證",
+      "cache": "快取",
+      "skills": "受管理技能"
+    }
   },
   "automation": {
     "title": "自動化"

@@ -39,6 +39,7 @@ import (
 // MCP credentials are write-only through the management API. A nil secret map
 // preserves existing values; an explicitly empty map clears them.
 type MCPServerInput struct {
+	Workspace    *MCPWorkspace `json:"workspace,omitempty"`
 	cwd          string
 	oauth        *settings.MCPOAuthCredential
 	oauthNew     bool
@@ -80,9 +81,12 @@ type mcpToolRecord struct {
 	OutputSchema json.RawMessage `json:"output_schema,omitempty"`
 }
 type MCPServerView struct {
-	AuthMethod string `json:"auth_method,omitempty"`
-	NativeSlot string `json:"native_slot,omitempty"`
-	PluginID   string `json:"plugin_id,omitempty"`
+	Workspace         *MCPWorkspace `json:"workspace,omitempty"`
+	WorkingDirectory  string        `json:"working_directory,omitempty"`
+	WorkspaceRequired bool          `json:"workspace_required,omitempty"`
+	AuthMethod        string        `json:"auth_method,omitempty"`
+	NativeSlot        string        `json:"native_slot,omitempty"`
+	PluginID          string        `json:"plugin_id,omitempty"`
 
 	Icons      []ExtensionIcon `json:"icons,omitempty"`
 	ID         string          `json:"id"`
@@ -108,10 +112,11 @@ type mcpStore struct {
 	Servers       []mcpServerRecord `json:"servers"`
 }
 type mcpManager struct {
-	oauth         *mcpauth.Client
-	oauthLocks    sync.Map
-	plugins       *agentplugins.Manager
-	pluginSecrets *settings.SecretsStore
+	resolveWorkspace func(string) (string, error)
+	oauth            *mcpauth.Client
+	oauthLocks       sync.Map
+	plugins          *agentplugins.Manager
+	pluginSecrets    *settings.SecretsStore
 
 	mu       sync.RWMutex
 	path     string
@@ -139,7 +144,7 @@ func openMCPManager(stateDir string) (*mcpManager, error) {
 	var version struct {
 		SchemaVersion int `json:"schema_version"`
 	}
-	if json.Unmarshal(data, &version) != nil || (version.SchemaVersion < 1 || version.SchemaVersion > 3) {
+	if json.Unmarshal(data, &version) != nil || (version.SchemaVersion < 1 || version.SchemaVersion > 4) {
 		return nil, errors.New("unsupported MCP configuration; original file preserved")
 	}
 	if err := validateMCPStoredShape(data, version.SchemaVersion); err != nil {
@@ -182,7 +187,7 @@ func openMCPManager(stateDir string) (*mcpManager, error) {
 		if err := validateMCPServer(entry.MCPServerInput); err != nil || entry.Revision < 1 || entry.Revision > store.Revision || entry.CheckedAt < 0 || entry.Tools == nil || seen[entry.ID] || validateMCPTools(entry.Tools) != nil || !validMCPCatalogIcons(entry.Icons) {
 			return nil, errors.New("invalid MCP configuration; original file preserved")
 		}
-		if store.SchemaVersion == 3 {
+		if store.SchemaVersion >= 3 {
 			if _, err := m.resolveMCPInput(entry); err != nil {
 				return nil, errors.New("invalid MCP credential reference; original configuration preserved")
 			}
@@ -195,6 +200,8 @@ func openMCPManager(stateDir string) (*mcpManager, error) {
 				return nil, fmt.Errorf("upgrade MCP credentials: %w", err)
 			}
 		}
+	}
+	if store.SchemaVersion < 4 {
 		if err := m.persistRevision(store.Servers, store.Revision); err != nil {
 			return nil, fmt.Errorf("upgrade MCP configuration: %w", err)
 		}
@@ -205,6 +212,9 @@ func openMCPManager(stateDir string) (*mcpManager, error) {
 }
 
 func validateMCPServer(input MCPServerInput) error {
+	if err := validateMCPWorkspace(input); err != nil {
+		return err
+	}
 	if input.AuthMethod != "" && input.AuthMethod != "headers" && input.AuthMethod != "oauth" || input.AuthMethod == "oauth" && (input.Transport != "http" || len(input.Headers) > 0 || len(input.Env) > 0) {
 		return errors.New("invalid MCP authentication method")
 	}
@@ -276,7 +286,7 @@ func (m *mcpManager) List() MCPCatalog {
 	out := MCPCatalog{Servers: make([]MCPServerView, 0, len(m.servers))}
 	for _, entry := range m.allServersLocked() {
 		headers, env := append([]string{}, entry.HeaderKeys...), append([]string{}, entry.EnvKeys...)
-		out.Servers = append(out.Servers, MCPServerView{AuthMethod: entry.AuthMethod, PluginID: entry.pluginID, ID: entry.ID, Revision: entry.Revision, Name: entry.Name, Transport: entry.Transport, URL: entry.URL, Command: entry.Command, Args: append([]string{}, entry.Args...), HeaderKeys: headers, EnvKeys: env, Enabled: entry.Enabled, Tools: append([]mcpToolRecord{}, entry.Tools...), CheckedAt: entry.CheckedAt, Icons: append([]ExtensionIcon(nil), entry.Icons...)})
+		out.Servers = append(out.Servers, MCPServerView{Workspace: cloneMCPWorkspace(entry.Workspace), WorkingDirectory: m.workspacePath(entry.MCPServerInput), WorkspaceRequired: entry.Transport == "stdio" && entry.pluginID == "" && entry.nativeConnect == nil && entry.Workspace == nil, AuthMethod: entry.AuthMethod, PluginID: entry.pluginID, ID: entry.ID, Revision: entry.Revision, Name: entry.Name, Transport: entry.Transport, URL: entry.URL, Command: entry.Command, Args: append([]string{}, entry.Args...), HeaderKeys: headers, EnvKeys: env, Enabled: entry.Enabled, Tools: append([]mcpToolRecord{}, entry.Tools...), CheckedAt: entry.CheckedAt, Icons: append([]ExtensionIcon(nil), entry.Icons...)})
 	}
 	return out
 }
@@ -290,7 +300,7 @@ func (m *mcpManager) HasDependency(dependency SkillMCPDependency) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	for _, server := range m.allServersLocked() {
-		if server.ID == dependency.Name && server.Enabled && server.CheckedAt > 0 {
+		if server.ID == dependency.Name && server.Enabled && server.CheckedAt > 0 && !mcpWorkspaceRequired(server) {
 			return (dependency.Transport == "" || dependency.Transport == server.Transport) &&
 				(dependency.Command == "" || dependency.Command == server.Command) &&
 				(dependency.URL == "" || dependency.URL == server.URL)
@@ -341,6 +351,17 @@ func (m *mcpManager) Save(ctx context.Context, input MCPServerInput) (MCPCatalog
 			input.Name = mcpDisplayName(filepath.Base(input.Command))
 		}
 	}
+	if input.Workspace == nil && input.Transport == "stdio" {
+		if previous == nil {
+			input.Workspace = &MCPWorkspace{Mode: "managed"}
+		} else {
+			input.Workspace = previous.Workspace
+		}
+	}
+	if input.Workspace != nil {
+		value := *input.Workspace
+		input.Workspace = &value
+	}
 	if input.AuthMethod == "" && previous != nil && previous.Transport == input.Transport {
 		input.AuthMethod = previous.AuthMethod
 	}
@@ -378,13 +399,31 @@ func (m *mcpManager) Save(ctx context.Context, input MCPServerInput) (MCPCatalog
 	if err := validateMCPServer(input); err != nil {
 		return MCPCatalog{}, err
 	}
+	if input.Workspace != nil && input.Workspace.Mode == "directory" && (previous == nil || previous.Workspace == nil || *previous.Workspace != *input.Workspace) {
+		canonical, err := m.canonicalExternalMCPDirectory(input.Workspace.Path)
+		if err != nil {
+			return MCPCatalog{}, err
+		}
+		input.Workspace.Path = canonical
+	}
+	if input.Transport == "stdio" && input.Workspace != nil && input.Workspace.Mode == "managed" && (previous == nil || previous.Workspace == nil || previous.Workspace.Mode != "managed") {
+		if err := os.MkdirAll(filepath.Dir(m.path), 0700); err != nil {
+			return MCPCatalog{}, err
+		}
+		if err := m.prepareMCPWorkspace(input); err != nil {
+			return MCPCatalog{}, err
+		}
+	}
 	next := mcpServerRecord{MCPServerInput: input, Tools: []mcpToolRecord{}}
 	// Disabling remains possible while a server is unavailable.
 	if input.Enabled {
 		probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
-		session, err := connectMCP(probeCtx, input)
+		session, err := m.connect(probeCtx, input)
 		if err != nil {
+			if errors.Is(err, errMCPWorkspaceRequired) || errors.Is(err, errMCPWorkspaceUnavailable) {
+				return MCPCatalog{}, err
+			}
 			return MCPCatalog{}, errors.New("MCP connection failed; check the endpoint, executable, and credentials")
 		}
 		defer session.Close()
@@ -553,7 +592,7 @@ func (m *mcpManager) persist(entries []mcpServerRecord) error {
 }
 
 func (m *mcpManager) persistRevision(entries []mcpServerRecord, revision int64) error {
-	data, err := json.MarshalIndent(mcpStore{SchemaVersion: 3, Revision: revision, Servers: entries}, "", "  ")
+	data, err := json.MarshalIndent(mcpStore{SchemaVersion: 4, Revision: revision, Servers: entries}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -606,6 +645,13 @@ func (t mcpHeaderTransport) RoundTrip(req *http.Request) (*http.Response, error)
 func connectMCP(ctx context.Context, input MCPServerInput, options ...*mcp.ClientOptions) (*mcp.ClientSession, error) {
 	var transport mcp.Transport
 	if input.Transport == "stdio" {
+		if !filepath.IsAbs(input.cwd) {
+			return nil, errMCPWorkspaceRequired
+		}
+		info, err := os.Stat(input.cwd)
+		if err != nil || !info.IsDir() {
+			return nil, errMCPWorkspaceUnavailable
+		}
 		command := exec.CommandContext(ctx, input.Command, input.Args...)
 		// Credentials from the parent process are not inherited by external tools.
 		command.Dir = input.cwd
@@ -675,7 +721,7 @@ func (m *mcpManager) Tools() []ToolDef {
 func mcpToolsForServers(servers []mcpServerRecord) []ToolDef {
 	out := []ToolDef{}
 	for _, server := range servers {
-		if server.Enabled {
+		if server.Enabled && !mcpWorkspaceRequired(server) {
 			for _, tool := range server.Tools {
 				label := server.Name + " / " + tool.Name
 				capabilities := []ToolCapabilityClass{ToolCapabilityMutation, ToolCapabilityOpenWorld}
@@ -703,7 +749,7 @@ func (m *mcpManager) call(ctx context.Context, name string, args map[string]any,
 	var selected mcpServerRecord
 	var selectedTool mcpToolRecord
 	for _, server := range m.scopedServersLocked(ctx) {
-		if server.Enabled {
+		if server.Enabled && !mcpWorkspaceRequired(server) {
 			for _, tool := range server.Tools {
 				if mcpToolName(server, tool) == name {
 					input := server.MCPServerInput
@@ -764,7 +810,7 @@ func (m *mcpManager) call(ctx context.Context, name string, args map[string]any,
 			}
 			config = &resolved
 		}
-		session, err = connectMCP(ctx, *config)
+		session, err = m.connect(ctx, *config)
 		if err != nil {
 			return nil, errors.New("MCP connection failed before tool execution")
 		}

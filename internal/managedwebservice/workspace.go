@@ -53,7 +53,7 @@ func (m *Manager) ensureInstallWorkspace(ctx context.Context, service *pfregistr
 	if ownership != workspaceOwnershipPending && ownership != workspaceOwnershipRedevenCreated && ownership != workspaceOwnershipUserSelected {
 		return serviceError("WORKSPACE_CREATE_FAILED", "The saved workspace ownership is invalid.", 409, false, nil)
 	}
-	prepared, err := m.prepareWorkspace(service.WorkspacePath, workspaceCreateIfMissing)
+	prepared, err := m.prepareServiceWorkspace(service, workspaceCreateIfMissing)
 	if err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func (m *Manager) startRuntime(ctx context.Context, service *pfregistry.ManagedS
 	if service == nil {
 		return "", serviceError("WORKSPACE_UNAVAILABLE", "The saved workspace directory is unavailable.", 409, false, nil)
 	}
-	if _, err := m.prepareWorkspace(service.WorkspacePath, workspaceVerifyExisting); err != nil {
+	if _, err := m.prepareServiceWorkspace(service, workspaceVerifyExisting); err != nil {
 		return "", err
 	}
 	identity, err := driver.Start(ctx, service)
@@ -155,12 +155,19 @@ func (m *Manager) deleteServiceWorkspace(ctx context.Context, service pfregistry
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return serviceError("WORKSPACE_DELETE_UNSAFE", "The saved workspace path is not a regular directory.", 409, false, nil)
 	}
-	resolved, err := m.scope.Resolve(path, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true, ForWrite: true})
-	if err != nil || filepath.Clean(resolved.RealAbs) != path {
-		return serviceError("WORKSPACE_DELETE_UNSAFE", "The workspace identity changed and was not deleted.", 409, false, err)
-	}
-	if m.workspaceDeletionIsBroad(path) {
-		return serviceError("WORKSPACE_DELETE_UNSAFE", "The selected workspace is a protected root and was not deleted.", 409, false, nil)
+	managed := path == m.managedWorkspacePath(service.ServiceID)
+	if managed {
+		if service.WorkspaceOwnership != workspaceOwnershipRedevenCreated {
+			return serviceError("WORKSPACE_DELETE_UNSAFE", "The workspace is not owned by this service.", 409, false, nil)
+		}
+		if _, err := m.prepareServiceWorkspace(&service, workspaceVerifyExisting); err != nil {
+			return err
+		}
+	} else {
+		resolved, err := m.scope.Resolve(path, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true, ForWrite: true})
+		if err != nil || filepath.Clean(resolved.RealAbs) != path || m.workspaceDeletionIsBroad(path) {
+			return serviceError("WORKSPACE_DELETE_UNSAFE", "The workspace is protected or its identity changed and was not deleted.", 409, false, err)
+		}
 	}
 	services, err := m.registry.ListManagedServices(ctx)
 	if err != nil {
@@ -174,7 +181,18 @@ func (m *Manager) deleteServiceWorkspace(ctx context.Context, service pfregistry
 			return serviceError("WORKSPACE_IN_USE", "Another managed Web Service uses this workspace or a directory inside it.", 409, false, nil)
 		}
 	}
-	if err := os.RemoveAll(path); err != nil {
+	var removeErr error
+	if managed {
+		root, err := os.OpenRoot(m.stateDir)
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		removeErr = root.RemoveAll(filepath.Join("instances", service.ServiceID, "workspace"))
+	} else {
+		removeErr = os.RemoveAll(path)
+	}
+	if err := removeErr; err != nil {
 		return serviceError("WORKSPACE_DELETE_FAILED", "The workspace directory could not be deleted.", 500, true, err)
 	}
 	if _, err := os.Lstat(path); err == nil || !errors.Is(err, os.ErrNotExist) {

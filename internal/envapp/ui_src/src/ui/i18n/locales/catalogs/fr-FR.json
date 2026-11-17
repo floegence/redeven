@@ -8501,7 +8501,23 @@
       "runtime": "Coordination du moteur",
       "audit": "Audit",
       "diagnostics": "Diagnostic",
-      "automation": "Automatisations"
+      "automation": "Automatisations",
+      "containers": "Conteneurs",
+      "access": "Identifiants d’accès",
+      "access_identity": "Identité d’accès",
+      "tls": "Certificats HTTPS locaux",
+      "web_entry": "Accès web",
+      "gateway": "Gateway de l’environnement",
+      "catalog": "Catalogue des environnements",
+      "shared": "Logiciels partagés",
+      "device_cache": "Caches de l’appareil",
+      "installations": "Moteur d’exécution installé",
+      "tools": "Anciens outils",
+      "gateways": "Services Gateway",
+      "maintenance": "Données de maintenance",
+      "device_runtime": "État du moteur d’exécution de l’appareil",
+      "desktop": "Données Desktop",
+      "mcp": "Connexions MCP"
     },
     "kinds": {
       "identity": "Identité et réglages",
@@ -8621,7 +8637,33 @@
         "logs": "Journaux de fonctionnement. Ce libellé seul ne garantit pas une suppression sans risque."
       }
     },
-    "retainedImages": "Captures et images"
+    "retainedImages": "Captures et images",
+    "placement": {
+      "deviceData": "Données de l’appareil",
+      "externalLocations": "Emplacements liés",
+      "externalNote": "Les fonctions responsables fournissent ces emplacements. Ils ne sont pas ajoutés au stockage total. Les fichiers existants restent en place ; gérez-les ou supprimez-les depuis leur fonction.",
+      "backupLabel": "Périmètre de sauvegarde",
+      "environment": "Sauvegarde de l’environnement",
+      "device": "Sauvegarde de l’appareil",
+      "external": "Sauvegarde séparée",
+      "rebuildable": "Régénérable",
+      "optional": "Diagnostic ou logiciel facultatif",
+      "workflows": "Brouillons de workflows",
+      "publications": "Workflows publiés",
+      "runs": "Exécutions passées",
+      "services": "Services web",
+      "mcp": "Connexions MCP",
+      "browser": "Intégration du navigateur",
+      "installation": "Installation du moteur d’exécution",
+      "desktop": "Ce Desktop",
+      "project": "Répertoire du projet",
+      "run_files": "Fichiers d’exécution",
+      "browser_extension": "Extension du navigateur",
+      "browser_registration": "Inscription de messagerie native",
+      "desktop_state": "Préférences et identifiants",
+      "cache": "Cache",
+      "skills": "Compétences gérées"
+    }
   },
   "automation": {
     "title": "Automatisations"

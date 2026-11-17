@@ -3,7 +3,7 @@ import type { EnvSurfaceId } from '../../envViewMode';
 
 export type StoragePart = Readonly<{ name: string; kind: string; bytes: number; files: number }>;
 export type StorageEntry = Readonly<{
-  id: string; path: string; kind: string; backup: string; bytes: number; complete: boolean; present: boolean;
+  id: string; path: string; related_paths?: readonly string[]; kind: string; backup: string; bytes: number; complete: boolean; present: boolean;
   sampled_at: number; files: number; directories: number; parts: readonly StoragePart[] | null; other_bytes: number; other_count: number;
 }>;
 export type StorageSnapshot = Readonly<{
@@ -23,10 +23,12 @@ export function storageDestination(entry: StorageEntry): StorageDestination | un
     case 'credentials': return { kind: 'settings', section: 'ai' };
     case 'flower': case 'flower_media': case 'read_state': return { kind: 'surface', surface: 'ai' };
     case 'plugins': case 'plugin_drafts': return { kind: 'plugins' };
-    case 'skills': return { kind: 'settings', section: 'extensions' };
+    case 'mcp': case 'skills': return { kind: 'settings', section: 'extensions' };
     case 'computer': return { kind: 'settings', section: 'browser' };
     case 'task_files': return { kind: 'surface', surface: 'ai' };
     case 'services': case 'service_registry': return { kind: 'surface', surface: 'ports' };
+    case 'containers': return { kind: 'surface', surface: 'containers' };
+    case 'access': case 'access_identity': case 'tls': case 'web_entry': return { kind: 'settings', section: 'config' };
     case 'code': return { kind: 'surface', surface: 'codespaces' };
     case 'terminal': return { kind: 'settings', section: 'terminal' };
     case 'favorites': return { kind: 'surface', surface: 'files' };

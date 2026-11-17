@@ -24,7 +24,7 @@ const skills: SkillCatalogEntry[] = [
 ];
 const server: MCPServer = { id: 'workspace', revision: 1, name: 'Workspace tools', transport: 'http', url: 'https://tools.example.com/mcp', header_keys: ['Authorization'], env_keys: [], enabled: true, checked_at: 1780000000000, tools: [{ name: 'find_document', description: 'Find documents in the connected workspace.' }, { name: 'create_task', description: 'Create a task with an owner and due date.' }] };
 function fixture(empty = false, count = 0) {
-  let servers: readonly MCPServer[] = empty ? [] : [server, { ...server, id: 'local', name: 'Local workspace', transport: 'stdio', url: undefined, command: 'workspace-mcp', args: ['--read-only'], header_keys: [], env_keys: ['API_KEY'], enabled: false }];
+  let servers: readonly MCPServer[] = empty ? [] : [server, { ...server, id: 'local', name: 'Local workspace', transport: 'stdio', url: undefined, workspace: { mode: 'managed' }, working_directory: '/state/ai/mcp/servers/local/work', command: 'workspace-mcp', args: ['--read-only'], header_keys: [], env_keys: ['API_KEY'], enabled: false }];
   const catalogSkills = count ? Array.from({ length: count }, (_, index) => ({ ...skills[index % skills.length], id: `skill-${index}`, name: `skill-${String(index + 1).padStart(2, '0')}`, path: `/skills/skill-${index}/SKILL.md` })) : skills;
   if (count) servers = Array.from({ length: count }, (_, index) => ({ ...server, id: `server-${index}`, name: `Workspace ${String(index + 1).padStart(2, '0')}` }));
   const [admin, setAdmin] = createSignal(true);
@@ -338,7 +338,7 @@ it('adds a local command without naming it and discloses execution only for loca
   expect(state.saveMCP).not.toHaveBeenCalled();
   await page.screenshot({ path: '__screenshots__/flower-mcp/local-390-dark.png' });
   await dialog.getByRole('button', { name: 'Add server', exact: true }).click();
-  await expect.poll(() => state.saveMCP).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, name: undefined, transport: 'stdio', command: 'project-mcp', args: ['--workspace', '/project'] }));
+  await expect.poll(() => state.saveMCP).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, name: undefined, workspace: { mode: 'managed' }, transport: 'stdio', command: 'project-mcp', args: ['--workspace', '/project'] }));
 });
 
 it('keeps disabled servers disabled when edited and never fills saved credentials', async () => {
@@ -814,4 +814,27 @@ it('finishes OAuth once and refreshes the connection catalog without a second sa
   expect(state.saveMCP).not.toHaveBeenCalled();
   expect(state.adapter.listMCP).toHaveBeenCalledTimes(2);
   expect(oauth.mock.calls.filter(([action]) => action === 'start')).toHaveLength(1);
+});
+
+it('requires an explicit directory decision for legacy stdio connections before enabling', async () => {
+  const state = await mount(390, false, 'en-US', false, 0, adapter => {
+    vi.mocked(adapter.listMCP).mockResolvedValue({ servers: [{ ...server, id: 'legacy', name: 'Legacy local', transport: 'stdio', command: 'local-mcp', workspace_required: true, url: undefined, enabled: false }] });
+  });
+  await page.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await expect.element(page.getByRole('switch', { name: 'Legacy local: Enabled', exact: true })).toBeVisible();
+  host.querySelector<HTMLInputElement>('[aria-label="Legacy local: Enabled"]')!.focus();
+  await userEvent.keyboard(' ');
+  const dialog = page.getByRole('dialog');
+  await expect.element(dialog).toBeVisible();
+  expect(state.saveMCP).not.toHaveBeenCalled();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(state.saveMCP).not.toHaveBeenCalled();
+  await dialog.getByRole('combobox', { name: extensionI18n('en-US').t('workspaceTitle') }).click();
+  await page.getByRole('option', { name: extensionI18n('en-US').t('workspaceDirectory'), exact: true }).click();
+  const input = dialog.getByRole('textbox', { name: extensionI18n('en-US').t('workspaceDirectory') });
+  await input.fill('/srv/existing-mcp');
+  state.setActive(false); state.setActive(true);
+  await expect.element(input).toHaveValue('/srv/existing-mcp');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => state.saveMCP).toHaveBeenCalledWith(expect.objectContaining({ workspace: { mode: 'directory', path: '/srv/existing-mcp' }, enabled: false }));
 });

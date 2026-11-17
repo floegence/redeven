@@ -98,25 +98,15 @@ func TestCatalogReturnsDedicatedManagedWorkspaceWithoutCreatingIt(t *testing.T) 
 	if len(templates) == 0 {
 		t.Fatal("released catalog has no templates")
 	}
-	canonicalHome, err := filepath.EvalSymlinks(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	seenWorkspaces := map[string]string{}
 	for _, template := range templates {
 		if template.DataLocation != "" {
 			t.Fatalf("template invents instance path: %q", template.DataLocation)
 		}
-		wantWorkspace := filepath.Join(canonicalHome, "Redeven", "workspaces", "managed-services", template.TemplateID)
-		if template.DefaultWorkspacePath != wantWorkspace || template.DefaultWorkspacePath == canonicalHome {
-			t.Fatalf("template %q workspace = %q, want %q", template.TemplateID, template.DefaultWorkspacePath, wantWorkspace)
+		if template.DefaultWorkspacePath != "" {
+			t.Fatalf("catalog must defer instance workspace allocation: %q", template.DefaultWorkspacePath)
 		}
-		if previous := seenWorkspaces[template.DefaultWorkspacePath]; previous != "" {
-			t.Fatalf("templates %q and %q share a default workspace", previous, template.TemplateID)
-		}
-		seenWorkspaces[template.DefaultWorkspacePath] = template.TemplateID
-		if _, err := os.Stat(template.DefaultWorkspacePath); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("catalog created workspace %q: err=%v", template.DefaultWorkspacePath, err)
+		if _, err := os.Stat(filepath.Join(manager.stateDir, "instances")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("catalog created instance storage: %v", err)
 		}
 		if template.Deployment == DeploymentHost && template.HostLifecyclePlan == nil {
 			t.Fatalf("host template %q has no lifecycle plan", template.TemplateID)

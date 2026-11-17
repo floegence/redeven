@@ -1,3 +1,4 @@
+import { DESKTOP_STORAGE_LOCATIONS_CHANNEL, type DesktopStorageLocation } from '../shared/desktopStorage';
 import { HOST_APPLICATION_SETTINGS_CHANNEL } from '../shared/hostApplicationWindowIPC';
 import { OPEN_FILE_PREVIEW_WINDOW_CHANNEL } from '../shared/filePreviewWindow';
 import { isSessionFilePreviewURL, openFilePreviewWindow } from './filePreviewWindow';
@@ -20281,6 +20282,13 @@ if (!app.requestSingleInstanceLock()) {
         message: error instanceof Error ? error.message : String(error),
       };
     }
+  });
+  ipcMain.handle(DESKTOP_STORAGE_LOCATIONS_CHANNEL, (event): readonly DesktopStorageLocation[] => {
+    if (!sessionRecordForWebContentsID(event.sender.id)) throw new Error('Desktop session unavailable');
+    return [
+      { id: 'desktop', owner: 'desktop', path: app.getPath('userData'), role: 'desktop_state', backup: 'device' },
+      { id: 'desktop_cache', owner: 'device_cache', path: desktopProductCacheRoot(), role: 'cache', backup: 'rebuildable' },
+    ];
   });
   ipcMain.handle(DESKTOP_SHELL_RUNTIME_MAINTENANCE_CONTEXT_CHANNEL, async (event): Promise<DesktopShellRuntimeMaintenanceContext> => {
     const sessionRecord = sessionRecordForWebContentsID(event.sender.id);

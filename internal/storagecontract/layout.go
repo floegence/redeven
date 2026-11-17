@@ -13,10 +13,10 @@ const PluginRelative = "apps/plugins/platform"
 const SkillsRelative = "apps/skills"
 
 func PluginRoot(stateDir string) string {
-	return filepath.Join(stateDir, filepath.FromSlash(PluginRelative))
+	return filepath.Join(LocationPath(stateDir, "plugins"), "platform")
 }
 func SkillsRoot(stateDir string) string {
-	return filepath.Join(stateDir, filepath.FromSlash(SkillsRelative))
+	return LocationPath(stateDir, "skills")
 }
 
 // IMPORTANT: Upstream Host data belongs in its own opaque root. Never pass the
@@ -108,4 +108,11 @@ func CheckRelocation(stateDir string) error {
 		return errors.New("storage relocation is incomplete; resume the offline relocation before opening feature stores")
 	}
 	return nil
+}
+
+func TerminalShellInitRoot(stateDir string) string {
+	return filepath.Join(LocationPath(stateDir, "cache"), "terminal", "shell-init")
+}
+func MCPWorkRoot(stateDir, id string) string {
+	return filepath.Join(LocationPath(stateDir, "flower"), "mcp", "servers", id, "work")
 }

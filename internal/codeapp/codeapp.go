@@ -40,6 +40,7 @@ import (
 	"github.com/floegence/redeven/internal/remotedesktop"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/settings"
+	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/floegence/redeven/internal/terminal"
 	"github.com/floegence/redeven/internal/tessiven"
 	"github.com/floegence/redeven/internal/workbenchlayout"
@@ -188,7 +189,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		logger = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	}
 
-	codeRoot := filepath.Join(stateAbs, "apps", "code")
+	codeRoot := storagecontract.LocationPath(stateAbs, "code")
 	if err := os.MkdirAll(codeRoot, 0o700); err != nil {
 		return nil, err
 	}
@@ -199,7 +200,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		return nil, err
 	}
 
-	pfRoot := filepath.Join(stateAbs, "apps", "portforward")
+	pfRoot := storagecontract.LocationPath(stateAbs, "service_registry")
 	if err := os.MkdirAll(pfRoot, 0o700); err != nil {
 		_ = reg.Close()
 		return nil, err
@@ -227,7 +228,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		return nil, err
 	}
 	containerResourceSvc, err := containerresource.Open(containerresource.Options{
-		DatabasePath: filepath.Join(stateAbs, "apps", "containers", "container_resources.sqlite"),
+		DatabasePath: filepath.Join(storagecontract.LocationPath(stateAbs, "containers"), "container_resources.sqlite"),
 		Engine:       containerAdapter,
 		ResolveManagedOwner: func(ctx context.Context, engine containerengine.Engine, endpointID containerengine.EndpointID, kind containerresource.ResourceKind, identity string) (*containerresource.ManagedOwner, error) {
 			owner, err := managedSvc.ContainerResourceOwner(ctx, engine, endpointID, managedwebservice.ContainerResourceKind(kind), identity)
@@ -286,7 +287,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		runtime:      runtimeMgr,
 	}
 
-	automationStore, err := automation.Open(filepath.Join(stateAbs, "apps", "automation", "workflows.sqlite"))
+	automationStore, err := automation.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "workflows.sqlite"))
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
@@ -299,7 +300,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 	authorizeAutomation := automationAuthority(automationStore, opts.ConfigPath)
-	scheduleStore, err := schedule.Open(filepath.Join(stateAbs, "apps", "automation", "schedules.sqlite"))
+	scheduleStore, err := schedule.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "schedules.sqlite"))
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +317,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 
 	secrets := settings.NewSecretsStore(filepath.Join(stateAbs, "secrets.json"))
 	chatGPT := chatgpt.New(secrets)
-	tessivenSvc, err := tessiven.Open(filepath.Join(stateAbs, "apps", "tessiven", "canvases.sqlite"))
+	tessivenSvc, err := tessiven.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "tessiven"), "canvases.sqlite"))
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
@@ -329,7 +330,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 
-	draftStore, err := plugincreation.Open(filepath.Join(stateAbs, "apps", "plugin-creation", "drafts.sqlite"))
+	draftStore, err := plugincreation.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "plugin_drafts"), "drafts.sqlite"))
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
@@ -342,7 +343,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 	pluginCreation := plugincreation.New(draftStore)
-	pluginFlower, err := pluginflower.Open(filepath.Join(stateAbs, "apps", "plugins", "flower.sqlite"))
+	pluginFlower, err := pluginflower.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "plugins"), "flower.sqlite"))
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +408,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		InteractionSafetyGate: opts.InteractionSafetyGate,
 	}, opts.newAIService, opts.closeAIService)
 
-	notesPath := filepath.Join(stateAbs, "apps", "notes", "notes.sqlite")
+	notesPath := filepath.Join(storagecontract.LocationPath(stateAbs, "notes"), "notes.sqlite")
 	notesSvc, err := notes.Open(notesPath)
 	if err != nil {
 		_ = reg.Close()
@@ -415,7 +416,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		_ = aiReady.Close()
 		return nil, err
 	}
-	directoryFavorites, err := directoryfavorites.Open(filepath.Join(stateAbs, "apps", "filesystem", "directory-favorites.sqlite"))
+	directoryFavorites, err := directoryfavorites.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "favorites"), "directory-favorites.sqlite"))
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
@@ -429,7 +430,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 			_ = directoryFavorites.Close()
 		}
 	}()
-	workbenchLayoutPath := filepath.Join(stateAbs, "apps", "workbench", "layout.sqlite")
+	workbenchLayoutPath := filepath.Join(storagecontract.LocationPath(stateAbs, "workbench"), "layout.sqlite")
 	workbenchLayoutSvc, err := workbenchlayout.Open(workbenchLayoutPath)
 	if err != nil {
 		_ = reg.Close()
@@ -450,7 +451,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	pluginIntegration, pluginErr := openPluginIntegration(ctx, func(pluginCtx context.Context) (*redevpluginintegration.Integration, error) {
 		pluginMarket, err := pluginmarket.NewService(pluginmarket.ServiceOptions{
 			Origin:    strings.TrimSpace(os.Getenv("REDEVEN_PLUGIN_MARKET_ORIGIN")),
-			CachePath: filepath.Join(stateAbs, "apps", "plugins", "market-lkg.json"),
+			CachePath: filepath.Join(storagecontract.LocationPath(stateAbs, "plugins"), "market-lkg.json"),
 		})
 		if err != nil {
 			return nil, err
@@ -509,6 +510,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	automationController := &automation.Controller{Engine: &automation.Engine{Store: automationStore, Executor: &automationExecutor{provider: aiReady, store: automationStore, configPath: opts.ConfigPath, containers: containerResourceSvc}}, Report: func(err error) { logger.Warn("automation reconciliation failed", "error", err) }}
 	browserRuntime, _ := opts.ComputerUseExecutor.(*ai.ComputerUseRuntime)
 	appSrv, err := appserver.New(appserver.Options{
+		StateRoot:                     stateRootAbs,
 		ChatGPT:                       chatGPT,
 		HostApplications:              hostApps,
 		RemoteDesktop:                 remoteDesktop,

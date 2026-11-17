@@ -61,9 +61,9 @@ func (m *Manager) PreflightInstall(ctx context.Context, req CreateRequest) (*Ins
 		return nil, err
 	}
 	if strings.TrimSpace(req.WorkspacePath) == "" || filepath.Clean(req.WorkspacePath) == filepath.Clean(base) {
-		req.WorkspacePath = filepath.Join(base, strings.TrimPrefix(id, "mws_"))
+		req.WorkspacePath = m.managedWorkspacePath(id)
 	}
-	path, ownership, err := m.resolveInstallWorkspace(req.WorkspacePath)
+	path, ownership, err := m.resolveServiceInstallWorkspace(req.WorkspacePath, id)
 	if err != nil {
 		return nil, err
 	}

@@ -21,7 +21,7 @@ Default resolves GitHub latest, exact version overrides. Explicit managed channe
 ## Activation transaction
 No-follow nonblocking root lock and closed bounded archive reject links/duplicates/traversal/missing-extra members/trailers/changed bytes. Published artifact-cache owns verified acquisition.
 
-Stage complete .redeven-runtime-suites/<archive-sha256>, sync/read back inventory/digests/version, prepare pinned ripgrep before atomic symlink switch. Linux uses musl ripgrep15.2.0 both architectures. New/reused binaries must execute/report exact version; loader/timeout/version/output failures preserve old activation. Detect concurrent change; restore/verify old entry after post-switch failure. Distinguish unchanged from committed-unconfirmed.
+Stage complete .redeven-runtime-suites/<archive-sha256>, sync/read back inventory/digests/version, prepare pinned ripgrep before atomic symlink switch. Ripgrep versions live at InstallDir/tools/rg/<version>/<platform>; InstallDir/rg activates the verified executable, honoring custom installation paths without an extra ~/.redeven write. Linux uses musl ripgrep15.2.0 both architectures. New/reused binaries must execute/report exact version; loader/timeout/version/output failures preserve old activation. Detect concurrent change; restore/verify old entry after post-switch failure. Distinguish unchanged from committed-unconfirmed.
 
 Keep published suites/legacy flat resources for live old processes; deletion needs explicit unused/rollback assessment, with disk growth disclosed. Fresh install uses writable user directory, no sudo. Idempotent bash/zsh/fish PATH blocks affect future shells; print current-shell/direct-path guidance. Upgrade edits no profile and starts no service; Runtime owns maintenance/re-exec.
 

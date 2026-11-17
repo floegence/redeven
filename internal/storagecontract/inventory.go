@@ -24,51 +24,76 @@ type Part struct {
 }
 
 type Entry struct {
-	SampledAt   int64  `json:"sampled_at"`
-	Files       int64  `json:"files"`
-	Directories int64  `json:"directories"`
-	Parts       []Part `json:"parts"`
-	OtherBytes  int64  `json:"other_bytes"`
-	OtherCount  int    `json:"other_count"`
-	ID          string `json:"id"`
-	Path        string `json:"path"`
-	Kind        string `json:"kind"`
-	Backup      string `json:"backup"`
-	Bytes       int64  `json:"bytes"`
-	Complete    bool   `json:"complete"`
-	Present     bool   `json:"present"`
+	SampledAt    int64    `json:"sampled_at"`
+	Files        int64    `json:"files"`
+	Directories  int64    `json:"directories"`
+	Parts        []Part   `json:"parts"`
+	OtherBytes   int64    `json:"other_bytes"`
+	OtherCount   int      `json:"other_count"`
+	ID           string   `json:"id"`
+	Path         string   `json:"path"`
+	RelatedPaths []string `json:"related_paths,omitempty"`
+	Kind         string   `json:"kind"`
+	Backup       string   `json:"backup"`
+	Bytes        int64    `json:"bytes"`
+	Complete     bool     `json:"complete"`
+	Present      bool     `json:"present"`
+}
+
+// Locations are the placement declaration used by both constructors and the
+// inspector. Owners keep their formats and lifecycle; paths grant no access.
+var locations = []struct{ id, path, kind, backup string }{
+	{"configuration", "config.json", "identity", "environment"},
+	{"credentials", "secrets.json", "identity", "environment"},
+	{"flower", "ai", "persistent", "environment"},
+	{"flower_media", "computer/keyframes", "persistent", "environment"},
+	{"plugins", "apps/plugins", "persistent", "environment"},
+	{"skills", SkillsRelative, "persistent", "environment"},
+	{"computer", "computer", "mixed", "environment"},
+	{"task_files", "task-files", "working", "environment"},
+	{"services", "apps/managed-web-services", "persistent", "environment"},
+	{"service_registry", "apps/portforward", "persistent", "environment"},
+	{"code", "apps/code", "persistent", "environment"},
+	{"notes", "apps/notes", "persistent", "environment"},
+	{"automation", "apps/automation", "persistent", "environment"},
+	{"tessiven", "apps/tessiven", "persistent", "environment"},
+	{"workbench", "apps/workbench", "persistent", "environment"},
+	{"terminal", "apps/terminal", "persistent", "environment"},
+	{"favorites", "apps/filesystem", "persistent", "environment"},
+	{"read_state", "apps/appserver", "persistent", "environment"},
+	{"plugin_drafts", "apps/plugin-creation", "persistent", "environment"},
+	{"snapshots", "flower-maintenance", "recovery", "environment"},
+	{"cache", "cache", "cache", "rebuildable"},
+	{"runtime", "runtime", "mixed", "environment"},
+	{"audit", "audit", "logs", "environment"},
+	{"diagnostics", "diagnostics", "logs", "optional"},
+	{"containers", "apps/containers", "persistent", "environment"},
+	{"access", "access-auth.sqlite", "identity", "environment"},
+	{"access_identity", "access-identity.key", "identity", "environment"},
+	{"tls", "local-ui-tls", "identity", "environment"},
+	{"web_entry", "web-entry", "identity", "environment"},
+	{"gateway", "gateway", "identity", "environment"},
+}
+
+func LocationPath(stateDir, id string) string {
+	for _, spec := range locations {
+		if spec.id == id {
+			return filepath.Join(stateDir, filepath.FromSlash(spec.path))
+		}
+	}
+	panic("undeclared storage location: " + id)
 }
 
 func Entries(stateDir string) []Entry {
-	specs := []struct{ id, path, kind, backup string }{
-		{"configuration", "config.json", "identity", "environment"},
-		{"credentials", "secrets.json", "identity", "environment"},
-		{"flower", "ai", "persistent", "environment"},
-		{"flower_media", "computer/keyframes", "persistent", "environment"},
-		{"plugins", "apps/plugins", "persistent", "environment"},
-		{"skills", SkillsRelative, "persistent", "environment"},
-		{"computer", "computer", "mixed", "environment"},
-		{"task_files", "task-files", "working", "environment"},
-		{"services", "apps/managed-web-services", "persistent", "environment"},
-		{"service_registry", "apps/portforward", "persistent", "environment"},
-		{"code", "apps/code", "persistent", "environment"},
-		{"notes", "apps/notes", "persistent", "environment"},
-		{"automation", "apps/automation", "persistent", "environment"},
-		{"tessiven", "apps/tessiven", "persistent", "environment"},
-		{"workbench", "apps/workbench", "persistent", "environment"},
-		{"terminal", "apps/terminal", "persistent", "environment"},
-		{"favorites", "apps/filesystem", "persistent", "environment"},
-		{"read_state", "apps/appserver", "persistent", "environment"},
-		{"plugin_drafts", "apps/plugin-creation", "persistent", "environment"},
-		{"snapshots", "flower-maintenance", "recovery", "environment"},
-		{"cache", "cache", "cache", "rebuildable"},
-		{"runtime", "runtime", "mixed", "environment"},
-		{"audit", "audit", "logs", "environment"},
-		{"diagnostics", "diagnostics", "logs", "optional"},
-	}
-	out := make([]Entry, 0, len(specs))
-	for _, spec := range specs {
-		out = append(out, Entry{ID: spec.id, Path: filepath.Join(stateDir, filepath.FromSlash(spec.path)), Kind: spec.kind, Backup: spec.backup})
+	out := make([]Entry, 0, len(locations))
+	for _, spec := range locations {
+		entry := Entry{ID: spec.id, Path: LocationPath(stateDir, spec.id), Kind: spec.kind, Backup: spec.backup}
+		if spec.id == "access" {
+			for _, name := range []string{"access-auth.key", "access-auth.sqlite-wal", "access-auth.sqlite-shm", "access-auth.sqlite-journal"} {
+				entry.RelatedPaths = append(entry.RelatedPaths, filepath.Join(stateDir, name))
+			}
+		}
+		out = append(out, entry)
 	}
 	return out
 }
@@ -82,13 +107,23 @@ func Inventory(ctx context.Context, stateDir string) []Entry {
 // Inspect publishes only finished locations. A slow location never withholds
 // earlier measurements; cancellation never publishes an unfinished location.
 func Inspect(ctx context.Context, stateDir string, publish func(int, Entry)) {
-	entries := Entries(stateDir)
+	InspectEntries(ctx, stateDir, Entries(stateDir), nil, publish)
+}
+
+func InspectEntries(ctx context.Context, stateDir string, entries []Entry, excluded []string, publish func(int, Entry)) {
 	// Declared nested locations belong exclusively to their own measurement.
 	// Physical placement must not duplicate a product owner's bytes or scan.
 	locations := make(map[string]struct{}, len(entries))
 	for _, entry := range entries {
-		if relative, err := filepath.Rel(stateDir, entry.Path); err == nil {
-			locations[filepath.Clean(relative)] = struct{}{}
+		for _, path := range append([]string{entry.Path}, entry.RelatedPaths...) {
+			if relative, err := filepath.Rel(stateDir, path); err == nil {
+				locations[filepath.Clean(relative)] = struct{}{}
+			}
+		}
+	}
+	for _, path := range excluded {
+		if relative, err := filepath.Rel(stateDir, path); err == nil {
+			locations[relative] = struct{}{}
 		}
 	}
 	root, err := os.OpenRoot(stateDir)
@@ -103,6 +138,24 @@ func Inspect(ctx context.Context, stateDir string, publish func(int, Entry)) {
 			relative, relErr := filepath.Rel(stateDir, entry.Path)
 			if relErr == nil {
 				measure(ctx, root, filepath.ToSlash(relative), &entry, locations)
+				for _, path := range entry.RelatedPaths {
+					part := Entry{}
+					relative, relErr := filepath.Rel(stateDir, path)
+					if relErr == nil {
+						measure(ctx, root, filepath.ToSlash(relative), &part, locations)
+					}
+					entry.Complete = entry.Complete && part.Complete
+					entry.Present = entry.Present || part.Present
+					entry.Bytes += part.Bytes
+					entry.Files += part.Files
+					entry.Directories += part.Directories
+				}
+				if !entry.Complete {
+					entry.Bytes = 0
+					entry.Files = 0
+					entry.Directories = 0
+					entry.Parts = nil
+				}
 			}
 		}
 		if ctx.Err() != nil {

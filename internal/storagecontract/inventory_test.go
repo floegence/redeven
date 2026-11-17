@@ -228,3 +228,40 @@ func TestInventoryKeepsComputerIndependentOfUnavailableFlowerMedia(t *testing.T)
 		})
 	}
 }
+
+func TestInventoryIncludesIdentityCompanionsAndDeviceExcludesEnvironment(t *testing.T) {
+	root := t.TempDir()
+	state := filepath.Join(root, "shared", "environment")
+	for _, name := range []string{"access-auth.sqlite", "access-auth.key", "access-auth.sqlite-wal", "access-identity.key", "local-ui-tls/server.pem", "web-entry/identity", "apps/containers/state"} {
+		path := filepath.Join(state, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("1234"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries := Inventory(t.Context(), state)
+	for _, entry := range entries {
+		if entry.ID == "access" && (!entry.Complete || entry.Bytes != 12 || entry.Files != 3) {
+			t.Fatalf("credential companions: %+v", entry)
+		}
+	}
+	device := DeviceEntries(root)
+	InspectEntries(t.Context(), root, device, []string{state}, func(_ int, entry Entry) {
+		if entry.Bytes != 0 {
+			t.Fatalf("device counted Environment data: %+v", entry)
+		}
+	})
+}
+
+func TestDeviceInventoryExcludesExactEnvironmentLocation(t *testing.T) {
+	root := t.TempDir()
+	inspector := NewDeviceInspector(root, filepath.Join(root, "shared"))
+	defer inspector.Close()
+	for _, entry := range inspector.Read(false).Entries {
+		if entry.ID == "shared" {
+			t.Fatal("counted Environment as device storage")
+		}
+	}
+}

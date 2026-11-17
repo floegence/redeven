@@ -7,8 +7,8 @@ import { SettingsPill, SettingsSection, SettingsList, SettingRow, RowMenu } from
 import { ExtensionIcon } from './ExtensionIcon';
 import type { MCPCatalog, MCPServer, MCPServerInput, MCPOAuthStatus } from './types';
 
-type Draft = { auth: 'headers' | 'oauth'; clientID: string; signIn: boolean; id: string; revision: number; name: string; transport: 'http' | 'stdio'; url: string; command: string; arguments: string; credentials: string };
-const freshDraft = (): Draft => ({ auth: 'headers', clientID: '', signIn: false, id: '', revision: 0, name: '', transport: 'http', url: '', command: '', arguments: '', credentials: '' });
+type Draft = { workspace: '' | 'managed' | 'directory'; directory: string; auth: 'headers' | 'oauth'; clientID: string; signIn: boolean; id: string; revision: number; name: string; transport: 'http' | 'stdio'; url: string; command: string; arguments: string; credentials: string };
+const freshDraft = (): Draft => ({ workspace: 'managed', directory: '', auth: 'headers', clientID: '', signIn: false, id: '', revision: 0, name: '', transport: 'http', url: '', command: '', arguments: '', credentials: '' });
 
 export function MCPPanel() {
   const ctx = useFlowerExtensions(); const t = (key: string, params?: Record<string, string | number>) => ctx.i18n.t(key, params);
@@ -48,7 +48,7 @@ export function MCPPanel() {
   }
   const canManage = () => ctx.canInteract() && ctx.canAdmin() && !busy();
   const filtered = createMemo(() => (catalog()?.servers ?? []).filter(server => (!enabledOnly() || server.enabled) && `${server.name} ${server.id} ${server.url ?? server.command ?? ''}`.toLowerCase().includes(query().trim().toLowerCase())));
-  const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
+  const failure = (error: unknown) => { const message = error instanceof Error ? error.message : String(error); return message.includes('MCP_WORKSPACE_REQUIRED') ? t('workspaceRequired') : message.includes('MCP_WORKSPACE_UNAVAILABLE') ? t('workspaceUnavailable') : message; };
   async function reload() {
     if (!ctx.canInteract() || busy()) return;
     setBusy('load'); setError('');
@@ -60,6 +60,7 @@ export function MCPPanel() {
   }));
   async function mutate(server: MCPServer, action: 'check' | 'toggle', enabled = server.enabled) {
     if (!canManage()) return;
+    if (server.workspace_required && (action === 'check' || enabled)) { open(server); return; }
     setBusy(server.id); setError(''); setNotice('');
     try {
       setCatalog(action === 'check' ? await ctx.checkMCP({ id: server.id, revision: server.revision }) : await ctx.saveMCP(serverInput(server, enabled)));
@@ -67,15 +68,16 @@ export function MCPPanel() {
     } catch (error) { setError(failure(error)); } finally { setBusy(''); }
   }
   function serverInput(server: MCPServer, enabled: boolean) {
-    return { auth_method: server.auth_method, id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url, command: server.command, args: server.args, enabled };
+    return { workspace: server.workspace, auth_method: server.auth_method, id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url, command: server.command, args: server.args, enabled };
   }
   function open(server: MCPServer | null) {
     setFormError(''); setAdvanced(false); setEditing(server);
-    setDraft(server ? { auth: server.auth_method ?? 'headers', clientID: '', signIn: false, id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url ?? '', command: server.command ?? '', arguments: (server.args ?? []).join('\n'), credentials: '' } : freshDraft());
+    setDraft(server ? { workspace: server.workspace?.mode ?? (server.transport === 'stdio' ? '' : 'managed'), directory: server.workspace?.path ?? '', auth: server.auth_method ?? 'headers', clientID: '', signIn: false, id: server.id, revision: server.revision, name: server.name, transport: server.transport, url: server.url ?? '', command: server.command ?? '', arguments: (server.args ?? []).join('\n'), credentials: '' } : freshDraft());
   }
   const field = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(previous => ({ ...previous, [key]: value }));
   async function save() {
     if (!canManage()) return;
+    if (draft().transport === 'stdio' && (!draft().workspace || (draft().workspace === 'directory' && !draft().directory.trim()))) { setFormError(t('workspaceRequired')); return; }
     const value = draft(); let credentials: Record<string, string> | undefined;
     if (value.credentials.trim()) {
       try { const parsed: unknown = JSON.parse(value.credentials); if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some(value => typeof value !== 'string')) throw new Error(); credentials = parsed as Record<string, string>; }
@@ -84,7 +86,7 @@ export function MCPPanel() {
     setBusy('save'); setFormError('');
     try {
       const payload: MCPServerInput = { auth_method: value.transport === 'http' ? value.auth : 'headers', id: value.id.trim() || undefined, revision: value.revision, name: value.name.trim() || undefined, transport: value.transport, enabled: editing()?.enabled ?? true,
-        ...(value.transport === 'http' ? { url: value.url.trim(), headers: credentials } : { command: value.command.trim(), args: value.arguments.split('\n').filter(Boolean), env: credentials }) };
+        ...(value.transport === 'http' ? { url: value.url.trim(), headers: credentials } : { workspace: value.workspace === 'directory' ? { mode: 'directory', path: value.directory.trim() } : { mode: 'managed' }, command: value.command.trim(), args: value.arguments.split('\n').filter(Boolean), env: credentials }) };
       if (value.transport === 'http' && value.auth === 'oauth' && (value.signIn || editing()?.auth_method !== 'oauth' || editing()?.url !== payload.url)) {
         if (!catalog()?.oauth_available || !ctx.oauthMCP) throw new Error(t('oauthLocalOnly'));
         const id = crypto.randomUUID(); setAuthorization({ id, connection: payload, clientID: value.clientID }); setBusy('authorize');
@@ -118,6 +120,7 @@ export function MCPPanel() {
             <Switch checked={server.enabled} aria-label={`${server.name}: ${t('enabled')}`} disabled={!canManage()} onChange={enabled => void mutate(server, 'toggle', enabled)} />
           </></Show>}>
           <Show when={busy() === server.id}><p role="status" class="sr-only">{t('loading')}</p></Show>
+          <Show when={server.workspace_required}><p class="flower-extension-error">{t('workspaceRequired')}</p></Show><Show when={server.working_directory}><p class="flower-extension-updated">{t('workspaceTitle')}: <code>{server.working_directory}</code></p></Show>
           <Show when={server.checked_at}><p class="flower-extension-updated">{t('checked', { time: ctx.i18n.dateTime(server.checked_at) })}</p></Show>
           <Show when={server.tools.length}><div class="flower-extension-tools"><For each={server.tools}>{tool => <div><code>{tool.name}</code><p>{tool.description}</p></div>}</For></div></Show>
         </SettingRow>}</For></SettingsList>
@@ -130,6 +133,7 @@ export function MCPPanel() {
       <fieldset class="flower-extension-form" disabled={!ctx.canAdmin() || !ctx.canInteract() || Boolean(busy())}>
         <label><span>{t('transport')}</span><Select value={draft().transport} onChange={value => { if (value === 'stdio' || value === 'http') setDraft(previous => ({ ...previous, transport: value, credentials: '' })); }} options={[{ value: 'http', label: t('remote') }, { value: 'stdio', label: t('local') }]} /></label>
         <Show when={draft().transport === 'http'} fallback={<><label><span>{t('command')}</span><Input value={draft().command} onInput={event => field('command', event.currentTarget.value)} /></label><label><span>{t('arguments')}</span><textarea class="flower-extension-control" aria-label={t('arguments')} rows={3} value={draft().arguments} onInput={event => field('arguments', event.currentTarget.value)} spellcheck={false} /><small>{t('argumentsHint')}</small></label></>}><label><span>{t('endpoint')}</span><Input type="url" value={draft().url} onInput={event => field('url', event.currentTarget.value)} /></label></Show>
+        <Show when={draft().transport === 'stdio'}><label><span>{t('workspaceTitle')}</span><Select aria-label={t('workspaceTitle')} value={draft().workspace} onChange={value => { if (value === 'managed' || value === 'directory') field('workspace', value); }} options={[...(draft().workspace ? [] : [{ value: '', label: t('workspaceChoose'), disabled: true }]), { value: 'managed', label: t('workspaceManaged') }, { value: 'directory', label: t('workspaceDirectory') }]} /></label><Show when={draft().workspace === 'directory'}><label><span>{t('workspaceDirectory')}</span><Input aria-label={t('workspaceDirectory')} value={draft().directory} onInput={event => field('directory', event.currentTarget.value)} spellcheck={false} /></label></Show><Show when={editing()?.workspace_required}><p>{t('workspaceRequired')}</p></Show></Show>
         <Show when={draft().transport === 'http' && (catalog()?.oauth_available || draft().auth === 'oauth')}><label><span>{t('oauthAuthentication')}</span><Select aria-label={t('oauthAuthentication')} value={draft().auth} onChange={value => { if (value === 'headers' || value === 'oauth') setDraft(previous => ({ ...previous, auth: value, credentials: '' })); }} options={[{ value: 'headers', label: t('oauthHeaders') }, { value: 'oauth', label: t('oauthSignIn'), disabled: !catalog()?.oauth_available }]} /></label></Show>
         <details class="flower-extension-details" open={advanced()} onToggle={event => setAdvanced(event.currentTarget.open)}><summary>{t('advanced')}</summary><div class="flower-extension-form">
           <label><span>{t('name')}</span><Input value={draft().name} placeholder={t('automatic')} onInput={event => field('name', event.currentTarget.value)} /></label>
@@ -138,6 +142,6 @@ export function MCPPanel() {
         </div></details>
       </fieldset>
     </Dialog>
-    <ConfirmDialog open={ctx.isPresented?.('mcp') !== false && (Boolean(deleting()))} onOpenChange={open => { if (!open && !busy()) setDeleting(undefined); }} title={t('deleteTitle')} confirmText={t('common.actions.delete')} cancelText={t('common.actions.cancel')} variant="destructive" loading={Boolean(busy())} onConfirm={() => void remove()}><p>{t('deleteHint', { name: deleting()?.name ?? '' })}</p><Show when={deleteError()}><p role="alert" class="flower-extension-error">{deleteError()}</p></Show></ConfirmDialog>
+    <ConfirmDialog open={ctx.isPresented?.('mcp') !== false && (Boolean(deleting()))} onOpenChange={open => { if (!open && !busy()) setDeleting(undefined); }} title={t('deleteTitle')} confirmText={t('common.actions.delete')} cancelText={t('common.actions.cancel')} variant="destructive" loading={Boolean(busy())} onConfirm={() => void remove()}><p>{t('deleteHint', { name: deleting()?.name ?? '' })}</p><Show when={deleting()?.workspace}><p>{t('workspaceRetained')}</p></Show><Show when={deleteError()}><p role="alert" class="flower-extension-error">{deleteError()}</p></Show></ConfirmDialog>
   </>;
 }

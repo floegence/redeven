@@ -141,7 +141,7 @@ func (b *boundedHookResult) Write(p []byte) (int, error) {
 // Short-lived hook pipes belong to the hook only. The application never inherits
 // them and hook cancellation never targets the service process group.
 func (d *hostScriptDriver) runPrivateHook(ctx context.Context, service *pfregistry.ManagedService, script, phase string, timeout time.Duration, returnURL bool) (string, error) {
-	if _, err := d.manager.prepareWorkspace(service.WorkspacePath, workspaceVerifyExisting); err != nil {
+	if _, err := d.manager.prepareServiceWorkspace(service, workspaceVerifyExisting); err != nil {
 		return "", err
 	}
 	hookCtx, cancel := context.WithTimeout(ctx, timeout)

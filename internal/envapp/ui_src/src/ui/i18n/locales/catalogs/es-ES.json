@@ -8501,7 +8501,23 @@
       "runtime": "Coordinación del motor",
       "audit": "Auditoría",
       "diagnostics": "Diagnóstico",
-      "automation": "Automatizaciones"
+      "automation": "Automatizaciones",
+      "containers": "Contenedores",
+      "access": "Credenciales de acceso",
+      "access_identity": "Identidad de acceso",
+      "tls": "Certificados HTTPS locales",
+      "web_entry": "Entrada web",
+      "gateway": "Gateway del entorno",
+      "catalog": "Catálogo de entornos",
+      "shared": "Software compartido",
+      "device_cache": "Cachés del dispositivo",
+      "installations": "Motor de ejecución instalado",
+      "tools": "Herramientas anteriores",
+      "gateways": "Servicios Gateway",
+      "maintenance": "Registros de mantenimiento",
+      "device_runtime": "Estado del motor de ejecución del dispositivo",
+      "desktop": "Datos de Desktop",
+      "mcp": "Conexiones MCP"
     },
     "kinds": {
       "identity": "Identidad y ajustes",
@@ -8621,7 +8637,33 @@
         "logs": "Registros operativos. La etiqueta por sí sola no garantiza que sea seguro borrarlos."
       }
     },
-    "retainedImages": "Capturas e imágenes"
+    "retainedImages": "Capturas e imágenes",
+    "placement": {
+      "deviceData": "Datos del dispositivo",
+      "externalLocations": "Ubicaciones vinculadas",
+      "externalNote": "Cada función proporciona sus ubicaciones. No se suman al almacenamiento total. Los archivos existentes permanecen en su lugar; gestiónalos o elimínalos desde la función correspondiente.",
+      "backupLabel": "Alcance de la copia",
+      "environment": "Copia del entorno",
+      "device": "Copia del dispositivo",
+      "external": "Copia por separado",
+      "rebuildable": "Regenerable",
+      "optional": "Diagnóstico o software opcional",
+      "workflows": "Borradores de flujos",
+      "publications": "Flujos publicados",
+      "runs": "Ejecuciones anteriores",
+      "services": "Servicios web",
+      "mcp": "Conexiones MCP",
+      "browser": "Integración del navegador",
+      "installation": "Instalación del motor de ejecución",
+      "desktop": "Este Desktop",
+      "project": "Directorio del proyecto",
+      "run_files": "Archivos de ejecución",
+      "browser_extension": "Extensión del navegador",
+      "browser_registration": "Registro de mensajería nativa",
+      "desktop_state": "Preferencias y credenciales",
+      "cache": "Caché",
+      "skills": "Habilidades administradas"
+    }
   },
   "automation": {
     "title": "Automatizaciones"

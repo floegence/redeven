@@ -1438,8 +1438,8 @@ func TestWireSessionInfoOutputActivitySupportsMixedVersions(t *testing.T) {
 }
 
 func TestNewTerminalGoManagerConfigUsesRedevenShellIntegration(t *testing.T) {
-	agentHome := t.TempDir()
-	cfg := newTerminalGoManagerConfig("/bin/zsh", agentHome, nil)
+	shellCache := filepath.Join(t.TempDir(), "cache", "terminal", "shell-init")
+	cfg := newTerminalGoManagerConfig("/bin/zsh", shellCache, nil)
 
 	if _, ok := cfg.EnvProvider.(termgo.DefaultEnvProvider); !ok {
 		t.Fatalf("EnvProvider = %T, want termgo.DefaultEnvProvider", cfg.EnvProvider)
@@ -1449,7 +1449,7 @@ func TestNewTerminalGoManagerConfigUsesRedevenShellIntegration(t *testing.T) {
 	if !ok {
 		t.Fatalf("ShellArgsProvider = %T, want termgo.DefaultShellArgsProvider", cfg.ShellArgsProvider)
 	}
-	if strings.TrimSpace(argsProvider.ShellInitBaseDir) == "" {
+	if argsProvider.ShellInitBaseDir != shellCache {
 		t.Fatalf("expected ShellArgsProvider.ShellInitBaseDir to be set")
 	}
 	if !argsProvider.EnableCommandLifecycle {

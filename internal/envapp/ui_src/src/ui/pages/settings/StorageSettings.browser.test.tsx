@@ -381,3 +381,20 @@ it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-
     expect(result.violations.filter(item => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
   }
 });
+
+it('switches storage scope and pages owner bindings without double counting or leaking paths', async () => {
+  request.mockImplementation(async (url: string) => url.includes('/locations') ? { entries: [{id:'run1',owner:'automation',path:'/external/run1',role:'run_files',backup:'external'}], next_cursor: '' } : snapshot([entry(url.includes('scope=device') ? 'catalog' : 'access', 40)]));
+  const control = mount();
+  await page.getByRole('button', {name:'View Access credentials storage'}).click();
+  await expect.element(page.getByText('Backup scope: Environment backup', {exact:true})).toBeVisible();
+  await page.getByRole('button', {name:'Device data',exact:true}).click();
+  await expect.element(page.getByRole('button', {name:'View Environment catalog storage'})).toBeVisible();
+  expect(host.textContent).not.toContain('/environment/access');
+  await page.getByRole('button', {name:'Bound locations',exact:true}).click();
+  await expect.element(page.getByText('/external/run1',{exact:true})).toBeVisible();
+  expect(host.querySelector('.storage-capacity')).toBeNull();
+  await page.getByRole('button', {name:'Open Automations',exact:true}).click();
+  expect(control.manage).toHaveBeenCalledWith({kind:'automation'});
+  control.setAllowed(false);
+  expect(host.textContent).not.toContain('/external/run1');
+});

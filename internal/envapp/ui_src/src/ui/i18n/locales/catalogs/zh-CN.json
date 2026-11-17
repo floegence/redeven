@@ -8497,7 +8497,23 @@
       "runtime": "运行时协调状态",
       "audit": "审计",
       "diagnostics": "诊断",
-      "automation": "自动化"
+      "automation": "自动化",
+      "containers": "容器",
+      "access": "访问凭证",
+      "access_identity": "访问身份",
+      "tls": "本地 HTTPS 证书",
+      "web_entry": "网页入口",
+      "gateway": "环境 Gateway",
+      "catalog": "环境目录",
+      "shared": "共享软件",
+      "device_cache": "设备缓存",
+      "installations": "已安装运行时",
+      "tools": "历史工具",
+      "gateways": "Gateway 服务",
+      "maintenance": "维护记录",
+      "device_runtime": "设备运行状态",
+      "desktop": "Desktop 数据",
+      "mcp": "MCP 连接"
     },
     "kinds": {
       "identity": "身份与设置",
@@ -8617,7 +8633,33 @@
         "logs": "运行记录。仅凭日志分类无法判断删除是否安全。"
       }
     },
-    "retainedImages": "截图与图片"
+    "retainedImages": "截图与图片",
+    "placement": {
+      "deviceData": "设备数据",
+      "externalLocations": "绑定位置",
+      "externalNote": "位置由所属功能提供，不计入存储用量合计。现有文件保留原位，请通过所属功能管理或移除。",
+      "backupLabel": "备份范围",
+      "environment": "环境备份",
+      "device": "设备备份",
+      "external": "单独备份",
+      "rebuildable": "可重新生成",
+      "optional": "可选诊断或软件",
+      "workflows": "工作流草稿",
+      "publications": "已发布工作流",
+      "runs": "历史运行",
+      "services": "Web 服务",
+      "mcp": "MCP 连接",
+      "browser": "浏览器集成",
+      "installation": "运行时安装",
+      "desktop": "本机 Desktop",
+      "project": "项目目录",
+      "run_files": "运行文件",
+      "browser_extension": "浏览器扩展",
+      "browser_registration": "原生消息注册",
+      "desktop_state": "偏好与凭证",
+      "cache": "缓存",
+      "skills": "托管技能"
+    }
   },
   "automation": {
     "title": "自动化"

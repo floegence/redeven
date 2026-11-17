@@ -1,3 +1,4 @@
+import { DESKTOP_STORAGE_LOCATIONS_CHANNEL, type DesktopStorageLocation } from '../shared/desktopStorage';
 import { OPEN_FILE_PREVIEW_WINDOW_CHANNEL } from '../shared/filePreviewWindow';
 /// <reference lib="dom" />
 
@@ -47,6 +48,7 @@ import {
 
 export function bootstrapDesktopShellBridge(): void {
   contextBridge.exposeInMainWorld('redevenDesktopShell', {
+    storageLocations: (): Promise<readonly DesktopStorageLocation[]> => ipcRenderer.invoke(DESKTOP_STORAGE_LOCATIONS_CHANNEL),
     onAskFlowerSource: (listener: (value: DesktopAskFlowerSource) => void) => {
       const receive = (_event: unknown, value: DesktopAskFlowerSource) => listener(value);
       ipcRenderer.on(ASK_FLOWER_SOURCE_CHANNEL, receive);

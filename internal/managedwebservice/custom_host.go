@@ -134,7 +134,7 @@ func (d *hostScriptDriver) Start(ctx context.Context, service *pfregistry.Manage
 		d.processMu.Unlock()
 		return recovered.identity, nil
 	}
-	if _, err := d.manager.prepareWorkspace(service.WorkspacePath, workspaceVerifyExisting); err != nil {
+	if _, err := d.manager.prepareServiceWorkspace(service, workspaceVerifyExisting); err != nil {
 		return "", err
 	}
 	if err := d.prepareRuntimeDirectories(service); err != nil {

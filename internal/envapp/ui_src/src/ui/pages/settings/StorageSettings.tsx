@@ -11,6 +11,7 @@ import './storage-overview.css';
 import { StorageHelp, storagePartHelp } from './StorageHelp';
 import { Tooltip } from '../../primitives/Tooltip';
 import { StorageTasks, StorageCaches } from './StorageManagement';
+import { StorageLocations } from './StorageLocations';
 
 const ownerIcon = (id: string) => {
   if (id === 'flower') return FlowerIcon;
@@ -26,6 +27,7 @@ const ownerIcon = (id: string) => {
 
 export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; active: boolean; scope: string; onManage: (destination: StorageDestination) => void }) {
   const i18n = useI18n();
+  const [view, setView] = createSignal<"environment" | "device" | "external">("environment");
   const [snapshot, setSnapshot] = createSignal<StorageSnapshot | null>(null);
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -38,14 +40,14 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
   const allowed = () => props.canAdmin && props.active;
   const stop = () => { epoch++; abort?.abort(); clearTimeout(poll); };
   const load = async (refresh = false) => {
-    if (!allowed() || loading()) return;
+    if (!allowed() || loading() || view() === "external") return;
     clearTimeout(poll);
     const current = epoch;
     attempted = true;
     abort = new AbortController();
     setLoading(true); setFailed(false);
     try {
-      const result = await fetchLocalApiJSON<StorageSnapshot>(`/_redeven_proxy/api/storage${refresh ? '?refresh=1' : ''}`, { method: 'GET', signal: abort.signal });
+      const result = await fetchLocalApiJSON<StorageSnapshot>(`/_redeven_proxy/api/storage${view() === "device" ? `?scope=device${refresh ? "&refresh=1" : ""}` : refresh ? "?refresh=1" : ""}`, { method: 'GET', signal: abort.signal });
       if (current !== epoch || !allowed()) return;
       setSnapshot(result);
       if (result.scanning) poll = setTimeout(() => void load(), 750);
@@ -55,12 +57,12 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
   // IMPORTANT: Retained pages are not read authority. Scope/access loss clears
   // sensitive paths; hiding aborts in-flight reads and cannot publish a late reply.
   createEffect(() => {
-    void props.scope; void props.canAdmin;
+    void props.scope; void props.canAdmin; void view();
     stop(); attempted = false;
     setSnapshot(null); setOrder([]); setExpanded(null); setLoading(false); setFailed(false);
   });
   createEffect(() => {
-    void props.scope;
+    void props.scope; void view();
     if (!props.active) { stop(); attempted = false; setLoading(false); return; }
     if (props.canAdmin) untrack(() => { if (!attempted) void load(); });
   });
@@ -92,7 +94,7 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
     const open = () => expanded() === row.id;
     const detailID = createUniqueId();
     const [tasksOpen, setTasksOpen] = createSignal(false);
-    const ownerHelp = () => i18n.t(`storage.help.owners.${row.id}` as Parameters<typeof i18n.t>[0]);
+    const ownerHelp = () => ['containers', 'access', 'access_identity', 'tls', 'web_entry', 'gateway', 'catalog', 'shared', 'device_cache', 'installations', 'tools', 'gateways', 'maintenance', 'device_runtime'].includes(row.id) ? i18n.t('storage.help.ownedItem', { owner: label('owners', row.id) }) : i18n.t(`storage.help.owners.${row.id}` as Parameters<typeof i18n.t>[0]);
     return <li class="storage-usage-row" data-expanded={open()}>
       <Tooltip content={ownerHelp()} disabled={!allowed()} anchorClass="storage-owner-hint" class="storage-help-tooltip">
       <Button variant="ghost" class="storage-usage-main storage-usage-link" disabled={!allowed()} aria-expanded={open()} aria-controls={detailID}
@@ -131,7 +133,8 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
           <Show when={tasksOpen()}><StorageTasks active={allowed()} scope={props.scope} canClean={!!props.canClean} onManage={props.onManage} onChanged={() => void load(true)} /></Show>
         </Show>
         <Show when={row.id === 'computer' || row.id === 'cache'}><StorageCaches owner={row.id as 'computer' | 'cache'} active={allowed()} scope={props.scope} canClean={!!props.canClean} onManage={props.onManage} onChanged={() => void load(true)} /></Show>
-        <Show when={row.id !== 'flower'}><div class="storage-detail-location"><code>{entry().path}</code><CopyButton value={entry().path} /></div></Show>
+        <Show when={row.id !== 'flower'}><For each={[entry().path, ...(entry().related_paths ?? [])]}>{path => <div class="storage-detail-location"><code>{path}</code><CopyButton value={path} /></div>}</For></Show>
+        <p class="storage-overview-note">{i18n.t('storage.placement.backupLabel')}: {i18n.t(`storage.placement.${entry().backup}` as Parameters<typeof i18n.t>[0])}</p>
         <div class="storage-detail-footer"><span><Show when={entry().sampled_at}><StorageHelp label={i18n.t('storage.updatedAt', { time: time(entry().sampled_at) })} content={i18n.t('storage.help.inspect')} active={allowed()} /></Show></span>
           <Show when={storageDestination(entry())}><Button size="sm" variant="outline" disabled={!allowed()} onClick={() => manage(entry())}>{i18n.t('storage.openOwner', { owner: label('owners', row.id) })}<ChevronRight class="size-3.5" /></Button></Show>
         </div>
@@ -140,6 +143,9 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
   };
   return <SettingsSection variant="page" title={i18n.t('storage.title')}>
     <div class="storage-overview">
+      <Show when={props.canAdmin}><nav class="storage-view-tabs" aria-label={i18n.t('storage.title')}><For each={['environment', 'device', 'external'] as const}>{id => <Button variant={view() === id ? 'secondary' : 'ghost'} aria-pressed={view() === id} onClick={() => setView(id)}>{i18n.t(id === 'environment' ? 'storage.environmentData' : id === 'device' ? 'storage.placement.deviceData' : 'storage.placement.externalLocations')}</Button>}</For></nav></Show>
+      <Show when={view() === 'external' && props.canAdmin}><StorageLocations active={allowed()} scope={props.scope} onManage={props.onManage} /></Show>
+      <Show when={view() !== 'external'}>
       <Show when={!props.canAdmin} fallback={<>
         <div class="storage-overview-heading"><div><h2>{i18n.t('storage.usage')}</h2></div>
           <Tooltip content={i18n.t('storage.help.inspect')} disabled={!allowed()} class="storage-help-tooltip"><Button size="icon" variant="ghost" icon={RefreshIcon} disabled={!allowed() || loading() || (!!snapshot()?.scanning && !failed())} aria-label={i18n.t('storage.inspect')} onClick={() => void load(true)} /></Tooltip>
@@ -152,7 +158,7 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
           </>}</Show>
           <p>{i18n.t('storage.diskScope')}</p>
         </div>
-        <div class="storage-list-heading"><h3><StorageHelp label={i18n.t('storage.environmentData')} content={i18n.t('storage.scope')} active={allowed()} /></h3><span role="status">
+        <div class="storage-list-heading"><h3><StorageHelp label={i18n.t(view() === 'device' ? 'storage.placement.deviceData' : 'storage.environmentData')} content={i18n.t('storage.scope')} active={allowed()} /></h3><span role="status">
           {failed() ? i18n.t('storage.paused') : snapshot()?.scanning ? i18n.t('storage.progress', { count: snapshot()!.completed, total: snapshot()!.entries.length })
             : snapshot()?.sampled_at ? i18n.t('storage.updatedAt', { time: time(snapshot()!.sampled_at) }) : loading() ? i18n.t('storage.loading') : ''}
         </span></div>
@@ -165,6 +171,7 @@ export function StorageSettings(props: { canAdmin: boolean; canClean?: boolean; 
           <p class="storage-overview-footnote">{i18n.t('storage.measurementNote')}</p>
         </Show>
       </>}><p class="storage-overview-note">{i18n.t('storage.adminOnly')}</p></Show>
+      </Show>
     </div>
   </SettingsSection>;
 }

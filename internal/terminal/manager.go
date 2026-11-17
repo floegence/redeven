@@ -201,8 +201,10 @@ func (r fixedShellResolver) ResolveShellContext(ctx context.Context, logger term
 	return r.ResolveShell(logger), nil
 }
 
-func newTerminalGoManagerConfig(shell string, _ string, log *slog.Logger) termgo.ManagerConfig {
-	shellInitBaseDir := defaultRedevenShellInitBaseDir()
+func newTerminalGoManagerConfig(shell string, shellInitBaseDir string, log *slog.Logger) termgo.ManagerConfig {
+	if shellInitBaseDir == "" {
+		shellInitBaseDir = defaultRedevenShellInitBaseDir()
+	}
 	return termgo.ManagerConfig{
 		Logger:        slogTerminalLogger{log: log},
 		EnvProvider:   termgo.DefaultEnvProvider{},
@@ -227,6 +229,12 @@ func NewManager(shell string, agentHomeAbs string, log *slog.Logger) *Manager {
 }
 
 func NewManagerWithScope(shell string, scope *filesystemscope.Registry, log *slog.Logger) *Manager {
+	return NewManagerWithStorage(shell, scope, "", log)
+}
+
+// NewManagerWithStorage injects the Environment-owned shell integration cache
+// through the published terminal-go configuration, without changing user HOME.
+func NewManagerWithStorage(shell string, scope *filesystemscope.Registry, shellInitBaseDir string, log *slog.Logger) *Manager {
 	if scope == nil {
 		panic("nil filesystem scope")
 	}
@@ -253,7 +261,7 @@ func NewManagerWithScope(shell string, scope *filesystemscope.Registry, log *slo
 	m.groupCatalog = newMemoryGroupCatalog(m.agentHomeAbs)
 	m.viewCatalog = newMemoryViewCatalog()
 
-	m.term = termgo.NewManager(newTerminalGoManagerConfig(shell, m.agentHomeAbs, log))
+	m.term = termgo.NewManager(newTerminalGoManagerConfig(shell, shellInitBaseDir, log))
 	m.term.SetEventHandler(&eventHandler{m: m})
 	m.deleteSessionFunc = m.deleteSessionNow
 	m.activateSessionFunc = m.term.ActivateSessionContext

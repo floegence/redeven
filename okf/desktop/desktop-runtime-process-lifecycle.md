@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Desktop Runtime coordination and readiness
 tags: [desktop, runtime, lifecycle, coordination, process, inventory, wsl]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Keys combine host authority, exact container engine/id and normalized Runtime ro
 - Refresh observes directly without mutation. Reinstall follows [its recovery contract](desktop-reinstall-operations.md).
 
 Desktop exit/update retires WSL Bridges without stopping WSL Runtime.
+
+Native Local Runtime stdout/stderr use private per-launch directories under the selected Environment diagnostics/desktop-runtime root. Their file descriptors survive the initiating Desktop process; startup-report files use a separate temporary directory. Startup cleanup removes handshake files but retains diagnostic logs. Log reads observe the diagnostic directory, never the handshake directory.
 
 ### Actions
 Direct targets retain lifecycle and Provider Connect/Disconnect actions in every diagnosis. Conflicting actions stay visible but disabled, naming the active operation. Access-only targets offer Open/Connect/refresh-access without lifecycle or management fallback.

@@ -8497,7 +8497,23 @@
       "runtime": "런타임 조정 상태",
       "audit": "감사",
       "diagnostics": "진단",
-      "automation": "자동화"
+      "automation": "자동화",
+      "containers": "컨테이너",
+      "access": "접근 자격 증명",
+      "access_identity": "접근 ID",
+      "tls": "로컬 HTTPS 인증서",
+      "web_entry": "웹 진입점",
+      "gateway": "환경 Gateway",
+      "catalog": "환경 카탈로그",
+      "shared": "공유 소프트웨어",
+      "device_cache": "기기 캐시",
+      "installations": "설치된 런타임",
+      "tools": "이전 도구",
+      "gateways": "Gateway 서비스",
+      "maintenance": "유지보수 기록",
+      "device_runtime": "기기 런타임 상태",
+      "desktop": "Desktop 데이터",
+      "mcp": "MCP 연결"
     },
     "kinds": {
       "identity": "ID 및 설정",
@@ -8617,7 +8633,33 @@
         "logs": "운영 기록입니다. 로그라는 분류만으로 삭제 안전성을 판단할 수 없습니다."
       }
     },
-    "retainedImages": "스크린샷과 이미지"
+    "retainedImages": "스크린샷과 이미지",
+    "placement": {
+      "deviceData": "기기 데이터",
+      "externalLocations": "연결된 위치",
+      "externalNote": "담당 기능이 제공하는 위치이며 전체 저장 용량에 합산되지 않습니다. 기존 파일은 그대로 유지되며 담당 기능에서 관리하거나 삭제합니다.",
+      "backupLabel": "백업 범위",
+      "environment": "환경 백업",
+      "device": "기기 백업",
+      "external": "별도 백업",
+      "rebuildable": "다시 생성 가능",
+      "optional": "선택적 진단 또는 소프트웨어",
+      "workflows": "워크플로 초안",
+      "publications": "게시된 워크플로",
+      "runs": "이전 실행",
+      "services": "웹 서비스",
+      "mcp": "MCP 연결",
+      "browser": "브라우저 통합",
+      "installation": "런타임 설치",
+      "desktop": "이 Desktop",
+      "project": "프로젝트 디렉터리",
+      "run_files": "실행 파일",
+      "browser_extension": "브라우저 확장 프로그램",
+      "browser_registration": "네이티브 메시징 등록",
+      "desktop_state": "환경설정 및 자격 증명",
+      "cache": "캐시",
+      "skills": "관리형 스킬"
+    }
   },
   "automation": {
     "title": "자동화"

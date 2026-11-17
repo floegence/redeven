@@ -80,7 +80,10 @@ func New(options Options) (*Server, error) {
 	}
 	root := strings.TrimSpace(options.StateRoot)
 	if root == "" {
-		root = filepath.Join(defaultStateRoot(), "gateways", "default", "state")
+		root = gatewaystate.DefaultRoot()
+	}
+	if root == "" {
+		return nil, errors.New("Gateway state root is unavailable")
 	}
 	if _, err := os.Lstat(filepath.Join(root, "configuration-reset.json")); err == nil {
 		return nil, &gatewaystate.ReadError{Code: "gateway_state_invalid", File: "configuration-reset.json", Message: "interrupted configuration reset; inspect the recorded archive and restore or complete the reset before removing this marker; existing files were not changed"}
@@ -187,17 +190,6 @@ func (s *Server) ReloadHooks() error {
 		return errors.Join(err, s.members.InvalidateHooks())
 	}
 	return s.members.RefreshHooks(configuration)
-}
-
-func defaultStateRoot() string {
-	if env := strings.TrimSpace(os.Getenv("REDEVEN_STATE_ROOT")); env != "" {
-		return env
-	}
-	home, err := os.UserHomeDir()
-	if err != nil || strings.TrimSpace(home) == "" {
-		return ".redeven"
-	}
-	return filepath.Join(home, ".redeven")
 }
 
 // PublicHandler exposes device pairing and access without host administration.

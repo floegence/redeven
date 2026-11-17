@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/floegence/redeven/internal/storagecontract"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -88,17 +89,17 @@ func ResolveStateRoot(override string) (string, error) {
 
 func stateLayoutForResolvedRoot(stateRoot string) StateLayout {
 	stateDir := filepath.Join(stateRoot, localEnvironmentDirName)
-	runtimeDir := filepath.Join(stateDir, "runtime")
+	runtimeDir := storagecontract.LocationPath(stateDir, "runtime")
 	return StateLayout{
 		StateRoot:                stateRoot,
-		ConfigPath:               filepath.Join(stateDir, "config.json"),
-		SecretsPath:              filepath.Join(stateDir, "secrets.json"),
+		ConfigPath:               storagecontract.LocationPath(stateDir, "configuration"),
+		SecretsPath:              storagecontract.LocationPath(stateDir, "credentials"),
 		LockPath:                 filepath.Join(stateDir, "agent.lock"),
 		StateDir:                 stateDir,
 		RuntimeControlSocketPath: RuntimeControlSocketPathForStateDir(stateDir),
 		RuntimeMaintenancePath:   filepath.Join(runtimeDir, "maintenance", "current.json"),
-		DiagnosticsDir:           filepath.Join(stateDir, "diagnostics"),
-		AuditDir:                 filepath.Join(stateDir, "audit"),
+		DiagnosticsDir:           storagecontract.LocationPath(stateDir, "diagnostics"),
+		AuditDir:                 storagecontract.LocationPath(stateDir, "audit"),
 		AppsDir:                  filepath.Join(stateDir, "apps"),
 	}
 }

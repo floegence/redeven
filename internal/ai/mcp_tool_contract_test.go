@@ -107,7 +107,7 @@ func TestMCPLegacyOutputSchemaMigration(t *testing.T) {
 			}
 			after, _ := os.ReadFile(path)
 			var migrated mcpStore
-			if json.Unmarshal(after, &migrated) != nil || migrated.SchemaVersion != 3 {
+			if json.Unmarshal(after, &migrated) != nil || migrated.SchemaVersion != 4 {
 				t.Fatal("migration not persisted")
 			}
 			input.Servers[0].Tools[0].OutputSchema = json.RawMessage(`{"type":"object"}`)

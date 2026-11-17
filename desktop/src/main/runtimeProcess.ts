@@ -14,6 +14,7 @@ import {
 } from './desktopOperationFailure';
 import { parseLaunchReport, type LaunchBlockedReport, type LaunchReport } from './launchReport';
 import { type StartupReport } from './startup';
+import { localEnvironmentStateLayout } from './statePaths';
 import {
   runtimeServiceAllowsOpenAttempt,
   runtimeServiceOpenReadinessLabel,
@@ -969,12 +970,15 @@ export async function startManagedRuntime(args: StartManagedRuntimeArgs): Promis
   );
   const reportDir = await fs.mkdtemp(path.join(args.tempRoot ?? os.tmpdir(), 'redeven-desktop-'));
   const reportFile = path.join(reportDir, 'startup-report.json');
-  // Runtime logs must survive the initiating Desktop process and its pipes.
-  const stdoutLog = fsSync.openSync(path.join(reportDir, 'stdout.log'), 'ax', 0o600);
+  // Handshake files are temporary; retained process logs belong to diagnostics.
+  const diagnosticsRoot = path.join(localEnvironmentStateLayout(mergedEnv, undefined, stateRoot).diagnosticsDir, 'desktop-runtime');
+  await fs.mkdir(diagnosticsRoot, { recursive: true, mode: 0o700 });
+  const logsDir = await fs.mkdtemp(path.join(diagnosticsRoot, 'launch-'));
+  const stdoutLog = fsSync.openSync(path.join(logsDir, 'stdout.log'), 'ax', 0o600);
   let stderrLog: number | undefined;
   let child: SpawnedRuntimeProcess;
   try {
-    stderrLog = fsSync.openSync(path.join(reportDir, 'stderr.log'), 'ax', 0o600);
+    stderrLog = fsSync.openSync(path.join(logsDir, 'stderr.log'), 'ax', 0o600);
     child = spawn(args.executablePath, [...args.runtimeArgs, '--startup-report-file', reportFile], {
       stdio: ['pipe', stdoutLog, stderrLog],
       detached: true,
@@ -994,7 +998,7 @@ export async function startManagedRuntime(args: StartManagedRuntimeArgs): Promis
   const offsets = { stdout: 0, stderr: 0 };
   const readLogs = () => {
     for (const stream of ['stdout', 'stderr'] as const) {
-      const logPath = path.join(reportDir, `${stream}.log`);
+      const logPath = path.join(logsDir, `${stream}.log`);
       try {
         const fd = fsSync.openSync(logPath, fsSync.constants.O_RDONLY | fsSync.constants.O_NOFOLLOW);
         let chunk: string;
@@ -1016,7 +1020,7 @@ export async function startManagedRuntime(args: StartManagedRuntimeArgs): Promis
       }
     }
   };
-  const logWatcher = fsSync.watch(reportDir, { persistent: false }, readLogs);
+  const logWatcher = fsSync.watch(logsDir, { persistent: false }, readLogs);
   readLogs();
   child.once('exit', () => { readLogs(); logWatcher.close(); });
   child.once('error', () => logWatcher.close());

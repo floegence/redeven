@@ -130,3 +130,9 @@
 .storage-detail-heading .storage-help { font-size: inherit; }
 .storage-clean-action { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; }
 @media (pointer: coarse) { .storage-help { min-height: 44px; } .storage-help-icon-only { min-width: 44px; } }
+
+.storage-view-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1rem; }
+.storage-source { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .8125rem; }
+.storage-source select { background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: .5rem; padding: .5rem; max-width: 65%; }
+.storage-binding { padding: 1rem 0; border-bottom: 1px solid var(--border); }
+.storage-binding .storage-detail-heading { font-size: .8125rem; }

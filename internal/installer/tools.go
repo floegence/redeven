@@ -44,11 +44,11 @@ func prepareRipgrep(ctx context.Context, d *downloader, c Config, platform, temp
 	if err != nil {
 		return fmt.Errorf("extract pinned ripgrep: %w", err)
 	}
-	return publishRipgrep(ctx, c.Home, pin.target, filepath.Join(extracted, "rg"), hashes["rg"])
+	return publishRipgrep(ctx, c.InstallDir, pin.target, filepath.Join(extracted, "rg"), hashes["rg"])
 }
 
-func publishRipgrep(ctx context.Context, home, platform, source, digest string) error {
-	directory := filepath.Join(home, ".redeven", "tools", "rg", ripgrepVersion, platform)
+func publishRipgrep(ctx context.Context, installDir, platform, source, digest string) error {
+	directory := filepath.Join(installDir, "tools", "rg", ripgrepVersion, platform)
 	if err := realDirectory(directory, true); err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func publishRipgrep(ctx context.Context, home, platform, source, digest string) 
 		if err := verifyRipgrep(ctx, target); err != nil {
 			return err
 		}
-		return linkRipgrep(home, target)
+		return linkRipgrep(installDir, target)
 	} else if info, statErr := os.Lstat(target); statErr == nil && !info.Mode().IsRegular() {
 		return errors.New("pinned ripgrep destination is not a regular file")
 	}
@@ -94,7 +94,7 @@ func publishRipgrep(ctx context.Context, home, platform, source, digest string) 
 	if err := syncDirectory(directory); err != nil {
 		return err
 	}
-	return linkRipgrep(home, target)
+	return linkRipgrep(installDir, target)
 }
 
 func verifyRipgrep(ctx context.Context, name string) error {
@@ -117,8 +117,8 @@ func verifyRipgrep(ctx context.Context, name string) error {
 	return nil
 }
 
-func linkRipgrep(home, target string) error {
-	root := filepath.Join(home, ".redeven", "bin")
+func linkRipgrep(installDir, target string) error {
+	root := installDir
 	if err := realDirectory(root, true); err != nil {
 		return err
 	}

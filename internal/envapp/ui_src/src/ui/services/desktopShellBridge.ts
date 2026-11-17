@@ -40,6 +40,7 @@ export type DesktopRuntimeMaintenanceResult = Readonly<{
 export type RuntimeMaintenanceContext = DesktopShellRuntimeMaintenanceContext;
 
 export interface DesktopShellBridge {
+  storageLocations?: () => Promise<readonly import("../../../../../../desktop/src/shared/desktopStorage").DesktopStorageLocation[]>;
   releaseAskFlowerSource?: () => void;
   onAskFlowerSource?: (listener: (value: import('../../../../../../desktop/src/shared/manualScreenshotIPC').DesktopAskFlowerSource) => void) => () => void;
   captureSourceScreenshot?: (id: string) => Promise<{ png: Uint8Array }>;
@@ -329,3 +330,5 @@ export async function manageDesktopUpdate(): Promise<DesktopRuntimeMaintenanceRe
   }
   return bridge.manageDesktopUpdate();
 }
+
+export async function getDesktopStorageLocations() { return await desktopShellBridge()?.storageLocations?.() ?? []; }

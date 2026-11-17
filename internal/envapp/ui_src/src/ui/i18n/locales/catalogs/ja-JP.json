@@ -8497,7 +8497,23 @@
       "runtime": "ランタイムの調整状態",
       "audit": "監査",
       "diagnostics": "診断",
-      "automation": "自動化"
+      "automation": "自動化",
+      "containers": "コンテナー",
+      "access": "アクセス認証情報",
+      "access_identity": "アクセス ID",
+      "tls": "ローカル HTTPS 証明書",
+      "web_entry": "Web 入口",
+      "gateway": "環境 Gateway",
+      "catalog": "環境カタログ",
+      "shared": "共有ソフトウェア",
+      "device_cache": "デバイスキャッシュ",
+      "installations": "インストール済みランタイム",
+      "tools": "以前のツール",
+      "gateways": "Gateway サービス",
+      "maintenance": "保守記録",
+      "device_runtime": "デバイスの実行状態",
+      "desktop": "Desktop データ",
+      "mcp": "MCP 接続"
     },
     "kinds": {
       "identity": "識別情報と設定",
@@ -8617,7 +8633,33 @@
         "logs": "動作記録です。ログという分類だけでは安全に削除できると判断できません。"
       }
     },
-    "retainedImages": "スクリーンショットと画像"
+    "retainedImages": "スクリーンショットと画像",
+    "placement": {
+      "deviceData": "デバイスのデータ",
+      "externalLocations": "関連付けられた場所",
+      "externalNote": "各機能に登録された場所を表示します。ストレージ合計には加算しません。既存のファイルは移動せず、管理や削除は担当する機能から行います。",
+      "backupLabel": "バックアップ範囲",
+      "environment": "環境のバックアップ",
+      "device": "デバイスのバックアップ",
+      "external": "個別にバックアップ",
+      "rebuildable": "再生成可能",
+      "optional": "診断またはソフトウェア（任意）",
+      "workflows": "ワークフローの下書き",
+      "publications": "公開済みワークフロー",
+      "runs": "過去の実行",
+      "services": "Web サービス",
+      "mcp": "MCP 接続",
+      "browser": "ブラウザー連携",
+      "installation": "ランタイムのインストール",
+      "desktop": "この Desktop",
+      "project": "プロジェクトディレクトリ",
+      "run_files": "実行ファイル",
+      "browser_extension": "ブラウザー拡張機能",
+      "browser_registration": "ネイティブメッセージング登録",
+      "desktop_state": "設定と認証情報",
+      "cache": "キャッシュ",
+      "skills": "管理対象スキル"
+    }
   },
   "automation": {
     "title": "自動化"

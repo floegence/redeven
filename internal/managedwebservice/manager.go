@@ -25,6 +25,7 @@ import (
 	"github.com/floegence/redeven/internal/logsafe"
 	"github.com/floegence/redeven/internal/marketstats"
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
+	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/floegence/redeven/internal/templatemarket"
 )
 
@@ -92,7 +93,7 @@ func New(opts ManagerOptions) (*Manager, error) {
 	if stateDir == "" {
 		return nil, errors.New("state directory is required")
 	}
-	root := filepath.Join(stateDir, "apps", "managed-web-services")
+	root := storagecontract.LocationPath(stateDir, "services")
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, err
 	}
@@ -258,34 +259,8 @@ func (m *Manager) defaultWorkspacePath(templateID string) (string, error) {
 	if !managedWorkspaceIdentityPattern.MatchString(templateID) {
 		return "", serviceError("TEMPLATE_IDENTITY_INVALID", "The service template identity is invalid.", 409, false, nil)
 	}
-	pathContext := m.scope.PathContext()
-	var selectedRoot string
-	for _, root := range pathContext.Roots {
-		if root.Kind == filesystemscope.RootKindHome && !root.Hidden && root.Permissions.Write {
-			selectedRoot = root.PathAbs
-			break
-		}
-	}
-	if selectedRoot == "" {
-		for _, root := range pathContext.Roots {
-			if root.ID == pathContext.DefaultRootID && !root.Hidden && root.Permissions.Write {
-				selectedRoot = root.PathAbs
-				break
-			}
-		}
-	}
-	if selectedRoot == "" {
-		for _, root := range pathContext.Roots {
-			if !root.Hidden && root.Permissions.Write {
-				selectedRoot = root.PathAbs
-				break
-			}
-		}
-	}
-	if selectedRoot == "" {
-		return "", serviceError("WORKSPACE_UNAVAILABLE", "The Environment does not expose a writable root for managed-service workspaces.", 409, false, nil)
-	}
-	return filepath.Join(selectedRoot, "Redeven", "workspaces", "managed-services", templateID), nil
+	// Empty means an instance-owned workspace, resolved during install review.
+	return "", nil
 }
 
 func (m *Manager) dockerAvailability(ctx context.Context) (bool, string, string) {
@@ -660,9 +635,9 @@ func (m *Manager) Create(ctx context.Context, req CreateRequest) (*CreateResult,
 		return nil, err
 	}
 	if strings.TrimSpace(req.WorkspacePath) == "" || filepath.Clean(req.WorkspacePath) == filepath.Clean(defaultWorkspace) {
-		req.WorkspacePath = filepath.Join(defaultWorkspace, strings.TrimPrefix(serviceID, "mws_"))
+		req.WorkspacePath = m.managedWorkspacePath(serviceID)
 	}
-	resolved, workspaceOwnership, err := m.resolveInstallWorkspace(strings.TrimSpace(req.WorkspacePath))
+	resolved, workspaceOwnership, err := m.resolveServiceInstallWorkspace(strings.TrimSpace(req.WorkspacePath), serviceID)
 	if err != nil {
 		return nil, err
 	}
@@ -1368,10 +1343,10 @@ func (m *Manager) prepareOperationWorkspace(service *pfregistry.ManagedService, 
 		if strings.TrimSpace(op.RetryOfOperationID) != "" {
 			mode = workspaceCreateIfMissing
 		}
-		_, err := m.prepareWorkspace(service.WorkspacePath, mode)
+		_, err := m.prepareServiceWorkspace(service, mode)
 		return err
 	case ActionUpdate, ActionReconfigure:
-		_, err := m.prepareWorkspace(service.WorkspacePath, workspaceVerifyExisting)
+		_, err := m.prepareServiceWorkspace(service, workspaceVerifyExisting)
 		return err
 	default:
 		return nil

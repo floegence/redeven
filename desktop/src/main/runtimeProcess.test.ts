@@ -5,7 +5,11 @@ import path from 'node:path';
 import { once } from 'node:events';
 import { build } from 'esbuild';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+let isolatedStateRoot: string;
+beforeEach(async () => { isolatedStateRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'redeven-runtime-log-state-')); vi.stubEnv('REDEVEN_STATE_ROOT', isolatedStateRoot); });
+afterEach(async () => { vi.unstubAllEnvs(); await fs.rm(isolatedStateRoot, { recursive: true, force: true }); });
 
 import { RUNTIME_SERVICE_COMPATIBILITY_EPOCH } from '../shared/runtimeService';
 import { DesktopOperationFailureError } from './desktopOperationFailure';
@@ -381,6 +385,11 @@ describe('runtimeProcess', () => {
       runtimePID = result.pid;
       await new Promise((resolve) => setTimeout(resolve, 250));
       expect((await fetch(result.url, { signal: AbortSignal.timeout(2_000) })).status).toBe(200);
+      const diagnostics = path.join(isolatedStateRoot, 'local-environment', 'diagnostics', 'desktop-runtime');
+      const launches = await fs.readdir(diagnostics);
+      expect(launches).toHaveLength(1);
+      expect((await fs.readdir(path.join(diagnostics, launches[0]))).sort()).toEqual(['stderr.log', 'stdout.log']);
+      for (const name of await fs.readdir(dir)) if (name.startsWith('redeven-desktop-')) expect(await fs.readdir(path.join(dir, name))).toEqual(['startup-report.json']);
     } finally {
       if (runtimePID) { try { process.kill(runtimePID, 'SIGTERM'); } catch { /* The fixture may already have exited. */ } }
       await fs.rm(dir, { recursive: true, force: true });

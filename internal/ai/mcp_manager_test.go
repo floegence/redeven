@@ -63,8 +63,8 @@ func TestMCPIconSchemaUpgradePreservesConfiguration(t *testing.T) {
 	if bytes.Contains(data, []byte("private-token")) || bytes.Contains(data, []byte("private-env")) {
 		t.Fatal("configuration retained secret values")
 	}
-	if json.Unmarshal(data, &upgraded) != nil || upgraded.SchemaVersion != 3 {
-		t.Fatal("migration did not persist schema version 3")
+	if json.Unmarshal(data, &upgraded) != nil || upgraded.SchemaVersion != 4 {
+		t.Fatal("migration did not persist schema version 4")
 	}
 	if _, err := openMCPManager(dir); err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestMCPIconSchemaRejectsDriftReadOnly(t *testing.T) {
 	for _, fixture := range []string{
 		strings.Replace(mcpV1Configuration, `"tools":[]`, `"tools":[],"icons":[]`, 1),
 		strings.Replace(mcpV1Configuration, `"checked_at":0`, `"checked_at":-1`, 1),
-		strings.Replace(mcpV1Configuration, `"schema_version":1`, `"schema_version":4`, 1),
+		strings.Replace(mcpV1Configuration, `"schema_version":1`, `"schema_version":5`, 1),
 		strings.Replace(strings.Replace(mcpV1Configuration, `"schema_version":1`, `"schema_version":2`, 1), `"tools":[]`, `"tools":[],"icons":[{"src":"https://example.com/icon.svg"}]`, 1),
 	} {
 		dir := t.TempDir()
@@ -316,6 +316,12 @@ func TestMCPStdioHelper(t *testing.T) {
 	if os.Getenv("REDEVEN_MCP_TEST_PROCESS") != "1" {
 		return
 	}
+	if os.Getenv("REDEVEN_MCP_CWD_RECEIPT") == "1" {
+		cwd, err := os.Getwd()
+		if err != nil || os.WriteFile("cwd-receipt.txt", []byte(cwd), 0600) != nil {
+			os.Exit(3)
+		}
+	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "stdio-fixture", Version: "1"}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "echo", Description: "Echo text"}, func(_ context.Context, _ *mcp.CallToolRequest, input struct {
 		Text string `json:"text"`
@@ -455,5 +461,149 @@ func TestMCPSkillDependenciesFollowConfiguredServerIdentity(t *testing.T) {
 	manager.servers[0].Enabled = true
 	if manager.HasDependency(SkillMCPDependency{Name: "docs", URL: "https://other.example/mcp"}) {
 		t.Fatal("different endpoint matched by name alone")
+	}
+}
+
+func TestMCPManagedWorkingDirectoryIsIndependentOfLauncher(t *testing.T) {
+	launch := t.TempDir()
+	t.Chdir(launch)
+	state := t.TempDir()
+	manager, err := openMCPManager(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := manager.Save(t.Context(), MCPServerInput{ID: "cwd", Transport: "stdio", Command: executable, Args: []string{"-test.run=^TestMCPStdioHelper$"}, Enabled: true, Env: map[string]string{"REDEVEN_MCP_TEST_PROCESS": "1", "REDEVEN_MCP_CWD_RECEIPT": "1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(state, "ai", "mcp", "servers", "cwd", "work")
+	if _, err := os.Stat(filepath.Join(launch, "cwd-receipt.txt")); !os.IsNotExist(err) {
+		t.Fatal("MCP wrote into the Runtime launch directory")
+	}
+	data, err := os.ReadFile(filepath.Join(want, "cwd-receipt.txt"))
+	real, _ := filepath.EvalSymlinks(want)
+	if err != nil || string(data) != real {
+		t.Fatalf("working directory = %q, %v; want %s", data, err, real)
+	}
+	manager, err = openMCPManager(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = manager.Check(t.Context(), "cwd", catalog.Servers[0].Revision); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = manager.Call(t.Context(), manager.Tools()[0].Name, map[string]any{"text": "cwd"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMCPLegacyDirectoryRequiresSelectionWithoutLosingCredentials(t *testing.T) {
+	state := t.TempDir()
+	path := filepath.Join(state, "ai", "mcp.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	legacy := strings.Replace(mcpV1Configuration, `"enabled":false`, `"enabled":true`, 1)
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := openMCPManager(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := manager.List().Servers[1]
+	if !view.WorkspaceRequired || view.Workspace != nil || !view.Enabled {
+		t.Fatalf("legacy directory was guessed: %+v", view)
+	}
+	before, _ := os.ReadFile(path)
+	if _, err = manager.Check(t.Context(), view.ID, view.Revision); !errors.Is(err, errMCPWorkspaceRequired) {
+		t.Fatalf("check = %v", err)
+	}
+	after, _ := os.ReadFile(path)
+	if !bytes.Equal(before, after) {
+		t.Fatal("failed directory selection changed retained config")
+	}
+	old, err := manager.resolveMCPInput(manager.servers[1])
+	if err != nil || old.Env["KEY"] != "private-env" {
+		t.Fatal("legacy credentials lost", err)
+	}
+	old.Enabled = false
+	if _, err = manager.Save(t.Context(), old); err != nil {
+		t.Fatal("could not disable unresolved connection", err)
+	}
+	input := manager.servers[1].MCPServerInput
+	input.Workspace = &MCPWorkspace{Mode: "managed"}
+	if _, err = manager.Save(t.Context(), input); err != nil {
+		t.Fatal(err)
+	}
+	if manager.List().Servers[1].WorkspaceRequired {
+		t.Fatal("explicit choice did not resolve directory")
+	}
+}
+
+func TestMCPManagedWorkspaceLossDoesNotCreateReplacement(t *testing.T) {
+	manager, err := openMCPManager(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := manager.Save(t.Context(), MCPServerInput{ID: "lost", Transport: "stdio", Command: "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := manager.servers[0].MCPServerInput
+	work := view.Servers[0].WorkingDirectory
+	if err = os.RemoveAll(work); err != nil {
+		t.Fatal(err)
+	}
+	input.Enabled = true
+	if _, err = manager.Save(t.Context(), input); !errors.Is(err, errMCPWorkspaceUnavailable) {
+		t.Fatalf("missing workspace = %v", err)
+	}
+	if _, err = os.Stat(work); !os.IsNotExist(err) {
+		t.Fatal("lost persistent files were replaced")
+	}
+	external := t.TempDir()
+	if err = os.Symlink(external, work); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = manager.Save(t.Context(), input); !errors.Is(err, errMCPWorkspaceUnavailable) {
+		t.Fatalf("linked workspace = %v", err)
+	}
+}
+
+func TestMCPExternalWorkspaceRetainsSelectedDirectoryIdentity(t *testing.T) {
+	manager, err := openMCPManager(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	canonical, err := filepath.EvalSymlinks(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(t.TempDir(), "selected")
+	if err := os.Symlink(project, alias); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := manager.Save(t.Context(), MCPServerInput{ID: "external", Transport: "stdio", Command: "unused", Workspace: &MCPWorkspace{Mode: "directory", Path: alias}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if catalog.Servers[0].WorkingDirectory != canonical {
+		t.Fatalf("did not retain selected real directory: %q", catalog.Servers[0].WorkingDirectory)
+	}
+	if err := os.RemoveAll(project); err != nil {
+		t.Fatal(err)
+	}
+	replacement := t.TempDir()
+	if err := os.Symlink(replacement, project); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.connect(t.Context(), manager.servers[0].MCPServerInput); !errors.Is(err, errMCPWorkspaceUnavailable) {
+		t.Fatalf("followed replacement instead of retained directory: %v", err)
 	}
 }
