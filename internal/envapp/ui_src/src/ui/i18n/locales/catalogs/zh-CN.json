@@ -7568,7 +7568,17 @@
         "frozenCommentHint": "已冻结截图 · 单击或拖动添加评论",
         "placeCommentHint": "在截图上单击或拖动，选择评论位置。",
         "commentsIncomplete": "请为每条评论填写内容后再发送。",
-        "commentLimit": "这张截图已有 20 条评论，请先删除一条再添加。"
+        "commentLimit": "这张截图已有 20 条评论，请先删除一条再添加。",
+        "undo": "撤销",
+        "undoComment": "撤销评论操作",
+        "redoComment": "重做评论操作",
+        "cancelAll": "全部取消",
+        "cancelAllComments": "取消全部评论",
+        "done": "完成",
+        "screenshotReview": "截图审阅",
+        "reviewComments": "查看评论（{count}）",
+        "resumeComments": "继续评论",
+        "reviewCommentHint": "当前为定格截图。单击或框选添加评论；全部取消可重新匹配实时元素。"
       },
       "addPlugin": "新增插件"
     },

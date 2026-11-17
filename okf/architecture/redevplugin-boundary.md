@@ -3,7 +3,7 @@ type: Architecture Boundary
 title: ReDevPlugin host integration boundary
 tags: [architecture, dependencies, plugins, release]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -35,7 +35,9 @@ Context menus and opt-in visual selection validate hints/geometry/source/port/fr
 
 ## Frozen visual comments
 
-[PluginCreationWorkspace](../../internal/envapp/ui_src/src/ui/plugins/PluginCreationWorkspace.tsx) owns one original PNG and up to 20 ordered comments. Each has text and original-image coordinates; only element selection retains DOM hints, removed when its image region is edited. Frozen review accepts additional image-only point/rectangle comments, including overlaps, without recapturing a moving application. Retake/upload is available for one comment and retains text while replacing geometry/hints. Closing retains drafts; accepted submission clears them. Review defers automatic preview replacement.
+[PluginCreationWorkspace](../../internal/envapp/ui_src/src/ui/plugins/PluginCreationWorkspace.tsx) owns one original PNG and up to 20 ordered comments. Each has text and original-image coordinates; only element selection retains DOM hints, removed when its image region is edited. Frozen review accepts additional image-only point/rectangle comments, including overlaps, without recapturing a moving application. Retake/upload is available for one comment and retains text while replacing geometry/hints. Closing a written comment retains it; closing an empty selection removes it. Repeated empty selections replace the blank marker. Accepted submission clears drafts and undo history. Review defers automatic preview replacement.
+
+[Plugin creation interaction](../ui/plugin-creation-interaction.md) owns explicit mode entry, recovery controls, quiet draft restoration and stable preview geometry.
 
 Floe owns numbered rendering and PNG export. Send one annotated image, its original and matching numbered comments with artifact/generation/version, dimensions, coordinate systems and hashes. DOM bounds are normalized preview coordinates; annotations are original-image pixels. Incomplete comments cannot submit. IndexedDB and bounded Desktop restart transfer retain exact bytes and selections. Released schema-1 drafts restore as schema-2 collections without changing images. Stale frames, changed viewports and failed/cancelled captures cannot replace retained screenshots. Screenshot capture excludes comment chrome, selection overlays and exiting menus, including their CSS transitions.
 
@@ -45,4 +47,4 @@ Never mutate opaque SQL/generations or mint tokens/grants. Legacy/wrong/drifted/
 
 # Evidence
 
-Dependency/session tests verify coordination. Author-restart covers surviving children/same-draft restart. Creation-model acceptance requires canonical completion, actual plugin.author and installed surfaces through review/update/delete. Harnesses use isolated profiles/mock credentials, never user keychains; fixture evidence retains its carrier limits.
+Dependency/session tests verify coordination. Author-restart covers surviving children/same-draft restart. Creation-model acceptance requires canonical completion, actual plugin.author and installed surfaces through review/update/delete. [Comment interaction qualification](../../scripts/check_plugin_comment_interaction.mjs) uses the published Host and real dedicated-origin iframe with trusted pointer input to verify entry, DOM hover geometry, selection, recovery and quiet draft restoration; its application, session and screenshot carrier are fixtures. Native compositor capture is qualified separately. Harnesses use isolated profiles/mock credentials, never user keychains; fixture evidence retains its carrier limits.

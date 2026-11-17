@@ -150,11 +150,6 @@
 
 /* Visual review floats above the exact preview without resizing its iframe. */
 .plugin-comment-frozen-canvas { position: absolute; inset: 0; z-index: 3; background: var(--background); }
-.plugin-comment-hover { position: absolute; z-index: 4; pointer-events: none; border: 2px solid var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 85%, transparent); }
-.plugin-comment-hover-label { position: absolute; top: 0; left: 0; max-width: min(260px, 65vw); padding: 3px 7px; color: var(--info-foreground); background: var(--info); border-radius: 0 0 5px 0; font: 11px/1.4 var(--font-mono, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plugin-comment-mode-bar { position: absolute; z-index: 5; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 4px 5px 4px 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--foreground); background: var(--popover); box-shadow: 0 4px 20px color-mix(in srgb, var(--foreground) 12%, transparent); font-size: 12px; }
-.plugin-comment-mode-bar > svg { flex: none; color: var(--primary); }
-.plugin-comment-mode-bar > span { min-width: 0; }
 .plugin-comment-number-strip { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; }
 .plugin-comment-number-strip > button, .plugin-comment-number { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 600; background: var(--muted); color: var(--foreground); }
 .plugin-comment-number-strip > button[aria-pressed='true'], .plugin-comment-list li[data-active='true'] .plugin-comment-number { background: var(--primary); color: var(--primary-foreground); }
@@ -177,8 +172,42 @@
   .plugin-comment-review-layout .plugin-snapshot-image { height: 26dvh; }
   .plugin-comment-review-sidebar { border-left: 0; border-top: 1px solid var(--border); max-height: 34dvh; }
   .plugin-comment-detail-editor textarea { min-height: 90px; }
-  .plugin-comment-mode-bar { bottom: 8px; font-size: 11px; }
   .plugin-comment-number-strip > button { width: 36px; height: 36px; }
+}
+
+/* An explicit preview header separates application use from visual review. Its
+   stable height keeps the iframe and screenshot coordinates unchanged. */
+.plugin-comment-toolbar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 30px 20px; align-content: center; align-items: center; column-gap: 8px; height: 68px; padding: 6px 14px; border-bottom: 1px solid var(--border); background: var(--background); }
+.plugin-comment-toolbar:not([data-active='true']) { grid-template-rows: 1fr; }
+.plugin-comment-toolbar-status { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; color: var(--muted-foreground); }
+.plugin-comment-toolbar-status strong { font-size: 12px; font-weight: 500; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-comment-toolbar[data-active='true'] .plugin-comment-toolbar-status > svg { color: var(--info); flex: none; }
+.plugin-comment-toolbar-buttons, .plugin-comment-actions { display: flex; align-items: center; gap: 3px; flex: none; }
+.plugin-comment-toolbar-buttons button, .plugin-comment-actions button { white-space: nowrap; }
+.plugin-comment-action-divider { height: 14px; width: 1px; margin: 0 3px; background: var(--border); }
+.plugin-comment-toolbar-hint { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plugin-comment-entry { font-weight: 500; }
+.plugin-comment-count { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; }
+.plugin-comment-count > span, .plugin-comment-entry-count { display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--foreground); background: var(--muted); }
+.plugin-comment-count:hover { background: var(--floe-state-hover); }
+.plugin-comment-count:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.plugin-comment-mode-outline { position: absolute; inset: 0; z-index: 4; pointer-events: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 40%, transparent); }
+.plugin-comment-hover { position: absolute; pointer-events: none; z-index: 5; border: 2px solid var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); box-shadow: 0 0 0 1px var(--background); }
+.plugin-comment-hover-label { position: absolute; left: 0; max-width: min(260px, 65vw); font: 11px/1.4 var(--font-mono, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; top: auto; bottom: calc(100% + 4px); display: flex; align-items: center; gap: 10px; min-height: 24px; padding: 4px 8px; border-radius: 5px; background: var(--info); color: var(--info-foreground); box-shadow: 0 2px 6px color-mix(in srgb, var(--foreground) 14%, transparent); }
+.plugin-comment-hover-label[data-below='true'] { top: 2px; bottom: auto; }
+.plugin-comment-hover-label strong { font-weight: 600; }
+.plugin-comment-hover-label > span { opacity: .85; font-variant-numeric: tabular-nums; }
+.plugin-comment-detail-footer > .plugin-comment-actions { margin-right: auto; }
+@media (max-width: 720px) {
+  .plugin-comment-toolbar { height: 100px; padding: 6px 10px; grid-template-columns: 1fr; grid-template-rows: 44px 44px; gap: 0; }
+  .plugin-comment-toolbar-status { grid-row: 1; }
+  .plugin-comment-toolbar-buttons { grid-row: 2; justify-content: space-between; }
+  .plugin-comment-toolbar:not([data-active='true']) { display: flex; justify-content: space-between; }
+  .plugin-comment-toolbar button { min-height: 44px; min-width: 44px; padding-inline: 6px; }
+  .plugin-comment-toolbar .plugin-comment-action-label { display: none; }
+  .plugin-comment-toolbar-hint { display: none; }
+  .plugin-comment-toolbar-status { font-size: 12px; }
+  .plugin-comment-detail-footer .plugin-comment-action-label { display: none; }
 }
 @media (forced-colors: active) {
   .plugin-comment-hover { border-color: Highlight; background: transparent; }

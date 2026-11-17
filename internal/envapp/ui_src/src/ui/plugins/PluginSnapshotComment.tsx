@@ -5,6 +5,7 @@ import { Button, Dialog, PromptCard } from '@floegence/floe-webapp-core/ui';
 import { useI18n } from '../i18n';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { PLUGIN_COMMENT_LIMIT, type PluginCommentSnapshot } from './pluginCommentSnapshot';
+import { PluginCommentActions } from './PluginCommentToolbar';
 
 export function PluginSnapshotComment(props: {
   owner?: HTMLElement;
@@ -26,6 +27,11 @@ export function PluginSnapshotComment(props: {
   onUpload: (file: File) => void;
   onClose: () => void;
   onSubmit: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onDiscard: () => void;
 }): JSX.Element {
   const i18n = useI18n();
   const [url, setURL] = createSignal('');
@@ -83,9 +89,12 @@ export function PluginSnapshotComment(props: {
       placeholder={i18n.t('uiCopy.plugin.creation.commentPlaceholder')} editorRef={element => { editor = element; }}
       submitLabel={submitLabel()} onSubmit={props.onSubmit} onClose={() => { if (!inspecting()) props.onClose(); }}
       busy={props.sending} submitDisabled={!props.sendable}
-      containsTarget={target => target instanceof Element && Boolean(target.closest('.plugin-comment-detail, .plugin-comment-frozen-canvas, .plugin-comment-mode-bar'))}
+      containsTarget={target => target instanceof Element && Boolean(target.closest('.plugin-comment-detail, .plugin-comment-frozen-canvas, .plugin-comment-toolbar'))}
       attachment={attachment()}
-      tools={<Show when={props.draft.comments.length === 1}><Button size="sm" variant="ghost" icon={Camera} aria-label={i18n.t('uiCopy.plugin.creation.retakeScreenshot')} disabled={locked()} onClick={props.onCapture} /></Show>}
+      tools={<>
+        <Show when={props.draft.comments.length === 1}><Button size="sm" variant="ghost" icon={Camera} aria-label={i18n.t('uiCopy.plugin.creation.retakeScreenshot')} disabled={locked()} onClick={props.onCapture} /></Show>
+        <Button size="sm" variant="ghost" icon={Trash2} disabled={locked()} aria-label={i18n.t('uiCopy.plugin.creation.removeComment', { number: props.activeIndex + 1 })} onClick={() => props.onRemove(props.activeIndex)} />
+      </>}
       references={<>
         <Show when={props.draft.comments.length > 1}><div class="plugin-comment-number-strip" role="group" aria-label={i18n.t('uiCopy.plugin.creation.comments')}>
           <For each={props.draft.comments}>{(_, index) => <button type="button" aria-pressed={props.activeIndex === index()} disabled={locked()}
@@ -114,6 +123,8 @@ export function PluginSnapshotComment(props: {
       title={i18n.t('uiCopy.plugin.creation.screenshotAttachment')} closeLabel={i18n.t('uiCopy.plugin.creation.commentClose')}
       class="plugin-comment-detail" contentClass="plugin-comment-detail-content" globalZIndex={ENV_APP_FLOATING_LAYER.productModal} escapeKeyPhase="bubble"
       footer={<div class="plugin-comment-detail-footer">
+        <PluginCommentActions hasDraft canUndo={props.canUndo} canRedo={props.canRedo} busy={locked()}
+          onUndo={props.onUndo} onRedo={props.onRedo} onDiscard={props.onDiscard} />
         <Show when={props.error} fallback={<Show when={props.draft.comments.some(comment => !comment.text.trim())}><span>{i18n.t('uiCopy.plugin.creation.commentsIncomplete')}</span></Show>}>
           <span class="plugin-snapshot-error" role="alert">{props.error}</span>
         </Show>

@@ -25,9 +25,20 @@ func TestAuthorPreviewVersionBrowser(t *testing.T) {
 	if os.Getenv("REDEVEN_PLUGIN_PREVIEW_VERSION_BROWSER") != "1" {
 		t.Skip("explicit browser qualification")
 	}
+	qualifyAuthorWorkspaceBrowser(t, "scripts/check_plugin_preview_versions.mjs", os.Getenv("REDEVEN_PLUGIN_PREVIEW_VERSION_REPORT_DIR"))
+}
+
+func TestAuthorCommentInteractionBrowser(t *testing.T) {
+	if os.Getenv("REDEVEN_PLUGIN_COMMENT_BROWSER") != "1" {
+		t.Skip("explicit browser qualification")
+	}
+	qualifyAuthorWorkspaceBrowser(t, "scripts/check_plugin_comment_interaction.mjs", os.Getenv("REDEVEN_PLUGIN_COMMENT_REPORT_DIR"))
+}
+
+func qualifyAuthorWorkspaceBrowser(t *testing.T, browserScript, reports string) {
+	t.Helper()
 	ctx := t.Context()
 	root := t.TempDir()
-	reports := os.Getenv("REDEVEN_PLUGIN_PREVIEW_VERSION_REPORT_DIR")
 	if reports == "" {
 		reports = filepath.Join(root, "evidence")
 	}
@@ -91,14 +102,17 @@ func TestAuthorPreviewVersionBrowser(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(directory, "ui/assets"), 0700); err != nil {
 				return authoring.Artifact{}, err
 			}
-			html := `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/styles.css"></head><body><main><p>REVISION NOTES</p><h1>` + title + `</h1><p>A saved view of your evolving application.</p><button type="button">Count 0</button><script type="module" src="./assets/app.js"></script></main></body></html>`
+			html := `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/styles.css"></head><body><main><p>REVISION NOTES</p><h1>` + title + `</h1><p>A saved view of your evolving application.</p><button type="button">Count 0</button>
+<section class="metrics" aria-label="Release overview"><article><span>Preview builds</span><strong>12</strong><small>4 this week</small></article><article><span>Checks passed</span><strong>24 / 24</strong><small>Ready for review</small></article><article><span>Open comments</span><strong>3</strong><small>Across 2 screens</small></article></section>
+<section class="activity"><h2>Recent changes</h2><p>Review the latest improvements before publishing.</p><div><span>Navigation and layout</span><small>Ready</small></div><div><span>Workspace settings</span><small>In review</small></div><div><span>Responsive dashboard</span><small>Ready</small></div></section>
+<script type="module" src="./assets/app.js"></script></main></body></html>`
 			if err := os.WriteFile(filepath.Join(directory, "ui/index.html"), []byte(html), 0600); err != nil {
 				return authoring.Artifact{}, err
 			}
 			if err := os.WriteFile(filepath.Join(directory, "ui/assets/app.js"), []byte(`let count=0;document.querySelector('button').onclick=event=>event.target.textContent='Count '+(++count);`), 0600); err != nil {
 				return authoring.Artifact{}, err
 			}
-			css := `body{margin:0;font:13px system-ui;background:#faf9f6;color:#282723}main{padding:64px 8%;max-width:680px}h1{font-size:32px;font-weight:500;letter-spacing:-1px}p{color:#6d6a63;line-height:1.6}button{border:0;border-radius:6px;padding:9px 14px;background:#292823;color:#fff;font:inherit;cursor:pointer}@media(prefers-color-scheme:dark){body{background:#20201e;color:#eeede7}p{color:#a5a39a}button{background:#eeede7;color:#24241f}}`
+			css := `body{margin:0;font:13px system-ui;background:#faf9f6;color:#282723}main{padding:48px 8%;max-width:1000px}h1{font-size:32px;font-weight:500;letter-spacing:-1px}p{color:#6d6a63;line-height:1.6}button{border:0;border-radius:6px;padding:9px 14px;background:#292823;color:#fff;font:inherit;cursor:pointer}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:36px}.metrics article,.activity{padding:20px;border:1px solid #dedcd6;border-radius:10px}.metrics span,.metrics small{display:block;color:#6d6a63}.metrics strong{display:block;font-size:24px;font-weight:500;margin:12px 0 8px}.activity{margin-top:20px}.activity h2{font-size:16px;font-weight:500;margin:0}.activity>div{display:flex;justify-content:space-between;padding:16px 0;border-top:1px solid #dedcd6}.activity small{color:#6d6a63}@media(max-width:500px){main{padding:28px 20px}.metrics{gap:8px}.metrics article{padding:12px}.metrics strong{font-size:19px}}@media(prefers-color-scheme:dark){.metrics article,.activity,.activity>div{border-color:#44443f}.metrics span,.metrics small,.activity small{color:#aaa89e}body{background:#20201e;color:#eeede7}p{color:#a5a39a}button{background:#eeede7;color:#24241f}}`
 			if err := os.WriteFile(filepath.Join(directory, "ui/assets/styles.css"), []byte(css), 0600); err != nil {
 				return authoring.Artifact{}, err
 			}
@@ -177,10 +191,10 @@ func TestAuthorPreviewVersionBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	parent = parsed.Scheme + "://" + parsed.Host
-	command := exec.CommandContext(ctx, "node", "scripts/check_plugin_preview_versions.mjs", parent, filepath.Join(reports, "report.json"))
+	command := exec.CommandContext(ctx, "node", browserScript, parent, filepath.Join(reports, "report.json"))
 	command.Dir = repo
 	if out, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("preview version browser: %v\n%s", err, out)
+		t.Fatalf("author workspace browser (%s): %v\n%s", browserScript, err, out)
 	}
 	// Selection is visual review, not a source rollback or a formal installation.
 	if _, err := integration.author.store.Get(context.WithoutCancel(ctx), owner, draft.WorkspaceID); err != nil {

@@ -1,7 +1,5 @@
 import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { ImageAnnotationSurface, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
-import { MessageSquare, X } from 'lucide-solid';
-import { Button } from '@floegence/floe-webapp-core/ui';
 import type { PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { useI18n } from '../i18n';
 import type { PluginCommentSnapshot } from './pluginCommentSnapshot';
@@ -15,7 +13,6 @@ export function PluginCommentCanvas(props: {
   sending: boolean;
   onAdd: (annotation: ImageAnnotation) => void;
   onSelect: (index: number) => void;
-  onExit: () => void;
 }): JSX.Element {
   const i18n = useI18n();
   const [url, setURL] = createSignal('');
@@ -45,7 +42,13 @@ export function PluginCommentCanvas(props: {
   });
   const placedComments = () => props.draft.comments.flatMap((comment, index) => comment.annotation ? [{ annotation: comment.annotation, index }] : []);
   const annotations = () => placedComments().map(comment => comment.annotation);
+  const label = () => {
+    const hover = props.hover;
+    if (!hover?.target) return i18n.t('uiCopy.plugin.creation.imageRegion');
+    return `${hover.target.tag}${hover.target.role && hover.target.role !== hover.target.tag ? ` · ${hover.target.role}` : ''}`;
+  };
   return <>
+    <div class="plugin-comment-mode-outline" data-flower-capture-exclude />
     <Show when={props.draft.capture && url() && !props.capturing}>
       <div class="plugin-comment-frozen-canvas" data-flower-capture-exclude>
         <ImageAnnotationSurface src={url()} width={props.draft.capture!.width} height={props.draft.capture!.height}
@@ -55,15 +58,11 @@ export function PluginCommentCanvas(props: {
     </Show>
     <Show when={hoverBox() && !props.draft.capture && !props.capturing}>
       <div class="plugin-comment-hover" data-plugin-comment-hover data-flower-capture-exclude style={hoverBox()}>
-        <span class="plugin-comment-hover-label" style={{ left: (props.hover?.bounds?.x ?? 0) > .65 ? 'auto' : '0', right: (props.hover?.bounds?.x ?? 0) > .65 ? '0' : 'auto' }}><Show when={props.hover?.target} fallback={i18n.t('uiCopy.plugin.creation.imageRegion')}>
-          {props.hover?.target?.tag}<Show when={props.hover?.target?.role && props.hover.target.role !== props.hover.target.tag}> · {props.hover?.target?.role}</Show>
-        </Show></span>
+        <span class="plugin-comment-hover-label" data-below={(props.hover?.bounds?.y ?? 0) * (props.hover?.viewport.height ?? 0) < 32}
+          style={{ left: (props.hover?.bounds?.x ?? 0) > .65 ? 'auto' : '0', right: (props.hover?.bounds?.x ?? 0) > .65 ? '0' : 'auto' }}>
+          <strong>{label()}</strong><span>{Math.round((props.hover?.bounds?.width ?? 0) * (props.hover?.viewport.width ?? 0))} × {Math.round((props.hover?.bounds?.height ?? 0) * (props.hover?.viewport.height ?? 0))}</span>
+        </span>
       </div>
     </Show>
-    <div class="plugin-comment-mode-bar" data-flower-capture-exclude role="region" aria-label={i18n.t('uiCopy.plugin.creation.commentMode')}>
-      <MessageSquare size={14} aria-hidden="true" />
-      <span role="status">{i18n.t(props.capturing ? 'uiCopy.plugin.creation.preparingScreenshot' : props.draft.capture ? 'uiCopy.plugin.creation.frozenCommentHint' : 'uiCopy.plugin.creation.selectCommentHint')}</span>
-      <Button size="sm" variant="ghost" icon={X} disabled={props.sending} aria-label={i18n.t('uiCopy.plugin.creation.exitCommentMode')} onClick={props.onExit} />
-    </div>
   </>;
 }

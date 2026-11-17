@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-17: Clarified explicit comment-mode entry, quiet draft restoration, DOM hover presentation and reversible screenshot review; added real Host pointer-interaction acceptance.
+
 - 2026-11-16: Documented plugin visual inspection, frozen multi-comment review, explicit DOM/image coordinates and lossless draft migration.
 
 - 2026-11-16: Removed Flower's general file-delivery and execution-strategy guidance; documented rendering capabilities, task-file lifecycle facts, domain result requirements and output-choice qualification.

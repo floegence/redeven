@@ -7572,7 +7572,17 @@
         "frozenCommentHint": "Captura fixa · Clique ou arraste para comentar",
         "placeCommentHint": "Clique ou arraste na captura para posicionar um comentário.",
         "commentsIncomplete": "Escreva o texto de cada comentário antes de enviar.",
-        "commentLimit": "Esta captura tem 20 comentários. Remova um para adicionar outro."
+        "commentLimit": "Esta captura tem 20 comentários. Remova um para adicionar outro.",
+        "undo": "Desfazer",
+        "undoComment": "Desfazer alteração do comentário",
+        "redoComment": "Refazer alteração do comentário",
+        "cancelAll": "Cancelar tudo",
+        "cancelAllComments": "Cancelar todos os comentários",
+        "done": "Concluir",
+        "screenshotReview": "Revisão da captura",
+        "reviewComments": "Ver comentários ({count})",
+        "resumeComments": "Retomar comentários",
+        "reviewCommentHint": "Esta imagem está congelada. Clique ou arraste para adicionar comentários; cancele tudo para selecionar elementos ao vivo novamente."
       },
       "addPlugin": "Adicionar plugin"
     },

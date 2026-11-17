@@ -7568,7 +7568,17 @@
         "frozenCommentHint": "固定したスクリーンショット · クリックやドラッグでコメントを追加",
         "placeCommentHint": "スクリーンショットをクリックまたはドラッグしてコメントの位置を選択してください。",
         "commentsIncomplete": "送信する前にすべてのコメントに内容を入力してください。",
-        "commentLimit": "このスクリーンショットには20件のコメントがあります。追加するには1件削除してください。"
+        "commentLimit": "このスクリーンショットには20件のコメントがあります。追加するには1件削除してください。",
+        "undo": "元に戻す",
+        "undoComment": "コメント操作を元に戻す",
+        "redoComment": "コメント操作をやり直す",
+        "cancelAll": "すべて取消",
+        "cancelAllComments": "すべてのコメントを取り消す",
+        "done": "完了",
+        "screenshotReview": "スクリーンショットの確認",
+        "reviewComments": "コメントを表示（{count}）",
+        "resumeComments": "コメントを再開",
+        "reviewCommentHint": "静止画像です。クリックやドラッグでコメントを追加できます。すべて取り消すと、実際の要素を再選択できます。"
       },
       "addPlugin": "プラグインを追加"
     },

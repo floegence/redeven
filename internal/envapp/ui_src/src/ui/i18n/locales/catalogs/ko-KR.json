@@ -7568,7 +7568,17 @@
         "frozenCommentHint": "고정된 스크린샷 · 클릭하거나 드래그하여 댓글 추가",
         "placeCommentHint": "스크린샷을 클릭하거나 드래그하여 댓글 위치를 선택하세요.",
         "commentsIncomplete": "보내기 전에 모든 댓글에 내용을 입력하세요.",
-        "commentLimit": "이 스크린샷에는 댓글이 20개 있습니다. 새 댓글을 추가하려면 하나를 삭제하세요."
+        "commentLimit": "이 스크린샷에는 댓글이 20개 있습니다. 새 댓글을 추가하려면 하나를 삭제하세요.",
+        "undo": "실행 취소",
+        "undoComment": "댓글 작업 실행 취소",
+        "redoComment": "댓글 작업 다시 실행",
+        "cancelAll": "모두 취소",
+        "cancelAllComments": "모든 댓글 취소",
+        "done": "완료",
+        "screenshotReview": "스크린샷 검토",
+        "reviewComments": "댓글 보기 ({count})",
+        "resumeComments": "댓글 이어 쓰기",
+        "reviewCommentHint": "고정된 이미지입니다. 클릭하거나 드래그하여 댓글을 추가하세요. 모두 취소하면 실시간 요소를 다시 선택할 수 있습니다."
       },
       "addPlugin": "플러그인 추가"
     },
