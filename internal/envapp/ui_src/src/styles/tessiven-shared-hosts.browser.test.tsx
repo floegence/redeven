@@ -75,10 +75,11 @@ describe('shared host canvas interactions', () => {
     expect(ask).toHaveBeenCalledWith({ canvas_id: 'hadoop', version_id: 3, object_refs: ['nn-zk'] });
     await page.getByRole('button', { name: 'Collapse group', exact: true }).click();
     await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(0);
-    await expect.poll(() => host.querySelectorAll('.tessiven-local-relation').length).toBe(1);
-    const collapsed = host.querySelector<HTMLElement>('.tessiven-local-relation')!;
-    expect(collapsed.getBoundingClientRect().bottom)
-      .toBeLessThanOrEqual(collapsed.closest('.tessiven-group')!.getBoundingClientRect().bottom - 5);
+    expect(host.querySelector('.tessiven-local-relation')).toBeNull();
+    await userEvent.click(host.querySelector<HTMLElement>('.tessiven-pool-relations')!);
+    await userEvent.click(document.querySelector<HTMLElement>('[data-summary-key]')!);
+    expect(document.querySelector('[data-exact-relation-id="nn-zk"]')).not.toBeNull();
+
   });
 
   it.each([false, true])('previews exact instance endpoints around intervening services in a projected card: %s', async transformed => {
@@ -136,8 +137,8 @@ describe('shared host canvas interactions', () => {
     await expect.poll(() => host.querySelector('.tessiven-service-link-preview')).toBeNull();
     await page.getByRole('button', { name: 'Collapse group', exact: true }).click();
     await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(0);
-    await userEvent.hover(host.querySelector<HTMLElement>('[data-relation-summary]')!);
-    await expect.poll(() => host.querySelector('.tessiven-service-link-preview')).not.toBeNull();
+    await userEvent.hover(host.querySelector<HTMLElement>('.tessiven-pool-relations')!);
+    expect(host.querySelector('.tessiven-service-link-preview')).toBeNull();
     await page.getByRole('button', { name: 'Expand group', exact: true }).click();
     await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(1);
     await expect.poll(() => host.querySelector('.tessiven-service-link-preview')).toBeNull();
@@ -200,13 +201,18 @@ describe('shared host canvas interactions', () => {
     version.document.relations = [{ id: 'call', from: 'service-0', to: 'service-8', kind: 'calls', evidenceRefs: ['design'] }];
     version.document.presentation = { initiallyExpanded: [] };
     mount(false, version);
-    await expect.poll(() => host.querySelectorAll('.tessiven-service').length).toBe(8);
-    await userEvent.hover(page.elementLocator(host.querySelector('.tessiven-local-relation')!));
+    await expect.poll(() => host.querySelectorAll('.tessiven-service').length).toBe(4);
+    await userEvent.click(host.querySelector<HTMLElement>('.tessiven-more')!);
+    expect([...document.querySelectorAll('.tessiven-detail-object > strong')].map(item => item.textContent))
+      .toEqual(version.document.services.map(service => service.name));
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await userEvent.hover(page.elementLocator(host.querySelector('.tessiven-pool-relations')!));
     await frames();
     expect(host.querySelector('.tessiven-service-link-preview')).toBeNull();
     expect(host.querySelector('.tessiven-service-self-link')).toBeNull();
     expect(host.querySelector('[role="alert"]')).toBeNull();
-    await userEvent.click(host.querySelector<HTMLElement>('.tessiven-local-relation')!);
+    await userEvent.click(host.querySelector<HTMLElement>('.tessiven-pool-relations')!);
+    await userEvent.click(document.querySelector<HTMLElement>('[data-summary-key]')!);
     await userEvent.click(document.querySelector<HTMLElement>('[data-exact-relation-id="call"]')!);
     expect(document.querySelector('.tessiven-detail-object > code')?.textContent).toBe('call');
   });

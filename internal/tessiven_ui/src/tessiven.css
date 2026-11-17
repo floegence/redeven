@@ -306,6 +306,10 @@
   height: 28px;
   flex: none;
 }
+.tessiven-thumbnail-group[data-expanded='false'] .tessiven-thumbnail-header { padding: 10px 16px; font-size: 20px; }
+.tessiven-thumbnail-group[data-expanded='false'] > small { padding: 6px 16px 4px; font-size: 16px; }
+.tessiven-thumbnail-group[data-expanded='false'] .tessiven-thumbnail-service { padding: 4px 16px; font-size: 20px; line-height: 28px; }
+.tessiven-thumbnail-group[data-expanded='false'] .tessiven-thumbnail-service .tessiven-icon { width: 22px; height: 22px; }
 .tessiven-thumbnail-service span,
 .tessiven-thumbnail-resource strong {
   overflow: hidden;
@@ -332,6 +336,9 @@
   width: 42px;
   height: 42px;
 }
+.tessiven-thumbnail-resource[data-compact='true'] { gap: 4px; padding: 8px 12px; font-size: 18px; line-height: 24px; }
+.tessiven-thumbnail-resource[data-compact='true'] .tessiven-icon { width: 26px; height: 26px; flex: none; }
+.tessiven-thumbnail-resource[data-compact='true'] small { padding: 0; font-size: 14px; line-height: 20px; }
 .tessiven-preview-placeholder {
   display: flex;
   flex-direction: column;
@@ -802,6 +809,14 @@
   line-height: 1.5;
   letter-spacing: .06em;
 }
+.tessiven-group[data-expanded='false'] > header { height: 44px; }
+.tessiven-group[data-expanded='false'] > header strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 1.25;
+}
 .tessiven-group > header strong {
   display: block;
   font-size: 14px;
@@ -854,10 +869,11 @@
 .tessiven-group-services {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
-.tessiven-group-services .tessiven-service { margin-bottom: 0; }
-.tessiven-group[data-expanded='false'] > :is(.tessiven-service-inventory, .tessiven-local-relations) {
+.tessiven-group-services .tessiven-service { height: 32px; min-height: 32px; padding-block: 4px; margin-bottom: 0; }
+.tessiven-group-services .tessiven-service small { display: none; }
+.tessiven-group[data-expanded='false'] > .tessiven-group-services {
   animation: tessiven-group-summary-enter 180ms ease-out 60ms both;
 }
 @keyframes tessiven-group-summary-enter {
@@ -1285,6 +1301,13 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.tessiven-resource-name strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 1.3;
 }
 .tessiven-resource small {
   font-size: 9px;
@@ -2024,7 +2047,7 @@
   .tessiven-flower-output .tessiven-flower-composer { width: 100%; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tessiven-group[data-expanded='false'] > :is(.tessiven-service-inventory, .tessiven-local-relations) { animation: none; }
+  .tessiven-group[data-expanded='false'] > .tessiven-group-services { animation: none; }
   .tessiven-group,
   .tessiven-service,
   .tessiven-group > header > button,

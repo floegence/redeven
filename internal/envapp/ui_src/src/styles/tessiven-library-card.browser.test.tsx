@@ -121,6 +121,27 @@ it('previews every object and relationship in the saved Hadoop canvas with crowd
   await page.screenshot({ element: host, path: '../../.vitest-attachments/redeven-hadoop-thumbnail.png' });
 });
 
+it('fits every compact group summary and resource within its preview card', async () => {
+  await page.viewport(1200, 800);
+  host = document.createElement('div'); host.className = 'tessiven';
+  host.style.cssText = 'width:340px;height:280px;margin:32px'; document.body.append(host);
+  const saved: Version = { ...version, document: structuredClone(hadoopDocument) as Version['document'] };
+  saved.document.presentation!.initiallyExpanded = [];
+  const record = { ...canvas, title: saved.document.metadata.title };
+  dispose = render(() => <TessivenLibraryCard canvas={record} transport={{ request: vi.fn(async () => saved) } as unknown as TessivenTransport} t={tessivenText('zh-CN')} onOpen={vi.fn()} />, host);
+  await expect.poll(() => host.querySelectorAll('[data-preview-object]').length, { timeout: 10000 }).toBe(10);
+  for (const card of host.querySelectorAll<HTMLElement>('.tessiven-thumbnail-group, .tessiven-thumbnail-resource')) {
+    expect(card.scrollHeight, card.textContent ?? '').toBeLessThanOrEqual(card.clientHeight);
+    const bounds = card.getBoundingClientRect();
+    for (const text of card.querySelectorAll('strong, small, .tessiven-thumbnail-service')) {
+      const rect = text.getBoundingClientRect();
+      expect(rect.top).toBeGreaterThanOrEqual(bounds.top);
+      expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+    }
+  }
+  await page.screenshot({ element: host, path: '../../.vitest-attachments/hadoop-overview-thumbnail.png' });
+});
+
 it('previews the saved topology with groups and routed relationships under an information overlay', async () => {
   await page.viewport(1200, 800);
   host = document.createElement('div');

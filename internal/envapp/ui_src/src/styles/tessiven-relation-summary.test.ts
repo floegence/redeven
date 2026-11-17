@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectCanvas, projectLayoutOptions } from '../../../../tessiven_ui/src/projection';
 import { repeatedCallsDocument } from './tessiven-relation-summary.fixture';
-import { relationPreviewLimit, relationSectionHeight, summaryReferences } from '../../../../tessiven_ui/src/relations';
+import { summaryReferences } from '../../../../tessiven_ui/src/relations';
 
 describe('node pool relationship summaries', () => {
   it.each([4, 100, 500, 1000])('bounds collapsed geometry while retaining every relationship on %i hosts', count => {
@@ -57,7 +57,7 @@ describe('node pool relationship summaries', () => {
     const retained = summaries.flatMap(item => item.relationRefs);
     expect(new Set(retained).size).toBe(document.relations!.length);
     for (const relation of document.relations!) expect(projection.relationDetails.get(relation.id)?.relation).toBe(relation);
-    expect(projection.graph.nodes[0].height).toBe(116 + 4 * 49 + relationSectionHeight(relationPreviewLimit, true));
+    expect(projection.graph.nodes[0].height).toBe(116 + 4 * 36);
     expect(summaryReferences('pool', summaries[0])).toEqual(['pool', 'agent', 'runtime']);
   });
 

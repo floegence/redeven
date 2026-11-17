@@ -26,7 +26,7 @@ describe('single large pool qualification', () => {
     host = document.createElement('div'); host.className = 'tessiven'; host.style.cssText = 'width:1400px;height:900px;position:relative'; document.body.append(host);
     const mountStart = performance.now();
     dispose = render(() => <TessivenGraph version={toRenderVersion(version)} historical={false} t={tessivenText('en-US')} onAsk={() => {}} onInspect={() => {}} />, host);
-    await expect.poll(() => host.querySelectorAll('[data-relation-summary]').length).toBe(2);
+    await expect.poll(() => host.querySelectorAll('.tessiven-group[data-expanded="false"] .tessiven-pool-relations').length).toBe(1);
     await expect.poll(() => host.querySelector('[aria-label="Arranging canvas"]')).toBeNull();
     const readyMs = performance.now() - mountStart, layoutLongTaskMax = Math.max(0, ...tasks);
     const relationRows = host.querySelectorAll('[data-relation-summary]').length;
@@ -50,8 +50,8 @@ describe('single large pool qualification', () => {
       await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(1);
       expect(host.querySelectorAll('.tessiven-pool-relations')).toHaveLength(1);
       await page.getByRole('button', { name: 'Collapse group', exact: true }).click();
-      await expect.poll(() => host.querySelectorAll('[data-relation-summary]').length).toBe(2);
-      expect(host.querySelectorAll('.tessiven-node')).toHaveLength(0);
+      await expect.poll(() => host.querySelectorAll('.tessiven-group[data-expanded="false"] .tessiven-pool-relations').length).toBe(1);
+      await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(0);
     }
     expect(host.querySelectorAll('[role="alert"]')).toHaveLength(0);
   }, 60000);

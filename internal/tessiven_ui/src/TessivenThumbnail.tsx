@@ -46,6 +46,7 @@ export function TessivenThumbnail(props: {
         <div
           class="tessiven-thumbnail-host"
           classList={{ 'tessiven-thumbnail-group': card.kind === 'group' }}
+          data-expanded={card.kind === 'group' ? card.expanded : undefined}
           data-tone={((layer ?? 1) - 1) % 4}
         >
           <div class="tessiven-thumbnail-header">
@@ -81,6 +82,7 @@ export function TessivenThumbnail(props: {
     return (
       <div
         class="tessiven-thumbnail-resource"
+        data-compact={card.kind === 'resource' && !card.resource.endpoint}
         data-kind={['domain', 'cdn', 'gateway', 'load_balancer'].includes(kind) ? 'network' : 'storage'}
       >
         <TessivenIcon kind={kind} name={card.kind === 'service' ? card.service.name : undefined} />

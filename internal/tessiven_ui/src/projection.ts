@@ -5,7 +5,7 @@ import type {
   GraphLayoutOptions,
   GraphRoutingOptions,
 } from '@floegence/floe-webapp-core/graph';
-import { createRelationIndex, summarizeRelations, relationPreviewLimit, relationSectionHeight, type RelationDetail, type RelationSummary } from './relations';
+import { createRelationIndex, summarizeRelations, relationSectionHeight, type RelationDetail, type RelationSummary } from './relations';
 import type {
   RenderModel,
   GenericObject,
@@ -53,6 +53,7 @@ export type InternalRelation = {
 };
 
 export type NodeServiceScope = 'all' | 'group';
+export const collapsedServiceLimit = 4;
 
 // Rendering identities are derived from stable business object IDs. Grouping never changes
 // the stored graph or turns a group into a service-operation target.
@@ -153,7 +154,7 @@ export function projectCanvas(
       label: group.name,
       kind: open && members.length ? 'group' : 'node',
       width: 320,
-      height: open ? 108 : 116 + Math.min(serviceIDs.size, 8) * 49 + (serviceIDs.size > 8 ? 26 : 0),
+      height: open ? 108 : 116 + Math.min(serviceIDs.size, collapsedServiceLimit) * 36 + (serviceIDs.size > collapsedServiceLimit ? 26 : 0),
     });
     cards.set(group.id, {
       kind: 'group',
@@ -173,7 +174,7 @@ export function projectCanvas(
       id: resource.id,
       label: resource.name,
       width: 220,
-      height: 158,
+      height: resource.endpoint ? 158 : 110,
     });
     cards.set(resource.id, { kind: 'resource', resource });
   }
@@ -337,12 +338,7 @@ export function projectCanvas(
     }
   for (const node of nodes) {
     const card = cards.get(node.id);
-    if (card?.kind === 'group') {
-      if (!card.expanded) {
-        const count = groupRelations.get(node.id)!.length;
-        node.height += relationSectionHeight(Math.min(count, relationPreviewLimit), count > relationPreviewLimit);
-      }
-    } else node.height += relationSectionHeight(internalRelations.get(node.id)?.length ?? 0);
+    if (card?.kind !== 'group') node.height += relationSectionHeight(internalRelations.get(node.id)?.length ?? 0);
   }
   for (const edge of edges) {
     const values = relationGroups.get(edge.id)!;
@@ -406,10 +402,12 @@ export function authoredLayer(document: RenderModel, id: string): number | undef
 export function projectLayoutOptions(
   document: RenderModel,
   projection: Projection,
-  positionMode: GraphLayoutOptions['positionMode'] = 'preferred',
+  positionMode?: GraphLayoutOptions['positionMode'],
 ): GraphLayoutOptions {
   const visibleGroups = new Set(projection.graph.nodes.filter(node => node.kind === 'group').map(node => node.id));
   const hasNodeSelector = [...projection.cards.values()].some(card => card.kind === 'group' && card.expanded && card.aggregated);
+  const groups = [...projection.cards.values()].filter(card => card.kind === 'group');
+  const collapsedOverview = groups.length > 0 && groups.every(card => !card.expanded);
   return {
     groupLayouts: Object.fromEntries(Object.entries(document.presentation?.groupLayouts ?? {})
       .filter(([id]) => visibleGroups.has(id))),
@@ -420,7 +418,7 @@ export function projectLayoutOptions(
     spacing: 64,
     groupPadding: { top: hasNodeSelector ? 160 : 112, right: 32, bottom: 32, left: 32 },
     positions: projectPositions(document, projection),
-    positionMode,
+    positionMode: positionMode ?? (collapsedOverview ? 'compact' : 'preferred'),
   };
 }
 

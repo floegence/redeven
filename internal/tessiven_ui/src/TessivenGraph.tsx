@@ -14,6 +14,7 @@ import {
 } from 'solid-js';
 import {
   GraphCanvas,
+  createGraphViewport,
   createGraphLayoutEngine,
   fitGraphViewport,
   type GraphLayout,
@@ -26,7 +27,7 @@ import {
 import { Button, Dropdown, SurfaceFloatingLayer } from '@floegence/floe-webapp-core/ui';
 import { ChevronDown, ChevronUp, Link, ExternalLink, Layers, Maximize, Minus, Plus, MoreHorizontal } from '@floegence/floe-webapp-core/icons';
 import '@floegence/floe-webapp-core/graph.css';
-import { projectCanvas, projectLayoutOptions, canvasRoutingOptions, hostedKinds, authoredLayer, type NodeServiceScope, type Projection, type Card } from './projection';
+import { projectCanvas, projectLayoutOptions, canvasRoutingOptions, collapsedServiceLimit, hostedKinds, authoredLayer, type NodeServiceScope, type Projection, type Card } from './projection';
 import { TessivenIcon } from './TessivenIcon';
 import { projectOverviewConnections, projectNodeConnections } from './connections';
 import { TessivenRelationDetails } from './TessivenRelationDetails';
@@ -102,7 +103,7 @@ export function TessivenGraph(props: {
   >(props.browseState?.selectedNodes ?? {});
   const [serviceScope, setServiceScope] = createSignal<NodeServiceScope>(props.browseState?.serviceScope ?? 'all');
   const [layoutPending, setLayoutPending] = createSignal(false);
-  const [viewport, setViewport] = createSignal(
+  const { viewport, setViewport, animateTo, moving: viewportMoving } = createGraphViewport(
     props.browseState?.viewport ?? { x: 40, y: 40, scale: 1 },
   );
   const [layout, setLayout] = createSignal<GraphLayout>({
@@ -128,6 +129,7 @@ export function TessivenGraph(props: {
   const engine = createGraphLayoutEngine();
   let generation = 0,
     initialized = !!props.browseState;
+  let overviewNextLayout: 'expand' | 'collapse' | undefined;
   let host: HTMLDivElement | undefined;
   const zoomAt = (factor: number, x: number, y: number, dx = 0, dy = 0) => {
     close();
@@ -258,16 +260,10 @@ export function TessivenGraph(props: {
         ]),
       ),
   );
-  const fit = () => {
-    if (host)
-      setViewport(
-        fitGraphViewport(
-          layout().bounds,
-          { width: host.clientWidth, height: host.clientHeight },
-          56,
-        ),
-      );
-  };
+  // Keep a fitted diagram above the floating tools and overview navigator.
+  const fittedViewport = (geometry: GraphLayout) => fitGraphViewport(geometry.bounds,
+    { width: host!.clientWidth, height: Math.max(1, host!.clientHeight - 96) }, 56);
+  const fit = () => { if (host) setViewport(fittedViewport(layout())); };
   createEffect(() => {
     const projected = requestedProjection();
     props.onRenderState?.('loading');
@@ -277,15 +273,19 @@ export function TessivenGraph(props: {
     onCleanup(() => controller.abort());
     const id = ++generation;
     setLayoutPending(true);
-    const options = projectLayoutOptions(props.version.view.model, projected);
+    const overview = overviewNextLayout;
+    overviewNextLayout = undefined;
+    const requestedViewport = untrack(viewport);
+    const options = projectLayoutOptions(props.version.view.model, projected, overview === 'collapse' ? 'compact' : undefined);
     const previous = untrack(layout);
-    if (previous.nodes.length) {
+    if (previous.nodes.length && !overview) {
       // Browsing changes preserve the spatial map. Published preferred placement
       // separates only collisions; freshly revealed children follow their parent.
       const visible = new Set(input.nodes.map(node => node.id));
       options.positions = previous.nodes.filter(node => visible.has(node.id))
         .map(node => ({ nodeId: node.id, x: node.x, y: node.y }));
       options.layers = undefined;
+      options.positionMode = 'preferred';
     }
     void engine
       .layout(input, {
@@ -304,7 +304,9 @@ export function TessivenGraph(props: {
           setLayout(next);
           if (!initialized && host) {
             initialized = true;
-            setViewport(fitGraphViewport(next.bounds, { width: host.clientWidth, height: host.clientHeight }, 56));
+            setViewport(fittedViewport(next));
+          } else if (overview && host && untrack(viewport) === requestedViewport) {
+            animateTo(fittedViewport(next));
           }
         });
         setError('');
@@ -506,6 +508,7 @@ export function TessivenGraph(props: {
     });
   }
   function toggle(id: string) {
+    setViewport(previous => previous);
     const current = selected();
     const node = current?.kind === 'node'
       ? projection().graph.nodes.find(node => node.id === current.id)
@@ -527,9 +530,11 @@ export function TessivenGraph(props: {
     setServiceScope(scope);
   }
   function toggleAll(open: boolean) {
+    setViewport(previous => previous);
     const current = selected();
     const node = current?.kind === 'node' ? projection().graph.nodes.find(node => node.id === current.id) : undefined;
     if (!open && node?.parentId) select({ kind: 'node', id: node.parentId });
+    overviewNextLayout = open ? 'expand' : 'collapse';
     setExpanded(new Set(open ? (props.version.view.model.groups ?? []).map(group => group.id) : []));
     close();
   }
@@ -623,12 +628,10 @@ export function TessivenGraph(props: {
         <Show when={serviceIDs.length > limit}>
           <button
             class="tessiven-more"
-            onClick={(event) =>
-              show(
-                rowEvent(event, instances[0]!.nodeRef),
-                instances.map((instance) => instance.id),
-              )
-            }
+            onClick={(event) => {
+              event.stopPropagation();
+              show(rowEvent(event, ownerId ?? instances[0]!.nodeRef), serviceIDs);
+            }}
           >
             {props.t('moreServices', { count: serviceIDs.length - limit })}
           </button>
@@ -696,7 +699,6 @@ export function TessivenGraph(props: {
           <div class="tessiven-group-caption">
             <Show
               when={
-                card().expanded &&
                 projection().groupRelations.get(node.id)?.length
               }
               fallback={<span>{hostedKinds(card().instances, services()).map(kind => props.t(`kind.${kind}`)).join(' · ')}</span>}
@@ -737,7 +739,9 @@ export function TessivenGraph(props: {
             </label>
           </Show>
           <Show when={!card().expanded}>
-            {serviceInventory(node.id, card().instances, 8, true)}
+            <div class="tessiven-group-services">
+              {serviceRows(card().instances, collapsedServiceLimit, node.id)}
+            </div>
           </Show>
         </section>
       );
@@ -886,10 +890,10 @@ export function TessivenGraph(props: {
               <small>{props.t('externalResource')}</small>
             </span>
           </div>
-          <footer>
+          <Show when={card().resource.endpoint}><footer>
             <span>{props.t('endpoint')}</span>
-            <code>{card().resource.endpoint ?? '—'}</code>
-          </footer>
+            <code>{card().resource.endpoint}</code>
+          </footer></Show>
         </section>
       );
     };
@@ -1121,6 +1125,7 @@ export function TessivenGraph(props: {
     <div
       class="tessiven-canvas"
       ref={host}
+      data-viewport-moving={viewportMoving() || undefined}
       data-connection-focus={connectionFocus()?.id}
       data-connections-pending={routingPending() || undefined}
       // InfiniteCanvas owns panning, so a pointer drag over a card must never
@@ -1150,7 +1155,7 @@ export function TessivenGraph(props: {
         onActivate={(event) => { if (event.object) show(event); else { select(null); close(); resetConnections(); } }}
         onContextMenu={(event) => show(event, undefined, true)}
         onHover={hoverConnections}
-        onInteractionStart={() => { close(); resetConnections(); }}
+        onInteractionStart={() => { setViewport(previous => previous); close(); resetConnections(); }}
         minimap={layout().nodes.length ? { ariaLabel: props.t('canvasOverview'), nodeStyle: minimapStyle, edges: layout().edges } : undefined}
       />
       <Show when={props.tools !== 'hidden'}><nav class="tessiven-canvas-tools" aria-label={props.t('canvasView')}>

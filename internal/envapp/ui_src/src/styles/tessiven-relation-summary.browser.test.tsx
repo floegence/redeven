@@ -12,41 +12,42 @@ import type { Selection } from '../../../../tessiven_ui/src/types';
 
 let host: HTMLDivElement, dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); host?.remove(); document.documentElement.removeAttribute('style'); document.documentElement.classList.remove('dark'); });
-async function mount(version = repeatedCallsVersion(), native = false, previewRows = 2) {
+async function mount(version = repeatedCallsVersion(), native = false) {
   await page.viewport(1200, 850);
   host = document.createElement('div'); host.className = 'tessiven';
   host.style.cssText = 'width:1150px;height:780px;position:relative'; document.body.append(host);
   const ask = vi.fn(), selection = vi.fn<(value: Selection) => void>();
   dispose = render(() => <TessivenGraph version={toRenderVersion(version)} historical={false} t={tessivenText('en-US')}
     onAsk={ask} onInspect={() => {}} onSelectionChange={native ? selection : undefined} />, host);
-  await expect.poll(() => host.querySelectorAll('[data-relation-summary]').length).toBe(previewRows);
-  await expect.poll(() => host.querySelector('[aria-label="Arranging canvas"]')).toBeNull();
+  await expect.poll(() => host.querySelectorAll('.tessiven-pool-relations').length).toBe(1);
+  expect(host.querySelector('[data-relation-summary]')).toBeNull();
   return { ask, selection };
 }
+const open = () => userEvent.click(host.querySelector<HTMLElement>('.tessiven-pool-relations')!);
+const firstPattern = () => userEvent.click(document.querySelector<HTMLElement>('[data-summary-key]')!);
 
 describe('bounded pool relation presentation', () => {
-  it('shows two counted patterns, one preview, exact evidence and scoped Flower references in every theme', async () => {
+  it('opens counted patterns and exact evidence from a compact group in every theme', async () => {
     const { ask } = await mount();
-    const rows = host.querySelectorAll<HTMLElement>('[data-relation-summary]');
-    expect(rows[0].textContent).toContain('Local · 4');
-    await userEvent.hover(rows[0]);
-    await expect.poll(() => host.querySelectorAll('.tessiven-service-link-preview path[data-relation-id]').length).toBe(1);
+    await userEvent.hover(host.querySelector<HTMLElement>('.tessiven-pool-relations')!);
     expect(document.querySelector('.tessiven-popup')).toBeNull();
-    await userEvent.click(rows[0]);
-    expect(document.querySelectorAll('[data-exact-relation-id]')).toHaveLength(4);
-    expect(document.querySelector('.tessiven-relation-coverage')?.textContent).toContain('Nodes: 4');
-    await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
-    expect(ask).toHaveBeenLastCalledWith({ canvas_id: 'repeated-calls', version_id: 1, object_refs: ['pool', 'agent', 'runtime'] });
     for (const theme of builtInShellThemePresets) {
       document.documentElement.classList.toggle('dark', theme.mode === 'dark');
       for (const [name, value] of Object.entries(theme.semanticTokens ?? {})) if (value) document.documentElement.style.setProperty(name, value);
-      const bounds = rows[1].closest('.tessiven-group')!.getBoundingClientRect();
-      expect(rows[1].getBoundingClientRect().bottom).toBeLessThan(bounds.bottom);
-      await userEvent.click(rows[0]);
+      const bounds = host.querySelector('.tessiven-group')!.getBoundingClientRect();
+      for (const row of host.querySelectorAll('.tessiven-service')) expect(row.getBoundingClientRect().bottom).toBeLessThan(bounds.bottom);
+      await open();
+      expect(document.querySelectorAll('[data-summary-key]')).toHaveLength(2);
+      await firstPattern();
+      expect(document.querySelectorAll('[data-exact-relation-id]')).toHaveLength(4);
+      expect(document.querySelector('.tessiven-relation-coverage')?.textContent).toContain('Nodes: 4');
       await page.screenshot({ path: `../../.vitest-attachments/pool-relations-${theme.name}.png` });
       await page.getByRole('button', { name: 'Close', exact: true }).click();
     }
-    await userEvent.click(rows[0]);
+    await open(); await firstPattern();
+    await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    expect(ask).toHaveBeenLastCalledWith({ canvas_id: 'repeated-calls', version_id: 1, object_refs: ['pool', 'agent', 'runtime'] });
+    await open(); await firstPattern();
     await userEvent.click(document.querySelector<HTMLElement>('[data-exact-relation-id="host-0-agent-call"]')!);
     expect(document.querySelector('.tessiven-relation-exact')?.textContent).toContain('Design for Host 1');
     await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
@@ -55,11 +56,9 @@ describe('bounded pool relation presentation', () => {
 
   it('browses the last of 1000 relationships with bounded DOM, filtering and preserved back state', async () => {
     await mount(repeatedCallsVersion(1000));
-    for (const count of host.querySelectorAll<HTMLElement>('.tessiven-relation-summary-count')) {
-      expect(count.textContent).toContain('1000');
-      expect(count.scrollWidth).toBeLessThanOrEqual(count.offsetWidth);
-    }
-    await userEvent.click(host.querySelector<HTMLElement>('[data-relation-summary]')!);
+    await open();
+    for (const row of document.querySelectorAll('[data-summary-key]')) expect(row.textContent).toContain('1000');
+    await firstPattern();
     expect(document.querySelectorAll('[data-exact-relation-id]')).toHaveLength(50);
     for (let i = 0; i < 19; i++) await page.getByRole('button', { name: 'Next page', exact: true }).click();
     expect(document.querySelector('[data-exact-relation-id="host-999-agent-call"]')).not.toBeNull();
@@ -79,36 +78,34 @@ describe('bounded pool relation presentation', () => {
 
   it('keeps native summary browsing shared and sends only the selected exact relationship', async () => {
     const { selection } = await mount(repeatedCallsVersion(100), true);
-    await userEvent.click(host.querySelector<HTMLElement>('[data-relation-summary]')!);
-    expect(selection).toHaveBeenLastCalledWith({ canvas_id: 'repeated-calls', version_id: 1, object_refs: ['pool', 'agent', 'runtime'] });
+    await open();
+    expect(selection).toHaveBeenLastCalledWith({ canvas_id: 'repeated-calls', version_id: 1, object_refs: ['pool'] });
+    await firstPattern();
     await userEvent.click(document.querySelector<HTMLElement>('[data-exact-relation-id="host-0-agent-call"]')!);
     expect(selection).toHaveBeenLastCalledWith({ canvas_id: 'repeated-calls', version_id: 1, object_refs: ['host-0-agent-call'] });
     expect(document.querySelector('.tessiven-popup')).toBeNull();
   });
 
-  it('caps card previews and browses every pattern with a node filter', async () => {
+  it('keeps patterns out of the card and browses every pattern with a node filter', async () => {
     const version = repeatedCallsVersion();
     version.document.relations!.forEach((relation, index) => { relation.protocol = `protocol-${index}`; });
-    await mount(version, false, 4);
-    await page.getByRole('button', { name: 'View all 8 types', exact: true }).click();
+    await mount(version); await open();
     expect(document.querySelectorAll('[data-summary-key]')).toHaveLength(8);
     await page.getByRole('combobox', { name: 'Filter by node', exact: true }).selectOptions('host-3');
     expect(document.querySelectorAll('[data-summary-key]')).toHaveLength(2);
-    await userEvent.click(document.querySelector<HTMLElement>('[data-summary-key]')!);
+    await firstPattern();
     expect(document.querySelectorAll('[data-exact-relation-id]')).toHaveLength(1);
     expect(document.querySelector('[data-exact-relation-id="host-3-agent-call"]')).not.toBeNull();
   });
 
-  it('emphasizes logical endpoints without drawing a fabricated local route', async () => {
+  it('preserves logical relation granularity without fabricating local routes', async () => {
     const version = repeatedCallsVersion();
     version.document.relations![0] = { ...version.document.relations![0], from: 'agent', to: 'runtime' };
-    // Three summary types after preserving the remaining exact local calls.
     version.document.relations = version.document.relations!.filter(item => item.id === 'host-0-agent-call' || item.from.endsWith('-ui'));
-    await mount(version);
-    const row = host.querySelector<HTMLElement>('[data-relation-summary]')!;
-    expect(row.textContent).toContain('Logical');
-    await userEvent.hover(row);
-    await expect.poll(() => host.querySelectorAll('.tessiven-service[data-relation-endpoint]').length).toBe(2);
+    await mount(version); await open();
+    expect(document.querySelector('[data-summary-key]')?.textContent).toContain('Logical');
+    await firstPattern();
+    expect(document.querySelector('.tessiven-relation-coverage')?.textContent).toContain('Logical');
     expect(host.querySelector('.tessiven-service-link-preview')).toBeNull();
   });
 });
