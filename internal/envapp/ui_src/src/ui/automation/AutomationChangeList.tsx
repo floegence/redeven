@@ -8,7 +8,7 @@ import {
   type EditExpectation,
 } from './definitionEdits';
 import { automationEditMessages } from './automationEditMessages';
-import { AutomationChangeValue } from './AutomationChangeValue';
+import { AutomationDiffValue } from './AutomationDiffValue';
 import './automation-changes.css';
 const fieldLabels: Record<string, string> = {
   title: 'workflow',
@@ -64,43 +64,14 @@ export function AutomationChangeList(props: {
         when={props.changes.length}
         fallback={<p class="automation-change-empty">{copy().noChanges}</p>}
       >
+        <div class="automation-change-legend" aria-hidden="true"><span>{copy().removed}</span><span>{copy().added}</span></div>
         <For each={props.changes}>
           {(change) => {
             const values = createMemo(() => ({
               before: text(change.before, copy().absent, copy().empty),
               after: text(change.after, copy().absent, copy().empty),
             }));
-            const excerpt = createMemo(() => {
-              const { before, after } = values();
-              let start = 0,
-                end = 0;
-              while (
-                start < Math.min(before.length, after.length) &&
-                before[start] === after[start]
-              )
-                start++;
-              while (
-                end < Math.min(before.length, after.length) - start &&
-                before[before.length - 1 - end] ===
-                  after[after.length - 1 - end]
-              )
-                end++;
-              return { start, end };
-            });
             const label = () => changeFieldLabel(change.path, props.t);
-            const kind = () =>
-              change.kind === 'added_dependency'
-                ? copy().added
-                : change.kind === 'removed_dependency'
-                  ? copy().removed
-                  : (copy()[
-                      change.kind as
-                        | 'added'
-                        | 'removed'
-                        | 'modified'
-                        | 'moved'
-                        | 'order'
-                    ] ?? copy().modified);
             return (
               <article class="automation-change" data-change-kind={change.kind}>
                 <header>
@@ -129,7 +100,7 @@ export function AutomationChangeList(props: {
                       <span class="automation-change-path">{label()}</span>
                     </Show>
                   </div>
-                  <span class="automation-change-kind">{kind()}</span>
+                  <Show when={change.kind === 'moved' || change.kind === 'order'}><span class="automation-change-kind">{copy()[change.kind === 'moved' ? 'moved' : 'order']}</span></Show>
                 </header>
                 <Show when={change.from}>
                   <p class="automation-change-path">
@@ -139,44 +110,10 @@ export function AutomationChangeList(props: {
                 </Show>
                 <div class="automation-change-values">
                   <For each={['before', 'after'] as const}>
-                    {(side) => {
-                      const value = () => values()[side];
-                      const bounds = createMemo(() => {
-                        const v = value(), { start } = excerpt();
-                        const context = v.slice(Math.max(0, start - 16), start).split('\n').at(-1) ?? '';
-                        const from = values().before === values().after ? 0 : start - context.length;
-                        return { from, to: Math.min(v.length, from + 240) };
-                      });
-                      const clipped = () => bounds().from > 0 || bounds().to < value().length;
-                      const content = () => {
-                        const { start, end } = excerpt(),
-                          v = value();
-                        const { from, to: boundedTo } = bounds();
-                        return (
-                          <>
-                            {from > 0 ? '…' : ''}
-                            {v.slice(from, Math.min(start, boundedTo))}
-                            <mark>
-                              {v.slice(
-                                Math.max(from, start),
-                                Math.min(v.length - end, boundedTo),
-                              )}
-                            </mark>
-                            {v.slice(Math.max(from, v.length - end), boundedTo)}
-                            {boundedTo < v.length ? '…' : ''}
-                          </>
-                        );
-                      };
-                      return (
-                        <section
-                          class={`automation-change-${side}`}
-                          aria-label={copy()[side]}
-                        >
-                          <span>{copy()[side]}</span>
-                          <AutomationChangeValue text={value()} excerpt={content()} abbreviated={clipped()} fullTextLabel={copy().fullText}/>
-                        </section>
-                      );
-                    }}
+                    {(side) => <section class={`automation-change-${side}`} aria-label={copy()[side]}>
+                      <span class="automation-change-sign" aria-hidden="true">{side === 'before' ? '−' : '+'}</span>
+                      <AutomationDiffValue before={values().before} after={values().after} side={side} fullTextLabel={copy().fullText}/>
+                    </section>}
                   </For>
                 </div>
               </article>

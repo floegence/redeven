@@ -32,3 +32,17 @@
   background: var(--muted);
   font: 11px/1.5 var(--font-mono, monospace);
 }
+
+.automation-change-value del {
+  color: var(--redeven-status-error-foreground);
+  background: color-mix(in srgb, var(--redeven-status-error) 8%, transparent);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  border-radius: 2px;
+}
+.automation-change-value ins {
+  color: var(--redeven-status-success-foreground);
+  background: color-mix(in srgb, var(--redeven-status-success) 8%, transparent);
+  text-decoration: none;
+  border-radius: 2px;
+}

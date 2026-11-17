@@ -1,4 +1,4 @@
-import { For, Show } from 'solid-js';
+import { For, Show, createUniqueId } from 'solid-js';
 import { Check, Circle } from 'lucide-solid';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import type { Definition } from './api';
@@ -7,7 +7,7 @@ import { changeTargetLabel, type DefinitionChange, type EditExpectation } from '
 import { automationActionMessages } from './automationActionMessages';
 import { automationEditMessages } from './automationEditMessages';
 import { changeFieldLabel } from './AutomationChangeList';
-import { AutomationChangeValue } from './AutomationChangeValue';
+import { AutomationDiffValue } from './AutomationDiffValue';
 import './automation-review.css';
 export type ReviewChoice = { target: DefinitionChange['target']; path: string; use: string };
 export const reviewKey = (change: Pick<DefinitionChange, 'target' | 'path'>) => JSON.stringify([change.target.node_path, change.target.member ?? null, change.path]);
@@ -31,15 +31,15 @@ export function AutomationConflictReview(props: {
     return JSON.stringify(v, null, 2) ?? edits().absent;
   }
   return <section class="automation-review-choices">
-    <div class="automation-review-bulk"><Button variant="ghost" size="sm" disabled={props.disabled} onClick={() => props.onChoose(props.conflicts, 'draft')}>{copy().allDraft}</Button><Button variant="ghost" size="sm" disabled={props.disabled} onClick={() => props.onChoose(props.conflicts, 'saved')}>{copy().allSaved}</Button></div>
+    <div class="automation-review-bulk"><Button variant="ghost" size="sm" disabled={props.disabled} onClick={() => props.onChoose(props.conflicts, 'saved')}>{copy().allSaved}</Button><Button variant="ghost" size="sm" disabled={props.disabled} onClick={() => props.onChoose(props.conflicts, 'draft')}>{copy().allDraft}</Button></div>
     <For each={props.conflicts}>{(change, index) => <article class="automation-review-choice" data-review-key={reviewKey(change)} data-resolved={!!chosen(change)} tabIndex={-1} aria-label={`${changeTargetLabel(props.draft, change.target)} · ${changeFieldLabel(change.path, props.t) || edits().modified}`}>
       <header><span class="automation-review-number">{index() + 1}</span><div><strong>{changeTargetLabel(props.draft, change.target)}</strong><span>{change.kind === 'order' ? edits().order : changeFieldLabel(change.path, props.t) || edits().modified}</span></div><Show when={chosen(change)}><Check size={14} aria-label={copy().selected}/></Show></header>
       <div class="automation-review-options"><For each={['saved', 'draft'] as const}>{side => {
+        const previewId = createUniqueId();
         const expectation = () => side === 'saved' ? change.before : change.after;
-        const text = () => value(expectation(), change, side === 'saved' ? props.saved : props.draft);
         return <section data-selected={chosen(change) === side}>
-          <button type="button" aria-pressed={chosen(change) === side} disabled={props.disabled} onClick={() => props.onChoose([change], side)}><Show when={chosen(change) === side} fallback={<Circle size={15}/>}><Check size={15}/></Show>{side === 'saved' ? copy().savedValue : copy().draftValue}</button>
-          <AutomationChangeValue text={expectation().exists && typeof expectation().value === 'object' ? JSON.stringify(expectation().value, null, 2) : text()} excerpt={text()} abbreviated={!!expectation().value && typeof expectation().value === 'object'} fullTextLabel={edits().fullText}/>
+          <button type="button" aria-label={side === 'saved' ? copy().savedValue : copy().draftValue} aria-describedby={previewId} aria-pressed={chosen(change) === side} disabled={props.disabled} onClick={() => props.onChoose([change], side)}><Show when={chosen(change) === side} fallback={<Circle size={15}/>}><Check size={15}/></Show></button>
+          <AutomationDiffValue previewId={previewId} before={value(change.before, change, props.saved)} after={value(change.after, change, props.draft)} side={side === 'saved' ? 'before' : 'after'} fullText={expectation().exists && typeof expectation().value === 'object' ? JSON.stringify(expectation().value, null, 2) : undefined} fullTextLabel={edits().fullText}/>
         </section>;
       }}</For></div>
     </article>}</For>

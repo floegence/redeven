@@ -6,6 +6,8 @@ export function AutomationChangeValue(props: {
   text: string;
   fullTextLabel: string;
   excerpt?: JSX.Element;
+  fullContent?: JSX.Element;
+  previewId?: string;
   abbreviated?: boolean;
 }) {
   let preview: HTMLDivElement | undefined;
@@ -25,11 +27,11 @@ export function AutomationChangeValue(props: {
     queueMicrotask(measure);
   });
   return <div class="automation-change-value">
-    <div ref={preview} class="automation-change-preview">{props.excerpt ?? props.text}</div>
+    <div ref={preview} id={props.previewId} class="automation-change-preview">{props.excerpt ?? props.text}</div>
     <Show when={props.abbreviated || overflows() || expanded()}>
       <details onToggle={event => setExpanded(event.currentTarget.open)}>
         <summary>{props.fullTextLabel}</summary>
-        <pre>{props.text}</pre>
+        <pre>{props.fullContent ?? props.text}</pre>
       </details>
     </Show>
   </div>;

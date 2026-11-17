@@ -47,6 +47,9 @@
   padding-bottom: 8px;
 }
 .automation-change-values > section {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 6px;
   min-width: 0;
   padding: 2px 12px 2px 0;
 }
@@ -54,26 +57,12 @@
   padding: 2px 0 2px 12px;
   border-left: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
-.automation-change-values > section > span {
-  display: block;
-  margin-bottom: 3px;
-  font-size: 10px;
-  color: var(--muted-foreground);
-}
-.automation-change mark {
-  color: inherit;
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
-  border-radius: 2px;
-}
-.automation-change-before mark {
-  background: color-mix(in srgb, var(--muted) 80%, transparent);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(
-    in srgb,
-    var(--muted-foreground) 45%,
-    transparent
-  );
-}
+.automation-change-sign { font: 12px/18px var(--font-mono, monospace); }
+.automation-change-before .automation-change-sign { color: var(--redeven-status-error-foreground); }
+.automation-change-after .automation-change-sign { color: var(--redeven-status-success-foreground); }
+.automation-change-legend { display: flex; gap: 16px; padding-bottom: 6px; font-size: 11px; }
+.automation-change-legend > span:first-child { color: var(--redeven-status-error-foreground); text-decoration: line-through; }
+.automation-change-legend > span:last-child { color: var(--redeven-status-success-foreground); }
 .automation-change-target {
   justify-content: flex-start;
   min-width: 0;
@@ -149,8 +138,7 @@
   }
   .automation-change-values > section,
   .automation-change-values > section + section { padding: 4px 0; border-left: 0; }
-  .automation-change-values > section { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 6px; align-items: baseline; }
-  .automation-change-values > section > span { overflow-wrap: anywhere; }
+  .automation-change-values > section { padding-block: 3px; }
 }
 
 .automation-edit-receipt {

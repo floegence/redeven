@@ -2984,6 +2984,10 @@ it("keeps multiple conflict choices visible and leads through save publication a
   await expect.element(page.getByRole("button",{name:"Review next choice",exact:true})).toBeEnabled();
   await expect.element(page.getByText("3 choices left",{exact:true})).toBeVisible();
   const cards=[...document.querySelectorAll(".automation-review-choice")];
+  await page.getByText("Show full content",{exact:true}).first().click();
+  expect(document.querySelector(".automation-review-options details")?.hasAttribute("open")).toBe(true);
+  await expect.element(page.getByText("3 choices left",{exact:true})).toBeVisible();
+  await page.getByText("Show full content",{exact:true}).first().click();
   await page.getByRole("button",{name:"My value",exact:true}).first().click();
   await expect.element(page.getByText("2 choices left",{exact:true})).toBeVisible();
   expect([...document.querySelectorAll(".automation-review-choice")]).toEqual(cards);

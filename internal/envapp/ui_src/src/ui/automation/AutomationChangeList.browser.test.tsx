@@ -97,7 +97,12 @@ it.each(['light', 'dark'] as const)(
       ),
       host,
     );
-    await expect.element(page.getByText('48', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('48', { exact: true }).first()).toBeVisible();
+    const removed = host.querySelector('.automation-change-preview del')!;
+    const added = host.querySelector('.automation-change-preview ins')!;
+    expect(getComputedStyle(removed).textDecorationLine).toBe('line-through');
+    expect(getComputedStyle(added).textDecorationLine).toBe('none');
+    expect(getComputedStyle(removed).color).not.toBe(getComputedStyle(added).color);
     await page
       .getByRole('button', {
         name: 'Inspect clusters / Check service health',
@@ -166,7 +171,7 @@ it('keeps a late multiline edit in the compact preview even when the whole value
     before: { exists: true, value: prefix + 'daily' }, after: { exists: true, value: prefix + 'hourly' },
   }]} definition={definition} locale="en-US" t={key => automationText('en-US', key)}/>, host);
   const preview = host.querySelector<HTMLElement>('.automation-change-after .automation-change-preview')!;
-  const changed = preview.querySelector('mark')!;
+  const changed = preview.querySelector('ins')!;
   expect(changed.textContent).toBe('hour');
   expect(changed.getBoundingClientRect().bottom).toBeLessThanOrEqual(preview.getBoundingClientRect().bottom);
   await page.getByText('Show full content', { exact: true }).last().click();

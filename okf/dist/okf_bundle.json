@@ -10347,7 +10347,7 @@
         "title": "Automation canvas and run inspection",
         "type": "Interaction Contract"
       },
-      "body_length": 11382,
+      "body_length": 11626,
       "summary": "Automation combines a Flower-first editor with read-only run canvases. Drafts, selection and focus survive navigation, polling and inline expansion. This contract owns library management, transcript continuity and delivery access; [workflow execution](automation-workflows.md) owns runtime authority and published Floe owns surface mechanics.",
       "sections": [
         {
@@ -10361,8 +10361,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Conflicts retain the local base/draft and require saved-version review. The primary action opens the review window; conflict appearance never inserts a banner or shifts the canvas. The review explains preservation and required choices. Conflict rows retain their identities and selected states. Reviews use compact dividers, inline target/field headings and side-by-side values while readable. Previews show at most three lines; ordinary differences center excerpts on changed text. Every clipped or abbreviated value exposes exact full content, and expanded content survives resizing. Structural order uses node titles with full data on demand. Review chrome stays compact so three typical choices fit the default desktop window. Explicit bulk choices affect overlapping fields only. A fixed footer shows remaining choices and an enabled next-choice action that scrolls and focuses the first unresolved card. Once resolved, users can save or save and continue to publication. New server changes refresh the comparison without losing the local draft. Confirming the reviewed candidate saves it directly through the existing revision-bound edit path; using the saved version remains undoable. Editing during review requires a refreshed comparison before either choice can replace the draft. The comparison scroll region is keyboard accessible. The server composes disjoint fields only into a review candidate; overlapping fields require explicit choices. Review writes nothing, and a changed saved revision requires review again. Accepted undo uses guarded inverse operations rather than replacing a whole definition. Late loads/saves preserve edits. Pending actions retain controls/status without page loading; errors remain actionable. Local state grants no authority; reads never rewrite definitions/request identity.",
-          "char_count": 1819
+          "body": "Conflicts retain the local base/draft and require saved-version review. The primary action opens the review window; conflict appearance never inserts a banner or shifts the canvas. The review explains preservation and required choices. Conflict rows retain their identities and selected states. Reviews use compact dividers, inline target/field headings and side-by-side values while readable. Removed text is red with a strikethrough; additions are green, with unchanged text neutral. Ordinary comparisons retain plus/minus cues, and conflict values are directly selectable with explicit checked states. Column-wide actions replace repeated value labels. Previews show at most three lines and center excerpts on changed text. Every clipped or abbreviated value exposes exact full content, and expanded content survives resizing. Structural order uses node titles with full data on demand. Review chrome stays compact so three typical choices fit the default desktop window. Explicit bulk choices affect overlapping fields only. A fixed footer shows remaining choices and an enabled next-choice action that scrolls and focuses the first unresolved card. Once resolved, users can save or save and continue to publication. New server changes refresh the comparison without losing the local draft. Confirming the reviewed candidate saves it directly through the existing revision-bound edit path; using the saved version remains undoable. Editing during review requires a refreshed comparison before either choice can replace the draft. The comparison scroll region is keyboard accessible. The server composes disjoint fields only into a review candidate; overlapping fields require explicit choices. Review writes nothing, and a changed saved revision requires review again. Accepted undo uses guarded inverse operations rather than replacing a whole definition. Late loads/saves preserve edits. Pending actions retain controls/status without page loading; errors remain actionable. Local state grants no authority; reads never rewrite definitions/request identity.",
+          "char_count": 2063
         },
         {
           "id": "evidence",
@@ -25479,5 +25479,5 @@
       ]
     }
   ],
-  "source_sha256": "1076751463ec593b05971ed353434011ef572af66ea1af900ae5afd07291f6d9"
+  "source_sha256": "8b86e1135411698feb37f4f8887d2d9c4eed06c2be66c3b5feb3bc27dd69edb0"
 }
