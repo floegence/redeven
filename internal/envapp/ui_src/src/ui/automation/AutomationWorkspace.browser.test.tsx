@@ -6,7 +6,7 @@ import { page, commands, userEvent } from "vitest/browser";
 import { I18nProvider } from "../i18n";
 import { starterDefinition } from "./templates";
 import { automationText } from "./messages";
-import type { EditOperation, EditReceipt } from "./definitionEdits";
+import type { DefinitionChange, EditOperation, EditReceipt } from "./definitionEdits";
 import { applyFixtureEdits, fixtureDiff } from "./editTestFixture";
 
 declare module "vitest/browser" {
@@ -37,6 +37,7 @@ import type { Workflow, Definition, Schedule, Run } from "./api";
 import axe from "axe-core";
 import { LocalApiError } from "../services/localApi";
 const state = vi.hoisted(() => ({
+  reviewConflicts: [] as DefinitionChange[],
   genericAsk: 0,
   editReplyError:false,
   editRequests: [] as {request_id:string;operations:EditOperation[]}[],
@@ -185,7 +186,11 @@ vi.mock("../services/sessionHTTP", () => ({
     }
     if(path.endsWith("/latest-edit"))return Object.values(state.receipts).at(-1)??null;
     if(path.includes("/edits/")){const receipt=state.receipts[path.split("/").at(-1)!];if(!receipt)throw new LocalApiError({message:"not found",status:404});return receipt;}
-    if(path.endsWith("/review-edits")){const body=JSON.parse(options.body!);state.reviews.push(body);return {definition:body.draft,changes:fixtureDiff(definition,body.draft),conflicts:[]};}
+    if(path.endsWith("/review-edits")){const body=JSON.parse(options.body!);state.reviews.push(body);const choices=body.choices??[];
+      if(body.expected_revision!==state.revision)throw new LocalApiError({message:"revision conflict",status:409,code:"AUTOMATION_CONFLICT"});
+      const selected=(change:DefinitionChange)=>choices.find((choice:DefinitionChange)=>JSON.stringify(choice.target)===JSON.stringify(change.target)&&choice.path===change.path);
+      const candidate=applyFixtureEdits(body.draft,state.reviewConflicts.filter(change=>selected(change)?.use==="saved").map(change=>({op:"set" as const,target:change.target,path:change.path,value:change.before.value})));
+      return {definition:candidate,changes:fixtureDiff(definition,candidate),conflicts:state.reviewConflicts.filter(change=>!selected(change))};}
     if(path.endsWith("/diff")){const body=JSON.parse(options.body!);return fixtureDiff(body.before,body.after);}
     if(path.endsWith("/edit")){
       const body=JSON.parse(options.body!);state.editRequests.push(body);await state.saveWait;
@@ -287,7 +292,7 @@ afterEach(() => {
   dispose?.();
   host?.remove();
   localStorage.clear();
-  state.genericAsk = 0;state.editReplyError=false;state.editRequests=[];state.receipts={};state.reviews=[];
+  state.genericAsk = 0;state.editReplyError=false;state.editRequests=[];state.receipts={};state.reviews=[];state.reviewConflicts=[];
   state.saved = undefined;
   state.revision = 1;
   state.schedule = undefined;
@@ -1525,7 +1530,7 @@ it("keeps read-only authorization and schedule controls inert", async () => {
   await expect.element(page.getByRole("button", { name: "Daily", exact: true })).toBeDisabled();
   await page.getByText("Advanced settings", { exact: true }).click();
   await expect.element(page.getByRole("button", { name: "When already running", exact: true })).toBeDisabled();
-  await expect.element(page.getByRole("button", { name: "Enable schedule", exact: true })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Publish version", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   setCanWrite(true);
   await page.getByRole("button", { name: "Publish version", exact: true }).click();
@@ -1837,7 +1842,7 @@ it("collects typed input only when the user runs the published version", async (
   await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   expect(state.runRequest).toBeUndefined();
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Start this version", exact: true }).click();
   await page.getByRole("textbox", { name: "Topic", exact: true }).fill("Energy");
   await page.getByRole("dialog", { name: "Run now", exact: true }).getByRole("button", { name: "Run now", exact: true }).click();
   expect(state.runRequest).toMatchObject({ version: 1, input: { topic: "Energy" } });
@@ -1918,10 +1923,10 @@ it("keeps an expired or revoked existing grant rejected without republishing or 
   state.runUnauthorized = true;
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Run now", exact: true }).click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent("Authorization required");
+  await expect.element(page.getByText("This version’s authorization has expired or was revoked. Review and publish again before starting a new run.",{exact:true})).toBeVisible();
   expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
   const intent = localStorage.getItem("acceptance:automation-pending-run:flow");
-  expect(intent).not.toBeNull();
+  expect(intent).toBeNull();
 });
 
 
@@ -2746,7 +2751,7 @@ it("protects local draft edits and exposes history failures with retry",async()=
   await expect.element(page.getByText("History unavailable",{exact:true})).toBeVisible();
   state.versionError=false;await page.getByRole("button",{name:"Try again",exact:true}).click();
   await page.getByRole("button",{name:/^v1 /}).click();
-  await expect.element(page.getByRole("button",{name:"Restore as draft",exact:true})).toBeDisabled();
+  await expect.element(page.getByRole("button",{name:"Save changes first",exact:true})).toBeEnabled();
   await expect.element(page.getByText("Save your changes before restoring a version.",{exact:true})).toBeVisible();
   await expect.element(page.getByRole("textbox",{name:"Workflow",exact:true})).toHaveValue("Local changes");
 });
@@ -2790,7 +2795,7 @@ it("keeps saved draft changes distinct from the last published version in every 
   await expect.element(page.getByRole("button",{name:"Version history",exact:true})).toHaveTextContent("Unpublished changes");
   await expect.element(page.getByRole("button",{name:"Run now",exact:true})).not.toBeInTheDocument();
   await page.getByRole("button",{name:"Runs",exact:true}).click();
-  expect(document.querySelector(".automation-history .automation-empty button")).toBeNull();
+  await expect.element(page.getByRole("button",{name:"Publish version",exact:true})).toBeEnabled();
   await page.getByRole("button",{name:"Close",exact:true}).first().click();
   await page.getByRole("button",{name:"Workflow actions: Updated workflow",exact:true}).click();
   await expect.element(page.getByRole("menuitem",{name:"Publish version",exact:true})).toBeEnabled();
@@ -2959,4 +2964,99 @@ it("explains disconnection and read-only access instead of presenting unavailabl
   await expect.element(page.getByText("View only",{exact:true})).toBeVisible();
   expect(host.querySelector(".automation-next-action")).toBeNull();
   await expect.element(page.getByRole("button",{name:"Version history",exact:true})).toBeEnabled();
+});
+
+function overlappingFixture() {
+  versionFixture();
+  state.reviewConflicts = [
+    { target: {node_path: []}, path: "/title", kind: "modified", before: {exists:true,value:"Shared research"}, after: {exists:true,value:"My research"} },
+    { target: {node_path: []}, path: "/max_concurrent", kind: "modified", before: {exists:true,value:4}, after: {exists:true,value:2} },
+    { target: {node_path: ["research"]}, path: "/instruction", kind: "modified", before: {exists:true,value:"Saved evidence. ".repeat(100)}, after: {exists:true,value:"My evidence. ".repeat(100)} },
+  ];
+  state.saved!.nodes = [{id:"research",title:"Research",kind:"task",instruction:"My evidence. ".repeat(100),depends_on:[]}, {id:"end",title:"Finish",kind:"wait",wait:{mode:"duration",seconds:1},depends_on:["research"]}];
+}
+it("keeps multiple conflict choices visible and leads through save publication and run", async () => {
+  overlappingFixture(); await mount(1200,true,false);
+  await page.getByRole("textbox",{name:"Workflow",exact:true}).fill("My research");
+  state.saved!.title="Shared research"; state.revision++;
+  await page.getByRole("button",{name:"Save",exact:true}).click();
+  await page.getByRole("button",{name:"Review changes",exact:true}).click();
+  await expect.element(page.getByRole("button",{name:"Review next choice",exact:true})).toBeEnabled();
+  await expect.element(page.getByText("3 choices left",{exact:true})).toBeVisible();
+  const cards=[...document.querySelectorAll(".automation-review-choice")];
+  await page.getByRole("button",{name:"My value",exact:true}).first().click();
+  await expect.element(page.getByText("2 choices left",{exact:true})).toBeVisible();
+  expect([...document.querySelectorAll(".automation-review-choice")]).toEqual(cards);
+  await page.getByRole("button",{name:"Review next choice",exact:true}).click();
+  expect(document.activeElement).toBe(cards[1]);
+  await page.getByRole("button",{name:"Use saved for all choices",exact:true}).click();
+  await page.getByRole("button",{name:"My value",exact:true}).first().click();
+  expect(document.querySelectorAll('.automation-review-choice[data-resolved="true"]')).toHaveLength(3);
+  await page.getByRole("button",{name:"Save & continue to publish",exact:true}).click();
+  await expect.element(page.getByRole("dialog",{name:"Publish version",exact:true})).toBeVisible();
+  expect(state.saved!.title).toBe("My research");expect(state.saved!.max_concurrent).toBe(4);
+  expect(state.runRequest).toBeUndefined();
+  await page.getByRole("dialog",{name:"Publish version",exact:true}).getByRole("button",{name:"Publish version",exact:true}).click();
+  await expect.element(page.getByText("Ready to run",{exact:true})).toBeVisible();
+  expect(state.runRequest).toBeUndefined();
+  await page.getByRole("dialog").getByRole("button",{name:"Start this version",exact:true}).click();
+  await expect.poll(()=>state.runRequest?.version).toBe(4);
+});
+
+it.each([[1440,"light","en-US"],[1440,"dark","en-US"],[390,"light","en-US"],[390,"dark","en-US"],[1440,"light","zh-CN"],[390,"light","zh-CN"]] as const)("reviews real choices accessibly at %s in %s %s", async (width,theme,locale) => {
+  overlappingFixture();document.documentElement.classList.toggle("dark",theme==="dark");
+  localStorage.setItem("redeven_ui_language_preference",locale);await page.viewport(width,900);
+  host=document.createElement("div");host.style.cssText=`height:800px;width:${width}px`;document.body.append(host);
+  dispose=render(()=><I18nProvider><AutomationWorkspace canWrite storageKey="acceptance"/></I18nProvider>,host);
+  await page.getByRole("button",{name:/^Morning research/}).click();
+  await page.getByRole("textbox",{name:automationText(locale,"workflow"),exact:true}).fill("My research");state.revision++;
+  await page.getByRole("button",{name:locale==="zh-CN"?"保存":"Save",exact:true}).click();
+  await page.getByRole("button",{name:automationVersionMessages[locale].review,exact:true}).click();
+  await settleFloatingWindows();
+  const window=document.querySelector<HTMLElement>(".automation-control-window")!;
+  expect(window.scrollWidth).toBeLessThanOrEqual(window.clientWidth+1);
+  expect((await axe.run(window,{runOnly:{type:"tag",values:["wcag2a","wcag2aa"]}})).violations.map(v=>v.id)).toEqual([]);
+  await page.screenshot({path:`__screenshots__/lifecycle-choices-${locale}-${theme}-${width}.png`});
+  const buttons=document.querySelectorAll<HTMLButtonElement>('.automation-review-options button');
+  buttons[0].focus();await userEvent.keyboard("{Enter}");
+  await expect.poll(()=>buttons[0].getAttribute("aria-pressed")).toBe("true");
+  const scroll=document.querySelector<HTMLElement>(".automation-conflict-review")!;
+  await commands.automationWheel(".automation-conflict-review",1800);
+  await expect.poll(()=>scroll.scrollTop).toBeGreaterThan(0);
+  const footer=document.querySelector(".automation-review-footer")!.getBoundingClientRect();
+  expect(footer.bottom).toBeLessThanOrEqual(window.getBoundingClientRect().bottom);
+  await page.screenshot({path:`__screenshots__/lifecycle-choices-scrolled-${locale}-${theme}-${width}.png`});
+});
+it("refreshes server changes during choice review and preserves the local draft", async () => {
+  overlappingFixture();await mount(1200,true,false);
+  await page.getByRole("textbox",{name:"Workflow",exact:true}).fill("My research");state.revision++;
+  await page.getByRole("button",{name:"Save",exact:true}).click();await page.getByRole("button",{name:"Review changes",exact:true}).click();
+  state.revision++;
+  await page.getByRole("button",{name:"My value",exact:true}).first().click();
+  await expect.element(page.getByRole("button",{name:"Review latest edits",exact:true})).toBeEnabled();
+  await page.getByRole("button",{name:"Review latest edits",exact:true}).click();
+  await expect.element(page.getByText("3 choices left",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Use mine for all choices",exact:true}).click();
+  await page.getByRole("button",{name:"Save reviewed changes",exact:true}).click();
+  await expect.poll(()=>state.saved?.title).toBe("My research");expect(state.revision).toBe(4);
+});
+it("saves before restoring without leaving history and offers publication after restoring",async()=>{
+  versionFixture();await mount(1200,true,false);
+  await page.getByRole("textbox",{name:"Workflow",exact:true}).fill("Preserved before restore");
+  await page.getByRole("button",{name:"Version history",exact:true}).click();await page.getByRole("button",{name:/^v1 /}).click();
+  await page.getByRole("button",{name:"Save changes first",exact:true}).click();
+  await expect.poll(()=>state.saved?.title).toBe("Preserved before restore");
+  await page.getByRole("button",{name:"Restore as draft",exact:true}).click();
+  await expect.element(page.getByRole("button",{name:"Continue to publish",exact:true})).toBeEnabled();
+  await page.getByRole("button",{name:"Continue to publish",exact:true}).click();
+  await expect.element(page.getByRole("dialog",{name:"Publish version",exact:true})).toBeVisible();
+  expect(state.runRequest).toBeUndefined();
+});
+it("explains a missing required run choice instead of disabling the submit action",async()=>{
+  const initial={...starterDefinition("news",key=>automationText("en-US",key),"provider/model","/work"),input_schema:{type:"object",properties:{region:{type:"string",title:"Region",enum:["west","east"]}},required:["region"]}};
+  let submitted=false;host=document.createElement("div");document.body.append(host);
+  dispose=render(()=><AutomationRunInput open busy={false} definition={initial} t={key=>automationText("en-US",key)} requiredMessage="Complete the required fields to run." onClose={()=>{}} onRun={()=>{submitted=true;}}/>,host);
+  await expect.element(page.getByRole("button",{name:"Run now",exact:true})).toBeEnabled();
+  await page.getByRole("button",{name:"Run now",exact:true}).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Complete the required fields to run. Region");expect(submitted).toBe(false);
 });

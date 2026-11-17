@@ -20,6 +20,7 @@ type Props = {
   onTrigger: (enabled: boolean) => void;
   triggerEnabled: boolean;
   canActivate: boolean;
+  prepareLabel?: string; onPrepare?: () => void;
 };
 export function AutomationControlEditor(props: Props) {
   const field = (
@@ -451,10 +452,10 @@ export function AutomationControlEditor(props: Props) {
         <Show when={props.node.trigger?.mode !== "manual"}>
           <Button
             variant="secondary"
-            disabled={!props.canActivate}
-            onClick={() => props.onTrigger(!props.triggerEnabled)}
+            disabled={props.disabled}
+            onClick={() => props.canActivate || props.triggerEnabled ? props.onTrigger(!props.triggerEnabled) : props.onPrepare?.()}
           >
-            {props.t(
+            {!props.triggerEnabled && !props.canActivate ? props.prepareLabel : props.t(
               props.triggerEnabled ? "flow.pauseTrigger" : "flow.enableTrigger",
             )}
           </Button>

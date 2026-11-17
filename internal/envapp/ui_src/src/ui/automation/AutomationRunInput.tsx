@@ -21,9 +21,11 @@ export function AutomationRunInput(props: {
   busy: boolean;
   definition?: Definition;
   t: (key: string) => string;
+  requiredMessage?: string;
   onClose: () => void;
   onRun: (entry: string, input: unknown) => void;
 }) {
+  const [attempted, setAttempted] = createSignal(false);
   const [entry, setEntry] = createSignal("");
   const [input, setInput] = createSignal<unknown>({});
   const fields = () => objectFields(input());
@@ -55,6 +57,7 @@ export function AutomationRunInput(props: {
       : triggerInput && typeof triggerInput === "object" && !Array.isArray(triggerInput)
         ? { ...defaults, ...objectFields(triggerInput) }
         : triggerInput;
+    setAttempted(false);
     setInput(values);
     setRawInput(JSON.stringify(values, null, 2));
     setInvalid({});
@@ -67,6 +70,7 @@ export function AutomationRunInput(props: {
       else next[key] = value;
       return next;
     });
+  const missing = () => (schema().required ?? []).filter(key => fields()[key] === undefined || fields()[key] === "" || fields()[key] === null);
   return (
     <Dialog
       open={props.open}
@@ -79,7 +83,8 @@ export function AutomationRunInput(props: {
         class="automation-run-input"
         onSubmit={(event) => {
           event.preventDefault();
-          props.onRun(entry(), input());
+          setAttempted(true);
+          if (!missing().length && !Object.values(invalid()).some(Boolean)) props.onRun(entry(), input());
         }}
       >
         <Show when={entries().length > 1}>
@@ -214,6 +219,8 @@ export function AutomationRunInput(props: {
             />
           </label>
         </Show>
+        <Show when={Object.values(invalid()).some(Boolean)}><p role="alert" class="automation-review-guidance">{props.t("flow.invalidJSON")}</p></Show>
+        <Show when={attempted() && missing().length}><p role="alert" class="automation-review-guidance">{props.requiredMessage} {missing().map(key => schema().properties?.[key]?.title || key).join(", ")}</p></Show>
         <footer>
           <Button
             type="button"
@@ -223,7 +230,7 @@ export function AutomationRunInput(props: {
           >
             {props.t("close")}
           </Button>
-          <Button type="submit" disabled={props.busy || Object.values(invalid()).some(Boolean) || schema().required?.some(key => fields()[key] === undefined)}>
+          <Button type="submit" disabled={props.busy || Object.values(invalid()).some(Boolean)}>
             <Play size={14} />
             {props.t("run")}
           </Button>

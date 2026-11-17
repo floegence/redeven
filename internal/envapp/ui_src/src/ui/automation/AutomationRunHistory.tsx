@@ -17,6 +17,7 @@ export function AutomationRunHistory(props: {
   page: number;
   hasNext: boolean;
   canRun: boolean;
+  actionLabel?: string;
   onOpen: (id: string) => void;
   onRefresh: () => void;
   onPage: (direction: -1 | 1) => void;
@@ -31,7 +32,7 @@ export function AutomationRunHistory(props: {
     </header></Show>
     <Show when={props.error}><div class="automation-history-error" role="alert"><p>{props.error}</p><Button variant="secondary" size="sm" disabled={!props.ready || props.loading} onClick={props.onRefresh}>{props.t("refresh")}</Button></div></Show>
     <Show when={props.loaded} fallback={<Show when={!props.error}><p class="automation-history-pending" role="status">{props.t("history.loading")}</p></Show>}>
-      <Show when={props.runs.length} fallback={<div class="automation-empty"><History size={30} /><h3>{props.t(props.filtered ? "history.noMatches" : "noRuns")}</h3><Show when={props.canRun}><Button variant="secondary" size="sm" onClick={props.onRun}><Play size={14} />{props.t("run")}</Button></Show></div>}>
+      <Show when={props.runs.length} fallback={<div class="automation-empty"><History size={30} /><h3>{props.t(props.filtered ? "history.noMatches" : "noRuns")}</h3><Show when={props.canRun}><Button variant="secondary" size="sm" onClick={props.onRun}><Play size={14} />{props.actionLabel ?? props.t("run")}</Button></Show></div>}>
         <div class="automation-history-table" role="list" aria-label={props.t("runs")} aria-busy={props.loading}>
           <div class="automation-history-columns" aria-hidden="true"><span>{props.t(props.global ? "workflow" : "history.instance")}</span><span>{props.t(props.global ? "history.started" : "history.status")}</span><span>{props.t(props.global ? "history.status" : "history.version")}</span><span /></div>
           <For each={props.runs}>{run => <div role="listitem"><button type="button" class="automation-history-row" data-run-id={run.id} aria-busy={props.opening === run.id} disabled={!props.ready} onClick={() => props.onOpen(run.id)}>

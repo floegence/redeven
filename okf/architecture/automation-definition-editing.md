@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Precise automation definition editing
 tags: [automation, flower, editing]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -35,7 +35,7 @@ Undo submits a new revision-bound transaction. Inverse field/member operations c
 
 Server diff recursively matches nested nodes and identity members, compares leaf properties, text and dependency membership, and records explicit moves without similarity heuristics. Object key order is irrelevant; identity-collection order remains visible. Full text is available behind bounded exact excerpts.
 
-Conflict review carries the original local base, local draft and current saved definition. Disjoint changes compose into a candidate for explicit review; overlaps require a saved/draft choice at the affected path. Review does not write or silently rebase. Final submission still uses the reviewed revision and final graph validation. Independent local invalid JSON remains intact until corrected.
+Conflict review carries the original local base, local draft and current saved definition. Disjoint changes compose into a candidate for explicit review; overlaps require a saved/draft choice at the affected path. Structural collections merge by stable member identity even when both sides insert or remove members. Delete-versus-edit remains an explicit member choice. Order is reviewed separately as identity sequences; choosing an order preserves independently merged member content and inserts the other side’s unique members before their next surviving anchor. Absent and empty execution items retain distinct semantics. Review does not write or silently rebase. Final submission still uses the reviewed revision and final graph validation. Independent local invalid JSON remains intact until corrected.
 
 The canvas emits scoped operations for valid edits. A compact retained receipt opens a full change panel, avoiding nested scrolling inside Flower. Changes expose localized before/after values, locate nodes and offer guarded undo. Opening them preserves canvas viewport/selection and canonical Flower owner/scroll. Saving only changes a draft; published schedules and running instances retain their pinned definitions.
 

@@ -68,57 +68,70 @@ func ReviewDraft(saved Definition, req DraftReviewRequest) DraftReview {
 		ba, baok := base.([]any)
 		la, laok := local.([]any)
 		ra, raok := remote.([]any)
-		if bx && lx && rx && baok && laok && raok && target.Member == nil && (path == "/nodes" || path == "/steps" || path == "/items" || path == "/references") {
-			ids := func(values []any) []string {
-				out := []string{}
-				for _, v := range values {
-					out = append(out, memberID(v))
-				}
-				return out
+		structural := target.Member == nil && (path == "/nodes" || path == "/steps" || path == "/items" || path == "/references")
+		// Absent items means one execution, while [] means none. Other identity
+		// collections can compose concurrent first insertions from an empty base.
+		if structural && path != "/items" {
+			if !bx || base == nil {
+				ba, baok = []any{}, true
 			}
-			// Reordering plus concurrent changes needs explicit review of the collection.
-			if reflect.DeepEqual(ids(ba), ids(la)) || reflect.DeepEqual(ids(ba), ids(ra)) {
-				b, l, r := map[string]any{}, map[string]any{}, map[string]any{}
-				for _, v := range ba {
-					b[memberID(v)] = v
-				}
-				for _, v := range la {
-					l[memberID(v)] = v
-				}
-				for _, v := range ra {
-					r[memberID(v)] = v
-				}
-				order := ids(la)
-				if reflect.DeepEqual(ids(ba), ids(la)) {
-					order = ids(ra)
-				}
-				for _, id := range append(ids(la), ids(ra)...) {
-					found := false
-					for _, v := range order {
-						found = found || v == id
-					}
-					if !found {
-						order = append(order, id)
-					}
-				}
-				out := []any{}
-				for _, id := range order {
-					next := target
-					if path == "/nodes" || path == "/steps" {
-						next.NodePath = append(append([]string{}, target.NodePath...), id)
-					} else {
-						next.Member = &EditMember{Collection: path[1:], ID: id}
-					}
-					bv, be := b[id]
-					lv, le := l[id]
-					rv, re := r[id]
-					v, exists := merge(bv, be, lv, le, rv, re, next, "")
-					if exists {
-						out = append(out, v)
-					}
-				}
-				return out, true
+			if !lx || local == nil {
+				la, laok = []any{}, true
 			}
+			if !rx || remote == nil {
+				ra, raok = []any{}, true
+			}
+		}
+		if structural && baok && laok && raok {
+			b, l, r := reviewMembers(ba), reviewMembers(la), reviewMembers(ra)
+			all := reviewWeave(reviewIDs(ba), reviewIDs(la))
+			all = reviewWeave(all, reviewIDs(ra))
+			members := map[string]any{}
+			for _, id := range all {
+				next := target
+				if path == "/nodes" || path == "/steps" {
+					next.NodePath = append(append([]string{}, target.NodePath...), id)
+				} else {
+					next.Member = &EditMember{Collection: path[1:], ID: id}
+				}
+				bv, be := b[id]
+				lv, le := l[id]
+				rv, re := r[id]
+				if v, exists := merge(bv, be, lv, le, rv, re, next, ""); exists {
+					members[id] = v
+				}
+			}
+			// Order choices affect only placement, never merged member content.
+			shared := map[string]any{}
+			for id := range members {
+				if _, le := l[id]; le {
+					if _, re := r[id]; re {
+						shared[id] = true
+					}
+				}
+			}
+			bo, lo, ro := reviewFilter(reviewIDs(ba), shared), reviewFilter(reviewIDs(la), shared), reviewFilter(reviewIDs(ra), shared)
+			order, other := reviewIDs(la), reviewIDs(ra)
+			if reflect.DeepEqual(lo, bo) {
+				order, other = other, order
+			} else if !reflect.DeepEqual(ro, bo) && !reflect.DeepEqual(lo, ro) {
+				selected := ""
+				for _, choice := range req.Choices {
+					if reflect.DeepEqual(choice.Target, target) && choice.Path == path {
+						selected = choice.Use
+					}
+				}
+				if selected == "saved" {
+					order, other = other, order
+				} else if selected != "draft" {
+					conflicts = append(conflicts, DefinitionChange{Target: target, Path: path, Kind: "order", Before: expectation(ro, true), After: expectation(lo, true)})
+				}
+			}
+			out := []any{}
+			for _, id := range reviewWeave(reviewFilter(order, members), reviewFilter(other, members)) {
+				out = append(out, members[id])
+			}
+			return out, true
 		}
 		for _, choice := range req.Choices {
 			if reflect.DeepEqual(choice.Target, target) && choice.Path == path {
@@ -137,4 +150,57 @@ func ReviewDraft(saved Definition, req DraftReviewRequest) DraftReview {
 	var candidate Definition
 	_ = decodeEditJSON([]byte(jsonText(value)), &candidate)
 	return DraftReview{Definition: candidate, Changes: DiffDefinitions(saved, candidate), Conflicts: conflicts}
+}
+
+func reviewMembers(values []any) map[string]any {
+	out := map[string]any{}
+	for _, value := range values {
+		out[memberID(value)] = value
+	}
+	return out
+}
+func reviewIDs(values []any) []string {
+	out := []string{}
+	for _, value := range values {
+		out = append(out, memberID(value))
+	}
+	return out
+}
+func reviewFilter(order []string, members map[string]any) []string {
+	out := []string{}
+	for _, id := range order {
+		if _, ok := members[id]; ok {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// Keep the selected order; insert members unique to the other side before their
+// next surviving anchor. Concurrent insertions at the same anchor stay stable.
+func reviewWeave(order, other []string) []string {
+	out := append([]string{}, order...)
+	seen := map[string]bool{}
+	for _, id := range out {
+		seen[id] = true
+	}
+	pending := []string{}
+	for _, id := range other {
+		if !seen[id] {
+			pending = append(pending, id)
+			seen[id] = true
+			continue
+		}
+		if len(pending) == 0 {
+			continue
+		}
+		for i, anchor := range out {
+			if anchor == id {
+				out = append(out[:i], append(pending, out[i:]...)...)
+				break
+			}
+		}
+		pending = nil
+	}
+	return append(out, pending...)
 }

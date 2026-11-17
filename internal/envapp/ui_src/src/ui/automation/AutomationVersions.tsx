@@ -16,8 +16,11 @@ const noop = () => {};
 export function AutomationVersions(props: {
   open: boolean; ready: boolean; workflow: Workflow; draft: Definition; boundary?: HTMLElement; locale: RedevenLocale;
   t: (key: string) => string; storageKey: string; busy: boolean; dirty: boolean; canRestore: boolean;
+  canPrepare?: boolean; prepareLabel?: string; onPrepare?: () => void;
   onClose: () => void; onRestore: (version: PublishedVersion) => Promise<void>;
 }) {
+  const workflowID = createMemo(() => props.workflow.id);
+  const publishedVersion = createMemo(() => props.workflow.published_version);
   const copy = () => automationVersionMessages[props.locale];
   const [items, setItems] = createSignal<VersionSummary[]>([]);
   const [next, setNext] = createSignal<number>();
@@ -40,23 +43,23 @@ export function AutomationVersions(props: {
   const date = (value: string) => new Intl.DateTimeFormat(props.locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
   async function load(append = false) {
     if (!props.ready) return;
-    const id = props.workflow.id, sequence = ++listSequence;
+    const id = workflowID(), sequence = ++listSequence;
     setListLoading(true); setListError('');
     try {
       const result = await request<VersionPage>(`/workflows/${id}/versions${append && next() ? `?before=${next()}` : ''}`);
-      if (disposed || sequence !== listSequence || props.workflow.id !== id) return;
+      if (disposed || sequence !== listSequence || workflowID() !== id) return;
       setItems(previous => append ? [...previous, ...result.items] : result.items);
       setNext(result.next_before);
       if (!selected() && result.items.length) setSelected(result.items[0].version);
     } catch (e) { if (!disposed && sequence === listSequence) setListError((e as Error).message); }
     finally { if (!disposed && sequence === listSequence) setListLoading(false); }
   }
-  createEffect(on(() => props.workflow.id, () => {
+  createEffect(on(() => workflowID(), () => {
     listSequence++; setItems([]); setNext(undefined); setSelected(0); setPublication(undefined); setChanges([]); setView('canvas');
   }));
-  createEffect(() => { if (props.open && props.ready) void load(); else listSequence++; });
+  createEffect(() => { publishedVersion(); if (props.open && props.ready) void load(); else listSequence++; });
   createEffect(() => {
-    const id = props.workflow.id, version = selected(); retry();
+    const id = workflowID(), version = selected(); retry();
     if (!props.open || !props.ready || !version) return;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
@@ -71,7 +74,7 @@ export function AutomationVersions(props: {
     if (!props.open || !props.ready || view() !== 'changes' || !published || published.version !== selected()) return;
     const controller = new AbortController(); onCleanup(() => { controller.abort(); setDiffLoading(false); });
     setDiffLoading(true); setError('');
-    void request<DefinitionChange[]>(`/workflows/${props.workflow.id}/diff`, { before: published.definition, after: current }, controller.signal)
+    void request<DefinitionChange[]>(`/workflows/${workflowID()}/diff`, { before: published.definition, after: current }, controller.signal)
       .then(value => { if (!controller.signal.aborted) setChanges(value); })
       .catch(e => { if (!controller.signal.aborted) setError((e as Error).message); })
       .finally(() => { if (!controller.signal.aborted) setDiffLoading(false); });
@@ -89,7 +92,7 @@ export function AutomationVersions(props: {
     viewportInsets={{ top: 12, bottom: 12, left: 12, right: 12 }} maximizable={false} labels={{ close: props.t('close'), maximize: props.t('expand'), restore: props.t('restore') }}
     class="automation-versions-window" zIndex={40}
     footer={<Show when={publication()}><div class="automation-version-footer"><p>{props.dirty ? copy().saveFirst : restorable() ? copy().restoreHelp : copy().readOnly}</p>
-      <Button size="sm" disabled={props.busy || !props.ready || props.dirty || !props.canRestore || !restorable() || loading() || !!error() || publication()?.version !== selected()} onClick={() => void props.onRestore(publication()!)}><ArrowDownLeft size={14}/>{copy().restore}</Button>
+      <Show when={props.canPrepare && restorable()} fallback={<Button size="sm" disabled={props.busy || !props.ready || props.dirty || !props.canRestore || !restorable() || loading() || !!error() || publication()?.version !== selected()} onClick={() => void props.onRestore(publication()!)}><ArrowDownLeft size={14}/>{copy().restore}</Button>}><Button size="sm" disabled={props.busy || !props.ready} onClick={props.onPrepare}>{props.prepareLabel}</Button></Show>
     </div></Show>}>
     <section class="automation-versions" aria-label={copy().history}>
       <nav class="automation-version-list" aria-label={copy().history} aria-busy={listLoading()}>
@@ -107,7 +110,7 @@ export function AutomationVersions(props: {
           <nav class="automation-version-tabs" aria-label={copy().details}><Button variant="ghost" size="sm" aria-pressed={view() === 'canvas'} onClick={() => setView('canvas')}><Layers size={14}/>{props.t('canvas')}</Button><Button variant="ghost" size="sm" aria-pressed={view() === 'changes'} onClick={() => setView('changes')}><GitCompareArrows size={14}/>{copy().compare}</Button></nav>
           <Show when={view() === 'canvas'} fallback={<div class="automation-version-diff" tabindex="0" role="region" aria-label={copy().compare}><p class="automation-version-comparison">v{published().version} → {copy().draft}</p><AutomationChangeList changes={changes()} definition={props.draft} locale={props.locale} t={props.t}/></div>}>
             <div class="automation-version-canvas">
-              <AutomationCanvas inspect initialMinScale={0.3} active={props.open && view() === 'canvas'} legacy={published().definition.format !== 2} nodes={graph().nodes} selected={nodeID()} storageKey={`${props.storageKey}:version:${props.workflow.id}:${published().version}`} canEdit={false} t={props.t} status={() => ''}
+              <AutomationCanvas inspect initialMinScale={0.3} active={props.open && view() === 'canvas'} legacy={published().definition.format !== 2} nodes={graph().nodes} selected={nodeID()} storageKey={`${props.storageKey}:version:${workflowID()}:${published().version}`} canEdit={false} t={props.t} status={() => ''}
                 onSelect={setNodeID} onEdit={setNodeID} onAdd={noop} onDuplicate={noop} onRemove={noop} onConnect={noop} onUndo={noop} onRedo={noop} onControl={noop} onLayoutChange={noop} onFlower={noop} flowerDisabled
                 expanded={expanded()} onOpenBlock={id => setExpanded(previous => { const next = new Set(previous); if (!next.delete(id)) next.add(id); return next; })}/>
             </div>

@@ -11,6 +11,8 @@ import { automationEditMessages } from './automationEditMessages';
 import './automation-changes.css';
 const fieldLabels: Record<string, string> = {
   title: 'workflow',
+  nodes: 'canvas',
+  steps: 'canvas',
   goal: 'goal',
   model: 'model',
   working_directory: 'directory',
@@ -32,6 +34,12 @@ const fieldLabels: Record<string, string> = {
   loop: 'flow.loop',
   wait: 'flow.wait',
 };
+export function changeFieldLabel(path: string, t: (key: string) => string) {
+  return path.split('/').slice(1).map((key, i) => {
+    const decoded = key.replaceAll('~1', '/').replaceAll('~0', '~');
+    return i === 0 && fieldLabels[decoded] ? t(fieldLabels[decoded]) : decoded;
+  }).join(' / ');
+}
 function text(value: EditExpectation, absent: string, empty: string) {
   return !value.exists
     ? absent
@@ -78,19 +86,7 @@ export function AutomationChangeList(props: {
                 end++;
               return { start, end };
             });
-            const label = () =>
-              change.path
-                .split('/')
-                .slice(1)
-                .map((key, i) => {
-                  const decoded = key
-                    .replaceAll('~1', '/')
-                    .replaceAll('~0', '~');
-                  return i === 0 && fieldLabels[decoded]
-                    ? props.t(fieldLabels[decoded])
-                    : decoded;
-                })
-                .join(' / ');
+            const label = () => changeFieldLabel(change.path, props.t);
             const kind = () =>
               change.kind === 'added_dependency'
                 ? copy().added
