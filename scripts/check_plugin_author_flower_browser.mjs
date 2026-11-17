@@ -36,6 +36,8 @@ try {
   await page.locator('[data-plugin-flower-approve]').click();
   await expect(frame.locator('#value')).toHaveText('preview-approval-verified', { timeout: 30000 });
   await expect(frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status', 'running', { timeout: 30000 });
+  await expect(frame.locator('.flower-chat-transcript').getByText('preview-reply-verified browser-document-observed', { exact: true })).toHaveCount(2, { timeout: 30000 });
+  await expect(frame.locator('.flower-chat-transcript')).not.toContainText('The model request could not be completed.');
   report.assertions.push('A mandatory native confirmation uses the preview Host and changes the document only after trusted parent approval');
   await page.screenshot({ path: reportFile.replace('.json', '-desktop.png') });
   await page.reload();
@@ -59,6 +61,7 @@ try {
 } catch (error) {
   report.error = String(error);
   report.pageErrors = errors;
+  await page.frameLocator('iframe').first().getByText('Technical details', { exact: true }).click({ timeout: 1000 }).catch(() => {});
   report.body = await page.locator('body').innerText().catch(() => 'unavailable');
   report.plugin = await page.frameLocator('iframe').first().locator('body').innerText({ timeout: 2000 }).catch(() => 'unavailable');
   await page.screenshot({ path: reportFile.replace('.json', '-failure.png') });

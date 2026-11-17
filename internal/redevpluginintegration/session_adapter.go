@@ -351,7 +351,8 @@ func permissionAllowsEffect(perms sessionPermissions, effect manifest.MethodEffe
 }
 
 type authorizationAdapter struct {
-	sessions *sessionPermissionCache
+	sessions      *sessionPermissionCache
+	authorPreview bool
 }
 
 func (a *authorizationAdapter) Authorize(_ context.Context, req host.AuthorizationRequest) error {
@@ -367,7 +368,16 @@ func (a *authorizationAdapter) Authorize(_ context.Context, req host.Authorizati
 		}
 	}
 	resolved, ok := a.sessions.Get(req.Session)
-	if !ok || !permissionsAllowAction(resolved.permissions, req.Action) {
+	if !ok {
+		return host.ErrActionDenied
+	}
+	allowed := permissionsAllowAction(resolved.permissions, req.Action)
+	if a.authorPreview && req.Action == host.ManagementActionUninstallPlugin {
+		// Removing an owned draft already requires RWX, not environment admin.
+		// Only the isolated preview Host uses this authorization adapter.
+		allowed = resolved.permissions.read && resolved.permissions.write && resolved.permissions.execute
+	}
+	if !allowed {
 		return host.ErrActionDenied
 	}
 	return nil

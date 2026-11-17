@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
@@ -267,6 +268,18 @@ func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
 	if binding != p.binding || conversation != p.conversation {
 		t.Fatal("restart lost preview conversation")
 	}
+	f.meta.CanAdmin = false
+	ctx, _, err = reopened.author.context(f.ctx, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	formalRecords, err := reopened.host.ListPlugins(ctx)
+	if err != nil || len(formalRecords) != 1 {
+		t.Fatalf("formal inventory: %+v %v", formalRecords, err)
+	}
+	if _, err = reopened.host.UninstallPlugin(ctx, host.UninstallRequest{PluginInstanceID: f.installed, ExpectedManagementRevision: formalRecords[0].ManagementRevision, DeleteData: true}); !errors.Is(err, host.ErrActionDenied) {
+		t.Fatalf("nonadmin deleted formal plugin: %v", err)
+	}
 	for range 2 {
 		if err = reopened.author.RemoveWorkspace(ctx, f.meta, p.draft.WorkspaceID); err != nil {
 			t.Fatal(err)
@@ -319,7 +332,7 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 			http.Error(w, "invalid request", 400)
 			return
 		}
-		calls.Add(1)
+		requestNumber := calls.Add(1)
 		hasResult := false
 		wantsApproval := false
 		for _, m := range body.Input {
@@ -351,10 +364,10 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 		}
 		output := []any{map[string]any{"type": "message", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": "preview-reply-verified browser-document-observed"}}}}
 		if !hasResult && method != "" {
-			output = []any{map[string]any{"type": "function_call", "id": "preview-read", "call_id": "preview-read", "name": method, "arguments": args}}
+			output = []any{map[string]any{"type": "function_call", "id": fmt.Sprintf("preview-tool-%d", requestNumber), "call_id": fmt.Sprintf("preview-call-%d", requestNumber), "name": method, "arguments": args}}
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		raw, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"id": "preview-reply", "status": "completed", "output": output}})
+		raw, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"id": fmt.Sprintf("preview-reply-%d", requestNumber), "status": "completed", "output": output}})
 		fmt.Fprintf(w, "data: %s\n\n", raw)
 	}))
 	defer provider.Close()
@@ -372,8 +385,35 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 	p.ctx = ctx
 	p.installed = env.Snapshot().PluginInstanceID
 	openConversationSurface(t, &p, env.Host(), nil)
+	defer func() {
+		if !t.Failed() {
+			return
+		}
+		bindings, _ := f.store.InstallationBindings(context.Background(), f.meta.EndpointID, p.installed)
+		for _, b := range bindings {
+			conversations, _ := f.store.Conversations(context.Background(), b.Owner, b.ID)
+			for _, c := range conversations {
+				raw, _ := json.Marshal(map[string]any{"thread_id": c.ThreadID, "input": map[string]any{}})
+				out, err := p.call("agent.conversation.client.read", map[string]any{"binding_id": b.ID, "protocol": ai.PluginFlowerClientProtocol, "operation": "thread.get", "input_json": string(raw)})
+				if err != nil {
+					t.Logf("preview diagnosis: %v", err)
+					continue
+				}
+				var detail struct {
+					Current struct {
+						ErrorCode   string `json:"run_error_code"`
+						ErrorDetail string `json:"run_error_detail"`
+					} `json:"current"`
+				}
+				raw, _ := out["output_json"].(string)
+				if json.Unmarshal([]byte(raw), &detail) == nil {
+					t.Logf("preview terminal failure: %s %s", detail.Current.ErrorCode, detail.Current.ErrorDetail)
+				}
+			}
+		}
+	}()
 	qualifyGeneratedAuthorBrowser(t, ctx, f.integration, f.service, f.meta, d.WorkspaceID, p.installed, false, reports, "scripts/check_plugin_author_flower_browser.mjs")
-	if calls.Load() < 3 || nativeResults.Load() == 0 {
+	if calls.Load() < 4 || nativeResults.Load() == 0 {
 		t.Fatalf("browser never completed native method and model roundtrip: %d", calls.Load())
 	}
 }

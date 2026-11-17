@@ -268,6 +268,7 @@ func (a *authorBackend) environment(ctx context.Context, o authoring.Owner, id s
 		}
 		sessions = resolved
 		config.Core.Policy = authorPreviewPolicy{resolved}
+		config.Core.Authorization = &authorizationAdapter{sessions: resolved.resolver.cache, authorPreview: true}
 		if _, err = resolved.resolver.ResolveSession(ctx, meta.ChannelID); err != nil {
 			return config, cleanup, err
 		}
