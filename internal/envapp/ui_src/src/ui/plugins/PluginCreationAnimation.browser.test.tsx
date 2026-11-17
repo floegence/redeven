@@ -99,7 +99,7 @@ it('adds and fills dots in sequence, then lets the brush draw before lifting and
   seek(17200);
   expect(parseFloat(getComputedStyle(underline).strokeDashoffset)).toBe(0);
 });
-it('unfolds a flat die into connected solid-color planes, holds its resting pose and randomizes the next roll', () => {
+it('unfolds a rounded die into connected solid-color planes, holds its resting pose and randomizes the next roll', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(.1);
   const { composition, seek } = mount();
   const die = composition.querySelector<SVGElement>('.plugin-creation-die')!;
@@ -110,12 +110,15 @@ it('unfolds a flat die into connected solid-color planes, holds its resting pose
   const top = die.querySelector<SVGGElement>('.plugin-creation-die-top')!;
   const front = die.querySelector<SVGGElement>('.plugin-creation-die-front')!;
   const side = die.querySelector<SVGGElement>('.plugin-creation-die-side')!;
+  const outline = die.querySelector<SVGPathElement>('.plugin-creation-die-outline')!;
   const project = (plane: Element, x: number, y: number) => new DOMPoint(x, y).matrixTransform(new DOMMatrix(getComputedStyle(plane).transform));
   const distance = (a: DOMPoint, b: DOMPoint) => Math.hypot(a.x - b.x, a.y - b.y);
   seek(6100);
   expect(parseFloat(getComputedStyle(die).getPropertyValue('--plugin-die-depth'))).toBe(0);
   expect(distance(project(top, 0, 0), project(top, 64, 0))).toBe(0);
   expect(distance(project(side, 0, 0), project(side, 64, 0))).toBe(0);
+  expect(outline.isPointInFill(new DOMPoint(89, 59))).toBe(false);
+  expect(outline.isPointInFill(new DOMPoint(96, 66))).toBe(true);
   for (const time of [6450, 6800, 7200, 7800, 8500]) {
     seek(time);
     expect(distance(project(top, 0, 0), project(front, 0, 0))).toBeLessThan(.001);
@@ -123,8 +126,21 @@ it('unfolds a flat die into connected solid-color planes, holds its resting pose
     expect(distance(project(front, 64, 0), project(side, 0, 0))).toBeLessThan(.001);
     expect(distance(project(front, 64, 64), project(side, 0, 64))).toBeLessThan(.001);
     expect(distance(project(top, 64, 64), project(side, 64, 0))).toBeLessThan(.001);
+    // The silhouette must preserve the full pip footprint during the morph,
+    // including positions used by other randomized faces on later cycles.
+    for (const face of faces()) {
+      for (const x of [17, 32, 47]) for (const y of [17, 32, 47]) {
+        for (const [dx, dy] of [[-3.4, 0], [3.4, 0], [0, -3.4], [0, 3.4]]) {
+          expect(outline.isPointInFill(project(face, x + dx, y + dy))).toBe(true);
+        }
+      }
+    }
   }
   expect(parseFloat(getComputedStyle(die).getPropertyValue('--plugin-die-depth'))).toBe(1);
+  for (const [x, y] of [[120, 43], [77, 66], [163, 66], [163, 118], [120, 141], [77, 118]]) {
+    expect(outline.isPointInFill(new DOMPoint(x, y))).toBe(false);
+    expect(outline.isPointInFill(new DOMPoint(x + (120 - x) * .2, y + (90 - y) * .2))).toBe(true);
+  }
   const originalRoll = die.style.cssText;
   seek(6300);
   const moving = getComputedStyle(die).transform;

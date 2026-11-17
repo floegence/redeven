@@ -15,9 +15,9 @@
 /* Artwork enters from the right and leaves to the left on one shared clock.
    The canvas stays open; there is no enclosing card or simulated interface. */
 .plugin-creation-composition {
-  --creation-blue: var(--info);
-  --creation-green: var(--success);
-  --creation-gold: var(--warning);
+  --creation-blue: color-mix(in srgb, var(--info) 52%, var(--muted-foreground));
+  --creation-green: color-mix(in srgb, var(--success) 48%, var(--muted-foreground));
+  --creation-gold: color-mix(in srgb, var(--warning) 56%, var(--muted-foreground));
   --creation-light: var(--redeven-surface-highlight-source);
   --creation-shade: var(--redeven-surface-shadow-source);
   --creation-cycle: 24s;
@@ -58,19 +58,20 @@
 }
 /* Three flat color planes share their moving edges, unfolding from one square. */
 .plugin-creation-die { transform-origin: 120px 90px; animation-name: plugin-creation-die-roll, plugin-creation-die-unfold; }
+.plugin-creation-die-outline { animation-name: plugin-creation-die-round; }
 .plugin-creation-die-face { transform-origin: 0 0; }
 .plugin-creation-die-face path { fill: var(--die-color); stroke: var(--die-color); stroke-width: .6px; stroke-linejoin: round; }
-.plugin-creation-die-face circle { fill: color-mix(in srgb, var(--creation-light) 92%, var(--creation-blue)); }
-.plugin-creation-die-top { --die-color: color-mix(in srgb, var(--creation-blue) 48%, var(--creation-light)); transform: matrix(calc(.6875 * var(--plugin-die-depth)), calc(-.375 * var(--plugin-die-depth)), calc(1 - .3125 * var(--plugin-die-depth)), calc(.375 * var(--plugin-die-depth)), calc(88 - 12 * var(--plugin-die-depth)), calc(58 + 8 * var(--plugin-die-depth))); }
+.plugin-creation-die-face circle { fill: color-mix(in srgb, var(--creation-light) 76%, var(--creation-blue)); }
+.plugin-creation-die-top { --die-color: color-mix(in srgb, var(--creation-blue) 78%, var(--creation-light)); transform: matrix(calc(.6875 * var(--plugin-die-depth)), calc(-.375 * var(--plugin-die-depth)), calc(1 - .3125 * var(--plugin-die-depth)), calc(.375 * var(--plugin-die-depth)), calc(88 - 12 * var(--plugin-die-depth)), calc(58 + 8 * var(--plugin-die-depth))); }
 .plugin-creation-die-top circle { fill: color-mix(in srgb, var(--creation-blue) 82%, var(--creation-shade)); }
 .plugin-creation-die-front { --die-color: var(--creation-blue); transform: matrix(calc(1 - .3125 * var(--plugin-die-depth)), calc(.375 * var(--plugin-die-depth)), 0, calc(1 - .1875 * var(--plugin-die-depth)), calc(88 - 12 * var(--plugin-die-depth)), calc(58 + 8 * var(--plugin-die-depth))); }
-.plugin-creation-die-side { --die-color: color-mix(in srgb, var(--creation-blue) 75%, var(--creation-shade)); transform: matrix(calc(.6875 * var(--plugin-die-depth)), calc(-.375 * var(--plugin-die-depth)), 0, calc(1 - .1875 * var(--plugin-die-depth)), calc(152 - 32 * var(--plugin-die-depth)), calc(58 + 32 * var(--plugin-die-depth))); }
+.plugin-creation-die-side { --die-color: color-mix(in srgb, var(--creation-blue) 86%, var(--creation-shade)); transform: matrix(calc(.6875 * var(--plugin-die-depth)), calc(-.375 * var(--plugin-die-depth)), 0, calc(1 - .1875 * var(--plugin-die-depth)), calc(152 - 32 * var(--plugin-die-depth)), calc(58 + 32 * var(--plugin-die-depth))); }
 /* Fine handle bands and tapered bristles stay legible at the illustration scale. */
 .plugin-brush-ink-start { stop-color: var(--creation-green); }
 .plugin-brush-ink-end { stop-color: var(--creation-blue); }
-.plugin-brush-handle-light { stop-color: color-mix(in srgb, var(--creation-blue) 65%, var(--creation-light)); }
+.plugin-brush-handle-light { stop-color: color-mix(in srgb, var(--creation-blue) 82%, var(--creation-light)); }
 .plugin-brush-handle-shade { stop-color: color-mix(in srgb, var(--creation-blue) 70%, var(--creation-shade)); }
-.plugin-brush-metal-light { stop-color: color-mix(in srgb, var(--creation-gold) 25%, var(--creation-light)); }
+.plugin-brush-metal-light { stop-color: color-mix(in srgb, var(--creation-gold) 68%, var(--creation-light)); }
 .plugin-brush-metal-shade { stop-color: color-mix(in srgb, var(--creation-gold) 75%, var(--creation-shade)); }
 .plugin-brush-bristle-root { stop-color: color-mix(in srgb, var(--creation-gold) 55%, var(--creation-shade)); }
 .plugin-creation-paint, .plugin-creation-paint-accent { stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
@@ -81,17 +82,17 @@
 .plugin-creation-brush-hairline { stroke: color-mix(in srgb, var(--creation-light) 48%, transparent); stroke-width: .65px; stroke-linecap: round; }
 .plugin-creation-brush-band { stroke: color-mix(in srgb, var(--creation-gold) 65%, var(--creation-shade)); stroke-width: .7px; }
 .plugin-creation-brush-fibers { stroke: color-mix(in srgb, var(--creation-light) 28%, transparent); stroke-width: .45px; stroke-linecap: round; }
-.plugin-weather-sun-light { stop-color: color-mix(in srgb, var(--creation-gold) 40%, var(--creation-light)); }
+.plugin-weather-sun-light { stop-color: color-mix(in srgb, var(--creation-gold) 78%, var(--creation-light)); }
 .plugin-weather-sun-shade { stop-color: var(--creation-gold); }
-.plugin-weather-cloud-light { stop-color: color-mix(in srgb, var(--creation-blue) 6%, var(--creation-light)); }
-.plugin-weather-cloud-shade { stop-color: color-mix(in srgb, var(--creation-blue) 32%, var(--creation-light)); }
+.plugin-weather-cloud-light { stop-color: color-mix(in srgb, var(--muted-foreground) 60%, var(--creation-light)); }
+.plugin-weather-cloud-shade { stop-color: color-mix(in srgb, var(--creation-blue) 30%, var(--muted-foreground)); }
 .plugin-creation-sun { animation-name: plugin-creation-sun-pass; transform-origin: 96px 63px; }
 .plugin-creation-sun-rays { stroke: var(--creation-gold); stroke-width: 1.6px; stroke-linecap: round; transform-origin: 96px 63px; animation-name: plugin-creation-sun-turn; }
-.plugin-creation-sun-shine { stroke: color-mix(in srgb, var(--creation-light) 65%, transparent); stroke-width: 1.6px; stroke-linecap: round; }
-.plugin-creation-cloud { filter: drop-shadow(0 3px 2px color-mix(in srgb, var(--creation-blue) 12%, transparent)); animation-name: plugin-creation-cloud-pass; }
-.plugin-creation-cloud-shine { stroke: color-mix(in srgb, var(--creation-light) 72%, transparent); stroke-width: 1.6px; stroke-linecap: round; }
+.plugin-creation-sun-shine { stroke: color-mix(in srgb, var(--creation-light) 32%, transparent); stroke-width: 1.6px; stroke-linecap: round; }
+.plugin-creation-cloud { animation-name: plugin-creation-cloud-pass; }
+.plugin-creation-cloud-shine { stroke: color-mix(in srgb, var(--creation-light) 28%, transparent); stroke-width: 1.6px; stroke-linecap: round; }
 .plugin-creation-rain { stroke: var(--creation-blue); stroke-width: 2px; stroke-linecap: round; animation-name: plugin-creation-rain-fall; }
-.plugin-creation-lightning { fill: color-mix(in srgb, var(--creation-gold) 80%, var(--creation-light)); stroke: color-mix(in srgb, var(--creation-gold) 25%, var(--creation-light)); stroke-width: .6px; stroke-linejoin: round; animation-name: plugin-creation-lightning-glow; }
+.plugin-creation-lightning { fill: var(--creation-gold); stroke: var(--creation-gold); stroke-width: .6px; stroke-linejoin: round; animation-name: plugin-creation-lightning-glow; }
 .plugin-creation-placeholder-caption { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
 .plugin-creation-placeholder-state { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--foreground); }
 .plugin-creation-placeholder-state i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted-foreground); opacity: .55; }
@@ -125,6 +126,13 @@
 @keyframes plugin-creation-die-unfold {
   0%, 5% { --plugin-die-depth: 0; }
   13%, 100% { --plugin-die-depth: 1; }
+}
+/* Matching quadratic segments morph the rounded square into a rounded cube.
+   Split square corners keep the same topology as the six-corner silhouette;
+   timing matches the face depth so rounding stays continuous during unfolding. */
+@keyframes plugin-creation-die-round {
+  0%, 5% { d: path('M88 72 Q88 65 91.5 61.5 L91.5 61.5 Q95 58 102 58 L138 58 Q152 58 152 72 L152 108 Q152 115 148.5 118.5 L148.5 118.5 Q145 122 138 122 L102 122 Q88 122 88 108 Z'); }
+  13%, 100% { d: path('M76 80 Q76 66 88 59.45 L108 48.55 Q120 42 132 48.55 L152 59.45 Q164 66 164 80 L164 104 Q164 118 152 124.55 L132 135.45 Q120 142 108 135.45 L88 124.55 Q76 118 76 104 Z'); }
 }
 @keyframes plugin-creation-paint-draw {
   0%, 4% { stroke-dashoffset: 1; }

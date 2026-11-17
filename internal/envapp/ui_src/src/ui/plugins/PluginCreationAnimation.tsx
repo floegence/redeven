@@ -15,22 +15,30 @@ function rollDie() {
 }
 
 function CreationDie() {
+  const id = createUniqueId();
   const [roll, setRoll] = createSignal(rollDie());
   return (
     <svg viewBox="0 0 240 180" fill="none">
       <g class="plugin-creation-die" style={{ '--die-spin': roll().spin, '--die-tilt': roll().tilt }} onAnimationIteration={event => {
         if (event.animationName === 'plugin-creation-die-roll') setRoll(rollDie());
       }}>
-        {/* The top and side unfold from a flat square. Shared affine edges stay
-            connected throughout; solid colors carry depth without a material. */}
-        <For each={diePlanes}>{(plane, face) => (
-          <g class={`plugin-creation-die-face plugin-creation-die-${plane}`} data-face={roll().faces[face()]}>
-            <path d="M0 0 H64 V64 H0 Z" />
-            <For each={diePips[roll().faces[face()] - 1]}>{pip => (
-              <circle cx={17 + ((pip - 1) % 3) * 15} cy={17 + Math.floor((pip - 1) / 3) * 15} r="3.4" />
-            )}</For>
-          </g>
-        )}</For>
+        <defs>
+          <clipPath id={`${id}-outline`}>
+            <path class="plugin-creation-die-outline" />
+          </clipPath>
+        </defs>
+        {/* Round the shared silhouette, not each face: the unfolding planes
+            remain connected without gaps at their inner edges. */}
+        <g clip-path={`url(#${id}-outline)`}>
+          <For each={diePlanes}>{(plane, face) => (
+            <g class={`plugin-creation-die-face plugin-creation-die-${plane}`} data-face={roll().faces[face()]}>
+              <path d="M0 0 H64 V64 H0 Z" />
+              <For each={diePips[roll().faces[face()] - 1]}>{pip => (
+                <circle cx={17 + ((pip - 1) % 3) * 15} cy={17 + Math.floor((pip - 1) / 3) * 15} r="3.4" />
+              )}</For>
+            </g>
+          )}</For>
+        </g>
       </g>
     </svg>
   );
