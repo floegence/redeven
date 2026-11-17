@@ -578,7 +578,7 @@ it("restricts plugin analysis to host model and directory review", async () => {
   await page.getByRole("textbox", { name: "Working directory", exact: true }).fill("/review");
   await page.getByText("Advanced settings", { exact: true }).click();
   await expect.element(page.getByRole("spinbutton", { name: "Concurrency", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog", { name: "Workflow settings", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved?.model).toBe("provider/research");
   expect(state.saved?.working_directory).toBe("/review");
   expect(state.saved?.goal).toBe("Evidence from every source");
@@ -1215,6 +1215,7 @@ it("publishes the reviewed tools and enables an interval only after the separate
   expect(state.publishBody?.revision).toBe(1);
   expect(Date.parse(state.publishBody!.expires_at)).toBeGreaterThan(Date.now());
   expect(state.schedule).toBeUndefined();
+  await userEvent.keyboard("{Escape}");
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await page
     .getByRole("button", { name: "Fixed interval", exact: true })
@@ -1373,9 +1374,9 @@ it("changes the node type in its titlebar and manages dependency chips without a
 
 // Closing must preserve the visible surface until Floe finishes its exit transition.
 it.each([
-  ["Workflow settings", ".automation-inspector-window"],
-  ["Schedule", ".automation-control-window"],
-  ["Publish version", ".automation-control-window"],
+  ["Workflow settings", ".automation-settings-dialog"],
+  ["Schedule", ".automation-control-dialog"],
+  ["Publish version", ".automation-control-dialog"],
 ])("retains %s content through closing and rapid reversal", async (label, selector) => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: label, exact: true }).click();
@@ -1386,7 +1387,7 @@ it.each([
   expect(surface.isConnected).toBe(true);
   expect(surface.getAttribute("data-floating-presence")).toBe("exiting");
   expect(surface.textContent).toBe(text);
-  expect(surface.closest('[role="dialog"]')?.getAttribute("aria-hidden")).toBe("true");
+  expect(surface.closest("[data-floe-dialog-overlay-root]")?.getAttribute("aria-hidden")).toBe("true");
   (page.getByRole("button", { name: label, exact: true }).element() as HTMLButtonElement).click();
   await expect.poll(() => surface.getAttribute("data-floating-presence")).toBe("open");
   expect(document.querySelector(selector)).toBe(surface);
@@ -1733,6 +1734,7 @@ it("reviews generic tool grants from the live catalog and keeps invalid paramete
   await userEvent.click(page.getByRole("checkbox", { name: "terminal_exec", exact: true }).element().closest("label")!);
   await page.getByRole("dialog").getByRole("button", { name: "Publish version", exact: true }).click();
   await expect.poll(() => state.publishBody?.tools).toContain("terminal_exec");
+  await userEvent.keyboard("{Escape}");
   await page.getByRole("button", { name: "Scheduled", exact: true }).click();
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByLabelText("Run input", { exact: true }).fill("{broken");
@@ -1804,12 +1806,12 @@ it("publishes a reviewed scope without running and then runs the explicit versio
   await mount(1200, true, false);
   await expect.element(page.getByRole("button", { name: "Run now", exact: true })).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Publish version", exact: true }).click();
-  expect(document.querySelectorAll('.automation-control-window input[type="checkbox"]:not([hidden])').length).toBe(0);
+  expect(document.querySelectorAll('.automation-control-dialog input[type="checkbox"]:not([hidden])').length).toBe(0);
   await expect.element(page.getByText("Access online information", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   await expect.poll(() => state.publishedVersion).toBe(1);
   expect(state.runRequest).toBeUndefined();
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Start this version", exact: true }).click();
   await expect.poll(() => state.runRequest?.version).toBe(1);
   expect(state.calls.filter(path => path.endsWith("/run"))).toHaveLength(1);
   expect(state.publishBody?.tools).toEqual(["web_search_pages", "web_fetch"]);
@@ -1827,7 +1829,7 @@ it("keeps failed publication recoverable without submitting a run", async () => 
   await mount(1200, true, false); state.publishError = true;
   await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent("Authorization failed");
+  await expect.element(page.getByRole("dialog", { name: "Publish version", exact: true }).getByRole("alert")).toHaveTextContent("Authorization failed");
   expect(state.runRequest).toBeUndefined();
   state.publishError = false;
   await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
@@ -1855,8 +1857,8 @@ it.each(["close", "edit"])("preserves changes after %s during publication withou
   state.publishWait = new Promise<void>(resolve => { release = resolve; });
   await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   await expect.element(page.getByRole("button", { name: "Publish version", exact: true }).last()).toBeDisabled();
-  if (mode === "close") await page.getByRole("button", { name: "Close", exact: true }).last().click();
-  else await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Changed while publishing");
+  await userEvent.keyboard("{Escape}");
+  if (mode === "edit") await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Changed while publishing");
   release();
   await expect.poll(() => state.publishedVersion).toBe(1);
   expect(state.runRequest).toBeUndefined();
@@ -1951,7 +1953,7 @@ it.each([1440, 900, 390])("contains long workflow cards within equal grid column
   await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("A very long workflow title ".repeat(30));
   await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
   await page.getByRole("textbox", { name: "Goal", exact: true }).fill("https://example.test/" + "unbroken".repeat(100));
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog", { name: "Workflow settings", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   const library = host.querySelector<HTMLElement>(".automation-library")!;
   const grid = host.querySelector<HTMLElement>(".automation-grid")!;
@@ -2034,7 +2036,7 @@ it("persists and publishes a starter only through explicit publication, then run
   await page.getByRole("button", { name: "Publish version", exact: true }).last().click();
   await expect.poll(() => state.publishedVersion).toBe(1);
   expect(state.runRequest).toBeUndefined();
-  await page.getByRole("button", { name: "Run now", exact: true }).click();
+  await page.getByRole("button", { name: "Start this version", exact: true }).click();
   await expect.poll(() => state.runRequest).toBeDefined();
   expect(state.creates).toHaveLength(1);
 });
@@ -2845,15 +2847,16 @@ it("offers an enabled primary action when a concurrent edit prevents saving", as
 });
 
 
-it("refreshes a review before saving edits made while it was open", async () => {
+it("refreshes a review before saving edits made after dismissal", async () => {
   await mount(1200, true, false);
   const title = page.getByRole("textbox", { name: "Workflow", exact: true });
   await title.fill("First local edit");
   state.revision++;
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await userEvent.keyboard("{Escape}");
   await title.fill("New edit during review");
-  await page.getByRole("button", { name: "Review latest edits", exact: true }).click();
+  await page.getByRole("button", { name: "Review changes", exact: true }).click();
   expect(state.saved).toBeUndefined();
   await expect.element(page.getByRole("region", { name: "After", exact: true })).toHaveTextContent("New edit during review");
   await page.getByRole("button", { name: "Save reviewed changes", exact: true }).click();
@@ -2921,6 +2924,7 @@ it.each([[1440,"light"],[1440,"dark"],[390,"light"],[390,"dark"]] as const)("kee
   await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
   checkLayout(); expect(primary().textContent).toContain("v1");
   await page.screenshot({ path: `__screenshots__/next-action-published-${theme}-${width}.png` });
+  await userEvent.keyboard("{Escape}");
   await page.getByRole("button", { name: "Workflow actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Publish version", exact: true }).click();
   await expect.element(page.getByRole("dialog", { name: "Publish version", exact: true })).toBeVisible();
@@ -3017,7 +3021,7 @@ it.each([[1440,"light","en-US"],[1440,"dark","en-US"],[390,"light","en-US"],[390
   await page.getByRole("button",{name:locale==="zh-CN"?"保存":"Save",exact:true}).click();
   await page.getByRole("button",{name:automationVersionMessages[locale].review,exact:true}).click();
   await settleFloatingWindows();
-  const window=document.querySelector<HTMLElement>(".automation-control-window")!;
+  const window=document.querySelector<HTMLElement>(".automation-control-dialog")!;
   expect(window.scrollWidth).toBeLessThanOrEqual(window.clientWidth+1);
   expect((await axe.run(window,{runOnly:{type:"tag",values:["wcag2a","wcag2aa"]}})).violations.map(v=>v.id)).toEqual([]);
   await page.screenshot({path:`__screenshots__/lifecycle-choices-${locale}-${theme}-${width}.png`});
@@ -3087,4 +3091,166 @@ it("takes empty workflow run history to publication before a first run",async()=
   await page.getByRole("button",{name:"Publish version",exact:true}).click();
   await expect.element(page.getByRole("dialog",{name:"Publish version",exact:true})).toBeVisible();
   expect(state.runRequest).toBeUndefined();
+});
+
+
+it.each(["Workflow settings", "Schedule", "Publish version"])("dismisses the temporary %s dialog outside and with Escape without committing", async label => {
+  await mount(1200, true, false);
+  const trigger = page.getByRole("button", { name: label, exact: true });
+  const opener = trigger.element();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: label, exact: true });
+  await expect.element(dialog).toHaveAttribute("aria-modal", "true");
+  expect(dialog.element().querySelector("[data-floe-floating-window-titlebar]")).toBeNull();
+  await userEvent.click(document.querySelector<HTMLElement>("[data-floe-dialog-backdrop]")!, { position: { x: 8, y: 100 } });
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.poll(() => document.activeElement).toBe(opener);
+  await trigger.click();
+  await expect.element(dialog).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.poll(() => document.activeElement).toBe(opener);
+  expect(state.saved).toBeUndefined();
+  expect(state.schedule).toBeUndefined();
+  expect(state.publishBody).toBeUndefined();
+  expect(state.runRequest).toBeUndefined();
+});
+
+
+async function dismissAutomationBackdrop() {
+  await userEvent.click([...document.querySelectorAll<HTMLElement>("[data-floe-dialog-backdrop]")].at(-1)!, { position: { x: 8, y: 100 } });
+  await settleFloatingWindows();
+}
+it("retains settings after backdrop dismissal and consumes nested menu Escape first", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Workflow settings", exact: true });
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Keep these draft requirements");
+  await page.getByRole("button", { name: "Model", exact: true }).click();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).toBeVisible();
+  await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Model");
+  await dismissAutomationBackdrop();
+  expect(state.saved).toBeUndefined();
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  await expect.element(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue("Keep these draft requirements");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => state.saved?.goal).toBe("Keep these draft requirements");
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.publishBody).toBeUndefined();
+});
+it("retains publication choices across backdrop dismissal without publishing", async () => {
+  await mount(1200, true, false);
+  const trigger = page.getByRole("button", { name: "Publish version", exact: true });
+  await trigger.click();
+  const expires = document.querySelector<HTMLInputElement>('.automation-control-dialog input[type="date"]')!;
+  await userEvent.fill(expires, "2030-12-31");
+  await page.getByText("Authorization details", { exact: true }).click();
+  await userEvent.click(page.getByRole("checkbox", { name: "Read webpages", exact: true }).element().closest("label")!);
+  await dismissAutomationBackdrop();
+  expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
+  await trigger.click();
+  expect(document.querySelector<HTMLInputElement>('.automation-control-dialog input[type="date"]')!.value).toBe("2030-12-31");
+  await page.getByText("Authorization details", { exact: true }).click();
+  await expect.element(page.getByRole("checkbox", { name: "Read webpages", exact: true })).not.toBeChecked();
+  await page.getByRole("dialog", { name: "Publish version", exact: true }).getByRole("button", { name: "Publish version", exact: true }).click();
+  await expect.poll(() => state.publishedVersion).toBe(1);
+  expect(state.publishBody?.tools).toEqual(["web_search_pages"]);
+  expect(new Date(state.publishBody!.expires_at).getFullYear()).toBe(2030);
+  expect(state.runRequest).toBeUndefined();
+});
+it("retains an existing schedule draft across backdrop dismissal", async () => {
+  state.schedule = { id: "flow", revision: 1, enabled: true, version: 1, cadence: { kind: "interval", interval_ms: 3600000 }, overlap: "skip", missed: "latest", queue_limit: 1 };
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByRole("spinbutton", { name: "Fixed interval", exact: true }).fill("7");
+  await dismissAutomationBackdrop();
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect.element(page.getByRole("spinbutton", { name: "Fixed interval", exact: true })).toHaveValue(7);
+  expect(state.schedule.cadence.interval_ms).toBe(3600000);
+});
+it("retains conflict choices across dismissal and invalidates them for a newer saved revision", async () => {
+  overlappingFixture(); await mount(1200, true, false);
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("My research"); state.revision++;
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await page.getByRole("button", { name: "My value", exact: true }).first().click();
+  await dismissAutomationBackdrop();
+  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await expect.element(page.getByText("2 choices left", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "My value", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+  await dismissAutomationBackdrop(); state.revision++;
+  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await expect.element(page.getByText("3 choices left", { exact: true })).toBeVisible();
+  expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
+});
+it("dismisses only the nested delete confirmation and returns to publication", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
+  await page.getByText("Manage workflow", { exact: true }).click();
+  const parent = page.getByRole("dialog", { name: "Publish version", exact: true });
+  const trigger = parent.getByRole("button", { name: "Delete workflow", exact: true });
+  for (const method of ["backdrop", "escape"]) {
+    await trigger.click();
+    await expect.element(page.getByRole("dialog", { name: "Delete workflow", exact: true })).toBeVisible();
+    if (method === "backdrop") await dismissAutomationBackdrop();
+    else await userEvent.keyboard("{Escape}");
+    await expect.element(parent).toBeVisible();
+    await expect.poll(() => document.activeElement).toBe(trigger.element());
+    expect(state.archived).toBe(false);
+  }
+});
+it("returns from publication settings to Flower without a blocking overlay", async () => {
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Publish version", exact: true }).click();
+  await page.getByRole("dialog", { name: "Publish version", exact: true }).getByRole("button", { name: "Workflow settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Workflow settings", exact: true });
+  await expect.element(settings).toHaveAttribute("aria-modal", "true");
+  await settings.getByRole("button", { name: "Design with Flower", exact: true }).click();
+  await page.getByRole("textbox", { name: "Message Flower", exact: true }).fill("Refine my workflow");
+  await expect.poll(() => document.querySelector("[data-floe-dialog-overlay-root]")).toBeNull();
+  expect(state.publishBody).toBeUndefined();
+});
+
+
+it.each([[960, 480, "light"], [390, 560, "dark"]] as const)("keeps transient dialog actions reachable in a short viewport at %s by %s in %s", async (width, height, theme) => {
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  await mount(width, true, false); await page.viewport(width, height);
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await page.getByRole("textbox", { name: "Goal", exact: true }).fill("Retain this short-window draft");
+  await settleFloatingWindows();
+  const dialog = document.querySelector<HTMLElement>(".automation-settings-dialog")!;
+  const body = dialog.querySelector<HTMLElement>(".automation-editor")!;
+  const footer = dialog.querySelector<HTMLElement>("[data-floe-dialog-footer]")!;
+  expect(dialog.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(height);
+  expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1);
+  expect(footer.getBoundingClientRect().bottom).toBeLessThanOrEqual(height);
+  await commands.automationWheel(".automation-settings-dialog .automation-editor", 900);
+  await expect.poll(() => body.scrollTop).toBeGreaterThan(0);
+  const partial = page.getByRole("checkbox", { name: "Allow partial results", exact: true });
+  await expect.element(page.getByText("Allow partial results", { exact: true })).toBeInViewport();
+  await userEvent.click(partial.element().closest("label")!);
+  await expect.element(partial).toBeChecked();
+  await page.screenshot({ path: `__screenshots__/transient-settings-short-${theme}-${width}.png` });
+  await page.getByRole("dialog", { name: "Workflow settings", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => state.saved?.goal).toBe("Retain this short-window draft");
+});
+it("keeps a reference dialog above settings and dismisses only that child", async () => {
+  const starter = starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work");
+  state.saved = { ...starter, nodes: starter.nodes.slice(0, 2), title: "Morning research" };
+  await mount(1200, true, false);
+  await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
+  const parent = page.getByRole("dialog", { name: "Workflow settings", exact: true });
+  const trigger = page.getByRole("button", { name: automationText("en-US", "flow.addReference"), exact: true });
+  await trigger.click();
+  const child = page.getByRole("dialog", { name: automationText("en-US", "flow.references"), exact: true });
+  await expect.element(child).toHaveAttribute("aria-modal", "true");
+  await child.getByRole("textbox", { name: automationText("en-US", "flow.label"), exact: true }).fill("Unsaved reference");
+  await dismissAutomationBackdrop();
+  await expect.element(child).not.toBeInTheDocument();
+  await expect.element(parent).toBeVisible();
+  await expect.poll(() => document.activeElement).toBe(trigger.element());
+  expect(state.saved.references ?? []).toEqual([]);
 });

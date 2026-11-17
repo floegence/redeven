@@ -665,14 +665,13 @@
   width: 100%;
 }
 .automation-inspector-window [data-floe-floating-window-content],
-.automation-control-window [data-floe-floating-window-content] {
+.automation-dialog-content {
   padding: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.automation-inspector-window [data-floe-floating-window-titlebar],
-.automation-control-window [data-floe-floating-window-titlebar] {
+.automation-inspector-window [data-floe-floating-window-titlebar] {
   background: transparent;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   min-height: 42px;
@@ -689,7 +688,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  height: 100%;
+  flex: 1;
 }
 .automation-editor,
 .automation-panel-content {
@@ -1328,8 +1327,10 @@
   .automation-context-menu *,
   .automation-inspector-window *,
   .automation-inspector-window *::after,
-  .automation-control-window *,
-  .automation-control-window *::after {
+  .automation-settings-dialog *,
+  .automation-settings-dialog *::after,
+  .automation-control-dialog *,
+  .automation-control-dialog *::after {
     transition: none !important;
     animation: none !important;
   }
@@ -1459,7 +1460,7 @@
 .automation-panel-primary {
   flex: 1;
 }
-.automation-control-window [data-floe-floating-window-footer] {
+.automation-control-dialog [data-floe-dialog-footer] {
   padding: 14px 20px;
 }
 .automation-control-sheet .automation-preview-action {
@@ -1518,4 +1519,17 @@
 @media (max-width: 720px) {
   .automation-toolbar-actions { justify-content: flex-end; min-height: 36px; }
   .automation-toolbar-actions > button:first-child { margin-right: auto; }
+}
+
+.automation-settings-dialog [data-floe-dialog-footer],
+.automation-control-dialog [data-floe-dialog-footer] {
+  flex-direction: column;
+  align-items: stretch;
+}
+.automation-dialog-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--error);
+  overflow-wrap: anywhere;
 }

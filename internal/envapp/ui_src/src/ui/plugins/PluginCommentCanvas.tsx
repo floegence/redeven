@@ -83,7 +83,7 @@ export function PluginCommentCanvas(props: {
       <div ref={setGuidanceElement} class="plugin-comment-guidance" data-floating-presence={guidance.state()} data-flower-capture-exclude role="status">
         <Show when={props.draft.capture} fallback={<MousePointer2 size={14} />}><Scan size={14} /></Show>
         <span>{i18n.t(props.draft.capture ? 'uiCopy.plugin.creation.placeCommentHint' : 'uiCopy.plugin.creation.selectCommentHint')}</span>
-        <kbd>Esc</kbd>
+        <kbd>{i18n.t('shell.framework.escape')}</kbd>
       </div>
     </Show>
   </>;

@@ -22,6 +22,7 @@ export function AutomationRunInput(props: {
   definition?: Definition;
   t: (key: string) => string;
   requiredMessage?: string;
+  error?: string;
   onClose: () => void;
   onRun: (entry: string, input: unknown) => void;
 }) {
@@ -221,6 +222,7 @@ export function AutomationRunInput(props: {
         </Show>
         <Show when={Object.values(invalid()).some(Boolean)}><p role="alert" class="automation-review-guidance">{props.t("flow.invalidJSON")}</p></Show>
         <Show when={attempted() && missing().length}><p role="alert" class="automation-review-guidance">{props.requiredMessage} {missing().map(key => schema().properties?.[key]?.title || key).join(", ")}</p></Show>
+        <Show when={props.error}><p role="alert" class="automation-dialog-error">{props.error}</p></Show>
         <footer>
           <Button
             type="button"

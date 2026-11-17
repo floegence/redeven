@@ -1,5 +1,7 @@
 import { GlobalFlowerContextMenu } from "../../../../../flower_ui/src/GlobalFlowerContextMenu";
 import "../../index.css";
+import { DialogPlacementProvider } from "@floegence/floe-webapp-core/ui";
+import { ENV_APP_FLOATING_LAYER } from "../utils/envAppLayers";
 import "../flower-feature.css";
 import { FlowerContextSource } from "../../../../../flower_ui/src/FlowerContextSource";
 import { AIReadinessBoundary } from "../flower/AIReadinessBoundary";
@@ -41,7 +43,9 @@ let mounts = 0;
 const genericAsk = vi.fn();
 function AutomationHost() {
   return <GlobalFlowerContextMenu label="询问 Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
-    <EnvAutomationPage />
+    <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
+      <EnvAutomationPage />
+    </DialogPlacementProvider>
   </GlobalFlowerContextMenu>;
 }
 const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank", designerThreadID: "news-design", creates: 0, designs: 0, routes: [] as string[], definition: undefined as Definition | undefined }));
@@ -316,6 +320,11 @@ it.each(["light", "dark"])(
     await expect.element(page.getByText("reports", { exact: true })).toBeVisible();
     await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
     await page.screenshot({ path: `__screenshots__/audit-directory-${theme}.png` });
+    await userEvent.click([...document.querySelectorAll<HTMLElement>("[data-floe-dialog-backdrop]")].at(-1)!, { position: { x: 8, y: 100 } });
+    await expect.element(page.getByRole("dialog", { name: "工作目录", exact: true })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("dialog", { name: "流程设置", exact: true })).toBeVisible();
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("工作目录");
+    await page.getByRole("button", { name: "工作目录", exact: true }).click();
     await page.getByRole("dialog", { name: "工作目录", exact: true }).getByRole("button", { name: "保存", exact: true }).click();
     await expect.element(page.getByRole("textbox", { name: "工作目录", exact: true })).toHaveValue("/work");
 

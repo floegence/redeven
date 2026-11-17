@@ -21,7 +21,7 @@
 .automation-review-options button:disabled { cursor: default; opacity: .6; }
 .automation-review-options .automation-change-value { position: relative; pointer-events: none; min-height: 34px; padding: 8px 8px 8px 28px; }
 .automation-review-options .automation-change-value details { pointer-events: auto; }
-.automation-control-window:has(.automation-review-footer) [data-floe-floating-window-footer] { padding: 10px 16px; }
+.automation-control-dialog:has(.automation-review-footer) [data-floe-dialog-footer] { padding: 10px 16px; }
 .automation-review-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; width: 100%; min-width: 0; }
 .automation-review-progress { display: flex; flex: 1 1 120px; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 11px; }
 .automation-review-progress > span { flex: 1; }

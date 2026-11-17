@@ -51,6 +51,7 @@ import {
   DialogPlacementProvider,
 } from "@floegence/floe-webapp-core/ui";
 import { FlowerIcon } from "../icons/FlowerIcon";
+import { ENV_APP_FLOATING_LAYER } from "../utils/envAppLayers";
 import {
   AutomationCanvas,
   FlowThumbnail,
@@ -308,7 +309,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     [future, setFuture] = createSignal<EditSnapshot[]>([]);
   const [jsonDrafts, setJSONDrafts] = createSignal<Record<string, string>>({}),
     [jsonErrors, setJSONErrors] = createSignal<Record<string, boolean>>({});
-  const [schedule, setSchedule] = createSignal<Schedule>({
+  const initialSchedule: Schedule = {
     id: "",
     revision: 0,
     enabled: false,
@@ -321,7 +322,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     overlap: "skip",
     missed: "latest",
     queue_limit: 1,
-  });
+  };
+  const [schedule, setSchedule] = createSignal<Schedule>(initialSchedule);
   const [allowedTools, setAllowedTools] = createSignal(
       "web_search_pages, web_fetch, file_read, file_write",
     ),
@@ -356,8 +358,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   );
   // Retain the presentation while published Floe presence finishes closing.
   const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? inspector() === "node" ? node() ?? previous : previous : undefined);
-  const displayedInspector = createMemo<"" | "node" | "workflow">(previous => flow() ? inspector() || previous : "", "");
-  const inspectorOpen = createMemo(() => !!inspector() && !panel() && tab() === "canvas");
+  const inspectorOpen = createMemo(() => inspector() === "node" && !panel() && tab() === "canvas");
   const displayedPanel = createMemo<"" | "schedule" | "grant" | "reviewChanges" | "savedChanges">(previous => flow() ? panel() || previous : "", "");
   const changesPanel = () => displayedPanel() === "reviewChanges" || displayedPanel() === "savedChanges";
   createEffect(() => {
@@ -548,6 +549,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setRunPage("execution");
     setThread("");
     setPanel("");
+    setSchedule(initialSchedule);
+    setPreview([]);
     setIssues([]);
     setError("");
     setConflict(!!cached?.revision && cached.revision !== item.revision);
@@ -754,6 +757,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (!id) return;
     const latest = await request<Workflow>(`/workflows/${id}`);
     if (disposed || flow()?.id !== id) return;
+    if (reviewedWorkflow()?.id === id && reviewedWorkflow()?.revision === latest.revision && reviewedDraft() && !reviewStale()) {
+      setPanel("reviewChanges");
+      setError("");
+      return;
+    }
     const local=clone(draft()!);
     const review=await request<{definition:Definition;changes:DefinitionChange[];conflicts:DefinitionChange[]}>(`/workflows/${id}/review-edits`,{expected_revision:latest.revision,base:draftBase(),draft:local});
     if(disposed || flow()?.id!==id)return;
@@ -990,16 +998,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   async function openSchedule() {
     const id = flow()?.id;
     if (!id) return;
-    const current = await request<Schedule | null>(`/workflows/${id}/schedule`);
-    if (current) {
-      setSchedule(current);
-      const ms = current.cadence.interval_ms ?? 3600000;
-      setIntervalUnit(
-        ms % 3600000 === 0 ? 3600000 : ms % 60000 === 0 ? 60000 : 1000,
-      );
-    } else setSchedule((s) => ({ ...s, id, revision: 0, enabled: false }));
-    setPreview([]);
-    setScheduleHistory(await request(`/workflows/${id}/schedule-history`));
+    const [current, history] = await Promise.all([
+      request<Schedule | null>(`/workflows/${id}/schedule`),
+      request<ReturnType<typeof scheduleHistory>>(`/workflows/${id}/schedule-history`),
+    ]);
+    if (disposed || flow()?.id !== id) return;
+    // Reopening a temporary dialog must not replace unsaved cadence edits.
+    if (schedule().id !== id) {
+      setSchedule(current ?? { ...initialSchedule, id });
+      const ms = current?.cadence.interval_ms ?? 3600000;
+      setIntervalUnit(ms % 3600000 === 0 ? 3600000 : ms % 60000 === 0 ? 60000 : 1000);
+      setPreview([]);
+    }
+    setScheduleHistory(history);
     setPanel("schedule");
   }
   async function saveSchedule(enabled: boolean) {
@@ -1635,21 +1646,14 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               </>}</Show>
             </section>
           </main>
-          <Show when={displayedInspector()} keyed>
-            <FloatingWindow
+          <FloatingWindow
               open={inspectorOpen()}
               onOpenChange={(open) => {
                 if (!open) setInspector("");
               }}
               boundary={boundary()}
-              title={t(displayedInspector() === "workflow" ? "settings" : "editStep")}
-              titleIcon={
-                displayedInspector() === "workflow" ? (
-                  <SlidersHorizontal size={15} />
-                ) : undefined
-              }
+              title={t("editStep")}
               titleContent={
-                displayedInspector() === "node" ? (
                   <Dropdown
                     triggerAriaLabel={t("kind")}
                     disabled={!canEdit()}
@@ -1671,14 +1675,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     }
                     onSelect={(kind) => setKind(kind as FlowNode["kind"])}
                   />
-                ) : undefined
               }
               maximizable={false}
               defaultPosition={{
                 x: Math.max(16, (boundary()?.clientWidth || 1200) - 472),
                 y: 16,
               }}
-              defaultSize={{ width: 440, height: displayedInspector() === "workflow" ? 460 : 620 }}
+              defaultSize={{ width: 440, height: 620 }}
               minSize={{ width: 280, height: 280 }}
               compactBelow={560}
               viewportInsets={{ top: 12, right: 12, left: 12, bottom: 84 }}
@@ -1688,7 +1691,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 restore: t("restore"),
               }}
               class="automation-inspector-window"
-              footer={<Show when={displayedInspector() === "node"}><div class="automation-inspector-actions"><Button variant="ghost" size="sm" disabled={flowerDisabled()} onClick={() => void prepareAsk({ kind: "node", id: selected() })()}><FlowerIcon size={16} />{t("askFlower")}</Button><Button variant="ghost-destructive" size="icon" aria-label={t("remove")} title={t("remove")} disabled={!canEdit()} onClick={() => remove()}><Trash2 size={15} /></Button></div></Show>}
+              footer={<div class="automation-inspector-actions"><Button variant="ghost" size="sm" disabled={flowerDisabled()} onClick={() => void prepareAsk({ kind: "node", id: selected() })()}><FlowerIcon size={16} />{t("askFlower")}</Button><Button variant="ghost-destructive" size="icon" aria-label={t("remove")} title={t("remove")} disabled={!canEdit()} onClick={() => remove()}><Trash2 size={15} /></Button></div>}
               zIndex={20}
             >
               <aside class="automation-editor">
@@ -1696,7 +1699,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   class="automation-editor-fields"
                   disabled={!props.canWrite}
                 >
-                  <Show when={displayedInspector() === "node" && inspectedNode()}>
+                  <Show when={inspectedNode()}>
                     <fieldset
                       class="automation-editor-fields"
                       disabled={!!flow()?.plugin}
@@ -2173,16 +2176,38 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </Show>
                     </fieldset>
                   </Show>
-                  <Show when={displayedInspector() === "workflow"}>
-                    <AutomationWorkflowSettings definition={draft()!} models={options().models}
-                      canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
-                      onEdit={edit} selectDirectory={props.selectDirectory}
-                      onFlower={() => { setInspector(""); void action(design); }} />
-                  </Show>
                 </fieldset>
               </aside>
             </FloatingWindow>
-          </Show>
+          <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
+            <Dialog
+              open={inspector() === "workflow" && !panel() && tab() === "canvas"}
+              onOpenChange={open => { if (!open) setInspector(""); }}
+              title={t("settings")}
+              closeLabel={t("close")}
+              escapeKeyPhase="bubble"
+              class="automation-settings-dialog max-w-[520px]"
+              contentClass="automation-dialog-content"
+              footer={<>
+                <Show when={error()}><p class="automation-dialog-error" role="alert">{error()}</p></Show>
+                <div class="automation-confirm-actions">
+                <Button variant="ghost" size="sm" onClick={() => setInspector("")}>{t("close")}</Button>
+                <Show when={props.canWrite && (dirty() || starterSession() || conflict())}>
+                  <Button size="sm" disabled={busy() || !ready()} onClick={() => void action(async () => {
+                    if (conflict()) { await reviewChanges(); setInspector(""); }
+                    else { await save(); if (!dirty() && !conflict()) setInspector(""); }
+                  })}>{conflict() ? versionCopy().review : i18n.t("common.actions.save")}</Button>
+                </Show>
+              </div></>}
+            >
+              <div class="automation-editor">
+                <AutomationWorkflowSettings definition={draft()!} models={options().models}
+                  canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
+                  onEdit={edit} selectDirectory={props.selectDirectory}
+                  onFlower={() => { setInspector(""); void action(design); }} />
+              </div>
+            </Dialog>
+          </DialogPlacementProvider>
           <Show when={flowerMounted() && props.renderFlower}>
             <AutomationFlowerPanel threadID={thread()} request={flowerRequest()} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
@@ -2200,38 +2225,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               }</Show>}
               />
           </Show>
-          <Show when={displayedPanel()} keyed>
-            <FloatingWindow
+          <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
+          <Show when={displayedPanel()}>
+            <Dialog
               open={!!panel()}
               onOpenChange={(open) => {
                 if (!open) closeGrant();
               }}
-              boundary={boundary()}
               title={displayedPanel() === "savedChanges" ? editCopy().changes : displayedPanel() === "grant" ? publicationReady() && runnable() ? actionCopy().publishedReady : versionCopy().publish : t(displayedPanel())}
-              titleIcon={
-                displayedPanel() === "schedule" ? (
-                  <Clock size={16} />
-                ) : (
-                  <Check size={16} />
-                )
-              }
-              defaultPosition={{
-                x: Math.max(16, (boundary()?.clientWidth || 1200) - (changesPanel() ? 644 : 432)),
-                y: 16,
-              }}
-              defaultSize={{ width: changesPanel() ? 620 : 408, height: 580 }}
-              minSize={{ width: 300, height: 300 }}
-              compactBelow={560}
-              viewportInsets={{ top: 12, right: 12, left: 12, bottom: 12 }}
-              labels={{
-                close: t("close"),
-                maximize: t("expand"),
-                restore: t("restore"),
-              }}
-              class="automation-control-window"
-              maximizable={false}
-              footer={
-                displayedPanel() === "grant" ? (
+              closeLabel={t("close")}
+              escapeKeyPhase="bubble"
+              class={`automation-control-dialog ${changesPanel() ? "max-w-[620px]" : "max-w-[440px]"}`}
+              contentClass="automation-dialog-content"
+              footer={<>
+                <Show when={error()}><p class="automation-dialog-error" role="alert">{error()}</p></Show>
+                {displayedPanel() === "grant" ? (
                   <div class="automation-panel-footer">
                     <Button
                       variant="default"
@@ -2282,9 +2290,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     <Button class="automation-panel-primary" size="sm" disabled={busy() || !props.canWrite || !ready()} onClick={() => conflict() ? void action(reviewChanges) : runnable() ? void action(runNow) : openGrant()}>{conflict() ? versionCopy().review : runnable() ? actionCopy().startVersion : actionCopy().continuePublish}</Button>
                     <Button variant="ghost" size="sm" disabled={busy() || dirty() || !props.canWrite} onClick={() => void action(undoSavedEdit)}><Undo2 size={14}/>{editCopy().undo}</Button>
                   </div>
-                ) : undefined
-              }
-              zIndex={30}
+                ) : undefined}
+              </>}
             >
               <aside class="automation-side-panel">
                 <Show when={displayedPanel() === "savedChanges" && editReceipt()}>
@@ -2594,15 +2601,18 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   </fieldset></div>
                 </Show>
               </aside>
-            </FloatingWindow>
+            </Dialog>
           </Show>
+          </DialogPlacementProvider>
           <Show when={!starterSession()}><AutomationVersions open={versionsOpen()} ready={ready()} workflow={flow()!} draft={draft()!} boundary={boundary()} locale={i18n.locale()} t={t} storageKey={props.storageKey}
             busy={busy()} dirty={dirty()} canRestore={canEdit() && !conflict()} prepareLabel={conflict() ? versionCopy().review : actionCopy().saveFirst} canPrepare={canEdit() && (dirty() || conflict())} onPrepare={() => void action(async () => { if (conflict()) { setVersionsOpen(false); await reviewChanges(); } else await save(); })} onClose={() => setVersionsOpen(false)} onRestore={version => action(() => restoreVersion(version))}/></Show>
-          <AutomationRunInput open={runInputOpen()} busy={busy()} definition={draft()} t={t} requiredMessage={actionCopy().requiredInput} onClose={() => setRunInputOpen(false)} onRun={(entry, input) => void action(() => runNow({ entry, input }))} />
+          <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
+          <AutomationRunInput open={runInputOpen()} busy={busy()} error={error()} definition={draft()} t={t} requiredMessage={actionCopy().requiredInput} onClose={() => setRunInputOpen(false)} onRun={(entry, input) => void action(() => runNow({ entry, input }))} />
+          </DialogPlacementProvider>
 
         </div>
       </Show>
-      <DialogPlacementProvider mode="global"><Dialog open={!!archiveTarget()} closeLabel={t("close")} onOpenChange={open => { if (!open) setArchiveTarget(undefined); }} title={t("delete")}
+      <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}><Dialog open={!!archiveTarget()} closeLabel={t("close")} onOpenChange={open => { if (!open) setArchiveTarget(undefined); }} title={t("delete")}
         footer={<div class="automation-confirm-actions"><Button variant="ghost" disabled={busy()} onClick={() => setArchiveTarget(undefined)}>{i18n.t("common.actions.cancel")}</Button>
           <Button variant="destructive" disabled={busy() || !props.canWrite || !ready()} onClick={() => void action(async () => {
             const target = archiveTarget(); if (!target) return;
@@ -2614,7 +2624,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           })}>{t("delete")}</Button></div>}>
         <div class="automation-confirm-copy"><strong>{archiveTarget()?.definition.title}</strong><p>{t("deleteHelp")}</p></div>
       </Dialog></DialogPlacementProvider>
-      <Show when={error()}>
+      <Show when={error() && !panel() && inspector() !== "workflow" && !runInputOpen()}>
         <div class="automation-error" role="alert">
           <span>{error()}</span>
           <Button
