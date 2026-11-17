@@ -3657,6 +3657,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		err = errors.Join(err, r.settleTerminalStartFailure(startRequest, err))
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal process could not start: " + err.Error(), Retryable: false}
 	}
+	defer close(proc.initialResultReady)
 	if activityUpdater != nil {
 		proc.mu.Lock()
 		snapshot := proc.snapshotLocked(activityPayloadStringLimit)

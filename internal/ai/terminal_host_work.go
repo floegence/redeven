@@ -75,6 +75,8 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		return fltools.BuildOutputProjection(fltools.Result{Text: text}, policy).VisibleText, true, nil
 	}
 	req.Complete = func(p *terminalProcess) error {
+		// Initial PTY input can still report failure after the process exits.
+		<-p.initialResultReady
 		p.mu.Lock()
 		snapshot := p.snapshotLocked(terminalProcessTailCapBytes)
 		// Activity is a preview. Select complete UTF-8 chunks independently of
