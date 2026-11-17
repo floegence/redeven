@@ -508,7 +508,9 @@
     "fileUnavailable": "所選儲藏中已不存在此檔案。"
   },
   "shell": {
-    "navigation": { "stickyNote": "便箋" },
+    "navigation": {
+      "stickyNote": "便箋"
+    },
     "mobileTools": {
       "more": "更多",
       "search": "搜尋與命令",
@@ -7524,7 +7526,7 @@
         "canvasTools": "畫布工具",
         "fit": "符合畫布",
         "phone": "手機寬度",
-        "commentHint": "按右鍵留言，讓 Flower 修改",
+        "commentHint": "進入評論模式",
         "comment": "留言",
         "commentPlaceholder": "你希望 Flower 如何修改這裡？",
         "sendComment": "讓 Flower 修改",
@@ -7553,7 +7555,20 @@
         "preparingScreenshot": "正在準備截圖…",
         "captureFailed": "無法擷取此預覽，請重試或上傳 PNG 截圖。",
         "captureCurrentTab": "請選擇目前的瀏覽器分頁以擷取預覽。",
-        "panImage": "平移圖片"
+        "panImage": "平移圖片",
+        "comments": "評論",
+        "commentNumber": "評論 {number}",
+        "sendComments": "傳送評論（{count}）",
+        "addComment": "新增評論",
+        "removeComment": "刪除評論 {number}",
+        "imageRegion": "影像區域",
+        "commentMode": "評論模式",
+        "exitCommentMode": "結束評論模式",
+        "selectCommentHint": "按一下選取元素，拖曳框選區域",
+        "frozenCommentHint": "已凍結螢幕截圖 · 按一下或拖曳以新增評論",
+        "placeCommentHint": "在螢幕截圖上按一下或拖曳，選擇評論位置。",
+        "commentsIncomplete": "請為每則評論填寫內容後再傳送。",
+        "commentLimit": "這張螢幕截圖已有 20 則評論，請先刪除一則再新增。"
       },
       "addPlugin": "新增外掛"
     },

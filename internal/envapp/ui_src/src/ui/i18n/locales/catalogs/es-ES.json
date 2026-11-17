@@ -508,7 +508,9 @@
     "fileUnavailable": "Este archivo ya no está disponible en el guardado provisional seleccionado."
   },
   "shell": {
-    "navigation": { "stickyNote": "Nota adhesiva" },
+    "navigation": {
+      "stickyNote": "Nota adhesiva"
+    },
     "mobileTools": {
       "more": "Más",
       "search": "Búsqueda y comandos",
@@ -7528,7 +7530,7 @@
         "canvasTools": "Herramientas del lienzo",
         "fit": "Ajustar al lienzo",
         "phone": "Ancho de móvil",
-        "commentHint": "Clic derecho para comentar",
+        "commentHint": "Entrar en modo de comentarios",
         "comment": "Comentario",
         "commentPlaceholder": "¿Qué quieres que Flower cambie aquí?",
         "sendComment": "Pedir cambios a Flower",
@@ -7557,7 +7559,20 @@
         "preparingScreenshot": "Preparando captura…",
         "captureFailed": "No se pudo capturar la vista previa. Reintenta o sube una captura PNG.",
         "captureCurrentTab": "Selecciona esta pestaña para capturar la vista previa.",
-        "panImage": "Desplazar imagen"
+        "panImage": "Desplazar imagen",
+        "comments": "Comentarios",
+        "commentNumber": "Comentario {number}",
+        "sendComments": "Enviar comentarios ({count})",
+        "addComment": "Añadir comentario",
+        "removeComment": "Eliminar comentario {number}",
+        "imageRegion": "Área de imagen",
+        "commentMode": "Modo de comentarios",
+        "exitCommentMode": "Salir del modo de comentarios",
+        "selectCommentHint": "Haz clic en un elemento o arrastra para seleccionar un área",
+        "frozenCommentHint": "Captura fija · Haz clic o arrastra para comentar",
+        "placeCommentHint": "Haz clic o arrastra sobre la captura para colocar un comentario.",
+        "commentsIncomplete": "Escribe el texto de cada comentario antes de enviarlos.",
+        "commentLimit": "Esta captura tiene 20 comentarios. Elimina uno para añadir otro."
       },
       "addPlugin": "Añadir plugin"
     },

@@ -26,7 +26,7 @@ vi.mock('./PluginAuthorPreview', () => ({ PluginAuthorPreview: (props: PreviewPr
 let dispose: (() => void) | undefined;
 let release: (() => void) | undefined;
 const id = 'canvas-comment-fixture';
-beforeEach(async () => { await page.viewport(1280, 800); });
+beforeEach(async () => { document.documentElement.classList.remove('light', 'dark'); await page.viewport(1280, 800); });
 afterEach(async () => { dispose?.(); release?.(); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); writeStoredLanguagePreference('en-US'); await removePluginComposer(id); surface.opens = 0; surface.closes = 0; surface.current = true; delete window.redevenDesktopShell; removeUIStorageItem('redeven.plugin-creation.conversation-width.v1'); removeUIStorageItem('redeven.plugin-creation.preview-version:author-1'); await page.viewport(1280, 800); });
 function mount(title = 'Focus Timer', pendingUpdate = false) {
   const warn = console.warn;
@@ -67,6 +67,10 @@ function select(host: HTMLElement, point = { x: .3, y: .4 }) {
     target: { tag: 'button', role: '', text: 'Start', selector: 'button:nth-of-type(1)', bounds: { x: .2, y: .3, width: .2, height: .1 } },
   });
 }
+async function firstCapture() {
+  const value = (await loadPluginComment(id))!;
+  return { ...value.capture!, annotation: value.comments[0].annotation };
+}
 it('opens a compact comment with an already annotated screenshot attachment at the selected point', async () => {
   await page.viewport(1280, 800);
   const { host } = mount();
@@ -75,14 +79,14 @@ it('opens a compact comment with an already annotated screenshot attachment at t
   const before = frame.getBoundingClientRect();
   select(host, { x: .3, y: .4 });
   await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
-  const saved = (await loadPluginComment(id))!.capture!;
+  const saved = (await firstCapture());
   expect(saved.annotation?.kind).toBe('point');
   expect(saved.annotation?.x).toBeCloseTo(saved.width * .3, 5);
   expect(saved.annotation?.y).toBeCloseTo(saved.height * .4, 5);
   const card = document.querySelector<HTMLElement>('.plugin-snapshot-comment')!;
   expect(card.getBoundingClientRect().width).toBeLessThanOrEqual(420);
   expect(card.getBoundingClientRect().height).toBeLessThan(360);
-  expect(document.querySelector('[data-floe-image-annotation]')).toBeNull();
+  expect(document.querySelector('.plugin-comment-detail [data-floe-image-annotation]')).toBeNull();
   expect(frame.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
   expect(document.activeElement).toBe(card.querySelector('textarea'));
 });
@@ -143,7 +147,7 @@ it.each([320, 390].flatMap(width => [false, true].map(pendingUpdate => ({ width,
   }
   await page.getByRole('button', { name: 'More actions', exact: true }).click();
   await page.getByText('Comment', { exact: true }).click();
-  await expect.element(page.getByRole('dialog', { name: 'Comment', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('region', { name: 'Comment mode', exact: true })).toBeVisible();
   await expect.element(page.getByRole('tab', { name: 'Preview', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
 it.each(['de-DE', 'fr-FR', 'ru-RU', 'zh-CN'] as const)('retains readable title space and touch controls at 320 px in %s', async locale => {
@@ -165,7 +169,7 @@ async function selectFrozen(host: HTMLElement) {
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   select(host);
   await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment', exact: true })).toBeVisible();
-  const capture = (await loadPluginComment(id))!.capture!;
+  const capture = (await firstCapture());
   const bitmap = await createImageBitmap(capture.original);
   const pixels = document.createElement('canvas'); pixels.width = bitmap.width; pixels.height = bitmap.height;
   const paint = pixels.getContext('2d')!; paint.drawImage(bitmap, 0, 0); bitmap.close();
@@ -181,7 +185,7 @@ async function selectFrozen(host: HTMLElement) {
   expect(capture.annotation?.kind).toBe('point');
   expect(capture.annotation?.x).toBeCloseTo(capture.width * .3, 5);
   expect(capture.annotation?.y).toBeCloseTo(capture.height * .4, 5);
-  expect(document.querySelector('[data-floe-image-annotation]')).toBeNull();
+  expect(document.querySelector('.plugin-comment-detail [data-floe-image-annotation]')).toBeNull();
 }
 
 it.each([390, 1280])('sends one immutable annotated WebGL screenshot comment at %ipx and retains the live frame', async width => {
@@ -191,25 +195,25 @@ it.each([390, 1280])('sends one immutable annotated WebGL screenshot comment at 
   if (width < 720) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
   const frame = host.querySelector('iframe');
   await selectFrozen(host);
-  const selected = (await loadPluginComment(id))!.capture!;
+  const selected = (await firstCapture());
   expect(selected.annotation?.kind).toBe('point');
   expect(selected.original.size).toBeGreaterThan(500);
   await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Make this clock stable');
   await page.getByRole('button', { name: 'View or adjust screenshot' }).click();
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
-  expect((await loadPluginComment(id))!.capture!.annotation).toEqual(selected.annotation);
+  expect((await loadPluginComment(id))!.comments[0].annotation).toEqual(selected.annotation);
   await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Close comment' }).click();
   await page.getByRole('button', { name: 'Ask Flower to change', exact: true }).click();
   await expect.poll(() => submit.mock.calls.length).toBe(1);
   const input = submit.mock.calls[0][0];
-  expect(input.prompt).toBe('Make this clock stable');
+  expect(input.prompt).toBe('[1] Make this clock stable');
   expect(input.files).toHaveLength(2);
   const item = input.context!.context[0];
   if (item.kind !== 'text_snapshot') throw new Error('Expected screenshot reference');
   const visual = JSON.parse(item.content).visual_comment;
   expect(await screenshotSHA256(input.files![0])).toBe(visual.annotated_sha256);
   expect(await screenshotSHA256(input.files![1])).toBe(visual.original_sha256);
-  expect(visual).toMatchObject({ artifact_id: 'artifact-1', version: '0.1.0', annotation: selected.annotation, original_sha256: selected.sha256 });
+  expect(visual).toMatchObject({ artifact_id: 'artifact-1', version: '0.1.0', comments: [{ marker: 1, annotation: selected.annotation }], original_sha256: selected.sha256 });
   const decoded = await createImageBitmap(input.files![0]);
   expect(decoded.width).toBe(selected.width); expect(decoded.height).toBe(selected.height); decoded.close();
   expect(host.querySelector('iframe')).toBe(frame); expect(surface.closes).toBe(0);
@@ -219,33 +223,35 @@ it.each([390, 1280])('sends one immutable annotated WebGL screenshot comment at 
 it('adjusts the attached screenshot only when opened and returns to the same comment', async () => {
   const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(host);
   await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Keep this comment');
-  const original = (await loadPluginComment(id))!.capture!;
+  const original = (await firstCapture());
   await page.getByRole('button', { name: 'View or adjust screenshot' }).click();
   await expect.poll(() => document.querySelector('.plugin-comment-detail')?.closest('[data-floe-dialog-overlay-root]')?.getAttribute('data-floating-presence')).toBe('open');
   await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number }) => Promise<void> }).selectPluginScreenshotPoint({ x: .65, y: .55 });
-  await expect.poll(async () => (await loadPluginComment(id))?.capture?.annotation?.x).toBeCloseTo(original.width * .65, 0);
-  await expect.poll(async () => (await loadPluginComment(id))?.capture?.annotation?.y).toBeCloseTo(original.height * .55, 0);
+  await expect.poll(async () => (await loadPluginComment(id))?.comments[0].annotation?.x).toBeCloseTo(original.width * .65, 0);
+  await expect.poll(async () => (await loadPluginComment(id))?.comments[0].annotation?.y).toBeCloseTo(original.height * .55, 0);
   await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Close comment' }).click();
   await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('Keep this comment');
   await expect.poll(() => document.querySelector('.plugin-comment-detail')).toBeNull();
   expect(document.activeElement).toBe(document.querySelector('.plugin-snapshot-comment textarea'));
-  expect((await loadPluginComment(id))!.capture!.sha256).toBe(original.sha256);
+  expect((await firstCapture()).sha256).toBe(original.sha256);
   expect(submit).not.toHaveBeenCalled();
 });
 
-it('attaches the entire preview from the toolbar without inventing a selected point', async () => {
+it('enters inspection from the toolbar without capturing or opening the editor', async () => {
   mount(); await expect.poll(() => surface.opens).toBe(1);
+  const capture = vi.spyOn(window.redevenDesktopShell!, 'captureScreenshot');
   await page.getByRole('button', { name: 'Comment', exact: true }).click();
-  await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
-  const capture = (await loadPluginComment(id))!.capture!;
-  expect(capture.annotation).toEqual({ kind: 'rectangle', x: 0, y: 0, width: capture.width, height: capture.height });
-  await expect.element(page.getByText('Entire preview', { exact: true })).toBeVisible();
-  expect(document.querySelector('[data-floe-image-annotation]')).toBeNull();
+  expect(surface.props!.selectionEnabled).toBe(true);
+  expect(capture).not.toHaveBeenCalled();
+  expect(document.querySelector('.plugin-snapshot-comment')).toBeNull();
+  await expect.element(page.getByRole('region', { name: 'Comment mode' })).toBeVisible();
+  await page.getByRole('button', { name: 'Exit comment mode' }).click();
+  expect(surface.props!.selectionEnabled).toBe(false);
 });
 
 it('keeps an existing screenshot draft without annotation available for review and completion', async () => {
   const first = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(first.host);
-  const capture = (await loadPluginComment(id))!.capture!;
+  const capture = (await firstCapture());
   dispose?.(); release?.(); first.host.remove();
   await savePluginComment(id, { schema: 1, text: 'Finish this retained comment', capture: { ...capture, annotation: undefined } });
   const second = mount();
@@ -256,7 +262,7 @@ it('keeps an existing screenshot draft without annotation available for review a
   await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number }) => Promise<void> }).selectPluginScreenshotPoint({ x: .5, y: .5 });
   await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Close comment' }).click();
   await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
-  expect((await loadPluginComment(id))!.capture!.sha256).toBe(capture.sha256);
+  expect((await firstCapture()).sha256).toBe(capture.sha256);
   expect(second.submit).not.toHaveBeenCalled();
 });
 
@@ -268,11 +274,21 @@ it('maps the selected point into the visible screenshot when the preview extends
   expect(bounds.bottom).toBeGreaterThan(innerHeight);
   select(host);
   await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
-  const capture = (await loadPluginComment(id))!.capture!;
+  const capture = (await firstCapture());
   const left = Math.max(0, Math.floor(bounds.left)), top = Math.max(0, Math.floor(bounds.top));
   const width = Math.min(innerWidth, Math.ceil(bounds.right)) - left, height = innerHeight - top;
   expect(capture.annotation?.x).toBeCloseTo((bounds.left + bounds.width * .3 - left) / width * capture.width, 5);
   expect(capture.annotation?.y).toBeCloseTo((bounds.top + bounds.height * .4 - top) / height * capture.height, 5);
+});
+
+it('rejects a contextual point outside the captured pixels instead of moving its marker to an edge', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  host.style.height = '1200px';
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  select(host, { x: .5, y: .95 });
+  await expect.element(page.getByRole('alert')).toHaveTextContent('Could not capture');
+  expect((await loadPluginComment(id))?.capture).toBeUndefined();
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeDisabled();
 });
 
 it('keeps capture failure compact and refuses a point from a resized preview', async () => {
@@ -286,7 +302,7 @@ it('keeps capture failure compact and refuses a point from a resized preview', a
   await expect.element(page.getByRole('alert')).toHaveTextContent('Could not capture');
   expect(capture).not.toHaveBeenCalled();
   expect(document.querySelector('.plugin-snapshot-comment')!.getBoundingClientRect().height).toBeLessThan(360);
-  expect(document.querySelector('[data-floe-image-annotation]')).toBeNull();
+  expect(document.querySelector('.plugin-comment-detail [data-floe-image-annotation]')).toBeNull();
   await page.getByRole('button', { name: 'Retake screenshot' }).click();
   await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
 });
@@ -298,13 +314,13 @@ it('retains source pixels and original coordinates across resize, close and draf
   await page.getByRole('button', { name: 'Phone width', exact: true }).click();
   select(first.host);
   await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
-  expect((await loadPluginComment(id))!.capture!.annotation).toEqual(saved.capture!.annotation);
+  expect((await loadPluginComment(id))!.comments[0].annotation).toEqual(saved.comments[0].annotation);
   await page.getByRole('button', { name: 'Close comment', exact: true }).click();
   dispose?.(); release?.(); first.host.remove();
   const second = mount();
   await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('Retained image comment');
   await expect.element(page.getByRole('button', { name: 'Ask Flower to change' })).toBeEnabled();
-  expect((await loadPluginComment(id))!.capture!.sha256).toBe(saved.capture!.sha256);
+  expect((await firstCapture()).sha256).toBe(saved.capture!.sha256);
   expect(second.submit).not.toHaveBeenCalled();
 });
 
@@ -312,13 +328,13 @@ it('retakes without reusing coordinates or losing text and preserves the old fra
   const {host}=mount(); await expect.poll(()=>surface.opens).toBe(1); await selectFrozen(host);
   await page.getByRole('textbox', {name:'What would you like Flower to change?'}).fill('Keep the description');
   await page.getByRole('button', {name:'Retake screenshot'}).click();
-  await expect.poll(async()=> (await loadPluginComment(id))?.capture?.annotation?.kind).toBe('rectangle');
+  await expect.poll(async()=> (await loadPluginComment(id))?.comments[0].annotation?.kind).toBe('rectangle');
   await expect.element(page.getByRole('button', {name:'Ask Flower to change'})).toBeEnabled();
-  const original=(await loadPluginComment(id))!.capture!;
+  const original=(await firstCapture());
   window.redevenDesktopShell!.captureScreenshot=async()=>{throw new Error('Capture failure');};
   await page.getByRole('button', {name:'Retake screenshot'}).click();
   await expect.poll(() => document.querySelector('.plugin-snapshot-error')?.textContent).toContain('Could not capture');
-  expect((await loadPluginComment(id))!.capture!.sha256).toBe(original.sha256);
+  expect((await firstCapture()).sha256).toBe(original.sha256);
   await expect.element(page.getByRole('textbox', {name:'What would you like Flower to change?'})).toHaveValue('Keep the description');
 });
 
@@ -327,10 +343,10 @@ it('retains a frozen draft when another context-menu event arrives and rejects e
   surface.current = false; select(host);
   expect(document.querySelector('.plugin-snapshot-comment')).toBeNull();
   surface.current = true; await selectFrozen(host);
-  const saved = (await loadPluginComment(id))!.capture!;
+  const saved = (await firstCapture());
   select(host, { x: .8, y: .8 });
-  expect((await loadPluginComment(id))!.capture!.annotation).toEqual(saved.annotation);
-  expect((await loadPluginComment(id))!.capture!.sha256).toBe(saved.sha256);
+  expect((await loadPluginComment(id))!.comments[0].annotation).toEqual(saved.annotation);
+  expect((await firstCapture()).sha256).toBe(saved.sha256);
 });
 
 it('keeps keyboard composition unsent and submits the confirmed frame with the explicit shortcut', async () => {
@@ -346,13 +362,13 @@ it('keeps keyboard composition unsent and submits the confirmed frame with the e
 
 it('uploads a reviewed PNG when browser capture is unavailable and clears the old selection', async () => {
   const { host } = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(host);
-  const capture = (await loadPluginComment(id))!.capture!;
+  const capture = (await firstCapture());
   delete window.redevenDesktopShell;
   const files = new DataTransfer(); files.items.add(new File([capture.original], 'review.png', { type: 'image/png' }));
   const input = document.querySelector<HTMLInputElement>('.plugin-snapshot-comment input[type=file]')!;
   input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
   await expect.poll(async () => (await loadPluginComment(id))?.capture?.source).toBe('upload');
-  const uploaded = (await loadPluginComment(id))!.capture!;
+  const uploaded = (await firstCapture());
   expect(uploaded.sha256).toBe(capture.sha256); expect(uploaded.annotation).toEqual({ kind: 'rectangle', x: 0, y: 0, width: uploaded.width, height: uploaded.height });
 });
 
@@ -363,7 +379,7 @@ it('rejects a late screenshot after close and retains the comment text', async()
   select(host);await expect.poll(()=>Boolean(complete)).toBe(true);
   await page.getByRole('textbox', {name:'What would you like Flower to change?'}).fill('Do not lose this');
   await page.getByRole('button', {name:'Close comment'}).click();complete({png:new Uint8Array([1])});
-  await expect.poll(async()=> (await loadPluginComment(id))?.text).toBe('Do not lose this');
+  await expect.poll(async()=> (await loadPluginComment(id))?.comments[0].text).toBe('Do not lose this');
   expect((await loadPluginComment(id))!.capture).toBeUndefined();
 });
 
@@ -460,8 +476,150 @@ it('defers a new preview while a canvas comment is being edited', async () => {
   await expect.poll(() => observed, { timeout: 6000 }).toBeGreaterThan(0);
   expect(applied).toBe(false);
   expect(surface.closes).toBe(0);
-  await page.getByRole('button', { name: 'Close comment', exact: true }).click();
+  await page.getByRole('button', { name: 'Exit comment mode', exact: true }).click();
   await expect.poll(() => applied).toBe(true);
   await expect.poll(() => surface.opens).toBe(2);
-  expect((await loadPluginComment(id))?.text).toBe('Keep this target while I describe the change');
+  expect((await loadPluginComment(id))?.comments[0].text).toBe('Keep this target while I describe the change');
+});
+
+function selectionEvent(host: HTMLElement, phase: 'hover' | 'select' | 'cancel', region = false) {
+  const frame = host.querySelector('iframe')!;
+  const bounds = { x: .2, y: .3, width: .2, height: .1 };
+  surface.props!.onSelection!({ sequence: ++surface.sequence, frameGenerationId: 'frame_current', surfaceHandle: 'surface_current', isCurrent: () => surface.current,
+    phase, point: { x: .3, y: .4 }, viewport: { width: frame.clientWidth, height: frame.clientHeight },
+    bounds: phase === 'cancel' ? null : bounds,
+    target: region || phase === 'cancel' ? null : { tag: 'button', role: 'button', text: 'Start', selector: 'button:nth-of-type(1)', bounds },
+  });
+}
+
+it('previews hovered DOM bounds before selection and clears them on Escape or stale events', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  selectionEvent(host, 'hover');
+  const highlight = host.querySelector<HTMLElement>('[data-plugin-comment-hover]')!;
+  const frame = host.querySelector('iframe')!.getBoundingClientRect();
+  expect(highlight.textContent).toContain('button');
+  expect(highlight.getBoundingClientRect().width).toBeCloseTo(frame.width * .2, 0);
+  expect(highlight.getBoundingClientRect().left).toBeCloseTo(frame.left + frame.width * .2, 0);
+  expect(document.querySelector('.plugin-snapshot-comment')).toBeNull();
+  expect(await loadPluginComment(id)).toBeUndefined();
+  await page.screenshot({ path: '__screenshots__/comment-mode-hover.png' });
+  selectionEvent(host, 'cancel');
+  expect(host.querySelector('[data-plugin-comment-hover]')).toBeNull();
+  expect(surface.props!.selectionEnabled).toBe(false);
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  surface.current = false; selectionEvent(host, 'hover'); selectionEvent(host, 'select');
+  expect(host.querySelector('[data-plugin-comment-hover]')).toBeNull();
+  expect(document.querySelector('.plugin-snapshot-comment')).toBeNull();
+});
+
+it.each([false, true])('captures a selected target with DOM metadata only for an element (region=%s)', async region => {
+  const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  selectionEvent(host, 'select', region);
+  await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
+  const draft = (await loadPluginComment(id))!, comment = draft.comments[0];
+  expect(comment.annotation).toEqual({ kind: 'rectangle', x: expect.closeTo(draft.capture!.width * .2, 4), y: expect.closeTo(draft.capture!.height * .3, 4),
+    width: expect.closeTo(draft.capture!.width * .2, 4), height: expect.closeTo(draft.capture!.height * .1, 4) });
+  expect(Boolean(comment.target)).toBe(!region);
+  expect(surface.props!.selectionEnabled).toBe(false);
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Refine this region');
+  await page.getByRole('button', { name: 'Ask Flower to change', exact: true }).click();
+  await expect.poll(() => submit.mock.calls.length).toBe(1);
+  const context = submit.mock.calls[0][0].context!.context[0];
+  if (context.kind !== 'text_snapshot') throw new Error('Missing visual context');
+  const visual = JSON.parse(context.content).visual_comment;
+  expect(visual.comments[0].dom_target).toEqual(region ? undefined : { ...comment.target, bounds_coordinate_system: 'normalized-preview-viewport' });
+  expect(visual.comments[0].marker).toBe(1);
+});
+
+it.each([390, 1280].flatMap(width => ['light', 'dark'].map(theme => ({ width, theme }))))('sends multiple comments on one immutable image with matching numbered targets at $width px in $theme', async ({ width, theme }) => {
+  await page.viewport(width, 800);
+  document.documentElement.classList.add(theme);
+  const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  if (width < 720) {
+    await page.getByRole('button', { name: 'More actions', exact: true }).click();
+    await page.getByText('Comment', { exact: true }).click();
+  } else await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  selectionEvent(host, 'select');
+  await expect.element(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Make this button prominent');
+  const initial = (await loadPluginComment(id))!;
+  await page.getByRole('button', { name: 'Add comment', exact: true }).click();
+  await expect.element(page.getByText('Click or drag on the screenshot to place a comment.')).toBeVisible();
+  // A new selection can start inside a previous region; only its numbered pin selects it.
+  await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number; end?: { x: number; y: number } }) => Promise<void> })
+    .selectPluginScreenshotPoint({ x: .25, y: .32, end: { x: .55, y: .6 } });
+  await page.getByRole('textbox', { name: 'Comment 2', exact: true }).fill('Increase the spacing here');
+  const saved = (await loadPluginComment(id))!;
+  expect(saved.comments).toHaveLength(2); expect(saved.comments[0].target).toBeDefined(); expect(saved.comments[1].target).toBeUndefined();
+  expect(saved.comments[1].annotation?.kind).toBe('rectangle');
+  expect(saved.capture!.sha256).toBe(initial.capture!.sha256);
+  expect([...document.querySelectorAll('.plugin-comment-detail svg text')].map(item => item.textContent).sort()).toEqual(['1', '2']);
+  await page.screenshot({ path: `__screenshots__/multi-comment-review-${width}-${theme}.png` });
+  const dialog = document.querySelector<HTMLElement>('.plugin-comment-detail')!;
+  expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+  expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+  if (theme === 'dark') {
+    await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Send comments (2)', exact: true }).click();
+  } else {
+    await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Close comment' }).click();
+    await page.getByRole('button', { name: 'Send comments (2)', exact: true }).click();
+  }
+  await expect.poll(() => submit.mock.calls.length).toBe(1);
+  const sent = submit.mock.calls[0][0]; expect(sent.files).toHaveLength(2);
+  expect(sent.prompt).toBe('[1] Make this button prominent\n\n[2] Increase the spacing here');
+  const item = sent.context!.context[0]; if (item.kind !== 'text_snapshot') throw new Error('Missing image context');
+  const visual = JSON.parse(item.content).visual_comment;
+  expect(visual.comments).toEqual(saved.comments.map((comment, index) => ({ marker: index + 1, text: comment.text, annotation: comment.annotation,
+    ...(comment.target ? { dom_target: { ...comment.target, bounds_coordinate_system: 'normalized-preview-viewport' } } : {}) })));
+  expect(await screenshotSHA256(sent.files![0])).toBe(visual.annotated_sha256);
+  expect(await screenshotSHA256(sent.files![1])).toBe(initial.capture!.sha256);
+  const bitmap = await createImageBitmap(sent.files![0]);
+  const rendered = document.createElement('canvas'); rendered.width = bitmap.width; rendered.height = bitmap.height;
+  const paint = rendered.getContext('2d')!; paint.drawImage(bitmap, 0, 0); bitmap.close();
+  for (const comment of saved.comments) {
+    const mark = comment.annotation!;
+    const pixel = paint.getImageData(Math.round(mark.x), Math.round(mark.y), 1, 1).data;
+    expect(pixel[0]).toBeGreaterThan(220); expect(pixel[1]).toBeGreaterThan(130); expect(pixel[2]).toBeLessThan(100);
+  }
+});
+
+it('edits, deletes and renumbers screenshot comments without replacing their source', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(host);
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('First comment');
+  const initial = (await loadPluginComment(id))!.capture!;
+  await page.getByRole('button', { name: 'Add comment', exact: true }).click();
+  await expect.element(page.getByText('Click or drag on the screenshot to place a comment.')).toBeVisible();
+  await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number }) => Promise<void> }).selectPluginScreenshotPoint({ x: .7, y: .6 });
+  await page.getByRole('textbox', { name: 'Comment 2', exact: true }).fill('Second comment');
+  await page.getByRole('button', { name: 'Remove comment 1', exact: true }).click();
+  await expect.element(page.getByRole('textbox', { name: 'Comment 1', exact: true })).toHaveValue('Second comment');
+  await page.getByRole('textbox', { name: 'Comment 1', exact: true }).fill('Retained second comment');
+  const saved = (await loadPluginComment(id))!;
+  expect(saved.comments).toHaveLength(1); expect(saved.comments[0].target).toBeUndefined();
+  expect(saved.capture!.sha256).toBe(initial.sha256);
+  expect([...document.querySelectorAll('.plugin-comment-detail svg text')].map(item => item.textContent)).toEqual(['1']);
+  await page.getByRole('dialog', { name: 'Screenshot', exact: true }).getByRole('button', { name: 'Close comment' }).click();
+  await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('Retained second comment');
+  await expect.element(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled();
+});
+
+it('adds a comment directly on the frozen preview and reopens an existing numbered pin', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(host);
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('First target');
+  const original = (await firstCapture()).sha256;
+  await page.getByRole('button', { name: 'Close comment', exact: true }).click();
+  await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number }) => Promise<void> }).selectPluginScreenshotPoint({ x: .75, y: .7 });
+  await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('');
+  await expect.element(page.getByRole('button', { name: 'Send comments (2)', exact: true })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Second target');
+  await page.getByRole('button', { name: 'Close comment', exact: true }).click();
+  await page.elementLocator(document.querySelector('.plugin-comment-frozen-canvas [data-annotation-index="0"] text')!).click();
+  await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('First target');
+  await expect.element(page.getByRole('button', { name: 'Send comments (2)', exact: true })).toBeEnabled();
+  const draft = (await loadPluginComment(id))!;
+  expect(draft.comments.map(comment => comment.text)).toEqual(['First target', 'Second target']);
+  expect(draft.capture!.sha256).toBe(original);
+  expect(document.querySelector('.plugin-comment-detail')).toBeNull();
 });

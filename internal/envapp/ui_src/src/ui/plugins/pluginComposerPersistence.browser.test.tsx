@@ -13,9 +13,9 @@ it('preserves the original screenshot bytes, version and exact rectangle through
   canvas.getContext('2d')!.fillRect(0, 0, 640, 360);
   const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!)));
   const original = new File([blob], 'original.png', { type: 'image/png', lastModified: 123 });
-  const comment: PluginCommentSnapshot = { schema: 1, text: 'Keep the selected roof', capture: {
+  const comment: PluginCommentSnapshot = { schema: 2, comments: [{ id: 'roof', text: 'Keep the selected roof', annotation: { kind: 'rectangle', x: 123.25, y: 45.5, width: 67.5, height: 89.25 } }, { id: 'sky', text: 'Keep the sky', annotation: { kind: 'point', x: 500, y: 20 } }], capture: {
     original, sha256: await screenshotSHA256(original), width: 640, height: 360, artifactID: 'village-build-7', generation: 4,
-    version: '0.1.7', capturedAt: '2026-11-11T00:00:00.000Z', source: 'capture', annotation: { kind: 'rectangle', x: 123.25, y: 45.5, width: 67.5, height: 89.25 },
+    version: '0.1.7', capturedAt: '2026-11-11T00:00:00.000Z', source: 'capture',
   } };
   const coordinator = createFlowerComposerDraftCoordinator();
   try {
@@ -24,7 +24,7 @@ it('preserves the original screenshot bytes, version and exact rectangle through
     await removePluginComposer(id);
     await restoreSessionRestartState(coordinator, state);
     const restored = (await loadPluginComment(id))!;
-    expect(restored).toMatchObject({ schema: 1, text: comment.text, capture: { ...comment.capture, original: expect.any(File) } });
+    expect(restored).toMatchObject({ schema: 2, comments: comment.comments, capture: { ...comment.capture, original: expect.any(File) } });
     expect(await screenshotSHA256(restored.capture!.original)).toBe(comment.capture!.sha256);
     expect(restored.capture!.original.lastModified).toBe(123);
     await expect(restoreSessionRestartState(coordinator, { ...state, files: [] })).rejects.toThrow('missing a comment screenshot');
@@ -71,8 +71,8 @@ it('rehydrates the origin cache from the bounded Desktop handoff before a later 
     await restoreSessionRestartState(restored, snapshot);
     expect((await loadPluginComposer(id))?.value.text).toBe(value.value.text);
     expect(await (await loadPluginComposer(id))?.files[0]?.file.text()).toBe('reference bytes');
-    expect((await loadPluginComment(id))?.text).toBe('Keep this canvas comment');
-    expect((await loadPluginComment(commentOnly))?.text).toBe('Independent comment');
+    expect((await loadPluginComment(id))?.comments[0].text).toBe('Keep this canvas comment');
+    expect((await loadPluginComment(commentOnly))?.comments[0].text).toBe('Independent comment');
     const cache = await capturePluginDraftsForRestart();
     await restorePluginDraftsAfterRestart(cache);
     expect((await capturePluginDraftsForRestart()).filter(entry => entry.id === id || entry.id === commentOnly)).toHaveLength(2);
@@ -92,6 +92,6 @@ it('removes only the deleted project composer and comment together', async () =>
     expect(await loadPluginComposer(id)).toBeUndefined();
     expect(await loadPluginComment(id)).toBeUndefined();
     expect((await loadPluginComposer(sibling))?.value.text).toBe('Unsent idea');
-    expect((await loadPluginComment(sibling))?.text).toBe('Another project review');
+    expect((await loadPluginComment(sibling))?.comments[0].text).toBe('Another project review');
   } finally { await removePluginComposer(id); await removePluginComposer(sibling); }
 });

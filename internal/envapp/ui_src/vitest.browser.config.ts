@@ -137,11 +137,15 @@ export default mergeConfig(viteConfig, defineConfig({
           if (!bounds) throw new Error('Plugin launcher fixture is unavailable');
           for (const point of points) await page.mouse.move(bounds.x + point.x * bounds.width / size.width, bounds.y + point.y * bounds.height / size.height);
         },
-        selectPluginScreenshotPoint: async ({ page }, point: { x: number; y: number }) => {
+        selectPluginScreenshotPoint: async ({ page }, point: { x: number; y: number; end?: { x: number; y: number } }) => {
           const frame = await frameForSelector(page, '[data-floe-image-annotation] svg');
-          const box = await frame.locator('[data-floe-image-annotation] svg').boundingBox();
+          const selector = await frame.locator('.plugin-comment-detail [data-floe-image-annotation] svg').count() ? '.plugin-comment-detail [data-floe-image-annotation] svg' : '[data-floe-image-annotation] svg';
+          const box = await frame.locator(selector).boundingBox();
           if (!box) throw new Error('Screenshot is unavailable');
-          await page.mouse.click(box.x + box.width * point.x, box.y + box.height * point.y);
+          if (point.end) {
+            await page.mouse.move(box.x + box.width * point.x, box.y + box.height * point.y); await page.mouse.down();
+            await page.mouse.move(box.x + box.width * point.end.x, box.y + box.height * point.end.y, { steps: 6 }); await page.mouse.up();
+          } else await page.mouse.click(box.x + box.width * point.x, box.y + box.height * point.y);
         },
         capturePluginScreenshot: async ({ page }, region: { x: number; y: number; width: number; height: number }) => {
           const frame = await frameForSelector(page, '.plugin-creation-preview-content iframe');

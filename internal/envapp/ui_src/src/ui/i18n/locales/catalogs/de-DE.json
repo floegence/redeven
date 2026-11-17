@@ -508,7 +508,9 @@
     "fileUnavailable": "Diese Datei ist im ausgewählten Stash nicht mehr verfügbar."
   },
   "shell": {
-    "navigation": { "stickyNote": "Haftnotiz" },
+    "navigation": {
+      "stickyNote": "Haftnotiz"
+    },
     "mobileTools": {
       "more": "Mehr",
       "search": "Suche und Befehle",
@@ -7528,7 +7530,7 @@
         "canvasTools": "Werkzeuge der Arbeitsfläche",
         "fit": "An Arbeitsfläche anpassen",
         "phone": "Smartphone-Breite",
-        "commentHint": "Rechtsklick zum Kommentieren",
+        "commentHint": "Kommentarmodus starten",
         "comment": "Kommentar",
         "commentPlaceholder": "Was soll Flower hier ändern?",
         "sendComment": "Mit Flower ändern",
@@ -7557,7 +7559,20 @@
         "preparingScreenshot": "Screenshot wird vorbereitet…",
         "captureFailed": "Aufnahme fehlgeschlagen. Erneut versuchen oder einen PNG-Screenshot hochladen.",
         "captureCurrentTab": "Diesen Browser-Tab auswählen, um die Vorschau aufzunehmen.",
-        "panImage": "Bild verschieben"
+        "panImage": "Bild verschieben",
+        "comments": "Kommentare",
+        "commentNumber": "Kommentar {number}",
+        "sendComments": "Kommentare senden ({count})",
+        "addComment": "Kommentar hinzufügen",
+        "removeComment": "Kommentar {number} entfernen",
+        "imageRegion": "Bildbereich",
+        "commentMode": "Kommentarmodus",
+        "exitCommentMode": "Kommentarmodus beenden",
+        "selectCommentHint": "Element anklicken oder Bereich durch Ziehen auswählen",
+        "frozenCommentHint": "Fixierter Screenshot · Klicken oder ziehen, um zu kommentieren",
+        "placeCommentHint": "Klicken oder ziehen Sie im Screenshot, um einen Kommentar zu platzieren.",
+        "commentsIncomplete": "Geben Sie vor dem Senden für jeden Kommentar einen Text ein.",
+        "commentLimit": "Dieser Screenshot enthält 20 Kommentare. Entfernen Sie einen, um einen weiteren hinzuzufügen."
       },
       "addPlugin": "Plugin hinzufügen"
     },

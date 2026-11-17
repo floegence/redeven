@@ -5,6 +5,7 @@ import {
   createReDevPluginSurfaceTransport,
   type FetchLike,
   type PluginSurfaceContextMenuEvent,
+  type PluginSurfaceSelectionEvent,
   type PluginSurfaceInteractionEvent,
 } from '@floegence/redevplugin-ui';
 import { PluginSurfaceBody } from './PluginSurfaceFrame';
@@ -25,6 +26,8 @@ export function PluginAuthorPreview(props: {
   refreshInventory: () => Promise<boolean>;
   onError: (error: unknown) => void;
   onContextMenu?: (event: PluginSurfaceContextMenuEvent) => void;
+  onSelection?: (event: PluginSurfaceSelectionEvent) => void;
+  selectionEnabled?: boolean;
   onInteraction?: (event: PluginSurfaceInteractionEvent) => void;
   registerClose: (close: (() => Promise<boolean>) | null) => void;
 }): JSX.Element {
@@ -64,6 +67,8 @@ export function PluginAuthorPreview(props: {
         registerClose={props.registerClose}
         onRetirementError={props.onError}
         onContextMenu={props.onContextMenu}
+        onSelection={props.onSelection}
+        selectionEnabled={props.selectionEnabled}
         onInteraction={props.onInteraction}
       />
       <PluginConfirmationDialog queue={confirmations} />

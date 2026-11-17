@@ -21,6 +21,12 @@ import (
 )
 
 func TestPluginCommentImagesReachProviderAndRetainOriginalsAfterRestart(t *testing.T) {
+	for _, schema := range []int{1, 2} {
+		t.Run(fmt.Sprint(schema), func(t *testing.T) { testPluginCommentImagesReachProvider(t, schema) })
+	}
+}
+
+func testPluginCommentImagesReachProvider(t *testing.T, schema int) {
 	// Different pixels make image order and original/annotation confusion observable.
 	sources := make([][]byte, 2)
 	prepared := make([]string, 2)
@@ -53,7 +59,16 @@ func TestPluginCommentImagesReachProviderAndRetainOriginalsAfterRestart(t *testi
 		}
 		prepared[index] = base64.StdEncoding.EncodeToString(body)
 	}
-	metadata, err := json.Marshal(map[string]any{"visual_comment": map[string]any{"schema": 1, "artifact_id": "village-build-7", "version": "0.1.7", "width": 640, "height": 360, "annotation": map[string]any{"kind": "point", "x": 80, "y": 80}, "annotated_name": "comment.png", "original_name": "comment-original.png", "annotated_sha256": fmt.Sprintf("%x", sha256.Sum256(sources[0])), "original_sha256": fmt.Sprintf("%x", sha256.Sum256(sources[1]))}})
+	visual := map[string]any{"schema": schema, "artifact_id": "village-build-7", "version": "0.1.7", "width": 640, "height": 360, "annotation": map[string]any{"kind": "point", "x": 80, "y": 80}, "annotated_name": "comment.png", "original_name": "comment-original.png", "annotated_sha256": fmt.Sprintf("%x", sha256.Sum256(sources[0])), "original_sha256": fmt.Sprintf("%x", sha256.Sum256(sources[1]))}
+	if schema == 2 {
+		delete(visual, "annotation")
+		visual["coordinate_system"] = "original-image-pixels"
+		visual["comments"] = []map[string]any{
+			{"marker": 1, "text": "Refine the button", "annotation": map[string]any{"kind": "point", "x": 80, "y": 80}, "dom_target": map[string]any{"tag": "button", "text": "Save", "selector": "button:nth-of-type(1)"}},
+			{"marker": 2, "text": "Increase the spacing", "annotation": map[string]any{"kind": "rectangle", "x": 200, "y": 120, "width": 80, "height": 40}},
+		}
+	}
+	metadata, err := json.Marshal(map[string]any{"visual_comment": visual})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +96,13 @@ func TestPluginCommentImagesReachProviderAndRetainOriginalsAfterRestart(t *testi
 			for _, fact := range []string{"village-build-7", "original_sha256", fmt.Sprintf("%x", sha256.Sum256(sources[0]))} {
 				if !bytes.Contains(raw, []byte(fact)) {
 					t.Errorf("provider omitted screenshot fact: %s", fact)
+				}
+			}
+			if schema == 2 {
+				for _, fact := range []string{"Refine the button", "Increase the spacing", "dom_target", "original-image-pixels"} {
+					if !bytes.Contains(raw, []byte(fact)) {
+						t.Errorf("provider omitted numbered comment fact: %s", fact)
+					}
 				}
 			}
 			requests.Add(1)

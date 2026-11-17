@@ -4,6 +4,7 @@ import {
   PluginSurfaceSlot,
   type PluginSurfaceHost,
   type PluginSurfaceContextMenuEvent,
+  type PluginSurfaceSelectionEvent,
 } from '@floegence/redevplugin-ui';
 import { cn } from '@floegence/floe-webapp-core';
 import { AlertTriangle, Copy, Loader2, Refresh } from '@floegence/floe-webapp-core/icons';
@@ -28,6 +29,8 @@ export type PluginSurfaceBodyProps = {
   registerClose?: (close: (() => Promise<boolean>) | null) => void;
   onInteraction?: (event: PluginSurfaceInteractionEvent) => void;
   onContextMenu?: (event: PluginSurfaceContextMenuEvent) => void;
+  onSelection?: (event: PluginSurfaceSelectionEvent) => void;
+  selectionEnabled?: boolean;
   onRetirementError: (error: unknown) => void;
 };
 
@@ -149,6 +152,7 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
       pointerLockEnabled: props.pointerLockEnabled !== false && props.visible && pageVisible(),
       onPointerLockChange: locked => { if (mounted && slot === ownedSlot) showPointerLockHint(locked); },
       onContextMenu: props.onContextMenu,
+      onSelection: props.onSelection,
       onCleanupError: props.onRetirementError,
       surfaceContext: currentSurfaceContext,
       onError(error) {
@@ -247,6 +251,12 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
     const enabled = ready && props.pointerLockEnabled !== false && props.visible && pageVisible();
     if (openedHost && ready && !firstTerminalError) openedHost.setPointerLockEnabled(enabled);
     if (!enabled) showPointerLockHint(false);
+  });
+
+  createEffect(() => {
+    const openedHost = host(), ready = loadState() === 'ready';
+    const enabled = props.selectionEnabled === true && props.visible && pageVisible();
+    if (openedHost && ready && !firstTerminalError && props.onSelection) openedHost.setSelectionEnabled(enabled);
   });
 
   const closeSurface = async () => {

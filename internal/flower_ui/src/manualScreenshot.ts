@@ -64,11 +64,13 @@ export async function captureManualScreenshot(source: ManualScreenshotSource, si
         || !(globalThis as typeof globalThis & { MediaStreamTrackProcessor?: TrackProcessorAPI }).MediaStreamTrackProcessor) throw new Error('capture_unavailable');
     }
     check();
-    // Keep the editor mounted and focused; omit only prompt chrome from this frame.
+    // Keep the editor mounted and focused; omit prompt chrome and exiting host menus.
     // An isolated stylesheet survives reactive inline positioning updates and
     // applies outside the animated card without unmounting or blurring it.
     captureStyle = document.createElement('style');
-    captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface, [data-flower-capture-exclude] { opacity: 0 !important; }';
+    // Transitions outrank even important opacity declarations; remove them so
+    // a fading menu or comment card cannot leak into the captured pixels.
+    captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface, .floe-floating-menu[aria-hidden="true"], [data-flower-capture-exclude] { transition: none !important; animation: none !important; opacity: 0 !important; }';
     document.head.append(captureStyle);
     await bounded(new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))), signal);
     check();

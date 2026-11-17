@@ -51,6 +51,7 @@ function createHost(id: string, order?: string[]): PluginSurfaceHost {
     sendLifecycle: vi.fn((event) => order?.push(`lifecycle:${event.type}`)),
     updateContext: vi.fn(),
     setPointerLockEnabled: vi.fn(),
+    setSelectionEnabled: vi.fn(),
     requestClose: vi.fn(async () => ({ quiesce: { outcome: 'acknowledged' as const, durationMs: 1 }, revokeDurationMs: 1, totalDurationMs: 2 })),
     close: vi.fn(async () => ({
       quiesce: { outcome: 'acknowledged' as const, durationMs: 1 },

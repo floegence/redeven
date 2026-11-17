@@ -43,9 +43,9 @@ export async function removePluginComposer(id: string): Promise<void> {
 
 // The exact original image and original-pixel selection survive local restart.
 export const loadPluginComment = async (id: string) => verifyPluginComment(normalizePluginComment(await transact<unknown>('readonly', store => store.get(`comment:${id}`))));
-export async function savePluginComment(id: string, value: PluginCommentSnapshot | string): Promise<void> {
+export async function savePluginComment(id: string, value: unknown): Promise<void> {
   const snapshot = normalizePluginComment(value);
-  if (snapshot && (snapshot.text || snapshot.capture)) await transact('readwrite', store => store.put(snapshot, `comment:${id}`));
+  if (snapshot && (snapshot.comments.some(comment => comment.text) || snapshot.capture)) await transact('readwrite', store => store.put(snapshot, `comment:${id}`));
   else await transact('readwrite', store => store.delete(`comment:${id}`));
 }
 

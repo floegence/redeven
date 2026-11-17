@@ -53,6 +53,7 @@ function createHost(): PluginSurfaceHost {
     sendLifecycle: vi.fn(),
     updateContext: vi.fn(),
     setPointerLockEnabled: vi.fn(),
+    setSelectionEnabled: vi.fn(),
     requestClose: vi.fn(async () => ({ quiesce: { outcome: 'acknowledged' as const, durationMs: 1 }, revokeDurationMs: 1, totalDurationMs: 2 })),
     close: vi.fn(async () => ({
       quiesce: { outcome: 'acknowledged' as const, durationMs: 1 },
@@ -96,6 +97,22 @@ async function flushAsync(): Promise<void> {
 }
 
 describe('PluginSurfaceBody', () => {
+  it('routes selection through the platform and disables inspection when hidden without reopening', async () => {
+    const mount = document.createElement('div'); document.body.append(mount);
+    const host = createHost(), coordinator = createCoordinator(host), onSelection = vi.fn();
+    const [enabled, setEnabled] = createSignal(false), [visible, setVisible] = createSignal(true);
+    dispose = render(() => <PluginSurfaceBody coordinator={coordinator} confirmationQueue={createConfirmationQueue()}
+      target={target} visible={visible()} selectionEnabled={enabled()} onSelection={onSelection} onRetirementError={vi.fn()} />, mount);
+    await flushAsync();
+    expect(vi.mocked(coordinator.open).mock.calls[0][2]!.onSelection).toBe(onSelection);
+    expect(host.setSelectionEnabled).toHaveBeenLastCalledWith(false);
+    setEnabled(true); await flushAsync(); expect(host.setSelectionEnabled).toHaveBeenLastCalledWith(true);
+    setVisible(false); await flushAsync(); expect(host.setSelectionEnabled).toHaveBeenLastCalledWith(false);
+    setVisible(true); await flushAsync(); expect(host.setSelectionEnabled).toHaveBeenLastCalledWith(true);
+    setEnabled(false); await flushAsync(); expect(host.setSelectionEnabled).toHaveBeenLastCalledWith(false);
+    expect(coordinator.open).toHaveBeenCalledOnce();
+  });
+
   it('releases input ownership without reopening and clears the localized lock hint', async () => {
     const mount = document.createElement('div');
     document.body.append(mount);

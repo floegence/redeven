@@ -508,7 +508,9 @@
     "fileUnavailable": "Ce fichier n’est plus disponible dans le remisage sélectionné."
   },
   "shell": {
-    "navigation": { "stickyNote": "Note adhésive" },
+    "navigation": {
+      "stickyNote": "Note adhésive"
+    },
     "mobileTools": {
       "more": "Plus",
       "search": "Recherche et commandes",
@@ -7528,7 +7530,7 @@
         "canvasTools": "Outils du canevas",
         "fit": "Adapter au canevas",
         "phone": "Largeur mobile",
-        "commentHint": "Clic droit pour commenter",
+        "commentHint": "Passer en mode commentaire",
         "comment": "Commentaire",
         "commentPlaceholder": "Que souhaitez-vous modifier ici avec Flower ?",
         "sendComment": "Demander à Flower de modifier",
@@ -7557,7 +7559,20 @@
         "preparingScreenshot": "Préparation de la capture…",
         "captureFailed": "Capture impossible. Réessayez ou importez une capture PNG.",
         "captureCurrentTab": "Sélectionnez cet onglet pour capturer l’aperçu.",
-        "panImage": "Déplacer l’image"
+        "panImage": "Déplacer l’image",
+        "comments": "Commentaires",
+        "commentNumber": "Commentaire {number}",
+        "sendComments": "Envoyer les commentaires ({count})",
+        "addComment": "Ajouter un commentaire",
+        "removeComment": "Supprimer le commentaire {number}",
+        "imageRegion": "Zone de l’image",
+        "commentMode": "Mode commentaire",
+        "exitCommentMode": "Quitter le mode commentaire",
+        "selectCommentHint": "Cliquez sur un élément ou faites glisser pour sélectionner une zone",
+        "frozenCommentHint": "Capture figée · Cliquez ou faites glisser pour commenter",
+        "placeCommentHint": "Cliquez ou faites glisser sur la capture pour placer un commentaire.",
+        "commentsIncomplete": "Saisissez du texte dans chaque commentaire avant l’envoi.",
+        "commentLimit": "Cette capture contient 20 commentaires. Supprimez-en un pour en ajouter un autre."
       },
       "addPlugin": "Ajouter un plugin"
     },

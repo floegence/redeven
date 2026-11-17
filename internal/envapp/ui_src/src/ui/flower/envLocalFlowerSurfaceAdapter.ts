@@ -1,6 +1,5 @@
 import { normalizeFlowerUploadedAttachment } from '../../../../../flower_host_ui/src/flowerUploadedAttachment';
 import { pluginDraftForThread, deletePluginDraft } from '../plugins/pluginCreationApi';
-import { removePluginComposer } from '../plugins/pluginComposerPersistence';
 import { createWorkspaceEffectRpc } from '../services/workspaceEffects';
 import { createFlowerDownloads } from '../downloads/flowerDownloads';
 import type { DownloadManager } from '../downloads/types';
@@ -585,6 +584,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     prepareThreadDeletion: async threadID => {
       try {
         const draft = await pluginDraftForThread(threadID);
+        const { removePluginComposer } = await import('../plugins/pluginComposerPersistence');
         return { title: options.copy?.pluginDeleteTitle ?? 'Delete this plugin draft?', description: options.copy?.pluginDeleteBody ?? 'This deletes the dedicated conversation, source and preview. Installed plugins are kept.', confirmLabel: options.copy?.pluginDeleteConfirm ?? 'Delete draft', commit: async () => {await deletePluginDraft(draft); await removePluginComposer(draft.id).catch(() => {});} };
       } catch(error) { if(error instanceof LocalApiError && error.status===404)return undefined;throw error; }
     },

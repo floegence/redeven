@@ -622,6 +622,7 @@ function browserCoordinator(): PluginSurfacePlacementCoordinator {
         sendLifecycle: () => undefined,
         updateContext: () => undefined,
         setPointerLockEnabled: () => undefined,
+        setSelectionEnabled: () => undefined,
         requestClose: async () => ({ quiesce: { outcome: 'acknowledged' as const, durationMs: 0 }, revokeDurationMs: 0, totalDurationMs: 0 }),
         close: async () => ({
           quiesce: { outcome: 'acknowledged', durationMs: 0 },

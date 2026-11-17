@@ -17,6 +17,15 @@
       "@floegence/floe-webapp-core/*": [
         "node_modules/@floegence/floe-webapp-core/dist/*"
       ],
+      "@floegence/redevplugin-ui": [
+        "node_modules/@floegence/redevplugin-ui/dist/index.d.ts"
+      ],
+      "@floegence/redevplugin-ui/*": [
+        "node_modules/@floegence/redevplugin-ui/dist/*"
+      ],
+      "@noble/hashes/*": [
+        "node_modules/@noble/hashes/*"
+      ],
       "marked": [
         "node_modules/marked/lib/marked.d.ts"
       ],

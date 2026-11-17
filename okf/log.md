@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-16: Documented plugin visual inspection, frozen multi-comment review, explicit DOM/image coordinates and lossless draft migration.
+
 - 2026-11-16: Removed Flower's general file-delivery and execution-strategy guidance; documented rendering capabilities, task-file lifecycle facts, domain result requirements and output-choice qualification.
 - 2026-11-16: Terminal completion updates retained tool facts passively; success, failure, cancellation and timeout no longer authorize a new Flower turn. Retained historical continuation turns remain readable.
 - 2026-11-16: Replaced Flower's generic subagent workflow glyph with a theme-aware outline robot portrait; existing canonical child portraits retain their identity.

@@ -508,7 +508,9 @@
     "fileUnavailable": "所选储藏中已不存在此文件。"
   },
   "shell": {
-    "navigation": { "stickyNote": "便签" },
+    "navigation": {
+      "stickyNote": "便签"
+    },
     "mobileTools": {
       "more": "更多",
       "search": "搜索与命令",
@@ -7524,7 +7526,7 @@
         "canvasTools": "画布工具",
         "fit": "适应画布",
         "phone": "手机宽度",
-        "commentHint": "右键评论，让 Flower 修改",
+        "commentHint": "进入评论模式",
         "comment": "评论",
         "commentPlaceholder": "你希望 Flower 如何修改这里？",
         "sendComment": "让 Flower 修改",
@@ -7553,7 +7555,20 @@
         "preparingScreenshot": "正在准备截图…",
         "captureFailed": "无法截取此预览，请重试或上传 PNG 截图。",
         "captureCurrentTab": "请选择当前浏览器标签页以截取预览。",
-        "panImage": "平移图片"
+        "panImage": "平移图片",
+        "comments": "评论",
+        "commentNumber": "评论 {number}",
+        "sendComments": "发送评论（{count}）",
+        "addComment": "添加评论",
+        "removeComment": "删除评论 {number}",
+        "imageRegion": "图像区域",
+        "commentMode": "评论模式",
+        "exitCommentMode": "退出评论模式",
+        "selectCommentHint": "单击选择元素，拖动框选区域",
+        "frozenCommentHint": "已冻结截图 · 单击或拖动添加评论",
+        "placeCommentHint": "在截图上单击或拖动，选择评论位置。",
+        "commentsIncomplete": "请为每条评论填写内容后再发送。",
+        "commentLimit": "这张截图已有 20 条评论，请先删除一条再添加。"
       },
       "addPlugin": "新增插件"
     },

@@ -508,7 +508,9 @@
     "fileUnavailable": "선택한 스태시에 이 파일이 더 이상 없습니다."
   },
   "shell": {
-    "navigation": { "stickyNote": "메모" },
+    "navigation": {
+      "stickyNote": "메모"
+    },
     "mobileTools": {
       "more": "더 보기",
       "search": "검색 및 명령",
@@ -7524,7 +7526,7 @@
         "canvasTools": "캔버스 도구",
         "fit": "캔버스에 맞추기",
         "phone": "모바일 너비",
-        "commentHint": "우클릭하여 댓글 남기기",
+        "commentHint": "댓글 모드 시작",
         "comment": "댓글",
         "commentPlaceholder": "Flower가 이 부분을 어떻게 바꾸면 좋을까요?",
         "sendComment": "Flower에 수정 요청",
@@ -7553,7 +7555,20 @@
         "preparingScreenshot": "스크린샷 준비 중…",
         "captureFailed": "미리보기를 캡처할 수 없습니다. 다시 시도하거나 PNG 스크린샷을 업로드하세요.",
         "captureCurrentTab": "미리보기를 캡처하려면 현재 브라우저 탭을 선택하세요.",
-        "panImage": "이미지 이동"
+        "panImage": "이미지 이동",
+        "comments": "댓글",
+        "commentNumber": "댓글 {number}",
+        "sendComments": "댓글 보내기 ({count})",
+        "addComment": "댓글 추가",
+        "removeComment": "댓글 {number} 삭제",
+        "imageRegion": "이미지 영역",
+        "commentMode": "댓글 모드",
+        "exitCommentMode": "댓글 모드 종료",
+        "selectCommentHint": "요소를 클릭하거나 드래그하여 영역 선택",
+        "frozenCommentHint": "고정된 스크린샷 · 클릭하거나 드래그하여 댓글 추가",
+        "placeCommentHint": "스크린샷을 클릭하거나 드래그하여 댓글 위치를 선택하세요.",
+        "commentsIncomplete": "보내기 전에 모든 댓글에 내용을 입력하세요.",
+        "commentLimit": "이 스크린샷에는 댓글이 20개 있습니다. 새 댓글을 추가하려면 하나를 삭제하세요."
       },
       "addPlugin": "플러그인 추가"
     },

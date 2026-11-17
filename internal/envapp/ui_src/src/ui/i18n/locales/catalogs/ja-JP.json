@@ -508,7 +508,9 @@
     "fileUnavailable": "選択したスタッシュにこのファイルは存在しません。"
   },
   "shell": {
-    "navigation": { "stickyNote": "付箋" },
+    "navigation": {
+      "stickyNote": "付箋"
+    },
     "mobileTools": {
       "more": "その他",
       "search": "検索とコマンド",
@@ -7524,7 +7526,7 @@
         "canvasTools": "キャンバスツール",
         "fit": "キャンバスに合わせる",
         "phone": "スマートフォン幅",
-        "commentHint": "右クリックでコメント",
+        "commentHint": "コメントモードに切り替え",
         "comment": "コメント",
         "commentPlaceholder": "Flower にどのように変更してほしいですか？",
         "sendComment": "Flower に変更を依頼",
@@ -7553,7 +7555,20 @@
         "preparingScreenshot": "画像を準備中…",
         "captureFailed": "撮影できませんでした。再試行するか、PNG画像をアップロードしてください。",
         "captureCurrentTab": "現在のブラウザータブを選択してください。",
-        "panImage": "画像を移動"
+        "panImage": "画像を移動",
+        "comments": "コメント",
+        "commentNumber": "コメント {number}",
+        "sendComments": "コメントを送信（{count}）",
+        "addComment": "コメントを追加",
+        "removeComment": "コメント {number} を削除",
+        "imageRegion": "画像の領域",
+        "commentMode": "コメントモード",
+        "exitCommentMode": "コメントモードを終了",
+        "selectCommentHint": "要素をクリック、またはドラッグして範囲を選択",
+        "frozenCommentHint": "固定したスクリーンショット · クリックやドラッグでコメントを追加",
+        "placeCommentHint": "スクリーンショットをクリックまたはドラッグしてコメントの位置を選択してください。",
+        "commentsIncomplete": "送信する前にすべてのコメントに内容を入力してください。",
+        "commentLimit": "このスクリーンショットには20件のコメントがあります。追加するには1件削除してください。"
       },
       "addPlugin": "プラグインを追加"
     },

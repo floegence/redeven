@@ -136,7 +136,7 @@
 .plugin-comment-attachment-description strong { font-size: 12px; font-weight: 500; color: var(--foreground); }
 .plugin-snapshot-coordinate { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .plugin-snapshot-error { font-size: 12px; color: var(--error); }
-.plugin-comment-detail { width: min(900px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+.plugin-comment-detail { width: min(1120px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
 .plugin-comment-detail-content { display: flex; flex-direction: column; min-height: 0; }
 .plugin-snapshot-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; font-size: 12px; border-bottom: 1px solid var(--border); }
 .plugin-snapshot-toolbar > div { display: flex; align-items: center; gap: 2px; flex: none; }
@@ -146,4 +146,41 @@
   .plugin-comment-attachment-image { width: 92px; height: 68px; }
   .plugin-snapshot-toolbar { flex-wrap: wrap; }
   .plugin-snapshot-toolbar button { min-width: 44px; min-height: 44px; }
+}
+
+/* Visual review floats above the exact preview without resizing its iframe. */
+.plugin-comment-frozen-canvas { position: absolute; inset: 0; z-index: 3; background: var(--background); }
+.plugin-comment-hover { position: absolute; z-index: 4; pointer-events: none; border: 2px solid var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 85%, transparent); }
+.plugin-comment-hover-label { position: absolute; top: 0; left: 0; max-width: min(260px, 65vw); padding: 3px 7px; color: var(--info-foreground); background: var(--info); border-radius: 0 0 5px 0; font: 11px/1.4 var(--font-mono, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-comment-mode-bar { position: absolute; z-index: 5; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 4px 5px 4px 12px; border: 1px solid var(--border); border-radius: 12px; color: var(--foreground); background: var(--popover); box-shadow: 0 4px 20px color-mix(in srgb, var(--foreground) 12%, transparent); font-size: 12px; }
+.plugin-comment-mode-bar > svg { flex: none; color: var(--primary); }
+.plugin-comment-mode-bar > span { min-width: 0; }
+.plugin-comment-number-strip { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; }
+.plugin-comment-number-strip > button, .plugin-comment-number { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 600; background: var(--muted); color: var(--foreground); }
+.plugin-comment-number-strip > button[aria-pressed='true'], .plugin-comment-list li[data-active='true'] .plugin-comment-number { background: var(--primary); color: var(--primary-foreground); }
+.plugin-comment-target-line { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--muted-foreground); }
+.plugin-comment-target-line > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-comment-review-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-height: 0; }
+.plugin-comment-review-sidebar { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0; overflow-y: auto; max-height: min(55dvh, 600px); border-left: 1px solid var(--border); }
+.plugin-comment-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.plugin-comment-list li { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
+.plugin-comment-list li[data-active='true'] { background: var(--floe-state-hover); }
+.plugin-comment-list li > button:first-child { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 7px 4px; text-align: left; font-size: 12px; }
+.plugin-comment-list li > button:first-child > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-comment-detail-editor { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.plugin-comment-detail-editor textarea { width: 100%; min-height: 110px; padding: 9px; resize: vertical; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; }
+.plugin-comment-detail-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; width: 100%; }
+.plugin-comment-detail-footer > span { flex: 1; min-width: 140px; font-size: 12px; color: var(--muted-foreground); }
+.plugin-comment-detail-footer > .plugin-snapshot-error { color: var(--error); }
+@media (max-width: 720px) {
+  .plugin-comment-review-layout { grid-template-columns: minmax(0, 1fr); }
+  .plugin-comment-review-layout .plugin-snapshot-image { height: 26dvh; }
+  .plugin-comment-review-sidebar { border-left: 0; border-top: 1px solid var(--border); max-height: 34dvh; }
+  .plugin-comment-detail-editor textarea { min-height: 90px; }
+  .plugin-comment-mode-bar { bottom: 8px; font-size: 11px; }
+  .plugin-comment-number-strip > button { width: 36px; height: 36px; }
+}
+@media (forced-colors: active) {
+  .plugin-comment-hover { border-color: Highlight; background: transparent; }
+  .plugin-comment-hover-label, .plugin-comment-number-strip > button[aria-pressed='true'] { color: HighlightText; background: Highlight; }
 }
