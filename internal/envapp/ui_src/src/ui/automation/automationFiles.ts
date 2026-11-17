@@ -33,12 +33,13 @@ export function automationFileNavigation(
   defaults: Pick<FlowerSurfaceAdapter, "loadMessageFile" | "openMessageFile">,
   actions: { onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void },
 ): Pick<FlowerSurfaceAdapter, "loadMessageFile" | "openMessageFile"> {
+  const { loadMessageFile, openMessageFile } = defaults;
   return {
     loadMessageFile: async input => {
       const current = run(), path = automationRelativePath(current, input.path);
       if (path === undefined) {
-        if (!defaults.loadMessageFile) throw new Error("File preview is unavailable.");
-        return defaults.loadMessageFile(input);
+        if (!loadMessageFile) throw new Error("File preview is unavailable.");
+        return loadMessageFile(input);
       }
       const target = { runID: current.id, path };
       const blob = await loadFlowerTaskFile(path, offset => readAutomationFile(target, offset, input.signal), input.signal);
@@ -49,8 +50,8 @@ export function automationFileNavigation(
       input.signal?.throwIfAborted();
       const path = automationRelativePath(run(), input.path);
       if (path === undefined) {
-        if (!defaults.openMessageFile) throw new Error("File preview is unavailable.");
-        return defaults.openMessageFile(input);
+        if (!openMessageFile) throw new Error("File preview is unavailable.");
+        return openMessageFile(input);
       }
       if (input.action === "reveal" || input.kind === "directory") actions.onOpenDirectory?.(input.kind === "directory" ? path : path.split("/").slice(0, -1).join("/"));
       else actions.onPreview?.(path);

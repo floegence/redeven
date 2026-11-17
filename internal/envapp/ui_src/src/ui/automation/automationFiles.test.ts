@@ -32,6 +32,8 @@ it('opens canonical old links through the selected run and retains inline HTML m
   const fallback = { loadMessageFile: vi.fn(async () => new Blob(['external'])), openMessageFile: vi.fn(async () => {}) };
   const actions = { onPreview: vi.fn(), onOpenDirectory: vi.fn() };
   const files = automationFileNavigation(() => current, fallback, actions);
+  const retainedLoad = fallback.loadMessageFile, retainedOpen = fallback.openMessageFile;
+  Object.assign(fallback, files);
   const signal = new AbortController().signal;
   const blob = await files.loadMessageFile!({ path: '/reports/one/outputs/report.html', signal });
   expect(blob.type).toBe('text/plain');
@@ -42,12 +44,12 @@ it('opens canonical old links through the selected run and retains inline HTML m
   expect(actions.onOpenDirectory).toHaveBeenCalledWith('outputs');
   await files.openMessageFile!({ path: '/reports/one/shared', action: 'reveal', kind: 'directory' });
   expect(actions.onOpenDirectory).toHaveBeenCalledWith('shared');
-  expect(fallback.openMessageFile).not.toHaveBeenCalled();
-  expect(fallback.loadMessageFile).not.toHaveBeenCalled();
+  expect(retainedOpen).not.toHaveBeenCalled();
+  expect(retainedLoad).not.toHaveBeenCalled();
   await files.loadMessageFile!({ path: '/project/reference.txt', signal });
-  expect(fallback.loadMessageFile).toHaveBeenCalledWith({ path: '/project/reference.txt', signal });
+  expect(retainedLoad).toHaveBeenCalledWith({ path: '/project/reference.txt', signal });
   await files.openMessageFile!({ path: '/project/reference.txt', action: 'preview' });
-  expect(fallback.openMessageFile).toHaveBeenCalledWith({ path: '/project/reference.txt', action: 'preview' });
+  expect(retainedOpen).toHaveBeenCalledWith({ path: '/project/reference.txt', action: 'preview' });
   expect(automationRelativePath(current, '/reports/one-other/report.html')).toBeUndefined();
   expect(automationRelativePath(current, '/reports/one/../other/report.html')).toBeUndefined();
   expect(automationRelativePath(current, '/reports/one')).toBe('');
