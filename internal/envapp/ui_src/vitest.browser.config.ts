@@ -784,7 +784,10 @@ export default mergeConfig(viteConfig, defineConfig({
           const frame = await frameForSelector(page, source);
           for (const selector of [source, target]) {
             await frame.locator(selector).evaluate(async element => {
-              await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => undefined)));
+              const bar = element.closest('.workbench-dock, [data-floe-shell-slot="activity-bar"]') ?? element;
+              // A stationary source can still be crossed by another settling item.
+              await new Promise(resolve => requestAnimationFrame(resolve));
+              await Promise.all(bar.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => undefined)));
             });
           }
           const from = await frame.locator(source).boundingBox();

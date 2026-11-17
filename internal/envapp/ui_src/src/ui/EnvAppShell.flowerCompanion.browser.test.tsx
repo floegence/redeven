@@ -1566,6 +1566,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const center = document.querySelector('[data-redeven-plugin-center-page]');
     await page.elementLocator(trigger()).click();
     expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
+    // Activity clicks commit in the next macrotask. Complete that action before
+    // beginning the independent keyboard disclosure assertion.
+    await flushAsync();
     await openPluginPanel(trigger());
     await expect.poll(() => document.activeElement?.closest('[data-plugin-panel-motion-kind]')).not.toBeNull();
     await userEvent.keyboard('{Escape}');
