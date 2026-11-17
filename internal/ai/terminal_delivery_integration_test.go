@@ -19,14 +19,16 @@ import (
 	"github.com/floegence/redeven/internal/config"
 )
 
-func TestTerminalCompletionAutomaticallyContinuesAndRetainsOutput(t *testing.T) {
-	for _, mode := range []string{"automatic", "read", "shutdown", "large", "large_sync"} {
+func TestTerminalCompletionStaysPassiveAndRetainsOutput(t *testing.T) {
+	for _, mode := range []string{"passive", "error", "canceled", "timeout", "read", "shutdown", "large", "large_sync"} {
 		t.Run(mode, func(t *testing.T) { testTerminalCompletionDelivery(t, mode) })
 	}
 }
 func testTerminalCompletionDelivery(t *testing.T, mode string) {
 	var calls atomic.Int32
 	var firstTools string
+	var allowFollowup atomic.Bool
+	passive := mode != "read" && mode != "large_sync"
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
@@ -39,14 +41,20 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 			if n == 1 {
 				raw, _ := json.Marshal(defs)
 				firstTools = string(raw)
-				command := "sleep 0.5; printf 'COMPLETE_7319 中文'"
+				command := "while [ ! -f completion-release ]; do sleep 0.01; done; printf 'COMPLETE_7319 中文'"
+				if mode == "read" {
+					command = "sleep 0.5; printf 'COMPLETE_7319 中文'"
+				}
+				if mode == "error" {
+					command += "; exit 7"
+				}
 				if strings.HasPrefix(mode, "large") {
 					command = "printf '%09001d' 0; printf '中文🌸'"
 					if mode == "large" {
-						command = "sleep 0.5; " + command
+						command = "while [ ! -f completion-release ]; do sleep 0.01; done; " + command
 					}
 				}
-				if mode == "shutdown" {
+				if mode == "shutdown" || mode == "canceled" || mode == "timeout" {
 					command = "sleep 30; printf 'COMPLETE_7319 中文'"
 				}
 				args, _ := json.Marshal(map[string]any{"command": command, "description": "Run terminal fixture", "yield_ms": 100})
@@ -68,16 +76,22 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "running", "Command is running.")
 				return
 			}
+			if passive && !allowFollowup.Load() {
+				t.Errorf("terminal completion started an unrequested provider execution")
+			}
 			raw, _ := json.Marshal(body["input"])
-			if mode == "shutdown" && !strings.Contains(string(raw), "finished: status=") || !strings.HasPrefix(mode, "large") && mode != "shutdown" && !strings.Contains(string(raw), "COMPLETE_7319") {
+			if passive && strings.Count(string(raw), "finished: status=") != 1 {
+				t.Errorf("completion notice must appear exactly once: %s", raw)
+			}
+			if !strings.HasPrefix(mode, "large") && mode != "shutdown" && mode != "canceled" && mode != "timeout" && !strings.Contains(string(raw), "COMPLETE_7319") {
 				t.Errorf("completion not admitted: %s", raw)
 			}
 			toolsRaw, _ := json.Marshal(defs)
 			if string(toolsRaw) != firstTools {
-				t.Errorf("continuation tool definitions changed")
+				t.Errorf("follow-up tool definitions changed")
 			}
 			if n > 3 {
-				t.Errorf("duplicate continuation: %d", n)
+				t.Errorf("unexpected provider execution: %d", n)
 			}
 		}
 		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "COMPLETE_7319 received.")
@@ -96,10 +110,11 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "terminal-auto", Input: RunInput{Text: "Run the command and report its completion."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "terminal_write", "terminal_terminate"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
+	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "terminal-passive", Input: RunInput{Text: "Run the command and report its completion."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "terminal_write", "terminal_terminate"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	released := false
 	for {
 		v, e := svc.threadRuntime.View(ctx, identity.ThreadID(thread.ThreadID))
 		if e != nil {
@@ -115,13 +130,40 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 		if workErr != nil {
 			t.Fatal(workErr)
 		}
-		if (calls.Load() == 3 || mode == "large_sync" && calls.Load() == 2) && v.Activity == flruntime.ThreadActivityIdle && len(works) == 1 && works[0].State == "completed" {
+		if passive && !released && calls.Load() == 2 && v.Activity == flruntime.ThreadActivityIdle && len(works) == 1 {
+			process, found := svc.terminalProcessManager().Get(works[0].WorkID)
+			if !found {
+				t.Fatal("terminal process missing before settlement")
+			}
+			if mode == "timeout" {
+				process.maxRuntimeLoop(time.Millisecond)
+			} else if mode == "canceled" {
+				if _, err := process.Terminate(ctx); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(filepath.Join(opts.AgentHomeDir, "completion-release"), nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			released = true
+		}
+		if (calls.Load() >= 2 && passive || calls.Load() == 3 && mode == "read" || mode == "large_sync" && calls.Load() == 2) && v.Activity == flruntime.ThreadActivityIdle && len(works) == 1 && works[0].State == "completed" {
 			break
 		}
 		select {
 		case <-ctx.Done():
 			t.Fatalf("completion timed out, calls=%d", calls.Load())
 		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if passive && mode != "shutdown" {
+		// Leave the live service available after settlement so an unexpected
+		// asynchronous wake cannot be hidden by immediate shutdown.
+		deadline := time.Now().Add(100 * time.Millisecond)
+		for time.Now().Before(deadline) {
+			if calls.Load() != 2 {
+				t.Fatalf("terminal settlement woke the idle provider: calls=%d", calls.Load())
+			}
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 	if mode == "shutdown" {
@@ -147,8 +189,21 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 		t.Fatal(err)
 	}
 	snapshot, err := readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), id, 0, terminalProcessModelReadBytes)
-	if err != nil || (!strings.HasPrefix(mode, "large") && mode != "shutdown" && (snapshot.Status != terminalProcessStatusSuccess || snapshot.Output != "COMPLETE_7319 中文")) || snapshot.Observation != "unavailable" {
+	if err != nil || snapshot.Observation != "unavailable" {
 		t.Fatalf("retained=%+v %v", snapshot, err)
+	}
+	wantStatus, wantExit := terminalProcessStatusSuccess, 0
+	switch mode {
+	case "error":
+		wantStatus, wantExit = terminalProcessStatusError, 7
+	case "shutdown", "canceled", "timeout":
+		wantStatus, wantExit = terminalProcessStatusCanceled, -1
+	}
+	if snapshot.Status != wantStatus || snapshot.ExitCode != wantExit {
+		t.Fatalf("retained outcome=%+v, want status=%s exit=%d", snapshot, wantStatus, wantExit)
+	}
+	if !strings.HasPrefix(mode, "large") && wantStatus != terminalProcessStatusCanceled && snapshot.Output != "COMPLETE_7319 中文" {
+		t.Fatalf("retained output=%q", snapshot.Output)
 	}
 	if strings.HasPrefix(mode, "large") {
 		var output strings.Builder
@@ -177,8 +232,8 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 	for _, item := range view.Items {
 		if item.Activity != nil && item.Activity.ToolID == "exec-one" {
 			status, _ := tools.ActivityStatus(item.Activity.Presentation)
-			if status == "running" || status == "pending" {
-				t.Fatalf("stale activity after restart: %+v", item.Activity)
+			if status != wantStatus {
+				t.Fatalf("activity outcome=%s, want %s: %+v", status, wantStatus, item.Activity)
 			}
 			finalActivity = true
 			if err := item.Activity.Presentation.Validate(); err != nil {
@@ -195,32 +250,40 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 	if !finalActivity {
 		t.Fatal("original terminal activity was lost")
 	}
-	if mode == "automatic" {
-		detail, err := svc.GetFlowerThreadHistory(ctx, meta, thread.ThreadID, FlowerHistoryRequest{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(detail.Current.Turns) != 2 || detail.Current.Turns[1].Kind != flruntime.TurnKindHostWorkContinuation {
-			t.Fatalf("missing canonical completion continuation: %+v", detail.Current.Turns)
-		}
-		assertFlowerHostWorkFixture(t, detail)
+	detail, err := svc.GetFlowerThreadHistory(ctx, meta, thread.ThreadID, FlowerHistoryRequest{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	expectedCalls := int32(3)
-	if mode == "large_sync" {
-		expectedCalls = 2
+	if len(detail.Current.Turns) != 1 || detail.Current.Turns[0].Kind != "" || !detail.Current.Turns[0].FinalBoundaryComplete {
+		t.Fatalf("terminal completion changed conversation turns: %+v", detail.Current.Turns)
 	}
-	if mode == "shutdown" {
-		expectedCalls = 2
+	if mode == "passive" {
+		assertFlowerPassiveHostWorkFixture(t, detail)
+	}
+	expectedCalls := int32(2)
+	if mode == "read" {
+		expectedCalls = 3
 	}
 	if calls.Load() != expectedCalls {
-		t.Fatalf("restart replayed work: %d", calls.Load())
+		t.Fatalf("completion or restart woke provider: %d, want %d", calls.Load(), expectedCalls)
 	}
-	if mode == "shutdown" {
+	if passive {
+		allowFollowup.Store(true)
 		_, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "after-restart", Input: RunInput{Text: "Report retained command state."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "terminal_write", "terminal_terminate"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		for calls.Load() < 3 {
+		for {
+			view, err := svc.threadRuntime.View(ctx, identity.ThreadID(thread.ThreadID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if calls.Load() == 3 && view.Activity == flruntime.ThreadActivityIdle {
+				if view.Failure != nil || len(view.Turns) != 2 || view.Turns[1].Kind != "" {
+					t.Fatalf("explicit follow-up failed: %+v", view)
+				}
+				break
+			}
 			select {
 			case <-ctx.Done():
 				t.Fatal(ctx.Err())

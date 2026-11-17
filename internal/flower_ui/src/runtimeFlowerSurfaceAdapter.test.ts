@@ -1,6 +1,7 @@
 import unavailableBaseline from './testdata/unavailableThreadBaseline.json';
 import { createThreadCache } from './threadCache';
 import hostWorkDetail from './testdata/hostWorkCompletedDetail.json';
+import passiveHostWorkDetail from './testdata/hostWorkPassiveDetail.json';
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -1198,6 +1199,28 @@ describe.each(['root', 'child', 'live root', 'live child'] as const)('history se
   });
 });
 
+
+describe('passive terminal completion', () => {
+  it('updates the original tool without adding a conversation turn or answer', async () => {
+    for (const history of [false, true]) {
+      const transport = { loadThread: vi.fn(async () => structuredClone(passiveHostWorkDetail)),
+        ...(history ? { loadHistory: vi.fn(async () => structuredClone(passiveHostWorkDetail)) } : {}) };
+      const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions(transport));
+      const loaded = await adapter.loadThread(passiveHostWorkDetail.thread.thread_id, new AbortController().signal);
+      expect(loaded.current?.turn_kind).toBeUndefined();
+      expect(loaded.thread.turns).toHaveLength(1);
+      expect(loaded.thread.turns?.[0].final_item_ids).toEqual(['answer-running']);
+      expect(loaded.thread.messages.filter(message => message.role === 'user')).toHaveLength(1);
+      expect(loaded.current?.items.filter(item => item.kind === 'assistant').map(item => item.id)).toEqual(['answer-running']);
+      expect(loaded.current?.items.find(item => item.id === 'tool-command')).toMatchObject({
+        turn_id: 'turn-request', activity: { status: 'success' },
+      });
+      const cache = createThreadCache().receiveCurrent({ thread: loaded.thread, version: loaded.current!.view_version }, { current: loaded.current }).cache;
+      expect(cache.views.get(loaded.thread.thread_id)?.thread.turns).toEqual(passiveHostWorkDetail.current.turns);
+      if (history) expect(transport.loadThread).not.toHaveBeenCalled();
+    }
+  });
+});
 
 describe('published completed host-work history', () => {
   it('loads the complete real Service response through history, detail, and cache', async () => {

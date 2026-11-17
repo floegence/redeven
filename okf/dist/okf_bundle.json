@@ -8309,7 +8309,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-03",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "ai",
           "compatibility",
@@ -8319,7 +8319,7 @@
         "title": "Flower historical writer acceptance",
         "type": "Compatibility Contract"
       },
-      "body_length": 3164,
+      "body_length": 3349,
       "summary": "Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.",
       "sections": [
         {
@@ -8333,8 +8333,8 @@
           "id": "turn-kind-consumer-contract",
           "title": "Turn-kind consumer contract",
           "level": 1,
-          "body": "The selected published Floret module owns `runtime.TurnKind`. Generate the\nshared TypeScript type and predicate with\n`GOWORK=off go run ./internal/cmd/flower-turn-contract`; `--check` compares the\ncommitted output with public Go export data. The ordinary Go contract test and dependency\nboundary reject drift, including additive upstream values. Ordinary turns omit\nkind; compaction, Goal continuation and host-work continuation retain theirs.\nNever drop a valid kind or synthesize a user request to make history load.\n\n`TestTerminalCompletionAutomaticallyContinuesAndRetainsOutput/automatic`\nrecreates the complete canonical current through the real Service, published\nFloret, a fake provider and an actual short-lived terminal process, then repeats\nthe read after restart. Its reviewed synthetic\n[detail fixture](../../internal/flower_ui/src/testdata/hostWorkCompletedDetail.json)\nnormalizes identities/timing and includes the required catalog metadata.\nRegenerate only after review with `UPDATE_FLOWER_HOST_WORK_FIXTURE=1`.\nThe same serialized current passes the real frontend adapter, indexed cache,\nnew-turn live delta/reconnect and browser reopening; preserve both final answers\nand one admitted user message. Unknown kinds and malformed references remain\nerrors. Activity-only checks do not qualify a complete conversation response.",
-          "char_count": 1339
+          "body": "The selected published Floret module owns `runtime.TurnKind`. Generate the\nshared TypeScript type and predicate with\n`GOWORK=off go run ./internal/cmd/flower-turn-contract`; `--check` compares the\ncommitted output with public Go export data. The ordinary Go contract test and dependency\nboundary reject drift, including additive upstream values. Ordinary turns omit\nkind; compaction, Goal continuation and host-work continuation retain theirs.\nNever drop a valid kind or synthesize a user request to make history load.\n\nPreviously admitted host-work continuation turns remain valid history. The\nreviewed synthetic\n[detail fixture](../../internal/flower_ui/src/testdata/hostWorkCompletedDetail.json)\nretains both final answers and one admitted user message. Its serialized current\npasses the real frontend adapter, indexed cache,\nnew-turn live delta/reconnect and browser reopening. Unknown kinds and malformed references remain\nerrors. Activity-only checks do not qualify a complete conversation response.\n\nNew terminal completion is [passive](terminal-tool-runtime.md).\n`TestTerminalCompletionStaysPassiveAndRetainsOutput/passive` recreates the\ncomplete canonical current through the real Service, published Floret, fake\nprovider and real PTY, then reads it after restart. Its separate\n[passive fixture](../../internal/flower_ui/src/testdata/hostWorkPassiveDetail.json)\nhas one turn and an updated terminal Activity, with no unsolicited answer.\nRegenerate only after review with `UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1`.",
+          "char_count": 1524
         },
         {
           "id": "boundaries",
@@ -8364,6 +8364,14 @@
         }
       ],
       "snippet": "Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acce",
+      "links": [
+        {
+          "label": "passive",
+          "path": "ai/terminal-tool-runtime.md",
+          "concept_id": "ai.terminal-tool-runtime",
+          "title": "AI terminal tool runtime"
+        }
+      ],
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -9761,7 +9769,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-09",
+        "reviewed_at": "2026-11-16",
         "tags": [
           "ai",
           "runtime",
@@ -9771,15 +9779,15 @@
         "title": "AI terminal tool runtime",
         "type": "AI Tool Contract"
       },
-      "body_length": 5814,
+      "body_length": 6666,
       "summary": "Redeven owns PTYs and bounded output; Floret v7 owns canonical tool calls, interactions, effect attempts, results and Activity. [Task-file placement](flower-task-files.md) supplies thread scratch/staging through child-only environment variables while preserving project cwd and OS temporary path conventions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Cleanup waits for owned processes to be reaped. PTYs use Floret execution/effect\nidentities. `terminal_exec` defaults to a 5-second initial wait (omitted/zero\n`yield_ms`); positive waits cap at 30 seconds. Yield returns a live process ID,\nnot termination. Commands have a disclosed 30-minute lifetime. Terminate/Service\nshutdown stop owned processes; cancellation during initial exec wait stops the\ncommand, while later read cancellation preserves it.\n\nSimple text/rule reads and discovery use shared [file tools](tool-permission-runtime.md#file-inspection).\nShell remains available for pipelines/specialized formats; browser previews use\nmanaged discover/select/exec. Guidance never changes ownership or permission.\n\n`cwd` is preferred; `workdir` is equivalent. Both empty use run cwd; relative paths\nresolve there. Two nonempty fields must resolve to the same authorized directory,\nincluding symlinks. Neither wins. Conflict returns `INVALID_PATH`,\n`reason=conflicting_working_directories`, `process_started=false` before admission\nor process creation.\n\nOn macOS/Linux, one exit worker observes without reaping, kills the process group,\nretires numeric signaling, verifies no members within 2 seconds, then reaps/drains.\nThe unreaped root pins PID through cleanup. Child cleanup preserves shell exit\ncodes; only confirmed Stop means cancellation. Stop/input failure/30-minute limit/\nshutdown share this worker. Unconfirmed cleanup reports runtime error and retains\nworkload admission; settlement stops the watchdog. Foreground processes use their\nreturned ID. Backgrounding/nohup cannot transfer ownership; escaping PTY group or\nsession is unsupported. Independent services need managed lifecycle. Names, CPU\nand age never prove ownership.\n\n`terminal_read` returns bounded incremental output after `after_seq`, up to 60\nseconds or earlier on output/exit. Normal expiry reports `wait_expired`/`wait_ms`\nand retains ID/cursor; `timed_out` means command timeout. Continue with returned\n`last_seq`, without sleeps/restarts. Published Floret BoundedWait measures handler\ntime and owns repeat protection; immediate/failed/canceled/early reads and nearby\neffects get no exemption. No extra retry counters, clocks, wakes or durable ledger.\n\nRead cancellation preserves process/cursor and confirms cancellation after\nobservation returns. Execution/input retain uncertain-effect rules. `terminal_write`\nbounds stdin; terminate kills the group and waits for reap/drain. Thread Stop owns\ncleanup policy. Model output carries output/status/cursor/wait/exit facts, without\nrepeating command/cwd/timing from canonical Activity. Browser payloads exclude\nlocal paths, stdin, authorization proofs and effect internals.\n\nCompletion Activity previews whole UTF-8 chunks within 8,000 bytes. Full retained\nchunks seal independently; preview truncation/watermarks describe only shown bytes.\nCompletion omits invocation-owned command/cwd. Persistence failures log bounded\nidentities immediately and remain shutdown errors, never trigger replay.",
-          "char_count": 3022
+          "body": "Cleanup waits for owned processes to be reaped. PTYs use Floret execution/effect\nidentities. `terminal_exec` defaults to a 5-second initial wait (omitted/zero\n`yield_ms`); positive waits cap at 30 seconds. Yield returns a live process ID,\nnot termination. Commands have a disclosed 30-minute lifetime. Terminate/Service\nshutdown stop owned processes; cancellation during initial exec wait stops the\ncommand, while later read cancellation preserves it.\n\nSimple text/rule reads and discovery use shared [file tools](tool-permission-runtime.md#file-inspection).\nShell remains available for pipelines/specialized formats; browser previews use\nmanaged discover/select/exec. Guidance never changes ownership or permission.\n\n`cwd` is preferred; `workdir` is equivalent. Both empty use run cwd; relative paths\nresolve there. Two nonempty fields must resolve to the same authorized directory,\nincluding symlinks. Neither wins. Conflict returns `INVALID_PATH`,\n`reason=conflicting_working_directories`, `process_started=false` before admission\nor process creation.\n\nOn macOS/Linux, one exit worker observes without reaping, kills the process group,\nretires numeric signaling, verifies no members within 2 seconds, then reaps/drains.\nThe unreaped root pins PID through cleanup. Child cleanup preserves shell exit\ncodes; only confirmed Stop means cancellation. Stop/input failure/30-minute limit/\nshutdown share this worker. Unconfirmed cleanup reports runtime error and retains\nworkload admission; settlement stops the watchdog. Foreground processes use their\nreturned ID. Backgrounding/nohup cannot transfer ownership; escaping PTY group or\nsession is unsupported. Independent services need managed lifecycle. Names, CPU\nand age never prove ownership.\n\n`terminal_read` returns bounded incremental output after `after_seq`, up to 60\nseconds or earlier on output/exit. Normal expiry reports `wait_expired`/`wait_ms`\nand retains ID/cursor; `timed_out` means command timeout. Continue with returned\n`last_seq`, without sleeps/restarts. Published Floret BoundedWait measures handler\ntime and owns repeat protection; immediate/failed/canceled/early reads and nearby\neffects get no exemption. No extra retry counters, clocks, wakes or durable ledger.\n\nRead cancellation preserves process/cursor and confirms cancellation after\nobservation returns. Execution/input retain uncertain-effect rules. `terminal_write`\nbounds stdin; terminate kills the group and waits for reap/drain. Thread Stop owns\ncleanup policy. Model output carries output/status/cursor/wait/exit facts, without\nrepeating command/cwd/timing from canonical Activity. Browser payloads exclude\nlocal paths, stdin, authorization proofs and effect internals.\n\nCompletion Activity previews whole UTF-8 chunks within 8,000 bytes. Full retained\nchunks seal independently; preview truncation/watermarks describe only shown bytes.\nCompletion omits invocation-owned command/cwd. Persistence failures log bounded\nidentities immediately and remain shutdown errors, never trigger replay.\n\nTerminal settlement is passive for every outcome, including success, failure,\ntermination and the runtime limit. Flower calls `CompleteHostWork` with\n`Notify: false`: update the original tool and retain output without opening a\nnew turn or calling the provider. Unobserved completion facts enter the next\nordinary provider preparation; an explicit terminal observation suppresses a\nduplicate notice. A model that needs completion must observe the existing\nprocess within its task. An ended turn is not permission to resume it when\nbackground work ends. Previously stored continuation turns remain readable.",
+          "char_count": 3630
         },
         {
           "id": "boundaries",
@@ -9792,8 +9800,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- [PTY retention](../../internal/ai/terminal_output_retention_test.go): exact\n  hash, live/sealed pages, start/middle/end, model search, UI source, restart/Fork,\n  lock responsiveness and pre-read authorization. `FLORET_OUTPUT_QUALIFICATION=1`\n  raises the real PTY fixture from 2 MiB to 50 MiB; it is not a push gate.\n\n- [Local feedback](../../internal/ai/local_tool_feedback_test.go): default/single/\n  equivalent/symlink/conflicting cwd. [Service acceptance](../../internal/ai/local_tool_feedback_integration_test.go):\n  pre-effect rejection, explicit correction with real PTY, HTTP, Activity and\n  restart without replay on published Floret and synthetic providers.\n- `redeven:internal/ai/floret_effect_authorization.go`: authorization owner.\n- [Wait integration](../../internal/ai/terminal_wait_floret_integration_test.go):\n  quiet repeated reads and mixed-effect repeat protection.\n- [Cleanup](../../internal/ai/terminal_process_cleanup_unix_test.go): ignored-HUP\n  children, exit codes, Stop/Close/cancellation/timeouts/input failures, pinned\n  identity, failure admission and unrelated-process isolation.",
-          "char_count": 1112
+          "body": "- [Passive completion](../../internal/ai/terminal_delivery_integration_test.go):\n  real PTY success, failure, cancellation, runtime limit, explicit read, shutdown,\n  large/synchronous output, original-tool Activity, restart and user follow-up.\n- [PTY retention](../../internal/ai/terminal_output_retention_test.go): exact\n  hash, live/sealed pages, start/middle/end, model search, UI source, restart/Fork,\n  lock responsiveness and pre-read authorization. `FLORET_OUTPUT_QUALIFICATION=1`\n  raises the real PTY fixture from 2 MiB to 50 MiB; it is not a push gate.\n\n- [Local feedback](../../internal/ai/local_tool_feedback_test.go): default/single/\n  equivalent/symlink/conflicting cwd. [Service acceptance](../../internal/ai/local_tool_feedback_integration_test.go):\n  pre-effect rejection, explicit correction with real PTY, HTTP, Activity and\n  restart without replay on published Floret and synthetic providers.\n- `redeven:internal/ai/floret_effect_authorization.go`: authorization owner.\n- [Wait integration](../../internal/ai/terminal_wait_floret_integration_test.go):\n  quiet repeated reads and mixed-effect repeat protection.\n- [Cleanup](../../internal/ai/terminal_process_cleanup_unix_test.go): ignored-HUP\n  children, exit codes, Stop/Close/cancellation/timeouts/input failures, pinned\n  identity, failure admission and unrelated-process isolation.",
+          "char_count": 1356
         }
       ],
       "snippet": "Redeven owns PTYs and bounded output; Floret v7 owns canonical tool calls, interactions, effect attempts, results and Activity. [Task-file placement](flower-task-files.md) supplies thread scratch/staging through child-only environment varia",
@@ -9812,6 +9820,12 @@
         }
       ],
       "backlinks": [
+        {
+          "label": "Flower historical writer acceptance",
+          "path": "ai/flower-upgrade-compatibility.md",
+          "concept_id": "ai.flower-upgrade-compatibility",
+          "title": "Flower historical writer acceptance"
+        },
         {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
@@ -25156,5 +25170,5 @@
       ]
     }
   ],
-  "source_sha256": "cab31f2b3dce33188c120f389a7e5f85a8dbab4b5fc93638063c1013458d6dc5"
+  "source_sha256": "8d49ddfc633ae40960e93b6e6bac47157214f511cd99c15b2516f338dcbaf1ac"
 }

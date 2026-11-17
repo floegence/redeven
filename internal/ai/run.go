@@ -3657,12 +3657,6 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		err = errors.Join(err, r.settleTerminalStartFailure(startRequest, err))
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal process could not start: " + err.Error(), Retryable: false}
 	}
-	classified := false
-	defer func() {
-		if !classified {
-			proc.initialResult <- false
-		}
-	}()
 	if activityUpdater != nil {
 		proc.mu.Lock()
 		snapshot := proc.snapshotLocked(activityPayloadStringLimit)
@@ -3670,8 +3664,6 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		activityUpdater(terminalProcessActivity(snapshot), nil)
 	}
 	snapshot, waitErr := proc.WaitForYieldContext(ctx, parsed.YieldMS)
-	proc.initialResult <- snapshot.Status == terminalProcessStatusRunning
-	classified = true
 	r.observeTerminalOutputEncodingRepair(snapshot, "exec")
 	result := terminalProcessResultPayload(snapshot)
 	outcome.Result = result

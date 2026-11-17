@@ -3,7 +3,7 @@ type: Compatibility Contract
 title: Flower historical writer acceptance
 tags: [ai, compatibility, fixtures, release]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -34,17 +34,21 @@ boundary reject drift, including additive upstream values. Ordinary turns omit
 kind; compaction, Goal continuation and host-work continuation retain theirs.
 Never drop a valid kind or synthesize a user request to make history load.
 
-`TestTerminalCompletionAutomaticallyContinuesAndRetainsOutput/automatic`
-recreates the complete canonical current through the real Service, published
-Floret, a fake provider and an actual short-lived terminal process, then repeats
-the read after restart. Its reviewed synthetic
+Previously admitted host-work continuation turns remain valid history. The
+reviewed synthetic
 [detail fixture](../../internal/flower_ui/src/testdata/hostWorkCompletedDetail.json)
-normalizes identities/timing and includes the required catalog metadata.
-Regenerate only after review with `UPDATE_FLOWER_HOST_WORK_FIXTURE=1`.
-The same serialized current passes the real frontend adapter, indexed cache,
-new-turn live delta/reconnect and browser reopening; preserve both final answers
-and one admitted user message. Unknown kinds and malformed references remain
+retains both final answers and one admitted user message. Its serialized current
+passes the real frontend adapter, indexed cache,
+new-turn live delta/reconnect and browser reopening. Unknown kinds and malformed references remain
 errors. Activity-only checks do not qualify a complete conversation response.
+
+New terminal completion is [passive](terminal-tool-runtime.md).
+`TestTerminalCompletionStaysPassiveAndRetainsOutput/passive` recreates the
+complete canonical current through the real Service, published Floret, fake
+provider and real PTY, then reads it after restart. Its separate
+[passive fixture](../../internal/flower_ui/src/testdata/hostWorkPassiveDetail.json)
+has one turn and an updated terminal Activity, with no unsolicited answer.
+Regenerate only after review with `UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1`.
 
 # Boundaries
 

@@ -43,8 +43,6 @@ func TestTerminalCompletionPersistenceFailureIsImmediatelyObservable(t *testing.
 		t.Fatal(err)
 	}
 	p := newTerminalReadWaitTestProcess(0)
-	p.initialResult = make(chan bool, 1)
-	p.initialResult <- false
 	p.status = terminalProcessStatusSuccess
 	p.appendOutput([]byte(strings.Repeat("x", 9001)))
 	if err := req.Complete(p); !errors.Is(err, failure) {

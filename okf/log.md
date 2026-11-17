@@ -1,5 +1,6 @@
 # Redeven OKF Update Log
 
+- 2026-11-16: Terminal completion updates retained tool facts passively; success, failure, cancellation and timeout no longer authorize a new Flower turn. Retained historical continuation turns remain readable.
 - 2026-11-16: Replaced Flower's generic subagent workflow glyph with a theme-aware outline robot portrait; existing canonical child portraits retain their identity.
 - 2026-11-16: Corrected collapsed Flower observability: deduplicate selected/task titles only by exact thread identity and keep actionable failure reasons directly visible.
 - 2026-11-16: Collapsed Flower presents one task title with separate status/count and a compact conversation switcher; documented narrow-footer and accessible interaction guarantees.

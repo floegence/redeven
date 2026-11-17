@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-16"
 ---
 # Summary
 
@@ -57,6 +57,15 @@ chunks seal independently; preview truncation/watermarks describe only shown byt
 Completion omits invocation-owned command/cwd. Persistence failures log bounded
 identities immediately and remain shutdown errors, never trigger replay.
 
+Terminal settlement is passive for every outcome, including success, failure,
+termination and the runtime limit. Flower calls `CompleteHostWork` with
+`Notify: false`: update the original tool and retain output without opening a
+new turn or calling the provider. Unobserved completion facts enter the next
+ordinary provider preparation; an explicit terminal observation suppresses a
+duplicate notice. A model that needs completion must observe the existing
+process within its task. An ended turn is not permission to resume it when
+background work ends. Previously stored continuation turns remain readable.
+
 # Boundaries
 
 Published Floret v7.112.0 binds streaming output atomically before PTY dispatch.
@@ -82,6 +91,9 @@ status or provider dispatch.
 
 # Evidence
 
+- [Passive completion](../../internal/ai/terminal_delivery_integration_test.go):
+  real PTY success, failure, cancellation, runtime limit, explicit read, shutdown,
+  large/synchronous output, original-tool Activity, restart and user follow-up.
 - [PTY retention](../../internal/ai/terminal_output_retention_test.go): exact
   hash, live/sealed pages, start/middle/end, model search, UI source, restart/Fork,
   lock responsiveness and pre-read authorization. `FLORET_OUTPUT_QUALIFICATION=1`

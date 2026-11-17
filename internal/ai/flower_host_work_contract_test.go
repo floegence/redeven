@@ -9,11 +9,11 @@ import (
 	"time"
 )
 
-// The complete public current is produced by the real terminal completion test
+// The passive public current is produced by the real terminal completion test
 // against the published Floret module, after restart. Only identities, timing
 // and disposable byte-cost estimates are normalized. Product metadata includes
 // the required catalog fields; optional model/context diagnostics are unrelated.
-func assertFlowerHostWorkFixture(t *testing.T, detail *FlowerThreadDetail) {
+func assertFlowerPassiveHostWorkFixture(t *testing.T, detail *FlowerThreadDetail) {
 	t.Helper()
 	raw, err := json.Marshal(detail)
 	if err != nil {
@@ -27,15 +27,14 @@ func assertFlowerHostWorkFixture(t *testing.T, detail *FlowerThreadDetail) {
 	turns := current["turns"].([]any)
 	items := current["items"].([]any)
 	replacements := map[string]string{current["thread_id"].(string): "host-work-thread"}
-	for i, raw := range turns {
+	for _, raw := range turns {
 		turn := raw.(map[string]any)
-		name := []string{"request", "completion"}[i]
-		replacements[turn["turn_id"].(string)] = "turn-" + name
-		replacements[turn["run_id"].(string)] = "run-" + name
+		replacements[turn["turn_id"].(string)] = "turn-request"
+		replacements[turn["run_id"].(string)] = "run-request"
 	}
 	for i, raw := range items {
 		item := raw.(map[string]any)
-		replacements[item["id"].(string)] = []string{"user-request", "tool-command", "answer-running", "answer-completed"}[i]
+		replacements[item["id"].(string)] = []string{"user-request", "tool-command", "answer-running"}[i]
 	}
 	var normalize func(any) any
 	normalize = func(v any) any {
@@ -106,8 +105,8 @@ func assertFlowerHostWorkFixture(t *testing.T, detail *FlowerThreadDetail) {
 		t.Fatal(err)
 	}
 	raw = append(raw, '\n')
-	path := filepath.Join("..", "flower_ui", "src", "testdata", "hostWorkCompletedDetail.json")
-	if os.Getenv("UPDATE_FLOWER_HOST_WORK_FIXTURE") == "1" {
+	path := filepath.Join("..", "flower_ui", "src", "testdata", "hostWorkPassiveDetail.json")
+	if os.Getenv("UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE") == "1" {
 		if err := os.WriteFile(path, raw, 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -117,6 +116,6 @@ func assertFlowerHostWorkFixture(t *testing.T, detail *FlowerThreadDetail) {
 		t.Fatal(err)
 	}
 	if string(raw) != string(expected) {
-		t.Fatal("published host-work detail changed; review with UPDATE_FLOWER_HOST_WORK_FIXTURE=1")
+		t.Fatal("published host-work detail changed; review with UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1")
 	}
 }

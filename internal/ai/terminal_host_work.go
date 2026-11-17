@@ -75,12 +75,6 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		return fltools.BuildOutputProjection(fltools.Result{Text: text}, policy).VisibleText, true, nil
 	}
 	req.Complete = func(p *terminalProcess) error {
-		notify := <-p.initialResult
-		if p.manager != nil {
-			p.manager.mu.Lock()
-			notify = notify && !p.manager.closing
-			p.manager.mu.Unlock()
-		}
 		p.mu.Lock()
 		snapshot := p.snapshotLocked(terminalProcessTailCapBytes)
 		// Activity is a preview. Select complete UTF-8 chunks independently of
@@ -109,7 +103,8 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 			notice += label + toolHeadTailPreview(text, 2048-len(notice)-len(label))
 		}
 		facts, _ := json.Marshal(factsSnapshot)
-		err := work.CompleteHostWork(persist, flruntime.CompleteHostWorkInput{Activity: terminalProcessActivity(preview), Result: facts, ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Notice: notice, Notify: notify, OutputReason: reason})
+		// Settlement updates the original tool; it does not authorize a new turn.
+		err := work.CompleteHostWork(persist, flruntime.CompleteHostWorkInput{Activity: terminalProcessActivity(preview), Result: facts, ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, Notice: notice, Notify: false, OutputReason: reason})
 		if err != nil && r.log != nil {
 			r.log.Error("ai: terminal completion persistence failed", "thread_id", logsafe.Text(req.ThreadID, 256), "run_id", logsafe.Text(req.RunID, 256), "process_id", logsafe.Text(req.ProcessID, 256), "error", logsafe.Error(err))
 		}

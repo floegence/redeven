@@ -249,6 +249,9 @@ func TestBuiltInToolDefinitions_TerminalSchemasAreCanonical(t *testing.T) {
 	if !strings.Contains(terminalExec.Description, "exit_code") || !strings.Contains(terminalExec.Description, "status=running") || !strings.Contains(terminalExec.Description, "process_id") || !strings.Contains(terminalExec.Description, "Waits 5 seconds by default") || !strings.Contains(terminalExec.Description, "not the command's runtime") || !strings.Contains(fmt.Sprint(stdinSchema["description"]), "Echo alone is not command completion") {
 		t.Fatal("terminal_exec must distinguish completion, running processes and PTY echo")
 	}
+	if !strings.Contains(terminalExec.Description, "without starting a new conversation turn") || !strings.Contains(terminalExec.Description, "Use terminal_read to observe progress and completion") {
+		t.Fatal("terminal_exec must explain passive completion and explicit observation")
+	}
 	yieldDescription := fmt.Sprint(yieldSchema["description"])
 	for _, phrase := range []string{"foreground", "nohup", "setsid", "PTY process group", "unsupported", "managed browser"} {
 		if !strings.Contains(terminalExec.Description, phrase) {
@@ -301,7 +304,8 @@ func TestBuiltInToolDefinitions_TerminalSchemasAreCanonical(t *testing.T) {
 		fmt.Sprintf("waits up to %d seconds", terminalProcessModelReadWaitMS/1000),
 		"returning sooner on output or exit",
 		"wait_expired does not stop the command",
-		"completion is delivered automatically",
+		"command completion does not start a new conversation turn",
+		"use further reads when completion is needed for the task",
 		"retained final output remains readable after restart",
 		"unavailable observation does not prove the command stopped",
 	} {

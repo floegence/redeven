@@ -131,7 +131,6 @@ type terminalProcess struct {
 	outputRetention      flruntime.ToolOutputRetention
 	captureReason        string
 	complete             func(*terminalProcess) error
-	initialResult        chan bool
 	completionDone       chan struct{}
 	completionErr        error
 	outputInvalid        bool
@@ -250,7 +249,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 	}
 	proc := &terminalProcess{
 		captureOutput: req.CaptureOutput, readOutput: req.ReadOutput, readOverview: req.ReadOverview, outputRef: req.OutputRef,
-		complete: req.Complete, initialResult: make(chan bool, 1), completionDone: make(chan struct{}),
+		complete: req.Complete, completionDone: make(chan struct{}),
 		manager:         m,
 		id:              processID,
 		endpointID:      strings.TrimSpace(req.EndpointID),
