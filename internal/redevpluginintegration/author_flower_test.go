@@ -405,8 +405,8 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 						ErrorDetail string `json:"run_error_detail"`
 					} `json:"current"`
 				}
-				raw, _ := out["output_json"].(string)
-				if json.Unmarshal([]byte(raw), &detail) == nil {
+				outputJSON, _ := out["output_json"].(string)
+				if json.Unmarshal([]byte(outputJSON), &detail) == nil {
 					t.Logf("preview terminal failure: %s %s", detail.Current.ErrorCode, detail.Current.ErrorDetail)
 				}
 			}

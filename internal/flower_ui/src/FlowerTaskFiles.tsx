@@ -11,6 +11,7 @@ import type { TaskFilesCopy } from './taskFilesCopy';
 
 export function FlowerTaskFiles(props: {
   open: boolean; onOpenChange: (open: boolean) => void; threadID: string;
+  initialView?: 'files' | 'working';
   adapter: FlowerSurfaceAdapter; copy: TaskFilesCopy; diagramLabels?: DiagramLabels;
   onSource?: (itemID: string) => void;
   renderPreviewContent?: Component<FlowerTaskFilePreviewContentProps>;
@@ -35,10 +36,10 @@ export function FlowerTaskFiles(props: {
   let filesScrollTop = 0;
   let processScrollTop = 0;
   createEffect(() => {
-    void props.open; void listing.owner();
+    void props.open; void props.initialView; void listing.owner();
     untrack(() => {
       epoch++; setDownloading(undefined); setError(''); setPreview(null); setCleaning(false);
-      setConfirm(false); setWorking(false); setProcess(false); filesScrollTop = 0; processScrollTop = 0; setQuery(''); setFilter('all'); setNearEnd(true);
+      setConfirm(false); setWorking(props.initialView === 'working'); setProcess(false); filesScrollTop = 0; processScrollTop = 0; setQuery(''); setFilter('all'); setNearEnd(true);
     });
   });
   onCleanup(() => { epoch++; });

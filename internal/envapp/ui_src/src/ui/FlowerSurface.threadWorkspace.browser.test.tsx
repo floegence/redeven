@@ -17,7 +17,8 @@ it('browses private thread files through the authorized conversation panel', asy
   expect([...document.querySelectorAll('[role=menuitem]')].some(item => item.textContent?.includes('Open terminal'))).toBe(false);
   const open = [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find(item => item.textContent?.trim() === 'Open folder')!;
   await userEvent.click(open);
-  await waitFor(() => load.mock.calls.length > 0 && !!document.querySelector('.flower-task-files-dialog'));
+  await waitFor(() => load.mock.calls.length > 0 && !!document.querySelector('.flower-task-working .flower-task-file-row'));
+  expect(document.querySelector('.flower-task-working')?.textContent).toContain('scratch/evidence.txt');
   expect(browse).not.toHaveBeenCalled(); expect(terminal).not.toHaveBeenCalled();
   expect(surface.querySelector('.flower-chat-header .flower-working-directory-browse')).toBeNull();
   await page.screenshot({ path: '__screenshots__/flower-thread-private-files.png' });

@@ -5106,6 +5106,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (action === 'browse_workdir') {
         const thread = threadCache().summaries.get(request.thread_id);
         if (thread?.thread_workspace && props.adapter.loadTaskFiles) {
+          setTaskFilesInitialView('working');
           if (selectedThreadID() === request.thread_id) setTaskFilesOpen(true);
           else { setPendingTaskFilesThread(request.thread_id); selectThread(request.thread_id); }
           return;
@@ -15401,6 +15402,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     )).join(' · ')}`;
   };
   const [taskFilesOpen, setTaskFilesOpen] = createSignal(false);
+  const [taskFilesInitialView, setTaskFilesInitialView] = createSignal<'files' | 'working'>('files');
   const [pendingTaskFilesThread, setPendingTaskFilesThread] = createSignal('');
   createEffect(() => {
     const target = pendingTaskFilesThread();
@@ -15442,7 +15444,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     disabled?: Accessor<boolean>;
   })[] = [
     { id: 'task-files', visible: () => Boolean(props.adapter.loadTaskFiles && selectedThreadID()), label: () => copy().taskFiles.title,
-      icon: () => <Folder class="h-4 w-4" aria-hidden="true" />, run: () => setTaskFilesOpen(true) },
+      icon: () => <Folder class="h-4 w-4" aria-hidden="true" />, run: () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); } },
     { id: 'connections', visible: () => Boolean(selectedThreadID() && props.adapter.computerManagement),
       label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
       run: () => setComputerDialog('settings') },
@@ -15616,7 +15618,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </div>
       </div>
       </Show>
-      <FlowerTaskFiles diagramLabels={copy().chat.diagram} onSource={props.adapter.loadHistory ? itemID => void showTaskMaterialSource(itemID) : undefined} open={taskFilesOpen()} onOpenChange={setTaskFilesOpen} threadID={selectedThreadID()} adapter={props.adapter} copy={copy().taskFiles}
+      <FlowerTaskFiles diagramLabels={copy().chat.diagram} onSource={props.adapter.loadHistory ? itemID => void showTaskMaterialSource(itemID) : undefined} open={taskFilesOpen()} initialView={taskFilesInitialView()} onOpenChange={setTaskFilesOpen} threadID={selectedThreadID()} adapter={props.adapter} copy={copy().taskFiles}
         renderPreviewContent={props.renderTaskFilePreviewContent}
         onOpenFolder={!props.adapter.openLinkedDirectoryBrowser && props.adapter.listWorkingDirectoryEntries ? path => openQueuedPathPreview(
           { kind: 'directory', label: path, path }, { thread_id: selectedThreadID(), message_id: '' }) : undefined} />
