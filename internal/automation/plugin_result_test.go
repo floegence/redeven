@@ -109,7 +109,7 @@ func TestPluginResultPreservesUnknownExecutionOutcome(t *testing.T) {
 	if r.Attempts[0].State != "unknown" || r.Attempts[0].Error != "execution_outcome_unknown" || len(r.Contributions) != 0 || len(x.starts) != 1 {
 		t.Fatal("delivery validation overrode the canonical unknown outcome")
 	}
-	if _, err := s.Retry(t.Context(), testOwner, r.ID); !errors.Is(err, ErrConflict) {
+	if _, err := retryRun(t.Context(), s, testOwner, r.ID); !errors.Is(err, ErrConflict) {
 		t.Fatal("undeliverable result allowed an uncertain execution to replay", err)
 	}
 }

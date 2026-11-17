@@ -32,6 +32,7 @@ import { automationVersionMessages } from "./automationVersionMessages";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { AutomationRunOutputs } from "./AutomationRunOutputs";
 import { AutomationRunFiles } from "./AutomationRunFiles";
+import { AutomationRunRecovery } from "./AutomationRunRecovery";
 import { AutomationRunInput } from "./AutomationRunInput";
 import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import type { Workflow, Definition, Schedule, Run } from "./api";
@@ -633,6 +634,7 @@ it("inspects a saved run on a read-only canvas independent of the edited definit
   await page.getByRole("button", { name: /large/ }).click();
   await expect.poll(() => host.querySelectorAll(".automation-run-canvas .automation-node").length).toBe(1);
   await page.getByRole("button", { name: "Original task", exact: true }).click();
+  await page.getByText("Instructions", { exact: true }).click();
   await expect.element(page.getByRole("dialog", { name: "Original task", exact: true }).getByText("Keep the original evidence", { exact: true })).toBeVisible();
   expect(host.querySelectorAll(".automation-run-canvas .automation-port, .automation-run-canvas .automation-dock").length).toBe(0);
   await expect.element(page.getByRole("button", { name: "Save", exact: true })).not.toBeInTheDocument();
@@ -680,11 +682,10 @@ it("keeps 500 parallel item identities inspectable with reachable controls", asy
   await page.getByRole("button", { name: /^Runs/ }).click();
   await page.getByRole("button", { name: /large/ }).click();
   await page.getByRole("button", { name: "Fleet", exact: true }).click();
-  await expect.poll(() => document.querySelectorAll(".automation-run-inspector .automation-attempt").length).toBe(1);
-  expect(document.querySelector(".automation-run-inspector .automation-attempt")?.textContent).toContain("Cluster 499");
+  expect(document.querySelector(".automation-run-work-header")?.textContent).toContain("Cluster 499");
   await page.getByRole("button", { name: "Attempt", exact: true }).click();
   await page.getByRole("menuitem", { name: "Cluster 0 · Attempt 1 · Completed", exact: true }).click();
-  expect(document.querySelector(".automation-run-inspector .automation-attempt")?.textContent).toContain("Cluster 0");
+  expect(document.querySelector(".automation-run-work-header")?.textContent).toContain("Cluster 0");
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await expect
     .element(page.getByRole("button", { name: "Stop run", exact: true }))
@@ -2085,9 +2086,9 @@ async function mountRunCanvas(width = 1200) {
   document.body.append(host);
   const [run, setRun] = createSignal(runCanvasFixture());
   const [active, setActive] = createSignal(true);
-  const resume = vi.fn(), files = vi.fn();
-  dispose = render(() => <AutomationRunCanvas active={active()} run={run()} storageKey="run-acceptance" t={key => automationText("en-US", key)} busy={false} canWrite onResume={resume} onFiles={files} />, host);
-  return { run, setRun, resume, files, setActive };
+  const resume = vi.fn(), files = vi.fn(), recover = vi.fn();
+  dispose = render(() => <AutomationRunCanvas active={active()} run={run()} storageKey="run-acceptance" t={key => automationText("en-US", key)} busy={false} canWrite onResume={resume} onFiles={files} onRecover={recover} />, host);
+  return { run, setRun, resume, files, recover, setActive };
 }
 it("propagates nested block activity to the card, frame and inspector without settling it early", async () => {
   const fixture = await mountRunCanvas();
@@ -2197,7 +2198,7 @@ it("keeps runtime scopes, iterations and viewport stable while progress updates"
   await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();
   expect(host.querySelectorAll(".automation-node-wrap:not(.is-hidden) > .automation-node")).toHaveLength(4);
   await page.getByRole("button", { name: "Inspect services", exact: true }).click();
-  await expect.element(page.getByRole("dialog", { name: "Inspect services", exact: true }).getByText("All services are healthy.", { exact: false })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: "Inspect services", exact: true }).getByText("All services are healthy.", { exact: true })).toBeVisible();
   const node = host.querySelector('[data-node-id="east"]');
   const inspector = document.querySelector(".automation-run-inspector");
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
@@ -2264,7 +2265,9 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
   await mountRunCanvas(width);
   document.documentElement.classList.toggle("dark", theme === "dark");
   await page.screenshot({ path: `__screenshots__/run-canvas-${theme}-${width}.png` });
+  if (width < 600) await page.getByRole("button", {name:"Fit canvas",exact:true}).click();
   await page.getByRole("button", { name: "Expand block Inspect clusters", exact: true }).click();
+  if (width < 600) await page.getByRole("button", {name:"Fit canvas",exact:true}).click();
   await page.getByRole("button", { name: "Inspect services", exact: true }).click();
   await settleFloatingWindows();
   expect(host.scrollWidth).toBeLessThanOrEqual(width + 1);
@@ -2282,7 +2285,7 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
 
 
 it.each(["cancel", "retry"] as const)("supports run %s and then inspects a separate historical snapshot", async command => {
-  const current = { ...runCanvasFixture(), id: "large", status: command === "cancel" ? "running" : "failed" };
+  const current = command === "cancel" ? { ...runCanvasFixture(), id: "large" } : failedRunFixture();
   const historical = { ...structuredClone(current), id: "previous", status: "completed", scheduled_at: "2026-11-14T12:00:00Z", definition: { ...current.definition, title: "Previous inspection" } };
   state.run = current; state.runHistory = [historical];
   await mount(1200, true, false);
@@ -2290,9 +2293,16 @@ it.each(["cancel", "retry"] as const)("supports run %s and then inspects a separ
   await page.getByRole("button", { name: /large/ }).click();
   let release!: () => void;
   state.runMutationWait = new Promise<void>(resolve => { release = resolve; });
-  await page.getByRole("button", { name: command === "cancel" ? "Stop run" : "Retry", exact: true }).click();
+  await page.getByRole("button", { name: command === "cancel" ? "Stop run" : "Continue run", exact: true }).click();
+  let actionWidth = 0;
+  if (command === "retry") {
+    await settleFloatingWindows();
+    actionWidth = document.querySelector('.automation-recovery button[type="submit"]')!.getBoundingClientRect().width;
+    await page.getByRole("button", { name: "Retry & continue", exact: true }).click();
+  }
   await expect.poll(() => state.calls.some(path => path.endsWith(`/runs/large/${command}`))).toBe(true);
-  await expect.element(page.getByRole("button", { name: command === "cancel" ? "Stop run" : "Retry", exact: true })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: command === "cancel" ? "Stop run" : "Continuing…", exact: true })).toBeDisabled();
+  if (command === "retry") expect(document.querySelector('.automation-recovery button[type="submit"]')!.getBoundingClientRect().width).toBeCloseTo(actionWidth, 1);
   release();
   await expect.poll(() => host.querySelector(".automation-run-header .automation-status")?.getAttribute("data-state")).toBe(command === "cancel" ? "canceled" : "running");
   await page.getByRole("button", { name: "Back to runs", exact: true }).click();
@@ -3358,4 +3368,124 @@ it("keeps a reference dialog above settings and dismisses only that child", asyn
   await expect.element(parent).toBeVisible();
   await expect.poll(() => document.activeElement).toBe(trigger.element());
   expect(state.saved.references ?? []).toEqual([]);
+});
+
+it("offers recovery where a failed task is inspected", async () => {
+ const fixture = await mountRunCanvas();
+ fixture.setRun(current => ({...current, status: "failed", attempts: [...current.attempts.filter(a => a.node_id !== "report"), {id: "failed-report", node_id: "report", number: 1, state: "failed", error: "cancelled", context_revision: 3}]}));
+ await page.getByRole("button", {name: "Prepare the report", exact: true}).click();
+ await expect.element(page.getByRole("button", {name: "Continue run", exact: true})).toBeVisible();
+});
+
+function failedRunFixture(): Run {
+  const run = runCanvasFixture();
+  return { ...run, id: "large", status: "failed", attempts: [...run.attempts.map(a => ({...a, state: "completed"})), {id: "failed-report", node_id: "report", number: 1, state: "failed", error: "cancelled", context_revision: 3}] };
+}
+it.each([["light",1440],["dark",1440],["light",390],["dark",390]] as const)("presents compact block work and recovery in %s at %s pixels",async(theme,width)=>{
+  const fixture = await mountRunCanvas(width);
+  document.documentElement.classList.toggle("dark",theme==="dark");
+  fixture.setRun(run=>({...run,attempts:run.attempts.map(a=>a.id==="a-fleet"?{...a,result:{completed:1,iterations:1,context_revision:3,gap_count:0}}:a)}));
+  if (width < 600) await page.getByRole("button", {name:"Fit canvas",exact:true}).click();
+  await page.getByRole("button",{name:"Inspect clusters",exact:true}).click();
+  await settleFloatingWindows();
+  const panel=()=>document.querySelector<HTMLElement>(".automation-run-inspector")!;
+  expect(panel().querySelectorAll(".automation-run-child")).toHaveLength(2);
+  expect(panel().querySelector<HTMLDetailsElement>(".automation-attempt")?.open).toBe(false);
+  expect(panel().querySelector(".automation-block-report")!.getBoundingClientRect().height).toBeLessThan(240);
+  await page.screenshot({path:`__screenshots__/recovery-block-${theme}-${width}.png`});
+  await page.getByRole("button",{name:/Inspect services East cluster/}).click();
+  await expect.element(page.getByRole("button",{name:/Back to block/})).toBeVisible();
+  await page.getByRole("button",{name:/Back to block/}).click();
+  expect(panel().querySelectorAll(".automation-run-child")).toHaveLength(2);
+  expect((await axe.run(panel(),{runOnly:{type:"tag",values:["wcag2a","wcag2aa"]}})).violations.map(v=>v.id)).toEqual([]);
+  dispose?.();host.remove();
+  state.run=failedRunFixture();
+  await mount(width,true,false);
+  await page.getByRole("button",{name:"Runs",exact:true}).click();
+  await page.getByRole("button",{name:/large/}).click();
+  await page.getByRole("button",{name:"Continue run",exact:true}).click();
+  await page.getByRole("textbox",{name:"Guidance for Flower · optional"}).fill("Reuse the existing sources and finish verification.");
+  const dialog=page.getByRole("dialog",{name:"Continue run",exact:true});
+  await expect.element(dialog).toBeVisible();
+  await settleFloatingWindows();
+  await page.screenshot({path:`__screenshots__/recovery-dialog-${theme}-${width}.png`});
+  expect((await axe.run(document.body,{runOnly:{type:"tag",values:["wcag2a","wcag2aa"]}})).violations.map(v=>v.id)).toEqual([]);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+});
+it("retains exact recovery guidance after an uncertain reply and reconciles safely",async()=>{
+ await page.viewport(900,800);
+ host=document.createElement("div");document.body.append(host);
+ const [run,setRun]=createSignal(failedRunFixture()),[open,setOpen]=createSignal(true);
+ const retry=vi.fn(async (_request: import("./api").RetryRequest)=>{ if(retry.mock.calls.length===1)throw new Error("lost response");setRun(r=>({...r,status:"running"})); });
+ dispose=render(()=><I18nProvider><AutomationRunRecovery open={open()} run={run()} t={key=>automationText("en-US",key)} ready canWrite onClose={()=>setOpen(false)} onRetry={retry} onRefresh={async()=>{}}/></I18nProvider>,host);
+ await page.getByRole("textbox").fill("Keep prior verified sources.");
+ await page.getByRole("button",{name:"Retry & continue",exact:true}).click();
+ await expect.element(page.getByRole("alert")).toHaveTextContent("Could not confirm the request");
+ await expect.element(page.getByRole("textbox")).toBeDisabled();
+ await page.getByRole("button",{name:"Retry & continue",exact:true}).click();
+ await expect.poll(()=>open()).toBe(false);
+ expect(retry.mock.calls[0][0]).toEqual(retry.mock.calls[1][0]);
+ expect(retry.mock.calls[0][0].instruction).toBe("Keep prior verified sources.");
+});
+it.each(["unknown","active","canceled","limit"] as const)("explains the %s recovery boundary and provides the next action",async(reason)=>{
+ host=document.createElement("div");document.body.append(host);
+ const run=failedRunFixture();
+ if(reason==="unknown")run.attempts.at(-1)!.state="unknown";
+ if(reason==="active")run.status="running";
+ if(reason==="canceled")run.cancel_requested=true;
+ if(reason==="limit")run.attempts.at(-1)!.number=10;
+ const refresh=vi.fn(async()=>{}),workflow=vi.fn();
+ dispose=render(()=><I18nProvider><AutomationRunRecovery open run={run} t={key=>automationText("en-US",key)} ready canWrite onClose={()=>{}} onRetry={async()=>{throw new Error("must not retry")}} onRefresh={refresh} onWorkflow={workflow}/></I18nProvider>,host);
+ await expect.element(page.getByText(automationText("en-US",`recovery.${reason}`),{exact:true})).toBeVisible();
+ await expect.element(page.getByRole("button",{name:"Retry & continue",exact:true})).not.toBeInTheDocument();
+ await page.getByRole("button",{name:"Refresh",exact:true}).click();expect(refresh).toHaveBeenCalledOnce();
+ await page.getByRole("button",{name:"Open workflow",exact:true}).click();expect(workflow).toHaveBeenCalledOnce();
+});
+it.each(["light","dark"] as const)("expands four independent tasks into a coherent %s block",async theme=>{
+ const fixture=await mountRunCanvas(1440);
+ document.documentElement.classList.toggle("dark",theme==="dark");
+ fixture.setRun(run=>{const tasks=["Open-source projects","Research papers","Product announcements","Independent analysis"].map((title,i)=>({id:`source-${i}`,title,kind:"task" as const,groups:["fleet"],iteration:1}));return {...run,execution:[...run.definition.nodes,...tasks],attempts:[{id:"a-fleet",node_id:"fleet",number:1,state:"completed",context_revision:1,result:{completed:4,iterations:1,context_revision:5,gap_count:0}},...tasks.map(node=>({id:`a-${node.id}`,node_id:node.id,number:1,state:"completed",context_revision:1,result:{summary:"Verified sources and saved findings."}}))]};});
+ await page.getByRole("button",{name:"Expand block Inspect clusters",exact:true}).click();
+ await page.getByRole("button",{name:"Inspect clusters",exact:true}).click();
+ await settleFloatingWindows();
+ const frame=host.querySelector<HTMLElement>(".automation-block-frame.is-expanded")!;
+ expect(frame.classList.contains("is-selected")).toBe(true);
+ await expect.element(page.getByRole("button",{name:"Collapse block Inspect clusters",exact:true})).toHaveTextContent("4");
+ expect(host.querySelector(".automation-block-controls .automation-choice")).toBeNull();
+ expect(getComputedStyle(host.querySelector(".automation-node-wrap.is-expanded > .automation-node")!).outlineStyle).toBe("none");
+ expect(frame.offsetHeight).toBeLessThan(520);
+ await page.getByRole("button",{name:"Fit canvas",exact:true}).click();
+ await settleFloatingWindows();
+ await expect.poll(() => frame.getBoundingClientRect().top - host.getBoundingClientRect().top).toBeGreaterThan(20);
+ await page.screenshot({path:`__screenshots__/recovery-expanded-${theme}.png`});
+});
+it.each([403,409] as const)("keeps guidance and offers an actionable recovery after HTTP %s",async status=>{
+ host=document.createElement("div");document.body.append(host);
+ const workflow=vi.fn(),refresh=vi.fn(async()=>{});
+ dispose=render(()=><I18nProvider><AutomationRunRecovery open run={failedRunFixture()} t={key=>automationText("en-US",key)} ready canWrite onClose={()=>{}} onRetry={async()=>{throw new LocalApiError({message:"Rejected",status});}} onRefresh={refresh} onWorkflow={workflow}/></I18nProvider>,host);
+ await page.getByRole("textbox").fill("Retain the checked sources.");
+ await page.getByRole("button",{name:"Retry & continue",exact:true}).click();
+ await expect.element(page.getByRole("alert")).toHaveTextContent(automationText("en-US",status===403?"recovery.denied":"recovery.stale"));
+ expect((document.querySelector("textarea")as HTMLTextAreaElement).value).toBe("Retain the checked sources.");
+ await page.getByRole("button",{name:status===403?"Open workflow":"Refresh",exact:true}).click();
+ expect(status===403?workflow:refresh).toHaveBeenCalledOnce();
+});
+it("follows the recovered attempt while retaining selectable failure history",async()=>{
+ const fixture=await mountRunCanvas();
+ fixture.setRun(r=>({...r,status:"failed",attempts:[...r.attempts,{id:"old-report",node_id:"report",number:1,state:"failed",error:"cancelled",context_revision:3}]}));
+ await page.getByRole("button",{name:"Prepare the report",exact:true}).click();
+ fixture.setRun(r=>({...r,status:"running",retries:[{id:"resume",revision:r.revision,instruction:"Use retained sources."}],attempts:[...r.attempts.map(a=>a.id==="old-report"?{...a,invalidated:true}:a),{id:"new-report",node_id:"report",number:2,state:"pending",context_revision:4}]}));
+ expect(document.querySelector(".automation-run-work-header")?.textContent).toContain("Attempt 2");
+ await page.getByRole("button",{name:"Attempt",exact:true}).click();
+ await page.getByRole("menuitem",{name:/Attempt 1 · Failed/}).click();
+ expect(document.querySelector(".automation-run-work-header")?.textContent).toContain("Attempt 1");
+ await expect.element(page.getByRole("button",{name:"Continue run",exact:true})).not.toBeInTheDocument();
+});
+it.each(["read-only", "disconnected"] as const)("does not admit recovery for a %s client",async mode=>{
+ host=document.createElement("div");document.body.append(host);
+ const retry=vi.fn(async()=>{});
+ dispose=render(()=><I18nProvider><AutomationRunRecovery open run={failedRunFixture()} t={key=>automationText("en-US",key)} ready={mode!=="disconnected"} canWrite={mode!=="read-only"} onClose={()=>{}} onRetry={retry} onRefresh={async()=>{}}/></I18nProvider>,host);
+ await expect.element(page.getByRole("button",{name:"Retry & continue",exact:true})).toBeDisabled();
+ expect(retry).not.toHaveBeenCalled();
 });

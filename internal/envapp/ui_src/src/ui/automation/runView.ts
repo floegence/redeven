@@ -81,3 +81,17 @@ export function attemptDuration(attempt: Attempt | undefined): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "";
   return seconds < 60 ? `0:${String(seconds).padStart(2, "0")}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
+
+/** Explain the existing whole-run retry boundary; never guess safety from errors. */
+export function runRecovery(run: Run) {
+  const graph = runGraph(run);
+  const attempts = [...graph.latest.values()].flat();
+  const failed = graph.nodes.filter(node => graph.latest.get(node.id)?.some(a => a.state === "failed"));
+  const reason = attempts.some(a => a.state === "unknown") ? "unknown"
+    : run.cancel_requested || run.status === "canceled" ? "canceled"
+    : run.status === "blocked" ? "unavailable"
+    : !["failed", "partial"].includes(run.status) ? "active"
+    : attempts.some(a => a.state !== "completed" && a.number >= 10) ? "limit"
+    : !failed.length ? "unavailable" : "";
+  return { reason, failed };
+}

@@ -186,7 +186,7 @@ func TestAutomationCanonicalExecutionPublishesResultAndSharedContext(t *testing.
 		n := calls
 		captured += string(raw)
 		mu.Unlock()
-		if n == 1 {
+		if n == 1 || n == 3 {
 			writeEncodingIntegrationCall(w, "automation_submit_result", "result-one", `{"result_json":"{\"ok\":true}"}`)
 			return
 		}
@@ -267,6 +267,52 @@ func TestAutomationCanonicalExecutionPublishesResultAndSharedContext(t *testing.
 	}
 	if current.Context == nil || current.Context.ModelContext == nil || current.Context.ModelContext.UsedAt == nil {
 		t.Fatal("missing canonical loaded-context evidence")
+	}
+	// Recover through the actual model gateway, with retained history and a brief
+	// large enough that guidance cannot rely on appearing in its prefix.
+	run, err = store.UpdateRun(ctx, owner, run.ID, func(r *automation.Run) error {
+		r.Status = "failed"
+		r.Attempts[0].State = "failed"
+		r.Contributions = append(r.Contributions, automation.Contribution{ID: "large-evidence", Kind: "finding", Text: strings.Repeat("prior evidence ", 2000), Revision: r.ContextRevision})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	guidance := "Retain source-alpha.md and verify the remaining citations."
+	run, err = store.Retry(ctx, owner, run.ID, automation.RetryRequest{ID: "guided-recovery", Revision: run.Revision, Instruction: guidance})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for run.Status != "completed" {
+		if err = engine.Step(ctx, owner, run.ID); err != nil {
+			t.Fatal(err)
+		}
+		run, err = store.Run(ctx, owner, run.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if run.Status == "failed" {
+			t.Fatal("recovery failed", run)
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("recovery timeout")
+		case <-time.After(15 * time.Millisecond):
+		}
+	}
+	mu.Lock()
+	recoveryText := captured
+	mu.Unlock()
+	if !strings.Contains(recoveryText, guidance) || !strings.Contains(recoveryText, "Prior attempt 1") || !strings.Contains(recoveryText, "Do not repeat an uncertain effect") {
+		t.Fatal("recovery missing at provider boundary")
+	}
+	if len(run.Attempts) != 2 || !run.Attempts[0].Invalidated {
+		t.Fatal("recovery erased prior work")
+	}
+	recoveredView, err := svc.threadRuntime.View(ctx, identity.ThreadID(run.Attempts[1].ThreadID))
+	if err != nil || recoveredView.Context == nil || recoveredView.Context.ModelContext == nil || recoveredView.Context.ModelContext.UsedAt == nil {
+		t.Fatal("recovery missing canonical context receipt", err)
 	}
 	if _, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: svc.storageGeneration, ThreadID: run.Attempts[0].ThreadID, ClientRequestID: "ordinary-takeover", Input: RunInput{Text: "change this run"}}); !errors.Is(err, automation.ErrUnauthorized) {
 		t.Fatal("ordinary route took over node", err)

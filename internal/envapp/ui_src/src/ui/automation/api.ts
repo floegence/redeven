@@ -102,7 +102,10 @@ export type Artifact = {
   digest: string;
   context_revision: number;
 };
+export type RetryRequest = { id: string; revision: number; instruction: string };
 export type Run = {
+  cancel_requested?: boolean;
+  retries?: RetryRequest[];
   workspace_ready?: boolean;
   directory?: string;
   execution?: FlowNode[];

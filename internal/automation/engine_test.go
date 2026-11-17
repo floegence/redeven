@@ -134,7 +134,7 @@ func TestRetryWaitsForDependenciesAndPreservesHistory(t *testing.T) {
 	if r.Status != "failed" {
 		t.Fatal(r.Status)
 	}
-	r, err := e.Store.Retry(context.Background(), testOwner, r.ID)
+	r, err := retryRun(context.Background(), e.Store, testOwner, r.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestUnknownIsNotReplayedOrRetried(t *testing.T) {
 	if len(x.starts) != 1 || r.Attempts[0].State != "unknown" {
 		t.Fatal("uncertain execution replayed")
 	}
-	if _, err := e.Store.Retry(context.Background(), testOwner, r.ID); err == nil {
+	if _, err := retryRun(context.Background(), e.Store, testOwner, r.ID); err == nil {
 		t.Fatal("unknown retry accepted")
 	}
 }
@@ -247,7 +247,7 @@ func TestRetryPreservesSuccessfulParallelItems(t *testing.T) {
 	complete(t, e, r, "clusters")
 	x.states[r.Attempts[1].ID] = ExecutionStatus{Terminal: true, Outcome: "failed"}
 	r = step(t, e, r.ID)
-	if _, err := s.Retry(context.Background(), testOwner, r.ID); err != nil {
+	if _, err := retryRun(context.Background(), s, testOwner, r.ID); err != nil {
 		t.Fatal(err)
 	}
 	r = step(t, e, r.ID)
@@ -283,7 +283,7 @@ func TestDynamicItemsReexpandAfterSourceRetry(t *testing.T) {
 	x := e.Executor.(*testExecutor)
 	x.states[r.Attempts[0].ID] = ExecutionStatus{Terminal: true, Outcome: "failed"}
 	r = step(t, e, r.ID)
-	if _, err := s.Retry(t.Context(), testOwner, r.ID); err != nil {
+	if _, err := retryRun(t.Context(), s, testOwner, r.ID); err != nil {
 		t.Fatal(err)
 	}
 	r = step(t, e, r.ID)
@@ -509,4 +509,29 @@ func TestNodeResultContractPublishesOnlyCanonicalValidatedSuccess(t *testing.T) 
 			}
 		})
 	}
+}
+
+func TestRetryRejectsRevokedGrantBeforeChangingRun(t *testing.T) {
+	s, e, r := fixture(t, []Node{agent("one")})
+	r = step(t, e, r.ID)
+	e.Executor.(*testExecutor).states[r.Attempts[0].ID] = ExecutionStatus{Terminal: true, Outcome: "failed"}
+	r = step(t, e, r.ID)
+	if err := s.Revoke(t.Context(), testOwner, r.WorkflowID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := retryRun(t.Context(), s, testOwner, r.ID); !errors.Is(err, ErrUnauthorized) {
+		t.Fatal("retry must report unavailable authority before promising progress", err)
+	}
+	after, _ := s.Run(t.Context(), testOwner, r.ID)
+	if jsonText(after) != jsonText(r) {
+		t.Fatal("rejected recovery changed the run")
+	}
+}
+
+func retryRun(ctx context.Context, s *Store, o Owner, id string) (Run, error) {
+	r, err := s.Run(ctx, o, id)
+	if err != nil {
+		return r, err
+	}
+	return s.Retry(ctx, o, id, RetryRequest{ID: fmt.Sprintf("recovery_%d", r.Revision), Revision: r.Revision})
 }

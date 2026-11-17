@@ -563,14 +563,17 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		}
 		if len(parts) == 3 && r.Method == http.MethodPost {
 			switch parts[2] {
-			case "cancel", "retry":
+			case "cancel":
 				var req struct{}
 				if e = decodePluginDraftJSON(r, &req); e == nil {
-					if parts[2] == "cancel" {
-						run, e = g.automation.RequestCancel(r.Context(), o, id)
-					} else {
-						run, e = g.automation.Retry(r.Context(), o, id)
-					}
+					run, e = g.automation.RequestCancel(r.Context(), o, id)
+				}
+				writeAutomation(w, run, e)
+				return true
+			case "retry":
+				var req automation.RetryRequest
+				if e = decodePluginDraftJSON(r, &req); e == nil {
+					run, e = g.automation.Retry(r.Context(), o, id, req)
 				}
 				writeAutomation(w, run, e)
 				return true

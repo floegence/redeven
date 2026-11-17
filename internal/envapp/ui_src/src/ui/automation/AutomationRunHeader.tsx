@@ -1,7 +1,6 @@
 import { For, Show, createSignal, onMount } from "solid-js";
 import { Button, Popover } from "@floegence/floe-webapp-core/ui";
 import { ArrowUpRight, ChevronLeft, Info, Pause, RefreshCw, X } from "lucide-solid";
-import { useI18n } from "../i18n";
 import type { Run } from "./api";
 
 export function AutomationRunHeader(props: {
@@ -11,7 +10,6 @@ export function AutomationRunHeader(props: {
   ready: boolean; busy: boolean; canWrite: boolean; refreshing: boolean; terminal: boolean;
   onRefresh: () => void; onStop: () => void; onRetry: () => void;
 }) {
-  const i18n = useI18n();
   const [details, setDetails] = createSignal(false);
   let detailsTrigger: HTMLButtonElement | undefined;
   const date = () => new Date(props.run.scheduled_at);
@@ -39,7 +37,7 @@ export function AutomationRunHeader(props: {
       </div>
       <div class="automation-run-actions">
         <Show when={!props.terminal}><Button variant="ghost" size="sm" disabled={props.busy || !props.canWrite} onClick={props.onStop}><Pause size={14} />{props.t("stop")}</Button></Show>
-        <Show when={props.run.status === "failed" || props.run.status === "partial"}><Button variant="secondary" size="sm" disabled={props.busy || !props.canWrite} onClick={props.onRetry}>{i18n.t("common.actions.retry")}</Button></Show>
+        <Show when={["failed", "partial", "canceled", "blocked", "unknown"].includes(props.run.status)}><Button variant="secondary" size="sm" disabled={props.busy || !props.canWrite} onClick={props.onRetry}>{props.t("recovery.continue")}</Button></Show>
         <Button variant="ghost" size="icon" aria-label={props.t("refresh")} title={props.t("refresh")} disabled={!props.ready || props.refreshing} onClick={props.onRefresh}><RefreshCw size={15} /></Button>
         <Popover open={details()} onOpenChange={setDetails} placement="bottom-end" ariaLabel={props.t("history.details")} class="automation-run-metadata"
           trigger={binding => <Button {...binding} ref={detailsTrigger} variant="ghost" size="icon" aria-label={props.t("history.details")} title={props.t("history.details")}><Info size={16} /></Button>}>

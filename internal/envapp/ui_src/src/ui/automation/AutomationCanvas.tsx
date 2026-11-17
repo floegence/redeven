@@ -223,7 +223,7 @@ export function AutomationCanvas(props: {
   });
   onCleanup(() => clearTimeout(reflowTimer));
   const expanded = () => props.expanded ?? new Set<string>();
-  const points = createMemo(() => layoutCanvas(props.nodes, positions(), expanded(), props.inspect ? 176 : HEIGHT));
+  const points = createMemo(() => layoutCanvas(props.nodes, positions(), expanded(), props.inspect ? 176 : HEIGHT, props.inspect));
   const connectionY = (point: CanvasNode) => point.y + (expanded().has(point.node.id) ? HEIGHT : point.height) / 2;
   const visiblePoints = () => points().filter(point => point.visible);
   const allNodes = () => points().map(point => point.node);
@@ -490,7 +490,7 @@ export function AutomationCanvas(props: {
         {viewport => <>
         <For each={allNodes().filter(node => node.steps).map(node => node.id)}>{id => {
           const point = () => points().find(item => item.node.id === id)!;
-          return <div class="automation-block-frame" data-state={props.inspect ? props.status(id) : undefined} classList={{ "is-expanded": expanded().has(id), "is-hidden": !point().visible }} style={{ left: `${point().x}px`, top: `${point().y}px`, width: `${point().width}px`, height: `${point().height}px` }} aria-hidden="true" />;
+          return <div class="automation-block-frame" data-state={props.inspect ? props.status(id) : undefined} classList={{ "is-expanded": expanded().has(id), "is-hidden": !point().visible, "is-selected": props.selected === id }} style={{ left: `${point().x}px`, top: `${point().y}px`, width: `${point().width}px`, height: `${point().height}px` }} aria-hidden="true" />;
         }}</For>
         <svg class="automation-edges" style={{ "--automation-edge-hit-width": `${18 / viewport().scale}px` }}>
           <For each={allNodes().map(node => node.id)}>{targetID => {

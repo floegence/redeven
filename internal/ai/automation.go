@@ -69,6 +69,7 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 		tools = []string{node.Tool}
 		prompt = fmt.Sprintf("Execute exactly one invocation of %s with these exact JSON arguments: %s. Do not change arguments or repeat the invocation. The runtime validates the exact invocation and publishes the canonical tool result. After completion submit a compact result receipt with automation_submit_result.", node.Tool, node.Parameters)
 	}
+	prompt += r.RecoveryContext(a)
 	tools = append(tools, "automation_read_context", "automation_contribute", "automation_submit_result")
 	directory := r.Definition.WorkingDirectory
 	if thread, err := s.automation.ThreadForWork(ctx, o, r.WorkflowID, r.ID, a.ID); err == nil {

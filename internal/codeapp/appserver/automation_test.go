@@ -545,3 +545,78 @@ func TestAutomationVersionComparisonWithCapturedReference(t *testing.T) {
 		t.Fatal(response.Body.String(), err)
 	}
 }
+
+func TestAutomationRecoveryHTTPPinsRevisionAndGuidance(t *testing.T) {
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	meta := session.Meta{EndpointID: "env", UserPublicID: "user", NamespacePublicID: "namespace", FloeApp: "app", CanRead: true, CanWrite: true, CanExecute: true}
+	owner, _ := automation.OwnerFromSession(&meta)
+	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) {
+		copy := meta
+		copy.ChannelID = id
+		return &copy, id == "recovery-channel"
+	}}
+	d := automation.Definition{Title: "Recovery", Goal: "Finish work", Model: "test/model", WorkingDirectory: t.TempDir(), MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "task", Title: "Verify", Kind: "agent", Instruction: "Verify evidence"}}}
+	w, err := store.Create(t.Context(), owner, "create", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := store.Publish(t.Context(), owner, w.ID, w.Revision, automation.Grant{Enabled: true, Model: d.Model, WorkingDirectory: d.WorkingDirectory, ExpiresAt: time.Now().Add(time.Hour), Authority: automation.GrantAuthority{Namespace: "namespace", App: "app", Read: true, Write: true, Execute: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := store.CreateRun(t.Context(), owner, w.ID, "run", pub.Version, "test", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err = store.UpdateRun(t.Context(), owner, run.ID, func(r *automation.Run) error {
+		r.Status = "failed"
+		r.Attempts = []automation.Attempt{{ID: "old", NodeID: "task", Number: 1, State: "failed", ContextRevision: 1}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(body any) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(body)
+		req := httptest.NewRequest("POST", automationAPI+"/runs/"+run.ID+"/retry", strings.NewReader(string(raw)))
+		req.Header.Set("Origin", envOriginWithChannel("recovery-channel"))
+		res := httptest.NewRecorder()
+		server.handleAutomationAPI(res, req)
+		return res
+	}
+	intent := automation.RetryRequest{ID: "recovery", Revision: run.Revision, Instruction: "Use retained source files."}
+	meta.CanWrite = false
+	if got := call(intent); got.Code != 403 {
+		t.Fatal("read-only recovery", got.Code)
+	}
+	meta.CanWrite = true
+	meta.UserPublicID = "foreign"
+	if got := call(intent); got.Code != 404 {
+		t.Fatal("foreign recovery", got.Code)
+	}
+	meta.UserPublicID = "user"
+	if got := call(map[string]any{}); got.Code != 400 {
+		t.Fatal("unfenced recovery", got.Code)
+	}
+	for i := 0; i < 2; i++ {
+		if got := call(intent); got.Code != 200 {
+			t.Fatal(got.Code, got.Body.String())
+		}
+	}
+	after, _ := store.Run(t.Context(), owner, run.ID)
+	if len(after.Retries) != 1 || len(after.Attempts) != 2 || after.Contributions[0].Text != intent.Instruction {
+		t.Fatal("recovery wire contract", after)
+	}
+	intent.Instruction = "changed"
+	if got := call(intent); got.Code != 409 {
+		t.Fatal("changed payload", got.Code)
+	}
+	intent.ID = "another"
+	if got := call(intent); got.Code != 409 {
+		t.Fatal("stale revision", got.Code)
+	}
+}

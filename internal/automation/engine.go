@@ -798,8 +798,29 @@ func (s *Store) Approve(ctx context.Context, o Owner, id, attempt string) (Run, 
 
 // Retry preserves successful items whose inputs are unchanged. Descendants are
 // invalidated and expanded again only after their new dependencies settle.
-func (s *Store) Retry(ctx context.Context, o Owner, id string) (Run, error) {
+func (s *Store) Retry(ctx context.Context, o Owner, id string, request RetryRequest) (Run, error) {
+	if !identityPattern.MatchString(request.ID) || request.Revision < 1 || len(request.Instruction) > 16000 {
+		return Run{}, ErrInvalid
+	}
 	return s.UpdateRun(ctx, o, id, func(r *Run) error {
+		for _, previous := range r.Retries {
+			if previous.ID == request.ID {
+				if previous != request {
+					return ErrConflict
+				}
+				return nil
+			}
+		}
+		if r.Revision != request.Revision {
+			return ErrConflict
+		}
+		g, err := s.GrantVersion(ctx, o, r.WorkflowID, r.DefinitionVersion)
+		if err != nil || !g.Enabled || g.Revision != r.DefinitionVersion || !g.ExpiresAt.After(time.Now()) {
+			return ErrUnauthorized
+		}
+		if len(r.Retries) >= 1000 || len(r.Contributions) >= 2000 {
+			return ErrInvalid
+		}
 		if !terminal(r.Status) || r.CancelRequested {
 			return ErrConflict
 		}
@@ -929,7 +950,13 @@ func (s *Store) Retry(ctx context.Context, o Owner, id string) (Run, error) {
 		r.Status = "running"
 		r.FinishedAt = time.Time{}
 		r.DeadlineAt = time.Now().UTC().Add(time.Duration(r.Definition.TimeoutSeconds) * time.Second)
+		r.Error = ""
+		r.Retries = append(r.Retries, request)
+		basis := r.ContextRevision
 		r.ContextRevision++
+		if strings.TrimSpace(request.Instruction) != "" {
+			r.Contributions = append(r.Contributions, Contribution{ID: stableID("recovery_", request.ID), Kind: "decision", Text: request.Instruction, Basis: basis, Revision: r.ContextRevision, CreatedAt: time.Now().UTC()})
+		}
 		return nil
 	})
 }

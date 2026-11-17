@@ -22,10 +22,11 @@ export function editorCanvasGraph(nodes: FlowNode[]) {
 }
 
 /** Keep user positions local to their block; expansion adds only temporary layout space. */
-export function layoutCanvas(nodes: FlowNode[], positions: Record<string, CanvasPoint>, expanded: ReadonlySet<string>, nodeHeight = NODE_HEIGHT): CanvasNode[] {
+export function layoutCanvas(nodes: FlowNode[], positions: Record<string, CanvasPoint>, expanded: ReadonlySet<string>, nodeHeight = NODE_HEIGHT, compactBlocks = false): CanvasNode[] {
   function scope(entries: FlowNode[], ancestors: string[]): CanvasNode[] {
-    const siblings = layoutNodes(entries).map(({ node, x, y }) => {
-      const base = { x: (x - 48) * 1.25, y: (y - 56) * 1.4 * nodeHeight / NODE_HEIGHT };
+    const compact = compactBlocks && ancestors.length > 0 && entries.every(node => !dependencies(node).length);
+    const siblings = layoutNodes(entries).map(({ node, x, y }, index) => {
+      const base = compact ? { x: index % 2 * (NODE_WIDTH + 24), y: Math.floor(index / 2) * (nodeHeight + 24) } : { x: (x - 48) * 1.25, y: (y - 56) * 1.4 * nodeHeight / NODE_HEIGHT };
       const children = scope(node.steps ?? [], [...ancestors, node.id]);
       const roots = children.filter(child => child.parent === node.id);
       const left = Math.min(0, ...roots.map(child => child.x));

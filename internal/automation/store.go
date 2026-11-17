@@ -413,7 +413,16 @@ type Artifact struct {
 	ContextRevision int64     `json:"context_revision"`
 	CreatedAt       time.Time `json:"created_at"`
 }
+
+// RetryRequest is retained verbatim so a lost response can be reconciled without
+// starting another attempt. Revision pins the run the user reviewed.
+type RetryRequest struct {
+	ID          string `json:"id"`
+	Revision    int64  `json:"revision"`
+	Instruction string `json:"instruction"`
+}
 type Run struct {
+	Retries           []RetryRequest  `json:"retries,omitempty"`
 	Error             string          `json:"error,omitempty"`
 	Directory         string          `json:"directory,omitempty"`
 	WorkspaceReady    bool            `json:"workspace_ready,omitempty"`

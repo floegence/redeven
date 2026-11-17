@@ -90,6 +90,7 @@ import { starterDefinition, type Starter } from "./templates";
 import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationControlEditor } from "./AutomationControlEditor";
 import { AutomationRunInput } from "./AutomationRunInput";
+import { AutomationRunRecovery } from "./AutomationRunRecovery";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { editorCanvasGraph } from "./canvasLayout";
 import { AutomationRunHeader } from "./AutomationRunHeader";
@@ -454,6 +455,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     runSelectionSequence++;
     setOpeningRun("");
     setRun(undefined);
+    setRecoveryOpen(false);
     setRequirement("");
     setRunPage("execution");
     setTab("runs");
@@ -491,18 +493,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (globalRun()) { runSelectionSequence++; void closeEditor(); }
     else showHistory();
   }
+  const [recoveryOpen, setRecoveryOpen] = createSignal(false);
   async function updateRun(command: string, payload: unknown = {}) {
     const current = run();
     const sequence = runSelectionSequence;
     if (!current) return;
     try {
-      const updated = await request<Run>(`/runs/${current.id}/${command}`, payload);
+      const updated = await request<Run>(`/runs/${current.id}${command === "refresh" ? "" : `/${command}`}`, command === "refresh" ? undefined : payload);
       if (!disposed && sequence === runSelectionSequence && run()?.id === current.id && updated.revision >= (run()?.revision ?? 0)) setRun(updated);
     } catch (error) {
       if (!disposed && sequence === runSelectionSequence && run()?.id === current.id) throw error;
     }
   }
   async function open(item: Workflow, starter?: StarterSession, initialRun?: Run) {
+    setRecoveryOpen(false);
     setGlobalRun(false);
     setPublicationReady(false); setAuthorizationExpired(false);
     setEditReceipt(undefined);setPendingEdit(readUIStorageJSON<PendingEdit | undefined>(`${props.storageKey}:automation-edit:${item.id}`,undefined));
@@ -1549,7 +1553,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           canOpenWorkflow={!flow()?.archived} onBack={backFromRun} onWorkflow={() => { setGlobalRun(false); showHistory(); setTab("canvas"); }}
           ready={ready()} busy={busy()} canWrite={props.canWrite} refreshing={historyLoading()} terminal={terminal(current().status)}
           onRefresh={() => void refreshRuns().catch(fail)} onStop={() => void action(() => updateRun("cancel"))}
-          onRetry={() => void action(() => updateRun("retry"))} />}</Show>
+          onRetry={() => setRecoveryOpen(true)} />}</Show>
         <div
           ref={setBoundary}
           class="automation-body"
@@ -1610,9 +1614,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               </div>
               <Show when={run()}>{current => <>
                 <Show when={current().id} keyed>{runID => <>
+                  <AutomationRunRecovery open={recoveryOpen()} run={current()} t={t} ready={ready()} canWrite={props.canWrite}
+                    onClose={() => setRecoveryOpen(false)} onRetry={intent => updateRun("retry", intent)} onRefresh={() => updateRun("refresh")}
+                    onWorkflow={flow()?.archived ? undefined : () => { setGlobalRun(false); showHistory(); setTab("canvas"); }} />
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
                     <AutomationRunCanvas run={current()} active={tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
-                      ready={ready()} onPreview={props.previewFile} onOpenDirectory={props.openFiles} onFiles={() => setRunPage("files")} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
+                      ready={ready()} onPreview={props.previewFile} onOpenDirectory={props.openFiles} onFiles={() => setRunPage("files")} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void refreshRuns().catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
                   <Show when={runPage() === "context"}>
                     <section class="automation-run-context" aria-label={t("context")}>

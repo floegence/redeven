@@ -1,7 +1,8 @@
-import { For, Show, Suspense, createEffect, createMemo, createSignal, type JSX } from "solid-js";
+import { Show, Suspense, createEffect, createMemo, createSignal, on, type JSX } from "solid-js";
 import { Button, FloatingWindow } from "@floegence/floe-webapp-core/ui";
-import { FileText, Layers } from "lucide-solid";
+import { ArrowLeft, ArrowRight, FileText, RefreshCw } from "lucide-solid";
 import { AutomationCanvas, NodeIcon } from "./AutomationCanvas";
+import { AutomationRunDetails } from "./AutomationRunDetails";
 import { AutomationRunOutputs } from "./AutomationRunOutputs";
 import { AutomationChoice } from "./AutomationChoice";
 import { executionGroups, runGraph, nodeSummary, attemptDuration } from "./runView";
@@ -14,6 +15,7 @@ export function AutomationRunCanvas(props: {
   active?: boolean; run: Run; storageKey: string; t: (key: string) => string;
   busy: boolean; canWrite: boolean;
   onResume: (attemptID: string) => void;
+  onRecover?: () => void; onRefresh?: () => void;
   onFiles: () => void;
   renderFlower?: (props: Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute">) => JSX.Element;
 }) {
@@ -36,14 +38,25 @@ export function AutomationRunCanvas(props: {
   const inspectedState = (value = attempt()) => value?.state === "waiting" && value.id === graph().latest.get(inspected())?.at(-1)?.id
     ? graph().state(inspected()) : value?.state ?? "pending";
   const progress = () => graph().progress(graph().roots);
-  const groupLabel = (entry: ReturnType<typeof executionGroups>[number]) => [entry.item?.label || entry.item?.id, entry.iteration ? `${props.t("runView.iteration")} ${entry.iteration}` : ""].filter(Boolean).join(" · ") || props.t("flow.once");
+  const groupLabel = (entry: ReturnType<typeof executionGroups>[number], parent: string) => [entry.item?.label || entry.item?.id, entry.iteration && graph().byID.get(parent)?.kind === "loop" ? `${props.t("runView.iteration")} ${entry.iteration}` : ""].filter(Boolean).join(" · ") || props.t("flow.once");
   const choose = (id: string) => { setSelected(id); if (id && inspected() !== id) { setInspected(id); setAttemptID(""); } };
+  const inspectNode = (id: string) => {
+    const node = graph().byID.get(id);
+    for (const parent of node?.groups ?? []) {
+      const group = groupsFor(parent).find(group => group.nodes.some(child => child.id === id || node?.groups?.includes(child.id)));
+      if (group) setChosenGroups(previous => ({ ...previous, [parent]: group.id }));
+    }
+    setExpanded(previous => new Set([...previous, ...node?.groups ?? []]));
+    choose(id);
+  };
+  const needsRecovery = () => !attempt()?.invalidated && (["failed", "unknown", "blocked", "canceled"].includes(attempt()?.state ?? "") || attempt()?.error === "dependency_incomplete");
   const openBlock = (id: string) => {
     const closing = expanded().has(id);
     setExpanded(previous => { const next = new Set(previous); if (closing) next.delete(id); else next.add(id); return next; });
     if (closing && graph().byID.get(selected())?.groups?.includes(id)) choose("");
   };
   createEffect(() => { if (selected() && !graph().byID.has(selected())) choose(""); });
+  createEffect(on(() => props.run.retries?.at(-1)?.id, (id, previous) => { if (id && id !== previous) setAttemptID(""); }));
   const threadID = createMemo<string>(previous => attempt()?.thread_id || previous, "");
   // One Flower owner per run: its canonical thread cache handles selection and history.
   // Keep async readiness inside the inspector, never the surrounding page boundary.
@@ -64,18 +77,19 @@ export function AutomationRunCanvas(props: {
     <div class="automation-run-stage">
       <AutomationCanvas active={props.active !== false} inspect canEdit={false} nodes={nodes()} expanded={expanded()} selected={selected()} storageKey={`${props.storageKey}:automation-run-view:${props.run.id}:root:`} t={props.t}
         summary={id => nodeSummary(props.run, id)} detail={id => attemptDuration(graph().latest.get(id)?.at(-1))}
-        status={id => graph().state(id)} progress={id => { const value = graph().progressFor(id); return value.total > 1 ? `${value.finished}/${value.total}` : undefined; }} blockCount={id => groupsFor(id).length}
-        renderBlockControls={id => <Show when={groupsFor(id).length}><AutomationChoice label={`${props.t("runView.instance")} · ${graph().byID.get(id)?.title}`} value={groupFor(id)?.id ?? ""} items={groupsFor(id).map(item => ({ id: item.id, label: `${groupLabel(item)} · ${graph().progress(item.nodes).finished}/${graph().progress(item.nodes).total}` }))} onChange={group => {
+        status={id => graph().state(id)} progress={id => { const value = graph().progressFor(id); return value.total > 1 ? `${value.finished}/${value.total}` : undefined; }} blockCount={id => graph().children.get(id)?.length ?? 0}
+        renderBlockControls={id => <Show when={groupsFor(id).length}><Show when={groupsFor(id).length > 1} fallback={<span class="automation-block-instance">{graph().progress(groupFor(id)!.nodes).finished} / {groupFor(id)!.nodes.length} {props.t("recovery.steps")}</span>}><AutomationChoice label={`${props.t("runView.instance")} · ${graph().byID.get(id)?.title}`} value={groupFor(id)?.id ?? ""} items={groupsFor(id).map(item => ({ id: item.id, label: `${groupLabel(item, id)} · ${graph().progress(item.nodes).finished}/${graph().progress(item.nodes).total}` }))} onChange={group => {
           setChosenGroups(previous => ({ ...previous, [id]: group }));
           if (graph().byID.get(selected())?.groups?.includes(id)) choose("");
-        }} /><span class="automation-status" data-state={graph().state(id)}>{props.t(`states.${graph().state(id)}`)}</span></Show>}
+        }} /></Show><span class="automation-status" data-state={graph().state(id)}>{props.t(`states.${graph().state(id)}`)}</span></Show>}
         onSelect={choose} onEdit={choose} onOpenBlock={openBlock} onAdd={noop} onDuplicate={noop} onRemove={noop} onConnect={noop} onUndo={noop} onRedo={noop} onControl={noop} onLayoutChange={noop} onFlower={noop} flowerDisabled />
     </div>
     <AutomationRunOutputs active={props.active} run={props.run} ready={props.ready} t={props.t} onPreview={props.onPreview} onOpenDirectory={props.onOpenDirectory} onFiles={props.onFiles} />
     <Show when={inspected()}><FloatingWindow open={props.active !== false && !!selected() && !!current()} onOpenChange={open => { if (!open) choose(""); }} boundary={boundary()} title={current()?.title ?? props.t("runView.details")} titleIcon={<NodeIcon kind={current()?.kind ?? "task"} size={18} />}
       defaultPosition={{ x: Math.max(12, (boundary()?.clientWidth ?? 1200) - 580), y: 64 }} defaultSize={{ width: 560, height: 640 }} minSize={{ width: 300, height: 280 }} compactBelow={620} viewportInsets={{ top: 56, bottom: 70, left: 12, right: 12 }} labels={{ close: props.t("close"), maximize: props.t("expand"), restore: props.t("restore") }} class="automation-run-inspector" zIndex={20}
-      footer={<Show when={props.run.workspace_ready || props.run.artifacts.length}><Button variant="ghost" size="sm" onClick={props.onFiles}><FileText size={14} />{props.t(props.run.definition.format === 2 ? "flow.files" : "artifacts")}</Button></Show>}>
+      footer={<div class="automation-run-inspector-actions"><Show when={needsRecovery()}><Button size="sm" disabled={!props.canWrite || props.busy || props.ready === false} onClick={props.onRecover}>{props.t("recovery.continue")}<ArrowRight size={14}/></Button></Show><Show when={props.run.workspace_ready || props.run.artifacts.length}><Button variant="ghost" size="sm" onClick={props.onFiles}><FileText size={14} />{props.t(props.run.definition.format === 2 ? "flow.files" : "artifacts")}</Button></Show></div>}>
       <Show when={current()}><div class="automation-run-work">
+        <Show when={current()?.groups?.at(-1)}>{parent => <button type="button" class="automation-run-parent" onClick={() => inspectNode(parent())}><ArrowLeft size={13}/>{props.t("recovery.back")}<span>{graph().byID.get(parent())?.title}</span></button>}</Show>
         <div class="automation-run-work-header">
           <span class="automation-status" data-state={inspectedState()}>{props.t(`states.${inspectedState()}`)}</span>
           <Show when={current()!.assigned_item || current()!.iteration}><span>{current()!.assigned_item?.label || current()!.assigned_item?.id}<Show when={current()!.iteration}> · {props.t("runView.iteration")} {current()!.iteration}</Show></span></Show>
@@ -84,21 +98,13 @@ export function AutomationRunCanvas(props: {
         <Show when={attempt()?.invalidated || attempt()?.state === "unknown" || attempt()?.error || attempt()?.state === "review" && !attempt()?.invalidated}>
           <div class="automation-run-work-notice">
             <Show when={attempt()?.invalidated}><p>{props.t("invalidated")}</p></Show>
-            <Show when={attempt()?.state === "unknown"}><p>{props.t("unknownHelp")}</p></Show>
+            <Show when={attempt()?.state === "unknown"}><p>{props.t("recovery.unknown")}</p><Button variant="ghost" size="sm" disabled={props.ready === false} onClick={props.onRefresh}><RefreshCw size={14}/>{props.t("refresh")}</Button></Show>
             <Show when={attempt()?.error}><p class="automation-run-error" role="status">{attempt()!.error}</p></Show>
             <Show when={attempt()?.state === "review" && !attempt()?.invalidated}><Button variant="secondary" size="sm" disabled={!props.canWrite || props.busy} onClick={() => props.onResume(attempt()!.id)}>{props.t(props.run.definition.format === 2 ? "flow.resume" : "approve")}</Button></Show>
           </div>
         </Show>
         <Show when={attempt()?.thread_id} fallback={
-          <aside class="automation-run-detail">
-            <Show when={current()!.instruction}><p class="automation-run-instruction">{current()!.instruction}</p></Show>
-            <Show when={current()!.steps}><Button variant="secondary" size="sm" onClick={() => openBlock(inspected())}><Layers size={14} />{props.t(expanded().has(inspected()) ? "flow.collapseBlock" : "flow.openBlock")}</Button></Show>
-            <Show when={current()!.references?.length}><section class="automation-run-references"><h3>{props.t("flow.references")}</h3><For each={current()!.references}>{reference => <details><summary>{reference.label}</summary><pre tabIndex={0}>{reference.value}</pre></details>}</For></section></Show>
-            <Show when={attempt()} fallback={<p class="automation-run-detail-meta">{props.t("runView.notStarted")}</p>}>{a => <div class="automation-attempt" data-attempt-id={a().id}>
-              <Show when={a().item}><p>{a().item?.label || a().item?.id}</p></Show>
-              <Show when={a().result !== undefined}><section><h3>{props.t("result")}</h3><pre tabIndex={0}>{typeof a().result === "string" ? a().result as string : JSON.stringify(a().result, null, 2)}</pre></section></Show>
-            </div>}</Show>
-          </aside>
+          <AutomationRunDetails run={props.run} node={current()!} attempt={attempt()} graph={graph()} expanded={expanded().has(inspected())} t={props.t} onToggle={() => openBlock(inspected())} onSelect={inspectNode}/>
         }><div class="automation-run-flower-layer" data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true">
           {flower}
         </div></Show>

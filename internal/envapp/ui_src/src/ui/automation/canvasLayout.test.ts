@@ -53,3 +53,15 @@ it("keeps manual translations independent of overlap and carries nested content 
   expect(moved.find(item => item.node.id === child.node.id)!.x - child.x).toBe(350);
   expect(moved.find(item => item.node.id === "parallel")!.x).toBe(parent.x);
 });
+it("keeps independent run steps in compact rows without moving the block anchor", () => {
+  const block: FlowNode = {id:"parallel",kind:"parallel",title:"Research",steps:Array.from({length:4},(_,i)=>({id:`step-${i}`,kind:"task",title:`Source ${i}`}))};
+  const points=layoutCanvas([block],{},new Set(["parallel"]),176,true);
+  const frame=points[0];
+  expect(frame.x).toBe(0);expect(frame.y).toBe(0);
+  expect(frame.height).toBeLessThan(520);
+  const children=points.filter(point=>point.parent==="parallel");
+  const child = (id: string) => children.find(point => point.node.id === id)!;
+  expect(child("step-0").y).toBe(child("step-1").y);
+  expect(child("step-2").y).toBe(child("step-3").y);
+  for(const a of children)for(const b of children)if(a!==b)expect(a.x+a.width<=b.x || b.x+b.width<=a.x || a.y+a.height<=b.y || b.y+b.height<=a.y).toBe(true);
+});

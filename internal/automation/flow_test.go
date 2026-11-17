@@ -281,7 +281,7 @@ func TestFlowRetryKeepsSuccessfulParallelWork(t *testing.T) {
 		t.Fatal(r.Status)
 	}
 	var err error
-	r, err = s.Retry(t.Context(), testOwner, r.ID)
+	r, err = retryRun(t.Context(), s, testOwner, r.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +416,7 @@ func TestFlowNestedUnknownBlocksRetryAndCancellation(t *testing.T) {
 	}
 	e.Executor.(*testExecutor).states[a.ID] = ExecutionStatus{Terminal: true, Outcome: "unknown"}
 	r = step(t, e, r.ID)
-	if _, err := s.Retry(t.Context(), testOwner, r.ID); err == nil {
+	if _, err := retryRun(t.Context(), s, testOwner, r.ID); err == nil {
 		t.Fatal("unknown effect replayed")
 	}
 	if _, err := s.RequestCancel(t.Context(), testOwner, r.ID); err != nil {
