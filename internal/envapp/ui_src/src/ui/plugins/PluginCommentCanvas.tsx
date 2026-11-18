@@ -3,12 +3,13 @@ import { MousePointer2, Scan } from 'lucide-solid';
 import { ImageAnnotationSurface, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
 import { createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import type { PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
+import type { ScreenshotRegion } from '../../../../../flower_ui/src/manualScreenshot';
 import { useI18n } from '../i18n';
 import { retainCommentRelease } from './pluginCommentPointer';
 import { pluginCommentRegions, type PluginCommentSnapshot } from './pluginCommentSnapshot';
 
 type Bounds = NonNullable<PluginSurfaceSelectionEvent['bounds']>;
-export type PluginCapturePlacement = { width: number; height: number; add: (box: Bounds) => void; finish: () => void };
+export type PluginCapturePlacement = { width: number; height: number; annotations: () => ImageAnnotation[]; add: (box: Bounds) => void; finish: () => void };
 // Only the live iframe supplies pixels during capture. Floe owns the pointer
 // gesture on this transparent, frame-sized plane exactly as on the final PNG.
 const transparentPixel = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/%3E';
@@ -19,6 +20,7 @@ export function PluginCommentCanvas(props: {
   owner?: HTMLElement;
   draft: PluginCommentSnapshot;
   hover?: PluginSurfaceSelectionEvent;
+  dragImage?: { url: string; region: ScreenshotRegion };
   capturing: boolean;
   placement?: PluginCapturePlacement;
   editing: boolean;
@@ -90,7 +92,11 @@ export function PluginCommentCanvas(props: {
     return `${hover.target.tag}${hover.target.role && hover.target.role !== hover.target.tag ? ` · ${hover.target.role}` : ''}`;
   };
   return <>
-
+    <Show when={props.active && props.dragImage} keyed>{image => {
+      const owner = props.owner!.getBoundingClientRect(), rect = image.region;
+      return <img class="plugin-comment-drag-image" alt="" draggable={false} data-flower-capture-exclude src={image.url}
+        style={{ left: `${rect.x - owner.left}px`, top: `${rect.y - owner.top}px`, width: `${rect.width}px`, height: `${rect.height}px` }} />;
+    }}</Show>
     <Show when={frozen.mounted() && image()}>
       <div ref={element => { setFrozenElement(element); retainCommentRelease(element); }} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
         <ImageAnnotationSurface src={image()!.url} width={image()!.capture.width} height={image()!.capture.height}
@@ -103,13 +109,14 @@ export function PluginCommentCanvas(props: {
         onPointerDown={event => { if (event.button === 0) setPlacing(true); }} onLostPointerCapture={() => setPlacing(false)} onPointerCancel={() => setPlacing(false)}
         onPointerUp={() => setPlacing(false)}>
         <ImageAnnotationSurface src={transparentPixel} width={placement.width} height={placement.height} cursor="default"
+          annotations={frozen.mounted() && !frozen.exiting() ? [] : placement.annotations()} marker={placement.annotations().length + 1}
           label={i18n.t('uiCopy.plugin.creation.frozenFrame')} onChange={box => {
             if (box.kind === 'rectangle') placement.add({ x: box.x / placement.width, y: box.y / placement.height,
               width: box.width / placement.width, height: box.height / placement.height });
           }} />
       </div>
     }</Show>
-      <div class="plugin-comment-hover" data-plugin-comment-hover={hoverVisible() ? '' : undefined} data-visible={hoverVisible()} aria-hidden={!hoverVisible()} data-flower-capture-exclude style={hoverGeometry()}>
+      <div class="plugin-comment-hover" data-plugin-comment-hover={hoverVisible() ? '' : undefined} data-drag={!!props.hover?.bounds && !props.hover.target} data-visible={hoverVisible()} aria-hidden={!hoverVisible()} data-flower-capture-exclude style={hoverGeometry()}>
         <span class="plugin-comment-hover-label" data-below={(props.hover?.bounds?.y ?? 0) * (props.hover?.viewport.height ?? 0) < 32}
           style={{ left: (props.hover?.bounds?.x ?? 0) > .65 ? 'auto' : '0', right: (props.hover?.bounds?.x ?? 0) > .65 ? '0' : 'auto' }}>
           <strong>{label()}</strong><span>{Math.round((props.hover?.bounds?.width ?? 0) * (props.hover?.viewport.width ?? 0))} × {Math.round((props.hover?.bounds?.height ?? 0) * (props.hover?.viewport.height ?? 0))}</span>

@@ -2,6 +2,8 @@ export type ScreenshotRegion = Readonly<{ x: number; y: number; width: number; h
 export type ManualScreenshotSource = Readonly<{
   element: HTMLElement;
   valid: () => boolean;
+  /** Capture only this stacking context when the browser supports Element Capture. */
+  isolateElement?: boolean;
 }>;
 export type ScreenshotBridge = (request: { url: string; region: ScreenshotRegion }) => Promise<{ png: Uint8Array }>;
 type CaptureDevices = MediaDevices & { setCaptureHandleConfig?: (config: { handle: string; exposeOrigin: boolean; permittedOrigins: string[] }) => void };
@@ -19,6 +21,7 @@ function bounded<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 type CaptureTrack = MediaStreamTrack & {
   getCaptureHandle?: () => { handle?: string; origin?: string } | null;
   cropTo?: (target: unknown) => Promise<void>;
+  restrictTo?: (target: unknown) => Promise<void>;
 };
 type CropAPI = { fromElement: (element: Element) => Promise<unknown> };
 type TrackProcessorAPI = new (options: { track: MediaStreamTrack; maxBufferSize: number }) => { readable: ReadableStream<VideoFrame> };
@@ -64,15 +67,18 @@ export async function captureManualScreenshot(source: ManualScreenshotSource, si
         || !(globalThis as typeof globalThis & { MediaStreamTrackProcessor?: TrackProcessorAPI }).MediaStreamTrackProcessor) throw new Error('capture_unavailable');
     }
     check();
-    // Keep the editor mounted and focused; omit prompt chrome and exiting host menus.
-    // An isolated stylesheet survives reactive inline positioning updates and
-    // applies outside the animated card without unmounting or blurring it.
-    captureStyle = document.createElement('style');
-    // Transitions outrank even important opacity declarations; remove them so
-    // a fading menu or comment card cannot leak into the captured pixels.
-    captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface, .floe-floating-menu[aria-hidden="true"], [data-flower-capture-exclude], [data-floe-dialog-overlay-root]:has([data-flower-capture-exclude]) { transition: none !important; animation: none !important; opacity: 0 !important; }';
-    document.head.append(captureStyle);
-    await bounded(new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))), signal);
+    const track = stream?.getVideoTracks()[0] as CaptureTrack | undefined;
+    const restriction = (globalThis as typeof globalThis & { RestrictionTarget?: CropAPI }).RestrictionTarget;
+    const bounds = source.element.getBoundingClientRect();
+    const isolated = source.isolateElement && track?.restrictTo && restriction && bounds.left >= 0 && bounds.top >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight;
+    if (!isolated) {
+      // Composited screenshots include overlapping host UI. Hide it without
+      // unmounting, moving focus or letting an active transition leak pixels.
+      captureStyle = document.createElement('style');
+      captureStyle.textContent = '.floe-prompt-card-positioner, .flower-turn-launcher-related-surface, .floe-floating-menu[aria-hidden="true"], [data-flower-capture-exclude], [data-floe-dialog-overlay-root]:has([data-flower-capture-exclude]) { transition: none !important; animation: none !important; opacity: 0 !important; }';
+      document.head.append(captureStyle);
+      await bounded(new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))), signal);
+    }
     check();
     const region = screenshotRegion(source.element);
     let blob: Blob;
@@ -84,7 +90,7 @@ export async function captureManualScreenshot(source: ManualScreenshotSource, si
     } else {
       const track = stream!.getVideoTracks()[0] as CaptureTrack;
       const crop = (globalThis as typeof globalThis & { CropTarget: CropAPI }).CropTarget;
-      const target = await bounded(crop.fromElement(source.element), signal);
+      const target = await bounded((isolated ? restriction : crop).fromElement(source.element), signal);
       const Processor = (globalThis as typeof globalThis & { MediaStreamTrackProcessor: TrackProcessorAPI }).MediaStreamTrackProcessor;
       reader = new Processor({ track, maxBufferSize: 1 }).readable.getReader();
       let cropped = false;
@@ -103,7 +109,8 @@ export async function captureManualScreenshot(source: ManualScreenshotSource, si
       void nextFrame.catch(() => undefined);
       let frame: VideoFrame | undefined;
       try {
-        await bounded(track.cropTo!(target).then(() => { cropped = true; }), signal);
+        const applyTarget = isolated ? track.restrictTo!(target) : track.cropTo!(target);
+        await bounded(applyTarget.then(() => { cropped = true; }), signal);
         frame = await bounded(nextFrame, signal);
         check();
         if (track.getCaptureHandle?.()?.handle !== handle) throw new Error('source_unavailable');

@@ -532,6 +532,48 @@ it('previews hovered DOM bounds before selection and clears them on Escape or st
   await expect.poll(() => document.querySelector('.plugin-snapshot-comment')).toBeNull();
 });
 
+it('keeps the first drag painted from release through delayed image decode', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  await expect.poll(() => (host.querySelector('iframe')?.contentWindow as (Window & { framesDrawn?: number }) | null)?.framesDrawn ?? 0).toBeGreaterThan(1);
+  const grab = vi.spyOn(window.redevenDesktopShell!, 'captureScreenshot');
+  let finish!: () => void;
+  const held = new Promise<void>(resolve => { finish = resolve; });
+  const decode = HTMLImageElement.prototype.decode;
+  vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(async function (this: HTMLImageElement) { await held; return decode.call(this); });
+  try {
+    await page.getByRole('button', { name: 'Comment', exact: true }).click();
+    selectionEvent(host, 'hover'); expect(grab).not.toHaveBeenCalled();
+    selectionEvent(host, 'hover', true);
+    const hover = host.querySelector<HTMLElement>('.plugin-comment-hover')!;
+    await expect.poll(() => host.querySelector('.plugin-comment-drag-image') && getComputedStyle(hover).opacity).toBe('1');
+    const before = hover.getBoundingClientRect();
+    selectionEvent(host, 'select', true);
+    const visibleBox = () => [...host.querySelectorAll<SVGRectElement>('g[data-annotation-index="0"] rect:not([data-annotation-marker])')].some(rect => {
+      const box = rect.getBoundingClientRect();
+      return Math.abs(box.x - before.x) < 2 && Math.abs(box.width - before.width) < 2 && rect.checkVisibility({ opacityProperty: true });
+    });
+    for (let frame = 0; frame < 5; frame++) { await new Promise(requestAnimationFrame); expect(visibleBox(), `Missing drag ${JSON.stringify(before)} on frame ${frame}`).toBe(true); }
+    finish();
+    await expect.poll(() => host.querySelector('.plugin-comment-capture-plane')).toBeNull();
+    expect(visibleBox()).toBe(true); expect(grab).toHaveBeenCalledOnce();
+  } finally { finish(); }
+});
+
+it('discards a slow first drag sample on Escape without restoring a frame or a mark', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  let finish!: () => void;
+  const bridge = vi.spyOn(window.redevenDesktopShell!, 'captureScreenshot').mockImplementation(() => new Promise(resolve => {
+    finish = () => resolve({ png: new Uint8Array([1]) });
+  }));
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  selectionEvent(host, 'hover', true);
+  await expect.poll(() => bridge.mock.calls.length).toBe(1);
+  selectionEvent(host, 'select', true); selectionEvent(host, 'cancel'); finish();
+  await new Promise(requestAnimationFrame);
+  expect(host.querySelector('.plugin-comment-drag-image, .plugin-comment-capture-plane, .plugin-comment-frozen-canvas')).toBeNull();
+  expect(await loadPluginComment(id)).toBeUndefined();
+});
+
 it.each([false, true])('captures a selected target with DOM metadata only for an element (region=%s)', async region => {
   const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1);
   await page.getByRole('button', { name: 'Comment', exact: true }).click();

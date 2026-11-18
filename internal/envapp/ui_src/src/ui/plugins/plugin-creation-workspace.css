@@ -20,6 +20,7 @@
 /* The canvas, conversation, composer and iframe have stable owners across layouts. */
 .plugin-creation-canvas { position: relative; display: flex; flex-direction: column; align-items: center; flex: 1; min-height: 0; }
 .plugin-creation-preview-content { position: relative; flex: 1; width: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--background); }
+.plugin-creation-preview-content iframe { isolation: isolate; }
 .plugin-creation-canvas[data-canvas-size='phone'] { padding: 20px; background: var(--redeven-surface-main, var(--muted)); }
 .plugin-creation-canvas[data-canvas-size='phone'] .plugin-creation-preview-content { max-width: 390px; border-radius: 8px; box-shadow: 0 4px 24px color-mix(in srgb, var(--foreground) 7%, transparent); }
 .plugin-creation-canvas-tools { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
@@ -151,9 +152,9 @@
 /* The image is the canvas. Numbered references remain identical to PNG export. */
 .plugin-comment-frozen-canvas { position: absolute; inset: 0; z-index: 3; background: var(--background); opacity: 1; transition: opacity var(--floe-duration-fast) var(--floe-ease-out); }
 .plugin-comment-capture-plane { position: absolute; inset: 0; z-index: 4; }
-.plugin-comment-frozen-canvas[data-floating-presence='entering'], .plugin-comment-frozen-canvas[data-floating-presence='exiting'] { opacity: 0; }
-/* A decoded screenshot owns input immediately; appearance must not drop a fast drag. */
-.plugin-comment-frozen-canvas[data-floating-presence='exiting'] { pointer-events: none; }
+.plugin-comment-drag-image { position: absolute; z-index: 2; pointer-events: none; max-width: none; }
+/* The decoded image takes over the same pixels and marks in one paint. */
+.plugin-comment-frozen-canvas[data-floating-presence='exiting'] { opacity: 0; pointer-events: none; }
 .plugin-comment-frozen-canvas [data-annotation-marker] { pointer-events: none; }
 .plugin-comment-hover { position: absolute; z-index: 5; pointer-events: none; border: 2px solid var(--info); background: color-mix(in srgb, var(--info) 6%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 80%, transparent); }
 .plugin-comment-hover-label { position: absolute; left: 0; bottom: calc(100% + 5px); display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(260px, 65vw); padding: 4px 7px; border: 1px solid var(--floe-line); border-radius: 5px; color: var(--foreground); background: var(--popover); box-shadow: 0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent); font: 10px/1.4 var(--font-mono, monospace); white-space: nowrap; }
@@ -244,6 +245,7 @@ body:has(:is(.plugin-comment-frozen-canvas, .plugin-comment-capture-plane)[data-
    only the noninteractive visual boundary interpolates between matched objects. */
 .plugin-comment-hover { opacity: 0; transition: opacity 100ms var(--floe-ease-out), left 100ms var(--floe-ease-out), top 100ms var(--floe-ease-out), width 100ms var(--floe-ease-out), height 100ms var(--floe-ease-out); }
 .plugin-comment-hover[data-visible='true'] { opacity: 1; }
+.plugin-comment-hover[data-drag='true'] { transition: none; }
 .plugin-comment-guidance { opacity: 1; transition: opacity var(--floe-duration-fast) var(--floe-ease-out), translate var(--floe-duration-fast) var(--floe-ease-out); }
 .plugin-comment-guidance[data-floating-presence='entering'], .plugin-comment-guidance[data-floating-presence='exiting'] { opacity: 0; translate: 0 3px; }
 @media (prefers-reduced-motion: reduce) {

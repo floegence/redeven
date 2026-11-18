@@ -130,6 +130,21 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   let commentSave = Promise.resolve();
   let annotationExport = Promise.resolve();
   let captureAbort: AbortController | undefined;
+  type SurfaceSelection = PluginSurfaceContextMenuEvent | PluginSurfaceSelectionEvent;
+  const bindCommentFrame = (selection?: SurfaceSelection) => {
+    const current = preview(), frame = previewContent?.querySelector('iframe');
+    if (!current?.artifactID || !frame) return;
+    const controller = new AbortController(), bounds = frame.getBoundingClientRect();
+    const valid = () => props.visible && !controller.signal.aborted && frame.isConnected && (!selection || selection.isCurrent())
+      && preview()?.artifactID === current.artifactID && preview()?.generation === current.generation
+      && frame.getBoundingClientRect().width === bounds.width && frame.getBoundingClientRect().height === bounds.height
+      && frame.getBoundingClientRect().x === bounds.x && frame.getBoundingClientRect().y === bounds.y;
+    return { artifactID: current.artifactID, generation: current.generation, frame, controller, bounds, valid };
+  };
+  type CommentFrame = NonNullable<ReturnType<typeof bindCommentFrame>>;
+  let dragCapture: { source: CommentFrame; selection: PluginSurfaceSelectionEvent; original: Promise<File> } | undefined;
+  const [dragImage, setDragImage] = createSignal<{ url: string; region: ReturnType<typeof screenshotRegion> }>();
+  const cancelDragCapture = () => { dragCapture?.source.controller.abort(); dragCapture = undefined; };
   const [capturePlacement, setCapturePlacement] = createSignal<PluginCapturePlacement>();
   let receiveLiveDrag: ((event: PluginSurfaceSelectionEvent) => void) | undefined;
   const saveComment = (value: PluginCommentSnapshot) => {
@@ -236,6 +251,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const exitCommentMode = () => {
     if (commentSending()) return;
     nativeTextHistory = undefined;
+    cancelDragCapture();
     captureAbort?.abort(); captureAbort = undefined;
     batch(() => {
       setCommentMode(false); setCommentCapturing(false); setCommentOpen(false); setCommentReviewOpen(false);
@@ -266,33 +282,39 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       if (!previous.draft.capture) setCommentReviewOpen(false);
     });
   };
-  const captureComment = async (uploaded?: File, selection?: PluginSurfaceContextMenuEvent | PluginSurfaceSelectionEvent) => {
-    const current = preview(), frame = previewContent?.querySelector('iframe');
-    if (!props.visible || !current?.artifactID || !frame || commentSending() || applying() || leaving() || deleting() || pluginCommentRegions(commentDraft()).length > 1) return;
+  const captureComment = async (uploaded?: File, selection?: SurfaceSelection) => {
+    const early = dragCapture;
+    dragCapture = undefined;
+    const sameDrag = early && selection && 'phase' in selection && !selection.target && early.selection.frameGenerationId === selection.frameGenerationId
+      && early.selection.surfaceHandle === selection.surfaceHandle && early.selection.viewport.width === selection.viewport.width && early.selection.viewport.height === selection.viewport.height;
+    if (!sameDrag) early?.source.controller.abort();
+    const source = sameDrag ? early.source : bindCommentFrame(selection);
+    if (!source || !props.visible || commentSending() || applying() || leaving() || deleting() || pluginCommentRegions(commentDraft()).length > 1) { source?.controller.abort(); return; }
+    const { artifactID, generation, frame, controller, bounds, valid } = source;
     captureAbort?.abort();
-    const controller = new AbortController(); captureAbort = controller;
+    captureAbort = controller;
     receiveLiveDrag = undefined;
     const version = currentArtifact()?.version ?? '';
-    const bounds = frame.getBoundingClientRect();
-    const valid = () => props.visible && !controller.signal.aborted && frame.isConnected
-      && (!selection || selection.isCurrent())
-      && preview()?.artifactID === current.artifactID && preview()?.generation === current.generation
-      && frame.getBoundingClientRect().width === bounds.width && frame.getBoundingClientRect().height === bounds.height
-      && frame.getBoundingClientRect().x === bounds.x && frame.getBoundingClientRect().y === bounds.y;
     setCommentCapturing(true); setCommentError(''); setSelectionPreview(undefined);
     try {
       const region = screenshotRegion(frame);
       if (selection && (Math.abs(selection.viewport.width - frame.clientWidth) > 1 || Math.abs(selection.viewport.height - frame.clientHeight) > 1)) throw new Error('Screenshot viewport changed');
       type Bounds = NonNullable<PluginSurfaceSelectionEvent['bounds']>;
-      const pending: Bounds[] = [];
+      const [pending, setPending] = createSignal<Bounds[]>([]);
       let place: ((bounds: Bounds) => void) | undefined;
       if (selection && !commentDraft().capture) {
         const add = (bounds: Bounds) => {
           if (!valid() || commentReviewOpen()) return;
-          if (place) place(bounds);
-          else if (pending.length < PLUGIN_COMMENT_LIMIT) pending.push(bounds);
+          if (pending().length < PLUGIN_COMMENT_LIMIT - 1) setPending(items => [...items, bounds]);
+          place?.(bounds);
         };
-        setCapturePlacement({ width: bounds.width, height: bounds.height, add, finish: () => controller.abort() });
+        const first = 'bounds' in selection && selection.bounds;
+        setCapturePlacement({ width: bounds.width, height: bounds.height, annotations: (): ImageAnnotation[] => {
+          const boxes = first ? [first, ...pending()] : pending();
+          const marks = boxes.map(box => ({ kind: 'rectangle' as const, x: box.x * bounds.width, y: box.y * bounds.height,
+            width: box.width * bounds.width, height: box.height * bounds.height }));
+          return first ? marks : [{ kind: 'point', x: selection.point.x * bounds.width, y: selection.point.y * bounds.height }, ...marks];
+        }, add, finish: () => controller.abort() });
         // An iframe selection may already be in transit as the host takes over.
         receiveLiveDrag = event => {
           if (event.phase !== 'select' || event.target || !event.bounds
@@ -302,7 +324,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         };
         controller.signal.addEventListener('abort', () => { receiveLiveDrag = undefined; setCapturePlacement(undefined); }, { once: true });
       }
-      const original = uploaded ?? await captureManualScreenshot({ element: frame, valid }, controller.signal, window.redevenDesktopShell?.captureScreenshot);
+      const original = uploaded ?? await (sameDrag ? early.original : captureManualScreenshot({ element: frame, valid, isolateElement: Boolean(selection) }, controller.signal, window.redevenDesktopShell?.captureScreenshot));
       if (!valid()) throw new Error('Screenshot source changed');
       if (original.type !== 'image/png' || original.size > 32 * 1024 * 1024) throw new Error('Invalid screenshot');
       const bitmap = await createImageBitmap(original);
@@ -330,13 +352,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       }
       setActiveComment(0); setActiveRegion(0);
       editComment({ schema: 3, comments: [{ id: selectedComment().id, text: selectedComment().text, regions: [{ annotation, ...(selection?.target ? { target: selection.target } : {}) }] }],
-        capture: { original, width, height, sha256, artifactID: current.artifactID, generation: current.generation, version, capturedAt: new Date().toISOString(), source: uploaded ? 'upload' : 'capture' } });
+        capture: { original, width, height, sha256, artifactID, generation, version, capturedAt: new Date().toISOString(), source: uploaded ? 'upload' : 'capture' } });
       const placeDrag = (bounds: Bounds) => {
         const added = rectangle(bounds);
         if (added && commentDraft().capture?.original === original) addComment(added);
       };
       place = placeDrag;
-      batch(() => pending.splice(0).forEach(placeDrag));
+      batch(() => pending().forEach(placeDrag));
     } catch (error) {
       if (!controller.signal.aborted) { controller.abort(); setCommentError(i18n.t((error as Error)?.message === 'select_current_tab' ? 'uiCopy.plugin.creation.captureCurrentTab' : 'uiCopy.plugin.creation.captureFailed')); }
     } finally {
@@ -368,7 +390,27 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     if (event.phase === 'cancel') { exitCommentMode(); return; }
     if (commentDraft().capture || commentCapturing() || commentOpen()) { receiveLiveDrag?.(event); return; }
     if (event.phase === 'select') { setSelectionPreview(undefined); selectComment(event); }
-    else setSelectionPreview(event.bounds ? event : undefined);
+    else {
+      // Native capture samples the composed viewport. Start on the first trusted
+      // drag bounds, before painting a marquee, so release never hides one to take a screenshot.
+      const bridge = window.redevenDesktopShell?.captureScreenshot;
+      if (!event.bounds?.width || !event.bounds.height || event.target) cancelDragCapture();
+      else if (bridge && !dragCapture) {
+        const source = bindCommentFrame(event);
+        if (source && Math.abs(source.frame.clientWidth - event.viewport.width) <= 1 && Math.abs(source.frame.clientHeight - event.viewport.height) <= 1 && !applying() && !leaving() && !deleting()) {
+          const original = captureManualScreenshot({ element: source.frame, valid: source.valid }, source.controller.signal, bridge);
+          dragCapture = { source, original, selection: event };
+          void original.then(file => {
+            if (!source.valid()) return;
+            // Keep an animated scene on the actual sampled frame under the moving marquee.
+            const region = screenshotRegion(source.frame), url = URL.createObjectURL(file);
+            setDragImage({ url, region });
+            source.controller.signal.addEventListener('abort', () => { setDragImage(undefined); URL.revokeObjectURL(url); }, { once: true });
+          }).catch(() => {}); // Release reports the failure; a cancelled drag owns no draft.
+        }
+      }
+      setSelectionPreview(event.bounds ? event : undefined);
+    }
   };
   const commentSendable = () => Boolean(props.visible && !applying() && !leaving() && !deleting()
     && conversationParts()?.canSubmitMessage?.() && commentDraft().capture && annotatedComment()
@@ -757,6 +799,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     schedule();
   });
   onCleanup(() => {
+    cancelDragCapture();
     captureAbort?.abort();
     window.removeEventListener('beforeunload', preventUnsavedDocumentExit);
     props.onNavigationReady?.(undefined);
@@ -772,11 +815,11 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     if (draft()?.workspace_id && props.visible) void untrack(refresh).catch(fail);
   });
   createEffect(() => {
-    if (!props.visible) { setSelectionPreview(undefined); captureAbort?.abort(); captureAbort = undefined; setCommentCapturing(false); }
+    if (!props.visible) { cancelDragCapture(); setSelectionPreview(undefined); captureAbort?.abort(); captureAbort = undefined; setCommentCapturing(false); }
   });
   createEffect(() => { canvasSize(); setSelectionPreview(undefined); });
   onMount(() => {
-    const clearSelection = () => setSelectionPreview(undefined);
+    const clearSelection = () => { cancelDragCapture(); setSelectionPreview(undefined); };
     const escape = (event: KeyboardEvent) => {
       if (!props.visible) return;
       if (commentMode() && !event.isComposing && !event.defaultPrevented && !event.altKey && (event.metaKey !== event.ctrlKey) && event.key.toLowerCase() === 'z') {
@@ -789,11 +832,12 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       }
       if (event.key === 'Escape' && commentMode() && !event.isComposing) { event.preventDefault(); event.stopImmediatePropagation(); exitCommentMode(); }
     };
-    previewContent?.addEventListener('load', clearSelection, true);
+    const frameLoaded = (event: Event) => { if (event.target instanceof HTMLIFrameElement) clearSelection(); };
+    previewContent?.addEventListener('load', frameLoaded, true);
     window.addEventListener('resize', clearSelection);
     window.addEventListener('scroll', clearSelection, true);
     window.addEventListener('keydown', escape, true);
-    onCleanup(() => { previewContent?.removeEventListener('load', clearSelection, true); window.removeEventListener('resize', clearSelection); window.removeEventListener('scroll', clearSelection, true); window.removeEventListener('keydown', escape, true); });
+    onCleanup(() => { previewContent?.removeEventListener('load', frameLoaded, true); window.removeEventListener('resize', clearSelection); window.removeEventListener('scroll', clearSelection, true); window.removeEventListener('keydown', escape, true); });
   });
   const apply = async (artifactID?: string, automatic = false) => {
     const id = draft()?.workspace_id;
@@ -1447,7 +1491,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
                 </Show>
               )}
             </Show>
-            <PluginCommentCanvas active={commentMode()} owner={previewContent} draft={commentDraft()} hover={selectionPreview()}
+            <PluginCommentCanvas active={commentMode()} owner={previewContent} draft={commentDraft()} hover={selectionPreview()} dragImage={dragImage()}
               placement={capturePlacement()}
               capturing={commentCapturing()} editing={commentOpen()} sending={commentSending()} newComment={placingNewComment()} onAdd={addComment} onSelect={selectSavedComment} />
           </div>

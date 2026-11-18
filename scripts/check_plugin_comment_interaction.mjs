@@ -3,9 +3,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from '../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { expect } from '../internal/envapp/ui_src/node_modules/playwright/test.mjs';
+import { PNG } from '../internal/envapp/ui_src/node_modules/pngjs/lib/png.js';
 
 const [origin, evidence] = process.argv.slice(2);
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--auto-accept-this-tab-capture'] });
 const page = await browser.newPage({ viewport: { width: 1360, height: 900 }, locale: 'en-US' });
 page.setDefaultTimeout(15000);
 const report = { scope: 'Published ReDevPlugin Host, authenticated dedicated-origin iframe, real product comment UI and trusted pointer input. Fixture application and screenshot carrier; no generated selection callbacks.', assertions: [], errors: [], passed: false };
@@ -157,6 +158,42 @@ try {
   await page.getByRole('button', { name: 'Discard comments and exit', exact: true }).click();
   await expect(entry).toBeVisible();
   report.assertions.push('Reload retains grouped drafts without automatic inspection; Escape inside detailed review discards every selection and description, restores application cursor and clears undo history; Discard exits even before the first selection');
+  await expect(page.locator('.plugin-comment-hover')).toHaveCSS('opacity', '0');
+  await expect(page.locator('.plugin-comment-guidance')).toHaveCount(0);
+  const clean = PNG.sync.read(await page.screenshot({ clip: initial }));
+  await entry.click();
+  await drag(initial, .32, .45, .44, .57, false);
+  await expect(outline).toHaveCSS('opacity', '1');
+  await expect(page.locator('.plugin-comment-drag-image')).toBeAttached();
+  await page.evaluate(() => {
+    const hover = document.querySelector('[data-plugin-comment-hover]'), expected = hover.getBoundingClientRect();
+    window.sampleFirstMark = [];
+    const sample = () => {
+      const marks = document.querySelectorAll('[data-plugin-comment-hover], [data-annotation-index="0"] rect:not([data-annotation-marker])');
+      window.sampleFirstMark.push([...marks].some(el => {
+        const box = el.getBoundingClientRect();
+        return el.checkVisibility({ opacityProperty: true }) && ['x','y','width','height'].every(key => Math.abs(box[key] - expected[key]) < 2);
+      }));
+      window.markRaf = requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  await page.mouse.up();
+  await expect(canvas.locator('[data-annotation-index]')).toHaveCount(1);
+  await expect(page.locator('.plugin-comment-capture-plane')).toHaveCount(0);
+  const frames = await page.evaluate(async () => {
+    await new Promise(requestAnimationFrame); cancelAnimationFrame(window.markRaf); return window.sampleFirstMark;
+  });
+  assert.ok(frames.length >= 2 && frames.every(Boolean), `First selection missing in painted frames: ${JSON.stringify(frames)}`);
+  const original = PNG.sync.read(Buffer.from(await canvas.locator('image').evaluate(async image => [...new Uint8Array(await (await fetch(image.getAttribute('href'))).arrayBuffer())])));
+  assert.deepEqual([original.width, original.height], [clean.width, clean.height]);
+  if (!clean.data.equals(original.data)) {
+    await writeFile(evidence.replace('.json', '-unobstructed.png'), PNG.sync.write(clean));
+    await writeFile(evidence.replace('.json', '-original.png'), PNG.sync.write(original));
+    assert.fail('Original pixels differ from the unobstructed fixture');
+  }
+  report.assertions.push(`First rectangle stayed at the drag coordinates across all ${frames.length} sampled frames, and its original PNG matched the unobstructed preview pixel for pixel`);
+  await page.keyboard.press('Escape'); await expect(canvas).toHaveCount(0);
   // A fast gesture must not depend on hover frames or completed entrance motion.
   await entry.click();
   await drag(initial, .32, .45, .44, .57);
@@ -327,6 +364,23 @@ try {
   await expect(card.locator('.plugin-comment-region-chip')).toHaveCount(7);
   await expect(page.locator('.plugin-comment-count')).toHaveText('1');
   report.assertions.push('After seven rectangles the labeled toolbar action reopens one focused compact editor with all seven regions');
+  await page.keyboard.press('Escape'); await expect(canvas).toHaveCount(0);
+  await page.evaluate(() => { delete window.redevenDesktopShell; });
+  await page.getByRole('button', { name: '评论', exact: true }).click();
+  // An unlabelled sibling would contaminate any crop of the composited tab.
+  await page.locator('.plugin-creation-preview-content').evaluate(owner => {
+    const cover = document.createElement('div'); cover.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1;background:magenta'; owner.append(cover);
+  });
+  await drag(initial, .32, .45, .44, .57);
+  await expect(canvas).toBeAttached();
+  const pixel = await canvas.locator('image').evaluate(async image => {
+    const bitmap = await createImageBitmap(await (await fetch(image.getAttribute('href'))).blob());
+    const sample = new OffscreenCanvas(1, 1).getContext('2d');
+    sample.drawImage(bitmap, bitmap.width * .1, bitmap.height * .9, 1, 1, 0, 0, 1, 1); bitmap.close();
+    return [...sample.getImageData(0, 0, 1, 1).data];
+  });
+  assert.ok(pixel[1] > 160 && pixel[3] === 255, `The browser must sample the light plugin, even under a magenta sibling: ${pixel}`);
+  report.assertions.push('Actual current-tab Element Capture sampled the dedicated-origin plugin under an opaque host overlay');
   assert.deepEqual(report.errors, []);
   report.passed = true;
 } catch (error) {
