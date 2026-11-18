@@ -1,5 +1,6 @@
 import { createUniqueId, Match, Switch } from "solid-js";
 import type { Starter } from "./templates";
+import { FlowerIcon } from '../icons/FlowerIcon';
 import "./automation-icons.css";
 
 /** Product artwork for creation methods; colors follow Floe's palette. */
@@ -34,8 +35,7 @@ export function AutomationStarterIcon(props: { kind: Starter }) {
             </Match>
             <Match when={props.kind === "guided"}>
               <path d="M11 9h23a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H23l-9 7v-7h-3a6 6 0 0 1-6-6V15a6 6 0 0 1 6-6Z" fill={`url(#${fillID})`} />
-              <path d="M22 15c-4-7-10 1-5 5-8 1-4 11 2 8-2 8 8 9 9 2 6 5 12-4 6-7 7-5 0-12-5-7-1-7-10-7-7-1Z" fill="var(--automation-art-paper)" fill-opacity=".95" transform="translate(3 1) scale(.8)" />
-              <circle cx="23" cy="21" r="2.5" fill="var(--automation-art-accent)" />
+              <FlowerIcon x="12.5" y="12" size={20} />
             </Match>
           </Switch>
         </g>

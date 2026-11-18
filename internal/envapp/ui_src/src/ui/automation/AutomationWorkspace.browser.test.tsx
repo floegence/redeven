@@ -909,7 +909,7 @@ it("opens the template chooser without persisting a definition", async () => {
     .element(page.getByText("Create your first workflow", { exact: true }))
     .not.toBeInTheDocument();
   await page.getByRole("button", { name: /Use a template/ }).click();
-  await expect.element(page.getByRole("button", { name: /Process each item/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /Batch processing/ })).toBeVisible();
   expect(state.saved).toBeUndefined();
 });
 it("keeps the Flower draft when switching from a blank start to manual canvas editing", async () => {
@@ -1945,7 +1945,7 @@ it("browses templates and the blank canvas without persisting a workflow or desi
   const before = state.calls.filter(path => path.endsWith("/designer")).length;
   for (let repeat = 0; repeat < 2; repeat++) {
     await page.getByRole("button", { name: /Use a template/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("region", { name: "Use a template" }).getByRole("button", { name: "Automations", exact: true }).click();
     await page.getByRole("button", { name: /Blank workflow/ }).click();
     await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Close", exact: true }).first().click();

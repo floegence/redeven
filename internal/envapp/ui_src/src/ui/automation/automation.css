@@ -39,15 +39,15 @@
   max-width: 1440px;
   margin: 0 auto;
 }
-.automation-create-trigger {
+.automation-restore-trigger {
   display: flex;
   align-items: center;
   gap: 7px;
   height: var(--floe-control-height-sm);
   padding: 0 10px;
   border-radius: var(--radius-md);
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--muted);
+  color: var(--foreground);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
@@ -81,13 +81,13 @@
 .automation-library-loading span { height: 10px; width: 65%; border-radius: 4px; background: var(--muted); }
 .automation-library-loading span + span { width: 40%; }
 @media (pointer: coarse) {
-  .automation-create-trigger { min-height: 2.75rem; }
+  .automation-restore-trigger { min-height: 2.75rem; }
 }
 .automation-starters {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
-  margin-bottom: 10px;
+  margin-bottom: 26px;
 }
 .automation-workspace .automation-starter {
   min-width: 0;
@@ -103,8 +103,7 @@
   background: var(--muted);
   transition: background-color 160ms ease;
 }
-.automation-blank-entry { display: flex; justify-content: flex-end; margin-bottom: 26px; }
-.automation-blank-entry button { color: var(--muted-foreground); }
+.automation-retained-starters { margin: -10px 0 16px; }
 .automation-starter > svg { transition: transform 160ms ease; }
 .automation-starter:hover > svg { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) {

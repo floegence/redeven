@@ -529,7 +529,7 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
     if (method === "guided") await page.getByRole("button", { name: /^Design with Flower/ }).click();
     else {
       await page.getByRole("button", { name: /^Use a template/ }).click();
-      await page.getByRole("button", { name: /^Process each item/ }).click();
+      await page.getByRole("button", { name: /^Batch processing/ }).click();
       await page.getByRole("textbox", { name: "Workflow prompt" }).fill("Convert each input file.\nKeep the originals.");
       await page.getByRole("button", { name: "Send to Flower" }).click();
     }

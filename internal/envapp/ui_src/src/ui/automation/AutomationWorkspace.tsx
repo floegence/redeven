@@ -121,7 +121,8 @@ export type AutomationWorkspaceProps = {
   canWrite: boolean;
   storageKey: string;
   defaultDirectory?: string;
-  selectDirectory?: (current: string, onSelect: (path: string) => void) => void;
+  selectDirectory?: (current: string, onSelect: (path: string) => void, purpose?: 'prompt') => void;
+  selectFile?: (directory: string, onSelect: (path: string) => void) => void;
   renderFlower?: (props: AutomationFlowerSurfaceProps) => JSX.Element;
   renderRunFlower?: (props: AutomationRunFlowerSurfaceProps) => JSX.Element;
 };
@@ -152,6 +153,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [starterSession, setStarterSession] = createSignal<StarterSession>();
   const [editorID, setEditorID] = createSignal("");
   const [creationOpen, setCreationOpen] = createSignal(false);
+  let templateEntry: HTMLButtonElement | undefined;
   const [autoSubmitFlower, setAutoSubmitFlower] = createSignal(false);
   const creationCopy = () => automationCreationMessages[i18n.locale()];
   const [flowerMounted, setFlowerMounted] = createSignal(false);
@@ -1311,30 +1313,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   );
   return (
     <div ref={askScope} class="automation-workspace" data-automation-workspace>
-      <div class="automation-home" hidden={!!flow()} inert={!!flow()}>
+      <div class="automation-home" hidden={!!flow() || creationOpen()} inert={!!flow() || creationOpen()}>
             <header class="redeven-resource-header">
               <h1>{t("title")}</h1>
-              <Dropdown
-                disabled={!props.canWrite || !ready() || libraryLoading() || !!libraryError() || busy()}
-                triggerClass="automation-create-trigger"
-                trigger={
-                  <>
-                    <Plus size={16} />
-                    {t("create")}
-                  </>
-                }
-                items={[
-                  ...(["template", "guided", "blank"] as const).map(id => ({ id, label: id === "template" ? creationCopy().templates : id === "guided" ? creationCopy().guided : t("blank"), disabled: id !== 'blank' && !props.renderFlower })),
-                  ...resumable().map(item => ({ id: item.session.request_id, label: `${t('restore')} · ${item.definition.title === t('workflow') ? item.definition.goal : item.definition.title}` })),
-                ]}
-                onSelect={id => {
-                  if (id === 'blank' || id === 'template' || id === 'guided') chooseCreation(id);
-                  else {
-                    const item = resumable().find(entry => entry.session.request_id === id);
-                    if (item) void action(() => open({ id: `starter:${id}`, revision: 0, published_version: 0, definition: item.definition, created_at: '', updated_at: '' }, item.session));
-                  }
-                }}
-              />
             </header>
           <nav class="automation-home-tabs" aria-label={t("title")}>
             <Button variant="ghost" size="sm" aria-current={libraryTab() === "workflows" ? "page" : undefined} onClick={() => setLibraryTab("workflows")}><Layers size={15} />{t("history.workflows")}</Button>
@@ -1342,19 +1323,20 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </nav>
           <section class="automation-library" hidden={libraryTab() !== "workflows"} inert={libraryTab() !== "workflows"}>
             <section class="automation-starters" aria-label={t("startFrom")}>
-              <For each={["template", "guided"] as const}>
+              <For each={["blank", "template", "guided"] as const}>
                 {(kind) => (
                   <Button
                     variant="ghost"
                     class="automation-starter"
-                    disabled={!props.canWrite || !props.renderFlower || !ready() || libraryLoading() || !!libraryError() || busy()}
+                    ref={el => { if (kind === 'template') templateEntry = el; }}
+                    disabled={!props.canWrite || (kind !== 'blank' && !props.renderFlower) || !ready() || libraryLoading() || !!libraryError() || busy()}
                     onClick={() => chooseCreation(kind)}
                   >
                     <AutomationStarterIcon kind={kind} />
                     <span class="automation-starter-copy">
-                      <strong>{kind === "template" ? creationCopy().templates : creationCopy().guided}</strong>
+                      <strong>{kind === 'blank' ? t('blank') : kind === "template" ? creationCopy().templates : creationCopy().guided}</strong>
                       <small>
-                        {kind === "template" ? creationCopy().templateHint : creationCopy().guidedHint}
+                        {kind === 'blank' ? t('blankHint') : kind === "template" ? creationCopy().templateHint : creationCopy().guidedHint}
                       </small>
                     </span>
                     <ArrowRight size={16} />
@@ -1362,9 +1344,14 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 )}
               </For>
             </section>
-            <div class="automation-blank-entry"><Button variant="ghost" size="sm"
+            <Show when={resumable().length}><div class="automation-retained-starters"><Dropdown
               disabled={!props.canWrite || !ready() || libraryLoading() || !!libraryError() || busy()}
-              onClick={() => chooseCreation("blank")}><Plus size={14} />{t("blank")}<ArrowRight size={14} /></Button></div>
+              trigger={<><History size={14}/>{t('restore')}<ChevronDown size={14}/></>} triggerClass="automation-restore-trigger"
+              items={resumable().map(item => ({ id: item.session.request_id, label: (item.definition.title === t('workflow') && item.definition.goal) || item.definition.title }))}
+              onSelect={id => {
+                const item = resumable().find(entry => entry.session.request_id === id);
+                if (item) void action(() => open({ id: `starter:${id}`, revision: 0, published_version: 0, definition: item.definition, created_at: '', updated_at: '' }, item.session));
+              }} /></div></Show>
             <div class="automation-library-controls">
               <nav aria-label={t("filter")}>
                 <For each={["all", "active", "published", "draft"]}>
@@ -2684,8 +2671,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </Button>
         </div>
       </Show>
-      <Show when={`${props.storageKey}:${i18n.locale()}`} keyed>{ownerKey => <AutomationCreation open={creationOpen()} onOpenChange={setCreationOpen} locale={i18n.locale()} storageKey={ownerKey}
-        disabled={!ready() || !props.canWrite || busy()} closeLabel={t('close')} onGenerate={prompt => {
+      <Show when={creationOpen() && `${props.storageKey}:${i18n.locale()}`} keyed>{ownerKey => <AutomationCreation locale={i18n.locale()} storageKey={ownerKey}
+        onBack={() => { setCreationOpen(false); templateEntry?.focus(); }} libraryLabel={t('title')}
+        directory={options().default_directory} selectFile={props.selectFile} selectDirectory={props.selectDirectory}
+        disabled={!ready() || !props.canWrite || !props.renderFlower || busy()} onGenerate={prompt => {
           setCreationOpen(false);
           void action(() => create("template", prompt));
         }} />}</Show>
