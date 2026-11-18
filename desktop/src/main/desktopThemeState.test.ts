@@ -52,11 +52,21 @@ function createStore(
 }
 
 describe('DesktopThemeState', () => {
+  it('upgrades an existing library atomically without changing its selected identity', () => {
+    const store = createStore('light'), id = 'custom-91234567-1234-4123-8123-123456789abc';
+    store.rendererStorage.set(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY, JSON.stringify({version:1,light:id,dark:'forest',custom:[{id,document:{version:1,base:'hc-light',name:'Legacy',colors:{}}}]}));
+    const snapshot = new DesktopThemeState(store,new FakeNativeTheme()).getSnapshot();
+    expect(snapshot.activeShellTheme).toBe(id);
+    expect(snapshot.shellThemes.custom?.[0].document).toMatchObject({name:'Legacy',version:2,mode:'light',features:[]});
+    expect(store.setRendererItem).toHaveBeenCalledTimes(1);
+    expect(new DesktopThemeState(store,new FakeNativeTheme()).getSnapshot()).toEqual(snapshot);
+    expect(store.setRendererItem).toHaveBeenCalledTimes(1);
+  });
   it('commits a theme and selection together, restores them on restart and rejects an invalid edit unchanged', () => {
     const store = createStore('light'), state = new DesktopThemeState(store, new FakeNativeTheme());
     const document = { version: 1, base: 'mist', name: 'Sea Glass', colors: { '--background': '#f0faf7', '--primary': '#215844' } };
     const saved = state.saveCustomTheme(document);
-    expect(saved).toMatchObject({ window: { backgroundColor: '#f0faf7' }, semantic: { primary: '#215844' }, shellThemes: { light: saved.activeShellTheme, custom: [{ id: saved.activeShellTheme, document }] } });
+    expect(saved).toMatchObject({ window: { backgroundColor: '#f0faf7' }, semantic: { primary: '#215844' }, shellThemes: { light: saved.activeShellTheme, custom: [{ id: saved.activeShellTheme, document: {version:2, name:document.name, mode:'light', colors:document.colors} }] } });
     expect(store.setRendererItem).toHaveBeenCalledTimes(1);
     expect(new DesktopThemeState(store, new FakeNativeTheme()).getSnapshot()).toEqual(saved);
     expect(() => state.saveCustomTheme({ ...document, colors: { '--unknown': '#ffffff' } }, saved.activeShellTheme)).toThrow();

@@ -309,6 +309,7 @@ export function FileMarkdown(props: FileMarkdownProps): JSX.Element {
           'data-theme',
           'data-theme-switching',
           'data-floe-shell-theme',
+          'data-floe-theme-features',
           'data-redeven-theme-switching',
         ],
       });

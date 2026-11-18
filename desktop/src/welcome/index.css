@@ -307,7 +307,7 @@ html:not(.dark) .redeven-welcome-surface {
 }
 
 @media (forced-colors: none) {
-  html:not(.dark):not([data-floe-shell-theme='hc-light']) .redeven-environment-card {
+  html:not(.dark):not([data-floe-theme-features~='high-contrast']) .redeven-environment-card {
     --redeven-welcome-card-border: color-mix(in srgb, var(--foreground) 20%, var(--background));
   }
 }
@@ -870,7 +870,7 @@ html:not(.dark) .redeven-environment-card {
 }
 .redeven-address-heading .redeven-address-title > .redeven-card-endpoint-label { font-size: var(--floe-type-supporting); font-weight: 500; color: var(--foreground); }
 .redeven-address-restricted { padding-top: 4px; }
-:root[data-floe-shell-theme^='hc-'] .redeven-address-group { --redeven-address-rule: var(--border); }
+:root[data-floe-theme-features~='high-contrast'] .redeven-address-group { --redeven-address-rule: var(--border); }
 .redeven-address-title { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
 .redeven-address-help-anchor { display: flex; flex-shrink: 0; }
 .redeven-address-help { width: 1.5rem; height: 1.5rem; padding: 0; color: var(--muted-foreground); }
@@ -3641,7 +3641,7 @@ pre,
 
 /* Product selection uses immediate fill feedback; Floe owns floating depth. */
 @media (forced-colors: none) {
-  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-shell-theme='hc-light']) {
+  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-theme-features~='high-contrast']) {
     /* The edge mixes into the page, but a card edge has to hold against the
      * card's own fill. Once the card sits lighter than the page — every dark
      * shell theme — that mix lands within noise of the card, so mix the same

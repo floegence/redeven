@@ -1,6 +1,8 @@
-import { batch, createSignal, For, onCleanup } from 'solid-js';
+import { batch, createSignal, For, onCleanup, Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import { BUILT_IN_SHELL_THEME_DEFAULTS, builtInShellThemePresets, FloeProvider, useTheme } from '@floegence/floe-webapp-core';
+import { BUILT_IN_SHELL_THEME_DEFAULTS, FloeProvider, useTheme } from '@floegence/floe-webapp-core';
+import { redevenShellPresets } from '../../src/shared/appearanceFields';
+import { setThemeStudioEntries,themeStudioPresets } from '../../../internal/settings_ui/src/themeStudio';
 import { Button, Card, CardContent, CardFooter, CardHeader, CardTitle } from '@floegence/floe-webapp-core/ui';
 import { createDesktopI18n } from '../../src/shared/i18n';
 import { DesktopThemePicker } from '../../src/welcome/DesktopThemePicker';
@@ -13,7 +15,9 @@ const storage = createDesktopThemeStorageAdapter({ getItem: () => null, setItem:
 function Surface() {
   const theme = useTheme();
   const [snapshot, setSnapshot] = createSignal(bridge.getSnapshot());
+  const [open,setOpen] = createSignal(false);
   const unsubscribe = bridge.subscribe(next => batch(() => {
+    setThemeStudioEntries(next.shellThemes.custom);
     setSnapshot(next);
     theme.setShellPreset(next.shellThemes.light);
     theme.setShellPreset(next.shellThemes.dark);
@@ -23,7 +27,8 @@ function Surface() {
   return <>
     <header style={{ display: 'flex', 'justify-content': 'space-between', padding: '12px 28px', 'border-bottom': '1px solid var(--border)', background: 'var(--sidebar)' }}>
       <strong>Redeven Desktop</strong>
-      <DesktopThemePicker openRequest={0} snapshot={snapshot()} i18n={i18n} onSourceChange={bridge.setSource} onShellThemeChange={bridge.setShellTheme} />
+      <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>Appearance</Button>
+      <Show when={open()}><section role="dialog" aria-label="Appearance"><Button data-close-theme onClick={() => setOpen(false)}>Close</Button><DesktopThemePicker active={open()} snapshot={snapshot()} i18n={i18n} onSourceChange={bridge.setSource} onShellThemeChange={bridge.setShellTheme} /></section></Show>
     </header>
     <main style={{ padding: '32px', display: 'grid', gap: '24px' }}>
       <div><h1 style={{ 'font-size': '24px', 'font-weight': 600 }}>Environments</h1><p style={{ color: 'var(--muted-foreground)' }}>Manage local, SSH, and Redeven Cloud environments.</p></div>
@@ -36,4 +41,5 @@ function Surface() {
     </main>
   </>;
 }
-render(() => <FloeProvider config={{ storage: { namespace: 'acceptance', adapter: storage }, theme: { defaultTheme: bridge.getSnapshot().source, shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS, defaultSurfaceStyle: 'soft-neumorphic' } }}><Surface /></FloeProvider>, document.getElementById('root')!);
+setThemeStudioEntries(bridge.getSnapshot().shellThemes.custom);
+render(() => <FloeProvider config={{ storage: { namespace: 'acceptance', adapter: storage }, theme: { defaultTheme: bridge.getSnapshot().source, shellPresets: redevenShellPresets, additionalShellPresets:themeStudioPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS, defaultSurfaceStyle: 'soft-neumorphic' } }}><Surface /></FloeProvider>, document.getElementById('root')!);

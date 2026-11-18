@@ -1,6 +1,6 @@
 import { floeStandaloneStyleText } from '../shared/floeStandaloneStyles.generated';
 import type { DesktopThemeSnapshot } from '../shared/desktopTheme';
-import { desktopShellThemeCatalog, desktopShellThemeSemanticCatalog } from './desktopTheme';
+import { installedFeatures } from '../shared/appearanceFields';
 import { buildDesktopWindowChromeStyleText } from '../shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../shared/windowChromePlatform';
 import { WEB_SERVICE_BROWSER_TOOLBAR_HEIGHT, WEB_SERVICE_BROWSER_CHROME_HEIGHT } from '../shared/webServiceBrowserLayout';
@@ -30,20 +30,6 @@ function htmlEscape(value: unknown): string {
     .replaceAll("'", '&#39;');
 }
 
-function browserThemeStyleText(): string {
-  return Object.entries(desktopShellThemeCatalog).map(([name, preset]) => {
-    const palette = desktopShellThemeSemanticCatalog[name];
-    return `:root[data-floe-shell-theme="${htmlEscape(name)}"] {
-      color-scheme: ${preset.mode};
-      --chrome: ${preset.window.backgroundColor};
-      --foreground: ${preset.window.symbolColor};
-      --border: ${palette.border};
-      --primary: ${palette.primary};
-      --error: ${palette.error};
-    }`;
-  }).join('\n');
-}
-
 export function buildWebServiceBrowserDocumentURL(
   copy: WebServiceBrowserCopy,
   theme: DesktopThemeSnapshot,
@@ -51,7 +37,7 @@ export function buildWebServiceBrowserDocumentURL(
 ): string {
   const palette = theme.semantic;
   const document = `<!doctype html>
-<html lang="${htmlEscape(copy.locale)}" data-floe-shell-theme="${htmlEscape(theme.activeShellTheme)}" data-theme-palette-version="${palette.version}">
+<html lang="${htmlEscape(copy.locale)}" data-floe-shell-theme="${htmlEscape(theme.activeShellTheme)}" data-floe-theme-features="${htmlEscape(installedFeatures(theme.activeShellTheme,theme.shellThemes.custom).join(' '))}" data-theme-palette-version="${palette.version}">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
@@ -60,6 +46,12 @@ export function buildWebServiceBrowserDocumentURL(
   <style>
     ${floeStandaloneStyleText}
     :root {
+      color-scheme: ${theme.resolvedTheme};
+      --chrome: ${theme.window.backgroundColor};
+      --foreground: ${theme.window.symbolColor};
+      --border: ${palette.border};
+      --primary: ${palette.primary};
+      --error: ${palette.error};
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --ring: var(--primary);
       --accent: var(--hover);
@@ -74,7 +66,6 @@ export function buildWebServiceBrowserDocumentURL(
       --error-soft: color-mix(in srgb, var(--error) 12%, var(--chrome));
       --error-border: color-mix(in srgb, var(--error) 38%, var(--chrome));
     }
-    ${browserThemeStyleText()}
     ${buildDesktopWindowChromeStyleText(resolveDesktopWindowChromeSnapshot(platform))}
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
@@ -102,7 +93,7 @@ export function buildWebServiceBrowserDocumentURL(
     .progress { position: fixed; left: 0; right: 0; top: calc(var(--chrome-height) - 2px); z-index: 3; height: 2px; overflow: hidden; pointer-events: none; }
     .progress::after { content: ""; display: block; width: 34%; height: 100%; background: var(--primary); transform: translateX(-110%); opacity: 0; }
     .progress[data-loading="true"]::after { opacity: 1; animation: load 1.05s ease-in-out infinite; }
-    :root[data-floe-shell-theme="hc-light"] { --control-border: var(--border); --divider: var(--border); }
+    :root[data-floe-theme-features~="high-contrast"] { --control-border: var(--border); --divider: var(--border); }
     @media (forced-colors: active) {
       :root[data-floe-shell-theme] { --chrome: Canvas; --foreground: CanvasText; --address: Canvas; --control-border: ButtonText; --divider: CanvasText; --primary: Highlight; --primary-soft: Highlight; --hover: ButtonFace; --error: CanvasText; --error-soft: Canvas; --error-border: CanvasText; }
       .nav-button[aria-pressed="true"] { color: HighlightText; }

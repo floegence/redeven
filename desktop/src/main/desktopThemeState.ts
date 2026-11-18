@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { customShellPreset, putCustomShellTheme } from '../shared/customShellThemes';
+import { containsLegacyTheme, customShellPreset, putCustomShellTheme } from '../shared/customShellThemes';
 
 import {
   desktopSemanticPaletteForShellTheme,
@@ -85,14 +85,16 @@ export class DesktopThemeState {
       return this.snapshot;
     }
 
-    this.initialized = true;
     this.source = normalizeDesktopThemeSource(this.store.getRendererItem(DESKTOP_THEME_SOURCE_STATE_KEY), 'system');
-    this.shellThemes = normalizeDesktopShellThemeSelection(
-      this.store.getRendererItem(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY),
-    );
+    const stored = this.store.getRendererItem(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY);
+    this.shellThemes = normalizeDesktopShellThemeSelection(stored);
+    if (stored && this.shellThemes.custom?.length && containsLegacyTheme(JSON.parse(stored).custom)) {
+      this.store.setRendererItem(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY, JSON.stringify(this.shellThemes));
+    }
     this.nativeTheme.themeSource = this.source;
     this.snapshot = resolveDesktopThemeSnapshot(this.source, this.shellThemes, this.nativeTheme);
     this.nativeTheme.on('updated', this.handleNativeThemeUpdated);
+    this.initialized = true;
     return this.snapshot;
   }
 

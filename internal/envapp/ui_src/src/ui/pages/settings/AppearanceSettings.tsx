@@ -8,10 +8,10 @@ import { EnvAppThemePicker } from '../../EnvAppThemePicker';
 import { useMarkdownPreviewPreferences, MIN_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MAX_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MARKDOWN_PREVIEW_TEXT_SCALE_STEP_PERCENT } from '../../services/markdownPreviewPreferences';
 import { SettingsSection, SettingsList, SettingRow } from './SettingsPrimitives';
 import { WorkbenchAppearanceSettings } from './WorkbenchAppearanceSettings';
-import type { FloeThemeDocument } from '@floegence/floe-webapp-core/themes';
+import type { PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 
 export function AppearanceSettings(props: {
-  generate?: (doc: FloeThemeDocument) => void;
+  generate?: (doc: PortableShellTheme) => void;
   onThemeSourceChange: (value: ThemeType) => boolean | Promise<boolean>;
   onShellThemeChange: (mode: FloeShellThemeMode, preset: string) => boolean | Promise<boolean>;
 }) {

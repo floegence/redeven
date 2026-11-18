@@ -14,4 +14,31 @@ const catalogs = {
   'ru-RU': ['Новая тема','Изменить тему','Импортировать тему','Экспортировать тему','Создать с Flower','Название темы','Палитра','JSON темы','Сохранить тему','Отмена','Недопустимый формат темы','Не удалось сохранить тему','Фон','Текст','Основной цвет','Панель','Боковая панель','Граница','Создай новую тему и предоставь файл темы для импорта.'],
 } as const satisfies Record<RedevenLocale, readonly string[] & { length: typeof keys['length'] }>;
 
-export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number]): string { return catalogs[locale][keys.indexOf(key)]; }
+const fieldKeys = ['settings','search','palette','editor','syntax','terminal','parts','shadow','features','add','remove','up','down','undo','redo','compare','workbench','preview'] as const;
+const fields = {
+  'en-US': ['All settings','Search fields','Named colors','Editor','Syntax rules','Terminal','Product colors','Window shadow','Appearance features','Add','Remove','Move up','Move down','Undo','Redo','Compare original','Workbench','Preview'],
+  'zh-CN': ['全部设置','搜索字段','命名颜色','编辑器','语法规则','终端','产品配色','窗口阴影','外观特性','添加','移除','上移','下移','撤销','重做','对比原稿','Workbench','预览'],
+  'zh-TW': ['所有設定','搜尋欄位','命名色彩','編輯器','語法規則','終端機','產品配色','視窗陰影','外觀特性','新增','移除','上移','下移','復原','重做','對照原稿','Workbench','預覽'],
+  'ja-JP': ['すべての設定','項目を検索','名前付きの色','エディター','構文ルール','ターミナル','製品の配色','ウィンドウの影','外観オプション','追加','削除','上へ','下へ','元に戻す','やり直す','元の配色と比較','Workbench','プレビュー'],
+  'ko-KR': ['전체 설정','항목 검색','이름이 있는 색상','편집기','구문 규칙','터미널','제품 색상','창 그림자','모양 옵션','추가','제거','위로','아래로','실행 취소','다시 실행','원본과 비교','Workbench','미리 보기'],
+  'de-DE': ['Alle Einstellungen','Felder suchen','Benannte Farben','Editor','Syntaxregeln','Terminal','Produktfarben','Fensterschatten','Darstellungsmerkmale','Hinzufügen','Entfernen','Nach oben','Nach unten','Rückgängig','Wiederholen','Original vergleichen','Workbench','Vorschau'],
+  'fr-FR': ['Tous les réglages','Rechercher un champ','Couleurs nommées','Éditeur','Règles de syntaxe','Terminal','Couleurs du produit','Ombre de fenêtre','Options d’apparence','Ajouter','Retirer','Monter','Descendre','Annuler la modification','Rétablir','Comparer à l’original','Workbench','Aperçu'],
+  'es-ES': ['Todos los ajustes','Buscar campos','Colores con nombre','Editor','Reglas de sintaxis','Terminal','Colores del producto','Sombra de ventana','Opciones de apariencia','Añadir','Quitar','Subir','Bajar','Deshacer','Rehacer','Comparar con el original','Workbench','Vista previa'],
+  'pt-BR': ['Todas as configurações','Pesquisar campos','Cores nomeadas','Editor','Regras de sintaxe','Terminal','Cores do produto','Sombra da janela','Opções de aparência','Adicionar','Remover','Mover para cima','Mover para baixo','Desfazer','Refazer','Comparar com o original','Workbench','Prévia'],
+  'ru-RU': ['Все настройки','Найти поле','Именованные цвета','Редактор','Правила синтаксиса','Терминал','Цвета продукта','Тень окна','Параметры оформления','Добавить','Удалить','Выше','Ниже','Отменить изменение','Повторить','Сравнить с оригиналом','Workbench','Предпросмотр'],
+} as const satisfies Record<RedevenLocale, readonly string[] & {length:typeof fieldKeys['length']}>;
+const creation = {
+  'en-US': ['Start blank','Light','Dark'], 'zh-CN': ['从空白开始','浅色','深色'], 'zh-TW': ['從空白開始','淺色','深色'],
+  'ja-JP': ['白紙から作成','ライト','ダーク'], 'ko-KR': ['빈 테마로 시작','라이트','다크'], 'de-DE': ['Leer beginnen','Hell','Dunkel'],
+  'fr-FR': ['Partir de zéro','Clair','Sombre'], 'es-ES': ['Empezar desde cero','Claro','Oscuro'], 'pt-BR': ['Começar do zero','Claro','Escuro'], 'ru-RU': ['Начать с нуля','Светлая','Тёмная'],
+} as const satisfies Record<RedevenLocale, readonly [string,string,string]>;
+const attachmentLabel = {
+  'en-US': 'Theme files', 'zh-CN': '主题文件', 'zh-TW': '佈景主題檔案', 'ja-JP': 'テーマファイル', 'ko-KR': '테마 파일',
+  'de-DE': 'Designdateien', 'fr-FR': 'Fichiers du thème', 'es-ES': 'Archivos del tema', 'pt-BR': 'Arquivos do tema', 'ru-RU': 'Файлы темы',
+} satisfies Record<RedevenLocale, string>;
+export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached'): string {
+  if (key === 'attached') return attachmentLabel[locale];
+  if (key === 'blank' || key === 'light' || key === 'dark') return creation[locale][key === 'blank' ? 0 : key === 'light' ? 1 : 2];
+  const index = fieldKeys.indexOf(key as typeof fieldKeys[number]);
+  return index >= 0 ? fields[locale][index] : catalogs[locale][keys.indexOf(key as typeof keys[number])];
+}

@@ -1,5 +1,6 @@
 import {
   isDesktopShellThemeSelection,
+  normalizeDesktopShellThemeSelection,
   normalizeDesktopHexColor,
   type DesktopRendererThemeSnapshot,
   type DesktopThemeSnapshot,
@@ -57,7 +58,7 @@ export function normalizeDesktopThemeSnapshot(value: unknown): DesktopRendererTh
   return {
     source,
     resolvedTheme,
-    shellThemes,
+    shellThemes: normalizeDesktopShellThemeSelection(shellThemes),
     activeShellTheme,
     window: {
       backgroundColor,

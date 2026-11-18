@@ -1,4 +1,5 @@
 import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
+import { terminalThemeRoles } from '@floegence/floe-webapp-core/themes';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
 import type { ActivityFlowerAnchorRegistrar } from '../flower/activityFlowerAnchor';
 import { TerminalLayoutPicker } from './TerminalLayoutPicker';
@@ -207,6 +208,10 @@ export function resolveSystemTerminalThemeColors(
     ...(foreground ? { foreground, cursor: foreground } : {}),
     ...(selectionBackground ? { selectionBackground } : {}),
     ...(selectionForeground ? { selectionForeground } : {}),
+    ...Object.fromEntries(terminalThemeRoles.flatMap(role => {
+      const value = presetTokens?.[`--terminal-${role.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`];
+      return value ? [[role, value]] : [];
+    })),
   };
 }
 

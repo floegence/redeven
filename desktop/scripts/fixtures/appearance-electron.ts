@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DesktopThemeState } from '../../src/main/desktopThemeState';
+import { DESKTOP_THEME_SAVE_CUSTOM_CHANNEL } from '../../src/shared/desktopThemeIPC';
+import { redevenShellPresets } from '../../src/shared/appearanceFields';
+import { exportShellTheme } from '@floegence/floe-webapp-core/themes';
 import { DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, DESKTOP_THEME_SET_SOURCE_CHANNEL, DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, desktopRendererThemeSnapshot } from '../../src/shared/desktopThemeIPC';
 import { resolveDesktopWindowChromeSnapshot } from '../../src/shared/windowChromePlatform';
 import { DESKTOP_WINDOW_CHROME_GET_SNAPSHOT_CHANNEL } from '../../src/shared/windowChromeIPC';
@@ -18,6 +21,7 @@ void app.whenReady().then(async () => {
   let rejectNext = false;
   const delay = () => new Promise(resolve => setTimeout(resolve, 300));
   ipcMain.on(DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, event => { event.returnValue = desktopRendererThemeSnapshot(state.getSnapshot()); });
+  ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, (_event,doc,id) => desktopRendererThemeSnapshot(state.saveCustomTheme(doc,id)));
   ipcMain.on(DESKTOP_WINDOW_CHROME_GET_SNAPSHOT_CHANNEL, event => { event.returnValue = resolveDesktopWindowChromeSnapshot(process.platform); });
   ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, async (_event, source) => { requests++; await delay(); return desktopRendererThemeSnapshot(state.setSource(source)); });
   ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, async (_event, mode, preset) => {
@@ -33,7 +37,8 @@ void app.whenReady().then(async () => {
     const check = () => { if (${expression}) return resolve(true); if (performance.now() > deadline) return reject(new Error('Appearance condition timed out')); requestAnimationFrame(check); }; check();
   })`);
   try {
-    assert.deepEqual(state.getSnapshot().shellThemes, { version: 1, light: 'porcelain-light', dark: 'porcelain-dark' });
+    assert.deepEqual(state.getSnapshot().shellThemes, { version: 1, light: 'classic-light', dark: 'classic-dark' });
+    state.setShellTheme('light','porcelain-light'); state.setShellTheme('dark','porcelain-dark');
     state.setSource('dark');
     for (let i = 0; i < 2; i++) {
       const win = new BrowserWindow({ width: 1240, height: 900, show: true, webPreferences: { contextIsolation: true, sandbox: true, preload: process.env.REDEVEN_APPEARANCE_PRELOAD } });
@@ -47,50 +52,61 @@ void app.whenReady().then(async () => {
     await writeFile(path.join(output, 'porcelain-dark.png'), (await first.webContents.capturePage()).toPNG());
     const openPicker = async () => {
       await read(first, `document.querySelector('[aria-haspopup="dialog"]').click()`);
-      await waitFor(first, `document.querySelector('.redeven-theme-picker__theme') && document.activeElement?.getAttribute('role') === 'radio'`);
+      await waitFor(first, `document.querySelector('[role="dialog"] [data-theme-preset][aria-checked="true"]')`);
     };
     await openPicker();
-    assert.equal(await read(first, `document.querySelector('[data-desktop-theme-preset]').dataset.desktopThemePreset`), 'porcelain-dark');
+    assert.equal(await read(first, `document.querySelector('[data-theme-preset][aria-checked="true"]').dataset.themePreset`), 'porcelain-dark');
     const beforeRequests = requests;
     const feedback = await read(first, `(async () => {
-      const target = document.querySelector('[data-desktop-theme-preset="nord"]');
+      const target = document.querySelector('[data-theme-preset="nord"]');
       const start = performance.now(); target.click(); target.click();
       const immediate = target.getAttribute('aria-busy');
       await new Promise(requestAnimationFrame);
-      return { immediate, elapsed: performance.now() - start, pending: target.getAttribute('aria-busy'), checked: target.getAttribute('aria-checked'), loading: document.querySelector('[role="status"]').textContent, spinnerVisibility: getComputedStyle(target.querySelector('.redeven-theme-picker__spinner')).visibility };
+      const status = document.querySelector('[role="status"]');
+      return { immediate, elapsed: performance.now() - start, pending: target.getAttribute('aria-busy'), checked: target.getAttribute('aria-checked'), loading: status.textContent, feedbackVisibility: getComputedStyle(status).visibility };
     })()`);
     assert.equal(feedback.immediate, 'true'); assert.equal(feedback.pending, 'true'); assert.equal(feedback.checked, 'false');
     assert.ok(feedback.elapsed < 150, `Feedback took ${feedback.elapsed}ms`);
     assert.ok(feedback.loading.includes('正在切换外观'));
-    assert.equal(feedback.spinnerVisibility, 'visible', 'The pending option must paint its loading indicator');
+    assert.equal(feedback.feedbackVisibility, 'visible', 'The pending status must be visible');
     metrics.push({ feedback });
     await writeFile(path.join(output, 'switching.png'), (await first.webContents.capturePage()).toPNG());
-    await read(first, `document.querySelector('.redeven-theme-picker__close').click()`);
+    await read(first, `document.querySelector('[data-close-theme]').click()`);
     assert.equal(await read(first, `Boolean(document.querySelector('[role="dialog"]'))`), false);
     await waitFor(first, `document.documentElement.dataset.floeShellTheme === 'nord'`);
     await waitFor(second, `document.documentElement.dataset.floeShellTheme === 'nord'`);
     assert.equal(requests - beforeRequests, 1, 'Rapid repeated clicks make one write');
     await openPicker(); rejectNext = true;
-    await read(first, `document.querySelector('[data-desktop-theme-preset="graphite"]').click()`);
+    await read(first, `document.querySelector('[data-theme-preset="graphite"]').click()`);
     await waitFor(first, `document.querySelector('[role="alert"]')`);
     assert.equal(state.getSnapshot().activeShellTheme, 'nord');
-    assert.equal(await read(first, `document.querySelector('[data-desktop-theme-preset="nord"]').getAttribute('aria-checked')`), 'true');
-    await read(first, `document.querySelector('[data-desktop-theme-preset="graphite"]').click()`);
-    await waitFor(first, `document.documentElement.dataset.floeShellTheme === 'graphite' && !document.querySelector('[aria-haspopup="dialog"][aria-busy="true"]')`);
-    await read(first, `document.querySelector('[data-desktop-theme-preset="porcelain-dark"]').click()`);
-    await waitFor(first, `document.documentElement.dataset.floeShellTheme === 'porcelain-dark' && !document.querySelector('[aria-haspopup="dialog"][aria-busy="true"]')`);
+    assert.equal(await read(first, `document.querySelector('[data-theme-preset="nord"]').getAttribute('aria-checked')`), 'true');
+    await read(first, `document.querySelector('[data-theme-preset="graphite"]').click()`);
+    await waitFor(first, `document.documentElement.dataset.floeShellTheme === 'graphite' && !document.querySelector('[role="radio"][aria-busy="true"]')`);
+    await read(first, `document.querySelector('[data-theme-preset="porcelain-dark"]').click()`);
+    await waitFor(first, `document.documentElement.dataset.floeShellTheme === 'porcelain-dark' && !document.querySelector('[role="radio"][aria-busy="true"]')`);
     await writeFile(path.join(output, 'porcelain-dark-picker.png'), (await first.webContents.capturePage()).toPNG());
-    await read(first, `document.querySelector('[id$="-mode-light"]').click()`);
-    await waitFor(first, `document.documentElement.dataset.floeShellTheme === 'porcelain-light' && !document.querySelector('[aria-haspopup="dialog"][aria-busy="true"]')`);
+    await read(first, `document.querySelector('.floe-theme-picker__modes button:nth-child(2)').click()`);
+    await waitFor(first, `document.documentElement.dataset.floeShellTheme === 'porcelain-light' && !document.querySelector('[role="radio"][aria-busy="true"]')`);
     await waitFor(second, `document.documentElement.dataset.floeShellTheme === 'porcelain-light'`);
-    assert.equal(await read(first, `document.querySelector('[data-desktop-theme-preset]').dataset.desktopThemePreset`), 'porcelain-light');
-    await read(first, `document.querySelector('.redeven-theme-picker__close').click()`);
+    assert.equal(await read(first, `document.querySelector('[data-theme-preset][aria-checked="true"]').dataset.themePreset`), 'porcelain-light');
+    await read(first, `document.querySelector('[data-close-theme]').click()`);
     await writeFile(path.join(output, 'porcelain-light.png'), (await first.webContents.capturePage()).toPNG());
     for (const win of windows) {
       assert.deepEqual(await read(win, `({ same: window.appearanceDraft === document.querySelector('[data-appearance-draft]'), text: window.appearanceDraft.value, start: window.appearanceDraft.selectionStart, end: window.appearanceDraft.selectionEnd })`), { same: true, text: 'Keep this unsaved draft', start: 2, end: 6 });
     }
     await delay();
     assert.equal(state.getSnapshot().activeShellTheme, 'porcelain-light', 'Delayed renderer persistence must not revert the latest selection');
+    const portable = exportShellTheme(redevenShellPresets.find(preset => preset.name === 'hc-light')!);
+    portable.name = 'Independent'; portable.parts = {'flower-link':'#985500'};
+    await read(first,`window.redevenDesktopTheme.saveCustomTheme(${JSON.stringify(portable)})`);
+    const customID = state.getSnapshot().activeShellTheme; assert.match(customID,/^custom-/);
+    for (const win of windows) {
+      await waitFor(win,`document.documentElement.dataset.floeShellTheme === ${JSON.stringify(customID)} && document.documentElement.dataset.floeThemeFeatures.includes('high-contrast')`);
+      assert.equal(await read(win,`getComputedStyle(document.documentElement).getPropertyValue('--theme-part-flower-link').trim()`),'#985500');
+      assert.equal(await read(win,'window.appearanceDraft.value'),'Keep this unsaved draft');
+    }
+    await writeFile(path.join(output,'custom-high-contrast.png'),(await first.webContents.capturePage()).toPNG());
     await writeFile(path.join(output, 'report.json'), JSON.stringify({ status: 'running', scenarioStatus: 'passed', electron: process.versions.electron, requests, metrics, checks: ['defaults', 'immediate feedback', 'duplicate clicks', 'close while pending', 'failure and retry', 'two-window synchronization', 'draft preservation', 'delayed persistence'] }, null, 2));
     state.dispose(); for (const win of windows) win.destroy(); app.exit(0);
   } catch (error) {

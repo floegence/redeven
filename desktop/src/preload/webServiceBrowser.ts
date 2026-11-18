@@ -35,8 +35,7 @@ function installAppearanceSubscription(): void {
     if (!snapshot || !document.documentElement) return;
     const root = document.documentElement;
     project(root, snapshot);
-    if (snapshot.shellThemes.custom?.some(entry => entry.id === snapshot.activeShellTheme)) root.style.setProperty('--chrome', snapshot.window.backgroundColor);
-    else root.style.removeProperty('--chrome');
+    root.style.setProperty('--chrome', snapshot.window.backgroundColor);
   };
   const applyChrome = (value: unknown): void => {
     const snapshot = normalizeDesktopWindowChromeSnapshot(value);

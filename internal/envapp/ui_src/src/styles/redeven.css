@@ -235,47 +235,47 @@
   --redeven-surface-control: color-mix(in srgb, var(--card) 50%, var(--background));
   --redeven-surface-control-muted: color-mix(in srgb, var(--muted) 74%, var(--background) 26%);
   --redeven-surface-panel-border: color-mix(in srgb, var(--foreground) 11.5%, var(--redeven-surface-panel));
-  --redeven-stroke-panel: var(--redeven-surface-panel-border);
-  --redeven-stroke-panel-strong: color-mix(in srgb, var(--foreground) 16%, var(--redeven-surface-panel));
-  --redeven-stroke-overlay: color-mix(in srgb, var(--foreground) 11.5%, var(--redeven-surface-overlay));
+  --redeven-stroke-panel: var(--theme-part-redeven-stroke-panel, var(--redeven-surface-panel-border));
+  --redeven-stroke-panel-strong: var(--theme-part-redeven-stroke-panel-strong, color-mix(in srgb, var(--foreground) 16%, var(--redeven-surface-panel)));
+  --redeven-stroke-overlay: var(--theme-part-redeven-stroke-overlay, color-mix(in srgb, var(--foreground) 11.5%, var(--redeven-surface-overlay)));
   --redeven-stroke-control: var(--input);
   --redeven-stroke-control-strong: var(--ring);
-  --redeven-stroke-divider: color-mix(in srgb, var(--foreground) 8.5%, var(--redeven-surface-panel));
+  --redeven-stroke-divider: var(--theme-part-redeven-stroke-divider, color-mix(in srgb, var(--foreground) 8.5%, var(--redeven-surface-panel)));
   /* Settings own one semantic hierarchy across every Floe shell preset. */
   --redeven-settings-selection-source: var(--ring, var(--primary));
   --redeven-settings-contrast-source: var(--redeven-surface-shadow-source);
-  --redeven-settings-header-bg: var(--redeven-surface-panel);
-  --redeven-settings-sidebar-bg: color-mix(in srgb, var(--sidebar) 82%, var(--redeven-surface-main) 18%);
-  --redeven-settings-sidebar-border: color-mix(in srgb, var(--foreground) 14%, var(--redeven-settings-sidebar-bg));
-  --redeven-settings-content-bg: var(--redeven-surface-main);
-  --redeven-settings-panel-bg: var(--redeven-surface-panel);
-  --redeven-settings-sidebar-inset-bg: color-mix(in srgb, var(--redeven-surface-control-muted) 76%, var(--redeven-settings-sidebar-bg) 24%);
-  --redeven-settings-sidebar-hover-bg: color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-sidebar-bg));
-  --redeven-settings-sidebar-selection-bg: color-mix(in srgb, var(--redeven-settings-selection-source) 18%, var(--redeven-settings-sidebar-bg));
-  --redeven-settings-sidebar-selection-fg: color-mix(in srgb, var(--foreground) 78%, var(--redeven-settings-contrast-source) 22%);
-  --redeven-settings-sidebar-note-fg: var(--muted-foreground);
-  --redeven-settings-sidebar-control-border: color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-sidebar-inset-bg));
-  --redeven-settings-inset-bg: var(--redeven-settings-panel-bg);
+  --redeven-settings-header-bg: var(--theme-part-redeven-settings-header-bg, var(--redeven-surface-panel));
+  --redeven-settings-sidebar-bg: var(--theme-part-redeven-settings-sidebar-bg, color-mix(in srgb, var(--sidebar) 82%, var(--redeven-surface-main) 18%));
+  --redeven-settings-sidebar-border: var(--theme-part-redeven-settings-sidebar-border, color-mix(in srgb, var(--foreground) 14%, var(--redeven-settings-sidebar-bg)));
+  --redeven-settings-content-bg: var(--theme-part-redeven-settings-content-bg, var(--redeven-surface-main));
+  --redeven-settings-panel-bg: var(--theme-part-redeven-settings-panel-bg, var(--redeven-surface-panel));
+  --redeven-settings-sidebar-inset-bg: var(--theme-part-redeven-settings-sidebar-inset-bg, color-mix(in srgb, var(--redeven-surface-control-muted) 76%, var(--redeven-settings-sidebar-bg) 24%));
+  --redeven-settings-sidebar-hover-bg: var(--theme-part-redeven-settings-sidebar-hover-bg, color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-sidebar-bg)));
+  --redeven-settings-sidebar-selection-bg: var(--theme-part-redeven-settings-sidebar-selection-bg, color-mix(in srgb, var(--redeven-settings-selection-source) 18%, var(--redeven-settings-sidebar-bg)));
+  --redeven-settings-sidebar-selection-fg: var(--theme-part-redeven-settings-sidebar-selection-fg, color-mix(in srgb, var(--foreground) 78%, var(--redeven-settings-contrast-source) 22%));
+  --redeven-settings-sidebar-note-fg: var(--theme-part-redeven-settings-sidebar-note-fg, var(--muted-foreground));
+  --redeven-settings-sidebar-control-border: var(--theme-part-redeven-settings-sidebar-control-border, color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-sidebar-inset-bg)));
+  --redeven-settings-inset-bg: var(--theme-part-redeven-settings-inset-bg, var(--redeven-settings-panel-bg));
   --redeven-settings-row-bg: var(--redeven-settings-inset-bg);
-  --redeven-settings-row-hover-bg: color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-inset-bg));
-  --redeven-settings-inset-border: color-mix(in srgb, var(--foreground) 14%, var(--redeven-settings-inset-bg));
-  --redeven-settings-divider: color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-inset-bg));
-  --redeven-settings-label-fg: color-mix(in srgb, var(--foreground) 78%, var(--muted-foreground) 22%);
-  --redeven-settings-note-fg: var(--muted-foreground);
-  --redeven-settings-selection-bg: color-mix(in srgb, var(--redeven-settings-selection-source) 18%, var(--redeven-settings-panel-bg));
-  --redeven-settings-selection-fg: color-mix(in srgb, var(--foreground) 78%, var(--redeven-settings-contrast-source) 22%);
-  --redeven-settings-selection-indicator: color-mix(in srgb, var(--ring) 82%, var(--foreground) 18%);
-  --redeven-settings-choice-selected-bg: color-mix(in srgb, var(--redeven-settings-selection-source) 8%, var(--redeven-settings-inset-bg));
-  --redeven-settings-choice-selected-border: var(--redeven-settings-selection-indicator);
-  --redeven-settings-control-border: color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-inset-bg));
+  --redeven-settings-row-hover-bg: var(--theme-part-redeven-settings-row-hover-bg, color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-inset-bg)));
+  --redeven-settings-inset-border: var(--theme-part-redeven-settings-inset-border, color-mix(in srgb, var(--foreground) 14%, var(--redeven-settings-inset-bg)));
+  --redeven-settings-divider: var(--theme-part-redeven-settings-divider, color-mix(in srgb, var(--foreground) 6%, var(--redeven-settings-inset-bg)));
+  --redeven-settings-label-fg: var(--theme-part-redeven-settings-label-fg, color-mix(in srgb, var(--foreground) 78%, var(--muted-foreground) 22%));
+  --redeven-settings-note-fg: var(--theme-part-redeven-settings-note-fg, var(--muted-foreground));
+  --redeven-settings-selection-bg: var(--theme-part-redeven-settings-selection-bg, color-mix(in srgb, var(--redeven-settings-selection-source) 18%, var(--redeven-settings-panel-bg)));
+  --redeven-settings-selection-fg: var(--theme-part-redeven-settings-selection-fg, color-mix(in srgb, var(--foreground) 78%, var(--redeven-settings-contrast-source) 22%));
+  --redeven-settings-selection-indicator: var(--theme-part-redeven-settings-selection-indicator, color-mix(in srgb, var(--ring) 82%, var(--foreground) 18%));
+  --redeven-settings-choice-selected-bg: var(--theme-part-redeven-settings-choice-selected-bg, color-mix(in srgb, var(--redeven-settings-selection-source) 8%, var(--redeven-settings-inset-bg)));
+  --redeven-settings-choice-selected-border: var(--theme-part-redeven-settings-choice-selected-border, var(--redeven-settings-selection-indicator));
+  --redeven-settings-control-border: var(--theme-part-redeven-settings-control-border, color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-inset-bg)));
   --git-table-gridline: var(--redeven-stroke-divider);
   --git-browser-selection-source: var(--ring);
   --git-browser-selection-accent: var(--ring);
   --git-browser-hover-bg: color-mix(in srgb, var(--foreground) 5%, var(--redeven-surface-panel));
-  --git-browser-selection-bg: color-mix(in srgb, var(--git-browser-selection-source) 10%, var(--redeven-surface-panel));
-  --git-browser-selection-border: color-mix(in srgb, var(--git-browser-selection-source) 32%, var(--redeven-stroke-divider));
+  --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 10%, var(--redeven-surface-panel)));
+  --git-browser-selection-border: var(--theme-part-git-browser-selection-border, color-mix(in srgb, var(--git-browser-selection-source) 32%, var(--redeven-stroke-divider)));
   --git-browser-focus-ring: var(--git-browser-selection-accent);
-  --git-browser-selection-fg: var(--foreground);
+  --git-browser-selection-fg: var(--theme-part-git-browser-selection-fg, var(--foreground));
   --git-browser-selection-secondary-fg: color-mix(in srgb, var(--muted-foreground) 72%, var(--foreground) 28%);
   --git-browser-selection-chip-bg: color-mix(in srgb, var(--git-browser-selection-source) 12%, var(--redeven-surface-panel));
   --git-browser-selection-chip-border: color-mix(in srgb, var(--git-browser-selection-source) 30%, var(--redeven-surface-panel));
@@ -332,14 +332,14 @@
   --redeven-chat-success: var(--redeven-status-success);
   --redeven-chat-danger: var(--redeven-status-error);
   /* Floe's chart roles own graphical series; foreground-safe variants own text and compact UI. */
-  --redeven-categorical-graph-1: var(--chart-2, var(--info, var(--primary)));
-  --redeven-categorical-graph-2: var(--chart-4, var(--warning, var(--primary)));
-  --redeven-categorical-graph-3: var(--chart-1, var(--primary));
-  --redeven-categorical-graph-4: var(--chart-3, var(--success, var(--primary)));
-  --redeven-categorical-graph-5: var(--chart-5, var(--error, var(--primary)));
-  --redeven-categorical-graph-6: oklch(0.48 0.17 30);
-  --redeven-categorical-graph-7: oklch(0.46 0.13 195);
-  --redeven-categorical-graph-8: oklch(0.48 0.16 320);
+  --redeven-categorical-graph-1: var(--theme-part-redeven-categorical-graph-1, var(--chart-2, var(--info, var(--primary))));
+  --redeven-categorical-graph-2: var(--theme-part-redeven-categorical-graph-2, var(--chart-4, var(--warning, var(--primary))));
+  --redeven-categorical-graph-3: var(--theme-part-redeven-categorical-graph-3, var(--chart-1, var(--primary)));
+  --redeven-categorical-graph-4: var(--theme-part-redeven-categorical-graph-4, var(--chart-3, var(--success, var(--primary))));
+  --redeven-categorical-graph-5: var(--theme-part-redeven-categorical-graph-5, var(--chart-5, var(--error, var(--primary))));
+  --redeven-categorical-graph-6: var(--theme-part-redeven-categorical-graph-6, oklch(0.48 0.17 30));
+  --redeven-categorical-graph-7: var(--theme-part-redeven-categorical-graph-7, oklch(0.46 0.13 195));
+  --redeven-categorical-graph-8: var(--theme-part-redeven-categorical-graph-8, oklch(0.48 0.16 320));
   --redeven-categorical-1: color-mix(in srgb, var(--redeven-categorical-graph-1) 70%, var(--foreground) 30%);
   --redeven-categorical-2: color-mix(in srgb, var(--redeven-categorical-graph-2) 70%, var(--foreground) 30%);
   --redeven-categorical-3: color-mix(in srgb, var(--redeven-categorical-graph-3) 70%, var(--foreground) 30%);
@@ -350,8 +350,8 @@
   --redeven-categorical-8: color-mix(in srgb, var(--redeven-categorical-graph-8) 70%, var(--foreground) 30%);
   --redeven-runtime-monitor-cpu-line: var(--redeven-categorical-graph-1);
   --redeven-runtime-monitor-memory-line: var(--redeven-categorical-graph-4);
-  --redeven-runtime-monitor-download-line: var(--redeven-categorical-graph-2);
-  --redeven-runtime-monitor-upload-line: var(--redeven-categorical-graph-5);
+  --redeven-runtime-monitor-download-line: var(--theme-part-redeven-runtime-monitor-download-line, var(--redeven-categorical-graph-2));
+  --redeven-runtime-monitor-upload-line: var(--theme-part-redeven-runtime-monitor-upload-line, var(--redeven-categorical-graph-5));
 }
 
 :root.dark {
@@ -359,8 +359,8 @@
   --redeven-overlay-scrim: color-mix(in srgb, var(--redeven-surface-shadow-source) 68%, transparent);
   --git-browser-selection-accent: color-mix(in srgb, var(--ring) 92%, var(--foreground) 8%);
   --git-browser-hover-bg: color-mix(in srgb, var(--foreground) 1%, var(--redeven-surface-panel));
-  --git-browser-selection-bg: color-mix(in srgb, var(--git-browser-selection-source) 28%, var(--redeven-surface-panel));
-  --git-browser-selection-border: color-mix(in srgb, var(--git-browser-selection-source) 36%, var(--redeven-stroke-divider));
+  --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 28%, var(--redeven-surface-panel)));
+  --git-browser-selection-border: var(--theme-part-git-browser-selection-border, color-mix(in srgb, var(--git-browser-selection-source) 36%, var(--redeven-stroke-divider)));
   --git-browser-selection-secondary-fg: color-mix(in srgb, var(--muted-foreground) 60%, var(--foreground) 40%);
   --git-browser-selection-chip-bg: color-mix(in srgb, var(--git-browser-selection-source) 15%, var(--redeven-surface-panel));
   --git-browser-selection-chip-border: color-mix(in srgb, var(--git-browser-selection-source) 34%, var(--redeven-surface-panel));
@@ -368,118 +368,116 @@
   --git-browser-current-chip-bg: color-mix(in srgb, var(--git-browser-selection-source) 18%, var(--redeven-surface-panel));
   --git-browser-current-chip-border: color-mix(in srgb, var(--git-browser-selection-source) 46%, var(--redeven-surface-panel));
   --git-browser-current-chip-fg: color-mix(in srgb, var(--git-browser-selection-accent) 45%, var(--foreground) 55%);
-  --redeven-categorical-graph-6: oklch(0.78 0.15 30);
-  --redeven-categorical-graph-7: oklch(0.78 0.13 195);
-  --redeven-categorical-graph-8: oklch(0.78 0.15 320);
+  --redeven-categorical-graph-6: var(--theme-part-redeven-categorical-graph-6, oklch(0.78 0.15 30));
+  --redeven-categorical-graph-7: var(--theme-part-redeven-categorical-graph-7, oklch(0.78 0.13 195));
+  --redeven-categorical-graph-8: var(--theme-part-redeven-categorical-graph-8, oklch(0.78 0.15 320));
 }
 
-:root.dark[data-floe-shell-theme='studio'] {
-  --git-browser-selection-bg: color-mix(in srgb, var(--git-browser-selection-source) 16%, var(--redeven-surface-panel));
-  --redeven-runtime-monitor-download-line: color-mix(in srgb, var(--redeven-categorical-graph-2) 75%, var(--foreground) 25%);
+:root.dark[data-floe-theme-features~='quiet-stream-selection'] {
+  --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 16%, var(--redeven-surface-panel)));
+  --redeven-runtime-monitor-download-line: var(--theme-part-redeven-runtime-monitor-download-line, color-mix(in srgb, var(--redeven-categorical-graph-2) 75%, var(--foreground) 25%));
 }
 
-:root[data-floe-shell-theme='solarized-light'] {
-  --git-browser-selection-fg: color-mix(in srgb, var(--foreground) 92%, var(--redeven-surface-shadow-source));
+:root[data-floe-theme-features~='strong-git-ink'] {
+  --git-browser-selection-fg: var(--theme-part-git-browser-selection-fg, color-mix(in srgb, var(--foreground) 92%, var(--redeven-surface-shadow-source)));
 }
 
 @media (forced-colors: none) {
-  :root[data-floe-shell-theme='solarized-light'] .redeven-git-browser {
+  :root[data-floe-theme-features~='strong-git-ink'] .redeven-git-browser {
     --tag-soft-ink-base: color-mix(in srgb, var(--foreground) 92%, var(--redeven-surface-shadow-source));
   }
 }
 
-:root.dark[data-floe-shell-theme='nord'] {
-  --redeven-runtime-monitor-download-line: color-mix(in srgb, var(--redeven-categorical-graph-2) 75%, var(--foreground) 25%);
-  --redeven-runtime-monitor-upload-line: var(--redeven-categorical-graph-3);
+:root.dark[data-floe-theme-features~='distinct-network-series'] {
+  --redeven-runtime-monitor-download-line: var(--theme-part-redeven-runtime-monitor-download-line, color-mix(in srgb, var(--redeven-categorical-graph-2) 75%, var(--foreground) 25%));
+  --redeven-runtime-monitor-upload-line: var(--theme-part-redeven-runtime-monitor-upload-line, var(--redeven-categorical-graph-3));
 }
 
-:root.dark[data-floe-shell-theme='graphite'] {
-  --redeven-runtime-monitor-upload-line: color-mix(in srgb, var(--redeven-categorical-graph-5) 85%, var(--foreground) 15%);
+:root.dark[data-floe-theme-features~='warm-upload-series'] {
+  --redeven-runtime-monitor-upload-line: var(--theme-part-redeven-runtime-monitor-upload-line, color-mix(in srgb, var(--redeven-categorical-graph-5) 85%, var(--foreground) 15%));
 }
 
-:root[data-floe-shell-theme='classic-light'],
-:root[data-floe-shell-theme='porcelain-light'] {
+:root[data-floe-theme-features~='neutral-light-links'] {
   /* Muted interaction hues need more fill separation from neutral hover. */
-  --git-browser-selection-bg: color-mix(in srgb, var(--git-browser-selection-source) 18%, var(--redeven-surface-panel));
+  --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 18%, var(--redeven-surface-panel)));
   /* Graphical series remain separate from the shell's action palette. */
-  --redeven-categorical-graph-2: color-mix(in srgb, var(--chart-4) 65%, var(--foreground) 35%);
-  --redeven-categorical-graph-5: color-mix(in srgb, var(--chart-5) 65%, var(--foreground) 35%);
-  --redeven-link-fg: var(--color-blue-600);
-  --redeven-link-hover-fg: var(--color-blue-700);
-  --redeven-link-underline: color-mix(in srgb, var(--redeven-link-fg) 42%, transparent);
-  --redeven-link-underline-hover: color-mix(in srgb, var(--redeven-link-hover-fg) 72%, transparent);
-  --redeven-link-code-bg: color-mix(in srgb, var(--redeven-link-fg) 9%, var(--background));
-  --redeven-link-code-border: color-mix(in srgb, var(--redeven-link-fg) 22%, transparent);
-  --redeven-link-on-primary-fg: var(--color-blue-100);
-  --redeven-link-on-primary-hover-fg: var(--color-sky-100);
-  --git-title-dot-neutral: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
-  --git-title-dot-info: color-mix(in srgb, var(--info) 75%, transparent);
-  --git-title-dot-brand: color-mix(in srgb, var(--color-blue-600) 80%, transparent);
-  --git-title-dot-success: color-mix(in srgb, var(--success) 75%, transparent);
-  --git-title-dot-warning: color-mix(in srgb, var(--warning) 75%, transparent);
-  --git-title-dot-danger: color-mix(in srgb, var(--error) 75%, transparent);
-  --git-title-dot-violet: color-mix(in srgb, var(--color-violet-500) 75%, transparent);
+  --redeven-categorical-graph-2: var(--theme-part-redeven-categorical-graph-2, color-mix(in srgb, var(--chart-4) 65%, var(--foreground) 35%));
+  --redeven-categorical-graph-5: var(--theme-part-redeven-categorical-graph-5, color-mix(in srgb, var(--chart-5) 65%, var(--foreground) 35%));
+  --redeven-link-fg: var(--theme-part-redeven-link-fg, var(--color-blue-600));
+  --redeven-link-hover-fg: var(--theme-part-redeven-link-hover-fg, var(--color-blue-700));
+  --redeven-link-underline: var(--theme-part-redeven-link-underline, color-mix(in srgb, var(--redeven-link-fg) 42%, transparent));
+  --redeven-link-underline-hover: var(--theme-part-redeven-link-underline-hover, color-mix(in srgb, var(--redeven-link-hover-fg) 72%, transparent));
+  --redeven-link-code-bg: var(--theme-part-redeven-link-code-bg, color-mix(in srgb, var(--redeven-link-fg) 9%, var(--background)));
+  --redeven-link-code-border: var(--theme-part-redeven-link-code-border, color-mix(in srgb, var(--redeven-link-fg) 22%, transparent));
+  --redeven-link-on-primary-fg: var(--theme-part-redeven-link-on-primary-fg, var(--color-blue-100));
+  --redeven-link-on-primary-hover-fg: var(--theme-part-redeven-link-on-primary-hover-fg, var(--color-sky-100));
+  --git-title-dot-neutral: var(--theme-part-git-title-dot-neutral, color-mix(in srgb, var(--muted-foreground) 55%, transparent));
+  --git-title-dot-info: var(--theme-part-git-title-dot-info, color-mix(in srgb, var(--info) 75%, transparent));
+  --git-title-dot-brand: var(--theme-part-git-title-dot-brand, color-mix(in srgb, var(--color-blue-600) 80%, transparent));
+  --git-title-dot-success: var(--theme-part-git-title-dot-success, color-mix(in srgb, var(--success) 75%, transparent));
+  --git-title-dot-warning: var(--theme-part-git-title-dot-warning, color-mix(in srgb, var(--warning) 75%, transparent));
+  --git-title-dot-danger: var(--theme-part-git-title-dot-danger, color-mix(in srgb, var(--error) 75%, transparent));
+  --git-title-dot-violet: var(--theme-part-git-title-dot-violet, color-mix(in srgb, var(--color-violet-500) 75%, transparent));
 }
 
-:root[data-floe-shell-theme='classic-dark'],
-:root[data-floe-shell-theme='porcelain-dark'] {
-  --redeven-link-fg: var(--color-sky-400);
-  --redeven-link-hover-fg: var(--color-sky-300);
-  --redeven-link-underline: color-mix(in srgb, var(--redeven-link-fg) 46%, transparent);
-  --redeven-link-underline-hover: color-mix(in srgb, var(--redeven-link-hover-fg) 76%, transparent);
-  --redeven-link-code-bg: color-mix(in srgb, var(--redeven-link-fg) 13%, var(--background));
-  --redeven-link-code-border: color-mix(in srgb, var(--redeven-link-fg) 28%, transparent);
-  --redeven-link-on-primary-fg: var(--primary-foreground);
-  --redeven-link-on-primary-hover-fg: var(--primary-foreground);
-  --git-title-dot-neutral: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
-  --git-title-dot-info: color-mix(in srgb, var(--info) 75%, transparent);
-  --git-title-dot-brand: color-mix(in srgb, var(--color-sky-400) 85%, transparent);
-  --git-title-dot-success: color-mix(in srgb, var(--success) 75%, transparent);
-  --git-title-dot-warning: color-mix(in srgb, var(--warning) 75%, transparent);
-  --git-title-dot-danger: color-mix(in srgb, var(--error) 75%, transparent);
-  --git-title-dot-violet: color-mix(in srgb, var(--color-violet-500) 75%, transparent);
-  --git-browser-selection-bg: color-mix(in srgb, var(--git-browser-selection-source) 18%, var(--redeven-surface-panel));
-  --git-browser-selection-border: color-mix(in srgb, var(--git-browser-selection-source) 38%, var(--redeven-stroke-divider));
+:root[data-floe-theme-features~='neutral-dark-links'] {
+  --redeven-link-fg: var(--theme-part-redeven-link-fg, var(--color-sky-400));
+  --redeven-link-hover-fg: var(--theme-part-redeven-link-hover-fg, var(--color-sky-300));
+  --redeven-link-underline: var(--theme-part-redeven-link-underline, color-mix(in srgb, var(--redeven-link-fg) 46%, transparent));
+  --redeven-link-underline-hover: var(--theme-part-redeven-link-underline-hover, color-mix(in srgb, var(--redeven-link-hover-fg) 76%, transparent));
+  --redeven-link-code-bg: var(--theme-part-redeven-link-code-bg, color-mix(in srgb, var(--redeven-link-fg) 13%, var(--background)));
+  --redeven-link-code-border: var(--theme-part-redeven-link-code-border, color-mix(in srgb, var(--redeven-link-fg) 28%, transparent));
+  --redeven-link-on-primary-fg: var(--theme-part-redeven-link-on-primary-fg, var(--primary-foreground));
+  --redeven-link-on-primary-hover-fg: var(--theme-part-redeven-link-on-primary-hover-fg, var(--primary-foreground));
+  --git-title-dot-neutral: var(--theme-part-git-title-dot-neutral, color-mix(in srgb, var(--muted-foreground) 70%, transparent));
+  --git-title-dot-info: var(--theme-part-git-title-dot-info, color-mix(in srgb, var(--info) 75%, transparent));
+  --git-title-dot-brand: var(--theme-part-git-title-dot-brand, color-mix(in srgb, var(--color-sky-400) 85%, transparent));
+  --git-title-dot-success: var(--theme-part-git-title-dot-success, color-mix(in srgb, var(--success) 75%, transparent));
+  --git-title-dot-warning: var(--theme-part-git-title-dot-warning, color-mix(in srgb, var(--warning) 75%, transparent));
+  --git-title-dot-danger: var(--theme-part-git-title-dot-danger, color-mix(in srgb, var(--error) 75%, transparent));
+  --git-title-dot-violet: var(--theme-part-git-title-dot-violet, color-mix(in srgb, var(--color-violet-500) 75%, transparent));
+  --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 18%, var(--redeven-surface-panel)));
+  --git-browser-selection-border: var(--theme-part-git-browser-selection-border, color-mix(in srgb, var(--git-browser-selection-source) 38%, var(--redeven-stroke-divider)));
 }
 
-:root[data-floe-shell-theme='hc-light'] {
-  --redeven-stroke-panel: var(--border);
-  --redeven-stroke-panel-strong: var(--border);
-  --redeven-stroke-overlay: var(--border);
-  --redeven-stroke-divider: var(--border);
-  --redeven-settings-header-bg: var(--background);
-  --redeven-settings-sidebar-bg: var(--sidebar);
-  --redeven-settings-sidebar-border: var(--border);
-  --redeven-settings-content-bg: var(--background);
-  --redeven-settings-panel-bg: var(--card);
-  --redeven-settings-sidebar-inset-bg: var(--background);
-  --redeven-settings-sidebar-hover-bg: var(--accent);
-  --redeven-settings-sidebar-selection-bg: var(--selection-bg);
-  --redeven-settings-sidebar-selection-fg: var(--selection-fg);
-  --redeven-settings-sidebar-note-fg: var(--foreground);
-  --redeven-settings-sidebar-control-border: var(--input);
-  --redeven-settings-inset-bg: var(--card);
-  --redeven-settings-row-hover-bg: var(--accent);
-  --redeven-settings-inset-border: var(--border);
-  --redeven-settings-divider: var(--border);
-  --redeven-settings-label-fg: var(--foreground);
-  --redeven-settings-note-fg: var(--foreground);
-  --redeven-settings-selection-bg: var(--selection-bg);
-  --redeven-settings-selection-fg: var(--selection-fg);
-  --redeven-settings-selection-indicator: var(--primary);
-  --redeven-settings-choice-selected-bg: var(--selection-bg);
-  --redeven-settings-choice-selected-border: var(--primary);
-  --redeven-settings-control-border: var(--input);
+:root[data-floe-theme-features~='high-contrast'] {
+  --redeven-stroke-panel: var(--theme-part-redeven-stroke-panel, var(--border));
+  --redeven-stroke-panel-strong: var(--theme-part-redeven-stroke-panel-strong, var(--border));
+  --redeven-stroke-overlay: var(--theme-part-redeven-stroke-overlay, var(--border));
+  --redeven-stroke-divider: var(--theme-part-redeven-stroke-divider, var(--border));
+  --redeven-settings-header-bg: var(--theme-part-redeven-settings-header-bg, var(--background));
+  --redeven-settings-sidebar-bg: var(--theme-part-redeven-settings-sidebar-bg, var(--sidebar));
+  --redeven-settings-sidebar-border: var(--theme-part-redeven-settings-sidebar-border, var(--border));
+  --redeven-settings-content-bg: var(--theme-part-redeven-settings-content-bg, var(--background));
+  --redeven-settings-panel-bg: var(--theme-part-redeven-settings-panel-bg, var(--card));
+  --redeven-settings-sidebar-inset-bg: var(--theme-part-redeven-settings-sidebar-inset-bg, var(--background));
+  --redeven-settings-sidebar-hover-bg: var(--theme-part-redeven-settings-sidebar-hover-bg, var(--accent));
+  --redeven-settings-sidebar-selection-bg: var(--theme-part-redeven-settings-sidebar-selection-bg, var(--selection-bg));
+  --redeven-settings-sidebar-selection-fg: var(--theme-part-redeven-settings-sidebar-selection-fg, var(--selection-fg));
+  --redeven-settings-sidebar-note-fg: var(--theme-part-redeven-settings-sidebar-note-fg, var(--foreground));
+  --redeven-settings-sidebar-control-border: var(--theme-part-redeven-settings-sidebar-control-border, var(--input));
+  --redeven-settings-inset-bg: var(--theme-part-redeven-settings-inset-bg, var(--card));
+  --redeven-settings-row-hover-bg: var(--theme-part-redeven-settings-row-hover-bg, var(--accent));
+  --redeven-settings-inset-border: var(--theme-part-redeven-settings-inset-border, var(--border));
+  --redeven-settings-divider: var(--theme-part-redeven-settings-divider, var(--border));
+  --redeven-settings-label-fg: var(--theme-part-redeven-settings-label-fg, var(--foreground));
+  --redeven-settings-note-fg: var(--theme-part-redeven-settings-note-fg, var(--foreground));
+  --redeven-settings-selection-bg: var(--theme-part-redeven-settings-selection-bg, var(--selection-bg));
+  --redeven-settings-selection-fg: var(--theme-part-redeven-settings-selection-fg, var(--selection-fg));
+  --redeven-settings-selection-indicator: var(--theme-part-redeven-settings-selection-indicator, var(--primary));
+  --redeven-settings-choice-selected-bg: var(--theme-part-redeven-settings-choice-selected-bg, var(--selection-bg));
+  --redeven-settings-choice-selected-border: var(--theme-part-redeven-settings-choice-selected-border, var(--primary));
+  --redeven-settings-control-border: var(--theme-part-redeven-settings-control-border, var(--input));
 }
 
-:root[data-floe-shell-theme='hc-light'] .redeven-settings-section {
+:root[data-floe-theme-features~='high-contrast'] .redeven-settings-section {
   border: 1px solid var(--redeven-settings-inset-border);
   border-radius: 0.5rem;
   background: var(--redeven-settings-panel-bg);
   padding: 1.25rem;
 }
 
-:root[data-floe-shell-theme='hc-light'] .redeven-settings-section__icon {
+:root[data-floe-theme-features~='high-contrast'] .redeven-settings-section__icon {
   border-color: var(--redeven-settings-divider);
 }
 
@@ -5070,22 +5068,22 @@ html.dark .git-content-skeleton__block {
 
 /* Product roles follow the released material without owning a second shadow system. */
 @media (forced-colors: none) {
-  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-shell-theme='hc-light']) {
-    --redeven-settings-sidebar-border: var(--floe-surface-edge);
-    --redeven-settings-inset-border: color-mix(in srgb, var(--foreground) 8%, var(--redeven-settings-inset-bg));
-    --redeven-settings-divider: color-mix(in srgb, var(--foreground) 3%, var(--redeven-settings-inset-bg));
+  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-theme-features~='high-contrast']) {
+    --redeven-settings-sidebar-border: var(--theme-part-redeven-settings-sidebar-border, var(--floe-surface-edge));
+    --redeven-settings-inset-border: var(--theme-part-redeven-settings-inset-border, color-mix(in srgb, var(--foreground) 8%, var(--redeven-settings-inset-bg)));
+    --redeven-settings-divider: var(--theme-part-redeven-settings-divider, color-mix(in srgb, var(--foreground) 3%, var(--redeven-settings-inset-bg)));
     --redeven-overlay-scrim: color-mix(in srgb, var(--redeven-surface-shadow-source) 16%, transparent);
   }
 
-  :root.dark[data-floe-surface-style='soft-neumorphic']:not([data-floe-shell-theme='hc-light']) {
+  :root.dark[data-floe-surface-style='soft-neumorphic']:not([data-floe-theme-features~='high-contrast']) {
     --redeven-overlay-scrim: color-mix(in srgb, var(--redeven-surface-shadow-source) 36%, transparent);
   }
 
-  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-shell-theme='hc-light']) .redeven-surface-panel--interactive:hover {
+  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-theme-features~='high-contrast']) .redeven-surface-panel--interactive:hover {
     background: color-mix(in srgb, var(--primary) 4%, var(--redeven-surface-panel)) !important;
   }
 
-  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-shell-theme='hc-light']) .redeven-surface-segmented__item {
+  :root[data-floe-surface-style='soft-neumorphic']:not([data-floe-theme-features~='high-contrast']) .redeven-surface-segmented__item {
     transition: none;
   }
 }

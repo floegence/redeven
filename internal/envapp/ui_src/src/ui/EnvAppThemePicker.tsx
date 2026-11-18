@@ -1,7 +1,8 @@
 import { createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { getShellThemePresetsForMode, deferAfterPaint, useFloeConfig, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
-import type { FloeThemeDocument } from '@floegence/floe-webapp-core/themes';
+import type { PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
+import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
 import { saveBrowserTheme } from './services/browserThemeLibrary';
 import { desktopThemeBridge } from './services/desktopTheme';
@@ -10,7 +11,7 @@ import { useI18n, type EnvAppTranslationKey } from './i18n';
 
 export type EnvAppThemePickerProps = Readonly<{
   active?: boolean;
-  generate?: (doc: FloeThemeDocument) => void;
+  generate?: (doc: PortableShellTheme) => void;
   onSourceChange: (source: ThemeType) => boolean | Promise<boolean>;
   onShellThemeChange: (mode: FloeShellThemeMode, presetName: string) => boolean | Promise<boolean>;
 }>;
@@ -123,6 +124,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
           const preset = theme.shellPreset();
           if (!preset) return undefined;
           return { ...themeStudioSelection(preset, presetLabel(i18n, preset)), active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key), generate: props.generate,
+            renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} />,
             save: async (doc, existingID) => {
               if (!presentation()) throw new Error('Inactive');
               const bridge = desktopThemeBridge();

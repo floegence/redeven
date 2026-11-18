@@ -67,7 +67,6 @@ import { Motion, Presence } from 'solid-motionone';
 import qrcode from 'qrcode-generator';
 import {
   BUILT_IN_SHELL_THEME_DEFAULTS,
-  builtInShellThemePresets,
   cn,
   FloeProvider,
   useCommand,
@@ -568,6 +567,7 @@ const FALLBACK_DESKTOP_LANGUAGE_SNAPSHOT: RedevenLanguageSnapshot = {
 };
 
 import { themeStudioPresets, setThemeStudioEntries } from '../../../internal/settings_ui/src/themeStudio';
+import { redevenShellPresets } from '../shared/appearanceFields';
 
 function buildDesktopFloeConfig(i18n: DesktopI18n) {
   const themeBridge = desktopThemeBridge();
@@ -590,7 +590,7 @@ function buildDesktopFloeConfig(i18n: DesktopI18n) {
       storageKey: DESKTOP_FLOE_THEME_STORAGE_KEY,
       shellPresetStorageKey: DESKTOP_FLOE_SHELL_THEME_STORAGE_KEY,
       defaultTheme: themeBridge?.getSnapshot().source ?? 'system',
-      shellPresets: builtInShellThemePresets,
+      shellPresets: redevenShellPresets,
       additionalShellPresets: themeStudioPresets,
       defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS,
       defaultSurfaceStyle: 'soft-neumorphic',

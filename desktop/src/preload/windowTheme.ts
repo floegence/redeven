@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
 import { contextBridge, ipcRenderer } from 'electron';
+import { installedFeatures } from '../shared/appearanceFields';
 import { desktopWindowThemeSnapshotForResolvedTheme } from '../main/desktopTheme';
 
 import {
@@ -91,6 +92,7 @@ function applyDesktopThemeToDocument(snapshot: DesktopRendererThemeSnapshot): vo
   root.classList.add(snapshot.resolvedTheme);
   root.style.colorScheme = snapshot.resolvedTheme;
   root.dataset.floeShellTheme = snapshot.activeShellTheme;
+  root.dataset.floeThemeFeatures = installedFeatures(snapshot.activeShellTheme, snapshot.shellThemes.custom).join(' ');
 }
 
 function applyDesktopDocumentFallbackColors(snapshot: DesktopRendererThemeSnapshot): void {

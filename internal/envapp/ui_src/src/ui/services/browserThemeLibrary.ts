@@ -1,12 +1,16 @@
-import { readThemeLibrary, putCustomShellTheme } from '../../../../../../desktop/src/shared/customShellThemes';
+import { containsLegacyTheme, readThemeLibrary, putCustomShellTheme } from '../../../../../../desktop/src/shared/customShellThemes';
 import { resolveUIStorage } from './uiStorage';
 import { createClientId } from '../utils/clientId';
 import { setThemeStudioEntries } from '../../../../../settings_ui/src/themeStudio';
 
 const key = (namespace: string) => `${namespace}-theme-library`;
 function read(namespace: string) {
-  const raw = resolveUIStorage().getItem(key(namespace));
-  return readThemeLibrary(raw === null ? undefined : JSON.parse(raw));
+  const storage = resolveUIStorage();
+  const raw = storage.getItem(key(namespace));
+  const source: unknown = raw === null ? undefined : JSON.parse(raw);
+  const library = readThemeLibrary(source);
+  if (containsLegacyTheme(source)) storage.setItem(key(namespace), JSON.stringify(library));
+  return library;
 }
 
 export function observeBrowserThemeLibrary(namespace: string) {

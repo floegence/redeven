@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@floegence/floe-webapp-boot": "0.101.52",
+    "@floegence/floe-webapp-boot": "0.103.0",
     "@floegence/flowersec-core": "5.12.0"
   },
   "overrides": {

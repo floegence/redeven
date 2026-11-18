@@ -37,7 +37,7 @@
   --flower-provider-divider: color-mix(in srgb, var(--foreground) 14%, var(--card));
 }
 
-:root[data-floe-shell-theme^='hc-'] .flower-provider-dialog {
+:root[data-floe-theme-features~='high-contrast'] .flower-provider-dialog {
   --flower-provider-divider: var(--border);
 }
 
@@ -3679,9 +3679,9 @@
 
 /* Assistant reading roles inherit the host palette without changing filled messages. */
 .flower-message-bubble-assistant {
-  --flower-reader-meta: color-mix(in srgb, var(--muted-foreground) 88%, var(--foreground) 12%);
-  --flower-content-link: color-mix(in srgb, var(--info) 78%, var(--foreground) 22%);
-  --flower-content-link-hover: color-mix(in srgb, var(--info) 60%, var(--foreground) 40%);
+  --flower-reader-meta: var(--theme-part-flower-meta, color-mix(in srgb, var(--muted-foreground) 88%, var(--foreground) 12%));
+  --flower-content-link: var(--theme-part-flower-link, color-mix(in srgb, var(--info) 78%, var(--foreground) 22%));
+  --flower-content-link-hover: var(--theme-part-flower-link-hover, var(--theme-part-flower-link, color-mix(in srgb, var(--info) 60%, var(--foreground) 40%)));
   color: var(--foreground);
 }
 
@@ -5470,9 +5470,9 @@ button.flower-composer-context-source:focus-visible,
 .flower-chat-md-inline-code {
   border: 0;
   border-radius: 0.25rem;
-  background: var(--inline-code-background);
+  background: var(--theme-part-flower-inline-code-fill, var(--inline-code-background));
   padding: 0.12em 0.36em;
-  color: var(--inline-code-foreground);
+  color: var(--theme-part-flower-inline-code-ink, var(--inline-code-foreground));
   font-family: var(--flower-chat-md-code-font);
   font-size: 0.96em;
   font-weight: 500;
@@ -5508,27 +5508,27 @@ button.flower-composer-context-source:focus-visible,
 .flower-message-bubble-assistant .flower-chat-md-blockquote {
   color: inherit;
   border-left-width: 2px;
-  border-color: color-mix(in srgb, var(--foreground) 13%, var(--flower-chat-surface, var(--background)));
+  border-color: var(--theme-part-flower-quote-edge, color-mix(in srgb, var(--foreground) 13%, var(--flower-chat-surface, var(--background))));
 }
 
-:root[data-floe-shell-theme='hc-light'] .flower-message-bubble-assistant {
-  --flower-reader-meta: var(--foreground);
-  --flower-content-link: var(--info);
-  --flower-content-link-hover: var(--info);
+:root[data-floe-theme-features~='high-contrast'] .flower-message-bubble-assistant {
+  --flower-reader-meta: var(--theme-part-flower-meta, var(--foreground));
+  --flower-content-link: var(--theme-part-flower-link, var(--info));
+  --flower-content-link-hover: var(--theme-part-flower-link-hover, var(--theme-part-flower-link, var(--info)));
 }
 
-:root[data-floe-shell-theme='hc-light'] .flower-message-bubble-assistant .flower-chat-md-link {
+:root[data-floe-theme-features~='strong-reader-links'] .flower-message-bubble-assistant .flower-chat-md-link {
   text-decoration-thickness: 2px;
   text-decoration-color: currentColor;
 }
 
-:root[data-floe-shell-theme='hc-light'] .flower-message-bubble-assistant .flower-chat-md-inline-code {
+:root[data-floe-theme-features~='outlined-inline-code'] .flower-message-bubble-assistant .flower-chat-md-inline-code {
   outline: 1px solid currentColor;
   outline-offset: -1px;
 }
 
-:root[data-floe-shell-theme='hc-light'] .flower-message-bubble-assistant .flower-chat-md-blockquote {
-  border-color: currentColor;
+:root[data-floe-theme-features~='high-contrast'] .flower-message-bubble-assistant .flower-chat-md-blockquote {
+  border-color: var(--theme-part-flower-quote-edge, currentColor);
 }
 
 .flower-chat-md-block table {
@@ -6060,7 +6060,7 @@ button.flower-composer-context-source:focus-visible,
   margin: 0;
 }
 
-:root[data-floe-shell-theme='hc-light'] .flower-activity-inline {
+:root[data-floe-theme-features~='high-contrast'] .flower-activity-inline {
   --flower-activity-tool-row-quiet: var(--muted-foreground);
 }
 
@@ -11517,7 +11517,7 @@ button.flower-attachment-preview-trigger:disabled {
   background: var(--flower-settings-panel);
 }
 
-:root[data-floe-shell-theme^='hc-'] .flower-settings-provider-gallery {
+:root[data-floe-theme-features~='high-contrast'] .flower-settings-provider-gallery {
   --flower-settings-provider-divider: var(--border);
 }
 
@@ -12082,7 +12082,7 @@ button.flower-attachment-preview-trigger:disabled {
 
 @media (forced-colors: active) {
   .flower-activity-inline,
-  :root[data-floe-shell-theme='hc-light'] .flower-activity-inline { --flower-activity-tool-row-quiet: CanvasText; }
+  :root[data-floe-theme-features~='high-contrast'] .flower-activity-inline { --flower-activity-tool-row-quiet: CanvasText; }
 
   .flower-subagent-dropdown-row-running .flower-subagent-dropdown-name,
   .flower-subagent-status-label-running .flower-subagent-status-text {

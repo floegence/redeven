@@ -182,7 +182,7 @@ body:has(:is(.plugin-comment-frozen-canvas, .plugin-comment-capture-plane)[data-
 .plugin-comment-attachment img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .plugin-comment-attachment::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--floe-line); pointer-events: none; }
 .plugin-comment-attachment:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.plugin-comment-attachment-expand { position: absolute; bottom: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: rgb(0 0 0 / 62%); color: white; opacity: .75; transition: opacity var(--floe-duration-fast); }
+.plugin-comment-attachment-expand { position: absolute; bottom: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: var(--popover); color: var(--popover-foreground); opacity: .9; transition: opacity var(--floe-duration-fast); }
 .plugin-comment-attachment:is(:hover, :focus-visible) .plugin-comment-attachment-expand { opacity: 1; }
 .plugin-comment-reference .plugin-comment-region-controls { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; padding: 0; gap: 6px; }
 .plugin-comment-reference .plugin-comment-region-controls > button { margin-left: 0; max-width: 100%; white-space: normal; }

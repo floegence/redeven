@@ -48,11 +48,11 @@ describe('host application presentation preload', () => {
     const id = 'custom-88da97f7-2b46-4cbf-b066-942c08b3ffb0';
     const custom = [{ id, document: { version: 1, name: 'Harbor', base: 'forest', colors: { '--ring': '#84bb99' } } }];
     receive({}, { maximized: false, minimized: false, fullscreen: false, theme: { ...theme, activeShellTheme: id, shellThemes: { ...theme.shellThemes, dark: id, custom } } });
-    expect(document.documentElement.dataset.floeShellTheme).toBe('forest');
+    expect(document.documentElement.dataset.floeShellTheme).toBe(id);
     expect(document.documentElement.style.getPropertyValue('--ring')).toBe('#84bb99');
     receive({}, {maximized:false, minimized:false, fullscreen:false, theme:{...theme, activeShellTheme:'dracula', shellThemes:{...DESKTOP_SHELL_THEME_DEFAULTS, dark:'dracula'}}, locale:'de-DE'});
     expect(document.documentElement.dataset.floeShellTheme).toBe('dracula');
-    expect(document.documentElement.style.getPropertyValue('--ring')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--ring')).not.toBe('#84bb99');
     expect(document.documentElement.lang).toBe('de-DE');
     expect(Object.keys(mocks.expose.mock.calls[0][1]).sort()).toEqual(['request', 'subscribe']);
   });

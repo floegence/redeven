@@ -185,7 +185,7 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
       themeObserver = new MutationObserver(refreshSurfaceContext);
       themeObserver.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['class', 'dir', 'lang', 'style', 'data-theme', 'data-floe-shell-theme'],
+        attributeFilter: ['class', 'dir', 'lang', 'style', 'data-theme', 'data-floe-shell-theme', 'data-floe-theme-features'],
       });
     }
     setMountReady(true);

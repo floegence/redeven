@@ -13,8 +13,8 @@
    * affordance and the edge only gives it an end, so a settings field reads as
    * the same control as the composer and the shell's own inputs. Both tokens
    * already resolve per theme, which is why no dark override is needed. */
-  --redeven-settings-field-bg: var(--floe-field-fill);
-  --redeven-settings-field-border: var(--floe-field-edge);
+  --redeven-settings-field-bg: var(--theme-part-settings-field-background, var(--floe-field-fill));
+  --redeven-settings-field-border: var(--theme-part-settings-field-border, var(--floe-field-edge));
   --redeven-settings-field-border-hover: var(--floe-field-edge-hover);
   --input: var(--redeven-settings-field-border);
 }
@@ -90,11 +90,11 @@
 }
 
 /* High contrast presets keep their stronger field boundaries. */
-[data-floe-shell-theme^='hc-'] :is(.redeven-settings-shell, .redeven-settings-dialog,
+[data-floe-theme-features~='high-contrast'] :is(.redeven-settings-shell, .redeven-settings-dialog,
   .redeven-provider-dialog, .redeven-environment-settings-dialog, .flower-settings-surface,
   .flower-provider-dialog, .redeven-terminal-settings-dialog, .managed-service-settings-drawer) {
-  --redeven-settings-field-border: var(--foreground);
-  --redeven-settings-field-bg: var(--background);
+  --redeven-settings-field-border: var(--theme-part-settings-field-border, var(--foreground));
+  --redeven-settings-field-bg: var(--theme-part-settings-field-background, var(--background));
 }
 
 @media (pointer: coarse) {

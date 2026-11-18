@@ -116,16 +116,16 @@
   96%, 100% { transform: scale(1); opacity: 0; }
 }
 
-:root[data-floe-shell-theme^='hc-'] .flower-thinking-flower {
+:root[data-floe-theme-features~='high-contrast'] .flower-thinking-flower {
   --flower-thinking-outline: var(--foreground);
 }
 
-:root[data-floe-shell-theme^='hc-'] .flower-thinking-ink {
+:root[data-floe-theme-features~='high-contrast'] .flower-thinking-ink {
   background: var(--flower-thinking-fill);
   mask-image: none;
 }
 
-:root[data-floe-shell-theme^='hc-'] .flower-thinking-center-ink {
+:root[data-floe-theme-features~='high-contrast'] .flower-thinking-center-ink {
   background: var(--flower-thinking-gold);
 }
 

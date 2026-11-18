@@ -6,6 +6,7 @@ import type { DesktopThemeSource } from '../shared/desktopTheme';
 import { desktopThemeBridge } from './desktopTheme';
 import { themeStudioPresets, themeStudioSelection } from '../../../internal/settings_ui/src/themeStudio';
 import { themeStudioLabel } from '../../../internal/settings_ui/src/themeStudioLocale';
+import { ThemePreview } from '../../../internal/settings_ui/src/ThemePreview';
 
 export type DesktopThemePickerSnapshot = Readonly<{
   source: DesktopThemeSource;
@@ -145,7 +146,7 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
       const preset = presets().find(item => item.name === selectedPresetName()), bridge = typeof window === 'undefined' ? null : desktopThemeBridge();
       if (!preset || !bridge?.saveCustomTheme) return undefined;
       const persist = bridge.saveCustomTheme;
-      return { ...themeStudioSelection(preset, desktopThemePresetLabel(props.i18n, preset)), active: !!presentation(), label: key => themeStudioLabel(props.i18n.locale, key), save: async (doc, existingID) => { if (!presentation()) throw new Error('Inactive'); await persist(doc, existingID); } };
+      return { ...themeStudioSelection(preset, desktopThemePresetLabel(props.i18n, preset)), active: !!presentation(), label: key => themeStudioLabel(props.i18n.locale, key), renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={props.i18n.locale} inspect={inspect} />, save: async (doc, existingID) => { if (!presentation()) throw new Error('Inactive'); await persist(doc, existingID); } };
     })()}
     modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: props.i18n.t(sourceLabelKey(value)) }))}
     modeLabel={props.i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()}

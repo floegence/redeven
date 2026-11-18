@@ -1,5 +1,6 @@
 import { FILE_PREVIEW_WINDOW } from '../../../../../desktop/src/shared/filePreviewWindowRoute';
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
+import { redevenShellPresets } from '../../../../../desktop/src/shared/appearanceFields';
 import { observeBrowserThemeLibrary } from './services/browserThemeLibrary';
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
 import { desktopShellBridgeAvailable } from './services/desktopShellBridge';
@@ -14,7 +15,6 @@ import {
   NotificationContainer,
   NotificationProvider,
   ThemeProvider,
-  builtInShellThemePresets,
   useTheme,
   WidgetRegistryProvider,
 } from '@floegence/floe-webapp-core';
@@ -80,7 +80,7 @@ function buildFloeConfig(t: I18nHelpers['t'], navigation: ActivityNavigation) {
       storageKey: 'theme',
       shellPresetStorageKey: 'theme-shell-preset',
       defaultTheme: shellTheme?.getSnapshot().source ?? 'system',
-      shellPresets: builtInShellThemePresets,
+      shellPresets: redevenShellPresets,
       additionalShellPresets: themeStudioPresets,
       defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS,
       defaultSurfaceStyle: 'soft-neumorphic',

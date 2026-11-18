@@ -1,6 +1,7 @@
 import '../../../index.css';
 import '../../flower-feature.css';
-import { FloeProvider } from '@floegence/floe-webapp-core';
+import { BUILT_IN_SHELL_THEME_DEFAULTS, FloeProvider } from '@floegence/floe-webapp-core';
+import { redevenShellPresets } from '../../../../../../../desktop/src/shared/appearanceFields';
 import { createSignal, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -56,6 +57,7 @@ const adapter = { runtime: { display_name: 'Test environment' }, computerManagem
   listSkills: async () => ({ skills: [], catalog_version: 1 }), listSkillSources: async () => ({ items: [] }), listMCP: async () => ({ servers: [] }),
 } };
 const env = {
+  openFlowerTurnLauncher: vi.fn(),
   openFlowerConversation: storageNavigation.thread, openSurface: storageNavigation.surface, openFileBrowserAtPath: storageNavigation.files, setViewMode: storageNavigation.workbench,
   env_id: () => 'one', flowerScopeKey: () => 'one:incarnation', env: () => ({ permissions: { can_admin: true, can_read: true, can_write: true, can_execute: true } }),
   settingsSeq: () => 0, settingsOrigin: () => fromFlower ? { kind: 'flower' } : null, returnFromSettingsOrigin: returnToFlower, settingsFocusSeq: () => session.revision(), settingsFocusSection: () => session.target()?.section,
@@ -94,7 +96,7 @@ function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser'
     const [browserOpen, setBrowserOpen] = createSignal(false); openContextualBrowser = setBrowserOpen;
     const register = (entry: SettingsPanelRegistration) => { setRegistrations(items => [...items, entry]); return () => setRegistrations(items => items.filter(item => item !== entry)); };
     if (!session.target()) session.open({ section });
-    return <I18nProvider><FloeProvider><TerminalSettingsAttachmentsProvider><LiveTerminalFixture /><SettingsPanelContext.Provider value={{ ...session, register, supportsResourceHeader: true }}>
+    return <I18nProvider><FloeProvider config={{theme: {shellPresets: redevenShellPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS}}}><TerminalSettingsAttachmentsProvider><LiveTerminalFixture /><SettingsPanelContext.Provider value={{ ...session, register, supportsResourceHeader: true }}>
       {contextualBrowser && <FlowerComputerConnections open={browserOpen()} onOpenChange={setBrowserOpen} threadID="context-thread" installationOnly adapter={adapter as never} copy={computerUseEnUS} />}
       <EnvSettingsDialog onOpenAutomation={storageNavigation.automation} onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
   }, host);
@@ -218,6 +220,24 @@ it('presents language, canvas and markdown as compact Floe setting rows', async 
   expect(panel.querySelector('[data-envapp-language-menu="inline"]')).toBeNull();
   expect(panel.querySelectorAll('.floe-setting-row').length).toBeGreaterThanOrEqual(3);
   expect(panel.querySelector('h1')).toBeNull();
+});
+it('hands the unsaved studio document to Flower from appearance settings', async () => {
+  await page.viewport(1280, 900);
+  writeStoredLanguagePreference('zh-CN');
+  mount('appearance');
+  const settings = page.getByRole('dialog', { name: '设置', exact: true });
+  const create = settings.getByRole('button', { name: '新建主题', exact: true });
+  await expect.element(create).toBeVisible();
+  await settings.screenshot({path: '../../../../.vitest-attachments/theme-library.png'});
+  await create.click();
+  const studio = page.getByRole('dialog', { name: '新建主题', exact: true });
+  await studio.getByRole('textbox', {name: '主题名称'}).fill('Harbor');
+  await studio.getByRole('button', {name: '用 Flower 设计'}).click();
+  await expect.poll(() => document.querySelectorAll('[role=dialog]').length).toBe(0);
+  expect(env.openFlowerTurnLauncher).toHaveBeenCalledTimes(1);
+  const intent = env.openFlowerTurnLauncher.mock.lastCall![0];
+  expect(JSON.parse(intent.context_items[0].content).starting_document).toMatchObject({version: 2, name: 'Harbor'});
+  expect(intent.initial_prompt).toContain('可导入');
 });
 it('retains actual terminal history drafts across categories, invalid resources and browser history', async () => {
   mount('terminal');
