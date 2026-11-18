@@ -829,6 +829,7 @@ describe('continuous history navigation', () => {
     let version = 1;
     const hold = deferred<void>();
     let skippedSignal: AbortSignal | undefined;
+    let installedRevision: number | undefined;
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'folded-history', messages: [] });
     const items: FlowerRuntimeCurrentItem[] = [
@@ -842,9 +843,9 @@ describe('continuous history navigation', () => {
     ].map(item => ({ ...item, canonical_ordinal: item.ordinal }));
     if (streaming) items.push({ id: 'live-tail', kind: 'assistant', turn_id: 'active', run_id: 'active', ordinal: 102, canonical_ordinal: 102, text: 'Live output', live: true });
     const history = vi.fn(async (_id: string, request: FlowerHistoryRequest, signal?: AbortSignal) => {
+      if (request.observer_id) installedRevision = request.reading_revision;
       if (race && request.skip_folded) { skippedSignal = signal; await hold.promise; }
       const selected = request.anchor_id || request.item_ids ? selectPage(items, request) : items.slice(-50);
-      if (streaming && request.skip_folded) version = 2;
       const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: streaming ? 'active' : 'idle', view_version: version,
         ...(streaming ? { turn_id: 'active', run_id: 'active', run_progress: { phase: 'streaming' as const } } : {}),
         items: selected, window: { ...pageBounds(items, selected, request), leaf_id: 'folded-leaf' },
@@ -852,13 +853,13 @@ describe('continuous history navigation', () => {
           outcome: 'interrupted', elapsed_ms: 842000, waiting_ms: 0, work_duration_ms: 842000,
           final_item_ids: [], final_boundary_complete: false }] };
       if (streaming && request.skip_folded) {
-        const update = { thread_id: seed.thread_id, turn_id: 'active', run_id: 'active', base_version: 2, view_version: 3,
+        const update = { thread_id: seed.thread_id, turn_id: 'active', run_id: 'active', base_version: version, view_version: version + 1,
           facts: { activity: 'active' as const, queue_count: 0, run_progress: { phase: 'streaming' as const } },
           items: [{ kind: 'append' as const, item_id: 'live-tail', append: { offset_bytes: 11, text: ' continues through navigation' } }] };
-        version = 3;
+        version++;
         items[items.length - 1] = { ...items.at(-1)!, text: 'Live output continues through navigation' };
         events.push({ schema_version: 3, kind: 'thread.batch', thread_id: child ? 'folded-parent' : seed.thread_id,
-          reading_revision: request.reading_revision, ...(child ? { subagent_update: update } : { update }) });
+          reading_revision: installedRevision, ...(child ? { subagent_update: update } : { update }) });
         wake?.();
         await new Promise(resolve => setTimeout(resolve, 50));
       }
@@ -922,8 +923,8 @@ describe('continuous history navigation', () => {
       const sequence = surface.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
       if (sequence.getAttribute('aria-expanded') === 'false') sequence.click();
       hold.resolve();
-      await waitFor(() => history.mock.calls.length >= 3);
       await new Promise(resolve => setTimeout(resolve, 250));
+      expect(history.mock.calls).toHaveLength(2);
       expect(surface.querySelector('.flower-turn-summary-button')).toBe(summaryButton);
       expect(summaryButton.getAttribute('aria-expanded')).toBe('true');
       expect(sequence.getAttribute('aria-expanded')).toBe('true');
@@ -953,6 +954,9 @@ describe('continuous history navigation', () => {
     summaryButton = surface.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
     expect(summaryButton.getAttribute('aria-expanded')).toBe(toolsOnly ? 'true' : 'false');
     expect(history.mock.calls.at(-1)![1].skip_folded).toBe(toolsOnly ? 'tools' : 'turn');
+    const folded = history.mock.calls.at(-1)![1];
+    expect(folded.observer_id).toBeUndefined();
+    expect(folded.retain_item_ids).toEqual([folded.anchor_id]);
     expect([...surface.querySelectorAll<HTMLElement>('[data-flower-history-gap]')].every(node => node.getBoundingClientRect().height === 0)).toBe(true);
     if (!toolsOnly) summaryButton.click();
     await waitFor(() => Boolean(surface.querySelector('.flower-tool-sequence-toggle')));
@@ -1098,10 +1102,14 @@ describe('continuous history navigation', () => {
         await waitFor(() => history.mock.calls.length > 1);
         await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: 40, preserveScroll: true });
         pageHeld.resolve();
+        await waitFor(() => !viewport.querySelector('.flower-history-edge-notice'));
+        expect(viewport.querySelector('[data-flower-message-id="old-table"]')).toBeNull();
+        expect(Math.abs(header().getBoundingClientRect().top - initialTop)).toBeLessThanOrEqual(1);
+        await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -80, preserveScroll: true });
       }
       await waitFor(() => Boolean(viewport.querySelector('[data-flower-message-id="old-table"]')));
       await new Promise(resolve => setTimeout(resolve, 400));
-      const expectedWheel = interrupt ? 0 : repeated ? 120 : 80;
+      const expectedWheel = repeated ? 120 : 80;
       expect(Math.max(...samples.map(frame => Math.abs(frame.displacement)))).toBeLessThanOrEqual(expectedWheel + 2);
       expect(header().getBoundingClientRect().top - initialTop).toBeCloseTo(expectedWheel, 0);
       const steps = samples.slice(1).map((frame, i) => frame.displacement - samples[i].displacement);

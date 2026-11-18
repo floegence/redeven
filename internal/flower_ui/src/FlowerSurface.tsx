@@ -4520,6 +4520,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let historyHandoff: ReadingHandoff | undefined;
   let subagentHandoff: ReadingHandoff | undefined;
   const interruptDisclosureRead = (child = false) => {
+    (child ? childPreview() : mainPreview())?.abort();
     const pending = child ? subagentHandoff : historyHandoff;
     if (pending) { pending.moved = true; pending.disclosed = true; pending.controller.abort(); }
     if (child) { subagentHistoryEdgeKey = ''; subagentReadingPending = false; subagentExplicitHistoryRead = undefined; }
@@ -4625,6 +4626,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const item = threadCache().runtimePreviewItem(tid, id);
       return item ? [item] : [];
     }) })) ?? input;
+  const hasReadingTail = (window: FlowerHistoryWindow, input: FlowerHistoryRequest) => Boolean(window.leaf_id && !window.has_after && !input.anchor_id && !input.item_ids);
+  const readingPreviewRequest = (interest: FlowerHistoryRequest, input: FlowerHistoryRequest) => interest.skip_folded
+    ? { ...interest, retain_item_ids: [input.anchor_id!] } : input;
   const retainReadingPage = (tid: string, anchor: FlowerRuntimeCurrentItem | undefined, current: FlowerRuntimeCurrentView,
     window: FlowerHistoryWindow | undefined, adjuncts: Pick<FlowerThreadSnapshot, 'timeline_decorations' | 'context_compactions'>,
     scroll: FlowerScrollTailController) => {
@@ -4674,26 +4678,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setHistoryBusy(true); setHistoryError('');
     try {
       let interest = foldedReading(tid, viewport, input, protectedIDs);
-      if (input.anchor_id && !interest.skip_folded) {
+      const quiet = hasReadingTail(window, historyReadingInput);
+      if (input.anchor_id && (quiet || !interest.skip_folded)) {
         // Prefetch never fences the current observer or queues its live deltas.
         const anchor = threadCache().runtimeItem(tid, input.anchor_id);
         const controller = new AbortController();
-        const quiet = Boolean(window.leaf_id && !window.has_after && !historyReadingInput.anchor_id && !historyReadingInput.item_ids);
         if (quiet) setMainPreview(controller);
         const pending = AbortSignal.any([signal, controller.signal]);
-        const page = await recoverHistoryRequest(readSignal => readHistory(tid, input, readSignal, false), copy().chat.syncTimeout, pending)
+        const preview = readingPreviewRequest(interest, input);
+        const page = await recoverHistoryRequest(readSignal => readHistory(tid, preview, readSignal, false), copy().chat.syncTimeout, pending)
           .catch(error => { if (!controller.signal.aborted) throw error; })
           .finally(() => { if (mainPreview() === controller) setMainPreview(undefined); });
         if (!page || controller.signal.aborted) return;
         signal.throwIfAborted();
         if (tid !== selectedThreadID() || epoch !== liveTransport.connectionEpoch()) return;
         if (quiet && retainReadingPage(tid, anchor, page.current, page.current.window, page.thread, transcriptScroll)) {
-          if (historyEdgeKey === key && foldedHistoryDemandPending(viewport, window, selectedThread()?.history_window, input.direction, readable, false)) historyReadingPending = true;
+          if (historyEdgeKey === key && foldedHistoryDemandPending(viewport, window, selectedThread()?.history_window, input.direction, readable, Boolean(interest.skip_folded))) historyReadingPending = true;
           return;
         }
-        const ids = readingSelection(tid, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', transcriptScroll);
-        if (!ids) return;
-        interest = { item_ids: ids };
+        if (!interest.skip_folded) {
+          const ids = readingSelection(tid, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', transcriptScroll);
+          if (!ids) return;
+          interest = { item_ids: ids };
+        }
       }
       release = threadCache().beginRuntimeRead(tid);
       const previousInput = historyReadingInput;
@@ -6710,29 +6717,32 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const readable = readableHistoryItems(viewport);
     subagentEdgeRecoverable = false;
     let interest = foldedReading(active.childThreadID, viewport, input, protectedIDs);
-    if (input.anchor_id && !interest.skip_folded) {
+    const quiet = hasReadingTail(window, subagentReadingInput);
+    if (input.anchor_id && (quiet || !interest.skip_folded)) {
       subagentDetailReadController?.abort();
       const controller = new AbortController();
       subagentDetailReadController = controller;
       const signal = AbortSignal.any([navigationReadController.signal, controller.signal]);
       const epoch = liveTransport.connectionEpoch();
-      const quiet = Boolean(window.leaf_id && !window.has_after && !subagentReadingInput.anchor_id && !subagentReadingInput.item_ids);
       if (quiet) setChildPreview(controller);
       setActiveSubagentDetail(current => current?.generation === active.generation ? { ...current, requestStatus: 'loading', error: '' } : current);
       try {
         const anchor = threadCache().runtimeItem(active.childThreadID, input.anchor_id);
-        const page = await recoverHistoryRequest(readSignal => props.adapter.loadSubagentDetail(active.parentThreadID, active.childThreadID, input, readSignal), copy().chat.syncTimeout, signal);
+        const preview = readingPreviewRequest(interest, input);
+        const page = await recoverHistoryRequest(readSignal => props.adapter.loadSubagentDetail(active.parentThreadID, active.childThreadID, preview, readSignal), copy().chat.syncTimeout, signal);
         signal.throwIfAborted();
         if (untrack(activeSubagentDetail)?.generation !== active.generation || epoch !== liveTransport.connectionEpoch()) return;
         if (page.current.thread_id !== active.childThreadID || page.summary.parent_thread_id !== active.parentThreadID) throw new Error('Subagent page identity differs.');
         if (quiet && retainReadingPage(active.childThreadID, anchor, page.current, page.window ?? page.current.window, page, subagentDetailScroll)) {
-          if (subagentHistoryEdgeKey === key && foldedHistoryDemandPending(viewport, window, subagentDetailThread()?.history_window, input.direction, readable, false)) subagentReadingPending = true;
+          if (subagentHistoryEdgeKey === key && foldedHistoryDemandPending(viewport, window, subagentDetailThread()?.history_window, input.direction, readable, Boolean(interest.skip_folded))) subagentReadingPending = true;
           scheduleSubagentHistoryReading();
           return;
         }
-        const ids = readingSelection(active.childThreadID, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', subagentDetailScroll);
-        if (!ids) return;
-        interest = { item_ids: ids };
+        if (!interest.skip_folded) {
+          const ids = readingSelection(active.childThreadID, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', subagentDetailScroll);
+          if (!ids) return;
+          interest = { item_ids: ids };
+        }
       } catch (error) {
         if (!signal.aborted && untrack(activeSubagentDetail)?.generation === active.generation) {
           subagentEdgeRecoverable = recoverableHistoryRead(error);
