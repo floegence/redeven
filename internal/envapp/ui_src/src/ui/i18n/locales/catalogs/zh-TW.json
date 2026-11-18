@@ -7616,6 +7616,10 @@
           "contractUnavailable": "契約無法使用",
           "blocked": "已封鎖",
           "noBlockers": "未發現存取阻礙",
+          "lastRequest": "最近一次失敗的請求",
+          "requestFailed": "主程式未能完成這次請求。",
+          "roleMissing": "目前的外掛版本未宣告要求的角色。",
+          "roleConflict": "外掛嘗試取代現有角色設定，發生版本衝突。",
           "confirmation": "使用時需要確認",
           "permissions": "檢視權限"
         },

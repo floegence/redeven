@@ -209,6 +209,124 @@ func TestAuthorFlowerRebuildRestoresUnchangedConversation(t *testing.T) {
 	}
 }
 
+func TestAuthorDeclaredRoleUpgradeKeepsConsentPreferencesAndHistory(t *testing.T) {
+	var calls atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		reply := "Saved move H8"
+		if bytes.Contains(raw, []byte("next move")) {
+			if !bytes.Contains(raw, []byte("Explain the board in two sentences")) || bytes.Contains(raw, []byte("Saved move H8")) {
+				t.Error("temporary request lost the new instructions or included saved history")
+			}
+			calls.Add(1)
+			reply = "D4"
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintf(w, `data: {"type":"response.completed","response":{"id":"reply","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":%q}]}]}}`+"\n\n", reply)
+	}))
+	defer provider.Close()
+	f := authorConversationFixture(t, config.AIProvider{ID: "test", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}})
+	d, ctx, owner, first := stageAuthorConversation(t, f, "declared-upgrade")
+	author := f.integration.author
+	env, err := author.environment(ctx, owner, d.WorkspaceID, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = env.Apply(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	p := *f
+	p.ctx = ctx
+	p.installed = env.Snapshot().PluginInstanceID
+	openConversationSurface(t, &p, env.Host(), nil)
+	oldFrame := p
+	b, err := p.call("agent.conversation.bind", map[string]any{"object_key": "table", "profile": map[string]any{"id": "opponent", "methods": []string{}, "instructions": "Play."}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := b["binding_id"].(string)
+	member := pluginflower.Owner{User: f.meta.UserPublicID, Environment: f.meta.EndpointID, Installation: p.installed}
+	const model = "test/deepseek-flash"
+	reasoning := config.AIReasoningSelection{Level: config.AIReasoningLevelLow}
+	chosen, err := f.store.SaveConversationPreferences(ctx, member, id, 0, pluginflower.ConversationPreferences{ModelID: model, ReasoningByModel: map[string]config.AIReasoningSelection{model: reasoning}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := p.call("agent.conversation.open", map[string]any{"binding_id": id, "key": "saved"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt := map[string]any{"binding_id": id, "conversation_id": c["conversation_id"], "request_id": "opening"}
+	if _, err = p.call("agent.conversation.send", map[string]any{"binding_id": id, "conversation_id": c["conversation_id"], "request_id": "opening", "text": "Record the opening move"}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		r, err := p.call("agent.conversation.receipt", receipt)
+		if err != nil || time.Now().After(deadline) || r["state"] == "failed" {
+			t.Fatalf("saved turn did not complete: %v %v", r, err)
+		}
+		if r["state"] == "completed" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	w, err := author.store.Get(ctx, owner, d.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles := []byte(`[{"id":"opponent","object_key":"table","instructions":"Explain the board in two sentences.","methods":[]}]`)
+	for _, path := range []string{filepath.Join(w.SourceDirectory, "dist", "agents.json"), filepath.Join(w.SourceDirectory, "ui", "agents.json")} {
+		if err = os.WriteFile(path, roles, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next, err := author.store.Capture(ctx, owner, d.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = env.Apply(ctx, next.ID); err != nil {
+		t.Fatal(err)
+	}
+	records, err := env.Host().ListPlugins(ctx)
+	if err != nil || len(records) != 1 || records[0].PluginInstanceID != p.installed {
+		t.Fatalf("preview replaced: %v %v", records, err)
+	}
+	openGrantedConversationSurface(t, &p, env.Host(), records[0])
+	if _, err = oldFrame.call("agent.conversation.bind", map[string]any{"object_key": "table", "profile": map[string]any{"id": "opponent", "instructions": "Play.", "methods": []string{}}}); err == nil {
+		t.Fatal("retired frame could still bind")
+	}
+	opened, err := p.call("agent.conversation.role.open", map[string]any{"role_id": "opponent"})
+	if err != nil || opened["binding_id"] != id {
+		t.Fatalf("binding changed: %v %v", opened, err)
+	}
+	settings, err := f.store.ConversationPreferences(ctx, member, id)
+	if err != nil || settings.ModelID != chosen.ModelID || settings.ReasoningByModel[model] != reasoning || settings.Revision != chosen.Revision {
+		t.Fatalf("preferences changed: %+v %v", settings, err)
+	}
+	out, err := p.call("agent.conversation.client.execute", map[string]any{"binding_id": id, "protocol": ai.PluginFlowerClientProtocol, "operation": "temporary.reply", "input_json": `{"text":"next move"}`})
+	if err != nil || out["output_json"] != `{"text":"D4"}` || calls.Load() != 1 {
+		t.Fatalf("reply: %v %v calls=%d", out, err, calls.Load())
+	}
+	rows, _, err := f.store.ConversationPage(ctx, member, id, "", false, 10)
+	if err != nil || len(rows) != 1 || rows[0].ID != c["conversation_id"] {
+		t.Fatalf("saved conversations changed: %v %v", rows, err)
+	}
+	historyInput, _ := json.Marshal(map[string]any{"thread_id": rows[0].ThreadID, "input": map[string]any{"limit": 10}})
+	history, err := p.call("agent.conversation.client.read", map[string]any{"binding_id": id, "protocol": ai.PluginFlowerClientProtocol, "operation": "history.window", "input_json": string(historyInput)})
+	text, _ := history["output_json"].(string)
+	if err != nil || !strings.Contains(text, "Record the opening move") || !strings.Contains(text, "Saved move H8") || strings.Contains(text, "next move") {
+		t.Fatalf("saved history after update: %s %v", text, err)
+	}
+	if _, err = p.call("agent.conversation.role.open", map[string]any{"role_id": "missing"}); err == nil {
+		t.Fatal("opened undeclared role")
+	}
+	report, err := env.Inspect(ctx)
+	if err != nil || report.LatestRejection == nil || report.LatestRejection.BusinessCode != "AGENT_ROLE_NOT_DECLARED" || report.LatestRejection.Method != "agent.conversation.role.open" || calls.Load() != 1 {
+		t.Fatalf("inspection: %+v %v", report, err)
+	}
+}
+
 func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
 	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}})
 	type preview struct {

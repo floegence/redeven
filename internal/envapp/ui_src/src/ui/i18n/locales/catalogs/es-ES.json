@@ -7620,6 +7620,10 @@
           "contractUnavailable": "Contrato no disponible",
           "blocked": "Bloqueado",
           "noBlockers": "No se detectaron impedimentos de acceso",
+          "lastRequest": "Última solicitud fallida",
+          "requestFailed": "El sistema anfitrión no pudo completar esta solicitud.",
+          "roleMissing": "Esta versión del complemento no declara el rol solicitado.",
+          "roleConflict": "El complemento intentó reemplazar la definición de un rol existente.",
           "confirmation": "Requiere confirmación al usarlo",
           "permissions": "Ver permisos"
         },

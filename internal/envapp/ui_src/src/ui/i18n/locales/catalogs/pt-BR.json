@@ -7620,6 +7620,10 @@
           "contractUnavailable": "Contrato indisponível",
           "blocked": "Bloqueado",
           "noBlockers": "Nenhum impedimento de acesso encontrado",
+          "lastRequest": "Última solicitação que falhou",
+          "requestFailed": "O host não conseguiu concluir esta solicitação.",
+          "roleMissing": "Esta versão do plugin não declara o papel solicitado.",
+          "roleConflict": "O plugin tentou substituir a definição de um papel existente.",
           "confirmation": "Exige confirmação ao usar",
           "permissions": "Ver permissões"
         },

@@ -43,6 +43,7 @@ export function PluginAuthorCapabilities(props: Props): JSX.Element {
   }
   createEffect(on(() => [props.open, props.workspaceID, props.artifactID] as const, () => { void load(); }));
   onCleanup(cancel);
+  const missingAccess = () => inspection()?.preview?.capabilities?.bindings.some(binding => binding.methods.some(method => method.declared && method.blockers.includes('permission_required') && method.missing_permissions.length > 0));
   function blockerLabel(code: string): string {
     switch (code) {
       case 'method_not_declared': return i18n.t('uiCopy.plugin.creation.capabilities.undeclared');
@@ -52,7 +53,7 @@ export function PluginAuthorCapabilities(props: Props): JSX.Element {
     }
   }
   return <Dialog open={props.open} onOpenChange={props.onOpenChange} title={i18n.t('uiCopy.plugin.creation.capabilities.title')}
-    footer={<Show when={!loading() && !failed() && inspection()?.settings_target && props.onPermissions}><div class="flex justify-end">
+    footer={<Show when={!loading() && !failed() && missingAccess() && inspection()?.settings_target && props.onPermissions}><div class="flex justify-end">
       <Button size="sm" variant="outline" onClick={() => {
         const target = inspection()?.settings_target;
         if (target && !loading() && !failed()) { props.onOpenChange(false); props.onPermissions?.(target); }
@@ -71,6 +72,12 @@ export function PluginAuthorCapabilities(props: Props): JSX.Element {
           <Button size="sm" variant="ghost" onClick={() => void load()}>{i18n.t('common.actions.refresh')}</Button>
         </div>
         <p class="text-xs text-muted-foreground">{i18n.t('uiCopy.plugin.creation.capabilities.note')}</p>
+        <Show when={inspection()?.preview?.latest_rejection}>{last => <section class="space-y-1 border-s-2 border-muted ps-3" data-preview-last-rejection>
+          <h3 class="text-xs font-medium">{i18n.t('uiCopy.plugin.creation.capabilities.lastRequest')}</h3>
+          <p class="text-sm">{last().business_error_code === 'AGENT_ROLE_NOT_DECLARED' ? i18n.t('uiCopy.plugin.creation.capabilities.roleMissing') :
+            last().method === 'agent.conversation.bind' && last().business_error_code === 'CONVERSATION_CONFLICT' ? i18n.t('uiCopy.plugin.creation.capabilities.roleConflict') : i18n.t('uiCopy.plugin.creation.capabilities.requestFailed')}</p>
+          <code class="block break-all text-xs text-muted-foreground">{last().method}{last().business_error_code ? ` · ${last().business_error_code}` : ''}</code>
+        </section>}</Show>
         <Show when={value().bindings.length === 0}><p class="text-sm text-muted-foreground">{i18n.t('uiCopy.plugin.creation.capabilities.empty')}</p></Show>
         <For each={value().bindings}>{binding => <section class="space-y-2">
           <h3 class="break-all text-sm font-medium">{binding.binding_id}</h3>

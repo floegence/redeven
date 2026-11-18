@@ -12,6 +12,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redevplugin/v3/pkg/agentconversation"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 	"github.com/floegence/redevplugin/v3/pkg/mutation"
 )
@@ -76,8 +77,26 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 			return nil, pluginflower.ErrUnavailable
 		}
 	}
-	if method == "agent.conversation.bind" {
-		raw, err := json.Marshal(inv.Arguments["profile"])
+	if method == "agent.conversation.bind" || method == agentconversation.OpenRoleMethod {
+		var raw json.RawMessage
+		var err error
+		var expected *int64
+		objectKey := text("object_key")
+		if method == agentconversation.OpenRoleMethod {
+			resolver, ok := host.(interface {
+				DeclaredRole(context.Context, *session.Meta, capability.ExecutionBinding) (agentconversation.DeclaredRole, error)
+			})
+			if !ok {
+				return nil, pluginflower.ErrUnavailable
+			}
+			var role agentconversation.DeclaredRole
+			role, err = resolver.DeclaredRole(ctx, meta, source)
+			raw, objectKey = role.Profile, role.ObjectKey
+		} else {
+			raw, err = json.Marshal(inv.Arguments["profile"])
+			r := revision("expected_revision")
+			expected = &r
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -97,7 +116,7 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 				return nil, pluginflower.ErrInvalid
 			}
 		}
-		b, err := s.pluginFlower.Bind(ctx, owner, text("object_key"), p.ID, source.ActiveFingerprint, raw, revision("expected_revision"))
+		b, err := s.pluginFlower.OpenProfile(ctx, owner, objectKey, p.ID, source.ActiveFingerprint, raw, expected, func() error { return host.Validate(ctx, meta, source) })
 		if err != nil {
 			return nil, err
 		}

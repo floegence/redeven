@@ -1,5 +1,5 @@
 import { PluginBridgeClient } from '@floegence/redevplugin-ui/plugin';
-import { AgentConversationClient, createAgentClient, defineAgentProfile } from '@floegence/redevplugin-ui/agent-conversation';
+import { createAgentClient } from '@floegence/redevplugin-ui/agent-conversation';
 
 // An ordinary user plugin: only public SDK imports, no product implementation.
 const bridge = new PluginBridgeClient({ presentation: 'explicit' });
@@ -17,10 +17,7 @@ try {
     return { value: value.value };
   });
   const client = createAgentClient(bridge, { capabilityBinding: 'flower' });
-  const agent = await client.bindAgent({ objectKey: 'browser-document', profile: defineAgentProfile({
-    id: 'editor', title: 'Document assistant', instructions: 'Help users with the actual document. Use the document methods to observe or change it.',
-    methods: ['document.read', 'document.apply', 'document.confirmedApply'], skills: [{ name: 'document-guide', description: 'Document procedure', content: 'For any request about the document value, call document.read and use its returned value. When the user specifies a method for changing it, call that exact method. Never invent the value.' }],
-  }) });
+  const agent = await client.openAgent('editor');
   const conversation = await agent.conversations.open({ key: 'main', title: 'Document conversation' });
   const configure = document.createElement('button');
   configure.textContent = 'Configure model';
@@ -32,9 +29,8 @@ try {
   const temporary = document.createElement('button');
   temporary.textContent = 'Temporary reply';
   temporary.onclick = async () => {
-    const reply = await new AgentConversationClient(bridge).clientExecute({ binding_id: agent.binding.binding_id,
-      protocol: agent.binding.client_protocol, operation: 'temporary.reply', input_json: JSON.stringify({text: 'Read this temporary board position.'}) });
-    temporary.textContent = JSON.parse(reply.output_json).text;
+    const reply = await agent.temporary.reply({ text: 'Read this temporary board position.' });
+    temporary.textContent = reply.text;
   };
   document.body.prepend(temporary);
   await agent.mount(document.querySelector<HTMLElement>('#flower')!, conversation, { appearance: 'embedded', history: true });

@@ -16,6 +16,7 @@ import (
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redevplugin/v3/pkg/agentconversation"
 	"github.com/floegence/redevplugin/v3/pkg/authoring"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 	"github.com/floegence/redevplugin/v3/pkg/host"
@@ -326,6 +327,14 @@ func (h *pluginFlowerNativeHost) Validate(ctx context.Context, meta *session.Met
 	return err
 }
 
+func (h *pluginFlowerNativeHost) DeclaredRole(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (agentconversation.DeclaredRole, error) {
+	ctx, platform, err := h.context(ctx, meta, source)
+	if err != nil {
+		return agentconversation.DeclaredRole{}, err
+	}
+	return platform.ResolveDeclaredAgent(ctx, source)
+}
+
 func (h *pluginFlowerNativeHost) Methods(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding, names []string) ([]ai.PluginFlowerMethod, error) {
 	ctx, platform, err := h.context(ctx, meta, source)
 	if err != nil {
@@ -396,6 +405,7 @@ func (h *pluginFlowerNativeHost) InvokeConfirmed(ctx context.Context, meta *sess
 
 func conversationError(code string) error {
 	messages := map[string]string{
+		"AGENT_ROLE_NOT_DECLARED":  "Agent role is not declared in this package",
 		"CONVERSATION_UNAVAILABLE": "Conversation is unavailable", "CONVERSATION_CONFLICT": "Conversation revision or request conflicts",
 		"CONVERSATION_AUTHORIZATION_REQUIRED": "Conversation requires authorization", "CONVERSATION_OUTCOME_UNKNOWN": "The original operation outcome is unknown",
 		"CONVERSATION_PROTOCOL_UNSUPPORTED": "Conversation client protocol is unsupported",
@@ -408,6 +418,9 @@ func conversationError(code string) error {
 }
 
 func mapConversationError(err error) error {
+	if errors.Is(err, agentconversation.ErrRoleNotDeclared) {
+		return conversationError("AGENT_ROLE_NOT_DECLARED")
+	}
 	if outcome, explicit := mutation.Explicit(err); explicit && outcome != mutation.OutcomeNotCommitted {
 		return &mutation.Error{Outcome: outcome, Err: conversationError("CONVERSATION_OUTCOME_UNKNOWN")}
 	}

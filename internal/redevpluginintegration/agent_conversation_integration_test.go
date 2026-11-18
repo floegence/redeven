@@ -245,7 +245,7 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 		if e != nil {
 			t.Fatal(e)
 		}
-		contract = contracts[1]
+		contract = contracts[len(contracts)-1] // exact 1.0 client
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -276,6 +276,9 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 		t.Fatal(err)
 	}
 	if len(uiSource) > 0 {
+		if err := os.CopyFS(directory, os.DirFS("testdata/flower-browser")); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.CopyFS(filepath.Join(directory, "ui"), os.DirFS(uiSource[0])); err != nil {
 			t.Fatal(err)
 		}
@@ -320,6 +323,12 @@ func openConversationSurface(t *testing.T, f *installedConversationFixture, plat
 		}
 	}
 	r := current()
+	openGrantedConversationSurface(t, f, platform, r)
+}
+
+func openGrantedConversationSurface(t *testing.T, f *installedConversationFixture, platform *host.Host, r registry.PluginRecord) {
+	t.Helper()
+	ctx := f.ctx
 	bootstrap, err := platform.OpenSurface(ctx, host.OpenSurfaceRequest{PluginInstanceID: r.PluginInstanceID, SurfaceID: "document.view", SurfaceInstanceID: "flower-surface", ExpectedManagementRevision: r.ManagementRevision})
 	if err != nil {
 		t.Fatal(err)

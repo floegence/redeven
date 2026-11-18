@@ -77,7 +77,7 @@ it('keeps long method identifiers readable at phone width', async () => {
   await page.viewport(390, 844);
   const large = structuredClone(observed);
   const binding = large.preview!.capabilities!.bindings[0]!;
-  binding.methods = Array.from({ length: 30 }, (_, index) => ({ ...binding.methods[0]!, method: `agent.conversation.longMethodIdentifier${index}` }));
+  binding.methods = Array.from({ length: 30 }, (_, index) => ({ ...binding.methods[1]!, method: `agent.conversation.longMethodIdentifier${index}` }));
   api.inspect.mockResolvedValue(large);
   mount();
   await expect.element(page.getByRole('button', { name: 'View permissions', exact: true })).toBeVisible();
@@ -85,4 +85,13 @@ it('keeps long method identifiers readable at phone width', async () => {
   expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
   const button = [...document.querySelectorAll('button')].find(element => element.textContent === 'View permissions')!;
   expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+});
+it('explains a past role conflict without asking for permissions when access is granted', async () => {
+  const result = structuredClone(observed);
+  result.preview!.latest_rejection = { method: 'agent.conversation.bind', reason: 'business_error', business_error_code: 'CONVERSATION_CONFLICT', occurred_at: '2026-11-18T00:00:00Z' };
+  result.preview!.capabilities!.bindings[0]!.methods = [];
+  api.inspect.mockResolvedValue(result);
+  mount();
+  await expect.element(page.getByText('The plugin tried to replace an existing role definition.', { exact: true })).toBeVisible();
+  expect(page.getByRole('button', { name: 'View permissions', exact: true }).query()).toBeNull();
 });

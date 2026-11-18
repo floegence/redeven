@@ -1,0 +1,14 @@
+[
+  {
+    "id": "editor",
+    "object_key": "browser-document",
+    "title": "Document assistant",
+    "instructions": "Help users with the actual document. Use the document methods to observe or change it.",
+    "methods": ["document.read", "document.apply", "document.confirmedApply"],
+    "skills": [{
+      "name": "document-guide",
+      "description": "Document procedure",
+      "content": "For any request about the document value, call document.read and use its returned value. When the user specifies a method for changing it, call that exact method. Never invent the value."
+    }]
+  }
+]

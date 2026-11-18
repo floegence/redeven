@@ -7616,6 +7616,10 @@
           "contractUnavailable": "契約を利用できません",
           "blocked": "ブロックされています",
           "noBlockers": "アクセスを妨げる条件は見つかりませんでした",
+          "lastRequest": "直近で失敗したリクエスト",
+          "requestFailed": "ホストはこのリクエストを完了できませんでした。",
+          "roleMissing": "このバージョンのプラグインには、要求されたロールが定義されていません。",
+          "roleConflict": "プラグインが既存のロール定義を置き換えようとして競合しました。",
           "confirmation": "使用時に確認が必要",
           "permissions": "権限を表示"
         },

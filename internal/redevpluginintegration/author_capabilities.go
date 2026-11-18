@@ -11,25 +11,9 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/version"
 )
 
-const authorFlowerGuide = `For short text exchanges such as game moves, prefer temporary.reply. Bind a stable object/profile once. Flower does not save a thread, transcript or task directory. Keep only the exchanges the view needs in memory; discard them on a new game or disposal. When the current board contains all relevant facts, omit history.
-
-For model and reasoning selection inside your own UI, declare agent.conversation.client.read and .client.write. Read binding.describe with clientRead: models.directory.models lists readiness and reasoning_capability for each model, models.current_model is the binding's current model, and conversation_preferences contains revision and reasoning_by_model. Offer ready models and only their supported levels (including off when disable_supported). On explicit selection use clientWrite with operation preferences.patch and input_json encoding {expected_revision: prefs.revision, model_id: id, reasoning: {model_id: id, selection: {level}}}; omit reasoning for a model without controls. On revision conflict, reread and let the user review. No thread is required: the next temporary reply and newly created conversations use these binding defaults.
-
-For a trusted host settings panel instead, await agent.reviewConfiguration({area: "models"}); include conversation only for settings on that saved conversation. On "cancelled", simply return to the plugin with no error or success notice. On "saved", refresh the observed settings. A timeout, expired review, or lost save response is not a dismissal: preserve the current view, read back settings as needed, and never automatically repeat a write. Do not branch on English error messages or show bridge request IDs to users.
-
-For temporary replies, declare agent.conversation.bind and agent.conversation.client.execute using the released declarations. Add agent.conversation.configure only if opening a trusted settings panel. Use the generated client from the same SDK as createAgentClient:
-
-import { AgentConversationClient } from "@floegence/redevplugin-ui/agent-conversation";
-const rpc = new AgentConversationClient(bridge);
-const {output_json} = await rpc.clientExecute({
-  binding_id: agent.binding.binding_id, protocol: agent.binding.client_protocol,
-  operation: "temporary.reply", input_json: JSON.stringify({text, history}),
-}, {signal});
-const reply = JSON.parse(output_json).text;
-
-history is optional: up to 32 previous {user, assistant} text pairs, up to 128 KiB of UTF-8 text including the new message. This mode returns final text only. Use conversations.open for tools, files, MCP, replay receipts, saved history or the official view. Never silently substitute a persistent chat. Set a suitable bounded timeoutMs on PluginBridgeClient for interactive model requests (default 30 seconds), and pass a view-owned abort signal on disposal. A timeout does not prove that no work occurred.
-
-Preserve the SDK error until classified. Use isAgentConversationBusinessError(error) from the same module and error.details.business_error_code, not error.message matching. A conflict indicates changed state, not disabled Flower. An unchanged profile reopens after a package update; changing profile content requires its known current revision. Never guess a revision or choose a new object key to bypass a conflict. Offer permission review only for an observed authorization blocker on this instance. When the cause is unknown, say Flower could not finish this action and keep the board and settings available. Do not suggest installing a preview or enabling Flower as a generic remedy. Never replay an unknown send automatically.`
+const authorFlowerGuide = `Use agent.temporary.reply({text, history}, {signal}) for game moves: final text only, no stored thread or task directory. Omit history if the board is complete; limit 32 pairs/128 KiB. Set a bounded model timeout. Use conversations.open for tools, files or saved history, never as an automatic fallback.
+Custom model picker: clientRead binding.describe; use ready models.directory.models and each reasoning_capability. Read conversation_preferences; clientWrite preferences.patch with {expected_revision: prefs.revision, model_id: id, reasoning: {model_id: id, selection: {level}}} in input_json. Omit unsupported controls. Reread on conflict. These defaults apply to temporary replies and new conversations. Trusted agent.reviewConfiguration returns saved or cancelled.
+Use isAgentConversationBusinessError(error) and details.business_error_code. Inspect preview.latest_rejection for the failed method. Fix undeclared roles or binding conflicts in source. Review only confirmed missing permissions for this instance. Never replay unknown outcomes.`
 
 // Product notes complement the released reference, not its SDK/permission rules.
 const pluginAuthorHostGuide = `Redeven supports scoped Flower conversations and its official embedded view in installed plugins and author previews when the capability adapter is configured. Inspect the current preview to confirm its actual registration and method declarations. The author's chat model and full-access mode do not grant plugin authority.

@@ -126,6 +126,25 @@ func TestPackageUpdateReopensUnchangedProfileWithoutCachedRevision(t *testing.T)
 	}
 }
 
+func TestDeclaredProfileRejectsRetiredSourceBeforeChangingBinding(t *testing.T) {
+	s, owner, old := fixture(t)
+	changed := json.RawMessage(`{"instructions":"new","methods":[]}`)
+	updated, err := s.OpenProfile(t.Context(), owner, old.ObjectKey, old.ProfileID, "new", changed, nil, func() error { return nil })
+	if err != nil || updated.ID != old.ID {
+		t.Fatal(updated, err)
+	}
+	for _, rev := range []*int64{nil, &updated.Revision} {
+		_, err := s.OpenProfile(t.Context(), owner, old.ObjectKey, old.ProfileID, old.Fingerprint, old.Profile, rev, func() error { return ErrUnavailable })
+		if !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("stale source: %v", err)
+		}
+	}
+	current, err := s.Get(t.Context(), owner, old.ID)
+	if err != nil || current.Revision != updated.Revision || string(current.Profile) != string(updated.Profile) {
+		t.Fatal(current, err)
+	}
+}
+
 func TestProfileTextChangesPreserveReviewedCapabilities(t *testing.T) {
 	s, o, b := fixture(t)
 	profile := json.RawMessage(`{"id":"assistant","title":"Reader","instructions":"Help","methods":["document.read"],"skills":[{"name":"style","description":"Style","content":"Be concise"}],"mcp_slots":[{"id":"docs","description":"Documentation","required":false}]}`)

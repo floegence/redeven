@@ -213,9 +213,11 @@ func (a *authorBackend) AuthorOperation(ctx context.Context, meta *session.Meta,
 		if err != nil {
 			return nil, err
 		}
-		result := map[string]any{"reference": document, "host": pluginAuthorHostGuide}
+		result := map[string]any{"reference": document}
 		if name == "agent-conversation" {
 			result["flower"] = authorFlowerGuide
+		} else {
+			result["host"] = pluginAuthorHostGuide
 		}
 		return result, nil
 	case "status":

@@ -1,6 +1,7 @@
 package redevpluginintegration
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -98,6 +99,9 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 				t.Fatal(err)
 			}
 			guide := document.(map[string]any)["reference"].(authorguide.Document)
+			if raw, err := json.Marshal(document); err != nil || len(raw) > 11800 {
+				t.Fatalf("actual author guide exceeds model budget: %d, %v", len(raw), err)
+			}
 			if notes, ok := document.(map[string]any)["flower"].(string); !ok || !strings.Contains(notes, "temporary.reply") || !strings.Contains(notes, "isAgentConversationBusinessError") {
 				t.Fatal("missing host-specific lifetime and error guidance")
 			}

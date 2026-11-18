@@ -195,6 +195,24 @@ func (s *Store) Get(ctx context.Context, owner Owner, id string) (Binding, error
 // Bind restores an unchanged profile. Every edit requires the current revision;
 // edits retain only still-declared grants and never authorize added capabilities.
 func (s *Store) Bind(ctx context.Context, owner Owner, objectKey, profileID, fingerprint string, profile json.RawMessage, expected int64) (Binding, error) {
+	return s.openProfile(ctx, owner, objectKey, profileID, fingerprint, profile, &expected, nil)
+}
+
+// OpenProfile validates current package authority inside the binding write lock.
+// Only a host-resolved package declaration has no caller revision. For dynamic
+// profiles a zero expected revision means open/create, never overwrite an edit.
+func (s *Store) OpenProfile(ctx context.Context, owner Owner, objectKey, profileID, fingerprint string, profile json.RawMessage, revision *int64, validate func() error) (Binding, error) {
+	if validate == nil {
+		return Binding{}, ErrInvalid
+	}
+	return s.openProfile(ctx, owner, objectKey, profileID, fingerprint, profile, revision, validate)
+}
+
+func (s *Store) openProfile(ctx context.Context, owner Owner, objectKey, profileID, fingerprint string, profile json.RawMessage, revision *int64, validate func() error) (Binding, error) {
+	var expected int64
+	if revision != nil {
+		expected = *revision
+	}
 	if !owner.valid() || objectKey == "" || len(objectKey) > 512 || profileID == "" || len(profileID) > 128 || fingerprint == "" {
 		return Binding{}, ErrInvalid
 	}
@@ -204,10 +222,18 @@ func (s *Store) Bind(ctx context.Context, owner Owner, objectKey, profileID, fin
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if validate != nil {
+		if err := validate(); err != nil {
+			return Binding{}, err
+		}
+	}
 	b, err := scanBinding(s.db.QueryRowContext(ctx, `SELECT `+bindingColumns+` FROM bindings WHERE owner_user=? AND owner_env=? AND installation=? AND object_key=? AND profile_id=? AND lifecycle<>'deleted'`, owner.User, owner.Environment, owner.Installation, objectKey, profileID))
 	if err == nil {
 		if b.Lifecycle != "active" {
 			return Binding{}, ErrUnavailable
+		}
+		if revision == nil {
+			expected = b.Revision
 		}
 		if bytes.Equal(b.Profile, canonical) {
 			if b.Fingerprint == fingerprint {

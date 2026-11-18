@@ -7616,6 +7616,10 @@
           "contractUnavailable": "계약을 사용할 수 없음",
           "blocked": "차단됨",
           "noBlockers": "접근을 막는 조건이 발견되지 않음",
+          "lastRequest": "최근 실패한 요청",
+          "requestFailed": "호스트가 이 요청을 완료하지 못했습니다.",
+          "roleMissing": "이 플러그인 버전에는 요청한 역할이 정의되어 있지 않습니다.",
+          "roleConflict": "플러그인이 기존 역할 정의를 교체하려다 충돌이 발생했습니다.",
           "confirmation": "사용 시 확인 필요",
           "permissions": "권한 보기"
         },

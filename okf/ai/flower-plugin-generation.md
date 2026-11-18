@@ -44,6 +44,9 @@ Long model results preserve exact identity and complete blockers for visible
 methods, explicit partial-inventory counts and retained full output.
 
 Inspection creates no conversation, invokes no model and changes no grants.
+The latest observed method rejection includes the applied package's method, reason,
+time and contract-validated business error code, never prompt or reply content.
+This historical observation is independent of current admission and permission review.
 Use [preview capability checks](../ui/plugin-creation-interaction.md) for current
 admission facts, then exercise the actual requested application flow. Neither
 these facts nor `ready_for_install` proves business completion. Configuration uses

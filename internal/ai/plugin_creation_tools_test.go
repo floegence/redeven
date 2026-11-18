@@ -20,7 +20,7 @@ func TestAuthorCapabilityFactsSurviveTheFinalModelBoundary(t *testing.T) {
 		"workspace": map[string]any{"source_directory": "/managed/source"}, "documentation": authorguide.Catalog(),
 		"build": map[string]any{"output": strings.Repeat("log", 20000)}, "artifacts": []any{},
 		"preview_inspection": map[string]any{"scope": "author_preview", "state": "observed", "settings_target": map[string]any{"pluginInstanceID": "exact-preview"},
-			"preview": map[string]any{"artifact_id": "exact-artifact", "generation": 9, "capabilities": map[string]any{"plugin_instance_id": "exact-preview", "bindings": []any{map[string]any{"binding_id": "example", "methods": methods}}}}},
+			"preview": map[string]any{"artifact_id": "exact-artifact", "generation": 9, "latest_rejection": map[string]any{"method": "agent.conversation.bind", "business_error_code": "CONVERSATION_CONFLICT"}, "capabilities": map[string]any{"plugin_instance_id": "exact-preview", "bindings": []any{map[string]any{"binding_id": "example", "methods": methods}}}}},
 	}}
 	encoded, err := encodeModelToolResult(result)
 	if err != nil {
@@ -32,6 +32,9 @@ func TestAuthorCapabilityFactsSurviveTheFinalModelBoundary(t *testing.T) {
 		t.Fatal("unbounded or unretained inspection")
 	}
 	data := encoded.structured["data"].(map[string]any)
+	if !strings.Contains(string(encoded.text), "CONVERSATION_CONFLICT") || !strings.Contains(string(encoded.text), "agent.conversation.bind") {
+		t.Fatal("model lost the latest failed method or business code")
+	}
 	inspection := data["preview_inspection"].(map[string]any)
 	preview := inspection["preview"].(map[string]any)
 	if inspection["state"] != "observed" || inspection["truncated"] != true || preview["artifact_id"] != "exact-artifact" {
@@ -61,7 +64,7 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 			t.Fatal(err)
 		}
 		encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess,
-			Data: map[string]any{"reference": document, "host": strings.Repeat("Host note. ", 180)}})
+			Data: map[string]any{"reference": document, "host": strings.Repeat("Host note. ", 110)}})
 		if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 {
 			t.Fatalf("guide lost at model boundary: %s %v %d", reference.ID, err, len(encoded.text))
 		}

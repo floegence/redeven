@@ -7616,6 +7616,10 @@
           "contractUnavailable": "契约不可用",
           "blocked": "已阻止",
           "noBlockers": "未发现访问限制",
+          "lastRequest": "最近一次失败的请求",
+          "requestFailed": "宿主未能完成这次请求。",
+          "roleMissing": "当前插件版本没有声明所请求的角色。",
+          "roleConflict": "插件尝试替换已有的角色设定，发生了版本冲突。",
           "confirmation": "使用时需要确认",
           "permissions": "查看权限"
         },

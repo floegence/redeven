@@ -99,6 +99,10 @@ released guide rather than guessing SDK shapes or removing a requested control
 because a backend branch alone appears to return only availability.
 
 After the workspace applies a build, inspect `preview_inspection` in status.
+For a failed action, check `preview.latest_rejection` and its method and business
+code. This is a past observation for the applied package, not a current grant
+decision. Fix missing role declarations and binding conflicts in the source;
+offer permission review only for an observed current permission blocker.
 It identifies the exact preview artifact and instance and reports registered
 adapters, method declarations, missing permissions and policy blockers. Use
 `binding_id` and/or `method` to narrow a large result. Truncated results are

@@ -7620,6 +7620,10 @@
           "contractUnavailable": "Vertrag nicht verfügbar",
           "blocked": "Blockiert",
           "noBlockers": "Keine Zugriffshindernisse festgestellt",
+          "lastRequest": "Letzte fehlgeschlagene Anfrage",
+          "requestFailed": "Der Host konnte diese Anfrage nicht abschließen.",
+          "roleMissing": "Die angeforderte Rolle fehlt in dieser Plugin-Version.",
+          "roleConflict": "Das Plugin hat versucht, eine vorhandene Rollendefinition zu ersetzen.",
           "confirmation": "Bestätigung bei Verwendung erforderlich",
           "permissions": "Berechtigungen anzeigen"
         },

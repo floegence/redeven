@@ -7620,6 +7620,10 @@
           "contractUnavailable": "Contrat indisponible",
           "blocked": "Bloqué",
           "noBlockers": "Aucun obstacle d’accès détecté",
+          "lastRequest": "Dernière requête en échec",
+          "requestFailed": "L’hôte n’a pas pu traiter cette requête.",
+          "roleMissing": "Cette version de l’extension ne déclare pas le rôle demandé.",
+          "roleConflict": "L’extension a tenté de remplacer la définition d’un rôle existant.",
           "confirmation": "Confirmation requise à l’utilisation",
           "permissions": "Voir les autorisations"
         },

@@ -10,6 +10,8 @@ export type AuthorCapabilityInspection = Readonly<{
   settings_target?: PluginAuthorSettingsTarget;
   preview?: {
     workspace_id: string; artifact_id: string; generation: number;
+    latest_rejection?: { method: string; reason: string; business_error_code?: string; occurred_at: string };
+    diagnostics_state?: 'available' | 'unavailable';
     capabilities?: {
       plugin_instance_id: string; plugin_version: string; package_sha256: string; observed_at: string;
       bindings: readonly {

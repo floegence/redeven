@@ -1081,6 +1081,10 @@ export const enUS = defineDictionary({
           "contractUnavailable": "Contract unavailable",
           "blocked": "Blocked",
           "noBlockers": "No access blockers found",
+          "lastRequest": "Last unsuccessful request",
+          "requestFailed": "The host could not complete this request.",
+          "roleMissing": "The requested role is missing from this plugin version.",
+          "roleConflict": "The plugin tried to replace an existing role definition.",
           "confirmation": "Requires confirmation when used",
           "permissions": "View permissions"
         },
