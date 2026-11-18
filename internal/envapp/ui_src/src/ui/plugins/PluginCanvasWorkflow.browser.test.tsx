@@ -408,12 +408,16 @@ it.each([{width:1280,theme:'light'},{width:1280,theme:'dark'},{width:390,theme:'
   expect(panel.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
   expect(panel.getBoundingClientRect().right).toBeLessThanOrEqual(width);
   expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(800);
-  const coordinate = document.querySelector<HTMLElement>('.plugin-snapshot-comment .plugin-comment-attachment-description')!;
-  expect(coordinate.getBoundingClientRect().height).toBeLessThan(50);
-  expect(coordinate.scrollWidth).toBeLessThanOrEqual(coordinate.clientWidth);
+  const attachment = panel.querySelector<HTMLButtonElement>('.plugin-comment-attachment')!;
+  const image = attachment.querySelector('img')!;
+  const box = image.getBoundingClientRect();
+  expect(attachment.textContent).toBe('');
+  expect(box.toJSON()).toEqual(attachment.getBoundingClientRect().toJSON());
+  expect(box.height).toBeGreaterThan(75);
+  expect(box.width / box.height).toBeCloseTo(image.naturalWidth / image.naturalHeight, 2);
   if (width < 720) {
     const send = document.querySelector<HTMLElement>('.plugin-snapshot-comment .floe-prompt-card-submit')!;
-    expect(send.getBoundingClientRect().top).toBeGreaterThanOrEqual(coordinate.getBoundingClientRect().bottom);
+    expect(send.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.bottom);
   }
   document.documentElement.classList.remove(theme);
 });
@@ -892,6 +896,25 @@ it('undoes placement without erasing descriptions written later on surviving mar
   await expect.poll(async () => (await loadPluginComment(id))!.comments).toEqual(saved.comments);
 });
 
+it('retains completed iframe drags in order while the first screenshot is pending', async () => {
+  const { host } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  const take = window.redevenDesktopShell!.captureScreenshot!;
+  let releaseCapture!: () => void;
+  const gate = new Promise<void>(resolve => { releaseCapture = resolve; });
+  const capture = vi.spyOn(window.redevenDesktopShell!, 'captureScreenshot').mockImplementation(async request => { await gate; return take(request); });
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  selectionEvent(host, 'select');
+  await expect.poll(() => capture.mock.calls.length).toBe(1);
+  selectionEvent(host, 'select'); // Another DOM click is not an image drag.
+  selectionEvent(host, 'select', true);
+  selectionEvent(host, 'select', true);
+  releaseCapture();
+  await expect.poll(async () => (await loadPluginComment(id))?.comments[0].regions.length).toBe(3);
+  const regions = (await loadPluginComment(id))!.comments[0].regions;
+  expect(regions.map(r => r.target?.tag)).toEqual(['button', undefined, undefined]);
+  expect(capture).toHaveBeenCalledOnce();
+});
+
 it('keeps inspection active during screenshot acquisition and cancels it through the iframe', async () => {
   const { host } = mount(); await expect.poll(() => surface.opens).toBe(1);
   let complete!: (value: { png: Uint8Array }) => void;
@@ -900,6 +923,7 @@ it('keeps inspection active during screenshot acquisition and cancels it through
   selectionEvent(host, 'select');
   await expect.poll(() => Boolean(complete)).toBe(true);
   expect(surface.props!.selectionEnabled).toBe(true);
+  selectionEvent(host, 'select', true);
   selectionEvent(host, 'cancel');
   expect(surface.props!.selectionEnabled).toBe(false);
   complete({ png: new Uint8Array([1]) });

@@ -13,6 +13,33 @@ import type { PluginCommentSnapshot } from './pluginCommentSnapshot';
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 
+it('keeps a rapid rectangle on the same screenshot when the draft changes mid-gesture', async () => {
+  await page.viewport(1280, 800);
+  const canvas = document.createElement('canvas'); canvas.width = 1000; canvas.height = 600;
+  const original = new File([await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!)))], 'frame.png', { type: 'image/png' });
+  const [draft, update] = createSignal<PluginCommentSnapshot>({ schema: 3, comments: [{ id: 'comment', text: '', regions: [{ annotation: { kind: 'point', x: 30, y: 40 } }] }], capture: {
+    original, width: 1000, height: 600, sha256: 'a'.repeat(64), artifactID: 'artifact', generation: 1,
+    version: '1.0.0', capturedAt: '2026-11-17T00:00:00Z', source: 'capture',
+  } });
+  const host = document.createElement('div'); host.style.cssText = 'position:absolute;width:1000px;height:600px'; document.body.append(host);
+  const onAdd = vi.fn((annotation: ImageAnnotation) => update(d => ({ ...d, comments: [{ ...d.comments[0], regions: [...d.comments[0].regions, { annotation }] }] })));
+  const decode = vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue(undefined);
+  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCommentCanvas owner={host} active draft={draft()}
+    capturing={false} editing={false} sending={false} newComment={false} onAdd={onAdd} onSelect={() => {}} /></I18nProvider></FloeConfigProvider>, host);
+  await expect.poll(() => host.querySelector('svg image')).not.toBeNull();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  decode.mockImplementation(() => gate);
+  update(d => ({ ...d, comments: [{ ...d.comments[0], text: 'Refine both areas' }] }));
+  host.addEventListener('gotpointercapture', release, { once: true });
+  const select = (commands as unknown as { selectPluginScreenshotPoint: (p: { x: number; y: number; end: { x: number; y: number } }) => Promise<void> }).selectPluginScreenshotPoint;
+  await select({ x: .2, y: .2, end: { x: .4, y: .4 } });
+  await select({ x: .8, y: .8, end: { x: .6, y: .6 } });
+  expect(onAdd.mock.calls.map(([region]) => region)).toEqual([[200, 120], [600, 360]].map(([x, y]) =>
+    ({ kind: 'rectangle', x: expect.closeTo(x), y: expect.closeTo(y), width: expect.closeTo(200), height: expect.closeTo(120) })));
+  expect(decode).toHaveBeenCalledOnce();
+});
+
 it('accepts a drag before the screenshot entrance frame and stops input immediately on exit', async () => {
   await page.viewport(1280, 800);
   const image = document.createElement('canvas'); image.width = 1000; image.height = 600;

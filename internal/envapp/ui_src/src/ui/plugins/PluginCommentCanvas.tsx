@@ -1,10 +1,16 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import { MousePointer2, Scan } from 'lucide-solid';
 import { ImageAnnotationSurface, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
 import { createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import type { PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { useI18n } from '../i18n';
 import { pluginCommentRegions, type PluginCommentSnapshot } from './pluginCommentSnapshot';
+
+type Bounds = NonNullable<PluginSurfaceSelectionEvent['bounds']>;
+export type PluginCapturePlacement = { width: number; height: number; add: (box: Bounds) => void; finish: () => void };
+// Only the live iframe supplies pixels during capture. Floe owns the pointer
+// gesture on this transparent, frame-sized plane exactly as on the final PNG.
+const transparentPixel = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/%3E';
 
 /** Host presentation only. The platform owns iframe inspection and input interception. */
 export function PluginCommentCanvas(props: {
@@ -13,6 +19,7 @@ export function PluginCommentCanvas(props: {
   draft: PluginCommentSnapshot;
   hover?: PluginSurfaceSelectionEvent;
   capturing: boolean;
+  placement?: PluginCapturePlacement;
   editing: boolean;
   sending: boolean;
   newComment: boolean;
@@ -20,10 +27,14 @@ export function PluginCommentCanvas(props: {
   onSelect: (index: number, region: number) => void;
 }): JSX.Element {
   const i18n = useI18n();
-  const [url, setURL] = createSignal('');
-  const [renderedCapture, setRenderedCapture] = createSignal<PluginCommentSnapshot['capture']>();
+  const [image, setImage] = createSignal<{ url: string; capture: NonNullable<PluginCommentSnapshot['capture']> }>();
   const [frozenElement, setFrozenElement] = createSignal<HTMLDivElement>();
-  const frozen = createFloatingPresence({ open: () => props.active && Boolean(props.draft.capture) && renderedCapture()?.original === props.draft.capture?.original && Boolean(url()) && !props.capturing, element: frozenElement });
+  const [placing, setPlacing] = createSignal(false);
+  const frozen = createFloatingPresence({ open: () => props.active && Boolean(image()) && image()?.capture.original === props.draft.capture?.original && !props.capturing, element: frozenElement });
+  createEffect(() => {
+    if (!props.placement) setPlacing(false);
+    else if (frozen.mounted() && !frozen.exiting() && !props.capturing && !placing()) props.placement.finish();
+  });
   const [guidanceElement, setGuidanceElement] = createSignal<HTMLDivElement>();
   const [geometryRevision, setGeometryRevision] = createSignal(0);
   createEffect(() => {
@@ -34,16 +45,15 @@ export function PluginCommentCanvas(props: {
     onCleanup(() => observer.disconnect());
   });
   const original = createMemo(() => props.draft.capture?.original);
-  createEffect(() => {
-    const file = original();
+  createEffect(on(original, file => {
     if (!file) return;
-    const capture = props.draft.capture;
-    const next = URL.createObjectURL(file), image = new Image();
+    const capture = props.draft.capture!;
+    const next = URL.createObjectURL(file), decoder = new Image();
     let current = true;
-    image.src = next;
-    void image.decode().then(() => { if (current) { setRenderedCapture(capture); setURL(next); } }).catch(() => { if (current) setURL(''); });
+    decoder.src = next;
+    void decoder.decode().then(() => { if (current) setImage({ url: next, capture }); }).catch(() => { if (current) setImage(undefined); });
     onCleanup(() => { current = false; URL.revokeObjectURL(next); });
-  });
+  }));
   const hoverBox = createMemo(() => {
     geometryRevision();
     const hover = props.hover, element = props.owner?.querySelector('iframe'), owner = props.owner;
@@ -67,13 +77,24 @@ export function PluginCommentCanvas(props: {
   };
   return <>
 
-    <Show when={frozen.mounted() && renderedCapture()}>
+    <Show when={frozen.mounted() && image()}>
       <div ref={setFrozenElement} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
-        <ImageAnnotationSurface src={url()} width={renderedCapture()!.width} height={renderedCapture()!.height}
+        <ImageAnnotationSurface src={image()!.url} width={image()!.capture.width} height={image()!.capture.height}
           label={i18n.t('uiCopy.plugin.creation.frozenFrame')} annotations={annotations()} marker={annotations().length + 1} cursor="default"
           onSelect={index => props.onSelect(placedComments()[index].commentIndex, placedComments()[index].regionIndex)} onChange={props.onAdd} disabled={props.sending} />
       </div>
     </Show>
+    <Show when={props.active && props.placement} keyed>{placement =>
+      <div class="plugin-comment-capture-plane" data-flower-capture-exclude
+        onPointerDown={event => { if (event.button === 0) setPlacing(true); }} onLostPointerCapture={() => setPlacing(false)} onPointerCancel={() => setPlacing(false)}
+        onPointerUp={() => setPlacing(false)}>
+        <ImageAnnotationSurface src={transparentPixel} width={placement.width} height={placement.height} cursor="default"
+          label={i18n.t('uiCopy.plugin.creation.frozenFrame')} onChange={box => {
+            if (box.kind === 'rectangle') placement.add({ x: box.x / placement.width, y: box.y / placement.height,
+              width: box.width / placement.width, height: box.height / placement.height });
+          }} />
+      </div>
+    }</Show>
       <div class="plugin-comment-hover" data-plugin-comment-hover={hoverVisible() ? '' : undefined} data-visible={hoverVisible()} aria-hidden={!hoverVisible()} data-flower-capture-exclude style={hoverGeometry()}>
         <span class="plugin-comment-hover-label" data-below={(props.hover?.bounds?.y ?? 0) * (props.hover?.viewport.height ?? 0) < 32}
           style={{ left: (props.hover?.bounds?.x ?? 0) > .65 ? 'auto' : '0', right: (props.hover?.bounds?.x ?? 0) > .65 ? '0' : 'auto' }}>

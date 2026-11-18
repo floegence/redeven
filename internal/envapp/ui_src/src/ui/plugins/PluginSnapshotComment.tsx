@@ -23,7 +23,6 @@ export function PluginSnapshotComment(props: {
   onAdd: (annotation: ImageAnnotation, newComment?: boolean) => void;
   onRemove: (index: number) => void;
   capturing: boolean;
-  preparing: boolean;
   sending: boolean;
   sendable: boolean;
   error: string;
@@ -103,8 +102,9 @@ export function PluginSnapshotComment(props: {
     const objectURL = URL.createObjectURL(original); setURL(objectURL); setAnnotatedURL(''); setZoom(1); setPanning(false);
     onCleanup(() => URL.revokeObjectURL(objectURL));
   });
+  const annotatedFile = createMemo(() => presentation().annotated);
   createEffect(() => {
-    const file = presentation().annotated;
+    const file = annotatedFile();
     if (!file) return;
     const objectURL = URL.createObjectURL(file), image = new Image();
     let current = true;
@@ -133,7 +133,11 @@ export function PluginSnapshotComment(props: {
   } : undefined);
   const targetLabel = () => {
     const target = currentRegion()?.target;
-    return target ? `${target.tag}${target.text ? ` · ${target.text}` : ''}` : i18n.t('uiCopy.plugin.creation.imageRegion');
+    return target && `${target.tag}${target.text ? ` · ${target.text}` : ''}`;
+  };
+  const previewRatio = () => {
+    const capture = draft().capture;
+    return capture ? capture.width / capture.height : (props.owner?.clientWidth || 1) / (props.owner?.clientHeight || 1);
   };
   const coordinateLabel = () => {
     const capture = draft().capture, value = currentRegion()?.annotation;
@@ -163,7 +167,7 @@ export function PluginSnapshotComment(props: {
       placeholder={i18n.t('uiCopy.plugin.creation.commentPlaceholder')} editorRef={element => { editor = element; }}
       submitLabel={submitLabel()} onSubmit={props.onSubmit} onClose={() => { if (!inspecting()) props.onClose(); }}
       busy={props.sending} submitDisabled={!props.sendable}
-      containsTarget={target => target instanceof Element && Boolean(target.closest('.plugin-comment-detail, .plugin-comment-frozen-canvas, .plugin-comment-toolbar'))}
+      containsTarget={target => target instanceof Element && Boolean(target.closest('.plugin-comment-detail, .plugin-comment-frozen-canvas, .plugin-comment-capture-plane, .plugin-comment-toolbar'))}
       attachment={attachment()}
       tools={<>
         <Button size="sm" variant="ghost" icon={Plus} class="plugin-comment-add" disabled={!url() || locked() || regions().length >= PLUGIN_COMMENT_LIMIT}
@@ -176,19 +180,19 @@ export function PluginSnapshotComment(props: {
           <For each={draft().comments}>{(comment, itemIndex) => <button type="button" aria-pressed={activeIndex() === itemIndex()} disabled={locked()}
             aria-label={i18n.t('uiCopy.plugin.creation.commentNumber', { number: itemIndex() + 1 })} title={comment.text} onClick={() => props.onSelect(itemIndex())}>{comment.text || i18n.t('uiCopy.plugin.creation.commentNumber', { number: itemIndex() + 1 })}</button>}</For>
         </div></Show>
-        {regionControls()}
-        <button type="button" class="plugin-comment-attachment" disabled={!attachmentURL() || props.preparing || locked()}
-        title={coordinateLabel()} aria-label={i18n.t('uiCopy.plugin.creation.inspectScreenshot')} onClick={() => setInspecting(true)}>
-        <span class="plugin-comment-attachment-image">
-          <Show when={attachmentURL()} fallback={<Camera size={24} />}><img src={attachmentURL()} alt={i18n.t('uiCopy.plugin.creation.sentScreenshot')} /></Show>
-
-        </span>
-        <span class="plugin-comment-attachment-description">
-          <strong class="plugin-comment-target-line" title={currentRegion()?.target?.text}>{targetLabel()}</strong>
-          <span>{i18n.t(props.capturing || props.preparing ? 'uiCopy.plugin.creation.preparingScreenshot' : 'uiCopy.plugin.creation.screenshotAttachment')}</span>
-        </span>
-        <Maximize2 size={14} class="plugin-comment-attachment-expand" />
-      </button>
+        <div class="plugin-comment-reference">
+          <Show when={draft().capture || props.capturing}>
+            <button type="button" class="plugin-comment-attachment" style={{ '--preview-ratio': previewRatio() }} disabled={!attachmentURL() || locked()}
+              title={[i18n.t('uiCopy.plugin.creation.inspectScreenshot'), targetLabel(), coordinateLabel()].filter(Boolean).join(' · ')}
+              aria-label={i18n.t('uiCopy.plugin.creation.inspectScreenshot')} onClick={() => setInspecting(true)}>
+              <Show when={attachmentURL()} fallback={<Camera aria-hidden="true" size={18} />}>
+                <img src={attachmentURL()} alt={i18n.t('uiCopy.plugin.creation.sentScreenshot')} />
+                <span class="plugin-comment-attachment-expand" aria-hidden="true"><Maximize2 size={12} /></span>
+              </Show>
+            </button>
+          </Show>
+          {regionControls()}
+        </div>
       </>}
       feedback={<Show when={props.error}><p class="plugin-snapshot-error" role="alert">{props.error}</p></Show>}
     />

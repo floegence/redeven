@@ -15,7 +15,7 @@ async function measureTransition(selector, action) {
       const start = performance.now(), samples = [];
       const sample = () => {
         const element = document.querySelector(selector), frame = document.querySelector('iframe');
-        samples.push({ opacity: element ? Number(getComputedStyle(element).opacity) : null, content: element?.textContent,
+        samples.push({ opacity: element ? Number(getComputedStyle(element).opacity) : null, presence: element?.dataset.floatingPresence, thumbnail: element?.querySelector('.plugin-comment-attachment img')?.currentSrc,
           frame: frame?.getBoundingClientRect().toJSON() });
         if (performance.now() - start < 500) requestAnimationFrame(sample); else resolve(samples);
       };
@@ -51,6 +51,23 @@ async function drawRegion(rect) {
   await expect(page.locator('.plugin-snapshot-comment')).toHaveAttribute('data-floating-presence', 'open');
   await expect(page.locator('.plugin-snapshot-comment')).toHaveCSS('opacity', '1');
 }
+async function drag(box, x, y, endX, endY, release = true) {
+  await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * endX, box.y + box.height * endY);
+  if (release) await page.mouse.up();
+}
+async function verifyRectangles(canvas, expected, skip = 0) {
+  await expect(canvas.locator('[data-annotation-index]')).toHaveCount(skip + expected.length);
+  const { width, height, rectangles } = await canvas.evaluate(svg => ({ width: svg.viewBox.baseVal.width, height: svg.viewBox.baseVal.height,
+    rectangles: Array.from(svg.querySelectorAll('[data-annotation-index]'), group => {
+      const rect = group.querySelector('rect:not([data-annotation-marker])');
+      return rect && ['x','y','width','height'].map(key => Number(rect.getAttribute(key)));
+    }),
+  }));
+  expected.forEach((value, index) => value.forEach((n, axis) => assert.ok(Math.abs(rectangles[skip + index][axis] - n * (axis % 2 ? height : width)) < 2,
+    `Region ${index + 1}, axis ${axis}: ${rectangles[skip + index]} vs normalized ${value}`)));
+}
 try {
   await mkdir(path.dirname(evidence), { recursive: true });
   await page.goto(origin);
@@ -71,8 +88,18 @@ try {
   await expect.poll(async () => { const box = await outline.boundingBox(); return Math.max(...['x','y','width','height'].map(key => Math.abs(box[key] - targetBounds[key]))); }).toBeLessThan(2);
   await page.screenshot({ path: evidence.replace('.json', '-hover-light.png') });
   await target.click(); await expect.poll(() => captures).toBe(1);
-  await target.click(); await expect(target).toHaveText('Count 0');
+  await page.mouse.click(targetBounds.x + targetBounds.width / 2, targetBounds.y + targetBounds.height / 2); await expect(target).toHaveText('Count 0');
+  await drag(initial, .08, .75, .20, .82);
+  await drag(initial, .34, .84, .24, .78);
+  await drag(initial, .08, .56, .23, .62, false);
   releaseFirstCapture();
+  await expect(canvas).toBeAttached();
+  await page.mouse.up(); // Started on the live frame; released after the screenshot mounted.
+  await verifyRectangles(canvas, [[.08, .75, .12, .07], [.24, .78, .10, .06], [.08, .56, .15, .06]], 1);
+  assert.equal(captures, 1);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo comment change', exact: true }).click();
+  await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(1);
+  report.assertions.push('Each drag completed during capture or across live-to-frozen handoff keeps its original bounds and its own undo step on one screenshot');
   await expect(editor).toBeVisible();
   await expect(page.getByRole('img', { name: 'Screenshot sent with this comment' })).toBeVisible();
   await expect.poll(async () => { const box = await canvas.boundingBox(); return Math.max(...['x','y','width','height'].map(key => Math.abs(box[key] - initial[key]))); }).toBeLessThan(1);
@@ -80,7 +107,8 @@ try {
   assert.equal(await page.locator('.plugin-snapshot-comment .plugin-comment-card-marker').count(), 0);
   await expect(page.locator('.plugin-snapshot-comment h2')).toHaveText('Comment');
   const exitFrames = await measureTransition('.plugin-snapshot-comment', () => page.getByRole('button', { name: 'Add region', exact: true }).click());
-  assert.ok(exitFrames.filter(frame => frame.opacity > 0).every(frame => frame.content.includes('button · Count 0')));
+  const fading = exitFrames.filter(frame => frame.presence === 'exiting' && frame.opacity > 0);
+  assert.ok(fading.length && fading.every(frame => frame.thumbnail && frame.thumbnail === fading[0].thumbnail));
   await drawRegion({ x: .55, y: .4, width: .25, height: .2 });
   await expect(page.locator('.plugin-comment-count')).toHaveText('1');
   await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(2);
@@ -134,14 +162,13 @@ try {
     await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(1);
     await expect(canvas).toBeAttached();
     const frozen = await canvas.boundingBox();
+    const expected = [[.55, .2, .25, .15]];
     for (let region = 0; region < 4; region++) {
       const top = .45 + region * .1;
-      await page.mouse.move(frozen.x + frozen.width * .06, frozen.y + frozen.height * top);
-      await page.mouse.down();
-      await page.mouse.move(frozen.x + frozen.width * .21, frozen.y + frozen.height * (top + .06));
-      await page.mouse.up();
-      await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(region + 2);
+      await drag(frozen, .21, top + .06, .06, top);
+      expected.push([.06, top, .15, .06]);
     }
+    await verifyRectangles(canvas, expected);
     await page.keyboard.press('Escape');
     await expect(canvas).toHaveCount(0);
   }
@@ -170,13 +197,14 @@ try {
   await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await page.getByRole('button', { name: '评论', exact: true }).click();
-  await target.click(); await expect(page.locator('.plugin-comment-attachment-image img')).toBeVisible();
+  await target.click(); await expect(page.locator('.plugin-comment-attachment img')).toBeVisible();
   await page.getByRole('button', { name: '添加选区', exact: true }).click();
   await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
   await drawRegion({ x: .55, y: .4, width: .25, height: .2 });
   const shared = '让这两处更醒目，并与整体界面保持一致。';
   await page.locator('.plugin-snapshot-comment textarea').fill(shared);
   await page.screenshot({ path: evidence.replace('.json', '-shared-zh-CN.png') });
+  await page.locator('.plugin-snapshot-comment').screenshot({ path: evidence.replace('.json', '-card-zh-CN.png') });
   await page.getByRole('button', { name: '新建评论', exact: true }).click();
   await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
   await drawRegion({ x: .2, y: .7, width: .25, height: .15 });

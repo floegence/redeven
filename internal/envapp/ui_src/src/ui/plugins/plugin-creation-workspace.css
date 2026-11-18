@@ -148,6 +148,7 @@
 
 /* The image is the canvas. Numbered references remain identical to PNG export. */
 .plugin-comment-frozen-canvas { position: absolute; inset: 0; z-index: 3; background: var(--background); opacity: 1; transition: opacity var(--floe-duration-fast) var(--floe-ease-out); }
+.plugin-comment-capture-plane { position: absolute; inset: 0; z-index: 4; }
 .plugin-comment-frozen-canvas[data-floating-presence='entering'], .plugin-comment-frozen-canvas[data-floating-presence='exiting'] { opacity: 0; }
 /* A decoded screenshot owns input immediately; appearance must not drop a fast drag. */
 .plugin-comment-frozen-canvas[data-floating-presence='exiting'] { pointer-events: none; }
@@ -166,14 +167,15 @@
 .plugin-snapshot-comment .floe-prompt-card-tools { gap: 2px; }
 .plugin-comment-add { min-width: 0; font-size: 11px; margin-left: auto; order: 3; }
 .plugin-comment-add > span { overflow: hidden; text-overflow: ellipsis; }
-.plugin-comment-attachment { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 7px; margin-top: 3px; text-align: left; border-radius: 8px; background: var(--floe-well); cursor: zoom-in; }
-.plugin-comment-attachment:hover:not(:disabled) { background: var(--floe-state-hover); }
-.plugin-comment-attachment:disabled { cursor: default; }
-.plugin-comment-attachment-image { display: grid; place-items: center; flex: none; width: 42px; height: 32px; overflow: hidden; border-radius: 4px; background: var(--muted); color: var(--muted-foreground); }
-.plugin-comment-attachment-image img { width: 100%; height: 100%; object-fit: contain; }
-.plugin-comment-attachment-expand { flex: none; margin: 0 3px 0 auto; color: var(--muted-foreground); }
-.plugin-comment-attachment-description { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 10px; color: var(--muted-foreground); }
-.plugin-comment-attachment-description strong { font-size: 11px; font-weight: 500; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-comment-reference { display: flex; align-items: flex-start; gap: 12px; }
+.plugin-comment-attachment { --preview-height: clamp(88px, 20dvh, 160px); position: relative; display: grid; place-items: center; flex: none; width: min(66%, calc(var(--preview-height) * var(--preview-ratio))); aspect-ratio: var(--preview-ratio); overflow: hidden; padding: 0; border-radius: 6px; color: var(--muted-foreground); background: var(--floe-well); }
+.plugin-comment-attachment img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.plugin-comment-attachment::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--floe-line); pointer-events: none; }
+.plugin-comment-attachment:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.plugin-comment-attachment-expand { position: absolute; bottom: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: rgb(0 0 0 / 62%); color: white; opacity: .75; transition: opacity var(--floe-duration-fast); }
+.plugin-comment-attachment:is(:hover, :focus-visible) .plugin-comment-attachment-expand { opacity: 1; }
+.plugin-comment-reference .plugin-comment-region-controls { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; padding: 0; gap: 6px; }
+.plugin-comment-reference .plugin-comment-region-controls > button { margin-left: 0; max-width: 100%; white-space: normal; }
 .plugin-comment-group-strip { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; }
 .plugin-comment-group-strip > button { display: grid; place-items: center; flex: none; padding: 0 8px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 500; background: var(--muted); color: var(--muted-foreground); cursor: pointer; }
 .plugin-comment-group-strip > button[aria-pressed='true'] { background: var(--info); color: var(--info-foreground); }
