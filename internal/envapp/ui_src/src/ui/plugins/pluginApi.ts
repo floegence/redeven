@@ -248,18 +248,20 @@ export function createPluginLifecycleAPI(
     }, options);
   };
 
-  const requestByInspection = new Map<string, string>();
+  const requestByInspection = new Map<string, { id: string; permissions: string[]; automatic: boolean }>();
   const activeInstalls = new Map<string, Promise<ExternalPluginCommitResult>>();
   const startInspectedInstall = (
     inspection: ExternalPluginInspection,
     requestID: string,
     options: PluginRequestOptions = {},
     automatic = false,
+    permissions: readonly string[] = [],
   ): Promise<PluginInspectedInstallOperation> => client.startInspectedInstall({
     request_id: requestID,
     inspection_id: inspection.inspection_id,
     expected_package_sha256: inspection.inspected_hashes.package_sha256,
     ...(automatic ? { automatic: true } : {}),
+    ...(permissions.length ? { approved_permissions: [...permissions] } : {}),
   }, options);
 
   const listInspectedInstalls = async (options: PluginRequestOptions = {}): Promise<PluginInspectedInstallOperation[]> => {
@@ -281,19 +283,21 @@ export function createPluginLifecycleAPI(
     inspection: ExternalPluginInspection,
     options: PluginRequestOptions = {},
     automatic = false,
+    permissions: readonly string[] = [],
   ): Promise<ExternalPluginCommitResult> => {
-    let requestID = requestByInspection.get(inspection.inspection_id);
-    const existingRequest = requestID !== undefined;
+    const prior = requestByInspection.get(inspection.inspection_id);
+    const existingRequest = !!prior;
     const requireCurrentInspection = () => {
       if (!(Date.parse(inspection.expires_at) > Date.now())) {
         throw new ExternalPackageInspectionTerminalError('Inspect the package again before installing');
       }
     };
     if (!existingRequest) requireCurrentInspection();
-    requestID ??= crypto.randomUUID();
-    requestByInspection.set(inspection.inspection_id, requestID);
+    const request = prior ?? { id: crypto.randomUUID(), permissions: [...permissions].sort(), automatic };
+    const requestID = request.id;
+    requestByInspection.set(inspection.inspection_id, request);
     const startOrReconcile = async (): Promise<PluginInspectedInstallOperation> => {
-      try { return await startInspectedInstall(inspection, requestID, options, automatic); }
+      try { return await startInspectedInstall(inspection, requestID, options, automatic, request.permissions); }
       catch (error) {
         if (error instanceof PluginPlatformRequestError && error.mutationOutcome === 'not_committed') {
           requestByInspection.delete(inspection.inspection_id);
@@ -309,8 +313,7 @@ export function createPluginLifecycleAPI(
       try { receipt = await getInspectedInstall(requestID, options); }
       catch (error) {
         if (!(error instanceof PluginPlatformRequestError) || error.errorCode !== 'PLUGIN_EXECUTION_NOT_FOUND') throw error;
-        requireCurrentInspection();
-        receipt = await startOrReconcile();
+        throw new ExternalPackageInspectionTerminalError('Inspect the package again before installing');
       }
     } else receipt = await startOrReconcile();
     const deadline = Date.now() + 120_000;
@@ -330,10 +333,12 @@ export function createPluginLifecycleAPI(
     return { plugin, operation: receipt };
   };
 
-  const installExternalPackage = (inspection: ExternalPluginInspection, options: PluginRequestOptions = {}, automatic = false): Promise<ExternalPluginCommitResult> => {
+  const installExternalPackage = (inspection: ExternalPluginInspection, options: PluginRequestOptions = {}, automatic = false, permissions: readonly string[] = []): Promise<ExternalPluginCommitResult> => {
+    const previous = requestByInspection.get(inspection.inspection_id);
+    if (previous && (automatic !== previous.automatic || JSON.stringify([...permissions].sort()) !== JSON.stringify(previous.permissions))) return Promise.reject(new ExternalPackageInspectionTerminalError('The permission selection changed; inspect the package again'));
     const pending = activeInstalls.get(inspection.inspection_id);
     if (pending) return pending;
-    const request = performInspectedInstall(inspection, options, automatic);
+    const request = performInspectedInstall(inspection, options, automatic, permissions);
     const tracked = request.finally(() => {
       if (activeInstalls.get(inspection.inspection_id) === tracked) activeInstalls.delete(inspection.inspection_id);
     });

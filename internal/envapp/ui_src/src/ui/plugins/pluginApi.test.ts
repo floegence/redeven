@@ -590,6 +590,21 @@ describe('plugin lifecycle client integration', () => {
     expect(mocks.listInspectedInstalls).toHaveBeenNthCalledWith(2, { limit: 500, cursor: 101 }, {});
   });
 
+  it('binds the reviewed selection to one request across an unknown outcome', async () => {
+    const { lifecycle, mocks } = createClientHarness();
+    const inspection = exampleInspection();
+    const receipt = installReceipt(); receipt.execution.status = 'orphaned'; receipt.mutation_outcome = 'unknown';
+    mocks.startInspectedInstall.mockResolvedValueOnce(receipt);
+    const selected = ['agent.conversation.execute'];
+    await expect(lifecycle.installExternalPackage(inspection, {}, false, selected)).rejects.toMatchObject({ mutationOutcome: 'unknown' });
+    selected.push('agent.conversation.manage');
+    await expect(lifecycle.installExternalPackage(inspection, {}, false, selected)).rejects.toBeInstanceOf(ExternalPackageInspectionTerminalError);
+    expect(mocks.getInspectedInstall).not.toHaveBeenCalled();
+    await lifecycle.installExternalPackage(inspection, {}, false, ['agent.conversation.execute']);
+    expect(mocks.startInspectedInstall).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ approved_permissions: ['agent.conversation.execute'] }), {});
+    expect(mocks.getInspectedInstall).toHaveBeenCalledExactlyOnceWith(mocks.startInspectedInstall.mock.calls[0]![0].request_id, {});
+  });
+
   it('reconciles a lost submission response without submitting a second operation', async () => {
     const { lifecycle, mocks } = createClientHarness();
     mocks.catalog.mockResolvedValue({ plugins: [generatedMetricsRecord] });
@@ -617,16 +632,15 @@ describe('plugin lifecycle client integration', () => {
     expect(mocks.startInspectedInstall).toHaveBeenCalledTimes(1);
   });
 
-  it('requires new review when the original absent request is definitively rejected', async () => {
+  it('requires new review when the Host confirms the original request is absent', async () => {
     const { lifecycle, mocks } = createClientHarness();
     const inspection = exampleInspection();
     const receipt = installReceipt(); receipt.execution.status = 'orphaned'; receipt.mutation_outcome = 'unknown';
     mocks.startInspectedInstall.mockResolvedValueOnce(receipt);
     await expect(lifecycle.installExternalPackage(inspection)).rejects.toMatchObject({ mutationOutcome: 'unknown' });
     mocks.getInspectedInstall.mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_EXECUTION_NOT_FOUND', 'absent'));
-    mocks.startInspectedInstall.mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_INVALID_REQUEST', 'expired', {}, 'not_committed'));
     await expect(lifecycle.installExternalPackage(inspection)).rejects.toBeInstanceOf(ExternalPackageInspectionTerminalError);
-    expect(mocks.startInspectedInstall.mock.calls[0]![0].request_id).toBe(mocks.startInspectedInstall.mock.calls[1]![0].request_id);
+    expect(mocks.startInspectedInstall).toHaveBeenCalledTimes(1);
   });
   it('checks updates through the saved original source', async () => {
     const { lifecycle, mocks } = createClientHarness();

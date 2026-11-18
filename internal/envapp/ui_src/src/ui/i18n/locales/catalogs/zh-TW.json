@@ -7371,13 +7371,13 @@
         "manifestHash": "資訊清單 SHA-256",
         "entriesHash": "套件項目 SHA-256",
         "declaredAccess": "宣告的存取範圍",
-        "declaredAccessGuidance": "安裝不會授予權限，可在安裝後管理存取權限。",
-        "declaredAccessUpdateGuidance": "更新會保留由主機管理的啟用狀態與既有權限，不會授予新權限。請檢閱已檢查的套件可能要求的存取範圍，尤其是工作程序程式碼、外部連線、機密資訊與寫入操作。",
+        "declaredAccessGuidance": "請檢視此外掛程式套件要求的存取權限。",
+        "declaredAccessUpdateGuidance": "更新會保留現有權限。請先確認要額外允許的權限。",
         "noDeclaredAccess": "此套件未宣告任何外掛程式功能或存取權限。",
         "reviewCarefully": "請仔細檢閱",
         "declaredCapability": "已宣告功能",
         "purpose": {
-          "permissions": "列出外掛程式安裝後可能要求您或管理員授予的權限。",
+          "permissions": "此套件宣告的權限。",
           "methods": "定義外掛程式可要求 Redeven 執行的操作；敏感操作可能仍需確認。",
           "capabilityContracts": "將外掛程式操作綁定至由主機驗證的能力合約。",
           "workers": "在宣告的範圍與資源限制內執行外掛程式工作程序程式碼。",
@@ -7421,7 +7421,11 @@
         "accessStorage": "使用外掛程式自身的資料",
         "accessCredential": "使用已儲存的憑證",
         "dataUpgrade": "升級外掛程式資料",
-        "dataUpgradeNotice": "此次更新可能升級已儲存的資料，原有資料仍會保留。"
+        "dataUpgradeNotice": "此次更新可能升級已儲存的資料，原有資料仍會保留。",
+        "installAccess": "外掛程式權限",
+        "installAccessHint": "只會授予勾選的權限。缺少必要權限時，部分功能可能無法開啟。",
+        "installAndAllow": "安裝並允許",
+        "updateAndAllow": "更新並允許"
       },
       "dataRecovery": {
         "title": "還原保留資料",

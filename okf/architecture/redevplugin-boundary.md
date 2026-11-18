@@ -28,6 +28,8 @@ remain host policy. Inspection reads one current authorization snapshot and the
 registered adapters; it is neither invocation authority nor business readiness.
 Do not reconstruct it from private platform databases or duplicate permission
 evaluation in the host. Preview and installed instances retain independent grants.
+Trusted installation review passes the user's selected permissions to the released
+atomic installation API; the host must not issue a second grant after installation.
 
 [Build tooling](../operations/redevplugin-cross-build.md) owns the pinned Rust/C/link toolchain, probes/cache/cancellation. Upstream owns actors, fresh invocation, bounded modules/fuel and signed deadlines. Distinguish cold preparation from warm timing. Pure Web needs no Worker forwarding; unused Surface methods cause no polling, and the last receiver drains calls/cancellation. Slots/frames/origins and opening/authority/resource/business traffic remain separate. Receiver silence is no overall latency evidence.
 

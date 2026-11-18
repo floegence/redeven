@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle, ChevronDown, Loader2, Shield } from '@floeg
 import { pluginMutationOutcome } from '@floegence/redevplugin-ui';
 
 import { useI18n } from '../i18n';
+import { createInstallPermissionChoices, InstallPermissionChoices } from './InstallPermissionChoices';
 import { ExternalPackageInspectionTerminalError } from './pluginApi';
 import { Dialog } from '../primitives/EnvAppModal';
 import { PLUGIN_PACKAGE_DIALOG_CLASS, PLUGIN_MOBILE_TOUCH_TARGET_CLASS } from './pluginPresentation';
@@ -32,7 +33,7 @@ export type PluginUpdateReviewDialogProps = {
   canManage: boolean;
   onOpenChange: (open: boolean) => void;
   onInspect: (request: ExternalPluginInspectionRequest, signal: AbortSignal) => Promise<ExternalPluginInspection>;
-  onCommitExternal: (inspection: ExternalPluginInspection, signal: AbortSignal) => Promise<ExternalPluginCommitResult>;
+  onCommitExternal: (inspection: ExternalPluginInspection, signal: AbortSignal, permissions: readonly string[]) => Promise<ExternalPluginCommitResult>;
   onRefresh: () => Promise<unknown> | unknown;
   onCommitted: () => void;
   onOpenSurface: () => void;
@@ -47,6 +48,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
   const [refreshFailed, setRefreshFailed] = createSignal(false);
   const [refreshPending, setRefreshPending] = createSignal(false);
   const [confirmedRisk, setConfirmedRisk] = createSignal(false);
+  const access = createInstallPermissionChoices();
   const [sourceKind, setSourceKind] = createSignal<ExternalPluginSourceKind>('package_url');
   const [url, setURL] = createSignal('');
   const [tag, setTag] = createSignal('');
@@ -144,6 +146,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
         throw new Error(i18n.t('uiCopy.plugin.updateReview.stale'));
       }
       setCandidate(createExternalUpdateCandidate(item, inspection));
+      access.review(inspection.grantable_permissions ?? [], true, item);
       setConfirmedRisk(false);
       setStage('review');
     } catch (caught) {
@@ -170,7 +173,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     setStage('committing');
     setError(undefined);
     try {
-      await props.onCommitExternal(current.reviewEvidence.inspection, controller.signal);
+      await props.onCommitExternal(current.reviewEvidence.inspection, controller.signal, access.selected());
       if (controller.signal.aborted) return;
       setStage('reconciling');
       await refreshAfterCommit();
@@ -224,7 +227,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     try {
       setStage('committing');
       // The lifecycle API queries the same durable request before any submission.
-      await props.onCommitExternal(current.reviewEvidence.inspection, controller.signal);
+      await props.onCommitExternal(current.reviewEvidence.inspection, controller.signal, access.selected());
       if (controller.signal.aborted) return;
       await refreshAfterCommit();
       if (!controller.signal.aborted) completeUpdate();
@@ -302,7 +305,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
             <Show keyed when={stage() === 'review' && candidate()?.kind !== 'noop' && candidate()?.kind !== 'blocked' ? candidate() : undefined}>
               {(current) => (
                 <Button data-plugin-update-submit type="button" variant="primary" class={actionButtonClass} disabled={!canSubmit()} onClick={() => void submit()}>
-                  {submitLabel(current, i18n.t)}
+                  {access.selected().length ? i18n.t('uiCopy.plugin.external.updateAndAllow') : submitLabel(current, i18n.t)}
                 </Button>
               )}
             </Show>
@@ -351,6 +354,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
         <Show when={stage() === 'source_required'}>
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" checked={allowSourceChange()} onChange={(event) => setAllowSourceChange(event.currentTarget.checked)} /><span>{i18n.t('uiCopy.plugin.distribution.allowSourceChange')}</span></label><UpdateSourceForm kind={sourceKind()} url={url()} tag={tag()} onKind={setSourceKind} onURL={setURL} onTag={setTag} onFile={setFile} /></Show>
         <Show when={stage() === 'review' && candidate()}>{(current) => <UpdateReview candidate={current()} item={props.item!} />}</Show>
+        <Show when={stage() === 'review' && candidate() && candidate()!.kind !== 'noop' && candidate()!.kind !== 'blocked' && candidate()!.reviewEvidence.inspection.execution_approval.state !== 'policy_blocked'}><InstallPermissionChoices permissions={access.permissions()} selected={access.selected()} onChange={access.setSelected} disabled={!props.canManage} /></Show>
         <Show when={stage() === 'complete' && candidate()}>
           {(current) => <div role="status" data-plugin-update-complete class="space-y-3 border-t pt-4"><div class="flex items-start gap-3"><CheckCircle class="mt-0.5 h-4 w-4 shrink-0 text-[var(--redeven-status-success-foreground)]" /><div><h3 class="text-sm font-medium">{i18n.t('uiCopy.plugin.updateReview.completeTitle', { plugin: current().displayName })}</h3></div></div><Show when={refreshFailed()}><p class="text-xs text-[var(--redeven-status-warning-foreground)]">{i18n.t('uiCopy.plugin.updateReview.refreshFailed')}</p></Show></div>}
         </Show>

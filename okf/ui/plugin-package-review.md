@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin package review, installation and saved-data recovery
 tags: [ui, plugins, review, lifecycle]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Lead with verified localized identity and versions. Show access changes and save
 
 Dialogs provide scrollable content, visible actions, keyboard focus, localization, touch targets and reduced motion. Progress retains identity. Cancellation fences late replies; source edits clear repository selection and market expectations.
 
-One concise consent confirms the exact package. Installation enables the plugin without granting permissions. Both official and community packages direct later access decisions to installed details. Surface launch targets come only from Host `action_state` and per-Surface authority; missing permission leads to permission review, never a synthetic Enable/grant sequence.
+The install dialog shows the Host's grantable permissions for the exact package. First installs offer all shown choices selected; users may clear any or all. The final action says whether it will install and allow access or just install. Cancellation writes nothing. Manual updates start with no additional grants selected. Automatic updates submit none. Installed details remain available for later review or revocation. Surface launch targets come only from Host `action_state` and per-Surface authority; missing permissions lead to review of the exact installed instance.
 
 ## Installation progress
 

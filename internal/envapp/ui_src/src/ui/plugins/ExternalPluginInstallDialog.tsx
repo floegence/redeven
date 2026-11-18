@@ -23,6 +23,8 @@ import {
 } from '@floegence/redevplugin-ui';
 
 import { useI18n } from '../i18n';
+import { InstallPermissionChoices, createInstallPermissionChoices } from './InstallPermissionChoices';
+import { capabilityPermissionCopy, humanizeTechnicalIdentifier } from './pluginCapabilityPermissionCopy';
 import { resolveAuthorPresentation } from './officialPluginCatalog';
 import { Dialog } from '../primitives/EnvAppModal';
 import { ExternalPackageInspectionTerminalError } from './pluginApi';
@@ -54,7 +56,7 @@ type ExternalPluginInstallDialogProps = {
   onOpenChange: (open: boolean) => void;
   onInspect: (request: ExternalPluginInspectionRequest, signal: AbortSignal) => Promise<ExternalPluginInspection>;
   onListRepository?: (url: string, signal: AbortSignal) => Promise<readonly { slug: string; plugin_id: string }[]>;
-  onCommit: (inspection: ExternalPluginInspection, signal: AbortSignal) => Promise<ExternalPluginCommitResult>;
+  onCommit: (inspection: ExternalPluginInspection, signal: AbortSignal, permissions: readonly string[]) => Promise<ExternalPluginCommitResult>;
   onCommitted: (result: ExternalPluginCommitResult) => Promise<unknown> | unknown;
 };
 
@@ -81,6 +83,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
   const [inspection, setInspection] = createSignal<ExternalPluginInspection | null>(null);
   const [committed, setCommitted] = createSignal<ExternalPluginCommitResult | null>(null);
   const [confirmed, setConfirmed] = createSignal(false);
+  const access = createInstallPermissionChoices();
   const [pending, setPending] = createSignal(false);
   const [error, setError] = createSignal<PluginInstallError | null>(null);
   const [commitNeedsReconciliation, setCommitNeedsReconciliation] = createSignal(false);
@@ -169,6 +172,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
       const next = await props.onInspect(request, controller.signal);
       if (controller.signal.aborted) return;
       setInspection(next);
+      access.review(next.grantable_permissions ?? [], isUpdate(), props.updateItem);
       setConfirmed(false);
       setCommitNeedsReconciliation(false);
       setStage('review');
@@ -185,7 +189,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
 
   const commit = async () => {
     const current = inspection();
-    if (!current || !confirmed() || pending() || reviewBlocked()) return;
+    if (!current || !confirmed() && !access.permissions().length || pending() || reviewBlocked()) return;
     const controller = new AbortController();
     operation?.abort('External package commit superseded');
     operation = controller;
@@ -194,7 +198,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
     setError(null);
     setCommitNeedsReconciliation(false);
     try {
-      const result = await props.onCommit(current, controller.signal);
+      const result = await props.onCommit(current, controller.signal, access.selected());
       if (controller.signal.aborted) return;
       setCommitted(result);
       setStage('complete');
@@ -279,11 +283,11 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
           data-external-plugin-footer
           class={cn(
             'flex w-full flex-col gap-3',
-            stage() === 'review' && !reviewBlocked() && 'sm:flex-row sm:items-center sm:justify-between',
+            stage() === 'review' && !reviewBlocked() && (access.permissions().length ? 'sm:flex-row sm:items-center sm:justify-end' : 'sm:flex-row sm:items-center sm:justify-between'),
             stage() !== 'review' || reviewBlocked() ? 'items-end' : 'items-stretch',
           )}
         >
-          <Show when={stage() === 'review' && inspection() && !reviewBlocked()}>
+          <Show when={stage() === 'review' && inspection() && !reviewBlocked() && !access.permissions().length}>
             <InspectionConfirmation
               operation={reviewOperation()}
               checked={confirmed()}
@@ -325,10 +329,10 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
               </Button>
             </Show>
             <Show when={stage() === 'review' && !reviewBlocked()}>
-              <Button type="button" variant="primary" class="min-h-[46px] sm:min-h-9" disabled={!confirmed() || pending()} onClick={() => void commit()}>
+              <Button type="button" variant="primary" class="min-h-[46px] sm:min-h-9" disabled={!confirmed() && !access.permissions().length || pending()} onClick={() => void commit()}>
                 {commitNeedsReconciliation()
                   ? i18n.t('common.actions.retry')
-                  : reviewOperationActionLabel(reviewOperation(), i18n)}
+                  : access.selected().length ? i18n.t(isUpdate() ? 'uiCopy.plugin.external.updateAndAllow' : 'uiCopy.plugin.external.installAndAllow') : reviewOperationActionLabel(reviewOperation(), i18n)}
               </Button>
             </Show>
           </div>
@@ -388,6 +392,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
           {(current) => (
             <InspectionReview
               inspection={current()}
+              access={access} disabled={pending() || commitNeedsReconciliation()}
               displayName={props.updateItem?.displayName}
               previousVersion={props.updateItem?.version}
               previousHash={props.updateItem?.installedPackage?.packageHash ?? props.updateItem?.externalPackage?.sourceProvenance.package_sha256}
@@ -672,6 +677,8 @@ function formatFileSize(bytes: number): string {
 
 export function InspectionReview(props: {
   inspection: ExternalPluginInspection;
+  access?: ReturnType<typeof createInstallPermissionChoices>;
+  disabled?: boolean;
   displayName?: string;
   previousVersion?: string;
   previousHash?: string;
@@ -746,7 +753,9 @@ export function InspectionReview(props: {
           </div>
         </div>
       </section>
+      <Show when={!blocked() && props.access}>{access => <InstallPermissionChoices permissions={access().permissions()} selected={access().selected()} onChange={access().setSelected} disabled={props.disabled} />}</Show>
       <InspectionHighlights
+        reviewedPermissions={props.access?.permissions()}
         summary={summary()}
         declarations={declarations()}
         hasPreviousSummary={Boolean(props.previousSummary)}
@@ -763,6 +772,7 @@ export function InspectionReview(props: {
 }
 
 function InspectionHighlights(props: {
+  reviewedPermissions?: readonly string[];
   summary: PluginExternalPackageSecuritySummary;
   declarations: readonly SecurityDeclaration[];
   hasPreviousSummary: boolean;
@@ -773,10 +783,10 @@ function InspectionHighlights(props: {
     .find((row) => row.category === category && row.identity === identity)?.change;
   // Broker access is shown by resource below. Ordinary worker methods remain
   // in the full report; host methods and dangerous or unknown effects stay visible.
-  const methods = () => props.summary.methods.filter((method) => method.route.kind === 'capability'
-    || method.dangerous || !['read', 'write', 'execute', 'delete', 'admin'].includes(method.effect));
+  const methods = () => props.summary.methods.filter((method) => method.dangerous || !['read', 'write', 'execute', 'delete', 'admin'].includes(method.effect)
+    || method.route.kind === 'capability' && (!method.required_permissions?.length || !method.required_permissions.every(id => props.reviewedPermissions?.includes(id))));
   const permissions = () => props.summary.permissions.filter((permission) =>
-    permission.permission_id !== 'network.client' || props.summary.network.length === 0);
+    !props.reviewedPermissions?.includes(permission.permission_id) && (permission.permission_id !== 'network.client' || props.summary.network.length === 0));
   const extraChanges = () => changes().filter((row) =>
     row.change !== 'removed' && ['workers', 'capability_contracts', 'intents', 'surfaces'].includes(row.category));
   const storageChange = () => savedDataAccessChange(props.declarations);
@@ -815,7 +825,7 @@ function InspectionHighlights(props: {
           </Show>
           <div data-external-plugin-requested-permissions class="contents">
             <For each={permissions()}>{(permission) => (
-              <AccessRow icon={<Shield class="h-4 w-4" />} title={humanizeTechnicalIdentifier(permission.permission_id)}
+              <AccessRow icon={<Shield class="h-4 w-4" />} title={capabilityPermissionCopy(permission.permission_id, i18n)?.label ?? humanizeTechnicalIdentifier(permission.permission_id)}
                 change={changeFor('permissions', permission.permission_id)} />
             )}</For>
           </div>
@@ -1223,16 +1233,6 @@ function securityCategoryPurpose(category: SecurityCategory, i18n: ReturnType<ty
     surfaces: 'uiCopy.plugin.external.purpose.surfaces',
   };
   return i18n.t(keys[category]);
-}
-
-function humanizeTechnicalIdentifier(value: string): string {
-  const normalized = value
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[._:/@-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!normalized) return value;
-  return normalized.charAt(0).toLocaleUpperCase() + normalized.slice(1);
 }
 
 function operationEffectLabel(effect: OperationEffectGroup, i18n: ReturnType<typeof useI18n>): string {

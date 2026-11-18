@@ -190,6 +190,11 @@ it.each([1200, 390].flatMap(width => ['applied', 'rejected', 'cancelled', 'pendi
     await expect.poll(() => lifetime.opened).toBe(3);
   }
 });
+const readyInstallation = {
+  pluginInstanceID: 'installed-1', lifecycleState: 'enabled', defaultLaunchTarget: { pluginInstanceID: 'installed-1', pluginID: 'dev.example.focus', surfaceID: 'focus.view', expectedManagementRevision: 4 },
+  inventoryKey: 'instance:installed-1', pluginID: 'dev.example.focus', displayName: 'Focus Timer', description: '', iconFallback: 'generic', category: 'other', searchKeywords: [], publisher: 'Local', sourceKind: 'community', pinned: false,
+} as const;
+
 it.each(['accepted', 'failed', 'pending'])('preserves the author preview while opening the installed application: %s', async (outcome) => {
   const draft = { id: 'draft-1', title: 'Focus Timer', lifecycle: 'active', revision: 3, workspace_id: 'author-1',
     install_request_id: 'install-1', install_artifact_id: 'artifact-1', install_inspection_id: 'review-1' };
@@ -221,7 +226,7 @@ it.each(['accepted', 'failed', 'pending'])('preserves the author preview while o
   document.body.append(host);
   dispose = render(() => <FloeConfigProvider><I18nProvider>
     <PluginCreationWorkspace draftCoordinator={createFlowerComposerDraftCoordinator()} draftID="draft-1"
-      visible canManage onBack={vi.fn()} onSaved={vi.fn()} onInstalled={vi.fn()} onOpenInstalled={openInstalled}
+      visible canManage installedItems={[readyInstallation]} onBack={vi.fn()} onSaved={vi.fn()} onInstalled={vi.fn()} onOpenInstalled={openInstalled}
       renderFlower={() => <div>Conversation fixture</div>} />
   </I18nProvider></FloeConfigProvider>, host);
   await expect.poll(() => lifetime.opened).toBe(1);
@@ -295,7 +300,7 @@ it.each([1200, 390].flatMap(width => ['completed', 'newer'].map(outcome => ({ wi
   const onOpen = vi.fn(), installed = vi.fn();
   dispose = render(() => <FloeConfigProvider><I18nProvider>
     <PluginCreationWorkspace draftCoordinator={createFlowerComposerDraftCoordinator()} draftID="draft-1"
-      visible canManage onBack={vi.fn()} onSaved={vi.fn()} onInstalled={installed} onOpenInstalled={onOpen}
+      visible canManage installedItems={[readyInstallation]} onBack={vi.fn()} onSaved={vi.fn()} onInstalled={installed} onOpenInstalled={onOpen}
       renderFlower={() => <textarea aria-label="Conversation draft" />} />
   </I18nProvider></FloeConfigProvider>, host);
   await expect.element(page.getByRole('button', { name: 'Open', exact: true })).toBeEnabled();

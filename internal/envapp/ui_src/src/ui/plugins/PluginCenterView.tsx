@@ -45,7 +45,7 @@ import { PluginUpdateReviewDialog } from './PluginUpdateReviewDialog';
 import { PluginRetainedDataDialog, type PluginRetainedDataAPI } from './PluginRetainedDataDialog';
 import { PluginConnectionsDialog, type PluginConnectionsAPI } from './PluginConnectionsDialog';
 import { PluginInstallStatus } from './PluginInstallStatus';
-import { capabilityPermissionCopy } from './pluginCapabilityPermissionCopy';
+import { capabilityPermissionCopy, humanizeTechnicalIdentifier } from './pluginCapabilityPermissionCopy';
 
 export type PluginCenterViewProps = {
   registerPageContext?: FlowerPageContextRegistrar;
@@ -82,7 +82,7 @@ export type PluginCenterViewProps = {
   onInspectExternal?: (request: ExternalPluginInspectionRequest, signal: AbortSignal) => Promise<ExternalPluginInspection>;
   onListRepository?: (url: string, signal: AbortSignal) => Promise<readonly { slug: string; plugin_id: string }[]>;
   onSetAutomaticUpdates?: (item: PluginInventoryItem, enabled: boolean) => Promise<unknown>;
-  onCommitExternal?: (inspection: ExternalPluginInspection, signal: AbortSignal) => Promise<ExternalPluginCommitResult>;
+  onCommitExternal?: (inspection: ExternalPluginInspection, signal: AbortSignal, permissions: readonly string[]) => Promise<ExternalPluginCommitResult>;
   onLoadMarketDetail?: (pluginID: string, generation: number, signal?: AbortSignal) => Promise<PluginMarketDetail>;
   onCreatePlugin?: () => void;
   onOpenDrafts?: () => void;
@@ -1457,7 +1457,7 @@ export function PluginPermissionInventory(props: {
   item: PluginInventoryItem;
   canManage: boolean;
   commandPending: boolean;
-  onCommand: (command: PluginLifecycleCommand) => void;
+  onCommand: (command: Extract<PluginLifecycleCommand, { type: 'grant_permission' | 'revoke_permission' }>) => void;
   focusTargetRef?: (element: HTMLElement) => void;
 }): JSX.Element {
   const i18n = useI18n();
@@ -1519,7 +1519,7 @@ export function PluginPermissionInventory(props: {
                 const granted = () => permission.granted && !permission.deniedByGrant;
                 const disabled = () => props.commandPending || (permission.grantBlockedByPolicy && !permission.granted);
                 const permissionName = () => capabilityPermissionCopy(permission.permissionID, i18n)?.label ?? (permission.group === 'other'
-                  ? humanizePermissionIdentifier(permission.permissionID)
+                  ? humanizeTechnicalIdentifier(permission.permissionID)
                   : permissionLabel(permission.group, i18n));
                 const disabledReason = () => permission.grantBlockedByPolicy && !permission.granted
                   ? i18n.t('uiCopy.plugin.permissionDisabledByPolicy')
@@ -1614,7 +1614,7 @@ export function PluginPermissionInventory(props: {
               const permissionName = () => {
                 const current = permission();
                 return capabilityPermissionCopy(pending().permissionID, i18n)?.label ?? (!current || current.group === 'other'
-                  ? humanizePermissionIdentifier(pending().permissionID)
+                  ? humanizeTechnicalIdentifier(pending().permissionID)
                   : permissionLabel(current.group, i18n));
               };
               return (
@@ -1739,16 +1739,6 @@ function pluginSourceEvidence(item: PluginInventoryItem): readonly string[] {
     ].filter(Boolean);
   }
   return [provenance.upload_id];
-}
-
-function humanizePermissionIdentifier(permissionID: string): string {
-  const normalized = permissionID
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[._:/@-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!normalized) return permissionID;
-  return normalized.charAt(0).toLocaleUpperCase() + normalized.slice(1);
 }
 
 function permissionLabel(group: PluginPermissionGroup, i18n: I18nHelpers): string {

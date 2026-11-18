@@ -6,6 +6,8 @@ import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { PluginUpdateReviewDialog } from './PluginUpdateReviewDialog';
+import { I18nProvider } from '../i18n';
+import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
 import { OFFICIAL_PLUGIN_CATALOG_SEED } from './officialPluginCatalog.test-fixture';
 import { exampleInspection, EXAMPLE_PACKAGE_HASHES } from './examplePluginPackage.test-fixture';
 import type { PluginInventoryItem, ExternalPluginInspection, ExternalPluginCommitResult } from './pluginTypes';
@@ -23,6 +25,7 @@ const media = commands as unknown as { emulateMediaPreferences: (options: { redu
 let dispose: (() => void) | undefined;
 afterEach(async () => {
   dispose?.(); document.body.replaceChildren(); document.documentElement.classList.remove('dark');
+  localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY);
   await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
 });
 function host() { const el = document.createElement('div'); document.body.append(el); return el; }
@@ -100,6 +103,29 @@ it.each(['official', 'community'] as const)('uses one exact package review for %
   await userEvent.click(dialog.querySelector<HTMLInputElement>('[data-external-plugin-confirmation] input')!);
   await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
   await expect.poll(() => onCommitted.mock.calls.length).toBe(1);
-  expect(onCommit).toHaveBeenCalledExactlyOnceWith(reviewed, expect.any(AbortSignal));
+  expect(onCommit).toHaveBeenCalledExactlyOnceWith(reviewed, expect.any(AbortSignal), []);
   await capture('market-' + sourceKind + '-complete');
+});
+
+it.each([{ width: 390, theme: 'dark' }, { width: 1180, theme: 'light' }])('keeps Chinese Flower consent and the final action visible at $width', async ({ width, theme }) => {
+  await page.viewport(width, 844);
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'zh-CN');
+  const offered = ['agent.conversation.read', 'agent.conversation.manage', 'agent.conversation.execute'];
+  const base = exampleInspection();
+  const reviewed: ExternalPluginInspection = { ...base, grantable_permissions: offered, security_summary: { ...base.security_summary,
+    permissions: offered.map(id => ({ permission_id: id, methods: [], effects: [], required: true })) } };
+  const projection = projectPluginInventory({ officialCatalog: [official], installedPlugins: [] });
+  const onCommit = vi.fn();
+  dispose = render(() => <I18nProvider><PluginCenterView projection={projection} loading={false} canManagePlugins canOpenPluginSurfaces={false}
+    onCommand={vi.fn()} onRefresh={vi.fn()} onInspectExternal={async () => reviewed} onCommitExternal={onCommit} /></I18nProvider>, host());
+  await expect.poll(() => document.querySelector('[data-plugin-center-install]')).not.toBeNull();
+  await userEvent.click(document.querySelector<HTMLButtonElement>('[data-plugin-center-install]')!);
+  await expect.element(page.getByRole('checkbox', { name: '运行 Flower', exact: true })).toBeChecked();
+  await expect.element(page.getByRole('button', { name: '安装并允许', exact: true })).toBeVisible();
+  geometry('[role="dialog"]'); geometry('[data-external-plugin-footer]');
+  await capture(`install-permissions-zh-${width}-${theme}`);
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  expect(onCommit).not.toHaveBeenCalled();
 });

@@ -609,10 +609,11 @@ func (a *authorBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		authorJSON(w, result, err)
 	case "install":
 		var request struct {
-			ArtifactID   string `json:"artifact_id"`
-			InspectionID string `json:"inspection_id"`
-			RequestID    string `json:"request_id"`
-			Revision     int64  `json:"revision"`
+			ApprovedPermissions []string `json:"approved_permissions,omitempty"`
+			ArtifactID          string   `json:"artifact_id"`
+			InspectionID        string   `json:"inspection_id"`
+			RequestID           string   `json:"request_id"`
+			Revision            int64    `json:"revision"`
 		}
 		if err = decodeAuthorRequest(r, &request); err != nil {
 			authorJSON(w, nil, err)
@@ -652,7 +653,7 @@ func (a *authorBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			authorJSON(w, nil, err)
 			return
 		}
-		forwarded, err := rewriteAuthorRequest(r, "/_redevplugin/api/plugins/external-packages/install-operations", host.StartInspectedInstallRequest{RequestID: request.RequestID, InspectionID: request.InspectionID, ExpectedPackageSHA256: artifact.PackageSHA256})
+		forwarded, err := rewriteAuthorRequest(r, "/_redevplugin/api/plugins/external-packages/install-operations", host.StartInspectedInstallRequest{RequestID: request.RequestID, InspectionID: request.InspectionID, ExpectedPackageSHA256: artifact.PackageSHA256, ApprovedPermissions: request.ApprovedPermissions})
 		if err != nil {
 			authorJSON(w, nil, err)
 			return

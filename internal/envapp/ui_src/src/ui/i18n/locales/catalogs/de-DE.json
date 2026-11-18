@@ -7375,13 +7375,13 @@
         "manifestHash": "SHA-256 des Manifests",
         "entriesHash": "SHA-256 der Einträge",
         "declaredAccess": "Deklarierter Zugriff",
-        "declaredAccessGuidance": "Die Installation erteilt keine Berechtigungen. Verwalten Sie den Zugriff anschließend.",
-        "declaredAccessUpdateGuidance": "Bei einer Aktualisierung bleiben der vom Host verwaltete Aktivierungsstatus und bestehende Berechtigungsfreigaben erhalten, ohne dass neue hinzukommen. Prüfen Sie, was das geprüfte Paket anfordern kann – insbesondere Worker-Code, externe Verbindungen, Secrets und Schreibvorgänge.",
+        "declaredAccessGuidance": "Prüfe die von diesem Paket angeforderten Berechtigungen.",
+        "declaredAccessUpdateGuidance": "Deine Berechtigungen bleiben erhalten. Prüfe vor dem Update, welchen zusätzlichen Zugriff du erlaubst.",
         "noDeclaredAccess": "Dieses Paket deklariert keine Plugin-Funktionen oder Zugriffe.",
         "reviewCarefully": "Sorgfältig prüfen",
         "declaredCapability": "Deklarierte Funktion",
         "purpose": {
-          "permissions": "Listet Berechtigungen auf, deren Erteilung das Plugin nach der Installation von Ihnen oder der Administration anfordern kann.",
+          "permissions": "Von diesem Paket deklarierte Berechtigungen.",
           "methods": "Definiert Vorgänge, die das Plugin von Redeven anfordern kann; sensible Vorgänge können eine Bestätigung erfordern.",
           "capabilityContracts": "Bindet Plugin-Vorgänge an vom Host geprüfte Capability-Verträge.",
           "workers": "Führt Plugin-Worker-Code innerhalb des deklarierten Geltungsbereichs und der Ressourcenlimits aus.",
@@ -7425,7 +7425,11 @@
         "accessStorage": "Eigene gespeicherte Daten nutzen",
         "accessCredential": "Gespeicherte Zugangsdaten nutzen",
         "dataUpgrade": "Gespeicherte Daten aktualisieren",
-        "dataUpgradeNotice": "Gespeicherte Daten können aktualisiert werden. Die bisherigen Daten bleiben erhalten."
+        "dataUpgradeNotice": "Gespeicherte Daten können aktualisiert werden. Die bisherigen Daten bleiben erhalten.",
+        "installAccess": "Berechtigungen für dieses Plugin",
+        "installAccessHint": "Nur ausgewählte Berechtigungen werden erteilt. Ohne erforderliche Berechtigungen sind manche Funktionen nicht verfügbar.",
+        "installAndAllow": "Installieren und erlauben",
+        "updateAndAllow": "Aktualisieren und erlauben"
       },
       "dataRecovery": {
         "title": "Gespeicherte Daten wiederherstellen",

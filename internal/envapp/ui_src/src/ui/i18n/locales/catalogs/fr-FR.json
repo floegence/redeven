@@ -7375,13 +7375,13 @@
         "manifestHash": "SHA-256 du manifeste",
         "entriesHash": "SHA-256 des entrées",
         "declaredAccess": "Accès déclarés",
-        "declaredAccessGuidance": "L’installation n’accorde aucune autorisation. Gérez les accès après l’installation.",
-        "declaredAccessUpdateGuidance": "Une mise à jour conserve l’état d’activation géré par l’hôte et les autorisations déjà accordées, sans en ajouter de nouvelles. Examinez ce que le paquet inspecté peut demander, en particulier le code des workers, les connexions externes, les secrets et les opérations d’écriture.",
+        "declaredAccessGuidance": "Vérifiez les accès demandés par ce paquet.",
+        "declaredAccessUpdateGuidance": "Vos autorisations sont conservées. Vérifiez les accès supplémentaires avant la mise à jour.",
         "noDeclaredAccess": "Ce paquet ne déclare aucune capacité ni aucun accès de plugin.",
         "reviewCarefully": "À examiner attentivement",
         "declaredCapability": "Capacité déclarée",
         "purpose": {
-          "permissions": "Répertorie les autorisations que le plugin pourra vous demander, ou demander à l’administration, après son installation.",
+          "permissions": "Autorisations déclarées par ce paquet.",
           "methods": "Définit les opérations que le plugin peut demander à Redeven ; les opérations sensibles peuvent nécessiter une confirmation.",
           "capabilityContracts": "Lie les opérations du plugin à des contrats de capacité vérifiés par l’hôte.",
           "workers": "Exécute le code des workers du plugin dans la portée et les limites de ressources déclarées.",
@@ -7425,7 +7425,11 @@
         "accessStorage": "Utiliser ses propres données enregistrées",
         "accessCredential": "Utiliser les identifiants enregistrés",
         "dataUpgrade": "Mettre à niveau les données enregistrées",
-        "dataUpgradeNotice": "Les données enregistrées peuvent être mises à niveau. Les données précédentes sont conservées."
+        "dataUpgradeNotice": "Les données enregistrées peuvent être mises à niveau. Les données précédentes sont conservées.",
+        "installAccess": "Autorisations de cette extension",
+        "installAccessHint": "Seules les autorisations cochées seront accordées. Sans les accès requis, certaines fonctions risquent de rester indisponibles.",
+        "installAndAllow": "Installer et autoriser",
+        "updateAndAllow": "Mettre à jour et autoriser"
       },
       "dataRecovery": {
         "title": "Restaurer les données conservées",

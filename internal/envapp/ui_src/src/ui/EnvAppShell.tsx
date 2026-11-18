@@ -118,7 +118,6 @@ import type { createFlowerLinkedContextNavigation } from './flower/linkedContext
 import { createAIReadinessController } from './flower/aiReadiness';
 import { buildPluginPanelModel } from './plugins/pluginInventoryProjection';
 import { createPluginInventoryRefresh } from './plugins/pluginInventoryRefresh';
-import { startPluginAutomaticUpdates } from './plugins/pluginAutomaticUpdates';
 import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
 import { PluginPanel } from './plugins/PluginPanel';
 import { NavigationMorePanel, type NavigationMoreEntry } from './NavigationMorePanel';
@@ -159,7 +158,6 @@ import type {
   PluginSurfaceLaunchTarget,
 } from './plugins/pluginTypes';
 import { PluginIcon } from './plugins/PluginPresentationPrimitives';
-import { ActivityPluginSurfacePage } from './plugins/ActivityPluginSurfacePage';
 import { PluginPinContextMenu } from './plugins/PluginPinContextMenu';
 import { pluginDraftForThread } from './plugins/pluginCreationApi';
 import { LocalApiError } from './services/localApi';
@@ -353,7 +351,8 @@ const MobileShellTools = lazy(() => import('./MobileShellTools').then(module => 
 // opened. Keep Suspense inside the retained drawer so loading cannot suspend
 // the work surface or replace the modal placement owner.
 const PluginCenterView = lazy(() => import('./plugins/PluginCenterView').then(module => ({ default: module.PluginCenterView })));
-const PluginCreationWorkspace = lazy(() => import('./plugins/PluginCreationWorkspace').then(module => ({ default: module.PluginCreationWorkspace })));
+const PluginCreationPage = lazy(() => import('./plugins/PluginCreationPage').then(module => ({ default: module.PluginCreationPage })));
+const ActivityPluginSurfacePage = lazy(() => import('./plugins/ActivityPluginSurfacePage').then(module => ({ default: module.ActivityPluginSurfacePage })));
 const PluginWorkspaceNavigation = lazy(() => import('./plugins/PluginWorkspaceNavigation').then(module => ({ default: module.PluginWorkspaceNavigation })));
 const PluginPageViewport = lazy(() => import('./plugins/PluginPageViewport').then(module => ({ default: module.PluginPageViewport })));
 const PluginDraftLibrary = lazy(() => import('./plugins/PluginDraftLibrary').then(module => ({ default: module.PluginDraftLibrary })));
@@ -1527,7 +1526,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           <FlowerContextSource id={`activity:plugin:${inventoryKey}`} pageID={pluginActivityComponentID(inventoryKey)}
             pageName={pluginInventoryProjection()?.items.find(item => item.inventoryKey === inventoryKey)?.displayName ?? ''}
             mode="activity" selected={viewMode() === 'activity' && layout.sidebarActiveTab() === pluginActivityComponentID(inventoryKey)}>
-            <ActivityPluginSurfacePage
+            <Suspense fallback={<ActivityPageLoading />}><ActivityPluginSurfacePage
               resolveSurface={resolvePluginSurface}
               refreshInventory={refreshPluginSurfaceInventory}
               coordinator={pluginSurfaceCoordinator}
@@ -1544,7 +1543,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                 ownedClose = null;
               }}
               onRetirementError={reportPluginSurfaceRetirementError}
-            />
+            /></Suspense>
           </FlowerContextSource>
         );
       },
@@ -2141,24 +2140,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const backFromPluginHistory = () => { navigatePluginCreation(undefined); void openPluginCenter(); };
   const pluginSurfaceFailure = () => new Error(i18n.t('uiCopy.plugin.surfaceFailed'));
-  const refreshCreationInventory = async () => {
-    const inventory = await refetchPluginInventory();
-    if (!inventory) throw new Error(i18n.t('uiCopy.plugin.creation.inventoryFailed'));
-    return inventory;
-  };
   const renderPluginCreation = () => <Show when={pluginCreationProjectID()} keyed>{id => <Show when={id !== 'library'} fallback={<PluginDraftLibrary shellNavigation onBack={backFromPluginHistory} onOpen={openPluginDraft} />}>
-    <PluginCreationWorkspace shellNavigation canManage={canAdmin()} draftCoordinator={flowerDraftCoordinator} draftID={id} visible={pluginCreationOpen()} centerEntry={localRuntime()?.web_entry === 'center-v1'} referenceThreadID={pluginCreationReference()}
+    <PluginCreationPage owner={pluginInventorySource()} project={pluginCreationOpen() ? pluginCreationOwner() : undefined}
+      refresh={refetchPluginInventory} reconcile={instance => pluginSurfaceReconciliations.get(instance)?.()} command={handlePluginCenterCommand}
+      launch={(target, project) => openPluginSurface(target, { windowOwner: { kind: 'creation', id: project } })}
+      details={instance => void openPluginCenter(`instance:${instance}`).catch(reportPluginNavigationFailure)}
+      shellNavigation canManage={canAdmin()} draftCoordinator={flowerDraftCoordinator} draftID={id} visible={pluginCreationOpen()} centerEntry={localRuntime()?.web_entry === 'center-v1'} referenceThreadID={pluginCreationReference()}
       onBack={() => navigatePluginCreation('library')} onSaved={saved => navigatePluginCreation(saved, true)}
       onNavigationReady={navigate => { pluginCreationNavigate = navigate; }}
       onRestartReady={save => { pluginCreationSaveForRestart = save; }}
-      onInstalled={refreshCreationInventory}
-      onOpenInstalled={async instanceID => {
-        const creationID = pluginCreationOwner()!;
-        const projection = await refreshCreationInventory();
-        const item = projection.items.find(item => item.pluginInstanceID === instanceID);
-        if (!item?.defaultLaunchTarget) throw pluginSurfaceFailure();
-        await openPluginSurface(item.defaultLaunchTarget, { windowOwner: { kind: 'creation', id: creationID } });
-      }}
+      installedItems={pluginInventoryProjection()?.items}
       renderFlower={options => <EnvAIPage draftCoordinator={flowerDraftCoordinator} embeddedConversation={options.embeddedConversation}
         prepareTurnRoute={options.prepareTurnRoute} presentation="full" engaged={pluginCreationOpen()} transcriptVisible={pluginCreationOpen() && !settingsSession.present()}
         focusRequestScope="workbench" onOpenPluginCreation={({ threadID }) => openPluginCreation(threadID)} />}
@@ -2577,12 +2568,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const commitExternalPluginPackage = (
     inspection: ExternalPluginInspection,
     signal: AbortSignal,
+    permissions: readonly string[] = [],
     automatic = false,
   ): Promise<ExternalPluginCommitResult> => {
     const requestedOwner = pluginInventorySource();
     return serializePluginPlacementOperation(async () => {
     if (!requestedOwner || pluginInventorySource() !== requestedOwner || signal.aborted) throw new PluginPlatformRequestError('PLUGIN_ACTION_DENIED', 'Plugin installation owner changed', {}, 'not_committed');
-    if (inspection.intent.action !== 'update') return pluginLifecycle.installExternalPackage(inspection, { signal }, automatic);
+    if (inspection.intent.action !== 'update') return pluginLifecycle.installExternalPackage(inspection, { signal }, automatic, permissions);
     const owner = pluginInventorySource();
     const id = inspection.intent.plugin_instance_id;
     const expectedRevision = inspection.intent.expected_management_revision;
@@ -2591,7 +2583,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     let mutationError: unknown;
     try {
       await pluginSurfaceCoordinator.closePlugin(id);
-      result = await pluginLifecycle.installExternalPackage(inspection, { signal }, automatic);
+      result = await pluginLifecycle.installExternalPackage(inspection, { signal }, automatic, permissions);
     } catch (error) { mutationError = error; }
     if (pluginInventorySource() !== owner) throw mutationError ?? new Error(i18n.t('uiCopy.plugin.continuity.loading'));
     const outcome = mutationError === undefined ? 'committed' : pluginMutationOutcome(mutationError);
@@ -2632,10 +2624,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const owner = pluginInventorySource();
     if (!owner || !canAdmin()) return;
     const controller = new AbortController();
-    const stop = startPluginAutomaticUpdates({
+    void import('./plugins/pluginAutomaticUpdates').then(({ startPluginAutomaticUpdates }) => {
+      if (controller.signal.aborted) return;
+      startPluginAutomaticUpdates({
       lifecycle: pluginLifecycle,
       signal: controller.signal,
-      commit: (inspection, signal) => commitExternalPluginPackage(inspection, signal, true),
+      commit: (inspection, signal) => commitExternalPluginPackage(inspection, signal, [], true),
       onReviewRequired: (id) => {
         if (pluginInventorySource() !== owner) return;
         const item = pluginInventoryProjection()?.items.find((entry) => entry.pluginInstanceID === id);
@@ -2646,8 +2640,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         await refetchPluginInventory();
         await pluginInstallCoordinator?.resume();
       },
-    });
-    onCleanup(() => { controller.abort('Automatic update owner changed'); stop(); });
+      });
+    }).catch(error => { if (!controller.signal.aborted) notify.error(i18n.t('uiCopy.plugin.updateReview.failed'), getErrorMessage(error)); });
+    onCleanup(() => controller.abort('Automatic update owner changed'));
   });
 
   const reportPluginNavigationFailure = (error: unknown) => {

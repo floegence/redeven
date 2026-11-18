@@ -7371,13 +7371,13 @@
         "manifestHash": "マニフェストの SHA-256",
         "entriesHash": "エントリの SHA-256",
         "declaredAccess": "宣言されたアクセス範囲",
-        "declaredAccessGuidance": "インストールでは権限は付与されません。インストール後にアクセス権限を管理できます。",
-        "declaredAccessUpdateGuidance": "更新では、Host が管理する有効状態と既存の権限付与を維持し、新たな権限は付与しません。検査済みパッケージが要求する可能性のある機能、特にワーカーコード、外部接続、シークレット、書き込み操作を確認してください。",
+        "declaredAccessGuidance": "このパッケージが要求する権限を確認してください。",
+        "declaredAccessUpdateGuidance": "現在の権限は維持されます。更新前に追加で許可する権限を確認してください。",
         "noDeclaredAccess": "このパッケージは、プラグインの機能やアクセスを宣言していません。",
         "reviewCarefully": "要確認",
         "declaredCapability": "宣言済みの機能",
         "purpose": {
-          "permissions": "インストール後に、プラグインがユーザーまたは管理者に付与を求める可能性のある権限を一覧表示します。",
+          "permissions": "このパッケージが宣言する権限です。",
           "methods": "プラグインが Redeven に要求できる操作を定義します。機密性の高い操作では確認が必要な場合があります。",
           "capabilityContracts": "プラグインの操作を、ホストが検証した機能契約に関連付けます。",
           "workers": "宣言されたスコープとリソース制限内でプラグインのワーカープロセスコードを実行します。",
@@ -7421,7 +7421,11 @@
         "accessStorage": "プラグイン自身の保存データを使用",
         "accessCredential": "保存済みの認証情報を使用",
         "dataUpgrade": "保存データを更新",
-        "dataUpgradeNotice": "保存データが更新される場合があります。以前のデータは保持されます。"
+        "dataUpgradeNotice": "保存データが更新される場合があります。以前のデータは保持されます。",
+        "installAccess": "プラグインの権限",
+        "installAccessHint": "選択した権限のみを許可します。必要な権限がない場合、一部の機能を開けないことがあります。",
+        "installAndAllow": "インストールして許可",
+        "updateAndAllow": "更新して許可"
       },
       "dataRecovery": {
         "title": "保存データを復元",

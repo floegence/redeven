@@ -58,7 +58,9 @@ and does not reload the plugin frame or start a conversation.
 
 Published isolated author sandbox survives conversation loading. Successful builds auto-apply immutable artifact IDs through normal unsaved-close review; failed builds retain good preview/diagnostics. Selector shows build/version/localized time, moving into More on narrow screens. Historical selection pins exact artifact in authenticated workspace-local storage; Follow latest resumes. Selection never rewrites source. Comment editing, install review, unknown outcomes and hidden workspaces defer automatic changes. Canceled automatic close pins current; failed apply pauses its target. Persist selection before apply; reconcile lost responses without latest fallback or repeated confirmed switches. Serialize arrivals. Every artifact/platform generation gets a fresh container even for equal bytes. Confirmed close followed by failed update rereads authority before reopening; canceled close retains original. Back/Forward await close/persistence.
 
-Primary action is Install, Update for a different displayed artifact, Open for exact installed artifact. Review only displayed immutable bytes against the formal instance; pause automatic preview changes through review/install. Conflicts offer explicit localized Flower repair via outbox, preserving ordinary composer and overflow Open. New builds cannot replace reviewed bytes. Equal metadata/scope/revision cannot restart save feedback. Changed release bytes require higher SemVer. Reload reconciles original installation; unknown blocks replacement, committed install survives inventory failure and later builds update that instance. Only authoritative not_committed permits fresh review. Grants remain separate.
+The primary action is Install, or Update for a different displayed artifact. Review binds displayed immutable bytes and the selected permissions to the formal instance; automatic preview changes pause until review/install ends. The preview has independent grants. For the installed artifact, Open requires current launch authority. Missing access opens trusted permission review in place; policy, disabled and unavailable states retain distinct actions. Recheck inventory before launching. Keep the project, owner and reviewed package identity stable across asynchronous reads. A grant never starts a conversation.
+
+Conflicts offer explicit localized Flower repair via outbox, preserving the composer and installed-instance action. New builds cannot replace reviewed bytes. Equal metadata/scope/revision cannot restart save feedback. Changed release bytes require higher SemVer. Reload reconciles the original installation; unknown blocks replacement, a committed install survives inventory failure, and subsequent builds update that instance. Confirmed absence or a terminal uncommitted result requires fresh review before submission.
 
 ## Visual comments
 
@@ -81,8 +83,10 @@ targets, cancellation, fresh reads after in-flight requests, running-frame
 retention, changed-artifact fencing, reduced motion and localized themes.
 `TestAuthorFlowerBrowser` exercises the real Host and published SDK from zero
 grants through trusted review and automatic first opening, then model selection,
-native actions, mandatory confirmation, reload and mobile presentation with a
-deterministic provider. This fixture does not qualify arbitrary generated plugins.
+native actions, mandatory confirmation, reload and mobile presentation. It also
+cancels installation, confirms the exact selected permissions and completes a
+separate Flower turn on the installed instance with its own model selection and
+a deterministic provider. This fixture does not qualify arbitrary generated plugins.
 
 `PluginCreationAnimation.browser.test.tsx` checks illustration sequencing,
 geometry, randomized die faces and motion preferences. Workspace browser tests

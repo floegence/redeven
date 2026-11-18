@@ -29,7 +29,10 @@ import {
   type AuthorSnapshot,
   type AuthorInstallOperation,
 } from './pluginAuthorApi';
+import { installedPluginLaunchLabel } from './pluginInstalledLaunch';
 import { InspectionReview } from './ExternalPluginInstallDialog';
+import { createInstallPermissionChoices } from './InstallPermissionChoices';
+import { PLUGIN_PACKAGE_DIALOG_CLASS } from './pluginPresentation';
 import { useSettingsPanelHost } from '../../../../../settings_ui/src/SettingsPanelHost';
 import { pluginAuthorSettingsResource, type PluginAuthorSettingsTarget } from './pluginSettingsTarget';
 import { getPluginSurfaceActionState, type PluginSurfaceContextMenuEvent, type PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
@@ -44,7 +47,7 @@ import { PluginCreationPlaceholder } from './PluginCreationPlaceholder';
 import { PluginAuthorPreview } from './PluginAuthorPreview';
 import { PluginAuthorCapabilities } from './PluginAuthorCapabilities';
 import { PluginPreviewAccess } from './PluginPreviewAccess';
-import type { ExternalPluginInspection, PluginSurfaceLaunchTarget } from './pluginTypes';
+import type { ExternalPluginInspection, PluginSurfaceLaunchTarget, PluginInventoryItem } from './pluginTypes';
 import type {
   FlowerComposerDraftCoordinator,
   FlowerComposerDraftSnapshot,
@@ -64,6 +67,7 @@ export type PluginCreationWorkspaceProps = Readonly<{
   onNavigationReady?: (navigate: ((commit: () => unknown) => Promise<boolean>) | undefined) => void;
   onRestartReady?: (save: (() => Promise<string | undefined>) | undefined) => void;
   onSaved: (id: string) => void;
+  installedItems?: readonly PluginInventoryItem[];
   onOpenInstalled?: (pluginInstanceID: string) => Promise<unknown> | unknown;
   onInstalled: (pluginInstanceID: string) => Promise<unknown> | unknown;
   renderFlower: (options: {
@@ -447,6 +451,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [leaving, setLeaving] = createSignal(false);
   const [previewClosed, setPreviewClosed] = createSignal(false);
   const [review, setReview] = createSignal<ExternalPluginInspection>();
+  const installAccess = createInstallPermissionChoices();
   const [reviewArtifact, setReviewArtifact] = createSignal('');
   const [install, setInstall] = createSignal<AuthorInstallOperation>();
   const [installing, setInstalling] = createSignal(false);
@@ -467,6 +472,8 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     installing() ||
     (Boolean(activeInstallRequest()) && !installAbsent() && (!install() || install()?.mutation_outcome === 'unknown'));
   const installedInstance = () => draft()?.installed_plugin_id || (install()?.mutation_outcome === 'committed' && install()?.execution.status === 'completed' ? install()?.execution.plugin_instance_id : undefined);
+  const installedItem = () => props.installedItems?.find(item => item.pluginInstanceID === installedInstance());
+  const installedActionLabel = () => installedPluginLaunchLabel(installedItem(), i18n);
   const currentInstalled = () =>
     install()?.mutation_outcome === 'committed' &&
     install()?.execution.status === 'completed' &&
@@ -881,6 +888,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       const value = await inspectAuthorArtifact(id, artifact.artifact_id);
       if (disposed || artifact.artifact_id !== currentArtifact()?.artifact_id) return;
       setReviewArtifact(artifact.artifact_id);
+      installAccess.review(value.grantable_permissions ?? [], value.intent.action === 'update', installedItem());
       setReview(value);
       const current = draft();
       if (current) setDraft(await getPluginDraft(current.id));
@@ -928,7 +936,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const commit = async () => {
     const value = draft();
     const checked = review();
-    if (!value?.workspace_id || !checked || !props.canManage || applying() || previewClosed() || installationUnsettled()) return;
+    if (!value?.workspace_id || !checked || checked.execution_approval.state === 'policy_blocked' || !props.canManage || installing() || applying() || previewClosed() || installationUnsettled()) return;
     if (reviewArtifact() !== currentArtifact()?.artifact_id) {
       setReview(undefined);
       return;
@@ -948,6 +956,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           checked.inspection_id,
           request,
           value.revision,
+          installAccess.selected(),
         ),
       );
       setDraft(await getPluginDraft(value.id));
@@ -992,27 +1001,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       return;
     }
     if (value?.install_request_id && installAbsent() && value.workspace_id) {
-      setInstalling(true);
-      try {
-        setInstall(
-          await installAuthorArtifact(
-            value.workspace_id,
-            value.install_artifact_id!,
-            value.install_inspection_id!,
-            value.install_request_id,
-            value.revision,
-          ),
-        );
-        setInstallAbsent(false);
-        await observeInstall(value.install_request_id);
-      } catch (e) {
-        if ((e as { mutationOutcome?: string }).mutationOutcome === 'not_committed') {
-          setInstalling(false);
-          await inspect();
-        } else throw e;
-      } finally {
-        setInstalling(false);
-      }
+      await inspect();
     } else if (install()?.request_id === activeInstallRequest() && install()?.mutation_outcome === 'not_committed') {
       await inspect();
     } else if (activeInstallRequest()) {
@@ -1237,13 +1226,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             aria-busy={openingInstalled()}
             onClick={() => void openInstalled()}
           >
-            {i18n.t('common.actions.open')}
+            {installedActionLabel()}
           </Button>
         </Show>
         <Dropdown
           items={[
             ...(narrow() && snapshot()?.artifacts.length ? [{ id: 'versions', label: i18n.t('uiCopy.plugin.creation.previewVersions'), disabled: versionSelectionDisabled(), children: versionItems() }] : []),
-            ...(!currentInstalled() && installedInstance() && props.onOpenInstalled ? [{ id: 'open', label: i18n.t('common.actions.open'), disabled: openingInstalled() }] : []),
+            ...(!currentInstalled() && installedInstance() && props.onOpenInstalled ? [{ id: 'open', label: installedActionLabel(), disabled: openingInstalled() }] : []),
             ...(narrow() && preview() ? [{ id: 'comment', label: i18n.t('uiCopy.plugin.creation.comment') }] : []),
             ...(draft()?.workspace_id ? [{ id: 'capabilities', label: i18n.t('uiCopy.plugin.creation.capabilities.action'), disabled: applying() || previewClosed() }] : []),
             ...(settingsHost && snapshot()?.preview.plugin_instance_id ? [{ id: 'permissions', label: i18n.t('uiCopy.plugin.external.permissions') }] : []),
@@ -1523,11 +1512,21 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           }
         }}
         title={review()?.intent.action === 'update' ? i18n.t('uiCopy.plugin.external.updateTitle', { plugin: title() }) : i18n.t('uiCopy.plugin.creation.review')}
+        class={PLUGIN_PACKAGE_DIALOG_CLASS}
+        footer={<div class="flex w-full flex-wrap justify-end gap-2">
+          <Button variant="ghost" disabled={installing()} onClick={() => setReview(undefined)}>{i18n.t('common.actions.cancel')}</Button>
+          <Button loading={installing()} disabled={applying() || previewClosed() || installationUnsettled() || review()?.execution_approval.state === 'policy_blocked'} onClick={() => void commit()}>
+            {i18n.t(installAccess.selected().length
+              ? review()?.intent.action === 'update' ? 'uiCopy.plugin.external.updateAndAllow' : 'uiCopy.plugin.external.installAndAllow'
+              : review()?.intent.action === 'update' ? 'uiCopy.plugin.external.confirmUpdate' : 'uiCopy.plugin.creation.confirmInstall')}
+          </Button>
+        </div>}
       >
         <Show when={review()}>
           {(value) => (
             <InspectionReview
               inspection={value()}
+              access={installAccess} disabled={installationUnsettled()}
               operation={value().intent.action === 'update' ? 'update' : 'install'}
             />
           )}
@@ -1535,11 +1534,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         <Show when={pendingArtifact()}>
           <p class="my-3 text-xs text-muted-foreground">{i18n.t('uiCopy.plugin.creation.changesNotice')}</p>
         </Show>
-        <Button class="mt-4 w-full" disabled={applying() || previewClosed() || installationUnsettled()} onClick={() => void commit()}>
-          {installing()
-            ? i18n.t('uiCopy.plugin.creation.installUnknown')
-            : i18n.t(review()?.intent.action === 'update' ? 'uiCopy.plugin.external.confirmUpdate' : 'uiCopy.plugin.creation.confirmInstall')}
-        </Button>
       </Dialog>
     </section>
   );

@@ -40,7 +40,7 @@ it('submits the exact inspection and refreshes after the mutation', async () => 
   const { props } = mount(); await ready();
   document.querySelector<HTMLButtonElement>('[data-plugin-update-submit]')!.click();
   await vi.waitFor(() => expect(document.querySelector('[data-plugin-update-complete]')).not.toBeNull());
-  expect(props.onCommitExternal).toHaveBeenCalledExactlyOnceWith(inspection, expect.any(AbortSignal));
+  expect(props.onCommitExternal).toHaveBeenCalledExactlyOnceWith(inspection, expect.any(AbortSignal), []);
   expect(props.onRefresh).toHaveBeenCalledTimes(1);
 });
 it('rejects a changed management revision before submitting', async () => {
@@ -49,6 +49,15 @@ it('rejects a changed management revision before submitting', async () => {
   document.querySelector<HTMLButtonElement>('[data-plugin-update-submit]')!.click();
   expect(props.onCommitExternal).not.toHaveBeenCalled();
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('target changed');
+});
+it('requires opt-in for additional access when updating and binds it to the reviewed candidate', async () => {
+  const checked = { ...inspection, grantable_permissions: ['agent.conversation.read', 'agent.conversation.execute'] };
+  const { props } = mount({ onInspect: vi.fn(async () => checked) }); await ready();
+  const choices = Array.from(document.querySelectorAll<HTMLInputElement>('[data-install-permission-choices] input'));
+  expect(choices.map(choice => choice.checked)).toEqual([false, false]);
+  choices[1]!.click();
+  document.querySelector<HTMLButtonElement>('[data-plugin-update-submit]')!.click();
+  await vi.waitFor(() => expect(props.onCommitExternal).toHaveBeenCalledExactlyOnceWith(checked, expect.any(AbortSignal), ['agent.conversation.execute']));
 });
 it('discards an inspection response after the review is canceled', async () => {
   let resolve!: (value: ExternalPluginInspection) => void;

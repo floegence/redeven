@@ -1,5 +1,10 @@
 import type { I18nHelpers } from '../i18n';
 
+export function humanizeTechnicalIdentifier(value: string): string {
+  const normalized = value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[._:/@-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return normalized ? normalized.charAt(0).toLocaleUpperCase() + normalized.slice(1) : value;
+}
+
 /** Product copy for supported contracts, never permission classification. */
 export function capabilityPermissionCopy(id: string, i18n: I18nHelpers) {
   switch (id) {

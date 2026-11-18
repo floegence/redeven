@@ -67,8 +67,8 @@ importers:
         specifier: 0.101.50
         version: 0.101.50(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
       '@floegence/redevplugin-ui':
-        specifier: 3.34.0
-        version: 3.34.0
+        specifier: 3.35.0
+        version: 3.35.0
       '@fontsource-variable/inter':
         specifier: ^5.2.8
         version: 5.2.8
@@ -607,11 +607,11 @@ packages:
     version: 0.8.2
     engines: {node: '>=26.0.0 <27'}
 
-  '@floegence/redevplugin-contracts@3.34.0':
-    resolution: {integrity: sha512-tkX+OOnFnaB/YExSE7em62nw/XjgRvrq2FLMq6HkeUIhu03BoxinLFLNX8VhgZJ2WUwKvma8KkhpsKfyUQHm/w==}
+  '@floegence/redevplugin-contracts@3.35.0':
+    resolution: {integrity: sha512-lSyths+DodtulsG1kuZqG2lNvuj1zvW/Mn6HKmIBp7jC61acQNGSe1rHG3LsEbYxmm8ai0x7a8ny0sNr4H/qyg==}
 
-  '@floegence/redevplugin-ui@3.34.0':
-    resolution: {integrity: sha512-pA0SgO5G2PSQOGu2BETGbhzNbOCY4t++/YuQuqkAyByuAoh+Vla0kzAsSzUayqs3DhxQqq7ea2SGsanjie0rLQ==}
+  '@floegence/redevplugin-ui@3.35.0':
+    resolution: {integrity: sha512-tWlRRaXWBblQFaUGYS7aF0pVeR7ARaoqSKb5++xvkvZPuAdwysTg5h7/QEj4MPQC46+T7vV2cvJ6CBj7TEZwvg==}
 
   '@fontsource-variable/inter@5.2.8':
     resolution: {integrity: sha512-kOfP2D+ykbcX/P3IFnokOhVRNoTozo5/JxhAIVYLpea/UBmCQ/YWPBfWIDuBImXX/15KH+eKh4xpEUyS2sQQGQ==}
@@ -3414,11 +3414,11 @@ snapshots:
 
   '@floegence/redeven-service-templates@https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz': {}
 
-  '@floegence/redevplugin-contracts@3.34.0': {}
+  '@floegence/redevplugin-contracts@3.35.0': {}
 
-  '@floegence/redevplugin-ui@3.34.0':
+  '@floegence/redevplugin-ui@3.35.0':
     dependencies:
-      '@floegence/redevplugin-contracts': 3.34.0
+      '@floegence/redevplugin-contracts': 3.35.0
       '@noble/hashes': 2.4.0
 
   '@fontsource-variable/inter@5.2.8': {}

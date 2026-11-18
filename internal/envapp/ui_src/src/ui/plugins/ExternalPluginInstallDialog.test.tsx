@@ -214,6 +214,18 @@ async function flush(): Promise<void> {
 }
 
 describe('ExternalPluginInstallDialog', () => {
+  it.each([true, false])('submits only the access selected on the final review (keep Flower: %s)', async keepFlower => {
+    const inspected = { ...inspection(), grantable_permissions: ['agent.conversation.execute', 'workspace.read'] };
+    const props = renderDialog({ onInspect: vi.fn(async () => inspected) });
+    typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
+    button('Review package').click(); await flush();
+    const choices = Array.from(document.querySelectorAll<HTMLInputElement>('[data-install-permission-choices] input'));
+    expect(choices.map(choice => [choice.value, choice.checked])).toEqual(inspected.grantable_permissions.map(id => [id, true]));
+    choices[1]!.click(); if (!keepFlower) choices[0]!.click();
+    expect(props.onCommit).not.toHaveBeenCalled();
+    button(keepFlower ? 'Install and allow' : 'Install plugin').click(); await flush();
+    expect(props.onCommit).toHaveBeenCalledExactlyOnceWith(inspected, expect.any(AbortSignal), keepFlower ? ['agent.conversation.execute'] : []);
+  });
   it('passes the exact market source and digests to platform inspection', async () => {
     const catalog = { ...OFFICIAL_PLUGIN_CATALOG_SEED[0]!, sourceKind: 'community' as const };
     const item = { inventoryKey: 'catalog:test', pluginID: catalog.pluginID, displayName: catalog.displayName, officialCatalog: catalog } as PluginInventoryItem;
@@ -567,7 +579,7 @@ describe('ExternalPluginInstallDialog', () => {
 
       install.click();
       await flush();
-      expect(props.onCommit).toHaveBeenCalledWith(inspected, expect.any(AbortSignal));
+      expect(props.onCommit).toHaveBeenCalledWith(inspected, expect.any(AbortSignal), []);
     },
   );
 
@@ -888,9 +900,9 @@ describe('ExternalPluginInstallDialog', () => {
     expect(controlText(highlights)).not.toContain('Protected access');
     const report = document.querySelector<HTMLDetailsElement>('[data-external-plugin-report]')!;
     expect(report.open).toBe(false);
-    expect(controlText(report)).toContain('permissions the plugin may ask');
+    expect(controlText(report)).toContain('Permissions declared by this package');
     expect(controlText(report)).toContain('declared external destinations');
-    expect(controlText(report)).toContain('Installing does not grant permissions');
+    expect(controlText(report)).toContain('Review the access requested by this package');
     expect(controlText(report)).not.toContain('A fresh installation grants');
     const permissionDisclosure = [...document.querySelectorAll<HTMLDetailsElement>('[data-external-plugin-security-declarations] > details')]
       .find((details) => controlText(details.querySelector('summary'))?.includes('Permissions'));
@@ -948,7 +960,7 @@ describe('ExternalPluginInstallDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     button('Retry').click();
     await flush();
-    expect(onCommit).toHaveBeenNthCalledWith(2, inspected, expect.any(AbortSignal));
+    expect(onCommit).toHaveBeenNthCalledWith(2, inspected, expect.any(AbortSignal), []);
   });
 
   it('distinguishes a confirmed not-committed failure from an unknown outcome', async () => {

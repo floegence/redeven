@@ -6,6 +6,8 @@ import { commands, page } from 'vitest/browser';
 import { FloeConfigProvider } from '@floegence/floe-webapp-core';
 import { bindSessionHTTP } from '../services/sessionHTTP';
 import { I18nProvider } from '../i18n';
+import type { PluginCreationWorkspaceProps } from './PluginCreationWorkspace';
+import type { PluginInventoryItem } from './pluginTypes';
 import { PluginCreationWorkspace } from './PluginCreationWorkspace';
 import { SettingsPanelContext } from '../../../../../settings_ui/src/SettingsPanelHost';
 import { pluginAuthorSettingsResource } from './pluginSettingsTarget';
@@ -73,7 +75,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' });
 });
-function mount(canManage = true, settingsOpen = vi.fn()) {
+function mount(canManage = true, settingsOpen = vi.fn(), options: Partial<PluginCreationWorkspaceProps> = {}) {
   const [visible, setVisible] = createSignal(true);
   let embedded!: FlowerEmbeddedConversation;
   const onBack = vi.fn();
@@ -87,6 +89,7 @@ function mount(canManage = true, settingsOpen = vi.fn()) {
         <I18nProvider>
         <SettingsPanelContext.Provider value={{ open: settingsOpen, close: () => {}, target: () => null, present: () => false, register: () => () => {} }}>
           <PluginCreationWorkspace
+            {...options}
             draftCoordinator={createFlowerComposerDraftCoordinator()}
             draftID="draft-1"
             canManage={canManage}
@@ -561,7 +564,7 @@ it.each(['rename', 'delete', 'rename_empty'])('completes %s after a new draft fi
     else await expect.element(page.getByRole('heading', { name: 'Renamed draft', exact: true })).toBeVisible();
   } finally { finish?.(); }
 });
-it('requests a fresh review after an installation is authoritatively not committed', async () => {
+it.each(['not_committed', 'execution_not_found'])('requests a fresh review without reinstalling after %s', async outcome => {
   draft = {
     ...baseDraft,
     install_request_id: 'rejected-install',
@@ -576,6 +579,7 @@ it('requests a fresh review after an installation is authoritatively not committ
       artifacts: [{ artifact_id: 'artifact-1', version: '0.1.0', stages: [] }],
       preview: { artifact_id: 'artifact-1', generation: 1 },
     } });
+    if (path.endsWith('/installation') && outcome === 'execution_not_found') return Response.json({ error: { code: outcome, message: 'Absent request' } }, { status: 404 });
     if (path.endsWith('/installation')) return Response.json({ data: {
       request_id: 'rejected-install', mutation_outcome: 'not_committed',
       execution: { status: 'failed', error: { message: 'Review expired' } },
@@ -590,7 +594,7 @@ it('requests a fresh review after an installation is authoritatively not committ
   releaseHTTP?.();
   releaseHTTP = bindSessionHTTP({ fetch, events: async function* () {} });
   mount();
-  await expect.element(page.getByText('Review expired', { exact: true })).toBeVisible();
+  await expect.element(page.getByText(outcome === 'execution_not_found' ? 'Absent request' : 'Review expired', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.poll(() => inspections).toEqual([{ artifact_id: 'artifact-1' }]);
   expect(fetch.mock.calls.some(([input]) => String(input).endsWith('/install'))).toBe(false);
@@ -768,4 +772,23 @@ it('opens capability inspection and uses its observed preview for settings', asy
   await page.getByRole('button', { name: 'View permissions', exact: true }).click();
   expect(settingsOpen).toHaveBeenCalledExactlyOnceWith({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'inspected-preview' }) });
   expect(vi.mocked(fetch).mock.calls.filter(([input]) => /grant|install|surface\/open/u.test(String(input)))).toHaveLength(0);
+});
+
+it('reviews installed access instead of advertising Open when permission blocks startup', async () => {
+  draft = { ...baseDraft, install_request_id: 'accepted', install_artifact_id: 'artifact-1', installed_plugin_id: 'installed-1' };
+  const original = globalThis.fetch;
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith('/status')) return Response.json({ data: { artifacts: [{ artifact_id: 'artifact-1', version: '0.1.0', stages: [] }], preview: { artifact_id: 'artifact-1', generation: 1 } } });
+    if (String(input).endsWith('/installation')) return Response.json({ data: { request_id: 'accepted', mutation_outcome: 'committed', execution: { status: 'completed', plugin_instance_id: 'installed-1' } } });
+    return original(input, init);
+  });
+  releaseHTTP?.(); releaseHTTP = bindSessionHTTP({ fetch, events: async function* () {} });
+  const onOpenInstalled = vi.fn();
+  const item = { pluginInstanceID: 'installed-1', lifecycleState: 'enabled', attentionReason: 'permission_required' } as PluginInventoryItem;
+  mount(true, vi.fn(), { installedItems: [item], onOpenInstalled });
+  await expect.element(page.getByRole('button', { name: 'Review required permissions', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Open', exact: true })).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Review required permissions', exact: true }).click();
+  expect(onOpenInstalled).toHaveBeenCalledExactlyOnceWith('installed-1');
+  expect(document.querySelector('[role="alert"]')).toBeNull();
 });

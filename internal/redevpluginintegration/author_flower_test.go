@@ -327,6 +327,7 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 	}
 	var calls, nativeResults atomic.Int32
 	var selectedModelUsed atomic.Bool
+	var installedCall atomic.Value
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Model string           `json:"model"`
@@ -343,10 +344,13 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 		}
 		hasResult := false
 		wantsApproval := false
+		installedTurn := false
+		installedResult := false
 		for _, m := range body.Input {
 			if m["type"] == "message" && m["role"] == "user" {
 				raw, _ := json.Marshal(m)
 				wantsApproval = bytes.Contains(raw, []byte("confirmed preview change"))
+				installedTurn = installedTurn || bytes.Contains(raw, []byte("Read the installed document"))
 				hasResult = false
 			}
 			if m["type"] == "function_call_output" {
@@ -354,6 +358,9 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 				raw, _ := json.Marshal(m)
 				if bytes.Contains(raw, []byte("browser-document-observed")) {
 					nativeResults.Add(1)
+					if id, ok := installedCall.Load().(string); ok && m["call_id"] == id {
+						installedResult = true
+					}
 				}
 			}
 		}
@@ -370,10 +377,18 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 				method, _ = tool["name"].(string)
 			}
 		}
-		output := []any{map[string]any{"type": "message", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": "preview-reply-verified browser-document-observed"}}}}
+		reply := "preview-reply-verified browser-document-observed"
+		if installedResult && body.Model == "deepseek-v4-pro" {
+			reply = "installed-reply-verified browser-document-observed"
+		}
+		output := []any{map[string]any{"type": "message", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": reply}}}}
 		if !hasResult && method != "" {
+			if installedTurn && body.Model == "deepseek-v4-pro" {
+				installedCall.Store(fmt.Sprintf("preview-call-%d", requestNumber))
+			}
 			output = []any{map[string]any{"type": "function_call", "id": fmt.Sprintf("preview-tool-%d", requestNumber), "call_id": fmt.Sprintf("preview-call-%d", requestNumber), "name": method, "arguments": args}}
 		}
+		t.Logf("fixture call=%d model=%s installed=%t tool_output=%t installed_result=%t", requestNumber, body.Model, installedTurn, hasResult, installedResult)
 		w.Header().Set("Content-Type", "text/event-stream")
 		raw, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"id": fmt.Sprintf("preview-reply-%d", requestNumber), "status": "completed", "output": output}})
 		fmt.Fprintf(w, "data: %s\n\n", raw)

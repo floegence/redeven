@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin package and runtime lifecycle
 tags: [architecture, plugins, release, runtime]
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-11-17"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ GitHub repositories may expose several plugins through `.redevplugin/index.json`
 
 Review binds exact inspected bytes, intended instance/revision, owner and session. Submission uses one request ID and the released durable `StartInspectedInstall` API. A lost response queries that same request; it never invents a replacement operation. The Shell restores owner-scoped receipts, including first-install failures with no inventory row. Closing Plugin Center does not stop observation; changing the authenticated owner cancels and clears it.
 
-Execution status and mutation outcome are distinct. A committed outcome requires inventory reconciliation even if final execution reports failure. Unknown outcomes stay read-only. A definite failure requires a fresh review; the UI never silently erases retained data, grants access, or retries uncertain effects. Installation enables the plugin while missing grants remain separate action-level authorization boundaries.
+Execution status and mutation outcome are distinct. A committed outcome requires inventory reconciliation even if final execution reports failure. Unknown outcomes stay read-only. A definite failure requires fresh review. The Host commits only the approved subset of the inspection's grantable permissions in the installation transaction. Empty selection installs without adding grants; preview grants never carry over. The request ID binds the reviewed selection.
 
 ## Updates
 
@@ -25,7 +25,7 @@ Manual checks inspect the installed original source. GitHub provenance uses immu
 
 Automatic updates are an explicit per-installation preference, off by default. While an authorized session is active, Redeven checks enabled installations after a bounded delay and at bounded intervals. It uses the same original-source inspection and durable installation path, only when the Host reports automatic eligibility: a higher version, same source and unchanged security declarations. New capabilities require manual review. Uploaded packages have no automatic remote source. No synthetic session, unattended host scheduler, or new product persistence entity is introduced.
 
-Before automatic submission, owner-scoped durable receipts are reconciled. Pending or unknown operations prevent replay; a previous failed attempt at the same candidate requires review. Surface shutdown and inventory reconciliation use the existing placement coordinator. Neither automatic nor manual update grants permissions or overrides user-disabled state.
+Before automatic submission, owner-scoped durable receipts are reconciled. Pending or unknown operations prevent replay; a previous failed attempt at the same candidate requires review. Surface shutdown and inventory reconciliation use the existing placement coordinator. Updates preserve applicable grants, denials, policy and disabled state. Only manual review may select additional grants; automatic updates cannot add them.
 
 ## Retained data and downgrade
 

@@ -7371,13 +7371,13 @@
         "manifestHash": "매니페스트 SHA-256",
         "entriesHash": "항목 SHA-256",
         "declaredAccess": "선언된 접근 범위",
-        "declaredAccessGuidance": "설치만으로 권한이 부여되지는 않습니다. 설치 후 접근 권한을 관리할 수 있습니다.",
-        "declaredAccessUpdateGuidance": "업데이트하면 Host가 관리하는 활성화 상태와 기존 권한 부여가 유지되며 새 권한은 추가되지 않습니다. 검사된 패키지가 요청할 수 있는 기능, 특히 워커 코드, 외부 연결, 비밀 정보, 쓰기 작업을 확인하세요.",
+        "declaredAccessGuidance": "이 패키지가 요청하는 접근 권한을 확인하세요.",
+        "declaredAccessUpdateGuidance": "기존 권한은 유지됩니다. 업데이트하기 전에 추가로 허용할 권한을 확인하세요.",
         "noDeclaredAccess": "이 패키지는 플러그인 기능이나 접근 권한을 선언하지 않습니다.",
         "reviewCarefully": "주의 깊게 검토",
         "declaredCapability": "선언된 기능",
         "purpose": {
-          "permissions": "설치 후 플러그인이 사용자 또는 관리자에게 부여를 요청할 수 있는 권한을 나열합니다.",
+          "permissions": "이 패키지가 선언한 권한입니다.",
           "methods": "플러그인이 Redeven에 요청할 수 있는 작업을 정의하며, 민감한 작업은 확인이 필요할 수 있습니다.",
           "capabilityContracts": "플러그인 작업을 호스트가 검증한 기능 계약에 연결합니다.",
           "workers": "선언된 범위와 리소스 제한 안에서 플러그인 워커 코드를 실행합니다.",
@@ -7421,7 +7421,11 @@
         "accessStorage": "플러그인 자체 저장 데이터 사용",
         "accessCredential": "저장된 인증 정보 사용",
         "dataUpgrade": "저장된 데이터 업그레이드",
-        "dataUpgradeNotice": "저장된 데이터가 업그레이드될 수 있습니다. 이전 데이터는 보존됩니다."
+        "dataUpgradeNotice": "저장된 데이터가 업그레이드될 수 있습니다. 이전 데이터는 보존됩니다.",
+        "installAccess": "플러그인 권한",
+        "installAccessHint": "선택한 권한만 허용합니다. 필수 권한이 없으면 일부 기능을 열 수 없습니다.",
+        "installAndAllow": "설치 및 허용",
+        "updateAndAllow": "업데이트 및 허용"
       },
       "dataRecovery": {
         "title": "보관된 데이터 복원",

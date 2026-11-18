@@ -7375,13 +7375,13 @@
         "manifestHash": "SHA-256 do manifesto",
         "entriesHash": "SHA-256 das entradas",
         "declaredAccess": "Acesso declarado",
-        "declaredAccessGuidance": "A instalação não concede permissões. Gerencie o acesso após instalar.",
-        "declaredAccessUpdateGuidance": "Uma atualização mantém o estado de ativação gerenciado pelo host e as permissões já concedidas, sem conceder novas permissões. Revise o que o pacote inspecionado poderá solicitar, especialmente código de processos auxiliares, conexões externas, segredos e operações de gravação.",
+        "declaredAccessGuidance": "Confira o acesso solicitado por este pacote.",
+        "declaredAccessUpdateGuidance": "As permissões atuais são mantidas. Confira as permissões adicionais antes de atualizar.",
         "noDeclaredAccess": "Este pacote não declara capacidades nem acessos de plugin.",
         "reviewCarefully": "Revisar com atenção",
         "declaredCapability": "Capacidade declarada",
         "purpose": {
-          "permissions": "Lista as permissões que o plugin poderá pedir a você ou à administração após a instalação.",
+          "permissions": "Permissões declaradas por este pacote.",
           "methods": "Define as operações que o plugin pode solicitar ao Redeven; operações sensíveis podem exigir confirmação.",
           "capabilityContracts": "Vincula as operações do plugin a contratos de capacidade verificados pelo host.",
           "workers": "Executa o código dos processos auxiliares do plugin dentro do escopo e dos limites de recursos declarados.",
@@ -7425,7 +7425,11 @@
         "accessStorage": "Usar os próprios dados salvos",
         "accessCredential": "Usar credenciais salvas",
         "dataUpgrade": "Atualizar os dados salvos",
-        "dataUpgradeNotice": "Os dados salvos podem ser atualizados. Os dados anteriores serão preservados."
+        "dataUpgradeNotice": "Os dados salvos podem ser atualizados. Os dados anteriores serão preservados.",
+        "installAccess": "Permissões do plugin",
+        "installAccessHint": "Somente as permissões selecionadas serão concedidas. Sem o acesso necessário, alguns recursos podem ficar indisponíveis.",
+        "installAndAllow": "Instalar e permitir",
+        "updateAndAllow": "Atualizar e permitir"
       },
       "dataRecovery": {
         "title": "Restaurar dados preservados",

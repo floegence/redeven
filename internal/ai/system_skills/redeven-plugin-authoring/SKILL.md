@@ -305,6 +305,8 @@ the resulting package. Keep source and final deliverables at the user-selected
 project or destination and report the checks that actually ran. Installation in
 Redeven goes through Plugin Center's inspect, review, and confirm flow. Ordinary
 plugin packages require no signature or publisher registration. Wait for the
-durable installation receipt before reporting success. Installation, execution
-permissions, and automatic-update consent remain separate; creating a plugin
-grants none of them implicitly.
+durable installation receipt before reporting success. The trusted install dialog
+lets the user allow specific permissions for the installed instance; never copy
+preview grants or add an application-owned Flower permission switch. A receipt is
+not proof of launch or a successful Flower turn. Recheck the installed instance
+and distinguish missing access from model configuration or a failed invocation.

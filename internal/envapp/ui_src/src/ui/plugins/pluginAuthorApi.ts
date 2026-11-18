@@ -109,11 +109,13 @@ export const installAuthorArtifact = (
   inspectionID: string,
   requestID: string,
   revision: number,
+  approvedPermissions: readonly string[] = [],
 ) =>
   request<AuthorInstallOperation>(id, 'install', {
     artifact_id: artifactID,
     inspection_id: inspectionID,
     request_id: requestID,
+    ...(approvedPermissions.length ? { approved_permissions: approvedPermissions } : {}),
     revision,
   });
 export const queryAuthorInstall = (id: string, requestID: string) =>

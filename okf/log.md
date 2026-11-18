@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-17: Documented permission selection during installation and exact installed-instance launch review, including empty selections and update consent.
+
 - 2026-11-17: Fixed run-node inspection by composing file routing before adapter guards; unified thread file/project navigation without a legacy mode flag. Removed retired runtime directory modes; documented one-time thread/MCP preparation, offline automation/service relocation, explicit terminal storage and shared device-root resolution.
 
 - 2026-11-17: Keep decoded comment screenshots interactive from their entrance frame; qualify delayed-frame drags, rapid repeated selection and immediate input release on exit.

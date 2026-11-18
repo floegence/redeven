@@ -51,7 +51,7 @@ Canonical repository rules. Keep this file within 100 lines, including headings 
 
 ## Ownership And Localization
 
-- Consume published upstream artifacts; use the [ReDevPlugin host boundary](okf/architecture/redevplugin-boundary.md) for plugin integration. Slug-only source/release identity, versioned author references and canonical capability inspection belong to ReDevPlugin; Redeven owns author-tool wiring, product notes and exact-instance settings navigation. Shared UI, terminal, template-format and Floret mechanics belong to their owning repositories; Redeven implements thin product adapters.
+- Consume published upstream artifacts; use the [ReDevPlugin host boundary](okf/architecture/redevplugin-boundary.md) for plugin integration. ReDevPlugin owns slug-only identity, author references, capability inspection and atomic installation grants; Redeven owns author-tool wiring, consent UI and exact-instance navigation. Shared UI, terminal, template-format and Floret mechanics belong to their owning repositories; Redeven implements thin product adapters.
 - Never add sibling source imports, Go `replace`, local package links, or copied upstream implementations. Temporary debugging workspaces/overlays must be untracked, task-owned, and removed before committing or formal validation against published releases with `GOWORK=off`.
 - Redeven migrates only its own databases, automatically before service readiness, through contiguous atomic verified migrations. Preserve released lineages and user records; reject unsupported inputs unchanged and keep upstream stores opaque.
 - Maintain repository content and commits in English; non-English belongs only to scoped localization resources, declared README translations, and language-sensitive fixtures.

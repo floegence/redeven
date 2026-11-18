@@ -7375,13 +7375,13 @@
         "manifestHash": "SHA-256 del manifiesto",
         "entriesHash": "SHA-256 de las entradas",
         "declaredAccess": "Acceso declarado",
-        "declaredAccessGuidance": "La instalación no concede permisos. Gestiona el acceso después de instalar.",
-        "declaredAccessUpdateGuidance": "Una actualización conserva el estado de activación gestionado por el host y los permisos existentes, sin conceder otros nuevos. Revisa qué puede solicitar el paquete inspeccionado, especialmente código de procesos de trabajo, conexiones externas, secretos y operaciones de escritura.",
+        "declaredAccessGuidance": "Revisa el acceso que solicita este paquete.",
+        "declaredAccessUpdateGuidance": "Se conservan los permisos actuales. Revisa los permisos adicionales antes de actualizar.",
         "noDeclaredAccess": "Este paquete no declara capacidades ni accesos del plugin.",
         "reviewCarefully": "Revisar con atención",
         "declaredCapability": "Capacidad declarada",
         "purpose": {
-          "permissions": "Enumera los permisos que el plugin puede pedirte a ti o a la administración después de instalarlo.",
+          "permissions": "Permisos declarados por este paquete.",
           "methods": "Define las operaciones que el plugin puede solicitar a Redeven; las operaciones sensibles pueden requerir confirmación.",
           "capabilityContracts": "Vincula las operaciones del plugin a contratos de capacidades verificados por el host.",
           "workers": "Ejecuta el código de los procesos de trabajo del plugin dentro del ámbito y los límites de recursos declarados.",
@@ -7425,7 +7425,11 @@
         "accessStorage": "Usar sus propios datos guardados",
         "accessCredential": "Usar credenciales guardadas",
         "dataUpgrade": "Actualizar los datos guardados",
-        "dataUpgradeNotice": "Los datos guardados pueden actualizarse. Se conservarán los datos anteriores."
+        "dataUpgradeNotice": "Los datos guardados pueden actualizarse. Se conservarán los datos anteriores.",
+        "installAccess": "Permisos del complemento",
+        "installAccessHint": "Solo se concederán los permisos seleccionados. Sin los permisos necesarios, algunas funciones podrían no estar disponibles.",
+        "installAndAllow": "Instalar y permitir",
+        "updateAndAllow": "Actualizar y permitir"
       },
       "dataRecovery": {
         "title": "Restaurar datos conservados",
