@@ -242,7 +242,7 @@ vi.mock("../services/sessionHTTP", () => ({
         state.creates.push(JSON.parse(options.body!));
         await state.createWait;
         if (state.createError) throw new Error("Create response unavailable");
-        state.saved = JSON.parse(options.body!).definition;
+        state.saved = { ...JSON.parse(options.body!).definition, working_directory: '' };
         return { ...workflow, definition: state.saved };
       }
       return state.archived ? [] : [workflow];
@@ -3547,14 +3547,29 @@ it.each(["read-only", "disconnected"] as const)("does not admit recovery for a %
  expect(retry).not.toHaveBeenCalled();
 });
 
+it('opens a previously rejected draft without saving its retired directory before Flower', async () => {
+  const definition = { ...starterDefinition('news', key => automationText('en-US', key), 'provider/model', ''), title: 'Morning research' };
+  definition.nodes = definition.nodes.slice(0, 2);
+  state.saved = definition;
+  localStorage.setItem('acceptance:automation-draft:flow', JSON.stringify({revision: 1, base: definition, definition: {...definition, working_directory:'/retired'}}));
+  await mount(1200, true, false);
+  await expect.element(page.getByRole('button', {name:'Save', exact:true})).not.toBeInTheDocument();
+  await page.getByRole('button', {name:'Design with Flower', exact:true}).click();
+  expect(await state.flowerSurface!.prepareTurnRoute('retry')).toMatch(/\/workflows\/flow\/designer-turns$/);
+  expect(state.creates).toHaveLength(0); expect(state.editRequests).toHaveLength(0);
+});
+
 it("retains local draft edits while retiring their physical storage setting", async () => {
   const definition = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research" };
   definition.nodes = [{ id: "research", title: "Research", kind: "task", instruction: "Gather evidence" }, { id: "finish", title: "Finish", kind: "task", depends_on: ["research"] }];
   state.saved = definition;
-  localStorage.setItem("acceptance:automation-draft:flow", JSON.stringify({ revision: 1, base: { ...definition, output_directory: "/old-runs" }, definition: { ...definition, title: "My retained draft", output_directory: "/old-runs" } }));
+  state.saved.working_directory = '';
+  localStorage.setItem("acceptance:automation-draft:flow", JSON.stringify({ revision: 1, base: { ...definition, output_directory: "/old-runs" }, definition: { ...definition, title: "My retained draft", working_directory: '/retired', output_directory: "/old-runs" } }));
   await mount(1200, true, false);
   const cached = JSON.parse(localStorage.getItem("acceptance:automation-draft:flow")!);
   expect(cached.definition.title).toBe("My retained draft");
   expect(cached.definition).not.toHaveProperty("output_directory");
   expect(cached.base).not.toHaveProperty("output_directory");
+  await page.getByRole('button', {name:'Save', exact:true}).click();
+  expect(state.editRequests.at(-1)?.operations.map(op => op.path)).toEqual(['/title']);
 });

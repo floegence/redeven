@@ -122,7 +122,12 @@ vi.mock("../services/sessionHTTP", () => ({
         default_directory: "/work",
       };
     if (path.endsWith("/workflows")) {
-      if (options.method === "POST") { fixture.creates++; fixture.definition = JSON.parse(options.body!).definition; return { ...workflow, definition: fixture.definition }; }
+      if (options.method === "POST") {
+        fixture.creates++;
+        // Format 2 clears retired host paths and serializes the historical field even when omitted.
+        fixture.definition = { ...JSON.parse(options.body!).definition, working_directory: '' };
+        return { ...workflow, definition: fixture.definition };
+      }
       return [workflow];
     }
     if (path.endsWith("/workflows/news")) return workflow;

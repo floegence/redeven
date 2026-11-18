@@ -107,7 +107,7 @@ import { AutomationStarterIcon } from "./AutomationStarterIcon";
 import { AutomationAuthorization, type AuthorizationTool } from "./AutomationAuthorization";
 import { automationAuthorizationMessages } from "./automationAuthorizationMessages";
 import { automationText } from "./messages";
-import { definitionEdits, type EditOperation, type EditReceipt, type DefinitionChange } from "./definitionEdits";
+import { definitionEdits, equivalentValue, type EditOperation, type EditReceipt, type DefinitionChange } from "./definitionEdits";
 import { AutomationChangeList } from "./AutomationChangeList";
 import { automationEditMessages } from "./automationEditMessages";
 import { AutomationVersions, type PublishedVersion } from "./AutomationVersions";
@@ -135,9 +135,13 @@ const terminal = (state: string) =>
   ["completed", "failed", "partial", "canceled"].includes(state);
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 function editableDefinition(value: Definition): Definition {
-  const draft = clone(value) as Definition & { output_directory?: unknown };
+  const draft = { ...value } as Definition & { output_directory?: unknown };
   delete draft.output_directory;
+  if (draft.format === 2) delete draft.working_directory;
   return draft;
+}
+function sameEditableDefinition(a?: Definition, b?: Definition) {
+  return a && b ? equivalentValue(editableDefinition(a), editableDefinition(b)) : a === b;
 }
 
 export function AutomationWorkspace(props: AutomationWorkspaceProps) {
@@ -408,7 +412,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   });
   const dirty = createMemo(
     () =>
-      JSON.stringify(flow()?.definition) !== JSON.stringify(draft()) ||
+      !sameEditableDefinition(flow()?.definition, draft()) ||
       Object.values(jsonErrors()).some(Boolean),
   );
   const runnable = createMemo(() => !!flow()?.published_version && flow()?.published_revision === flow()?.revision && !dirty() && !conflict() && !starterSession());
@@ -565,7 +569,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     } | null;
     setBaseRevision(cached?.revision ?? item.revision);
     setDraftBase(cached?.base ? editableDefinition(cached.base) : cached?.revision && cached.revision!==item.revision ? undefined : clone(item.definition));
-    setDraft(editableDefinition(cached?.definition ?? item.definition));
+    setDraft(editableDefinition(clone(cached?.definition ?? item.definition)));
     const openingDefinition = JSON.stringify(draft());
     setAllowedTools(item.plugin ? "" : item.definition.format === 2 ? "web_search_pages, web_fetch, file_read, image_read, file_write, file_present" : "web_search_pages, web_fetch");
     setVersionsOpen(false);
@@ -765,7 +769,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         const saved = await request<Workflow>("/workflows", { request_id: intent.request_id, definition: intent.definition });
         if (!disposed && flow()?.id === current.id) {
           writeUIStorageJSON(composerKey(saved.id), editorID());
-          batch(() => { setStarterSession(undefined); setFlow(saved); setBaseRevision(saved.revision); setDraftBase(clone(saved.definition)); });
+          batch(() => {
+            setStarterSession(undefined); setFlow(saved); setBaseRevision(saved.revision); setDraftBase(clone(saved.definition));
+            if (sameEditableDefinition(draft(), intent.definition)) setDraft(editableDefinition(clone(saved.definition)));
+          });
           removeUIStorageItem(starterKey(intent.kind));
           const layoutPrefix = `${props.storageKey}:automation-view:`;
           for (const key of resolveUIStorage().keys().filter(key => key.startsWith(`${layoutPrefix}${editorID()}:`))) {
@@ -781,7 +788,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     try {
       if (value.format===2 && !current.plugin) {
         if (!pendingEdit()) {
-          const operations=definitionEdits(draftBase()??current.definition,value);
+          const operations=definitionEdits(editableDefinition(draftBase()??current.definition),editableDefinition(value));
           if (!operations.length) {setDraft(clone(current.definition));writeUIStorageJSON(cacheKey(current.id),null);return current;}
           setPendingEdit({workflow:current.id,definition:clone(value),request:{request_id:crypto.randomUUID(),expected_revision:baseRevision(),summary:editCopy().canvasEdit,operations}});
           writeUIStorageJSON(`${props.storageKey}:automation-edit:${current.id}`,pendingEdit());
@@ -1128,23 +1135,23 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   async function publish() {
     if (!flow() || !props.canWrite || conflict()) return;
-    const reviewed = JSON.stringify(draft());
+    const reviewed = draft();
     const sequence = grantSequence;
     if (starterSession()) await save();
     if (disposed || sequence !== grantSequence || !props.canWrite) return;
-    if (reviewed !== JSON.stringify(draft())) throw new Error(t("dirty"));
+    if (!sameEditableDefinition(reviewed, draft())) throw new Error(t("dirty"));
     const owner = flow()!;
     const tools = allowedTools().split(",").map(value => value.trim()).filter(Boolean);
     const expiresAt = new Date(`${expires()}T23:59:59`).toISOString();
     const validation = await request<ValidationIssue[]>(
       `/workflows/${owner.id}/validate`, { definition: draft() });
     if (disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
-    if (reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
+    if (!sameEditableDefinition(reviewed, draft()) || !props.canWrite) throw new Error(t("dirty"));
     setIssues(validation);
     if (validation.length) return;
     const current = dirty() ? await save() : flow();
     if (!current || disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
-    if (dirty() || reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
+    if (dirty() || !sameEditableDefinition(reviewed, draft()) || !props.canWrite) throw new Error(t("dirty"));
     try {
       await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt, export_directory: exportDirectory() || undefined });
     } catch (error) {
@@ -1153,7 +1160,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     }
     const latest = await request<Workflow>(`/workflows/${current.id}`);
     if (disposed || flow()?.id !== owner.id) return;
-    const editedDuringPublish = reviewed !== JSON.stringify(draft());
+    const editedDuringPublish = !sameEditableDefinition(reviewed, draft());
     batch(() => {
       setFlow(latest);
       setBaseRevision(latest.revision);
