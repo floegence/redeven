@@ -136,7 +136,7 @@ func (a *agentConversationAdapter) Invoke(ctx context.Context, req capability.In
 		return capability.Result{}, conversationError("CONVERSATION_UNAVAILABLE")
 	}
 	defer release()
-	result, err := service.InvokePluginFlower(leaseCtx, meta, req)
+	result, err := service.InvokePluginFlowerSurface(leaseCtx, meta, req, req.Execution.SurfaceLifetime)
 	if err != nil {
 		return capability.Result{}, mapConversationError(err)
 	}
@@ -145,6 +145,10 @@ func (a *agentConversationAdapter) Invoke(ctx context.Context, req capability.In
 
 func (a *agentConversationAdapter) observe(ctx context.Context, meta *session.Meta, req capability.Invocation) (capability.Result, error) {
 	text := func(key string) string { value, _ := req.Arguments[key].(string); return value }
+	// This carrier stores published frames. Temporary views use direct, bounded reads.
+	if strings.HasPrefix(text("conversation_id"), "pft_") {
+		return capability.Result{}, conversationError("CONVERSATION_PROTOCOL_UNSUPPORTED")
+	}
 	client := req.Execution.TargetMethod == "agent.conversation.client.observe"
 	if client && text("protocol") != ai.PluginFlowerClientProtocol {
 		return capability.Result{}, conversationError("CONVERSATION_PROTOCOL_UNSUPPORTED")
@@ -405,6 +409,7 @@ func (h *pluginFlowerNativeHost) InvokeConfirmed(ctx context.Context, meta *sess
 
 func conversationError(code string) error {
 	messages := map[string]string{
+		"CONVERSATION_CLOSED":      "Conversation has ended",
 		"AGENT_ROLE_NOT_DECLARED":  "Agent role is not declared in this package",
 		"CONVERSATION_UNAVAILABLE": "Conversation is unavailable", "CONVERSATION_CONFLICT": "Conversation revision or request conflicts",
 		"CONVERSATION_AUTHORIZATION_REQUIRED": "Conversation requires authorization", "CONVERSATION_OUTCOME_UNKNOWN": "The original operation outcome is unknown",
@@ -418,6 +423,9 @@ func conversationError(code string) error {
 }
 
 func mapConversationError(err error) error {
+	if errors.Is(err, ai.ErrPluginConversationClosed) {
+		return conversationError("CONVERSATION_CLOSED")
+	}
 	if errors.Is(err, agentconversation.ErrRoleNotDeclared) {
 		return conversationError("AGENT_ROLE_NOT_DECLARED")
 	}

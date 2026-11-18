@@ -18,7 +18,7 @@ import { matchSupportedLocale } from '../envapp/ui_src/src/ui/i18n/resolveLocale
 import { SettingsPanelContext, type SettingsPanelHost } from '../settings_ui/src/SettingsPanelHost';
 import './view.css';
 
-type MountInput = { binding_id: string; conversation_id: string; protocol: string; preset: 'official'; appearance: 'embedded' | 'page'; history: boolean };
+type MountInput = { binding_id: string; conversation_id: string; lifetime?: 'temporary'; protocol: string; preset: 'official'; appearance: 'embedded' | 'page'; history: boolean };
 // The requesting plugin and the official view load separate SDK bundles.
 function isDismissedReview(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'errorCode' in error && error.errorCode === 'PLUGIN_CONFIRMATION_REJECTED'
@@ -34,7 +34,8 @@ function parseInput(raw: unknown): MountInput {
 
 export async function mount(options: CapabilityViewMount): Promise<CapabilityView> {
   const input = parseInput(options.input);
-  const transport = createPluginFlowerTransport(options.bridge, input.binding_id, options.signal);
+  const [ended, setEnded] = createSignal(false);
+  const transport = createPluginFlowerTransport(options.bridge, input.binding_id, options.signal, input.lifetime === 'temporary' ? input.conversation_id : undefined, () => setEnded(true));
   const { adapter: baseAdapter, threadID } = await createPluginFlowerSurfaceAdapter({ transport, bindingID: input.binding_id, conversationID: input.conversation_id, signal: options.signal });
   const adapter = createPluginFlowerExports(baseAdapter, options.bridge, options.signal);
   const initialContext = options.bridge.context();
@@ -43,13 +44,14 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
   const initialDictionary = await loadEnvAppDictionary(initialLocale);
   options.signal.throwIfAborted();
   const generation = await adapter.resolveStorageGeneration!();
-  const key = `${input.binding_id}:${generation}`;
+  const key = `${input.lifetime === 'temporary' ? input.conversation_id : input.binding_id}:${generation}`;
   const draftErrors: unknown[] = [];
   let reportDraftError = (error: unknown) => { draftErrors.push(error); };
   const draftPersistence = await createPluginFlowerDrafts(transport, options.signal, error => reportDraftError(error));
   const ownedCoordinator = draftPersistence.coordinator;
   const outbox = await createPluginFlowerOutbox(transport, options.signal);
   const stopBeforeClose = options.bridge.onBeforeClose(async () => {
+    if (input.lifetime === 'temporary') return true;
     try { await outbox.flushPersistence(); }
     catch (error) { reportDraftError(error); return false; }
     return draftPersistence.flush();
@@ -116,6 +118,7 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
         close: () => {}, target: () => null, present: configurationPending, register: () => () => {},
       };
       return <SettingsPanelContext.Provider value={settingsHost}>
+        <Show when={!ended()} fallback={<div class="m-auto p-4 text-sm text-muted-foreground" role="status" data-flower-conversation-ended>{i18n().t('uiCopy.pluginFlower.conversationEnded')}</div>}>
         <FlowerSurface restoredTransportOutbox={outbox} adapter={adapter} copy={copy()} draftCoordinator={ownedCoordinator} settingsRevision={settingsRevision}
           filesystemScopeKey={key} threadListPreferenceScope={key} presentation="full" historyNavigation={input.history}
           focusThreadRequest={{ request_id: `mount:${input.conversation_id}`, thread_id: threadID }}
@@ -131,6 +134,7 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
           setMCPInsertion(undefined);
         }} />}</Show>
         <NotificationContainer />
+        </Show>
       </SettingsPanelContext.Provider>;
     }
     return <FloeProvider themeTarget={container} config={{ storage: { enabled: false }, theme: { defaultTheme: initialContext.appearance.color_scheme, tokens: { shared: tokens() } } }}><Content /></FloeProvider>;

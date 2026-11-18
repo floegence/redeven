@@ -168,6 +168,7 @@ type installedConversationFixture struct {
 	installed    string
 	gateway      host.CallMethodRequest
 	receiver     host.SurfaceMethodsRequest
+	dispose      host.DisposeSurfaceRequest
 }
 
 type installedConversationOptions struct {
@@ -349,6 +350,7 @@ func openGrantedConversationSurface(t *testing.T, f *installedConversationFixtur
 	receiver.ReceiverID = registered.ReceiverID
 	receiver.Methods = nil
 	f.platform = platform
+	f.dispose = host.DisposeSurfaceRequest{SurfaceInstanceID: bootstrap.SurfaceInstanceID, BridgeNonce: bootstrap.BridgeNonce}
 	f.gateway = host.CallMethodRequest{PluginInstanceID: r.PluginInstanceID, SurfaceInstanceID: receiver.SurfaceInstanceID, BridgeChannelID: receiver.BridgeChannelID, GatewayToken: gateway.GatewayToken}
 	f.receiver = receiver
 }
@@ -376,6 +378,111 @@ func (f *installedConversationFixture) call(method string, params map[string]any
 	var result map[string]any
 	err = json.Unmarshal(raw, &result)
 	return result, err
+}
+
+func TestInstalledPluginFlowerTemporaryWindowEndsOnSurfaceDisposal(t *testing.T) {
+	const move, reply = "private-test-move-F7-9eed", "private-test-reply-D4-5e43"
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintf(w, `data: {"type":"response.completed","response":{"id":"answer","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":%q}]}]}}`+"\n\n", reply)
+	}))
+	defer provider.Close()
+	var root string
+	f := newInstalledConversationFixtureWith(t, config.AIProvider{ID: "fixture", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}, "fixture", installedConversationOptions{configure: func(o *Options) { root = o.StateDir }})
+	b, err := f.call("agent.conversation.bind", map[string]any{"object_key": "game", "profile": map[string]any{"id": "opponent", "instructions": "Play", "methods": []string{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := func(lifetime string) any {
+		t.Helper()
+		v, err := f.call("agent.conversation.open", map[string]any{"binding_id": b["binding_id"], "key": "board", "lifetime": lifetime})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v["conversation_id"]
+	}
+	durable, first := open("persistent"), open("temporary")
+	if first == durable || open("temporary") != first {
+		t.Fatal("window identity")
+	}
+	args := map[string]any{"binding_id": b["binding_id"], "conversation_id": first}
+	if _, err := f.call("agent.conversation.send", map[string]any{"binding_id": b["binding_id"], "conversation_id": first, "text": move, "request_id": "one-move"}); err != nil {
+		t.Fatal(err)
+	}
+	read := map[string]any{"binding_id": b["binding_id"], "conversation_id": first}
+	seen := false
+	for deadline := time.Now().Add(20 * time.Second); !seen && time.Now().Before(deadline); {
+		page, err := f.call("agent.conversation.events.read", read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range page["events"].([]any) {
+			event := item.(map[string]any)
+			read["after"] = event["cursor"]
+			raw, _ := json.Marshal(event)
+			seen = seen || bytes.Contains(raw, []byte(reply))
+		}
+	}
+	if !seen {
+		t.Fatal("no temporary reply on the installed bridge")
+	}
+	if _, err := f.call("agent.conversation.observe", args); err == nil {
+		t.Fatal("durable event queue admitted a temporary conversation")
+	}
+	if err := f.platform.DisposeSurface(f.ctx, f.dispose); err != nil {
+		t.Fatal(err)
+	}
+	records, err := f.platform.ListPlugins(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range records {
+		if r.PluginInstanceID == f.installed {
+			openGrantedConversationSurface(t, f, f.platform, r)
+			break
+		}
+	}
+	if fresh := open("temporary"); fresh == first {
+		t.Fatal("reopened deleted window")
+	}
+	get := f.gateway
+	get.Method, get.Params = "agent.conversation.get", args
+	if _, err := f.platform.CallPluginMethod(f.ctx, get); err == nil {
+		t.Fatal("stale handle survived disposal")
+	} else if business, ok := host.AsValidatedCapabilityBusinessError(err); !ok || business.Code != "CONVERSATION_CLOSED" {
+		t.Fatalf("stale handle: %v", err)
+	}
+	if open("persistent") != durable {
+		t.Fatal("disposal affected durable conversation")
+	}
+	var control, flower bool
+	if err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.Contains(d.Name(), ".sqlite") {
+			return err
+		}
+		control = control || d.Name() == "control.sqlite"
+		flower = flower || d.Name() == "floret_threads.sqlite"
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, marker := range []string{move, reply} {
+			if bytes.Contains(raw, []byte(marker)) {
+				return fmt.Errorf("temporary content written to %s", path)
+			}
+			// Match an interior base64 fragment for every possible alignment.
+			for offset := 0; offset < 3; offset++ {
+				span := (len(marker) - offset) / 3 * 3
+				encoded := base64.StdEncoding.EncodeToString([]byte(marker[offset : offset+span]))
+				if bytes.Contains(raw, []byte(encoded)) {
+					return fmt.Errorf("encoded temporary content written to %s", path)
+				}
+			}
+		}
+		return nil
+	}); err != nil || !control || !flower {
+		t.Fatalf("database inspection: control=%v flower=%v err=%v", control, flower, err)
+	}
 }
 
 func TestInstalledPluginFlowerExecutesNativeMethodAndKeepsHistoryScoped(t *testing.T) {

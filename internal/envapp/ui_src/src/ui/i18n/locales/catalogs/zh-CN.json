@@ -7969,6 +7969,7 @@
       "shellDescription": "新建运行时终端会话时使用的默认 Shell 可执行文件。"
     },
     "pluginFlower": {
+      "conversationEnded": "此对话已结束。",
       "reviewUnavailable": "未能确认设置，请重新打开面板查看当前设置。",
       "title": "插件中的 Flower",
       "scope": "这些设置仅用于此插件功能。",

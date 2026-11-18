@@ -11,9 +11,7 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/version"
 )
 
-const authorFlowerGuide = `Use agent.temporary.reply({text, history}, {signal}) for game moves: final text only, no stored thread or task directory. Omit history if the board is complete; limit 32 pairs/128 KiB. Set a bounded model timeout. Use conversations.open for tools, files or saved history, never as an automatic fallback.
-Custom model picker: clientRead binding.describe; use ready models.directory.models and each reasoning_capability. Read conversation_preferences; clientWrite preferences.patch with {expected_revision: prefs.revision, model_id: id, reasoning: {model_id: id, selection: {level}}} in input_json. Omit unsupported controls. Reread on conflict. These defaults apply to temporary replies and new conversations. Trusted agent.reviewConfiguration returns saved or cancelled.
-Use isAgentConversationBusinessError(error) and details.business_error_code. Inspect preview.latest_rejection for the failed method. Fix undeclared roles or binding conflicts in source. Review only confirmed missing permissions for this instance. Never replay unknown outcomes.`
+const authorFlowerGuide = `temporary.reply is one-shot. Use isAgentConversationBusinessError; inspect preview.latest_rejection for the failed method.`
 
 // Product notes complement the released reference, not its SDK/permission rules.
 const pluginAuthorHostGuide = `Redeven supports scoped Flower conversations and its official embedded view in installed plugins and author previews when the capability adapter is configured. Inspect the current preview to confirm its actual registration and method declarations. The author's chat model and full-access mode do not grant plugin authority.

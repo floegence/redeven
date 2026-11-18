@@ -7973,6 +7973,7 @@
       "shellDescription": "Exécutable shell par défaut utilisé pour les nouvelles sessions de terminal de l’environnement d’exécution."
     },
     "pluginFlower": {
+      "conversationEnded": "Cette conversation est terminée.",
       "reviewUnavailable": "Impossible de confirmer les réglages. Rouvrez le panneau pour vérifier les valeurs actuelles.",
       "title": "Flower pour ce plug-in",
       "scope": "Ces choix s’appliquent uniquement à cette fonctionnalité du plug-in.",

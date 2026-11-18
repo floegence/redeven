@@ -7973,6 +7973,7 @@
       "shellDescription": "Ejecutable de shell predeterminado para las nuevas sesiones de terminal del entorno de ejecución."
     },
     "pluginFlower": {
+      "conversationEnded": "Esta conversación ha terminado.",
       "reviewUnavailable": "No se han podido confirmar los ajustes. Vuelve a abrir el panel para comprobar los valores actuales.",
       "title": "Flower para este plugin",
       "scope": "Estas opciones solo se aplican a esta función del plugin.",

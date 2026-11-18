@@ -544,6 +544,72 @@
       "review_note": "Persists MCP configuration and bounded discovery metadata only. Atomic v1-to-v2 migration preserves credentials, revisions, tool identity, and original bytes on failure. Icons are catalog presentation, never model or execution authority; Floret retains canonical thread lifecycle and effects."
     },
     {
+      "path": "internal/ai/plugin_conversation_window.go",
+      "sha256": "e1068346961402d72b738e82fb5e0cb899ff75d5c26f189b2543d60028dd0f59",
+      "sink_kinds": [
+        "file",
+        "json_file"
+      ],
+      "review_status": "reviewed",
+      "owner": "Redeven plugin Flower host",
+      "authority": "product_resource",
+      "data_classes": [
+        "Temporary tool workspace"
+      ],
+      "tables": [
+        "a"
+      ],
+      "codecs": [
+        "encoding/json.Marshal",
+        "encoding/json.MarshalIndent"
+      ],
+      "dtos": [
+        "[]any{platformPreferenceScope(meta), meta.PlatformAIGatewayURL, meta.PlatformAIEntitlementVersion, meta.PlatformAIGrant}",
+        "[]string{meta.UserPublicID, meta.EndpointID, meta.NamespacePublicID, canvas, plugin.BindingID}",
+        "[]string{meta.UserPublicID, meta.EndpointID, meta.NamespacePublicID}",
+        "[]string{owner.User, owner.Environment, owner.Installation, bindingID, conversationID}",
+        "args",
+        "cached.provider",
+        "component",
+        "create",
+        "data",
+        "details",
+        "diagnostic",
+        "doc",
+        "envelope",
+        "fields",
+        "frozen",
+        "initial",
+        "input",
+        "input.Context",
+        "inv.Arguments[\"profile\"]",
+        "item",
+        "item.Thread",
+        "metadata",
+        "out",
+        "payload",
+        "projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt)",
+        "provider",
+        "public",
+        "queryArgs",
+        "req",
+        "result",
+        "scope",
+        "selected",
+        "selection",
+        "stableFacts",
+        "struct {\n\tCode\t\tstring\t\t\t\t\t`json:\"code\"`\n\tTimeout\t\t*flprovider.RequestTimeoutDetails\t`json:\"timeout\"`\n\tOriginal\t*flprovider.FailureDetails\t\t`json:\"original,omitempty\"`\n}{runErrorCodeProviderRequestTimeout, failure.ProviderTimeout, original}",
+        "struct {\n\tproviderFailureDiagnostic\n\tBodyText\t*string\t`json:\"original_body_text,omitempty\"`\n}{d, bodyText}",
+        "struct {\n\twire\n\tModelContext\t\t*flruntime.ThreadModelContext\t`json:\"model_context\"`\n\tContextUsage\t\t*FlowerContextUsage\t\t`json:\"context_usage\"`\n\tContextCompactions\t[]FlowerContextCompaction\t`json:\"context_compactions\"`\n\tTimelineDecorations\t[]FlowerTimelineDecoration\t`json:\"timeline_decorations\"`\n\tCurrent\t\t\tjson.RawMessage\t\t\t`json:\"current,omitempty\"`\n\tSubagentCurrent\t\tjson.RawMessage\t\t\t`json:\"subagent_current,omitempty\"`\n\tUpdate\t\t\tjson.RawMessage\t\t\t`json:\"update,omitempty\"`\n\tSubagentUpdate\t\tjson.RawMessage\t\t\t`json:\"subagent_update,omitempty\"`\n}{value.wire, context.ModelContext, context.ContextUsage, context.ContextCompactions, context.TimelineDecorations, current, subagentCurrent, update, subagentUpdate}",
+        "taskForkSource{ThreadID: sourceID, SourceItemID: item}",
+        "update",
+        "value",
+        "value.approval",
+        "values"
+      ],
+      "review_note": "Creates and removes the window-owned scratch directory. Conversation, event, draft and thread stores are in memory; tool effects outside this directory retain their normal authorization."
+    },
+    {
       "path": "internal/ai/run.go",
       "sha256": "c0b2e0c91046a362c1d6b95f65c9777e1e87a36bb2afa03c7432176ec140e3df",
       "sink_kinds": [

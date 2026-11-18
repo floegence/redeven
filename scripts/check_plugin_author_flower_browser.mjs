@@ -10,6 +10,11 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, loc
 const sdk = JSON.parse(await readFile(new URL('../internal/envapp/ui_src/node_modules/@floegence/redevplugin-ui/package.json', import.meta.url), 'utf8'));
 const report = { passed: false, sdkVersion: sdk.version, scope: 'Author preview and installed instance, published SDK, official Flower view and deterministic provider', assertions: [] };
 const errors = [];
+async function qualifyTemporary(frame) {
+  const check = frame.getByRole('button', { name: 'Check game session', exact: true });
+  await check.click();
+  await expect(check).toHaveAttribute('data-result', 'passed', { timeout: 30000 });
+}
 const surfaceOpens = [];
 const settleMotion = locator => locator.evaluate(async element => {
   await Promise.all(element.getAnimations({ subtree: true }).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {})));
@@ -77,6 +82,8 @@ try {
   await frame.getByRole('button', { name: 'Temporary reply', exact: true }).click();
   await expect(frame.getByRole('button', { name: 'preview-reply-verified browser-document-observed', exact: true })).toBeVisible();
   report.assertions.push('The published SDK renders a temporary model reply in the exact preview');
+  await qualifyTemporary(frame);
+  report.assertions.push('Author preview opens and remounts a temporary game, invalidates stale handles after close, starts fresh and retains its saved conversation');
   const configurationPanel = page.locator('[data-plugin-flower-configuration]');
   const configure = frame.getByRole('button', { name: 'Configure model', exact: true });
   const writes = [];
@@ -219,6 +226,8 @@ try {
   await installedFrame.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(installedFrame.locator('.flower-chat-transcript')).toContainText('installed-reply-verified browser-document-observed', { timeout: 45000 });
   const installedThread = await installedFrame.locator('[data-flower-selected-thread-id]').getAttribute('data-flower-selected-thread-id');
+  await qualifyTemporary(installedFrame);
+  report.assertions.push('The installed package exercises the same temporary conversation and official view lifetime');
   assert.ok(installedThread && installedThread !== thread);
   await page.screenshot({ path: reportFile.replace('.json', '-installed-flower.png') });
   report.assertions.push('Cancel does not install; install and allow admits exactly the reviewed set; the distinct formal instance opens, saves its own model and completes a Flower turn');

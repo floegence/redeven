@@ -80,14 +80,20 @@ exact contract pin, method declarations and permission requirements; Redeven's
 host notes explain trusted configuration and preview navigation. These references
 describe available capabilities, not user requests or permission grants.
 
-For short-lived text interactions, use the Redeven `flower` section of the
-agent-conversation guide for temporary replies and their limits. Keep game
-history in view memory; use saved threads when the user needs persistence or
-the official view. Classify the original SDK error before formatting it. An
-empty blocker list is not a successful bind, send, or reply.
+For a game, open one temporary conversation per game. Keep the handle across
+moves and settings changes; stop interrupts the current turn, close ends the
+game. Use the same custom or official view for either lifetime. Handle closure
+separately from lost connectivity; never replay an uncertain move. Reserve
+temporary.reply for a single text exchange. Classify SDK errors before formatting
+them; an empty blocker list is not a successful bind, send, or reply.
 
-For an in-plugin model and reasoning picker, use the binding directory and
-revision-checked preferences described in the host guide. For a trusted panel,
+For an in-plugin model and reasoning picker, use `clientRead` with
+`binding.describe`: list ready `models.directory.models` and each model's
+`reasoning_capability`. Read `conversation_preferences`; use `clientWrite`
+with `preferences.patch` and `{expected_revision: prefs.revision, model_id: id,
+reasoning: {model_id: id, selection: {level}}}` in `input_json`. Omit unsupported
+controls; reread on conflict. These defaults apply to one-shot replies and new
+conversations. For a trusted panel,
 use `agent.reviewConfiguration`; cancellation is a normal exit. Verify closing
 the panel without saving and saving separately. Never interpret a transport
 timeout as cancellation or retry an uncertain write.
