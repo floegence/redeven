@@ -7629,6 +7629,7 @@
         "removeRegion": "Bereich {number} entfernen",
         "addRegion": "Bereich hinzufügen",
         "addRegionHint": "Klicken oder ziehen, um diesem Kommentar einen Bereich hinzuzufügen.",
+        "writeComment": "Kommentieren",
         "previewAccess": {
           "permission": {
             "title": "Die Vorschau benötigt Berechtigungen",

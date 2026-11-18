@@ -1254,6 +1254,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         />
         </div>
           <PluginCommentToolbar active={commentMode()} captured={Boolean(commentDraft().capture)}
+            canWrite={!commentOpen() && !commentCapturing()} onWrite={() => selectSavedComment(activeComment(), activeRegion())}
             count={commentCount()} busy={commentSending()} canUndo={commentUndo().length > 0 && !commentCapturing()} canRedo={commentRedo().length > 0 && !commentCapturing()}
             onReview={() => { collectingRegions = false; setCommentReviewOpen(true); setCommentOpen(true); }}
             onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments} />

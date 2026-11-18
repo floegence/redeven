@@ -7625,6 +7625,7 @@
         "removeRegion": "範囲 {number} を削除",
         "addRegion": "範囲を追加",
         "addRegionHint": "クリックまたはドラッグして、このコメントに範囲を追加します。",
+        "writeComment": "コメントを書く",
         "previewAccess": {
           "permission": {
             "title": "プレビューには権限が必要です",

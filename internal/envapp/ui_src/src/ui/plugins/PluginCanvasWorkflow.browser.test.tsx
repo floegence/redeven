@@ -705,6 +705,41 @@ it('cancels an in-flight first screenshot and rejects its late result', async ()
   expect(document.querySelector('[role="alert"]')).toBeNull();
 });
 
+it.each([320, 1280])('returns from seven drawn regions to the same comment from the toolbar at %ipx', async width => {
+  await page.viewport(width, 800);
+  const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1);
+  if (width < 720) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  selectionEvent(host, 'select', true);
+  const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
+  await editor.fill('Align these tiles');
+  const original = (await loadPluginComment(id))!;
+  const frame = host.querySelector('iframe')!.getBoundingClientRect().toJSON();
+  const place = (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number; end: { x: number; y: number } }) => Promise<void> }).selectPluginScreenshotPoint;
+  for (let i = 0; i < 6; i++) {
+    const x = .06 + i * .14;
+    await place({ x, y: .9, end: { x: x + .08, y: .82 } });
+  }
+  await expect.poll(() => host.querySelectorAll('.plugin-comment-frozen-canvas [data-annotation-index]').length).toBe(7);
+  await expect.poll(() => document.querySelector('.plugin-snapshot-comment')).toBeNull();
+  const toolbar = page.getByRole('region', { name: 'Comment mode', exact: true });
+  const resume = toolbar.getByRole('button', { name: 'Write comment', exact: true });
+  await expect.element(resume).toBeVisible();
+  expect(resume.element().textContent).toContain('Write comment');
+  expect(toolbar.element().getBoundingClientRect().height).toBe(width < 720 ? 48 : 44);
+  expect(host.querySelector('iframe')!.getBoundingClientRect().toJSON()).toEqual(frame);
+  (toolbar.getByRole('button', { name: 'Review comments (1)' }).element() as HTMLButtonElement).focus();
+  await userEvent.keyboard('{Tab}');
+  await expect.element(resume).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(editor).toHaveFocus();
+  await expect.element(editor).toHaveValue('Align these tiles');
+  await expect.element(page.getByRole('button', { name: 'Select region 7', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect((await loadPluginComment(id))!.comments.map(c => c.id)).toEqual([original.comments[0].id]);
+  await page.getByRole('button', { name: 'Ask Flower to change', exact: true }).click();
+  await expect.poll(() => submit.mock.calls[0]?.[0].prompt).toBe('[1, 2, 3, 4, 5, 6, 7] Align these tiles');
+});
+
 it('groups successive regions under one description and undoes region changes without losing that text', async () => {
   const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1); await selectFrozen(host);
   const first = (await loadPluginComment(id))!;
@@ -764,7 +799,7 @@ it.each(['de-DE', 'fr-FR', 'ru-RU', 'zh-CN'] as const)('keeps comment recovery c
     expect(rect.left).toBeGreaterThanOrEqual(0); expect(rect.right).toBeLessThanOrEqual(320);
   }
   expect(toolbar.getBoundingClientRect().height).toBe(48);
-  expect(toolbar.querySelector('.plugin-comment-count')!.getBoundingClientRect().right)
+  expect(toolbar.querySelector('.plugin-comment-write')!.getBoundingClientRect().right)
     .toBeLessThanOrEqual(toolbar.querySelector('.plugin-comment-actions')!.getBoundingClientRect().left);
 });
 

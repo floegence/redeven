@@ -1,5 +1,5 @@
 import { Show, type JSX } from 'solid-js';
-import { MessageSquare, MousePointer2, Redo2, Undo2, X } from 'lucide-solid';
+import { MessageSquare, MousePointer2, Pencil, Redo2, Undo2, X } from 'lucide-solid';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { useI18n } from '../i18n';
 
@@ -37,7 +37,9 @@ export function PluginCommentEntry(props: { available: boolean; busy: boolean; h
 export function PluginCommentToolbar(props: PluginCommentActionsProps & {
   active: boolean;
   captured: boolean;
+  canWrite: boolean;
   count: number;
+  onWrite: () => void;
   onReview: () => void;
 }): JSX.Element {
   const i18n = useI18n();
@@ -46,8 +48,12 @@ export function PluginCommentToolbar(props: PluginCommentActionsProps & {
     <div class="plugin-comment-toolbar-status">
         <Show when={!props.captured}><MousePointer2 size={14} /></Show>
         <strong class="plugin-comment-mode-name">{i18n.t(props.captured ? 'uiCopy.plugin.creation.screenshotReview' : 'uiCopy.plugin.creation.commentMode')}</strong>
-        <Show when={props.captured}><button type="button" class="plugin-comment-count" title={i18n.t('uiCopy.plugin.creation.reviewComments', { count: props.count })} onClick={props.onReview} disabled={props.busy}
-          aria-label={i18n.t('uiCopy.plugin.creation.reviewComments', { count: props.count })}><MessageSquare size={13} /><span>{props.count}</span></button></Show>
+        <Show when={props.captured}>
+          <button type="button" class="plugin-comment-count" title={i18n.t('uiCopy.plugin.creation.reviewComments', { count: props.count })} onClick={props.onReview} disabled={props.busy}
+            aria-label={i18n.t('uiCopy.plugin.creation.reviewComments', { count: props.count })}><MessageSquare size={13} /><span>{props.count}</span></button>
+          <Button size="sm" variant="secondary" icon={Pencil} class="plugin-comment-write" data-visible={props.canWrite}
+            inert={!props.canWrite} disabled={props.busy} onClick={props.onWrite}>{i18n.t('uiCopy.plugin.creation.writeComment')}</Button>
+        </Show>
     </div>
     <div class="plugin-comment-toolbar-buttons">
         <PluginCommentActions {...props} />

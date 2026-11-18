@@ -141,6 +141,8 @@
 .plugin-comment-count { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; width: 44px; height: 28px; border-radius: var(--floe-radius-control); cursor: pointer; }
 .plugin-comment-count > span, .plugin-comment-entry-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--foreground); background: var(--muted); }
 .plugin-comment-count:hover { background: var(--floe-state-hover); }
+.plugin-comment-write { white-space: nowrap; transition: opacity var(--floe-duration-fast) var(--floe-ease-out), background-color var(--floe-duration-fast) var(--floe-ease-out); }
+.plugin-comment-write[data-visible='false'] { opacity: 0; pointer-events: none; }
 .plugin-comment-count:focus-visible, .plugin-comment-group-strip > button:focus-visible, .plugin-comment-list li > button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .plugin-comment-guidance { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); width: max-content; padding: 8px 11px; border-radius: 8px; color: var(--muted-foreground); background: var(--popover); border: 1px solid var(--floe-line); box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 5%, transparent); font-size: 11px; pointer-events: none; }
 .plugin-comment-guidance > svg { flex: none; color: var(--foreground); }
@@ -241,7 +243,7 @@
 .plugin-comment-guidance[data-floating-presence='entering'], .plugin-comment-guidance[data-floating-presence='exiting'] { opacity: 0; translate: 0 3px; }
 .floe-prompt-card-positioner:has(.plugin-snapshot-comment) { transition: left var(--floe-duration-fast) var(--floe-ease-out), top var(--floe-duration-fast) var(--floe-ease-out); }
 @media (prefers-reduced-motion: reduce) {
-  .plugin-creation-standard-toolbar, .plugin-comment-toolbar, .plugin-comment-hover, .plugin-comment-guidance, .plugin-comment-frozen-canvas, .floe-prompt-card-positioner:has(.plugin-snapshot-comment) { transition: none; }
+  .plugin-creation-standard-toolbar, .plugin-comment-toolbar, .plugin-comment-write, .plugin-comment-hover, .plugin-comment-guidance, .plugin-comment-frozen-canvas, .floe-prompt-card-positioner:has(.plugin-snapshot-comment) { transition: none; }
 }
 
 /* Each selected region appears once in the card and shares its comment text. */

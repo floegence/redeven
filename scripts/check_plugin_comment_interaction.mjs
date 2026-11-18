@@ -287,6 +287,23 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await page.locator('.plugin-comment-toolbar').evaluate(element => getComputedStyle(element).transitionDuration), '0s');
   report.assertions.push('Chinese product flow submits two comments for three regions with one-to-many marker mapping, original/annotated hashes and per-region DOM hints; reduced-motion and stable toolbar geometry remain intact');
+  await drag(initial, .32, .45, .44, .57);
+  await expect(canvas).toBeAttached();
+  const frozen = await canvas.boundingBox();
+  for (let i = 0; i < 6; i++) {
+    const x = .06 + i * .14;
+    await drag(frozen, x, .88, x + .08, .79);
+  }
+  await expect(canvas.locator('[data-annotation-index]')).toHaveCount(7);
+  await expect(card).toHaveCount(0);
+  const write = page.getByRole('button', { name: '写评论', exact: true });
+  await expect(write).toHaveCSS('opacity', '1');
+  await page.screenshot({ path: evidence.replace('.json', '-write-zh-CN.png') });
+  await write.click();
+  await expect(card.locator('textarea')).toBeFocused();
+  await expect(card.locator('.plugin-comment-region-chip')).toHaveCount(7);
+  await expect(page.locator('.plugin-comment-count')).toHaveText('1');
+  report.assertions.push('After seven rectangles the labeled toolbar action reopens one focused compact editor with all seven regions');
   assert.deepEqual(report.errors, []);
   report.passed = true;
 } catch (error) {

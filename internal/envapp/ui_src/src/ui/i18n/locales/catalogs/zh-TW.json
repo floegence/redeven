@@ -7625,6 +7625,7 @@
         "removeRegion": "移除區域 {number}",
         "addRegion": "新增區域",
         "addRegionHint": "點擊或框選，將更多區域加入這則評論。",
+        "writeComment": "撰寫評論",
         "previewAccess": {
           "permission": {
             "title": "預覽需要授權",

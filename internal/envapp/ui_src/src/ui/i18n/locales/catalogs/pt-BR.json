@@ -7629,6 +7629,7 @@
         "removeRegion": "Remover área {number}",
         "addRegion": "Adicionar área",
         "addRegionHint": "Clique ou arraste para adicionar uma área a este comentário.",
+        "writeComment": "Comentar",
         "previewAccess": {
           "permission": {
             "title": "A prévia precisa de permissão",
