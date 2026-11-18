@@ -636,7 +636,11 @@ it('adds a comment directly on the frozen preview and reopens an existing number
   await expect.element(page.getByRole('button', { name: 'Send comments (2)', exact: true })).toBeDisabled();
   await page.getByRole('textbox', { name: 'What would you like Flower to change?' }).fill('Second target');
   await page.getByRole('button', { name: 'Close comment', exact: true }).click();
-  await page.elementLocator(document.querySelector('.plugin-comment-frozen-canvas [data-annotation-index="0"] text')!).click();
+  const image = host.querySelector('.plugin-comment-frozen-canvas svg')!.getBoundingClientRect();
+  const pin = host.querySelector('.plugin-comment-frozen-canvas [data-annotation-index="0"] rect[data-annotation-marker]')!.getBoundingClientRect();
+  await (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number }) => Promise<void> }).selectPluginScreenshotPoint({
+    x: (pin.x + pin.width / 2 - image.x) / image.width, y: (pin.y + pin.height / 2 - image.y) / image.height,
+  });
   await expect.element(page.getByRole('textbox', { name: 'What would you like Flower to change?' })).toHaveValue('First target');
   await expect.element(page.getByRole('button', { name: 'Send comments (2)', exact: true })).toBeEnabled();
   const draft = (await loadPluginComment(id))!;
@@ -714,6 +718,10 @@ it('groups successive regions under one description and undoes region changes wi
   expect(saved.comments).toHaveLength(1);
   expect(saved.comments[0].regions).toHaveLength(3);
   await expect.poll(() => document.activeElement).toBe(document.querySelector('.plugin-snapshot-comment textarea'));
+  await userEvent.keyboard('{Control>}{z}{/Control}');
+  await expect.poll(async () => (await loadPluginComment(id))!.comments[0].regions).toEqual(saved.comments[0].regions.slice(0, 2));
+  await userEvent.keyboard('{Meta>}{Shift>}{z}{/Shift}{/Meta}');
+  await expect.poll(async () => (await loadPluginComment(id))!.comments[0].regions).toEqual(saved.comments[0].regions);
   expect(saved.comments[0].regions[0]).toEqual(first.comments[0].regions[0]);
   const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
   await editor.fill('Make these roofs brighter');

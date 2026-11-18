@@ -16,9 +16,9 @@ export function PluginCommentActions(props: PluginCommentActionsProps): JSX.Elem
   const i18n = useI18n();
   return <div class="plugin-comment-actions">
     <Button size="sm" variant="ghost" icon={Undo2} disabled={!props.canUndo || props.busy} title={i18n.t('uiCopy.plugin.creation.undoComment')}
-      aria-label={i18n.t('uiCopy.plugin.creation.undoComment')} onClick={props.onUndo} />
+      aria-label={i18n.t('uiCopy.plugin.creation.undoComment')} aria-keyshortcuts="Control+Z Meta+Z" onClick={props.onUndo} />
     <Button size="sm" variant="ghost" icon={Redo2} disabled={!props.canRedo || props.busy} title={i18n.t('uiCopy.plugin.creation.redoComment')}
-      aria-label={i18n.t('uiCopy.plugin.creation.redoComment')} onClick={props.onRedo} />
+      aria-label={i18n.t('uiCopy.plugin.creation.redoComment')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" onClick={props.onRedo} />
     <span class="plugin-comment-action-divider" />
     <Button size="sm" variant="ghost" icon={X} disabled={props.busy} aria-label={i18n.t('uiCopy.plugin.creation.cancelAllComments')}
       class="plugin-comment-discard" onClick={props.onDiscard}>{i18n.t('uiCopy.plugin.creation.cancelAll')}</Button>

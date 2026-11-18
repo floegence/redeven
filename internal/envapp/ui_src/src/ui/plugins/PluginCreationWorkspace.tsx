@@ -106,6 +106,8 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [commentUndo, setCommentUndo] = createSignal<CommentHistoryEntry[]>([]);
   const [commentRedo, setCommentRedo] = createSignal<CommentHistoryEntry[]>([]);
   let lastCommentEdit = '';
+  let nativeTextHistory: { id: string; before: string } | undefined;
+  let collectingRegions = false;
   let lastCommentEditAt = 0;
   const hasCommentDraft = () => Boolean(commentDraft().capture || commentDraft().comments.some(comment => comment.text));
   const commentCount = () => commentDraft().comments.filter(comment => comment.regions.length || comment.text).length;
@@ -139,6 +141,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     }
   };
   const editComment = (value: PluginCommentSnapshot, group = '') => {
+    nativeTextHistory = undefined;
     const now = performance.now();
     if (!group || lastCommentEdit !== group || now - lastCommentEditAt > 500) {
       setCommentUndo(entries => [...entries.slice(-19), { draft: commentDraft(), active: activeComment(), region: activeRegion() }]);
@@ -149,6 +152,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   };
   const changeComment = (text: string) => {
     // Native editor undo owns typing. Toolbar undo owns selections and removals.
+    if (nativeTextHistory?.id !== selectedComment().id) nativeTextHistory = { id: selectedComment().id, before: selectedComment().text };
     lastCommentEdit = ''; setCommentRedo([]);
     saveComment({ ...commentDraft(), comments: commentDraft().comments.map((comment, index) => index === activeComment() ? { ...comment, text } : comment) });
   };
@@ -170,6 +174,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     });
   };
   const selectSavedComment = (index: number, region = 0) => batch(() => {
+    collectingRegions = false;
     setActiveComment(index); setActiveRegion(region); setPlacingNewComment(false);
     anchorImageComment(selectedRegion()?.annotation); setCommentOpen(true);
   });
@@ -188,6 +193,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         setActiveRegion(region);
       }
       setPlacingNewComment(false); anchorImageComment(annotation); setCommentOpen(true);
+    });
+  };
+  const placeOnCanvas = (annotation: ImageAnnotation) => {
+    if (narrow() && commentOpen() && annotation.kind === 'rectangle') collectingRegions = true;
+    batch(() => {
+      addComment(annotation);
+      if (collectingRegions && !commentError()) setCommentOpen(false);
     });
   };
   const removeRegion = (region: number) => {
@@ -236,6 +248,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   };
   const exitCommentMode = () => {
     if (commentSending()) return;
+    collectingRegions = false; nativeTextHistory = undefined;
     captureAbort?.abort(); captureAbort = undefined;
     batch(() => {
       setCommentMode(false); setCommentCapturing(false); setCommentOpen(false); setCommentReviewOpen(false);
@@ -245,8 +258,8 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     });
   };
   const discardComments = exitCommentMode;
-  const startNewComment = () => { setPlacingNewComment(true); closeComment(); };
-  const continueComment = () => { setPlacingNewComment(false); closeComment(); };
+  const startNewComment = () => { collectingRegions = false; setPlacingNewComment(true); closeComment(); };
+  const continueComment = () => { collectingRegions = false; setPlacingNewComment(false); closeComment(); };
   const travelCommentHistory = (redo = false) => {
     if (commentSending() || commentCapturing()) return;
     const source = redo ? commentRedo() : commentUndo(), previous = source.at(-1);
@@ -260,9 +273,9 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     batch(() => {
       if (redo) { setCommentRedo(source.slice(0, -1)); setCommentUndo(entries => [...entries, current]); }
       else { setCommentUndo(source.slice(0, -1)); setCommentRedo(entries => [...entries, current]); }
-      lastCommentEdit = ''; setCommentError(''); setSelectionPreview(undefined);
+      nativeTextHistory = undefined; lastCommentEdit = ''; setCommentError(''); setSelectionPreview(undefined);
       saveComment(restored); setActiveComment(previous.active); setActiveRegion(Math.max(0, Math.min(previous.region, (restored.comments[previous.active]?.regions.length ?? 1) - 1))); setPlacingNewComment(false);
-      setCommentOpen(Boolean(previous.draft.capture));
+      setCommentOpen(Boolean(previous.draft.capture) && !collectingRegions);
       if (!previous.draft.capture) setCommentReviewOpen(false);
     });
   };
@@ -333,7 +346,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         capture: { original, width, height, sha256, artifactID: current.artifactID, generation: current.generation, version, capturedAt: new Date().toISOString(), source: uploaded ? 'upload' : 'capture' } });
       const placeDrag = (bounds: Bounds) => {
         const added = rectangle(bounds);
-        if (added && commentDraft().capture?.original === original) addComment(added);
+        if (added && commentDraft().capture?.original === original) placeOnCanvas(added);
       };
       place = placeDrag;
       batch(() => pending.splice(0).forEach(placeDrag));
@@ -350,13 +363,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     if (bounds && !commentOpen()) setCommentAnchor(event
       ? { x: bounds.left + event.point.x * bounds.width, y: bounds.top + event.point.y * bounds.height }
       : { x: bounds.left + bounds.width / 2, y: bounds.top + Math.min(120, bounds.height / 3) });
-    setCommentMode(true); setCommentOpen(true);
+    collectingRegions = false; setCommentMode(true); setCommentOpen(true);
     if (!commentDraft().capture && !commentCapturing()) void captureComment(undefined, event);
   };
   const toggleCommentMode = () => {
     if (commentSending()) return;
     if (commentMode()) { exitCommentMode(); return; }
-    setCommentMode(true); setSelectionPreview(undefined);
+    collectingRegions = false; nativeTextHistory = undefined; setCommentMode(true); setSelectionPreview(undefined);
     if (narrow()) setTab('preview');
     if (commentDraft().capture) setCommentOpen(true);
   };
@@ -407,6 +420,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [preferredWidth, setPreferredWidth] = createSignal<number | undefined>(Number.isFinite(storedWidth) && storedWidth >= 280 && storedWidth <= 720 ? storedWidth : undefined);
   const [bodyWidth, setBodyWidth] = createSignal(0);
   let workspaceBody: HTMLDivElement | undefined;
+  let commentDock: HTMLDivElement | undefined;
   const maximumConversationWidth = () => Math.max(280, Math.min(720, bodyWidth() - 360));
   const conversationWidth = () => Math.max(280, Math.min(maximumConversationWidth(), preferredWidth() ?? Math.min(328, bodyWidth() * .26)));
   const resizeConversation = (delta: number) => setPreferredWidth(Math.max(280, Math.min(maximumConversationWidth(), conversationWidth() + delta)));
@@ -773,9 +787,13 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     const clearSelection = () => setSelectionPreview(undefined);
     const escape = (event: KeyboardEvent) => {
       if (!props.visible) return;
-      if (commentMode() && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z'
-        && !(event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"]'))) {
-        event.preventDefault(); travelCommentHistory(event.shiftKey); return;
+      if (commentMode() && !event.isComposing && !event.defaultPrevented && !event.altKey && (event.metaKey !== event.ctrlKey) && event.key.toLowerCase() === 'z') {
+        const target = event.target instanceof Element ? event.target : undefined;
+        const ownEditor = target?.matches('.plugin-snapshot-comment textarea, .plugin-comment-detail-editor textarea');
+        if (ownEditor && nativeTextHistory?.id === selectedComment().id && (event.shiftKey || selectedComment().text !== nativeTextHistory.before)) return;
+        if (!ownEditor && target !== document.body && !target?.closest('.plugin-comment-toolbar, .plugin-comment-frozen-canvas, .plugin-comment-capture-plane, .plugin-snapshot-comment, .plugin-comment-detail')) return;
+        if (commentSending() || commentCapturing() || !(event.shiftKey ? commentRedo() : commentUndo()).length) return;
+        event.preventDefault(); event.stopImmediatePropagation(); travelCommentHistory(event.shiftKey); return;
       }
       if (event.key === 'Escape' && commentMode() && !event.isComposing) { event.preventDefault(); event.stopImmediatePropagation(); exitCommentMode(); }
     };
@@ -1258,7 +1276,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         </div>
           <PluginCommentToolbar active={commentMode()} captured={Boolean(commentDraft().capture)}
             count={commentCount()} busy={commentSending()} canUndo={commentUndo().length > 0 && !commentCapturing()} canRedo={commentRedo().length > 0 && !commentCapturing()}
-            onReview={() => { setCommentReviewOpen(true); setCommentOpen(true); }}
+            onReview={() => { collectingRegions = false; setCommentReviewOpen(true); setCommentOpen(true); }}
             onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments} />
       </header>
       <PluginAuthorCapabilities open={capabilitiesOpen() && props.visible && !applying() && !previewClosed()}
@@ -1291,6 +1309,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           aria-busy={leaving() || deleting()}
           aria-label={i18n.t('uiCopy.plugin.creation.conversation')}
         >
+          <div ref={commentDock} class="plugin-comment-dock" data-floe-dialog-surface-host="true" />
           <Show when={landing()}>
             <PluginCreationCanvasBackground active={props.visible} />
           </Show>
@@ -1456,9 +1475,9 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             </Show>
             <PluginCommentCanvas active={commentMode()} owner={previewContent} draft={commentDraft()} hover={selectionPreview()}
               placement={capturePlacement()}
-              capturing={commentCapturing()} editing={commentOpen()} sending={commentSending()} newComment={placingNewComment()} onAdd={addComment} onSelect={selectSavedComment} />
+              capturing={commentCapturing()} editing={commentOpen()} sending={commentSending()} newComment={placingNewComment()} onAdd={placeOnCanvas} onSelect={selectSavedComment} />
           </div>
-            <PluginSnapshotComment open={commentOpen()} reviewOpen={commentReviewOpen()} onReviewOpenChange={setCommentReviewOpen} owner={previewContent} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} activeRegion={activeRegion()} onNewComment={startNewComment} onContinue={continueComment} onRemoveRegion={removeRegion} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} sending={commentSending()}
+            <PluginSnapshotComment open={commentOpen()} reviewOpen={commentReviewOpen()} onReviewOpenChange={setCommentReviewOpen} owner={previewContent} dock={narrow() ? undefined : commentDock} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} activeRegion={activeRegion()} onNewComment={startNewComment} onContinue={continueComment} onRemoveRegion={removeRegion} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} sending={commentSending()}
               sendable={commentSendable()} error={commentError()} annotated={annotatedComment()} onText={changeComment} onAnnotation={changeAnnotation}
               canUndo={commentUndo().length > 0} canRedo={commentRedo().length > 0} onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments}
               onCapture={() => void captureComment()} onUpload={file => void captureComment(file)} onClose={closeComment} onSubmit={() => void sendComment()} />

@@ -152,6 +152,35 @@ try {
   await expect(entry).toBeVisible();
   report.assertions.push('Reload retains grouped drafts without automatic inspection; Escape inside detailed review discards every selection and description, restores application cursor and clears undo history; Discard exits even before the first selection');
   // A fast gesture must not depend on hover frames or completed entrance motion.
+  await entry.click();
+  await drag(initial, .32, .45, .44, .57);
+  await expect(canvas).toBeAttached();
+  const captureBox = await canvas.boundingBox();
+  const card = await page.locator('.plugin-snapshot-comment').boundingBox();
+  assert.ok(card.x + card.width <= captureBox.x + 1, 'The desktop editor must leave the whole screenshot available for drawing');
+  await drag(captureBox, .65, .35, .75, .46);
+  const pin = await canvas.locator('[data-annotation-index="0"] rect[data-annotation-marker]').boundingBox();
+  const sx = (pin.x + pin.width / 2 - captureBox.x) / captureBox.width, sy = (pin.y + pin.height / 2 - captureBox.y) / captureBox.height;
+  const all = [[.32, .45, .12, .12], [.65, .35, .10, .11]];
+  await page.mouse.click(pin.x + pin.width / 2, pin.y + pin.height / 2);
+  await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  for (let i = 2; i < 20; i++) {
+    const ex = i % 2 ? .14 : .71, ey = .54 + i * .012;
+    await drag(captureBox, sx, sy, ex, ey);
+    all.push([Math.min(sx, ex), sy, Math.abs(ex - sx), ey - sy]);
+  }
+  await verifyRectangles(canvas, all);
+  await expect(editor).toBeFocused();
+  await page.keyboard.press('Control+z'); await verifyRectangles(canvas, all.slice(0, -1));
+  await page.keyboard.press('Meta+z'); await verifyRectangles(canvas, all.slice(0, -2));
+  await page.keyboard.press('Meta+Shift+z'); await verifyRectangles(canvas, all.slice(0, -1));
+  // Typing owns native undo until it returns to the text before the edit.
+  await editor.pressSequentially('roofs');
+  await page.keyboard.press('ControlOrMeta+z'); await expect(editor).toHaveValue('');
+  await verifyRectangles(canvas, all.slice(0, -1));
+  await page.keyboard.press('ControlOrMeta+z'); await verifyRectangles(canvas, all.slice(0, -2));
+  await page.keyboard.press('Escape'); await expect(canvas).toHaveCount(0);
+  report.assertions.push('20 exact rectangles, including 18 consecutive one-move drags starting on a pin; click still selects the pin; desktop editor never covers the canvas; Ctrl/Meta undo and redo preserve geometry and native typing undo');
   for (let attempt = 0; attempt < 8; attempt++) {
     await entry.click();
     const box = await page.locator('iframe').boundingBox();
@@ -187,6 +216,22 @@ try {
   await expect(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled();
   assert.equal(await page.locator('.plugin-snapshot-comment').evaluate(element => element.scrollWidth > element.clientWidth), false);
   await page.screenshot({ path: evidence.replace('.json', '-mobile-dark.png') });
+  const mobile = await canvas.boundingBox();
+  const mobileStart = await canvas.evaluate(svg => {
+    const box = svg.getBoundingClientRect();
+    for (const y of [.2,.4,.6,.8]) for (const x of [.12,.85]) {
+      if (svg.contains(document.elementFromPoint(box.x + box.width * x, box.y + box.height * y))) return { x,y };
+    }
+    throw new Error('No visible canvas next to the mobile editor');
+  });
+  await drag(mobile, mobileStart.x, mobileStart.y, .48, .48);
+  await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
+  await drag(mobile, .8, .5, .6, .45);
+  await expect(canvas.locator('[data-annotation-index]')).toHaveCount(4);
+  await page.keyboard.press('Meta+z'); await expect(canvas.locator('[data-annotation-index]')).toHaveCount(3);
+  const third = await canvas.locator('[data-annotation-index="2"] rect[data-annotation-marker]').boundingBox();
+  await page.mouse.click(third.x + third.width/2, third.y + third.height/2);
+  await expect(editor).toHaveValue('One comment for both mobile regions');
   await page.keyboard.press('Escape');
   await expect(page.locator('.plugin-comment-frozen-canvas')).toHaveCount(0);
   await expect(entry).toBeVisible();

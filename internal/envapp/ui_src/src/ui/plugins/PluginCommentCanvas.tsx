@@ -70,6 +70,19 @@ export function PluginCommentCanvas(props: {
     props.active && props.draft.capture ? props.draft.comments : previous ?? []);
   const placedComments = () => pluginCommentRegions({ schema: 3, comments: renderedComments() });
   const annotations = () => placedComments().map(comment => comment.annotation);
+  const commitPlacement = (annotation: ImageAnnotation) => {
+    // Floe 0.101.50 activates pins on press. Route only its completed point
+    // gestures to the painted pin; use native onSelect once 0.101.51 ships.
+    if (annotation.kind === 'point') {
+      const point = new DOMPoint(annotation.x, annotation.y);
+      const pins = frozenElement()?.querySelectorAll<SVGRectElement>('g[data-annotation-index] rect[data-annotation-marker]');
+      const pin = pins && Array.from(pins).reverse().find(rect => rect.isPointInFill(point));
+      const index = pin?.closest('[data-annotation-index]')?.getAttribute('data-annotation-index');
+      const region = index != null && placedComments()[Number(index)];
+      if (region) { props.onSelect(region.commentIndex, region.regionIndex); return; }
+    }
+    props.onAdd(annotation);
+  };
   const label = () => {
     const hover = props.hover;
     if (!hover?.target) return i18n.t('uiCopy.plugin.creation.imageRegion');
@@ -81,7 +94,7 @@ export function PluginCommentCanvas(props: {
       <div ref={setFrozenElement} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
         <ImageAnnotationSurface src={image()!.url} width={image()!.capture.width} height={image()!.capture.height}
           label={i18n.t('uiCopy.plugin.creation.frozenFrame')} annotations={annotations()} marker={annotations().length + 1} cursor="default"
-          onSelect={index => props.onSelect(placedComments()[index].commentIndex, placedComments()[index].regionIndex)} onChange={props.onAdd} disabled={props.sending} />
+          onChange={commitPlacement} disabled={props.sending} />
       </div>
     </Show>
     <Show when={props.active && props.placement} keyed>{placement =>
