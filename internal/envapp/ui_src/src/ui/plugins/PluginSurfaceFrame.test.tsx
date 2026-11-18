@@ -70,6 +70,7 @@ function createConfirmationQueue(): PluginConfirmationQueue {
     createHandler: vi.fn(() => vi.fn()),
     approveActive: vi.fn(),
     rejectActive: vi.fn(),
+    dismissActive: vi.fn(),
     cancelOwner: vi.fn(),
     cancelAll: vi.fn(),
   };
