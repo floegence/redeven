@@ -11,6 +11,7 @@ import { WorkbenchAppearanceSettings } from './WorkbenchAppearanceSettings';
 import { Show, createEffect, createSignal, lazy } from 'solid-js';
 import { themeDesignIntent } from '../../flower/themeDesignIntent';
 import { themeStudioLabel } from '../../../../../../settings_ui/src/themeStudioLocale';
+import { InterfaceTypographySettings } from '../../../../../../settings_ui/src/InterfaceTypographySettings';
 
 const ThemeDesignDialog = lazy(() => import('./ThemeDesignDialog'));
 
@@ -38,6 +39,7 @@ export function AppearanceSettings(props: {
       <EnvAppThemePicker active={presented()} generate={props.onOpenDesignThread ? doc => { if (presented()) setIntent(themeDesignIntent(doc, themeStudioLabel(i18n.locale(), 'prompt'))); } : undefined} onSourceChange={value => presented() ? props.onThemeSourceChange(value) : false} onShellThemeChange={(mode, preset) => presented() ? props.onShellThemeChange(mode, preset) : false} />
       <Show when={presented() && intent()} keyed>{request => <ThemeDesignDialog intent={request} close={() => setIntent(undefined)} openThread={thread => { setIntent(undefined); props.onOpenDesignThread?.(thread); }} />}</Show>
     </SettingsSection>
+    <InterfaceTypographySettings locale={i18n.locale()} active={presented()} />
     <WorkbenchAppearanceSettings />
     <SettingsSection title={i18n.t('uiCopy.preview.markdownControls')}><SettingsList>
       <SettingRow title={i18n.t('uiCopy.preview.textSize')} control={<div class="redeven-settings-number-unit">

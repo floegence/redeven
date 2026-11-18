@@ -34,6 +34,9 @@ export function stageComputerResources(destination, platform = process.platform,
   const catalog = JSON.parse(readFileSync(path.join(repo, 'internal/browserinstall/catalog.json')));
   if (requireUI('playwright/package.json').version !== catalog.playwright_version) throw new Error('Browser catalog must match the published Playwright version.');
   mkdirSync(destination, { recursive: true });
+  requireUI('esbuild').buildSync({ entryPoints: [path.join(repo, 'internal/envapp/ui_src/scripts/themeCommand.ts')],
+    outfile: path.join(destination, 'themeCommand.mjs'), bundle: true, platform: 'node', format: 'esm', minify: true,
+    nodePaths: [path.join(repo, 'internal/envapp/ui_src/node_modules')], tsconfigRaw: {} });
   stageBrowserExtension(path.join(destination, "extension"));
   function copyTree(source, target) {
     const resolved = realpathSync(source);

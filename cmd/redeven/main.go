@@ -46,6 +46,11 @@ type cli struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "run" && os.Getenv("REDEVEN_CLI_PATH") == "" {
+		if executable, err := os.Executable(); err == nil {
+			_ = os.Setenv("REDEVEN_CLI_PATH", executable)
+		}
+	}
 	os.Exit(runCLI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
@@ -124,6 +129,8 @@ func (c *cli) run(args []string) int {
 		return c.okfCmd(args[1:])
 	case "targets":
 		return c.targetsCmd(args[1:])
+	case "theme":
+		return c.themeCmd(args[1:])
 	case "version":
 		if len(args) > 1 && isHelpToken(args[1]) {
 			writeText(c.stdout, versionHelpText())

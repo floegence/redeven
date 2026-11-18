@@ -60,16 +60,16 @@ const (
 	controlRPCTypeGrantServer uint32 = 41003 // notify
 )
 
-func computerUseRuntime(stateDir string) (ai.TargetToolExecutor, ai.TargetResolver) {
+func resolveComputerHelper(stateDir string) string {
 	// The managed browser is the default target. Resource paths are derived
 	// from the executable or explicit configuration; never from the process
 	// working directory, which is not stable for packaged or remote runtimes.
-	helper := firstRegularFile(computerHelperCandidates(os.Args[0], stateDir))
+	executable, err := os.Executable()
+	if err == nil {
+		executable, err = filepath.EvalSymlinks(executable)
+	}
+	helper := firstRegularFile(computerHelperCandidates(executable, stateDir))
 	if helper == "" && strings.TrimSpace(os.Getenv("REDEVEN_COMPUTER_HOST_HELPER_PATH")) == "" {
-		executable, err := os.Executable()
-		if err == nil {
-			executable, err = filepath.EvalSymlinks(executable)
-		}
 		if err == nil {
 			archive := filepath.Join(filepath.Dir(executable), "computer.zip")
 			if _, statErr := os.Stat(archive); statErr == nil {
@@ -80,6 +80,23 @@ func computerUseRuntime(stateDir string) (ai.TargetToolExecutor, ai.TargetResolv
 			slog.Warn("computer helper resources unavailable", "error", err)
 		}
 	}
+	return helper
+}
+
+func ThemeCommandRuntime(stateDir string) (string, string, error) {
+	helper := resolveComputerHelper(stateDir)
+	if helper == "" {
+		return "", "", errors.New("bundled Runtime tools are unavailable")
+	}
+	command := filepath.Join(filepath.Dir(helper), "themeCommand.mjs")
+	if firstRegularFile([]string{command}) == "" {
+		return "", "", errors.New("theme command is unavailable in this Runtime bundle")
+	}
+	return computerNodePath(helper), command, nil
+}
+
+func computerUseRuntime(stateDir string) (ai.TargetToolExecutor, ai.TargetResolver) {
+	helper := resolveComputerHelper(stateDir)
 	if helper == "" {
 		slog.Warn("browser connection components unavailable", "reason", "browser_resources_missing")
 	}

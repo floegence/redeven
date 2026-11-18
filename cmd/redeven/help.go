@@ -47,6 +47,7 @@ Commands:
   security    Set up or recover two-factor authentication on a stopped Runtime.
   env         Inspect and plan Redeven environment lifecycle operations.
   targets     Inspect Redeven targets for local automation.
+  theme       Export, validate and prepare portable themes for import.
   search      Run web search using configured provider credentials.
   okf         Build or verify embedded OKF bundle assets.
   version     Print build information.
@@ -865,6 +866,8 @@ func lookupHelpText(args []string) (string, bool) {
 		return searchHelpText(), true
 	case "okf":
 		return okfHelpText(), true
+	case "theme", "theme export", "theme import", "theme validate", "theme list":
+		return themeHelp, true
 	case "okf bundle":
 		return okfBundleHelpText(), true
 	case "version":

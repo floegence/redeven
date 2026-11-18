@@ -18,8 +18,12 @@ export default function ThemeDesignDialog(props: { intent: FlowerTurnLauncherInt
   let live = true;
   onCleanup(() => { live = false; });
   return <Dialog open title={themeStudioLabel(i18n.locale(), 'generate')} closeLabel={i18n.t('common.actions.close')} onOpenChange={open => { if (!open && !locked()) props.close(); }}>
-    <Show when={thread()} fallback={<FlowerTurnLauncherPanel open autoFocus intent={props.intent} copy={createFlowerTurnLauncherCopy(i18n)} onLockedChange={setLocked} onClose={() => { if (!locked()) props.close(); }} onContextAction={action => {
+    <Show when={thread()} fallback={<FlowerTurnLauncherPanel open autoFocus intent={props.intent} copy={createFlowerTurnLauncherCopy(i18n)} onLockedChange={setLocked} onClose={() => { if (!locked()) props.close(); }} onContextAction={async action => {
       if (action.type === 'open_text_context_preview') setReference({title: action.title, body: action.body});
+      if (action.type === 'open_attachment_snapshot_preview') {
+        const body = await action.file.text();
+        if (live) setReference({title: action.title, body});
+      }
     }} onSubmit={async input => {
       const accepted = await env.sendFlowerTurn(input);
       if (live) { setLocked(false); setThread(accepted); }

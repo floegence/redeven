@@ -259,7 +259,8 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   await userEvent.keyboard('{Escape}');
   await expect.element(studio.getByRole('textbox', {name: '主题名称'})).toHaveValue('Harbor');
   const snapshot = intent.context_items.find(item => item.kind === 'text_snapshot');
-  expect(JSON.parse(snapshot!.content).starting_document).toMatchObject({version: 2, name: 'Harbor'});
+  expect(JSON.parse(snapshot!.content).starting_document.attachment).toBe('starting.floe-theme.json');
+  expect(JSON.parse(await intent.pending_attachments![0].text())).toMatchObject({version: 2, name: 'Harbor'});
   expect(intent.initial_prompt).toContain('可导入');
 });
 it('retains actual terminal history drafts across categories, invalid resources and browser history', async () => {

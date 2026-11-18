@@ -2,6 +2,8 @@ import { FILE_PREVIEW_WINDOW } from '../../../../../desktop/src/shared/filePrevi
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
 import { redevenShellPresets } from '../../../../../desktop/src/shared/appearanceFields';
 import { observeBrowserThemeLibrary } from './services/browserThemeLibrary';
+import { InterfaceTypographyProvider, desktopTypographyKey } from '../../../../settings_ui/src/interfaceTypography';
+import { resolveUIStorage } from './services/uiStorage';
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
 import { desktopShellBridgeAvailable } from './services/desktopShellBridge';
 import { createActivityNavigation, activityTargetID, type ActivityNavigation } from './services/activityNavigation';
@@ -226,7 +228,7 @@ function EnvAppProviders(props: { standaloneTessiven: boolean; standaloneFilePre
   const floeConfig = createMemo(() => buildFloeConfig(i18n.t, navigation));
 
   return (
-    <FloeConfigProvider config={floeConfig()}>
+    <InterfaceTypographyProvider storage={resolveUIStorage()} storageKey={isDesktopStateStorageAvailable() ? desktopTypographyKey : `${persistenceBinding.namespace}-interface-typography`}><FloeConfigProvider config={floeConfig()}>
       <ThemeProvider>
         <>
           <DesktopThemeSync />
@@ -253,7 +255,7 @@ function EnvAppProviders(props: { standaloneTessiven: boolean; standaloneFilePre
           </ProtocolProvider>
         </>
       </ThemeProvider>
-    </FloeConfigProvider>
+    </FloeConfigProvider></InterfaceTypographyProvider>
   );
 }
 

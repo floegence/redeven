@@ -4,8 +4,7 @@ import { exportShellTheme, type PortableShellTheme } from '@floegence/floe-webap
 import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
-import { saveBrowserTheme } from './services/browserThemeLibrary';
-import { desktopThemeBridge } from './services/desktopTheme';
+import { installClientTheme } from './services/browserThemeLibrary';
 import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
 import { FlowerIcon } from '../../../../flower_ui/src/icons/FlowerIcon';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
@@ -128,14 +127,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
             renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} action={<Show when={props.generate}>{generate => <Button size="sm" variant="outline" icon={FlowerIcon} disabled={!presentation() || !!pending()} onClick={() => generate()(exportShellTheme(draft()))}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}</Show>} />,
             save: async (doc, existingID) => {
               if (!presentation()) throw new Error('Inactive');
-              const bridge = desktopThemeBridge();
-              if (bridge) {
-                if (!bridge.saveCustomTheme) throw new Error('Desktop theme library unavailable');
-                await bridge.saveCustomTheme(doc, existingID);
-              } else {
-                const saved = saveBrowserTheme(config.config.storage.namespace, doc, existingID);
-                if (!await props.onShellThemeChange(saved.mode, saved.id)) throw new Error('Selection failed');
-              }
+              await installClientTheme(config.config.storage.namespace, doc, props.onShellThemeChange, existingID);
             } };
         })()}
         modeLabel={i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()} presetLabel={preset => presetLabel(i18n, preset)}

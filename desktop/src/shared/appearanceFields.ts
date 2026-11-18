@@ -1,4 +1,4 @@
-import { builtInShellThemePresets, type FloeThemePreset } from '@floegence/floe-webapp-core/themes';
+import { builtInShellThemePresets, exportShellTheme, type FloeThemePreset } from '@floegence/floe-webapp-core/themes';
 
 const featuresByPreset: Record<string, readonly string[]> = {
   'classic-light': ['neutral-light-links'], 'porcelain-light': ['neutral-light-links'],
@@ -19,6 +19,14 @@ export const appearanceParts = [
   ...['divider','overlay','panel','panel-strong'].map(role => `redeven-stroke-${role}`),
 ];
 export const redevenShellPresets: readonly FloeThemePreset[] = builtInShellThemePresets.map(preset => ({...preset,features:[...(preset.features ?? []),...(featuresByPreset[preset.name] ?? [])]}));
+export function exportRedevenPreset(preset: FloeThemePreset, label = preset.displayName) {
+  const document = exportShellTheme(redevenShellPresets.find(item => item.name === preset.name) ?? preset);
+  document.name = label;
+  for (const role of ['--card-foreground', '--sidebar-foreground', '--popover-foreground', '--accent-foreground', '--secondary-foreground', '--sidebar-accent-foreground']) {
+    if (document.colors[role]?.toLowerCase() === document.colors['--foreground'].toLowerCase()) document.colors[role] = '@foreground';
+  }
+  return document;
+}
 export function installedFeatures(id: string, custom?: readonly {id:string;document:{features:readonly string[]}}[]) {
   return custom?.find(entry => entry.id === id)?.document.features ?? redevenShellPresets.find(preset => preset.name === id)?.features ?? [];
 }

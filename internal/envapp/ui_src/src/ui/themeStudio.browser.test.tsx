@@ -11,6 +11,9 @@ import { I18nProvider } from './i18n';
 import { writeStoredLanguagePreference } from './i18n/storage';
 import { exportShellTheme, readPortableShellTheme, resolvePortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
+import { InterfaceTypographyProvider } from '../../../../settings_ui/src/interfaceTypography';
+import { InterfaceTypographySettings } from '../../../../settings_ui/src/InterfaceTypographySettings';
+import { FilePreviewContent } from './widgets/FilePreviewContent';
 
 let dispose: (() => void) | undefined;
 const namespace = 'portable-theme-acceptance';
@@ -44,6 +47,34 @@ it('isolates optional draft colors and keeps keyboard focus while toggling the o
   await link.click(); expect(inspect).toHaveBeenCalledWith('parts', 'flower-link');
   await page.getByRole('button', {name: 'Workbench', exact: true}).click(); setPreset(modified);
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+});
+
+it('imports only on confirmation and keeps interface text preferences across installation and restart', async () => {
+  const draft = exportShellTheme(builtInShellThemePresets.find(item => item.name === 'mist')!);
+  const host = document.createElement('div'); document.body.appendChild(host);
+  const textKey = `${namespace}-interface-typography`;
+  const file = {id:'draft', path:'/scratch/Sea.floe-theme.json', name:'Sea.floe-theme.json', type:'file' as const};
+  const [text, setText] = createSignal(JSON.stringify({...draft, fontSize: 20}));
+  const mount = () => {
+    const stop = observeBrowserThemeLibrary(namespace);
+    const unmount = render(() => <InterfaceTypographyProvider storage={localStorage} storageKey={textKey}><I18nProvider><FloeProvider config={{storage: {namespace}, theme: {defaultTheme:'light', shellPresets:builtInShellThemePresets, additionalShellPresets:themeStudioPresets}}}>
+      <InterfaceTypographySettings locale="en-US" active />
+      <FilePreviewContent item={file} descriptor={{mode:'text', textPresentation:'plain', wrapText:true}} text={text()} showHeader={false} />
+    </FloeProvider></I18nProvider></InterfaceTypographyProvider>, host);
+    dispose = () => { unmount(); stop(); };
+  };
+  writeStoredLanguagePreference('en-US'); mount();
+  const font = page.getByRole('combobox', {name:'Font family'}), size = page.getByRole('spinbutton', {name:'Text size'});
+  await font.fill('Georgia'); await size.fill('125'); size.element().blur();
+  const expectTypography = () => { expect(getComputedStyle(document.body).fontFamily).toContain('Georgia'); expect(getComputedStyle(document.documentElement).fontSize).toBe('20px'); };
+  expectTypography();
+  const install = page.getByRole('button', {name:'Import theme', exact:true});
+  await install.click(); await expect.element(page.getByRole('alert')).toHaveTextContent('Invalid theme');
+  expect(localStorage.getItem(`${namespace}-theme-library`)).toBeNull();
+  setText(JSON.stringify(draft)); await install.click(); await expect.element(page.getByRole('button', {name:'Theme imported'})).toBeDisabled();
+  const library = JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!);
+  expect(library).toHaveLength(1); expect(library[0].document).toEqual(draft); expectTypography();
+  dispose!(); mount(); expectTypography(); await expect.element(size).toHaveValue(125);
 });
 
 it.each([360, 1080])('previews, cancels, installs, exports and restores an imported theme at %i px', async width => {

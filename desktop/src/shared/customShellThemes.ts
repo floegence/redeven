@@ -9,6 +9,15 @@ export function containsLegacyTheme(value: unknown) {
   return Array.isArray(value) && value.some(entry => entry?.document?.version === 1);
 }
 
+export function readRedevenTheme(value: unknown): PortableShellTheme {
+  const document = readPortableShellTheme(value);
+  for (const feature of document.features) if (!appearanceFeatures.includes(feature)) throw new Error(`features.${feature}`);
+  for (const part of Object.keys(document.parts ?? {})) if (!appearanceParts.includes(part)) throw new Error(`parts.${part}`);
+  const contrast = portableContrastIssue(document);
+  if (contrast) throw new Error(contrast);
+  return document;
+}
+
 export function readThemeLibrary(value: unknown): ThemeLibrary {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 100) throw new Error('Invalid theme collection');
@@ -16,12 +25,7 @@ export function readThemeLibrary(value: unknown): ThemeLibrary {
   return value.map(entry => {
     if (!entry || typeof entry.id !== 'string' || !idPattern.test(entry.id) || ids.has(entry.id)) throw new Error('Invalid theme ID');
     ids.add(entry.id);
-    const document = readPortableShellTheme(entry.document);
-    for (const feature of document.features) if (!appearanceFeatures.includes(feature)) throw new Error(`features.${feature}`);
-    for (const part of Object.keys(document.parts ?? {})) if (!appearanceParts.includes(part)) throw new Error(`parts.${part}`);
-    const contrast = portableContrastIssue(document);
-    if (contrast) throw new Error(contrast);
-    return { id: entry.id, document };
+    return { id: entry.id, document: readRedevenTheme(entry.document) };
   });
 }
 

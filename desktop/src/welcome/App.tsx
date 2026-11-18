@@ -293,6 +293,8 @@ import {
 import { desktopLanguageBridge } from './desktopLanguage';
 import { DesktopTooltip } from './DesktopTooltip';
 import { DesktopLauncherShell } from './DesktopLauncherShell';
+import { InterfaceTypographyProvider, desktopTypographyKey } from '../../../internal/settings_ui/src/interfaceTypography';
+import { InterfaceTypographySettings } from '../../../internal/settings_ui/src/InterfaceTypographySettings';
 import {
   DesktopThemePicker,
   type DesktopThemePickerSnapshot,
@@ -6786,6 +6788,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         appearance={() => <div class="redeven-settings-dialog-stack">
           <DesktopLanguageSettings snapshot={languageSnapshot()} i18n={i18n()} onPreferenceChange={updateDesktopLanguagePreference} />
           <SettingsSection title={i18n().t('shell.themePicker.title')}><DesktopThemePicker active={unifiedSettings.present() && unifiedSettings.target()?.section === 'appearance'} snapshot={themeSnapshot()} i18n={i18n()} onSourceChange={updateDesktopThemeSource} onShellThemeChange={updateDesktopShellTheme} /></SettingsSection>
+          <InterfaceTypographySettings locale={i18n().locale} active={unifiedSettings.present() && unifiedSettings.target()?.section === 'appearance'} />
         </div>}
         connections={() => <EnvironmentSettingsList environments={snapshot().environments} i18n={i18n()} onOpen={openSettingsSurface} />} />
       </Show>
@@ -14139,7 +14142,7 @@ export function DesktopWelcomeShell(props: DesktopWelcomeShellProps) {
     document.title = i18n().t('desktop.title');
   });
   return (
-    <DesktopFloeLocaleProvider locale={languageSnapshot().resolved_locale}>
+    <InterfaceTypographyProvider storage={desktopStateStorageBridge()} storageKey={desktopTypographyKey}><DesktopFloeLocaleProvider locale={languageSnapshot().resolved_locale}>
       <FloeProvider config={floeConfig()}>
         <div data-redeven-desktop-locale={languageSnapshot().resolved_locale}>
           <Show when={recoverySnapshot().credential_recovery} fallback={<DesktopWelcomeShellInner {...props} snapshot={recoverySnapshot()} />}>
@@ -14150,7 +14153,7 @@ export function DesktopWelcomeShell(props: DesktopWelcomeShellProps) {
           <CommandPalette />
         </div>
       </FloeProvider>
-    </DesktopFloeLocaleProvider>
+    </DesktopFloeLocaleProvider></InterfaceTypographyProvider>
   );
 }
 

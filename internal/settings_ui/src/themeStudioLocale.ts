@@ -41,7 +41,9 @@ const designReceipt = {
   'ja-JP': ['Flower に送信しました', '会話を開く'], 'ko-KR': ['Flower에 보냈습니다', '대화 열기'], 'de-DE': ['An Flower gesendet', 'Unterhaltung öffnen'],
   'fr-FR': ['Envoyé à Flower', 'Ouvrir la conversation'], 'es-ES': ['Enviado a Flower', 'Abrir conversación'], 'pt-BR': ['Enviado para Flower', 'Abrir conversa'], 'ru-RU': ['Отправлено в Flower', 'Открыть диалог'],
 } as const satisfies Record<RedevenLocale, readonly [string, string]>;
-export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached' | 'sent' | 'conversation'): string {
+const imported = {'en-US':'Theme imported','zh-CN':'主题已导入','zh-TW':'已匯入佈景主題','ja-JP':'テーマを読み込みました','ko-KR':'테마를 가져왔습니다','de-DE':'Design importiert','fr-FR':'Thème importé','es-ES':'Tema importado','pt-BR':'Tema importado','ru-RU':'Тема импортирована'} satisfies Record<RedevenLocale, string>;
+export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached' | 'sent' | 'conversation' | 'imported'): string {
+  if (key === 'imported') return imported[locale];
   if (key === 'sent' || key === 'conversation') return designReceipt[locale][key === 'sent' ? 0 : 1];
   if (key === 'attached') return attachmentLabel[locale];
   if (key === 'blank' || key === 'light' || key === 'dark') return creation[locale][key === 'blank' ? 0 : key === 'light' ? 1 : 2];

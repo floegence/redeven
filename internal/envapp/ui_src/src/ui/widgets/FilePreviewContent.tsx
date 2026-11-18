@@ -2,7 +2,7 @@ import { FilePreviewSearchScope } from './FilePreviewSearch';
 import { handlePreviewSearchShortcut } from './previewSearchShortcut';
 import type { FilePreviewErrorType } from './filePreviewErrorUtils';
 import type { BindPdfPreviewEditor } from './pdfPreviewEditor';
-import { Show, createMemo } from 'solid-js';
+import { Show, Suspense, createMemo, lazy } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import { renderRedevenFilePreviewBody } from '../file-preview/rendererRegistry';
@@ -14,6 +14,7 @@ import { FilePreviewErrorState } from './FilePreviewErrorState';
 import { classifyFilePreviewError } from './filePreviewErrorUtils';
 import { useI18n } from '../i18n';
 import { FilePreviewActions } from './FilePreviewActions';
+const ThemeImportAction = lazy(() => import('../file-preview/ThemeImportAction'));
 
 export interface FilePreviewContentProps {
   /** Surface ownership for the preview shell. Window is reserved for desktop floating hosts. */
@@ -85,6 +86,9 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
         </div>
       </Show>
 
+      <Show when={props.item?.name.endsWith('.floe-theme.json') && !props.editing && !props.loading && !props.error && !props.truncated && props.text} keyed>{text =>
+        <Suspense><ThemeImportAction text={text} active={props.active !== false} /></Suspense>
+      }</Show>
       <div
         ref={(element) => {
           previewContentEl = element;
