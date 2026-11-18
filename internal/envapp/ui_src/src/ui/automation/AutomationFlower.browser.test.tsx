@@ -27,7 +27,7 @@ import { I18nProvider, useI18n, type EnvAppTranslationKey } from "../i18n";
 import type { EnvAIPageProps } from "../pages/EnvAIPage";
 import EnvAutomationPage from "../pages/EnvAutomationPage";
 import type { Definition } from "./api";
-import { starterDefinition } from "./templates";
+import { starterDefinition } from "./testing/legacyStarterFixture";
 import { automationText } from "./messages";
 
 beforeEach(() => {
@@ -507,7 +507,7 @@ it.each([
 });
 
 
-it("keeps a new starter ephemeral through typing and reopening, then binds its first real Flower submission", async () => {
+it.each(["blank", "guided", "template"]) ("binds the first real Flower submission from the %s path", async method => {
   fixture.creates = fixture.designs = 0; fixture.routes = [];
   await page.viewport(1440, 900);
   localStorage.setItem("redeven_ui_language_preference", "en-US");
@@ -525,6 +525,23 @@ it("keeps a new starter ephemeral through typing and reopening, then binds its f
   mounts = 0;
   const dispose = render(() => <I18nProvider><AutomationHost /></I18nProvider>, host);
   onTestFinished(() => { dispose(); host.remove(); localStorage.clear(); fixture.routes = []; fixture.definition = undefined; });
+  if (method !== "blank") {
+    if (method === "guided") await page.getByRole("button", { name: /^Design with Flower/ }).click();
+    else {
+      await page.getByRole("button", { name: /^Use a template/ }).click();
+      await page.getByRole("button", { name: /^Process each item/ }).click();
+      await page.getByRole("textbox", { name: "Workflow prompt" }).fill("Convert each input file.\nKeep the originals.");
+      await page.getByRole("button", { name: "Send to Flower" }).click();
+    }
+    await expect.poll(() => vi.mocked(runtime.launchTurn).mock.calls.length).toBe(1);
+    const input = vi.mocked(runtime.launchTurn).mock.calls[0][0];
+    if (method === "guided") expect(input.prompt).toContain("asking what I want to accomplish");
+    else expect(input.prompt).toBe("Convert each input file.\nKeep the originals.");
+    expect(fixture.creates).toBe(1);
+    expect(fixture.routes).toEqual(["/_redeven_proxy/api/automation/workflows/news/designer-turns"]);
+    await expect.poll(() => document.querySelector(".automation-flower-window textarea")).not.toBeNull();
+    return;
+  }
   await page.getByRole("button", { name: /Blank workflow/ }).first().click();
   await expect.element(page.getByRole("heading", { name: "What would you like to automate?", exact: true })).toBeVisible();
   let editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;

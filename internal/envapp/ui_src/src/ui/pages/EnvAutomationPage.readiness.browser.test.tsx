@@ -7,7 +7,7 @@ import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvAutomationPage from './EnvAutomationPage';
 import { bindSessionHTTP } from '../services/sessionHTTP';
 import type { EnvResourceCacheAccess } from '../services/envResourceCache';
-import { starterDefinition } from '../automation/templates';
+import { starterDefinition } from '../automation/testing/legacyStarterFixture';
 import { automationText } from '../automation/messages';
 import { I18nProvider } from '../i18n';
 import { writeStoredLanguagePreference } from '../i18n/storage';

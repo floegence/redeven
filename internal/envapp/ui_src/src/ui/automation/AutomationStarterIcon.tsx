@@ -2,7 +2,7 @@ import { createUniqueId, Match, Switch } from "solid-js";
 import type { Starter } from "./templates";
 import "./automation-icons.css";
 
-/** Product artwork for the three starter workflows; colors follow Floe's palette. */
+/** Product artwork for creation methods; colors follow Floe's palette. */
 export function AutomationStarterIcon(props: { kind: Starter }) {
   const fillID = `automation-starter-${createUniqueId()}`;
   return (
@@ -24,7 +24,7 @@ export function AutomationStarterIcon(props: { kind: Starter }) {
               <rect x="31.5" y="30.5" width="7" height="7" rx="2" stroke="var(--automation-art-paper)" stroke-opacity=".5" />
               <circle cx="37" cy="11" r="2.5" fill="var(--automation-art-ink)" opacity=".4" />
             </Match>
-            <Match when={props.kind === "news"}>
+            <Match when={props.kind === "template"}>
               <rect x="8" y="13" width="26" height="29" rx="4" fill="var(--automation-art-ink)" opacity=".2" />
               <path d="M17 7h14l9 9v20a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z" fill={`url(#${fillID})`} />
               <path d="M31 7v6a3 3 0 0 0 3 3h6" fill="var(--automation-art-paper)" fill-opacity=".5" />
@@ -32,15 +32,10 @@ export function AutomationStarterIcon(props: { kind: Starter }) {
               <rect x="18" y="21" width="8" height="9" rx="1.5" fill="var(--automation-art-paper)" fill-opacity=".9" />
               <path d="M30 22h4m-4 4h4m-4 4h4m-15 5h15" stroke="var(--automation-art-paper)" stroke-width="1.6" stroke-opacity=".85" />
             </Match>
-            <Match when={props.kind === "inspection"}>
-              <path d="M24 15v19M16 34h16" stroke="var(--automation-art-ink)" stroke-width="1.6" opacity=".45" />
-              <rect x="9" y="8" width="29" height="11" rx="4" fill={`url(#${fillID})`} />
-              <rect x="9" y="22" width="29" height="11" rx="4" fill={`url(#${fillID})`} />
-              <path d="M15 13.5h8m-8 14h8" stroke="var(--automation-art-paper)" stroke-width="1.7" stroke-opacity=".9" />
-              <circle cx="32" cy="13.5" r="1.5" fill="var(--automation-art-paper)" />
-              <circle cx="32" cy="27.5" r="1.5" fill="var(--automation-art-paper)" />
-              <circle cx="35" cy="36" r="7.5" fill="var(--automation-art-accent)" stroke="var(--automation-art-surface)" stroke-width="2" />
-              <path d="m31.5 36 2.3 2.3 4.2-4.6" stroke="var(--automation-art-paper)" stroke-width="1.7" />
+            <Match when={props.kind === "guided"}>
+              <path d="M11 9h23a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H23l-9 7v-7h-3a6 6 0 0 1-6-6V15a6 6 0 0 1 6-6Z" fill={`url(#${fillID})`} />
+              <path d="M22 15c-4-7-10 1-5 5-8 1-4 11 2 8-2 8 8 9 9 2 6 5 12-4 6-7 7-5 0-12-5-7-1-7-10-7-7-1Z" fill="var(--automation-art-paper)" fill-opacity=".95" transform="translate(3 1) scale(.8)" />
+              <circle cx="23" cy="21" r="2.5" fill="var(--automation-art-accent)" />
             </Match>
           </Switch>
         </g>

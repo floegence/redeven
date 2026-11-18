@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, type JSX } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
 import { FloatingWindow, createFloatingPresence } from "@floegence/floe-webapp-core/ui";
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from "../../../../../flower_ui/src/FlowerSurface";
 import type { RedevenLocale } from "../i18n";
@@ -17,6 +17,9 @@ export type AutomationFlowerSurfaceProps = {
 export function AutomationFlowerPanel(props: {
   threadID: string;
   request?: FlowerEmbeddedConversation["request"];
+  autoSubmit?: boolean;
+  onAutoSubmit?: () => void;
+  onError?: (error: unknown) => void;
   workflowID: string;
   open: boolean;
   canvasActive: boolean;
@@ -32,12 +35,22 @@ export function AutomationFlowerPanel(props: {
   renderSurface: (props: AutomationFlowerSurfaceProps) => JSX.Element;
 }) {
   const [started, setStarted] = createSignal(!props.initialComposer);
+  const [preparedText, setPreparedText] = createSignal('');
   const initial = () => props.initialComposer && !started();
   const windowOpen = createMemo(() => props.open && !initial());
   const visible = () => props.open && (props.canvasActive || !initial());
   const copy = () => automationFlowerMessages[props.locale];
   const renderConversation = (parts: FlowerConversationParts) => {
     createEffect(() => { if (parts.hasConversationContent?.()) setStarted(true); });
+    createEffect(() => {
+      if (!props.autoSubmit || !props.request?.prompt || preparedText() !== props.request.prompt || !visible() || !parts.canSubmit()) return;
+      // The explicit creation action prefills the canonical composer. Consume once;
+      // Flower's durable outbox owns admission, errors and uncertain outcomes.
+      untrack(() => {
+        props.onAutoSubmit?.();
+        void parts.submit().catch(error => props.onError?.(error));
+      });
+    });
     const [entry, setEntry] = createSignal<HTMLDivElement>();
     const presence = createFloatingPresence({ open: () => visible() && initial(), element: entry });
     // The composer and transcript belong to Flower, outside the window's presence lifecycle.
@@ -89,7 +102,8 @@ export function AutomationFlowerPanel(props: {
           htmlPreviews: false,
           onAccepted: props.onChanged,
           onDraftPresence: props.onDraftPresence,
-          onSubmit: () => { setStarted(true); props.onOpenChange(true); },
+          onDraftChange: snapshot => setPreparedText(snapshot.value.text),
+          onSubmit: () => { props.onAutoSubmit?.(); setStarted(true); props.onOpenChange(true); },
           render: renderConversation,
         },
       })}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -111,6 +112,84 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 	retained, err := store.EditReceipt(t.Context(), owner, flow.ID, "precise")
 	if err != nil || len(retained.Changes) != 2 || got.Definition.Nodes[0].Concurrency != 5 {
 		t.Fatal(retained, err)
+	}
+}
+
+func TestAutomationGuidedDesignerTurnsAnswerIntoUnpublishedDraft(t *testing.T) {
+	var calls atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if tools, _ := request["tools"].([]any); len(tools) == 0 {
+			writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "title", "Guided workflow")
+			return
+		}
+		switch calls.Add(1) {
+		case 1:
+			tools, _ := json.Marshal(request["tools"])
+			for _, name := range []string{"user_ask", "automation_edit_definition"} {
+				if !strings.Contains(string(tools), `"name":"`+name+`"`) {
+					t.Errorf("designer lacks %s", name)
+				}
+			}
+			writeEncodingIntegrationCall(w, "user_ask", "ask-goal", `{"evidence_refs":[],"questions":[{"id":"goal","header":"Goal","question":"What should this workflow do?","response_mode":"write","is_secret":false,"write_label":"Outcome","write_placeholder":"Describe the outcome"}]}`)
+		case 2:
+			raw, _ := json.Marshal(request["input"])
+			if !requestContainsPairedToolHistory(request, "user_ask") || !strings.Contains(string(raw), "Extract decisions") {
+				t.Error("designer did not receive the answer")
+			}
+			writeEncodingIntegrationCall(w, "automation_read_schema", "schema", `{}`)
+		case 3:
+			writeEncodingIntegrationCall(w, "automation_read_definition", "outline", `{}`)
+		case 4:
+			writeEncodingIntegrationCall(w, "automation_edit_definition", "draft", `{"request_id":"after-answer","expected_revision":1,"summary":"Create the requested draft","operations":[{"op":"set","target":{"node_path":[]},"path":"/title","value_json":"\"Decision list\""},{"op":"insert","target":{"node_path":[]},"path":"/nodes","value_json":"{\"id\":\"extract\",\"kind\":\"task\",\"title\":\"Extract decisions\",\"instruction\":\"Extract decisions from the supplied notes.\"}"}]}`)
+		default:
+			writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "The draft is saved.")
+		}
+	}))
+	defer provider.Close()
+	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	store, err := automation.Open(filepath.Join(t.TempDir(), "workflows.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	opts.Automation = store
+	svc, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := testSendTurnMeta()
+	owner, _ := automation.OwnerFromSession(meta)
+	flow, err := store.Create(t.Context(), owner, "guided", automation.Definition{Format: 2, Title: "Workflow", Goal: "Goal", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 3, TimeoutSeconds: 1800})
+	if err != nil {
+		t.Fatal(err)
+	}
+	thread, err := svc.PrepareAutomationDesigner(t.Context(), meta, flow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SetThreadPermissionType(t.Context(), meta, thread.ThreadID, string(FlowerPermissionFullAccess)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.SendAutomationDesignerTurn(t.Context(), meta, flow.ID, SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), ClientRequestID: "begin-interview", Input: RunInput{Text: "Ask what I want to accomplish, then create a draft."}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(view *ThreadView) bool { return view.WaitingPrompt != nil })
+	_, err = svc.SubmitRequestUserInputResponse(t.Context(), meta, SubmitRequestUserInputResponseRequest{ThreadID: thread.ThreadID, Response: RequestUserInputResponse{PromptID: waiting.WaitingPrompt.PromptID, Answers: map[string]RequestUserInputAnswer{"goal": {Text: "Extract decisions"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(view *ThreadView) bool { return view.RunStatus == "success" })
+	saved, err := store.Get(t.Context(), owner, flow.ID)
+	if err != nil || saved.Definition.Title != "Decision list" || len(saved.Definition.Nodes) != 1 || saved.Definition.Nodes[0].ID != "extract" || saved.PublishedVersion != 0 || len(saved.TriggerStates) != 0 {
+		t.Fatalf("unexpected guided draft: %+v, %v", saved, err)
 	}
 }
 

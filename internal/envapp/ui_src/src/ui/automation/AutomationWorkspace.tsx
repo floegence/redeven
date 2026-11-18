@@ -111,6 +111,8 @@ import { AutomationVersions, type PublishedVersion } from "./AutomationVersions"
 import { automationVersionMessages } from "./automationVersionMessages";
 import { AutomationConflictReview, reviewKey, type ReviewChoice } from "./AutomationConflictReview";
 import { automationActionMessages } from "./automationActionMessages";
+import { AutomationCreation } from "./AutomationCreation";
+import { automationCreationMessages } from "./automationCreationMessages";
 
 type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string };
 
@@ -145,14 +147,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const setFlows = (items: Workflow[]) => setLibrary("items", reconcile(items, { key: "id" }));
   const [flow, setFlow] = createSignal<Workflow>(),
     [draft, setDraft] = createSignal<Definition>();
-  type StarterSession = { kind: Starter; request_id: string; definition?: Definition };
+  type StarterSession = { kind: string; request_id: string; definition?: Definition };
+  type RetainedStarter = { session: StarterSession; definition: Definition };
   const [starterSession, setStarterSession] = createSignal<StarterSession>();
   const [editorID, setEditorID] = createSignal("");
+  const [creationOpen, setCreationOpen] = createSignal(false);
+  const [autoSubmitFlower, setAutoSubmitFlower] = createSignal(false);
+  const creationCopy = () => automationCreationMessages[i18n.locale()];
   const [flowerMounted, setFlowerMounted] = createSignal(false);
   const [flowerRequest, setFlowerRequest] = createSignal<FlowerEmbeddedConversation["request"]>();
   let flowerRequestNonce = 0;
   let creation: Promise<Workflow> | undefined;
-  const starterKey = (kind: Starter) => `${props.storageKey}:automation-starter:${kind}`;
+  const starterKey = (kind: string) => `${props.storageKey}:automation-starter:${kind}`;
+  const resumable = createMemo(() => flow() ? [] : resolveUIStorage().keys()
+    .filter(key => key.startsWith(starterKey('')) && key !== starterKey('blank'))
+    .map(key => readUIStorageJSON<RetainedStarter | null>(key, null))
+    .filter((item): item is RetainedStarter => !!item?.definition && !!item.session?.request_id));
   const [scope, setScope] = createSignal<string[]>([]);
   const scopedNodes = (definition: Definition | undefined = draft()) => { let nodes = definition?.nodes ?? []; for (const id of scope()) nodes = nodes.find(node => node.id === id)?.steps ?? []; return nodes; };
   const [expandedBlocks, setExpandedBlocks] = createSignal<ReadonlySet<string>>(new Set());
@@ -522,6 +532,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setEditorID(starter ? item.id : readUIStorageJSON(composerKey(item.id), item.id));
     setFlowerMounted(false);
     setFlowerRequest(undefined);
+    setAutoSubmitFlower(false);
     setScope([]);
     setExpandedBlocks(new Set<string>());
     const sequence = ++refreshSequence;
@@ -832,11 +843,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if(latest.definition.format===2&&!latest.plugin)await refreshEditReceipt(id);
     await refreshList(signal);
   }
-  async function create(starter: Starter = "blank") {
-    const definition = starterDefinition(starter, t, options().models[0]?.id ?? "", options().default_directory);
-    const retained = readUIStorageJSON(starterKey(starter), null) as { session: StarterSession } | null;
-    const session = retained?.session ?? { kind: starter, request_id: crypto.randomUUID() };
+  async function create(starter: Starter = "blank", prompt?: string) {
+    const definition = starterDefinition(t, options().models[0]?.id ?? "", options().default_directory);
+    const retained = starter === 'blank' ? readUIStorageJSON<RetainedStarter | null>(starterKey('blank'), null) : null;
+    const requestID = crypto.randomUUID();
+    const session = retained?.session ?? { kind: starter === 'blank' ? starter : `${starter}:${requestID}`, request_id: requestID };
     await open({ id: `starter:${session.request_id}`, revision: 0, published_version: 0, definition, created_at: "", updated_at: "" }, session);
+    // Resume retained canonical drafts/outbox entries without replaying the launch.
+    if (!retained && prompt) {
+      writeUIStorageJSON(starterKey(session.kind), { session, definition });
+      batch(() => { setFlowerRequest({ nonce: ++flowerRequestNonce, prompt }); setAutoSubmitFlower(true); });
+    }
+  }
+  function chooseCreation(method: Starter) {
+    if (method === "template") { setCreationOpen(true); return; }
+    void action(() => create(method, method === "guided" ? creationCopy().guidedPrompt : undefined));
   }
   async function closeEditor() {
     if (starterSession() && dirty()) await save();
@@ -1302,10 +1323,17 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     {t("create")}
                   </>
                 }
-                items={(["blank", "news", "inspection"] as Starter[]).map(
-                  (id) => ({ id, label: t(id) }),
-                )}
-                onSelect={(id) => void action(() => create(id as Starter))}
+                items={[
+                  ...(["template", "guided", "blank"] as const).map(id => ({ id, label: id === "template" ? creationCopy().templates : id === "guided" ? creationCopy().guided : t("blank"), disabled: id !== 'blank' && !props.renderFlower })),
+                  ...resumable().map(item => ({ id: item.session.request_id, label: `${t('restore')} · ${item.definition.title === t('workflow') ? item.definition.goal : item.definition.title}` })),
+                ]}
+                onSelect={id => {
+                  if (id === 'blank' || id === 'template' || id === 'guided') chooseCreation(id);
+                  else {
+                    const item = resumable().find(entry => entry.session.request_id === id);
+                    if (item) void action(() => open({ id: `starter:${id}`, revision: 0, published_version: 0, definition: item.definition, created_at: '', updated_at: '' }, item.session));
+                  }
+                }}
               />
             </header>
           <nav class="automation-home-tabs" aria-label={t("title")}>
@@ -1314,19 +1342,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </nav>
           <section class="automation-library" hidden={libraryTab() !== "workflows"} inert={libraryTab() !== "workflows"}>
             <section class="automation-starters" aria-label={t("startFrom")}>
-              <For each={["blank", "news", "inspection"] as Starter[]}>
+              <For each={["template", "guided"] as const}>
                 {(kind) => (
                   <Button
                     variant="ghost"
                     class="automation-starter"
-                    disabled={!props.canWrite || !ready() || libraryLoading() || !!libraryError() || busy()}
-                    onClick={() => void action(() => create(kind))}
+                    disabled={!props.canWrite || !props.renderFlower || !ready() || libraryLoading() || !!libraryError() || busy()}
+                    onClick={() => chooseCreation(kind)}
                   >
                     <AutomationStarterIcon kind={kind} />
                     <span class="automation-starter-copy">
-                      <strong>{t(kind)}</strong>
+                      <strong>{kind === "template" ? creationCopy().templates : creationCopy().guided}</strong>
                       <small>
-                        {t(kind === "blank" ? "blankHint" : `${kind}Goal`)}
+                        {kind === "template" ? creationCopy().templateHint : creationCopy().guidedHint}
                       </small>
                     </span>
                     <ArrowRight size={16} />
@@ -1334,6 +1362,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 )}
               </For>
             </section>
+            <div class="automation-blank-entry"><Button variant="ghost" size="sm"
+              disabled={!props.canWrite || !ready() || libraryLoading() || !!libraryError() || busy()}
+              onClick={() => chooseCreation("blank")}><Plus size={14} />{t("blank")}<ArrowRight size={14} /></Button></div>
             <div class="automation-library-controls">
               <nav aria-label={t("filter")}>
                 <For each={["all", "active", "published", "draft"]}>
@@ -2224,7 +2255,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Dialog>
           </DialogPlacementProvider>
           <Show when={flowerMounted() && props.renderFlower}>
-            <AutomationFlowerPanel threadID={thread()} request={flowerRequest()} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
+            <AutomationFlowerPanel threadID={thread()} request={flowerRequest()}
+              autoSubmit={autoSubmitFlower()} onAutoSubmit={() => setAutoSubmitFlower(false)} onError={fail} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}
               onDraftPresence={present => { const session = starterSession(); if (present && session) writeUIStorageJSON(starterKey(session.kind), { session, definition: draft() }); }}
@@ -2652,6 +2684,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </Button>
         </div>
       </Show>
+      <Show when={`${props.storageKey}:${i18n.locale()}`} keyed>{ownerKey => <AutomationCreation open={creationOpen()} onOpenChange={setCreationOpen} locale={i18n.locale()} storageKey={ownerKey}
+        disabled={!ready() || !props.canWrite || busy()} closeLabel={t('close')} onGenerate={prompt => {
+          setCreationOpen(false);
+          void action(() => create("template", prompt));
+        }} />}</Show>
       <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}><AutomationFilePreview target={filePreview()} onClose={() => setFilePreview(undefined)} /></DialogPlacementProvider>
       <Show when={busy()}>
         <div

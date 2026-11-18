@@ -7,7 +7,7 @@ import { page } from "vitest/browser";
 import axe from "axe-core";
 import { AutomationArtifacts } from "./AutomationArtifacts";
 import { automationText } from "./messages";
-import { starterDefinition } from "./templates";
+import { starterDefinition } from "./testing/legacyStarterFixture";
 import type { Run } from "./api";
 
 let dispose: (() => void) | undefined;

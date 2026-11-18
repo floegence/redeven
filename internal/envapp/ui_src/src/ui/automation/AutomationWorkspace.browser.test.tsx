@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, commands, userEvent } from "vitest/browser";
 import { I18nProvider } from "../i18n";
-import { starterDefinition } from "./templates";
+import { starterDefinition } from "./testing/legacyStarterFixture";
 import { automationText } from "./messages";
 import type { DefinitionChange, EditOperation, EditReceipt } from "./definitionEdits";
 import { applyFixtureEdits, fixtureDiff } from "./editTestFixture";
@@ -902,21 +902,15 @@ it("keeps a floating Flower conversation mounted while hidden and the canvas unc
     .toHaveValue("Retain this draft");
   expect(state.flowerMounts).toBe(1);
 });
-it("creates from a template and filters workflows without an empty-state prompt", async () => {
+it("opens the template chooser without persisting a definition", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect
     .element(page.getByText("Create your first workflow", { exact: true }))
     .not.toBeInTheDocument();
-  await page.getByRole("button", { name: /Daily news/ }).click();
-  await expect
-    .poll(() => host.querySelectorAll(".automation-node").length)
-    .toBe(4);
+  await page.getByRole("button", { name: /Use a template/ }).click();
+  await expect.element(page.getByRole("button", { name: /Process each item/ })).toBeVisible();
   expect(state.saved).toBeUndefined();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  expect(state.saved?.nodes.filter((n) => n.kind === "parallel")).toHaveLength(
-    1,
-  );
 });
 it("keeps the Flower draft when switching from a blank start to manual canvas editing", async () => {
   await mount(1200, true, false);
@@ -1945,16 +1939,16 @@ it("keeps an expired or revoked existing grant rejected without republishing or 
 });
 
 
-it("browses every starter repeatedly without persisting a workflow or designer", async () => {
+it("browses templates and the blank canvas without persisting a workflow or designer", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   const before = state.calls.filter(path => path.endsWith("/designer")).length;
   for (let repeat = 0; repeat < 2; repeat++) {
-    for (const kind of ["blank", "news", "inspection"] as const) {
-      await page.getByRole("button", { name: new RegExp(automationText("en-US", kind)) }).first().click();
-      await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "Close", exact: true }).first().click();
-    }
+    await page.getByRole("button", { name: /Use a template/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: /Blank workflow/ }).click();
+    await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Close", exact: true }).first().click();
   }
   expect(state.creates).toEqual([]);
   expect(state.calls.filter(path => path.endsWith("/designer"))).toHaveLength(before);
@@ -1981,7 +1975,7 @@ it.each([1440, 900, 390])("contains long workflow cards within equal grid column
 it("creates once when an edited starter is closed and preserves edits made during creation", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
-  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).click();
   await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Edited starter");
   let release!: () => void;
   state.createWait = new Promise<void>(resolve => { release = resolve; });
@@ -1996,7 +1990,7 @@ it("creates once when an edited starter is closed and preserves edits made durin
   expect(state.creates).toHaveLength(1);
   expect(state.saved?.title).toBe("Edited during creation");
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
-  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).click();
   await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Saved on return");
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   expect(state.creates).toHaveLength(2);
@@ -2006,7 +2000,8 @@ it("creates once when an edited starter is closed and preserves edits made durin
 it("retries the same create intent after an uncertain response without losing later edits", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
-  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).click();
+  await page.getByRole("textbox", { name: "Workflow", exact: true }).fill("Retry this draft");
   state.createError = true;
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.element(page.getByText("Create response unavailable", { exact: true })).toBeVisible();
@@ -2042,7 +2037,8 @@ it("prepares concurrent first submissions once and refuses an abandoned starter 
 it("persists and publishes a starter only through explicit publication, then runs separately", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
-  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).click();
+  await page.getByRole("button", { name: "Task", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Run now", exact: true })).not.toBeInTheDocument();
   expect(state.creates).toHaveLength(0);
   await page.getByRole("button", { name: "Publish version", exact: true }).click();
@@ -2057,7 +2053,8 @@ it("persists and publishes a starter only through explicit publication, then run
 it("does not publish after closing authorization while a starter is being persisted", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
-  await page.getByRole("button", { name: /Daily news/ }).first().click();
+  await page.getByRole("button", { name: /Blank workflow/ }).click();
+  await page.getByRole("button", { name: "Task", exact: true }).click();
   await page.getByRole("button", { name: "Publish version", exact: true }).click();
   let release!: () => void;
   state.createWait = new Promise<void>(resolve => { release = resolve; });

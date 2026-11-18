@@ -12,7 +12,7 @@ import { automationFlowerMessages } from './automationFlowerMessages';
 import { automationAuthorizationMessages } from './automationAuthorizationMessages';
 import { automationSurfaceMessages } from './automationSurfaceMessages';
 import { automationArtifactMessages } from './automationArtifactMessages';
-import { starterDefinition } from './templates';
+import { starterDefinition } from './testing/legacyStarterFixture';
 import { SUPPORTED_LOCALES } from '../i18n/localeMeta';
 const node = (id: string, depends_on: string[] = []): FlowNode => ({
   id,
