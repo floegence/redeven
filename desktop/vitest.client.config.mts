@@ -14,7 +14,7 @@ export default defineConfig({
       { find: /^docx-preview$/, replacement: fileURLToPath(new URL('./node_modules/docx-preview/dist/docx-preview.mjs', import.meta.url)) },
       { find: /^@silurus\/ooxml\/xlsx$/, replacement: fileURLToPath(new URL('./node_modules/@silurus/ooxml/dist/xlsx.mjs', import.meta.url)) },
       { find: /^lucide-solid$/, replacement: fileURLToPath(new URL('./node_modules/lucide-solid/dist/source/lucide-solid.jsx', import.meta.url)) },
-      { find: /^@floegence\/floe-webapp-core\/graph\.css$/, replacement: `${coreDist}graph.css` },
+      { find: /^@floegence\/floe-webapp-core\/(graph|diagrams)\.css$/, replacement: `${coreDist}$1.css` },
       { find: /^@floegence\/floe-webapp-core\/(chat|chat-media|code-highlight|diagrams|editor|file-browser|graph|html-preview|icons|layout|loading|markdown|pptx|themes|ui|viewport)$/, replacement: `${coreDist}$1.js` },
       { find: /^@floegence\/floe-webapp-core$/, replacement: `${coreDist}index.js` },
       { find: /^marked$/, replacement: fileURLToPath(new URL('./node_modules/marked/lib/marked.esm.js', import.meta.url)) },

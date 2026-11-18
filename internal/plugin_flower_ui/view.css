@@ -1,7 +1,6 @@
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';
 @import '@floegence/floe-webapp-core/tailwind';
-@import '@floegence/floe-webapp-core/diagrams.css';
 @import '../flower_ui/src/styles/flower.css';
 
 @source './**/*.{ts,tsx}';

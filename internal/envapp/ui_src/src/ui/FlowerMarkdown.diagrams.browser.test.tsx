@@ -23,6 +23,7 @@ it('renders only a closed fence and retains the diagram across growth, completio
   await frame(); expect(root.querySelector('.floe-diagram')).toBeNull();
   expect(root.querySelector('code')?.textContent).toBe(source);
   setContent(markdown(source)+'\n\nTail'); await ready();
+  expect(getComputedStyle(root.querySelector('.floe-diagram-toolbar')!).display).toBe('flex');
   const svg = root.querySelector('.floe-diagram-svg > svg')!;
   const selection = window.getSelection()!; const range=document.createRange();range.selectNodeContents(svg.querySelector('text')!);selection.addRange(range);
   const selected=selection.toString(); expect(selected.length).toBeGreaterThan(0);

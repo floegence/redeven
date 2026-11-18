@@ -28,6 +28,7 @@ it.each([1280, 390])('reserves diagram and image geometry and installs the TOC b
   const before = [geometry(diagramFollower), geometry(imageFollower)];
   renderer.release?.();
   await vi.waitFor(() => expect(host.querySelector('.mermaid svg')).toBeTruthy(), { timeout: 15000 });
+  expect(getComputedStyle(host.querySelector('.floe-diagram-toolbar')!).display).toBe('flex');
   const image = host.querySelector<HTMLImageElement>('img.fm-image')!;
   image.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="800"><rect width="200" height="800" fill="green"/></svg>');
   await image.decode(); await settle();

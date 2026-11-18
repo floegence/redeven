@@ -1,4 +1,5 @@
 import { Diagram, type DiagramLabels } from '@floegence/floe-webapp-core/diagrams';
+import '@floegence/floe-webapp-core/diagrams.css';
 import { batch, createEffect, createMemo, createSignal, createRoot, getOwner, onCleanup, Show, untrack } from 'solid-js';
 import type { Component, JSX } from 'solid-js';
 import { render } from 'solid-js/web';

@@ -1,6 +1,7 @@
 import { getOwner, type Owner } from 'solid-js';
 import { render } from 'solid-js/web';
 import { Diagram, type DiagramLabels } from '@floegence/floe-webapp-core/diagrams';
+import '@floegence/floe-webapp-core/diagrams.css';
 import { writeTextToClipboard } from '../utils/clipboard';
 
 export interface MermaidRunOptions {
