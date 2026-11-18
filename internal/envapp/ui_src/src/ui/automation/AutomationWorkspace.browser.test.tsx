@@ -2850,7 +2850,7 @@ it('recovers a committed edit receipt after reopening without replaying or losin
  dispose?.();host.remove();await mount();await expect.element(page.getByRole('textbox',{name:'Instruction',exact:true})).toHaveValue('Inspect the last 48 hours');await expect.element(page.getByRole('button',{name:'Save',exact:true})).not.toBeInTheDocument();expect(state.editRequests).toHaveLength(1);expect(state.revision).toBe(2);
  await page.getByRole('textbox',{name:'Instruction',exact:true}).fill('Inspect the last 72 hours');await page.getByRole('button',{name:'Save',exact:true}).click();await expect.poll(()=>state.revision).toBe(3);
  expect(state.saved.nodes[1].instruction).toBe('Use the evidence');
- await page.getByRole('button',{name:'View changes',exact:true}).click();
+ await page.getByRole('button',{name:'View latest edit',exact:true}).click();
  await expect.poll(()=>document.querySelector('.automation-saved-changes')?.textContent).toContain('72');
  expect(host.querySelector('.automation-edit-receipt .automation-change-list')).toBeNull();
  await page.getByRole('button',{name:'Research',exact:true}).last().click();
@@ -3003,6 +3003,43 @@ it("reopens a restored and republished workflow without a phantom draft conflict
   await expect.element(page.getByRole("button",{name:"Version history",exact:true})).toBeVisible();
   await expect.element(page.getByRole("button",{name:"Run now",exact:true})).toBeEnabled();
   expect(state.saved?.goal).toBe("Evidence window 1");
+});
+
+it('retires the last draft edit on publication and shows the next saved edit after reopening', async () => {
+  versionFixture(1);
+  await mount(1200, true, false);
+  const changeLink = () => host.querySelector<HTMLButtonElement>('.automation-changes-toggle');
+  const edit = async (text: string) => {
+    await page.getByRole('textbox', {name:'Workflow', exact:true}).fill(text);
+    await page.getByRole('button', {name:'Save', exact:true}).click();
+    await expect.poll(changeLink).not.toBeNull();
+  };
+  await edit('Morning research with verified sources');
+  await page.getByRole('button', {name:'Publish version', exact:true}).click();
+  await page.getByRole('button', {name:'Publish version', exact:true}).last().click();
+  await expect.element(page.getByRole('button', {name:'Start this version', exact:true})).toBeVisible();
+  expect(changeLink()).toBeNull();
+  dispose?.(); host.remove(); await mount(1200, true, false);
+  await expect.element(page.getByRole('button', {name:'Run now', exact:true})).toBeEnabled();
+  expect(changeLink()).toBeNull();
+  await edit('Also verify release dates.');
+  changeLink()!.click();
+  await expect.element(page.getByRole('button', {name:'Undo change', exact:true})).toBeEnabled();
+  expect(host.ownerDocument.querySelector('.automation-saved-changes')?.textContent).toContain('Also verify release dates.');
+});
+
+it('dismisses a Flower edit review when that edit is published elsewhere', async () => {
+  versionFixture(1);
+  await mount(1200, true, false);
+  await page.getByRole('textbox', {name:'Workflow', exact:true}).fill('Morning research with publication dates');
+  await page.getByRole('button', {name:'Save', exact:true}).click();
+  await page.getByRole('button', {name:'Design with Flower', exact:true}).click();
+  await page.getByRole('button', {name:'View latest edit', exact:true}).click();
+  await expect.element(page.getByRole('button', {name:'Undo change', exact:true}).last()).toBeVisible();
+  state.publishedVersion++; state.publishedRevision = ++state.revision;
+  await expect.poll(() => document.querySelector('.automation-control-dialog') === null, {timeout:5000}).toBe(true);
+  expect(document.querySelector('.automation-edit-receipt')).toBeNull();
+  expect(state.editRequests).toHaveLength(1);
 });
 
 

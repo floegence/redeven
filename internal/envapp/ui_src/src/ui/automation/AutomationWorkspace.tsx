@@ -229,7 +229,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   let canvasControl: CanvasControl | undefined;
   const [baseRevision, setBaseRevision] = createSignal(0);
   const [draftBase,setDraftBase]=createSignal<Definition>();
-  const [editReceipt, setEditReceipt] = createSignal<EditReceipt>();
+  const [latestEditReceipt, setEditReceipt] = createSignal<EditReceipt>();
+  const unpublishedEdit = createMemo(() => {
+    const current = flow(), receipt = latestEditReceipt();
+    if (!current || !receipt?.changed || receipt.workflow_id !== current.id) return;
+    if (receipt.revision > (current.published_revision ?? 0) && receipt.revision <= current.revision) return receipt;
+  });
   const [reviewedChanges, setReviewedChanges] = createSignal<DefinitionChange[]>([]);
   const [reviewConflicts,setReviewConflicts]=createSignal<DefinitionChange[]>([]);
   const [reviewChoices,setReviewChoices]=createSignal<ReviewChoice[]>([]);
@@ -285,11 +290,13 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setEditReceipt(receipt);
     await syncCurrent();
     setVersionsOpen(false);
-    setPanel("savedChanges");
+    if (unpublishedEdit()) setPanel("savedChanges");
     await refreshList();
   }
   const receiptSummary = (receipt: EditReceipt) => receipt.undo_of ? editCopy().undo : receipt.restored_version ? `${versionCopy().restored} · v${receipt.restored_version}` : receipt.summary;
   async function refreshEditReceipt(id: string) {
+    const current = flow();
+    if (!current || current.id !== id || current.revision === current.published_revision) return;
     const receipt = await request<EditReceipt | null>(`/workflows/${id}/latest-edit`);
     if (!disposed && flow()?.id === id && receipt?.changed) setEditReceipt(previous=>!previous||previous.revision<=receipt.revision?receipt:previous);
   }
@@ -301,7 +308,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (path.length) setInspector("node");
   }
   async function undoSavedEdit() {
-    const current=flow(), receipt=editReceipt();if (!current || !receipt || dirty()) return;
+    const current=flow(), receipt=unpublishedEdit();if (!current || !receipt || dirty()) return;
     const key=`${props.storageKey}:automation-undo:${current.id}`;
     const intent=readUIStorageJSON(key,{request_id:crypto.randomUUID(),expected_revision:current.revision,edit_request_id:receipt.request_id});
     writeUIStorageJSON(key,intent);
@@ -404,6 +411,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const inspectorOpen = createMemo(() => inspector() === "node" && !panel() && tab() === "canvas");
   const displayedPanel = createMemo<ReturnType<typeof panel>>(previous => flow() && panel() !== 'extensions' ? panel() || previous : "", "");
   const changesPanel = () => displayedPanel() === "reviewChanges" || displayedPanel() === "savedChanges";
+  createEffect(() => { if (panel() === 'savedChanges' && !unpublishedEdit()) setPanel(''); });
   createEffect(() => {
     if (selected() && !node()) {
       setSelected("");
@@ -1342,7 +1350,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       if (!flow()) { void refreshList(signal).catch(error => { if (!signal.aborted) setLibraryError(error instanceof Error ? error.message : t("loadError")); }); }
       else {
         void refreshRuns(flow()?.id, signal).catch(report);
-        if (flowerOpen()) void syncCurrent(signal).catch(report);
+        if (flowerOpen() || panel() === 'savedChanges') void syncCurrent(signal).catch(report);
       }
     }, 2500);
     onCleanup(() => { controller.abort(); clearInterval(timer); });
@@ -1607,7 +1615,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Show>
           </div></Show>
         </header>
-        <Show when={!emptyDraft() || editReceipt()}>
+        <Show when={!emptyDraft() || unpublishedEdit()}>
         <nav class="automation-tabs" aria-label={t("workflow")}>
           <For each={["canvas", "runs"] as const}>
             {value => <Button variant="ghost" size="sm" aria-current={tab() === value ? "page" : undefined}
@@ -1615,7 +1623,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               {value === "canvas" ? <Layers size={14} /> : <History size={14} />}{t(value)}
             </Button>}
           </For>
-          <Show when={editReceipt() && !flowerOpen() && tab()==="canvas"}>
+          <Show when={unpublishedEdit() && !flowerOpen() && tab()==="canvas"}>
             <Button variant="ghost" size="sm" class="automation-changes-toggle" onClick={() => setPanel("savedChanges")}>{editCopy().view}<ArrowRight size={14}/></Button>
           </Show>
         </nav>
@@ -2309,7 +2317,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               selectFile={props.selectFile} selectDirectory={props.selectDirectory}
               onDraftPresence={present => { const session = starterSession(); if (present && session) writeUIStorageJSON(starterKey(session.kind), { session, definition: draft() }); }}
               onChanged={designerAccepted()} renderSurface={props.renderFlower!}
-              changeSummary={<Show when={editReceipt()}>{receipt =>
+              changeSummary={<Show when={unpublishedEdit()}>{receipt =>
                 <div class="automation-edit-receipt">
                   <div><span title={receiptSummary(receipt())}>{receiptSummary(receipt())}</span><small>r{receipt().revision}</small></div>
                   <div class="automation-edit-actions">
@@ -2382,19 +2390,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   </div>
                 ) : displayedPanel() === "savedChanges" ? (
                   <div class="automation-panel-footer">
-                    <Button class="automation-panel-primary" size="sm" disabled={busy() || !props.canWrite || !ready()} onClick={() => conflict() ? void action(reviewChanges) : runnable() ? void action(runNow) : openGrant()}>{conflict() ? versionCopy().review : runnable() ? actionCopy().startVersion : actionCopy().continuePublish}</Button>
+                    <Button class="automation-panel-primary" size="sm" disabled={busy() || !props.canWrite || !ready()} onClick={() => conflict() ? void action(reviewChanges) : openGrant()}>{conflict() ? versionCopy().review : actionCopy().continuePublish}</Button>
                     <Button variant="ghost" size="sm" disabled={busy() || dirty() || !props.canWrite} onClick={() => void action(undoSavedEdit)}><Undo2 size={14}/>{editCopy().undo}</Button>
                   </div>
                 ) : undefined}
               </>}
             >
               <aside class="automation-side-panel">
-                <Show when={displayedPanel() === "savedChanges" && editReceipt()}>
+                <Show when={displayedPanel() === "savedChanges" && unpublishedEdit()}>{receipt =>
                   <div class="automation-panel-content automation-saved-changes">
-                    <div class="automation-saved-changes-heading"><p>{receiptSummary(editReceipt()!)}</p><small>r{editReceipt()!.base_revision} → r{editReceipt()!.revision}</small></div>
-                    <AutomationChangeList changes={editReceipt()!.changes} definition={draft()!} locale={i18n.locale()} t={t} onLocate={locateChange}/>
+                    <div class="automation-saved-changes-heading"><p>{receiptSummary(receipt())}</p><small>r{receipt().base_revision} → r{receipt().revision}</small></div>
+                    <AutomationChangeList changes={receipt().changes} definition={draft()!} locale={i18n.locale()} t={t} onLocate={locateChange}/>
                   </div>
-                </Show>
+                }</Show>
                 <Show when={displayedPanel() === "reviewChanges" && reviewedWorkflow() && reviewedDraft()}>
                   <div ref={reviewRegion} class="automation-panel-content automation-conflict-review" tabIndex={0} role="region" aria-label={versionCopy().review}>
                     <div class="automation-review-intro"><span class="automation-review-icon"><GitCompareArrows size={20}/></span><div><h2>{actionCopy().changedElsewhere}</h2><p>{actionCopy().reviewHelp}</p></div></div>
