@@ -7630,6 +7630,7 @@
         "addRegion": "Ajouter une zone",
         "addRegionHint": "Cliquez ou faites glisser pour ajouter une zone à ce commentaire.",
         "writeComment": "Commenter",
+        "moveCommentWindow": "Faites glisser pour déplacer la fenêtre de commentaire",
         "previewAccess": {
           "permission": {
             "title": "La prévisualisation nécessite une autorisation",

@@ -7626,6 +7626,7 @@
         "addRegion": "範囲を追加",
         "addRegionHint": "クリックまたはドラッグして、このコメントに範囲を追加します。",
         "writeComment": "コメントを書く",
+        "moveCommentWindow": "ドラッグしてコメントウィンドウを移動",
         "previewAccess": {
           "permission": {
             "title": "プレビューには権限が必要です",

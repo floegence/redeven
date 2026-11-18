@@ -7630,6 +7630,7 @@
         "addRegion": "Bereich hinzufügen",
         "addRegionHint": "Klicken oder ziehen, um diesem Kommentar einen Bereich hinzuzufügen.",
         "writeComment": "Kommentieren",
+        "moveCommentWindow": "Ziehen, um das Kommentarfenster zu verschieben",
         "previewAccess": {
           "permission": {
             "title": "Die Vorschau benötigt Berechtigungen",

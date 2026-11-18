@@ -1,12 +1,31 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { ImageAnnotationSurface, type ImageAnnotation } from '@floegence/floe-webapp-core/image-annotation';
-import { Camera, MessageSquare, ZoomIn, ZoomOut, Eye, EyeOff, Hand, Maximize2, Plus, Trash2, X, Scan } from 'lucide-solid';
-import { Button, Dialog, PromptCard } from '@floegence/floe-webapp-core/ui';
+import { ArrowUp, Camera, GripHorizontal, MessageSquare, ZoomIn, ZoomOut, Eye, EyeOff, Hand, Maximize2, Plus, Trash2, X, Scan } from 'lucide-solid';
+import { Button, Dialog, FloatingWindow } from '@floegence/floe-webapp-core/ui';
 import { useI18n } from '../i18n';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { PLUGIN_COMMENT_LIMIT, pluginCommentRegions, type PluginCommentSnapshot } from './pluginCommentSnapshot';
 import { PluginCommentActions } from './PluginCommentToolbar';
 import { retainCommentRelease } from './pluginCommentPointer';
+
+const windowSize = { width: 344, height: 328 };
+const inset = 8;
+// Choose a berth only on entry. Floe owns every subsequent move and viewport clamp.
+export function initialCommentWindowPosition(owner: HTMLElement, area = { x: .5, y: .4, width: 0, height: 0 }) {
+  const frame = owner.getBoundingClientRect();
+  const left = frame.left + area.x * frame.width, right = left + area.width * frame.width;
+  const top = frame.top + area.y * frame.height, bottom = top + area.height * frame.height;
+  const width = Math.min(frame.width - inset * 2, windowSize.width), height = windowSize.height;
+  const clampX = (x: number) => Math.max(frame.left + inset, Math.min(x, frame.right - width - inset));
+  const clampY = (y: number) => Math.max(frame.top + inset, Math.min(y, Math.min(frame.bottom, innerHeight) - height - inset));
+  if (right + 12 + width <= frame.right - inset) return { x: right + 12, y: clampY(top) };
+  const workspace = owner.closest('.plugin-creation-workspace-body')?.getBoundingClientRect();
+  if (workspace && workspace.left < frame.left && workspace.left + inset + windowSize.width < left - 12) {
+    return { x: Math.max(workspace.left + inset, frame.left - windowSize.width - inset), y: clampY(top) };
+  }
+  if (left - 12 - width >= frame.left + inset) return { x: left - 12 - width, y: clampY(top) };
+  return { x: clampX(left), y: clampY(Math.min(frame.bottom, innerHeight) - bottom >= top - frame.top ? bottom + 12 : top - height - 12) };
+}
 
 export function PluginSnapshotComment(props: {
   open: boolean;
@@ -41,7 +60,7 @@ export function PluginSnapshotComment(props: {
   onDiscard: () => void;
 }): JSX.Element {
   const i18n = useI18n();
-  // Preserve the last visible content through shared PromptCard/Dialog exits.
+  // Keep the last visible content throughout the window and dialog exits.
   const presentation = createMemo<{ draft: PluginCommentSnapshot; index: number; region: number; annotated?: File }>(previous => props.open || !previous
     ? { draft: props.draft, index: props.activeIndex, region: props.activeRegion, annotated: props.annotated } : previous);
   const draft = () => presentation().draft;
@@ -56,34 +75,6 @@ export function PluginSnapshotComment(props: {
   const annotations = () => regions().map(region => region.annotation);
   const currentRegion = () => active().regions[presentation().region];
   const markerIndex = () => regions().findIndex(region => region.commentIndex === activeIndex() && region.regionIndex === presentation().region);
-  const [geometryRevision, setGeometryRevision] = createSignal(0);
-  createEffect(() => {
-    const owner = props.owner;
-    if (!owner) return;
-    const measure = () => setGeometryRevision(value => value + 1);
-    const observer = new ResizeObserver(measure); observer.observe(owner);
-    window.addEventListener('scroll', measure, true);
-    onCleanup(() => { observer.disconnect(); window.removeEventListener('scroll', measure, true); });
-  });
-  const avoidRegions = createMemo(() => {
-    geometryRevision();
-    const capture = draft().capture, bounds = props.owner?.getBoundingClientRect();
-    if (!capture || !bounds) return [];
-    const scale = Math.min(bounds.width / capture.width, bounds.height / capture.height);
-    const left = bounds.left + (bounds.width - capture.width * scale) / 2, top = bounds.top + (bounds.height - capture.height * scale) / 2;
-    const ordered = regions(), index = markerIndex();
-    const preferred = index >= 0 ? [ordered[index], ...ordered.filter((_, i) => i !== index)] : ordered;
-    return preferred.map(({ annotation: region }) => ({
-      x: left + region.x * scale - (region.kind === 'point' ? 12 : 0),
-      y: top + region.y * scale - 24,
-      width: region.kind === 'rectangle' ? region.width * scale : 24,
-      height: (region.kind === 'rectangle' ? region.height * scale : 12) + 24,
-    }));
-  });
-  const cardAnchor = createMemo(() => {
-    const active = avoidRegions()[0];
-    return active ? { x: active.x + active.width + 4, y: active.y + active.height + 4 } : props.anchor;
-  });
   let detailEditor: HTMLTextAreaElement | undefined;
   const inspecting = () => props.open && props.reviewOpen;
   const setInspecting = props.onReviewOpenChange;
@@ -92,6 +83,18 @@ export function PluginSnapshotComment(props: {
   const [showAnnotation, setShowAnnotation] = createSignal(true);
   const [panning, setPanning] = createSignal(false);
   let editor: HTMLTextAreaElement | undefined;
+  const [chipList, setChipList] = createSignal<HTMLDivElement>();
+  createEffect(() => {
+    const list = chipList(), index = presentation().region;
+    if (!cardOpen() || !list) return;
+    const frame = requestAnimationFrame(() => {
+      const chip = list.children[index];
+      if (!chip || !list.isConnected) return;
+      const item = chip.getBoundingClientRect(), box = list.getBoundingClientRect();
+      list.scrollTop += item.top < box.top ? item.top - box.top : Math.max(0, item.bottom - box.bottom);
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
   const activeID = createMemo(() => active().id);
   createEffect(() => {
     const id = activeID(), region = presentation().region, detail = inspecting(), open = props.open;
@@ -132,10 +135,9 @@ export function PluginSnapshotComment(props: {
   const submitLabel = createMemo(() => draft().comments.length > 1
     ? i18n.t('uiCopy.plugin.creation.sendComments', { count: draft().comments.length })
     : i18n.t('uiCopy.plugin.creation.sendComment'));
-  const attachment = createMemo(() => regions().length <= 1 ? {
-    label: i18n.t('uiCopy.plugin.creation.uploadScreenshot'), accept: 'image/png',
-    onFiles: (files: File[]) => { if (!locked() && files[0]) props.onUpload(files[0]); },
-  } : undefined);
+  let fileInput: HTMLInputElement | undefined;
+  let composing = false;
+  const upload = (file?: File) => { if (file && !locked() && regions().length <= 1) props.onUpload(file); };
   const targetLabel = () => {
     const target = currentRegion()?.target;
     return target && `${target.tag}${target.text ? ` · ${target.text}` : ''}`;
@@ -151,7 +153,7 @@ export function PluginSnapshotComment(props: {
     return `${markerIndex() + 1} · ${Math.round(value.x)}, ${Math.round(value.y)}${value.kind === 'rectangle' ? ` · ${Math.round(value.width)} × ${Math.round(value.height)}` : ''}`;
   };
   const regionControls = (detail = false) => <div class="plugin-comment-region-controls">
-    <div class="plugin-comment-region-chips" role="group" aria-label={i18n.t('uiCopy.plugin.creation.regions')}>
+    <div class="plugin-comment-region-chips" ref={el => { if (!detail) setChipList(el); }} role="group" aria-label={i18n.t('uiCopy.plugin.creation.regions')}>
       <For each={active().regions}>{(_, regionIndex) => {
         const number = () => regions().findIndex(region => region.commentIndex === activeIndex() && region.regionIndex === regionIndex()) + 1;
         return <span class="plugin-comment-region-chip" data-active={presentation().region === regionIndex()}>
@@ -166,21 +168,14 @@ export function PluginSnapshotComment(props: {
       onClick={() => { if (detail) { setAdding('region'); setPanning(false); setShowAnnotation(true); } else props.onContinue(); }}>{i18n.t('uiCopy.plugin.creation.addRegion')}</Button>
   </div>;
   return <>
-    <PromptCard open={cardOpen()} owner={props.owner} anchor={cardAnchor()} avoidRegions={avoidRegions()} zIndex={ENV_APP_FLOATING_LAYER.windowBase} class="plugin-snapshot-comment"
-      title={i18n.t('uiCopy.plugin.creation.comment')} icon={<MessageSquare size={16} />} closeLabel={i18n.t('uiCopy.plugin.creation.commentClose')}
-      value={active().text} onValueChange={text => props.onText(text.slice(0, 4000))} inputLabel={i18n.t('uiCopy.plugin.creation.commentPlaceholder')}
-      placeholder={i18n.t('uiCopy.plugin.creation.commentPlaceholder')} editorRef={element => { editor = element; }}
-      submitLabel={submitLabel()} onSubmit={props.onSubmit} onClose={() => { if (!inspecting()) props.onClose(); }}
-      busy={props.sending} submitDisabled={!props.sendable}
-      containsTarget={target => target instanceof Element && Boolean(target.closest('.plugin-comment-detail, .plugin-comment-frozen-canvas, .plugin-comment-capture-plane, .plugin-comment-toolbar'))}
-      attachment={attachment()}
-      tools={<>
-        <Button size="sm" variant="ghost" icon={Plus} class="plugin-comment-add" disabled={!url() || locked() || regions().length >= PLUGIN_COMMENT_LIMIT}
-          onClick={props.onNewComment}>{i18n.t('uiCopy.plugin.creation.addComment')}</Button>
-        <Show when={!draft().capture}><Button size="sm" variant="ghost" icon={Camera} aria-label={i18n.t('uiCopy.plugin.creation.retakeScreenshot')} disabled={locked()} onClick={props.onCapture} /></Show>
-        <Button size="sm" variant="ghost" icon={Trash2} disabled={locked()} aria-label={i18n.t('uiCopy.plugin.creation.removeComment', { number: activeIndex() + 1 })} onClick={() => props.onRemove(activeIndex())} />
-      </>}
-      references={<>
+    <Show when={props.anchor} keyed>{origin => <FloatingWindow open={cardOpen()} onOpenChange={open => { if (!open && !props.sending) props.onClose(); }}
+      defaultPosition={origin} defaultSize={windowSize} maxSize={windowSize} minSize={windowSize} resizable={false} maximizable={false}
+      boundary={props.owner?.closest<HTMLElement>('.plugin-creation-workspace-body')} viewportInsets={{ top: inset, right: inset, bottom: inset, left: inset }}
+      zIndex={ENV_APP_FLOATING_LAYER.windowBase} class="plugin-snapshot-comment" title={i18n.t('uiCopy.plugin.creation.comment')}
+      titleContent={<span class="plugin-comment-window-title" title={i18n.t('uiCopy.plugin.creation.moveCommentWindow')}><MessageSquare size={15} aria-hidden="true" />{i18n.t('uiCopy.plugin.creation.comment')}<GripHorizontal class="plugin-comment-window-grip" aria-hidden="true" size={15} /></span>}
+      labels={{ close: i18n.t('uiCopy.plugin.creation.commentClose'), maximize: i18n.t('uiCopy.plugin.creation.zoomIn'), restore: i18n.t('uiCopy.plugin.creation.zoomOut') }}>
+      <div class="plugin-comment-window-body" ref={el => onMount(() => el.closest('[data-floe-geometry-surface]')?.setAttribute('data-flower-capture-exclude', ''))}
+        onDragOver={e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} onDrop={e => { if (e.dataTransfer?.files.length) { e.preventDefault(); upload(e.dataTransfer.files[0]); } }}>
         <Show when={draft().comments.length > 1}><div class="plugin-comment-group-strip" role="group" aria-label={i18n.t('uiCopy.plugin.creation.comments')}>
           <For each={draft().comments}>{(comment, itemIndex) => <button type="button" aria-pressed={activeIndex() === itemIndex()} disabled={locked()}
             aria-label={i18n.t('uiCopy.plugin.creation.commentNumber', { number: itemIndex() + 1 })} title={comment.text} onClick={() => props.onSelect(itemIndex())}>{comment.text || i18n.t('uiCopy.plugin.creation.commentNumber', { number: itemIndex() + 1 })}</button>}</For>
@@ -198,9 +193,22 @@ export function PluginSnapshotComment(props: {
           </Show>
           {regionControls()}
         </div>
-      </>}
-      feedback={<Show when={props.error}><p class="plugin-snapshot-error" role="alert">{props.error}</p></Show>}
-    />
+        <textarea class="floe-prompt-card-input" rows={2} ref={el => { editor = el; composing = false; }} value={active().text} maxLength={4000} disabled={props.sending}
+          aria-label={i18n.t('uiCopy.plugin.creation.commentPlaceholder')} placeholder={i18n.t('uiCopy.plugin.creation.commentPlaceholder')}
+          onInput={e => props.onText(e.currentTarget.value)} onCompositionStart={() => { composing = true; }} onCompositionEnd={e => { composing = false; props.onText(e.currentTarget.value); }}
+          onPaste={e => { if (regions().length <= 1 && e.clipboardData?.files.length) { e.preventDefault(); upload(e.clipboardData.files[0]); } }}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !composing) { e.preventDefault(); if (props.sendable) props.onSubmit(); } }} />
+        <Show when={props.error}><p class="plugin-snapshot-error" role="alert">{props.error}</p></Show>
+        <div class="floe-prompt-card-actions">
+          <Show when={regions().length <= 1}><input type="file" ref={fileInput} hidden accept="image/png" onChange={e => { upload(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+            <Button size="sm" variant="ghost" icon={Plus} disabled={locked()} aria-label={i18n.t('uiCopy.plugin.creation.uploadScreenshot')} onClick={() => fileInput?.click()} /></Show>
+          <Show when={!draft().capture}><Button size="sm" variant="ghost" icon={Camera} aria-label={i18n.t('uiCopy.plugin.creation.retakeScreenshot')} disabled={locked()} onClick={props.onCapture} /></Show>
+          <Button size="sm" variant="ghost" icon={Trash2} disabled={locked()} aria-label={i18n.t('uiCopy.plugin.creation.removeComment', { number: activeIndex() + 1 })} onClick={() => props.onRemove(activeIndex())} />
+          <Button size="sm" variant="ghost" icon={Plus} class="plugin-comment-add" disabled={!url() || locked() || regions().length >= PLUGIN_COMMENT_LIMIT} onClick={props.onNewComment}>{i18n.t('uiCopy.plugin.creation.addComment')}</Button>
+          <Button size="sm" icon={ArrowUp} class="floe-prompt-card-submit" aria-label={submitLabel()} title={submitLabel()} loading={props.sending} disabled={!props.sendable} onClick={props.onSubmit} />
+        </div>
+      </div>
+    </FloatingWindow>}</Show>
     <Dialog open={inspecting()} onOpenChange={open => { setInspecting(open); if (!open) { setAdding(false); editor?.focus({ preventScroll: true }); } }}
       title={i18n.t('uiCopy.plugin.creation.screenshotAttachment')} closeLabel={i18n.t('uiCopy.plugin.creation.commentClose')}
       class="plugin-comment-detail" contentClass="plugin-comment-detail-content" globalZIndex={ENV_APP_FLOATING_LAYER.productModal} escapeKeyPhase="bubble"

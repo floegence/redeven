@@ -1125,6 +1125,7 @@ export const enUS = defineDictionary({
         addRegion: "Add region",
         addRegionHint: "Click or drag to add a region to this comment.",
         writeComment: "Write comment",
+        moveCommentWindow: "Drag to move the comment window",
         addComment: "New comment",
         removeComment: "Remove comment {number}",
         imageRegion: "Image region",

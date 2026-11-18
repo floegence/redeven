@@ -7626,6 +7626,7 @@
         "addRegion": "영역 추가",
         "addRegionHint": "클릭하거나 드래그하여 이 댓글에 영역을 추가하세요.",
         "writeComment": "댓글 쓰기",
+        "moveCommentWindow": "드래그하여 댓글 창 이동",
         "previewAccess": {
           "permission": {
             "title": "미리 보기에 권한이 필요합니다",

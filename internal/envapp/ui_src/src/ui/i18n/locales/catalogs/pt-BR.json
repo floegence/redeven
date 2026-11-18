@@ -7630,6 +7630,7 @@
         "addRegion": "Adicionar área",
         "addRegionHint": "Clique ou arraste para adicionar uma área a este comentário.",
         "writeComment": "Comentar",
+        "moveCommentWindow": "Arraste para mover a janela de comentários",
         "previewAccess": {
           "permission": {
             "title": "A prévia precisa de permissão",

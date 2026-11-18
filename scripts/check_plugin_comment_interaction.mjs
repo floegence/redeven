@@ -36,6 +36,8 @@ const firstCaptureReady = new Promise(resolve => { releaseFirstCapture = resolve
 let captures = 0;
 await page.exposeFunction('captureCommentPixels', async region => {
   if (++captures === 1) await firstCaptureReady;
+  const window = page.locator('[data-floe-geometry-surface]:has(> .plugin-snapshot-comment)');
+  if (await window.count()) assert.equal(await window.evaluate(el => getComputedStyle(el).opacity), '0', 'The native screenshot excludes the whole comment window');
   return [...await page.screenshot({ clip: region })];
 });
 await page.addInitScript(() => {
@@ -111,6 +113,7 @@ try {
   await expect(canvas).toHaveCSS('cursor', 'default');
   assert.equal(await page.locator('.plugin-snapshot-comment .plugin-comment-card-marker').count(), 0);
   await expect(page.locator('.plugin-snapshot-comment h2')).toHaveText('Comment');
+  const originalWindow = await page.locator('.plugin-snapshot-comment').boundingBox();
   const exitFrames = await measureTransition('.plugin-snapshot-comment', () => page.getByRole('button', { name: 'Add region', exact: true }).click());
   const fading = exitFrames.filter(frame => frame.presence === 'exiting' && frame.opacity > 0);
   assert.ok(fading.length && fading.every(frame => frame.thumbnail && frame.thumbnail === fading[0].thumbnail));
@@ -119,9 +122,7 @@ try {
   await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(2);
   await editor.fill('Make both areas clearer');
   await expect(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled();
-  const image = await canvas.boundingBox();
-  const selected = { x: image.x + image.width * .55, y: image.y + image.height * .4, width: image.width * .25, height: image.height * .2 };
-  await expect.poll(async () => { const card = await page.locator('.plugin-snapshot-comment').boundingBox(); return Math.max(0, Math.min(card.x + card.width, selected.x + selected.width) - Math.max(card.x, selected.x)) * Math.max(0, Math.min(card.y + card.height, selected.y + selected.height) - Math.max(card.y, selected.y)); }).toBe(0);
+  assert.deepEqual(await page.locator('.plugin-snapshot-comment').boundingBox(), originalWindow);
   await page.screenshot({ path: evidence.replace('.json', '-grouped-light.png') });
   await page.getByRole('button', { name: 'Remove region 2', exact: true }).click();
   await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(1);
@@ -166,6 +167,15 @@ try {
     const gap = rect.x - (captureBox.x + .44 * captureBox.width);
     return rect.x >= captureBox.x && rect.x + rect.width <= captureBox.x + captureBox.width && gap >= 0 && gap < 32;
   }).toBe(true);
+  await expect(card).toHaveAttribute('data-floating-presence', 'open');
+  const beforeDrag = await card.boundingBox(), handle = await card.locator('[data-floe-floating-window-titlebar]').boundingBox();
+  const fromX = handle.x + 80, fromY = handle.y + handle.height / 2;
+  await page.mouse.move(fromX, fromY); await page.mouse.down();
+  await page.mouse.move(fromX + 32, fromY + 28, { steps: 5 }); await page.mouse.up();
+  const parked = await card.boundingBox();
+  assert.ok(Math.abs(parked.x - beforeDrag.x - 32) < 2 && Math.abs(parked.y - beforeDrag.y - 28) < 2);
+  assert.ok(Math.abs(parked.width - beforeDrag.width) < .1 && Math.abs(parked.height - beforeDrag.height) < .1);
+  await expect(canvas.locator('[data-annotation-index]')).toHaveCount(1);
   await drag(captureBox, .12, .65, .35, .76);
   const pin = await canvas.locator('[data-annotation-index="0"] rect[data-annotation-marker]').boundingBox();
   const sx = (pin.x + pin.width / 2 - captureBox.x) / captureBox.width, sy = (pin.y + pin.height / 2 - captureBox.y) / captureBox.height;
@@ -178,6 +188,17 @@ try {
     all.push([Math.min(sx, ex), sy, Math.abs(ex - sx), ey - sy]);
   }
   await verifyRectangles(canvas, all);
+  const afterBurst = await card.boundingBox();
+  assert.ok(['x','y','width','height'].every(key => Math.abs(afterBurst[key] - parked[key]) < .5));
+  await expect.poll(() => card.locator('.plugin-comment-region-chips').evaluate(list => {
+    const last = list.lastElementChild.getBoundingClientRect(), clip = list.getBoundingClientRect();
+    return last.top >= clip.top - 1 && last.bottom <= clip.bottom + 1;
+  })).toBe(true);
+  await card.getByRole('button', { name: 'Close comment' }).click();
+  await page.getByRole('button', { name: 'Write comment', exact: true }).click();
+  await expect(card).toHaveAttribute('data-floating-presence', 'open');
+  const reopened = await card.boundingBox();
+  assert.ok(Math.abs(reopened.x - parked.x) < 1 && Math.abs(reopened.y - parked.y) < 1);
   await reopenPin(0);
   await expect(editor).toBeFocused();
   await page.keyboard.press('Control+z'); await verifyRectangles(canvas, all.slice(0, -1));
@@ -190,7 +211,7 @@ try {
   await verifyRectangles(canvas, all.slice(0, -1));
   await page.keyboard.press('ControlOrMeta+z'); await verifyRectangles(canvas, all.slice(0, -2));
   await page.keyboard.press('Escape'); await expect(canvas).toHaveCount(0);
-  report.assertions.push('20 exact rectangles, including 18 one-move drags from a pin; the editor opens beside the selection inside the preview, collapses for consecutive drawing and reopens on a pin; Ctrl/Meta undo and redo preserve geometry and native typing undo');
+  report.assertions.push('Dragging the title bar moves only the window. Its position and dimensions stay fixed across 20 exact rectangles, including 18 one-move drags from a pin, with strokes ending over the window; Ctrl/Meta undo and redo preserve geometry and native typing undo');
   for (let attempt = 0; attempt < 8; attempt++) {
     await entry.click();
     const box = await page.locator('iframe').boundingBox();
@@ -235,12 +256,11 @@ try {
     throw new Error('No visible canvas next to the mobile editor');
   });
   await drag(mobile, mobileStart.x, mobileStart.y, .48, .48);
-  await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
-  await drag(mobile, .8, .5, .6, .45);
+  await expect(editor).toBeVisible();
+  await drag(mobile, mobileStart.x, mobileStart.y, .6, .45);
   await expect(canvas.locator('[data-annotation-index]')).toHaveCount(4);
   await page.keyboard.press('Meta+z'); await expect(canvas.locator('[data-annotation-index]')).toHaveCount(3);
-  const third = await canvas.locator('[data-annotation-index="2"] rect[data-annotation-marker]').boundingBox();
-  await page.mouse.click(third.x + third.width/2, third.y + third.height/2);
+  await expect(card.locator('.plugin-comment-region-chip')).toHaveCount(3);
   await expect(editor).toHaveValue('One comment for both mobile regions');
   await page.keyboard.press('Escape');
   await expect(page.locator('.plugin-comment-frozen-canvas')).toHaveCount(0);
@@ -295,6 +315,9 @@ try {
     await drag(frozen, x, .88, x + .08, .79);
   }
   await expect(canvas.locator('[data-annotation-index]')).toHaveCount(7);
+  await expect(card.locator('.plugin-comment-region-chip')).toHaveCount(7);
+  await page.screenshot({ path: evidence.replace('.json', '-floating-window-zh-CN.png') });
+  await card.locator('[data-floe-floating-window-control="close"]').click();
   await expect(card).toHaveCount(0);
   const write = page.getByRole('button', { name: '写评论', exact: true });
   await expect(write).toHaveCSS('opacity', '1');

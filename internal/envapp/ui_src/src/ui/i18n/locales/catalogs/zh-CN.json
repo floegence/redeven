@@ -7626,6 +7626,7 @@
         "addRegion": "添加选区",
         "addRegionHint": "点击或框选，将更多区域加入这条评论。",
         "writeComment": "写评论",
+        "moveCommentWindow": "拖动以移动评论窗口",
         "previewAccess": {
           "permission": {
             "title": "预览需要授权",

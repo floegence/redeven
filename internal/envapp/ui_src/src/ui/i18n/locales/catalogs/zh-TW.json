@@ -7626,6 +7626,7 @@
         "addRegion": "新增區域",
         "addRegionHint": "點擊或框選，將更多區域加入這則評論。",
         "writeComment": "撰寫評論",
+        "moveCommentWindow": "拖曳以移動評論視窗",
         "previewAccess": {
           "permission": {
             "title": "預覽需要授權",

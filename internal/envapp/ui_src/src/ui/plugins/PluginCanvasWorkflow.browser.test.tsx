@@ -705,7 +705,7 @@ it('cancels an in-flight first screenshot and rejects its late result', async ()
   expect(document.querySelector('[role="alert"]')).toBeNull();
 });
 
-it.each([320, 1280])('returns from seven drawn regions to the same comment from the toolbar at %ipx', async width => {
+it.each([320, 1280])('keeps the floating editor parked through seven drawn regions at %ipx', async width => {
   await page.viewport(width, 800);
   const { host, submit } = mount(); await expect.poll(() => surface.opens).toBe(1);
   if (width < 720) await page.getByRole('tab', { name: 'Preview', exact: true }).click();
@@ -715,12 +715,16 @@ it.each([320, 1280])('returns from seven drawn regions to the same comment from 
   await editor.fill('Align these tiles');
   const original = (await loadPluginComment(id))!;
   const frame = host.querySelector('iframe')!.getBoundingClientRect().toJSON();
+  const parked = editor.element().closest('.plugin-snapshot-comment')!;
   const place = (commands as unknown as { selectPluginScreenshotPoint: (point: { x: number; y: number; end: { x: number; y: number } }) => Promise<void> }).selectPluginScreenshotPoint;
   for (let i = 0; i < 6; i++) {
     const x = .06 + i * .14;
     await place({ x, y: .9, end: { x: x + .08, y: .82 } });
   }
   await expect.poll(() => host.querySelectorAll('.plugin-comment-frozen-canvas [data-annotation-index]').length).toBe(7);
+  expect(parked.isConnected).toBe(true);
+  await expect.element(editor).toBeVisible();
+  await page.getByRole('button', { name: 'Close comment', exact: true }).click();
   await expect.poll(() => document.querySelector('.plugin-snapshot-comment')).toBeNull();
   const toolbar = page.getByRole('region', { name: 'Comment mode', exact: true });
   const resume = toolbar.getByRole('button', { name: 'Write comment', exact: true });
