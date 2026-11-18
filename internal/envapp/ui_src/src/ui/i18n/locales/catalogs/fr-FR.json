@@ -7558,7 +7558,6 @@
         "commentBusy": "Ce commentaire ne peut pas encore être envoyé. Votre texte est conservé.",
         "commentTarget": "Élément sélectionné",
         "commentPage": "Aperçu complet",
-        "commentClose": "Fermer le commentaire",
         "commentShortcut": "⌘ / Ctrl ↵",
         "recentlyEdited": "Modifiés récemment",
         "historyVersion": "Dernière compilation : {version}",

@@ -7554,7 +7554,6 @@
         "commentBusy": "このコメントはまだ送信できません。入力した内容は保持されます。",
         "commentTarget": "選択した要素",
         "commentPage": "プレビュー全体",
-        "commentClose": "コメントを閉じる",
         "commentShortcut": "⌘ / Ctrl ↵",
         "recentlyEdited": "最近編集した項目",
         "historyVersion": "最新ビルド：{version}",

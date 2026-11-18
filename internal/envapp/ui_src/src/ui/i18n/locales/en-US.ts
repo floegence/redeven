@@ -1152,7 +1152,6 @@ export const enUS = defineDictionary({
         commentBusy: "This comment cannot be sent yet. Your text is kept.",
         commentTarget: "Selected element",
         commentPage: "Whole preview",
-        commentClose: "Close comment",
         commentShortcut: "⌘ / Ctrl ↵",
 
         draftsLoadFailed: "Could not load creation history. Try again.",

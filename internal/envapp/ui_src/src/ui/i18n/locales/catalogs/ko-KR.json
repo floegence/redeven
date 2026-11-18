@@ -7554,7 +7554,6 @@
         "commentBusy": "아직 이 댓글을 보낼 수 없습니다. 입력한 내용은 유지됩니다.",
         "commentTarget": "선택한 요소",
         "commentPage": "전체 미리보기",
-        "commentClose": "댓글 닫기",
         "commentShortcut": "⌘ / Ctrl ↵",
         "recentlyEdited": "최근 편집",
         "historyVersion": "최근 빌드: {version}",

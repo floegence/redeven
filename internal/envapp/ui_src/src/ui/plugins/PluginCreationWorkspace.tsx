@@ -244,9 +244,9 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     });
     onCleanup(() => { active = false; });
   });
-  const closeComment = () => {
-    if (commentSending()) return;
-    captureAbort?.abort(); captureAbort = undefined; setCommentCapturing(false); setCommentOpen(false); setCommentReviewOpen(false);
+  const beginPlacement = (newComment: boolean) => {
+    if (commentSending() || commentCapturing()) return;
+    batch(() => { setPlacingNewComment(newComment); setCommentOpen(false); setCommentReviewOpen(false); });
   };
   const exitCommentMode = () => {
     if (commentSending()) return;
@@ -260,9 +260,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       setCommentUndo([]); setCommentRedo([]); lastCommentEdit = '';
     });
   };
-  const discardComments = exitCommentMode;
-  const startNewComment = () => { setPlacingNewComment(true); closeComment(); };
-  const continueComment = () => { setPlacingNewComment(false); closeComment(); };
   const travelCommentHistory = (redo = false) => {
     if (commentSending() || commentCapturing()) return;
     const source = redo ? commentRedo() : commentUndo(), previous = source.at(-1);
@@ -1296,7 +1293,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             canWrite={!commentOpen() && !commentCapturing()} onWrite={() => selectSavedComment(activeComment(), activeRegion())}
             count={commentCount()} busy={commentSending()} canUndo={commentUndo().length > 0 && !commentCapturing()} canRedo={commentRedo().length > 0 && !commentCapturing()}
             onReview={() => { setCommentReviewOpen(true); setCommentOpen(true); }}
-            onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments} />
+            onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={exitCommentMode} />
       </header>
       <PluginAuthorCapabilities open={capabilitiesOpen() && props.visible && !applying() && !previewClosed()}
         workspaceID={draft()?.workspace_id ?? ''} artifactID={snapshot()?.preview.artifact_id}
@@ -1495,10 +1492,10 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               placement={capturePlacement()}
               capturing={commentCapturing()} editing={commentOpen()} sending={commentSending()} newComment={placingNewComment()} onAdd={addComment} onSelect={selectSavedComment} />
           </div>
-            <PluginSnapshotComment open={commentVisible()} reviewOpen={commentReviewOpen()} onReviewOpenChange={setCommentReviewOpen} owner={previewContent} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} activeRegion={activeRegion()} onNewComment={startNewComment} onContinue={continueComment} onRemoveRegion={removeRegion} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} sending={commentSending()}
+            <PluginSnapshotComment open={commentVisible()} reviewOpen={commentReviewOpen()} onReviewOpenChange={setCommentReviewOpen} owner={previewContent} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} activeRegion={activeRegion()} onNewComment={() => beginPlacement(true)} onContinue={() => beginPlacement(false)} onRemoveRegion={removeRegion} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} sending={commentSending()}
               sendable={commentSendable()} error={commentError()} annotated={annotatedComment()} onText={changeComment} onAnnotation={changeAnnotation}
-              canUndo={commentUndo().length > 0} canRedo={commentRedo().length > 0} onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments}
-              onCapture={() => void captureComment()} onUpload={file => void captureComment(file)} onClose={closeComment} onSubmit={() => void sendComment()} />
+              canUndo={commentUndo().length > 0} canRedo={commentRedo().length > 0} onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={exitCommentMode}
+              onCapture={() => void captureComment()} onUpload={file => void captureComment(file)} onSubmit={() => void sendComment()} />
           </div>
         </section>
       </div>

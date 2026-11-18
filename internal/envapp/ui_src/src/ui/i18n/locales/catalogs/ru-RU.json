@@ -7687,7 +7687,6 @@
         "commentBusy": "Пока не удаётся отправить комментарий. Ваш текст сохранён.",
         "commentTarget": "Выбранный элемент",
         "commentPage": "Весь предпросмотр",
-        "commentClose": "Закрыть комментарий",
         "commentShortcut": "⌘ / Ctrl ↵",
         "recentlyEdited": "Недавно изменённые",
         "historyVersion": "Последняя сборка: {version}",

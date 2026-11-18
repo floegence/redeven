@@ -51,7 +51,6 @@ export function PluginSnapshotComment(props: {
   onAnnotation: (annotation: ImageAnnotation) => void;
   onCapture: () => void;
   onUpload: (file: File) => void;
-  onClose: () => void;
   onSubmit: () => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -168,12 +167,12 @@ export function PluginSnapshotComment(props: {
       onClick={() => { if (detail) { setAdding('region'); setPanning(false); setShowAnnotation(true); } else props.onContinue(); }}>{i18n.t('uiCopy.plugin.creation.addRegion')}</Button>
   </div>;
   return <>
-    <Show when={props.anchor} keyed>{origin => <FloatingWindow open={cardOpen()} onOpenChange={open => { if (!open && !props.sending) props.onClose(); }}
+    <Show when={props.anchor} keyed>{origin => <FloatingWindow open={cardOpen()} onOpenChange={open => { if (!open) props.onDiscard(); }}
       defaultPosition={origin} defaultSize={windowSize} maxSize={windowSize} minSize={windowSize} resizable={false} maximizable={false}
       boundary={props.owner?.closest<HTMLElement>('.plugin-creation-workspace-body')} viewportInsets={{ top: inset, right: inset, bottom: inset, left: inset }}
       zIndex={ENV_APP_FLOATING_LAYER.windowBase} class="plugin-snapshot-comment" title={i18n.t('uiCopy.plugin.creation.comment')}
       titleContent={<span class="plugin-comment-window-title" title={i18n.t('uiCopy.plugin.creation.moveCommentWindow')}><MessageSquare size={15} aria-hidden="true" />{i18n.t('uiCopy.plugin.creation.comment')}<GripHorizontal class="plugin-comment-window-grip" aria-hidden="true" size={15} /></span>}
-      labels={{ close: i18n.t('uiCopy.plugin.creation.commentClose'), maximize: i18n.t('uiCopy.plugin.creation.zoomIn'), restore: i18n.t('uiCopy.plugin.creation.zoomOut') }}>
+      labels={{ close: i18n.t('uiCopy.plugin.creation.cancelAllComments'), maximize: i18n.t('uiCopy.plugin.creation.zoomIn'), restore: i18n.t('uiCopy.plugin.creation.zoomOut') }}>
       <div class="plugin-comment-window-body" ref={el => onMount(() => el.closest('[data-floe-geometry-surface]')?.setAttribute('data-flower-capture-exclude', ''))}
         onDragOver={e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }} onDrop={e => { if (e.dataTransfer?.files.length) { e.preventDefault(); upload(e.dataTransfer.files[0]); } }}>
         <Show when={draft().comments.length > 1}><div class="plugin-comment-group-strip" role="group" aria-label={i18n.t('uiCopy.plugin.creation.comments')}>
@@ -210,7 +209,7 @@ export function PluginSnapshotComment(props: {
       </div>
     </FloatingWindow>}</Show>
     <Dialog open={inspecting()} onOpenChange={open => { setInspecting(open); if (!open) { setAdding(false); editor?.focus({ preventScroll: true }); } }}
-      title={i18n.t('uiCopy.plugin.creation.screenshotAttachment')} closeLabel={i18n.t('uiCopy.plugin.creation.commentClose')}
+      title={i18n.t('uiCopy.plugin.creation.screenshotAttachment')} closeLabel={i18n.t('common.actions.close')}
       class="plugin-comment-detail" contentClass="plugin-comment-detail-content" globalZIndex={ENV_APP_FLOATING_LAYER.productModal} escapeKeyPhase="bubble"
       footer={<div class="plugin-comment-detail-footer">
         <PluginCommentActions canUndo={props.canUndo} canRedo={props.canRedo} busy={locked()}

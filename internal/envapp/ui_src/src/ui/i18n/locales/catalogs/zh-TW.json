@@ -7554,7 +7554,6 @@
         "commentBusy": "暫時無法傳送評論，已保留你的文字。",
         "commentTarget": "已選取元素",
         "commentPage": "整個預覽",
-        "commentClose": "收起留言",
         "commentShortcut": "⌘ / Ctrl ↵",
         "recentlyEdited": "最近編輯",
         "historyVersion": "最近建置版本：{version}",

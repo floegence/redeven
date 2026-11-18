@@ -7558,7 +7558,6 @@
         "commentBusy": "Dieser Kommentar kann noch nicht gesendet werden. Dein Text bleibt erhalten.",
         "commentTarget": "Ausgewähltes Element",
         "commentPage": "Gesamte Vorschau",
-        "commentClose": "Kommentar schließen",
         "commentShortcut": "⌘ / Strg ↵",
         "recentlyEdited": "Zuletzt bearbeitet",
         "historyVersion": "Letzter Build: {version}",

@@ -275,9 +275,9 @@ try {
   const ordinaryDraft = 'Keep this unrelated unfinished idea in the composer';
   await workspace.locator('.plugin-creation-flower-composer textarea').fill(ordinaryDraft);
   await frame.getByRole('button', { name: 'Start', exact: true }).click({ button: 'right' });
-  const comment = workspace.getByRole('dialog', { name: 'Comment', exact: true });
+  const comment = page.getByRole('dialog', { name: 'Comment', exact: true });
   await expect(comment).toBeVisible();
-  await expect(comment.locator('.plugin-canvas-comment-target')).toContainText('Start');
+  await expect(comment.getByRole('button', { name: 'View or adjust screenshot', exact: true })).toHaveAttribute('title', /Start/);
   await comment.getByRole('textbox').fill(
     browserReviewBoundary + '\n\n' + 'Change the selected Start button label to Begin focus. Add a compact heading with the exact text Focus session ready. Keep this same plugin identity, Pause, Reset and the initial 25:00 display. Increment the current package patch version, update the real tests and run plugin_author_build. Do not install or grant permissions. Continue until the new successful artifact is returned.',
   );
@@ -382,13 +382,13 @@ try {
     await localizedFrame.getByRole('button', { name: 'Begin focus', exact: true }).waitFor({ timeout: 60000 });
     await localizedPage.screenshot({ path: path.join(reportRoot, 'revised-preview-zh-CN.png') });
     await localizedFrame.getByRole('button', { name: 'Begin focus', exact: true }).click({ button: 'right' });
-    const localizedComment = localizedWorkspace.getByRole('dialog', { name: '评论', exact: true });
+    const localizedComment = localizedPage.getByRole('dialog', { name: '评论', exact: true });
     await expect(localizedComment).toBeVisible();
     await localizedComment.getByRole('textbox', { name: '你希望 Flower 如何修改这里？', exact: true }).fill('让这个按钮更简洁，并与计时器对齐。');
     await expect(localizedComment.getByRole('button', { name: '让 Flower 修改', exact: true })).toBeEnabled({ timeout: 30000 });
     await localizedPage.screenshot({ path: path.join(reportRoot, 'canvas-comment-zh-CN.png') });
-    await localizedComment.getByRole('textbox').fill('');
-    await localizedComment.getByRole('button', { name: '收起评论', exact: true }).click();
+    await localizedComment.getByRole('button', { name: '放弃评论并退出', exact: true }).click();
+    await expect(localizedWorkspace.getByRole('button', { name: '评论', exact: true })).toBeVisible();
     await localizedPage.setViewportSize({ width: 390, height: 844 });
     await localizedWorkspace.getByRole('tab', { name: '预览', exact: true }).click();
     await expect(localizedFrame.getByRole('button', { name: 'Begin focus', exact: true })).toBeVisible();

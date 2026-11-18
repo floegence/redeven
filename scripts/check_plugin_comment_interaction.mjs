@@ -231,11 +231,6 @@ try {
     const last = list.lastElementChild.getBoundingClientRect(), clip = list.getBoundingClientRect();
     return last.top >= clip.top - 1 && last.bottom <= clip.bottom + 1;
   })).toBe(true);
-  await card.getByRole('button', { name: 'Close comment' }).click();
-  await page.getByRole('button', { name: 'Write comment', exact: true }).click();
-  await expect(card).toHaveAttribute('data-floating-presence', 'open');
-  const reopened = await card.boundingBox();
-  assert.ok(Math.abs(reopened.x - parked.x) < 1 && Math.abs(reopened.y - parked.y) < 1);
   await reopenPin(0);
   await expect(editor).toBeFocused();
   await page.keyboard.press('Control+z'); await verifyRectangles(canvas, all.slice(0, -1));
@@ -353,18 +348,17 @@ try {
   }
   await expect(canvas.locator('[data-annotation-index]')).toHaveCount(7);
   await expect(card.locator('.plugin-comment-region-chip')).toHaveCount(7);
+  await card.locator('textarea').fill('放弃这次评论');
   await page.screenshot({ path: evidence.replace('.json', '-floating-window-zh-CN.png') });
-  await card.locator('[data-floe-floating-window-control="close"]').click();
+  await card.getByRole('button', { name: '放弃评论并退出', exact: true }).click();
   await expect(card).toHaveCount(0);
-  const write = page.getByRole('button', { name: '写评论', exact: true });
-  await expect(write).toHaveCSS('opacity', '1');
-  await page.screenshot({ path: evidence.replace('.json', '-write-zh-CN.png') });
-  await write.click();
-  await expect(card.locator('textarea')).toBeFocused();
-  await expect(card.locator('.plugin-comment-region-chip')).toHaveCount(7);
-  await expect(page.locator('.plugin-comment-count')).toHaveText('1');
-  report.assertions.push('After seven rectangles the labeled toolbar action reopens one focused compact editor with all seven regions');
-  await page.keyboard.press('Escape'); await expect(canvas).toHaveCount(0);
+  await expect(canvas).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '评论', exact: true })).toBeVisible();
+  await target.click(); await expect(frame.getByRole('button', { name: 'Count 1', exact: true })).toBeVisible();
+  await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
+  await page.reload();
+  await target.waitFor();
+  report.assertions.push('Closing the floating window after seven rectangles discards the unsent review, restores iframe clicks and leaves no review to resume after reload');
   await page.evaluate(() => { delete window.redevenDesktopShell; });
   await page.getByRole('button', { name: '评论', exact: true }).click();
   // An unlabelled sibling would contaminate any crop of the composited tab.
