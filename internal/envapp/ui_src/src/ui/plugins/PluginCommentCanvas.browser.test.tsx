@@ -32,10 +32,18 @@ it('keeps a rapid rectangle on the same screenshot when the draft changes mid-ge
   decode.mockImplementation(() => gate);
   update(d => ({ ...d, comments: [{ ...d.comments[0], text: 'Refine both areas' }] }));
   host.addEventListener('gotpointercapture', release, { once: true });
+  // macOS delivers implicit capture loss before pointerup on the painted SVG
+  // child. CDP normally sends it afterwards. Keep the actual drag and release.
+  const earlyLoss = (event: PointerEvent) => {
+    event.target?.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerType: 'mouse',
+      pointerId: event.pointerId, buttons: 0, clientX: event.clientX, clientY: event.clientY }));
+  };
+  host.addEventListener('pointerup', earlyLoss, true);
   const select = (commands as unknown as { selectPluginScreenshotPoint: (p: { x: number; y: number; end: { x: number; y: number } }) => Promise<void> }).selectPluginScreenshotPoint;
   await select({ x: .2, y: .2, end: { x: .4, y: .4 } });
   await select({ x: .8, y: .8, end: { x: .6, y: .6 } });
-  expect(onAdd.mock.calls.map(([region]) => region)).toEqual([[200, 120], [600, 360]].map(([x, y]) =>
+  await select({ x: .25, y: .6, end: { x: .45, y: .8 } });
+  expect(onAdd.mock.calls.map(([region]) => region)).toEqual([[200, 120], [600, 360], [250, 360]].map(([x, y]) =>
     ({ kind: 'rectangle', x: expect.closeTo(x), y: expect.closeTo(y), width: expect.closeTo(200), height: expect.closeTo(120) })));
   expect(decode).toHaveBeenCalledOnce();
 });

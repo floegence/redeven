@@ -4,6 +4,7 @@ import { ImageAnnotationSurface, type ImageAnnotation } from '@floegence/floe-we
 import { createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import type { PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { useI18n } from '../i18n';
+import { retainCommentRelease } from './pluginCommentPointer';
 import { pluginCommentRegions, type PluginCommentSnapshot } from './pluginCommentSnapshot';
 
 type Bounds = NonNullable<PluginSurfaceSelectionEvent['bounds']>;
@@ -91,14 +92,14 @@ export function PluginCommentCanvas(props: {
   return <>
 
     <Show when={frozen.mounted() && image()}>
-      <div ref={setFrozenElement} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
+      <div ref={element => { setFrozenElement(element); retainCommentRelease(element); }} class="plugin-comment-frozen-canvas" data-floating-presence={frozen.state()} inert={frozen.exiting()} data-flower-capture-exclude>
         <ImageAnnotationSurface src={image()!.url} width={image()!.capture.width} height={image()!.capture.height}
           label={i18n.t('uiCopy.plugin.creation.frozenFrame')} annotations={annotations()} marker={annotations().length + 1} cursor="default"
           onChange={commitPlacement} disabled={props.sending} />
       </div>
     </Show>
     <Show when={props.active && props.placement} keyed>{placement =>
-      <div class="plugin-comment-capture-plane" data-flower-capture-exclude
+      <div ref={retainCommentRelease} class="plugin-comment-capture-plane" data-flower-capture-exclude
         onPointerDown={event => { if (event.button === 0) setPlacing(true); }} onLostPointerCapture={() => setPlacing(false)} onPointerCancel={() => setPlacing(false)}
         onPointerUp={() => setPlacing(false)}>
         <ImageAnnotationSurface src={transparentPixel} width={placement.width} height={placement.height} cursor="default"

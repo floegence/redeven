@@ -168,19 +168,10 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     editComment({ ...commentDraft(), comments: commentDraft().comments.map((comment, index) => index === activeComment()
       ? { ...comment, regions: comment.regions.map((region, i) => i === activeRegion() ? { annotation } : region) } : comment) }, `geometry:${selectedComment().id}:${activeRegion()}`);
   };
-  const anchorImageComment = (annotation?: ImageAnnotation) => {
-    const capture = commentDraft().capture, bounds = previewContent?.getBoundingClientRect();
-    if (!capture || !bounds || !annotation) return;
-    const scale = Math.min(bounds.width / capture.width, bounds.height / capture.height);
-    setCommentAnchor({
-      x: bounds.left + (bounds.width - capture.width * scale) / 2 + annotation.x * scale,
-      y: bounds.top + (bounds.height - capture.height * scale) / 2 + annotation.y * scale,
-    });
-  };
   const selectSavedComment = (index: number, region = 0) => batch(() => {
     collectingRegions = false;
     setActiveComment(index); setActiveRegion(region); setPlacingNewComment(false);
-    anchorImageComment(selectedRegion()?.annotation); setCommentOpen(true);
+    setCommentOpen(true);
   });
   const addComment = (annotation: ImageAnnotation, newComment = placingNewComment()) => {
     const value = commentDraft();
@@ -196,11 +187,11 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         editComment({ ...value, comments: value.comments.map((comment, i) => i === index ? { ...comment, regions: [...comment.regions, { annotation }] } : comment) });
         setActiveRegion(region);
       }
-      setPlacingNewComment(false); anchorImageComment(annotation); setCommentOpen(true);
+      setPlacingNewComment(false); setCommentOpen(true);
     });
   };
   const placeOnCanvas = (annotation: ImageAnnotation) => {
-    if (narrow() && commentOpen() && annotation.kind === 'rectangle') collectingRegions = true;
+    if (commentOpen() && annotation.kind === 'rectangle') collectingRegions = true;
     batch(() => {
       addComment(annotation);
       if (collectingRegions && !commentError()) setCommentOpen(false);
@@ -424,7 +415,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [preferredWidth, setPreferredWidth] = createSignal<number | undefined>(Number.isFinite(storedWidth) && storedWidth >= 280 && storedWidth <= 720 ? storedWidth : undefined);
   const [bodyWidth, setBodyWidth] = createSignal(0);
   let workspaceBody: HTMLDivElement | undefined;
-  let commentDock: HTMLDivElement | undefined;
   const maximumConversationWidth = () => Math.max(280, Math.min(720, bodyWidth() - 360));
   const conversationWidth = () => Math.max(280, Math.min(maximumConversationWidth(), preferredWidth() ?? Math.min(328, bodyWidth() * .26)));
   const resizeConversation = (delta: number) => setPreferredWidth(Math.max(280, Math.min(maximumConversationWidth(), conversationWidth() + delta)));
@@ -1298,7 +1288,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           aria-busy={leaving() || deleting()}
           aria-label={i18n.t('uiCopy.plugin.creation.conversation')}
         >
-          <div ref={commentDock} class="plugin-comment-dock" data-floe-dialog-surface-host="true" />
           <Show when={landing()}>
             <PluginCreationCanvasBackground active={props.visible} />
           </Show>
@@ -1426,7 +1415,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           </Dialog>
 
           <div class="plugin-creation-canvas" data-canvas-size={canvasSize()}>
-          <div ref={previewContent} class="plugin-creation-preview-content">
+          <div ref={previewContent} class="plugin-creation-preview-content" data-floe-dialog-surface-host="true">
             <Show
               when={preview()}
               keyed
@@ -1466,7 +1455,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               placement={capturePlacement()}
               capturing={commentCapturing()} editing={commentOpen()} sending={commentSending()} newComment={placingNewComment()} onAdd={placeOnCanvas} onSelect={selectSavedComment} />
           </div>
-            <PluginSnapshotComment open={commentOpen()} reviewOpen={commentReviewOpen()} onReviewOpenChange={setCommentReviewOpen} owner={previewContent} dock={narrow() ? undefined : commentDock} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} activeRegion={activeRegion()} onNewComment={startNewComment} onContinue={continueComment} onRemoveRegion={removeRegion} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} sending={commentSending()}
+            <PluginSnapshotComment open={commentOpen()} reviewOpen={commentReviewOpen()} onReviewOpenChange={setCommentReviewOpen} owner={previewContent} anchor={commentAnchor()} draft={commentDraft()} activeIndex={activeComment()} activeRegion={activeRegion()} onNewComment={startNewComment} onContinue={continueComment} onRemoveRegion={removeRegion} onSelect={selectSavedComment} onAdd={addComment} onRemove={removeComment} capturing={commentCapturing()} sending={commentSending()}
               sendable={commentSendable()} error={commentError()} annotated={annotatedComment()} onText={changeComment} onAnnotation={changeAnnotation}
               canUndo={commentUndo().length > 0} canRedo={commentRedo().length > 0} onUndo={() => travelCommentHistory()} onRedo={() => travelCommentHistory(true)} onDiscard={discardComments}
               onCapture={() => void captureComment()} onUpload={file => void captureComment(file)} onClose={closeComment} onSubmit={() => void sendComment()} />

@@ -6,13 +6,13 @@ import { useI18n } from '../i18n';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { PLUGIN_COMMENT_LIMIT, pluginCommentRegions, type PluginCommentSnapshot } from './pluginCommentSnapshot';
 import { PluginCommentActions } from './PluginCommentToolbar';
+import { retainCommentRelease } from './pluginCommentPointer';
 
 export function PluginSnapshotComment(props: {
   open: boolean;
   reviewOpen: boolean;
   onReviewOpenChange: (open: boolean) => void;
   owner?: HTMLElement;
-  dock?: HTMLElement;
   anchor?: { x: number; y: number };
   draft: PluginCommentSnapshot;
   activeIndex: number;
@@ -62,13 +62,11 @@ export function PluginSnapshotComment(props: {
     if (!owner) return;
     const measure = () => setGeometryRevision(value => value + 1);
     const observer = new ResizeObserver(measure); observer.observe(owner);
-    if (props.dock) observer.observe(props.dock);
     window.addEventListener('scroll', measure, true);
     onCleanup(() => { observer.disconnect(); window.removeEventListener('scroll', measure, true); });
   });
   const avoidRegions = createMemo(() => {
     geometryRevision();
-    if (props.dock) return [];
     const capture = draft().capture, bounds = props.owner?.getBoundingClientRect();
     if (!capture || !bounds) return [];
     const scale = Math.min(bounds.width / capture.width, bounds.height / capture.height);
@@ -83,9 +81,8 @@ export function PluginSnapshotComment(props: {
     }));
   });
   const cardAnchor = createMemo(() => {
-    geometryRevision();
-    const dock = props.dock?.getBoundingClientRect();
-    return dock ? { x: dock.left, y: dock.top } : props.anchor;
+    const active = avoidRegions()[0];
+    return active ? { x: active.x + active.width + 4, y: active.y + active.height + 4 } : props.anchor;
   });
   let detailEditor: HTMLTextAreaElement | undefined;
   const inspecting = () => props.open && props.reviewOpen;
@@ -169,7 +166,7 @@ export function PluginSnapshotComment(props: {
       onClick={() => { if (detail) { setAdding('region'); setPanning(false); setShowAnnotation(true); } else props.onContinue(); }}>{i18n.t('uiCopy.plugin.creation.addRegion')}</Button>
   </div>;
   return <>
-    <PromptCard open={cardOpen()} owner={props.dock ?? props.owner} anchor={cardAnchor()} avoidRegions={avoidRegions()} zIndex={ENV_APP_FLOATING_LAYER.windowBase} class="plugin-snapshot-comment"
+    <PromptCard open={cardOpen()} owner={props.owner} anchor={cardAnchor()} avoidRegions={avoidRegions()} zIndex={ENV_APP_FLOATING_LAYER.windowBase} class="plugin-snapshot-comment"
       title={i18n.t('uiCopy.plugin.creation.comment')} icon={<MessageSquare size={16} />} closeLabel={i18n.t('uiCopy.plugin.creation.commentClose')}
       value={active().text} onValueChange={text => props.onText(text.slice(0, 4000))} inputLabel={i18n.t('uiCopy.plugin.creation.commentPlaceholder')}
       placeholder={i18n.t('uiCopy.plugin.creation.commentPlaceholder')} editorRef={element => { editor = element; }}
@@ -225,7 +222,7 @@ export function PluginSnapshotComment(props: {
           <Button size="sm" variant="ghost" icon={showAnnotation() ? Eye : EyeOff} aria-label={i18n.t('uiCopy.plugin.creation.toggleAnnotation')} aria-pressed={showAnnotation()} onClick={() => setShowAnnotation(value => !value)} />
         </div>
       </div>
-      <div class="plugin-comment-review-layout" data-flower-capture-exclude><div class="plugin-snapshot-image">
+      <div class="plugin-comment-review-layout" data-flower-capture-exclude><div ref={retainCommentRelease} class="plugin-snapshot-image">
         <Show when={draft().capture && url()}>
           <ImageAnnotationSurface src={url()} width={draft().capture!.width} height={draft().capture!.height} label={i18n.t('uiCopy.plugin.creation.frozenFrame')}
             annotation={reviewAnnotation()} annotations={annotations()} activeIndex={reviewActiveIndex()}

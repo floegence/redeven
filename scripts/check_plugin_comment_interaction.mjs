@@ -98,6 +98,11 @@ try {
   await verifyRectangles(canvas, [[.08, .75, .12, .07], [.24, .78, .10, .06], [.08, .56, .15, .06]], 1);
   assert.equal(captures, 1);
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo comment change', exact: true }).click();
+  const reopenPin = async index => {
+    const pin = await canvas.locator(`[data-annotation-index="${index}"] rect[data-annotation-marker]`).boundingBox();
+    await page.mouse.click(pin.x + pin.width / 2, pin.y + pin.height / 2);
+  };
+  await reopenPin(0);
   await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(1);
   report.assertions.push('Each drag completed during capture or across live-to-frozen handoff keeps its original bounds and its own undo step on one screenshot');
   await expect(editor).toBeVisible();
@@ -156,12 +161,15 @@ try {
   await drag(initial, .32, .45, .44, .57);
   await expect(canvas).toBeAttached();
   const captureBox = await canvas.boundingBox();
-  const card = await page.locator('.plugin-snapshot-comment').boundingBox();
-  assert.ok(card.x + card.width <= captureBox.x + 1, 'The desktop editor must leave the whole screenshot available for drawing');
-  await drag(captureBox, .65, .35, .75, .46);
+  const card = page.locator('.plugin-snapshot-comment');
+  await expect.poll(async () => { const rect = await card.boundingBox();
+    const gap = rect.x - (captureBox.x + .44 * captureBox.width);
+    return rect.x >= captureBox.x && rect.x + rect.width <= captureBox.x + captureBox.width && gap >= 0 && gap < 32;
+  }).toBe(true);
+  await drag(captureBox, .12, .65, .35, .76);
   const pin = await canvas.locator('[data-annotation-index="0"] rect[data-annotation-marker]').boundingBox();
   const sx = (pin.x + pin.width / 2 - captureBox.x) / captureBox.width, sy = (pin.y + pin.height / 2 - captureBox.y) / captureBox.height;
-  const all = [[.32, .45, .12, .12], [.65, .35, .10, .11]];
+  const all = [[.32, .45, .12, .12], [.12, .65, .23, .11]];
   await page.mouse.click(pin.x + pin.width / 2, pin.y + pin.height / 2);
   await expect(page.getByRole('button', { name: 'Select region 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
   for (let i = 2; i < 20; i++) {
@@ -170,17 +178,19 @@ try {
     all.push([Math.min(sx, ex), sy, Math.abs(ex - sx), ey - sy]);
   }
   await verifyRectangles(canvas, all);
+  await reopenPin(0);
   await expect(editor).toBeFocused();
   await page.keyboard.press('Control+z'); await verifyRectangles(canvas, all.slice(0, -1));
   await page.keyboard.press('Meta+z'); await verifyRectangles(canvas, all.slice(0, -2));
   await page.keyboard.press('Meta+Shift+z'); await verifyRectangles(canvas, all.slice(0, -1));
   // Typing owns native undo until it returns to the text before the edit.
-  await editor.pressSequentially('roofs');
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText('roofs');
   await page.keyboard.press('ControlOrMeta+z'); await expect(editor).toHaveValue('');
   await verifyRectangles(canvas, all.slice(0, -1));
   await page.keyboard.press('ControlOrMeta+z'); await verifyRectangles(canvas, all.slice(0, -2));
   await page.keyboard.press('Escape'); await expect(canvas).toHaveCount(0);
-  report.assertions.push('20 exact rectangles, including 18 consecutive one-move drags starting on a pin; click still selects the pin; desktop editor never covers the canvas; Ctrl/Meta undo and redo preserve geometry and native typing undo');
+  report.assertions.push('20 exact rectangles, including 18 one-move drags from a pin; the editor opens beside the selection inside the preview, collapses for consecutive drawing and reopens on a pin; Ctrl/Meta undo and redo preserve geometry and native typing undo');
   for (let attempt = 0; attempt < 8; attempt++) {
     await entry.click();
     const box = await page.locator('iframe').boundingBox();
@@ -242,6 +252,8 @@ try {
   await expect(page.locator('[data-plugin-creation-workspace]')).toHaveAttribute('data-comment-saved', 'true');
   await page.reload();
   await page.getByRole('button', { name: '评论', exact: true }).click();
+  await expect(target).toHaveCSS('cursor', 'default');
+  await target.hover(); await expect(outline).toBeVisible();
   await target.click(); await expect(page.locator('.plugin-comment-attachment img')).toBeVisible();
   await page.getByRole('button', { name: '添加选区', exact: true }).click();
   await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);

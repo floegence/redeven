@@ -162,8 +162,7 @@
 /* A short contextual editor: selected object first, comment second. Source
    coordinates and version stay in screenshot inspection rather than the card. */
 .plugin-snapshot-comment { width: min(344px, var(--floe-prompt-max-width, calc(100vw - 16px))); }
-.plugin-comment-dock { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.plugin-comment-dock .plugin-snapshot-comment { pointer-events: auto; }
+.plugin-creation-preview-content:has(.plugin-comment-frozen-canvas svg:active, .plugin-comment-capture-plane) .plugin-snapshot-comment { pointer-events: none; }
 .plugin-snapshot-comment .floe-prompt-card-icon { width: 20px; height: 20px; }
 .plugin-snapshot-comment .floe-prompt-card-input { min-height: 74px; padding-top: 12px; font-size: 12px; }
 .plugin-snapshot-comment .floe-prompt-card-actions { border-top: 1px solid var(--floe-line); padding-top: 8px; }
