@@ -1637,6 +1637,53 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(search.value).toBe('Keep my search');
   });
 
+  it.each(['desktop', 'mobile'] as const)('selects the foreground plugin destination over retained Automations on %s', async mode => {
+    testRealPluginCenter = true; testRealFlowerLauncher = true; testRealFlowerPreview = true;
+    pluginCreationInventory = { items: [] };
+    pluginHistoryFixture = [{ id: 'draft-1', title: 'Focus timer', lifecycle: 'active', revision: 1, created_at: 1, updated_at: 1 }];
+    let allowDeparture = false;
+    const navigate = vi.fn(async (commit: () => unknown) => {
+      if (!allowDeparture) return false;
+      await commit(); return true;
+    });
+    pluginCreationNavigationFixture = { open: async () => {}, navigate };
+    const mobile = mode === 'mobile';
+    await page.viewport(mobile ? 390 : 1280, 800);
+    const fixture = mobile ? await mountProductionMobileShell() : await mountShell();
+    pluginCreationSessionReady?.(); await flushAsync();
+    const bar = fixture.host.querySelector(`[data-floe-shell-slot="${mobile ? 'mobile-tab-bar' : 'activity-bar'}"]`)!;
+    const automation = bar.querySelector<HTMLButtonElement>('[aria-label="Automations"]')!;
+    const plugins = bar.querySelector<HTMLButtonElement>('[aria-controls="redeven-plugin-switcher"]')!;
+    const selected = () => Array.from(bar.querySelectorAll(`[${mobile ? 'aria-selected' : 'aria-pressed'}="true"]`), item => item.getAttribute('aria-label'));
+    await userEvent.click(automation);
+    await expect.poll(selected).toEqual(['Automations']);
+    if (!mobile) {
+      await page.elementLocator(plugins).hover();
+      await expect.element(page.elementLocator(plugins)).toHaveAttribute('aria-expanded', 'true');
+      expect(selected()).toEqual(['Automations']);
+    }
+    await userEvent.click(plugins);
+    await expect.poll(selected).toEqual(['Plugins']);
+    await page.getByRole('button', { name: 'Creation history', exact: true }).click();
+    await expect.element(page.getByRole('heading', { name: 'Creation history', exact: true }).first()).toBeVisible();
+    expect(selected()).toEqual(['Plugins']);
+    await page.getByRole('button', { name: 'Create a plugin', exact: true }).click();
+    await expect.element(page.getByRole('textbox', { name: 'Creation draft' })).toBeVisible();
+    expect(selected()).toEqual(['Plugins']);
+    expect(plugins.querySelector('[data-floe-rail-active]')?.getAttribute('data-floe-rail-active')).toBe('true');
+    expect(automation.querySelector('[data-floe-rail-active]')?.getAttribute('data-floe-rail-active')).toBe('false');
+    expect(plugins.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.body.querySelector('[data-testid="activity-body-content"]')?.getAttribute('data-active-id')).toBe('automation');
+    await userEvent.click(bar.querySelector('[aria-label="File Browser"]')!);
+    await expect.poll(() => navigate.mock.calls.length).toBe(1);
+    expect(selected()).toEqual(['Plugins']);
+    await expect.element(page.getByRole('textbox', { name: 'Creation draft' })).toBeVisible();
+    allowDeparture = true;
+    await page.getByRole('button', { name: 'Back to Activity', exact: true }).click();
+    await expect.poll(selected).toEqual(['Automations']);
+    await expect.element(page.elementLocator(fixture.body.querySelector('[data-testid="activity-body-content"]')!)).toBeVisible();
+  });
+
   it('keeps a direct workspace return throughout the plugin hierarchy', async () => {
     testRealPluginDock = true; testRealPluginCenter = true; testRealFlowerLauncher = true;
     pluginCreationInventory = { items: [] }; pluginHistoryFixture = ['Focus timer', 'Workspace insights', 'Daily check-in'].map((title, i) => ({ id: `draft-${i}`, title, lifecycle: 'active', revision: 1, created_at: 1, updated_at: Date.UTC(2026, 10, 16, 12 - i) }));

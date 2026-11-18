@@ -1889,13 +1889,12 @@ describe('EnvAppShell environment entry affordances', () => {
   it('keeps mounted content while a replacement connection revalidates permission and scope', async () => {
     cacheProbe.enabled = true;
     localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
-    localStorage.setItem('redeven_envapp_activity_navigation', JSON.stringify({ version: 1, current: { kind: 'builtin', id: 'applications' }, builtinHistory: ['applications'] }));
+    localStorage.setItem('redeven-envapp:env_local-activity-navigation', JSON.stringify({ version: 1, target: { kind: 'builtin', page: 'applications' }, recentBuiltins: ['applications'] }));
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     const host = document.createElement('div'); document.body.appendChild(host);
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      setSidebarActiveTabMock('applications');
       await flushUntil(() => !!host.querySelector('[data-testid="cache-row"]'), 80);
       const row = host.querySelector<HTMLInputElement>('[data-testid="cache-row"]')!;
       row.focus();
@@ -2269,7 +2268,8 @@ describe('EnvAppShell environment entry affordances', () => {
       expectPluginCenterStandalone(host);
       expect(host.querySelector('[data-testid="settings-page"]')).toBeNull();
       expect(settingsPageState.focusSection).toBeNull();
-      expect(sidebarActiveTabValue).toBe('terminal');
+      expect(sidebarActiveTabValue).toBe('plugins');
+      expect(host.querySelector('[data-testid="activity-main"]')?.getAttribute('data-active-id')).toBe('terminal');
       await flushUntil(() => (host.querySelector('[data-plugin-center-view]') as HTMLElement).contains(document.activeElement));
       expect((host.querySelector('[data-plugin-center-view]') as HTMLElement).contains(document.activeElement)).toBe(true);
     } finally {
@@ -2336,7 +2336,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => pluginCenterViewState.lastProps.visible === true);
       expectPluginCenterStandalone(host);
       expect(host.querySelector('[data-plugin-center-view]')).toBe(center);
-      expect(sidebarActiveTabValue).toBe('terminal');
+      expect(sidebarActiveTabValue).toBe('plugins');
     } finally { dispose(); }
   }, 10000);
 
@@ -3915,9 +3915,10 @@ describe('EnvAppShell environment entry affordances', () => {
       (host.querySelector('[data-plugin-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
       await flushUntil(() => Boolean(host.querySelector('[data-plugin-center-view]')));
       expectPluginCenterStandalone(host);
-      expect(sidebarActiveTabValue).toBe('monitor');
+      expect(sidebarActiveTabValue).toBe('plugins');
+      expect(host.querySelector('[data-testid="activity-main"]')?.getAttribute('data-active-id')).toBe('monitor');
 
-      (host.querySelector('button[aria-label="Close Plugin Center"]') as HTMLButtonElement | null)?.click();
+      host.querySelector<HTMLButtonElement>('button[aria-label="Back to Activity"]')!.click();
       await flushUntil(() => sidebarActiveTabValue === 'monitor');
 
       await flushUntil(() => !host.querySelector('[data-redeven-plugin-center-page][data-page-visible="true"]'));
@@ -3961,7 +3962,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expectPluginCenterStandalone(host);
       expect(host.querySelector('[data-testid="settings-page"]')).toBeNull();
       expect(settingsPageState.focusSection).toBeNull();
-      expect(sidebarActiveTabValue).toBe('terminal');
+      expect(sidebarActiveTabValue).toBe('plugins');
       await flushUntil(() => (host.querySelector('[data-plugin-center-view]') as HTMLElement).contains(document.activeElement));
       expect((host.querySelector('[data-plugin-center-view]') as HTMLElement).contains(document.activeElement)).toBe(true);
     } finally {
@@ -4024,7 +4025,7 @@ describe('EnvAppShell environment entry affordances', () => {
       const target = examplePluginProjection('enabled').items[0].defaultLaunchTarget!;
       const open = () => pluginCenterViewState.lastProps.onCommand({ type: 'open_surface', ...target }, new AbortController().signal);
       const expectCenter = () => {
-        expect(sidebarActiveTabValue).toBe('terminal');
+        expect(sidebarActiveTabValue).toBe(mode === 'activity' ? 'plugins' : 'terminal');
         expect(host.querySelector('[data-plugin-center-view]')).toBe(center);
         expect(pluginCenterViewState.lastProps.visible).toBe(true);
         expect(pluginCenterViewState.lastProps.selectedInventoryKey).toBe('instance:plugin_example_metrics');
@@ -4146,7 +4147,8 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginPanelState.lastProps.onOpenCenter();
       release.resolve();
       await closing;
-      await flushUntil(() => sidebarActiveTabValue === activityID);
+      await flushUntil(() => host.querySelector('[data-testid="activity-main"]')?.getAttribute('data-active-id') === activityID);
+      expect(sidebarActiveTabValue).toBe('plugins');
       expect(pluginCenterViewState.lastProps.visible).toBe(true);
     } finally { release.resolve(); dispose(); }
   }, 15000);
@@ -4172,7 +4174,8 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
       await pluginCenterViewState.lastProps.onCommand({ type: 'open_surface', ...examplePluginProjection('enabled').items[0].defaultLaunchTarget }, new AbortController().signal);
-      expect(sidebarActiveTabValue).toBe(activityID);
+      expect(sidebarActiveTabValue).toBe('plugins');
+      expect(host.querySelector('[data-testid="activity-main"]')?.getAttribute('data-active-id')).toBe(activityID);
       await flushUntil(() => Boolean(host.querySelector('[data-placement="activity"]')));
       expect(host.querySelectorAll('[data-placement="activity"]')).toHaveLength(1);
       expect(host.querySelector('[data-activity-plugin-surface-page]')).toBe(page);
@@ -4180,7 +4183,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(activityPluginPageState.closeCalls).toBe(0);
       host.querySelector<HTMLButtonElement>('[aria-label="Close Plugin Surface"]')!.click();
       await flushUntil(() => !host.querySelector('[data-placement="activity"]'));
-      expect(sidebarActiveTabValue).toBe(activityID);
+      expect(sidebarActiveTabValue).toBe('plugins');
       findActivityButton(host, activityID)!.click();
       await flushUntil(() => sidebarActiveTabValue === activityID);
       expect(host.querySelector('[data-activity-plugin-surface-page]')).toBe(page);
@@ -4700,7 +4703,7 @@ describe('EnvAppShell environment entry affordances', () => {
         if (scenario === 'offline') reject(new Error('Inventory offline'));
         else resolve(scenario === 'removed' ? { ...examplePluginProjection('enabled'), items: [] } : examplePluginProjection('enabled'));
         const expected = scenario === 'restore' || scenario === 'plugin-center' ? 'redeven.plugin.activity:instance%3Aplugin_example_metrics' : scenario === 'user-navigation' ? 'files' : 'ports';
-        await flushUntil(() => sidebarActiveTabValue === expected, 100);
+        await flushUntil(() => sidebarActiveTabValue === (scenario === 'plugin-center' ? 'plugins' : expected), 100);
         if (scenario === 'plugin-center') expect(pluginCenterViewState.lastProps.visible).toBe(true);
         if (scenario === 'restore' || scenario === 'plugin-center') {
           await flushUntil(() => Boolean(host.querySelector('[data-activity-plugin-surface-page]')), 60);
@@ -5113,7 +5116,7 @@ describe('EnvAppShell environment entry affordances', () => {
       (document.querySelector('[data-floating-menu-item-id="plugin-information"]') as HTMLButtonElement).click();
 
       await flushUntil(() => pluginCenterViewState.lastProps?.selectedInventoryKey === inventoryKey, 60);
-      expect(sidebarActiveTabValue).toBe('terminal');
+      expect(sidebarActiveTabValue).toBe('plugins');
       expect(pluginCenterViewState.lastProps.selectedInventoryKey).toBe(inventoryKey);
       expect(host.querySelector(`[data-plugin-center-item="${inventoryKey}"]`)).not.toBeNull();
     } finally {

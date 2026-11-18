@@ -574,7 +574,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const initialPluginDraft = explicitPluginDraft || (restorePluginPage && pluginStartup.destination.kind === 'creation' ? pluginStartup.destination.draftID : null);
   const initialSurface = initialTessivenSurface ? ENV_TESSIVEN_ACTIVITY_ID : activityTargetID(navigation.initial);
   const initialRegularSurface = isEnvSurfaceId(initialSurface) ? initialSurface : ENV_DEFAULT_SURFACE_ID;
-  if (layout.sidebarActiveTab() !== initialSurface) layout.setSidebarActiveTab(initialSurface, { openSidebar: false });
+  const [workspaceActivityTab, setWorkspaceActivityTab] = createSignal(initialSurface);
   const [pendingPluginRestore, setPendingPluginRestore] = createSignal<Exclude<ActivityRestoreTarget, { kind: 'builtin' }> | undefined>(
     navigation.initial.kind === 'builtin' ? undefined : navigation.initial,
   );
@@ -652,7 +652,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       try {
         const savedPluginDraftID = await pluginCreationSaveForRestart?.();
         return await captureSessionRestartState(flowerDraftCoordinator, {
-          viewMode: viewMode(), activityID: layout.sidebarActiveTab(),
+          viewMode: viewMode(), activityID: workspaceActivityTab(),
           ...(pluginCreationOpen() ? { pluginDraftID: savedPluginDraftID ?? pluginCreationProjectID() } : {}),
         });
       } catch (error) {
@@ -820,7 +820,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }, () => notify.info(i18n.t('centerEntry.expiringTitle'), i18n.t('centerEntry.expiringMessage'))));
   });
   const [tessivenOpenRequest, setTessivenOpenRequest] = createSignal<TessivenOpenRequest | null>(null);
-  const tessivenVisible = () => viewMode() === 'activity' && layout.sidebarActiveTab() === ENV_TESSIVEN_ACTIVITY_ID && isLocalMode();
+  const tessivenVisible = () => viewMode() === 'activity' && workspaceActivityTab() === ENV_TESSIVEN_ACTIVITY_ID && isLocalMode();
   const initialAccessResumeToken = typeof window !== 'undefined' ? consumeAccessResumeTokenFromWindow(window) : '';
   if (initialAccessResumeToken) {
     writeLocalAccessResumeToken(initialAccessResumeToken);
@@ -1220,7 +1220,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const activityFlowerUsesTerminalFooter = createMemo(() => (
     viewMode() === 'activity' && !layout.isMobile()
-    && layout.sidebarActiveTab() === 'terminal' && Boolean(activityTerminalFlowerAnchor())
+    && workspaceActivityTab() === 'terminal' && Boolean(activityTerminalFlowerAnchor())
   ));
   const activityFlowerAnchor = () => activityFlowerUsesTerminalFooter()
     ? activityTerminalFlowerAnchor() : activityFlowerViewportAnchor();
@@ -1280,7 +1280,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   let flowerScreenshotSource: ManualScreenshotSource | undefined;
   const captureNewConversationContext = () => {
     if (standalone || viewMode() !== 'activity' || layout.isMobile() || flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench') return undefined;
-    const pageID = layout.sidebarActiveTab();
+    const pageID = workspaceActivityTab();
     if (pageID === 'ai') return undefined;
     const source = captureFlowerSource(true);
     const pageName = source?.value.pageName ?? components().find(component => component.id === pageID)?.name;
@@ -1291,7 +1291,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   const activeSurface = createMemo<EnvSurfaceId>(() => {
     if (viewMode() === 'activity') {
-      const activeTab = layout.sidebarActiveTab();
+      const activeTab = workspaceActivityTab();
       return isEnvSurfaceId(activeTab) ? activeTab : lastActivitySurface();
     }
     return lastRequestedSurface();
@@ -1361,7 +1361,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     { id: 'automation', label: i18n.t('automation.title'), icon: ActivityBarAutomationIcon },
   ]);
   const moreEntries = createMemo(() => builtinEntries().filter(entry => navigationPlacements().activity.hidden.includes(entry.id)));
-  const moreActiveID = () => !pluginPageOpen() && moreEntries().find(entry => entry.id === layout.sidebarActiveTab())?.id;
+  const moreActiveID = () => !pluginPageOpen() && moreEntries().find(entry => entry.id === workspaceActivityTab())?.id;
   createEffect(() => {
     const trigger = activityMoreTrigger();
     if (!trigger) return;
@@ -1468,7 +1468,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         reportPluginSurfaceRetirementError(error);
         return;
       }
-      if (layout.sidebarActiveTab() === pluginActivityComponentID(inventoryKey)) {
+      if (workspaceActivityTab() === pluginActivityComponentID(inventoryKey)) {
         activateActivitySurface(lastActivitySurface(), { persist: false });
       }
     }
@@ -1525,7 +1525,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         return (
           <FlowerContextSource id={`activity:plugin:${inventoryKey}`} pageID={pluginActivityComponentID(inventoryKey)}
             pageName={pluginInventoryProjection()?.items.find(item => item.inventoryKey === inventoryKey)?.displayName ?? ''}
-            mode="activity" selected={viewMode() === 'activity' && layout.sidebarActiveTab() === pluginActivityComponentID(inventoryKey)}>
+            mode="activity" selected={viewMode() === 'activity' && workspaceActivityTab() === pluginActivityComponentID(inventoryKey)}>
             <Suspense fallback={<ActivityPageLoading />}><ActivityPluginSurfacePage
               resolveSurface={resolvePluginSurface}
               refreshInventory={refreshPluginSurfaceInventory}
@@ -2066,6 +2066,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   }
   const [pluginCreationOpen, setPluginCreationOpen] = createSignal(Boolean(initialPluginDraft));
   const pluginPageOpen = () => pluginCenterOpen() || pluginCreationOpen();
+  const pluginActivityForeground = () => viewMode() === 'activity' && pluginPageOpen();
+  createRenderEffect((initial: boolean) => {
+    const nextTab = pluginActivityForeground() ? 'plugins' : workspaceActivityTab();
+    const currentTab = untrack(layout.sidebarActiveTab);
+    if (currentTab !== nextTab) layout.setSidebarActiveTab(nextTab, {
+      openSidebar: !initial && shouldEnvTabOpenSidebar(nextTab),
+      visibilityMotion: resolveEnvSidebarVisibilityMotion({ currentTab, nextTab, isMobile: layout.isMobile() }),
+    });
+    return false;
+  }, true);
   const [pluginPagesVisited, setPluginPagesVisited] = createSignal(pluginPageOpen());
   createEffect(() => { if (pluginPageOpen()) setPluginPagesVisited(true); });
   const workbenchPluginFocusBlocked = () => settingsSession.present() || pluginPageOpen();
@@ -2357,7 +2367,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     windowOwner?: PluginWindowOwner;
   }>;
 
-  const activityPluginLocation = createMemo(() => ({ mode: viewMode(), tab: layout.sidebarActiveTab() }));
+  const activityPluginLocation = createMemo(() => ({ mode: viewMode(), tab: workspaceActivityTab() }));
   let latestActivityPluginNavigation = 0;
   const captureActivityPluginNavigation = () => {
     const location = activityPluginLocation();
@@ -2477,7 +2487,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!stillCurrent()) return;
     if (!runtime.target()) runtime.setTarget({ ...currentTarget });
 
-    if (viewMode() === 'activity') setEnvSidebarActiveTab(pluginActivityComponentID(inventoryKey), { openSidebar: false });
+    if (viewMode() === 'activity') setWorkspaceActivityTab(pluginActivityComponentID(inventoryKey));
   };
   const openPinnedActivityPlugin = async (inventoryKey: string): Promise<void> => {
     if (pluginCreationOpen()) {
@@ -2783,7 +2793,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const activityFlowerPlacement = createMemo<'collapsed' | 'expanded' | 'full_page'>(() => (
-    !standaloneFilePreview && viewMode() === 'activity' && layout.sidebarActiveTab() === 'ai'
+    !standaloneFilePreview && viewMode() === 'activity' && workspaceActivityTab() === 'ai'
       ? 'full_page'
       : activityFlowerPresentation()
   ));
@@ -2825,17 +2835,17 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const source = target ? flowerContextSources.captureTarget(target, selection) : flowerContextSources.capture();
     if (!source || (excludeConversation && source.value.pageID === 'ai')) return undefined;
     if (target || source.value.mode === 'overlay' || (source.value.mode === viewMode()
-      && (viewMode() !== 'activity' || (source.value.kind === 'object' ? (source.value.state?.surface as { id?: string } | undefined)?.id : source.value.pageID) === layout.sidebarActiveTab()))) return source;
+      && (viewMode() !== 'activity' || (source.value.kind === 'object' ? (source.value.state?.surface as { id?: string } | undefined)?.id : source.value.pageID) === workspaceActivityTab()))) return source;
     return undefined;
   };
   const bindScreenshotSource = (source: ReturnType<typeof captureFlowerSource>, target: EventTarget | undefined = source?.element) => {
     externalScreenshot = undefined;
     const environment = envId();
     const mode = viewMode();
-    const page = layout.sidebarActiveTab();
+    const page = workspaceActivityTab();
     const current = () => target ? flowerContextSources.captureTarget(target) : undefined;
     flowerScreenshotSource = source ? { element: source.value.screenshotElement ?? source.element, valid: () => source.element.isConnected &&
-      environment === envId() && mode === viewMode() && (source.value.kind === 'navigation' || mode !== 'activity' || page === layout.sidebarActiveTab())
+      environment === envId() && mode === viewMode() && (source.value.kind === 'navigation' || mode !== 'activity' || page === workspaceActivityTab())
       && current()?.id === source.id && current()?.value.resourceKey === source.value.resourceKey } : undefined;
   };
   const prepareGlobalAskFlower = (request?: ContextMenuRequest) => {
@@ -3617,7 +3627,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const assetRecoveryReady = () => protocol.status() === 'connected' && accessChannelReady();
   const assetRecovery = createEnvAppAssetRecovery(assetRecoveryReady);
   createEnvReloadPresentation({
-    target: () => layout.sidebarActiveTab(), environment: envId, authentication: authenticationRevision,
+    target: workspaceActivityTab, environment: envId, authentication: authenticationRevision,
     activity: () => viewMode() === 'activity',
     blocked: () => resourceCacheAccess().phase === 'denied' || accessLocked() || recoveryVisible()
       || (accessGatePhase() !== 'ready' && accessGatePhase() !== 'checking')
@@ -3798,7 +3808,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     !pluginPageOpen() && viewMode() === 'activity'
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
     && activityFlowerPlacement() !== 'full_page'
-    && (standaloneFilePreview || (layout.sidebarActiveTab() !== ENV_TESSIVEN_ACTIVITY_ID && layout.sidebarActiveTab() !== 'automation'))
+    && (standaloneFilePreview || (workspaceActivityTab() !== ENV_TESSIVEN_ACTIVITY_ID && workspaceActivityTab() !== 'automation'))
     // Only the floating companion yields to Ask Flower; page hosts stay visible.
     && !activityFlowerLauncherVisible()
     && activityContentAvailable()
@@ -4451,7 +4461,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     list.push({ id: PENDING_ACTIVITY_PLUGIN_ID, name: i18n.t('uiCopy.plugin.continuity.loading'), icon: ActivityBarPluginsIcon, component: ActivityPageLoading, sidebar: { order: 101, fullScreen: true } });
     return list.map(item => ({ ...item, component: () => <FlowerContextSource
       id={`activity:${item.id}`} pageID={item.id} pageName={item.name} mode="activity"
-      selected={viewMode() === 'activity' && layout.sidebarActiveTab() === item.id}>
+      selected={viewMode() === 'activity' && workspaceActivityTab() === item.id}>
       <item.component />
     </FlowerContextSource> }));
   });
@@ -4462,24 +4472,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   if (initialSurface in pageModules) void pageModules[initialSurface as keyof typeof pageModules].preload().catch(() => undefined);
 
   const [persistReady, setPersistReady] = createSignal(false);
-
-  const resolveSidebarVisibilityMotion = (
-    nextTab: string,
-  ) => resolveEnvSidebarVisibilityMotion({
-    currentTab: layout.sidebarActiveTab(),
-    nextTab,
-    isMobile: layout.isMobile(),
-  });
-
-  const setEnvSidebarActiveTab = (
-    tab: string,
-    opts?: { openSidebar?: boolean },
-  ) => {
-    layout.setSidebarActiveTab(tab, {
-      openSidebar: opts?.openSidebar,
-      visibilityMotion: resolveSidebarVisibilityMotion(tab),
-    });
-  };
 
   const activateActivitySurface = (surface: EnvActivitySurfaceId, opts?: { persist?: boolean }) => {
     if (pluginCreationOpen() && opts?.persist !== false) { leavePluginCreation(() => activateActivitySurface(surface, opts)); return; }
@@ -4498,7 +4490,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       setLastActivitySurface(surface);
       setLastRequestedSurface(surface);
     }
-    setEnvSidebarActiveTab(surface, { openSidebar: shouldEnvTabOpenSidebar(surface) });
+    setWorkspaceActivityTab(surface);
   };
 
   const openTessivenWindow = async (request?: TessivenOpenRequest) => {
@@ -4627,7 +4619,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       const saved = pendingPluginRestore() ?? navigation.record().target;
       if (previousMode !== 'activity' && options?.surfaceId === undefined) {
         if (saved.kind === 'builtin') activateActivitySurface(saved.page, { persist: false });
-        else { setPendingPluginRestore(saved); setEnvSidebarActiveTab(PENDING_ACTIVITY_PLUGIN_ID, { openSidebar: false }); }
+        else { setPendingPluginRestore(saved); setWorkspaceActivityTab(PENDING_ACTIVITY_PLUGIN_ID); }
         return;
       }
       activateActivitySurface(targetSurface, { persist: false });
@@ -4685,20 +4677,20 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       return;
     }
     if (!canUseFlower()) return;
-    if (initialActivitySurface && layout.sidebarActiveTab() !== initialActivitySurface) return;
+    if (initialActivitySurface && workspaceActivityTab() !== initialActivitySurface) return;
     setPendingAutoOpenAI(false);
     openSurface('ai', { reason: 'mode_restore', focus: true, ensureVisible: true });
   });
 
   createEffect(() => {
-    if (!layout.isMobile() || layout.sidebarActiveTab() !== 'files') {
+    if (!layout.isMobile() || workspaceActivityTab() !== 'files') {
       setFilesMobileSidebarOpen(false);
     }
   });
 
   createEffect(() => {
     if (!persistReady() || viewMode() !== 'activity') return;
-    const id = layout.sidebarActiveTab();
+    const id = workspaceActivityTab();
     if (id === PENDING_ACTIVITY_PLUGIN_ID || id === transientActivityFallback) return;
     setPendingPluginRestore(undefined);
     if (isBuiltinActivityPage(id)) {
@@ -4725,7 +4717,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   let restoringPlugin: { target: ActivityRestoreTarget; owner: unknown } | undefined;
   createEffect(() => {
     const pending = pendingPluginRestore();
-    if (!pending || viewMode() !== 'activity' || layout.sidebarActiveTab() !== PENDING_ACTIVITY_PLUGIN_ID) return;
+    if (!pending || viewMode() !== 'activity' || workspaceActivityTab() !== PENDING_ACTIVITY_PLUGIN_ID) return;
     if (accessGateVisible() || env.state !== 'ready') return;
     if (layout.isMobile() || !env()?.permissions?.can_read) { restoreFallback(true); return; }
     if (pluginInventoryError()) { restoreFallback(false); return; }
@@ -4743,7 +4735,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const attempt = { target: pending, owner };
     restoringPlugin = attempt;
     const current = () => pendingPluginRestore() === pending && pluginInventorySource() === owner
-      && viewMode() === 'activity' && layout.sidebarActiveTab() === PENDING_ACTIVITY_PLUGIN_ID;
+      && viewMode() === 'activity' && workspaceActivityTab() === PENDING_ACTIVITY_PLUGIN_ID;
     void serializePluginPlacementOperation(() => performOpenPinnedActivityPlugin(tile.item.inventoryKey, target, current))
       .catch(error => {
         if (!current()) return;
@@ -4753,7 +4745,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
 
   createEffect(() => {
-    const activeID = layout.sidebarActiveTab();
+    const activeID = workspaceActivityTab();
     if (!activeID.startsWith(PLUGIN_ACTIVITY_COMPONENT_PREFIX)) return;
     if (activityPluginContributions().some(component => component.id === activeID)) return;
     if (accessGateVisible() || pluginInventoryInitialPending()) return;
@@ -4790,10 +4782,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
   });
   createEffect(() => {
-    if (!layout.isMobile() || viewMode() !== 'activity' || layout.sidebarActiveTab() !== 'ai') {
+    if (!layout.isMobile() || viewMode() !== 'activity' || workspaceActivityTab() !== 'ai') {
       setMobileFlowerThreadsOpen(false);
     }
-    if (!layout.isMobile() || viewMode() !== 'activity' || layout.sidebarActiveTab() !== 'terminal') {
+    if (!layout.isMobile() || viewMode() !== 'activity' || workspaceActivityTab() !== 'terminal') {
       setMobileTerminalSessionsOpen(false);
     }
   });
@@ -4856,7 +4848,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         ariaHasPopup: layout.isMobile() ? 'dialog' : undefined,
         onClick: () => {
           if (layout.isMobile()) mobileFlowerTrigger?.focus({ preventScroll: true });
-          const nextOpen = layout.sidebarActiveTab() !== 'ai' || !mobileFlowerThreadsOpen();
+          const nextOpen = workspaceActivityTab() !== 'ai' || !mobileFlowerThreadsOpen();
           activateActivitySurface('ai');
           if (layout.isMobile()) setMobileFlowerThreadsOpen(nextOpen);
         },
@@ -4871,7 +4863,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             label: i18n.t('shell.nav.fileBrowser'),
             collapseBehavior: 'preserve',
             onClick: () => {
-              const active = !pluginPageOpen() && layout.sidebarActiveTab() === 'files';
+              const active = !pluginPageOpen() && workspaceActivityTab() === 'files';
               activateActivitySurface('files');
               if (!active) {
                 setFilesMobileSidebarOpen(true);
@@ -4888,7 +4880,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         ariaHasPopup: layout.isMobile() ? 'dialog' : undefined,
         onClick: () => {
           if (layout.isMobile()) mobileTerminalTrigger?.focus({ preventScroll: true });
-          const nextOpen = layout.sidebarActiveTab() !== 'terminal' || !mobileTerminalSessionsOpen();
+          const nextOpen = workspaceActivityTab() !== 'terminal' || !mobileTerminalSessionsOpen();
           activateActivitySurface('terminal');
           if (layout.isMobile()) setMobileTerminalSessionsOpen(nextOpen);
         },
@@ -5646,7 +5638,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       }}
       activitySelectionMode="ui-first"
       onActivitySelectionEvent={handleActivitySelectionEvent}
-      sidebarMode="auto"
+      sidebarMode={pluginActivityForeground() ? 'hidden' : 'auto'}
       sidebarMinContentWidth={480}
       slotClassNames={{
         sidebar: layout.sidebarVisibilityMotion() === 'instant' ? 'transition-none' : undefined,
@@ -5681,7 +5673,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           >
             <Show when={activityContentAvailable()}>
               <ActivityAppsMain
-                activeId={() => layout.sidebarActiveTab()}
+                activeId={workspaceActivityTab}
                 activationMode="after-paint"
                 renderFallback={renderActivityPageLoading}
                 renderError={() => <PageLoadError ready={assetRecoveryReady()} />}
@@ -5691,7 +5683,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           {/* IMPORTANT: Initial unlock is the interactive recovery surface.
               Keep it outside the inert workspace that the lock protects. */}
           <Show when={viewMode() === 'activity' && !activityContentAvailable()}>
-            <div class="absolute inset-0"><Show when={accessGatePhase() === 'checking'} fallback={accessGatePanel()}>{renderActivityPageLoading(layout.sidebarActiveTab())}</Show></div>
+            <div class="absolute inset-0"><Show when={accessGatePhase() === 'checking'} fallback={accessGatePanel()}>{renderActivityPageLoading(workspaceActivityTab())}</Show></div>
           </Show>
           <Show when={viewMode() === 'activity' && recoveryVisible()}>
             <Show
@@ -5706,7 +5698,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                 />
               )}
             >
-              <Show when={accessGatePhase() === 'checking'} fallback={accessGatePanel()}>{renderActivityPageLoading(layout.sidebarActiveTab())}</Show>
+              <Show when={accessGatePhase() === 'checking'} fallback={accessGatePanel()}>{renderActivityPageLoading(workspaceActivityTab())}</Show>
             </Show>
           </Show>
         </div>
@@ -5788,7 +5780,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (window.owner?.kind === 'creation') return window.owner.id === pluginCreationOwner();
     // Opening a pinned page must not be obscured by its older ordinary window.
     // Retain that independent document; it becomes available again on other pages.
-    const page = pinnedActivityPluginTiles().find(tile => pluginActivityComponentID(tile.item.inventoryKey) === layout.sidebarActiveTab());
+    const page = pinnedActivityPluginTiles().find(tile => pluginActivityComponentID(tile.item.inventoryKey) === workspaceActivityTab());
     if (page?.item.defaultLaunchTarget && pluginSurfaceTargetKey(page.item.defaultLaunchTarget) === window.targetKey) return false;
     return !pluginPageOpen() && viewMode() === 'activity';
   }));
@@ -6021,7 +6013,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       <Show when={!standalone}>
         {renderPluginPanel()}
         <NavigationMorePanel open={activityMoreOpen()} trigger={activityMoreTrigger()} entries={moreEntries()}
-          activeID={pluginPageOpen() ? '' : layout.sidebarActiveTab()}
+          activeID={pluginPageOpen() ? '' : workspaceActivityTab()}
           onClose={() => setActivityMoreOpen(false)} onPin={id => setBuiltinPinned(id, true)}
           onEmpty={id => activityButtonRefs.get(id)?.focus({ preventScroll: true })}
           onOpen={page => {
