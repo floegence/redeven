@@ -8,6 +8,7 @@ import { AutomationChoice } from "./AutomationChoice";
 import { executionGroups, runGraph, nodeSummary, attemptDuration } from "./runView";
 import type { AutomationFlowerSurfaceProps } from "./AutomationFlowerPanel";
 import type { Run } from "./api";
+import "./automation-flower.css";
 import "./automation-run.css";
 
 export type AutomationRunFlowerSurfaceProps = Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute"> & {

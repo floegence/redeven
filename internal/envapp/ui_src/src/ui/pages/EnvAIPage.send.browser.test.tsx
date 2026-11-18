@@ -1,3 +1,5 @@
+import '../../index.css';
+import '../flower-feature.css';
 import { beforeEach } from 'vitest';
 import { page } from 'vitest/browser';
 

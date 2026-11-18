@@ -308,13 +308,6 @@ vi.mock('@floegence/floe-webapp-core/ui', async () => ({
     createEffect(() => props.onPresenceChange?.(Boolean(props.open)));
     return <Show when={props.open}><div role="dialog"><button type="button" aria-label={props.closeLabel} onClick={() => props.onOpenChange?.(false)} />{props.children}</div></Show>;
   },
-  FloatingWindow: (props: any) => (props.open ? (
-    <div role="dialog" class={props.class}>
-      <div>{props.title}</div>
-      {props.children}
-      {props.footer}
-    </div>
-  ) : null),
   Input: (props: any) => <input class={props.class} value={props.value} placeholder={props.placeholder} onInput={props.onInput} disabled={props.disabled} />,
   ProcessingIndicator: (props: any) => <span class={props.class}>{props.status}</span>,
   Select: (props: any) => (
@@ -812,6 +805,8 @@ export function registerEnvAIPageSendTests() {
 
     it.each(['completed', 'failed'])('opens a %s automation node and its files through the real guarded adapter', async state => {
       const preview = vi.fn(), directory = vi.fn();
+      const errors: string[] = [];
+      const recordError = (event: ErrorEvent) => errors.push(event.message);
       const node = { id: 'report', title: 'Inspect saved report', kind: 'task' as const };
       const run: Run = { id: 'saved-run', workflow_id: 'workflow', directory: '/state/automation/runs/saved-run', previous_directory: '/old/run', workspace_ready: true,
         definition_version: 1, definition: { format: 2, title: 'Report', goal: 'Inspect report', model: 'openai/gpt-5.2', working_directory: '/project', max_concurrent: 1, timeout_seconds: 600, allow_partial: false, nodes: [node] },
@@ -830,26 +825,32 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage(false, {
         readOnly: true,
         presentation: 'companion',
-        fileNavigation: defaults => automationFileNavigation(() => run, defaults, { onPreview: preview, onOpenDirectory: directory }),
-      }, page => <AutomationRunCanvas run={run} storageKey="guarded-node-inspection" t={key => automationText('en-US', key)} busy={false} canWrite onResume={() => {}} onFiles={directory}
-        renderFlower={surface => page({ embeddedConversation: surface.embeddedConversation, get engaged() { return surface.engaged; }, get transcriptVisible() { return surface.transcriptVisible; } })} />);
+      }, page => <AutomationRunCanvas run={run} storageKey="guarded-node-inspection" t={key => automationText('en-US', key)} busy={false} canWrite onResume={() => {}} onFiles={directory} onPreview={preview} onOpenDirectory={directory}
+        renderFlower={surface => page({ fileNavigation: defaults => automationFileNavigation(() => surface.run, defaults, surface), embeddedConversation: surface.embeddedConversation, get engaged() { return surface.engaged; }, get transcriptVisible() { return surface.transcriptVisible; } })} />);
+      window.addEventListener('error', recordError);
       try {
         host.querySelector<HTMLButtonElement>('button[aria-label="Inspect saved report"]')!.click();
-        await vi.waitFor(() => expect(host.textContent).toContain('Retained report evidence.'));
+        const inspector = await vi.waitFor(() => {
+          const panel = document.querySelector<HTMLElement>('.automation-run-inspector');
+          expect(panel?.textContent).toContain('Retained report evidence.');
+          return panel!;
+        });
         for (const [index, name] of ['report.txt', 'reference.txt'].entries()) {
-          host.querySelector<HTMLButtonElement>(`[data-flower-activity-item-id="file-${index}"] .flower-activity-inline-button`)!.click();
+          inspector.querySelector<HTMLButtonElement>(`[data-flower-activity-item-id="file-${index}"] .flower-activity-inline-button`)!.click();
           await flush();
-          host.querySelector<HTMLButtonElement>(`button[aria-label="Preview file: ${name}"]`)!.click();
-          host.querySelector<HTMLButtonElement>(`button[aria-label="Browse folder: ${name}"]`)!.click();
+          inspector.querySelector<HTMLButtonElement>(`button[aria-label="Preview file: ${name}"]`)!.click();
+          inspector.querySelector<HTMLButtonElement>(`button[aria-label="Browse folder: ${name}"]`)!.click();
           await flush();
         }
         expect(preview).toHaveBeenCalledWith('outputs/report.txt');
         expect(directory).toHaveBeenCalledWith('outputs');
         expect(mocks.openFilePreviewMock).toHaveBeenCalledWith(expect.objectContaining({ path: '/project/reference.txt' }), expect.anything());
         expect(mocks.openFileBrowserAtPathMock).toHaveBeenCalledWith('/project', expect.anything());
-        expect(host.querySelector('textarea')).toBeNull();
+        expect(inspector.querySelector('textarea')).toBeNull();
+        await flush();
+        expect(errors).toEqual([]);
         expect(mocks.fetchLocalApiJSONMock.mock.calls.filter(([url, init]) => url.endsWith('/turns') && init?.method === 'POST')).toHaveLength(0);
-      } finally { dispose(); }
+      } finally { dispose(); window.removeEventListener('error', recordError); }
     });
 
     it('renders the shared Flower layout with New chat, thread history, settings, and model visibility', async () => {

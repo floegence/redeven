@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
@@ -457,32 +458,35 @@ func TestFlowerSummaryAndCurrentProjectionsStayIdenticalAcrossLifecycleStates(t 
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			summary := flruntime.ThreadSummary{
-				ID: identity.ThreadID(threadID), Title: "Parity", TitleStatus: flruntime.ThreadTitleStatusReady,
-				CreatedAt: createdAt, UpdatedAt: updatedAt, LastItemAt: lastItemAt, LastItemPreview: "latest item",
-				Activity: tc.activity, Attention: tc.attention, LastOutcome: tc.outcome, Failure: tc.failure,
-				QueueCount: tc.queueCount, RunID: tc.runID, TurnID: tc.turnID, RunProgress: tc.progress,
-			}
-			current := flruntime.ThreadView{
-				ThreadID: threadID, Activity: tc.activity, Attention: tc.attention, LastOutcome: tc.outcome, Failure: tc.failure,
-				RunID: tc.runID, TurnID: tc.turnID, RunProgress: tc.progress,
-			}
-			for index := 0; index < tc.queueCount; index++ {
-				current.Queue = append(current.Queue, flruntime.QueuedInput{ID: string(rune('a' + index))})
-			}
+			// Both reads share a clock; the sample timestamp is observation, not lifecycle state.
+			synctest.Test(t, func(t *testing.T) {
+				summary := flruntime.ThreadSummary{
+					ID: identity.ThreadID(threadID), Title: "Parity", TitleStatus: flruntime.ThreadTitleStatusReady,
+					CreatedAt: createdAt, UpdatedAt: updatedAt, LastItemAt: lastItemAt, LastItemPreview: "latest item",
+					Activity: tc.activity, Attention: tc.attention, LastOutcome: tc.outcome, Failure: tc.failure,
+					QueueCount: tc.queueCount, RunID: tc.runID, TurnID: tc.turnID, RunProgress: tc.progress,
+				}
+				current := flruntime.ThreadView{
+					ThreadID: threadID, Activity: tc.activity, Attention: tc.attention, LastOutcome: tc.outcome, Failure: tc.failure,
+					RunID: tc.runID, TurnID: tc.turnID, RunProgress: tc.progress,
+				}
+				for index := 0; index < tc.queueCount; index++ {
+					current.Queue = append(current.Queue, flruntime.QueuedInput{ID: string(rune('a' + index))})
+				}
 
-			service := &Service{stateDir: t.TempDir()}
-			fromSummary, err := service.threadViewFromSummary(t.Context(), &settings, summary)
-			if err != nil {
-				t.Fatal(err)
-			}
-			fromCurrent, err := service.threadViewFromRuntimeCurrent(t.Context(), &settings, current, &summary)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(fromSummary, fromCurrent) {
-				t.Fatalf("summary projection=%#v, current projection=%#v", fromSummary, fromCurrent)
-			}
+				service := &Service{stateDir: t.TempDir()}
+				fromSummary, err := service.threadViewFromSummary(t.Context(), &settings, summary)
+				if err != nil {
+					t.Fatal(err)
+				}
+				fromCurrent, err := service.threadViewFromRuntimeCurrent(t.Context(), &settings, current, &summary)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(fromSummary, fromCurrent) {
+					t.Fatalf("summary projection=%#v, current projection=%#v", fromSummary, fromCurrent)
+				}
+			})
 		})
 	}
 }
