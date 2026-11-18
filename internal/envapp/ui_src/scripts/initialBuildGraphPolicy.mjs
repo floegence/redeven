@@ -18,6 +18,7 @@ export function findForbiddenInitialAssetNames(assets, forbiddenNames) {
 }
 
 function isForbiddenInitialModule(moduleId) {
+  if (moduleId.endsWith('/src/ui/notes/NotesOverlay.tsx')) return true;
   if (['PluginCenterView.tsx', 'PluginCreationWorkspace.tsx', 'PluginPageViewport.tsx', 'PluginCreationCanvasBackground.tsx', 'PluginDraftLibrary.tsx'].some(page =>
     moduleId.endsWith(`/src/ui/plugins/${page}`))) return true;
   if (moduleId.startsWith('@floegence/floebrowser/dist/viewer/')) return true;

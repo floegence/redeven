@@ -187,7 +187,6 @@ import { createDebugConsoleController } from './debugConsole/createDebugConsoleC
 import { TopBarBrandButton } from './TopBarBrandButton';
 import { handleMobileToolsEscape, type MobileToolsPage } from './mobileToolsNavigation';
 import { Tooltip } from './primitives/Tooltip';
-import { NotesOverlay } from './notes/NotesOverlay';
 import { resolveNotesOverlayViewportHosts } from './notes/notesOverlayShellViewport';
 import { createFileBrowserSurfaceController } from './widgets/createFileBrowserSurfaceController';
 import type { RuntimeWorkbenchGitDiffTarget } from './workbench/runtimeWorkbenchLayout';
@@ -347,6 +346,7 @@ function pluginActivityComponentID(inventoryKey: string): string {
   return `${PLUGIN_ACTIVITY_COMPONENT_PREFIX}${encodeURIComponent(inventoryKey)}`;
 }
 const MobileShellTools = lazy(() => import('./MobileShellTools').then(module => ({ default: module.MobileShellTools })));
+const NotesOverlay = lazy(() => import('./notes/NotesOverlay').then(module => ({ default: module.NotesOverlay })));
 // IMPORTANT: Plugin management loads only after its independent drawer is first
 // opened. Keep Suspense inside the retained drawer so loading cannot suspend
 // the work surface or replace the modal placement owner.
@@ -1254,6 +1254,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [flowerTurnLauncherAnchor, setFlowerTurnLauncherAnchor] = createSignal<FlowerTurnLauncherAnchor | null>(null);
   const [flowerTurnLauncherHandoff, setFlowerTurnLauncherHandoff] = createSignal<EnvFlowerTurnHandoffContext | null>(null);
   const [notesOverlayOpen, setNotesOverlayOpen] = createSignal(false);
+  const [notesOverlayRequested, setNotesOverlayRequested] = createSignal(false);
   const [activityNotesViewportAnchor, setActivityNotesViewportAnchor] = createSignal<HTMLElement | null>(null);
   const [workbenchNotesViewportAnchor, setWorkbenchNotesViewportAnchor] = createSignal<HTMLElement | null>(null);
   const notesViewportAnchor = createMemo(() => (
@@ -1261,9 +1262,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   ));
   const [notesViewportHosts, setNotesViewportHosts] = createSignal<readonly HTMLElement[]>([]);
   let notesViewportHostsRevision = 0;
-  const openNotesOverlay = () => setNotesOverlayOpen(true);
+  const openNotesOverlay = () => batch(() => {
+    setNotesOverlayRequested(true);
+    setNotesOverlayOpen(true);
+  });
   const closeNotesOverlay = () => setNotesOverlayOpen(false);
-  const toggleNotesOverlay = () => setNotesOverlayOpen((open) => !open);
+  const toggleNotesOverlay = () => notesOverlayOpen() ? closeNotesOverlay() : openNotesOverlay();
   const [revealHostApplicationRequest, setRevealHostApplicationRequest] = createSignal<import('./pages/EnvContext').RevealHostApplicationRequest | null>(null);
   const revealHostApplication = (applicationID: string) => {
     setRevealHostApplicationRequest({ requestId: crypto.randomUUID(), applicationID, environmentID: envId() });
@@ -5410,12 +5414,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   );
 
   const renderNotesOverlay = () => (
-    <NotesOverlay
-      open={notesOverlayOpen()}
-      onClose={closeNotesOverlay}
-      viewportHosts={notesViewportHosts()}
-      toggleKeybind={NOTES_OVERLAY_KEYBIND}
-    />
+    <Show when={notesOverlayRequested()}>
+      <Suspense>
+        <NotesOverlay
+          open={notesOverlayOpen()}
+          onClose={closeNotesOverlay}
+          viewportHosts={notesViewportHosts()}
+          toggleKeybind={NOTES_OVERLAY_KEYBIND}
+        />
+      </Suspense>
+    </Show>
   );
 
 

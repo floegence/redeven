@@ -83,7 +83,9 @@ describe('Redeven Env App surface theme contract', () => {
     const sharedRootEnd = src.indexOf('\n}\n\n:root.dark {', sharedRootStart);
     const sharedRoot = src.slice(sharedRootStart, sharedRootEnd);
     const classicLightStart = src.indexOf(":root[data-floe-shell-theme='classic-light'],");
-    const classicLightEnd = src.indexOf('\n}\n\n:root {', classicLightStart);
+    const classicLightEnd = src.indexOf('\n}', classicLightStart);
+    expect(classicLightStart).toBeGreaterThanOrEqual(0);
+    expect(classicLightEnd).toBeGreaterThan(classicLightStart);
     const classicLightScope = src.slice(classicLightStart, classicLightEnd);
     const classicDarkStart = src.indexOf(":root[data-floe-shell-theme='classic-dark'],");
     const classicDarkEnd = src.indexOf('\n}\n\n:root[data-floe-shell-theme=\'hc-light\']', classicDarkStart);
@@ -390,7 +392,7 @@ describe('Redeven Env App surface theme contract', () => {
   });
 
   it('defines the Notes shell viewport contract so shared fixed and portal surfaces stay inside the Env App content host', () => {
-    const src = readRedevenCss();
+    const src = fs.readFileSync(new URL('../ui/notes/NotesOverlay.css', import.meta.url), 'utf8');
 
     expect(src).toContain("--redeven-notes-overlay-viewport-top: 0px;");
     expect(src).toContain("--redeven-notes-overlay-viewport-left: 0px;");

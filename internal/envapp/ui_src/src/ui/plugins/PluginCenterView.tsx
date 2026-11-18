@@ -1,3 +1,4 @@
+import './plugin-center.css';
 import { pluginCategoryLabel } from './pluginCategory';
 import { pluginCategories } from '@floegence/redevplugin-contracts';
 import { createMarketOrder, type MarketSort } from '../market/adoption';

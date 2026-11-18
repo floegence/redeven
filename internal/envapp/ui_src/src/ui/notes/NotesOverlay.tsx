@@ -1,3 +1,4 @@
+import './NotesOverlay.css';
 import {
   NotesOverlay as SharedNotesOverlay,
   type NotesOverlayProps as SharedNotesOverlayProps,
