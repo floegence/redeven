@@ -14,6 +14,13 @@ const surfaceOpens = [];
 const settleMotion = locator => locator.evaluate(async element => {
   await Promise.all(element.getAnimations({ subtree: true }).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {})));
 });
+const configurationAction = async (method, button) => {
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === method),
+    button.click(),
+  ]);
+  return response;
+};
 page.on('pageerror', error => errors.push(error.message));
 page.on('request', request => { if (request.url().endsWith('/plugins/surfaces/open')) surfaceOpens.push(request.url()); });
 try {
@@ -70,20 +77,17 @@ try {
   await frame.getByRole('button', { name: 'Temporary reply', exact: true }).click();
   await expect(frame.getByRole('button', { name: 'preview-reply-verified browser-document-observed', exact: true })).toBeVisible();
   report.assertions.push('The published SDK renders a temporary model reply in the exact preview');
-  const configurationRead = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'GET');
-  await frame.getByRole('button', { name: 'Configure model', exact: true }).click();
+  const configurationRead = await configurationAction('GET', frame.getByRole('button', { name: 'Configure model', exact: true }));
   const configurationPanel = page.locator('[data-plugin-flower-configuration]');
   await expect(configurationPanel).toBeVisible();
-  const configurationResponse = await (await configurationRead).json();
+  const configurationResponse = await configurationRead.json();
   const selectedModel = (configurationResponse.data ?? configurationResponse).models.directory.models.find(model => model.id === 'fixture/deepseek-v4-pro');
   assert.equal(selectedModel?.state, 'ready');
   await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
   await configurationPanel.getByRole('combobox').click();
   await expect(configurationPanel.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('option', { name: selectedModel.label || selectedModel.id, exact: true }).click();
-  const savedConfiguration = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'PUT');
-  await page.locator('[data-plugin-flower-save]').click();
-  const saved = await savedConfiguration;
+  const saved = await configurationAction('PUT', page.locator('[data-plugin-flower-save]'));
   assert.equal(saved.status(), 200);
   assert.equal(saved.request().postDataJSON().installation, preview.settings_target.pluginInstanceID);
   assert.equal(saved.request().postDataJSON().model_id, 'fixture/deepseek-v4-pro');
@@ -151,25 +155,25 @@ try {
   assert.equal(installedRequests.length, 1);
   assert.deepEqual(installedRequests[0].approved_permissions.sort(), displayedSelection);
   assert.ok(permissions.every(id => displayedSelection.includes(id)));
-  await expect(frame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
-  const installedConfigRead = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'GET');
-  await frame.getByRole('button', { name: 'Configure model', exact: true }).click();
-  const installedID = new URL((await installedConfigRead).url()).searchParams.get('installation');
-  assert.ok(installedID && installedID !== preview.settings_target.pluginInstanceID);
+  const installedHost = page.locator(`[data-plugin-surface-host][data-plugin-instance-id]:not([data-plugin-instance-id="${preview.settings_target.pluginInstanceID}"])`);
+  const installedFrame = installedHost.frameLocator('iframe');
+  await expect(installedFrame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
+  const installedID = await installedHost.getAttribute('data-plugin-instance-id');
+  assert.ok(installedID);
+  const installedConfigRead = await configurationAction('GET', installedFrame.getByRole('button', { name: 'Configure model', exact: true }));
+  assert.equal(new URL(installedConfigRead.url()).searchParams.get('installation'), installedID);
   await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
   await configurationPanel.getByRole('combobox').click();
   await page.getByRole('option', { name: selectedModel.label || selectedModel.id, exact: true }).click();
-  const installedSave = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'PUT');
-  await page.locator('[data-plugin-flower-save]').click();
-  const installedSaved = await installedSave;
+  const installedSaved = await configurationAction('PUT', page.locator('[data-plugin-flower-save]'));
   assert.equal(installedSaved.status(), 200);
   assert.equal(installedSaved.request().postDataJSON().installation, installedID);
   assert.equal(installedSaved.request().postDataJSON().model_id, selectedModel.id);
-  await expect(frame.getByRole('button', { name: 'Configure model', exact: true })).toHaveAttribute('data-configured', 'true');
-  await composer.fill('Read the installed document.');
-  await frame.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(frame.locator('.flower-chat-transcript')).toContainText('installed-reply-verified browser-document-observed', { timeout: 45000 });
-  const installedThread = await frame.locator('[data-flower-selected-thread-id]').getAttribute('data-flower-selected-thread-id');
+  await expect(installedFrame.getByRole('button', { name: 'Configure model', exact: true })).toHaveAttribute('data-configured', 'true');
+  await installedFrame.locator('.flower-composer textarea').fill('Read the installed document.');
+  await installedFrame.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(installedFrame.locator('.flower-chat-transcript')).toContainText('installed-reply-verified browser-document-observed', { timeout: 45000 });
+  const installedThread = await installedFrame.locator('[data-flower-selected-thread-id]').getAttribute('data-flower-selected-thread-id');
   assert.ok(installedThread && installedThread !== thread);
   await page.screenshot({ path: reportFile.replace('.json', '-installed-flower.png') });
   report.assertions.push('Cancel does not install; install and allow admits exactly the reviewed set; the distinct formal instance opens, saves its own model and completes a Flower turn');
@@ -190,8 +194,8 @@ try {
   await page.getByRole('button', { name: 'Grant', exact: true }).click();
   await expect(existing).toHaveAttribute('data-installed-plugin-review', 'open');
   await page.getByRole('dialog').getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(frame.locator('[data-flower-selected-thread-id]')).toHaveAttribute('data-flower-selected-thread-id', installedThread, { timeout: 30000 });
-  await expect(frame.locator('.flower-chat-transcript')).toContainText('installed-reply-verified');
+  await expect(installedFrame.locator('[data-flower-selected-thread-id]')).toHaveAttribute('data-flower-selected-thread-id', installedThread, { timeout: 30000 });
+  await expect(installedFrame.locator('.flower-chat-transcript')).toContainText('installed-reply-verified');
   assert.equal(installedRequests.length, 1);
   report.assertions.push('A previously installed instance missing a startup grant offers trusted review, then reopens its original installed conversation without reinstalling');
   assert.equal(await page.locator('#failure').textContent(), '');
