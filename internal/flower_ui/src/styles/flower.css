@@ -7872,7 +7872,7 @@ button.flower-composer-context-source:focus-visible,
 }
 
 .flower-activity-file-diff-line-del {
-  background: color-mix(in srgb, var(--destructive) 13%, transparent);
+  background: var(--redeven-status-error-soft);
   color: var(--redeven-status-error-foreground);
 }
 

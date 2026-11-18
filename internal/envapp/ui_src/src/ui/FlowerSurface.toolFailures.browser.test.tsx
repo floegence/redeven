@@ -88,8 +88,17 @@ it.each([['en-US', 1200, 'light'], ['zh-CN', 390, 'dark']] as const)(
     expect(validation.querySelector('.flower-activity-file-diff-file')).toBeNull();
     const partialMove = surface.querySelector('[data-flower-activity-item-id="patch-partial-move"]')!;
     expect(partialMove.querySelectorAll('.flower-activity-file-diff-file')).toHaveLength(1);
-    expect(partialMove.querySelector('.flower-activity-file-diff-line-del')?.textContent).toContain('destination-before');
-    expect(partialMove.querySelector('.flower-activity-file-diff-line-add')?.textContent).toContain('confirmed-destination');
+    const pixel = document.createElement('canvas').getContext('2d')!;
+    for (const [kind, text] of [['del', 'destination-before'], ['add', 'confirmed-destination']] as const) {
+      const line = partialMove.querySelector(`.flower-activity-file-diff-line-${kind}`)!;
+      expect(line.textContent).toContain(text);
+      pixel.clearRect(0, 0, 1, 1);
+      pixel.fillStyle = getComputedStyle(line).backgroundColor;
+      pixel.fillRect(0, 0, 1, 1);
+      const [red, green, blue, alpha] = pixel.getImageData(0, 0, 1, 1).data;
+      expect(alpha, `${kind} row background opacity`).toBeGreaterThan(0);
+      expect(kind === 'del' ? red : green).toBeGreaterThan(Math.max(kind === 'del' ? green : red, blue));
+    }
     expect(partialMove.querySelector('[data-flower-disclosure-trigger]')?.textContent).toContain('destination.txt');
     expect(surface.querySelector('.flower-activity-error-repair')?.textContent).toContain('Select an available page');
     expect(surface.querySelector('.flower-activity-error-targets')?.textContent).toContain('Browser');
