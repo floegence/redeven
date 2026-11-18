@@ -73,8 +73,8 @@ await session.run(async () => {
         },
         transform(code, id) {
           if (!id.endsWith('/chat/markdown/FlowerMarkdownBlock.tsx')) return;
-          const marker = /const \[copiedButton, setCopiedButton\] = createSignal<HTMLButtonElement \| null>\(null\);/;
-          if (!marker.test(code)) throw new Error('Markdown instrumentation boundary changed');
+          const marker = 'marked.use(';
+          if (!code.includes(marker)) throw new Error('Markdown instrumentation boundary changed');
           return code.replace(
             marker,
             (matched) =>
