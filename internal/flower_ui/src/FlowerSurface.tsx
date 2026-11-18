@@ -13447,7 +13447,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               const edit = untrack(currentMessageEdit)!;
               return <FlowerMessageEditor session={draftSessionFor(edit.sessionKey)} controller={attachmentControllerFor(edit.sessionKey)}
                 itemID={edit.target.item_id} state={currentMessageEdit()?.state ?? 'submitting'} error={currentMessageEdit()?.error}
-                copy={copy()} adapter={props.adapter} workingDirectory={displayedWorkingDirectory()} reducedMotion={reducedMotionPreferred()}
+                copy={copy()} adapter={props.adapter} workingDirectory={composerReferenceRoot()} reducedMotion={reducedMotionPreferred()}
                 capability={currentAttachmentSnapshot().capability} readOnly={selectedThreadReadOnly() || !settingsReady() || Boolean(pendingThreadSelection())} canStop={selectedThreadCanStop()}
                 inputRef={input => { messageEditInput = input; }} onFocus={() => setReferenceEditSessionKey(edit.sessionKey)} onCancel={() => closeMessageEdit()} onSubmit={() => void submitMessageEdit()}
                 ensureStaging={() => ensureAttachmentStagingScope(edit.sessionKey)}

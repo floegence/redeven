@@ -14,7 +14,7 @@ import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDi
 beforeEach(async () => {
  await new Promise<void>((resolve, reject) => { const request = indexedDB.deleteDatabase('redeven-flower-transport'); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); });
 });
-const initial = thread({ thread_id: 'edit-message', model_id: 'openai/gpt-5.2', status: 'idle', working_dir: '/workspace' });
+const initial = thread({ thread_id: 'edit-message', model_id: 'openai/gpt-5.2', status: 'idle', working_dir: '/task-files/edit-message/scratch', project_dir: '/workspace' });
 const draft: FlowerMessageEditDraft = { storage_generation: 'generation', item_id: 'user:old', turn_id: 'old', input_fingerprint: 'a'.repeat(64), prompt: 'Original input', references: [{ kind: 'reference_snapshot', reference_snapshot: { kind: 'text', label: 'Captured context', text: 'Full captured body' } }], reference_ids: ['ref-old'], attachments: [] };
 function view(active = false): FlowerThreadView {
  const result = liveBootstrap(initial, 2);
@@ -112,7 +112,7 @@ describe('Flower latest message editing', () => {
   const { surface } = await mount({ editLastMessage: edit, loadAttachmentCapability: async () => capability, createAttachmentStagingScope: scopes,
    uploadAttachment: async ({ file }) => ({ attachment_id: file.name, name: file.name, mime_type: file.type, size_bytes: file.size, digest_sha256: 'b'.repeat(64), locator: 'staged', source: 'file' as const, capability_revision: capability.revision }),
    loadStagedAttachmentPreview: preview,
-   listWorkingDirectoryEntries: async () => [{ name: 'main.ts', path: '/workspace/main.ts', isDirectory: false, modifiedAt: 2 }, { name: 'src', path: '/workspace/src', isDirectory: true, modifiedAt: 1 }],
+   listWorkingDirectoryEntries: async ({ path }) => path === '/workspace' ? [{ name: 'main.ts', path: '/workspace/main.ts', isDirectory: false, modifiedAt: 2 }, { name: 'src', path: '/workspace/src', isDirectory: true, modifiedAt: 1 }] : [],
   });
   const dock = surface.querySelector<HTMLElement>('.flower-chat-bottom-dock')!;
   setText(dock, 'Ordinary draft'); await open(surface);

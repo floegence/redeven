@@ -13,7 +13,7 @@ Connection-local chips retain ordered references until explicit Send; page chang
 
 ## Reference drafts
 
-Bound chip wrapping/scroll. @ discovery needs whitespace/collapsed caret,immutable thread cwd or new-thread directory,bounded global matching for slashless queries. Root errors Retry,inaccessible children skip within limits. Focus changes color only,preserving candidate/action geometry. Embedded directory entry uses published picker/host listing/favorites; confirmation dedupes without changing text/cwd/preferences or sending. Draft/scope/engagement/editability fence late picks; file_path mapper authorizes. Queue refs bind Thread/Queue/Reference and reauthorize; outbox context lasts only until confirmation/cleanup,then authorized canonical reads.
+Bound chip wrapping/scroll. Both composers search the thread project or host default root, not its private scratch; a new draft searches its selected project. @ discovery needs whitespace and a collapsed caret; slashless matches are bounded. Root errors Retry,inaccessible children skip within limits. Focus changes color only,preserving candidate/action geometry. Embedded directory entry uses published picker/host listing/favorites; confirmation dedupes without changing text/cwd/preferences or sending. Draft/scope/engagement/editability fence late picks; file_path mapper authorizes. Queue refs bind Thread/Queue/Reference and reauthorize; outbox context lasts only until confirmation/cleanup,then authorized canonical reads.
 
 ## Origin page
 

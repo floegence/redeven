@@ -12,14 +12,17 @@ import {
   adapter,
   renderSurfaceWithAdapter,
   renderSurfaceWithAdapterProps,
+  settingsSnapshot,
   waitFor,
 } from './FlowerSurface.navigation.testHarness';
 
 describe('Flower composer reference browser interaction', () => {
+  const loadWorkspaceSettings = async () => ({ ...settingsSnapshot(), conversation_preferences: { revision: 1, working_dir: '/workspace', reasoning_by_model: {} } });
   it('keeps seven compact rows anchored directly above a focused composer', async () => {
     await page.viewport(800, 900);
     const runtime = renderSurfaceWithAdapter({
       ...adapter(true),
+      loadSettings: loadWorkspaceSettings,
       listThreads: vi.fn(async () => []),
       getWorkingDirectoryPathContext: vi.fn(async () => ({
         agentHomePathAbs: '/workspace',
@@ -161,6 +164,7 @@ describe('Flower composer reference browser interaction', () => {
     };
     const runtime = renderSurfaceWithAdapterProps({
       ...adapter(true),
+      loadSettings: loadWorkspaceSettings,
       listThreads: vi.fn(async () => []),
       getWorkingDirectoryPathContext: vi.fn(async () => ({
         agentHomePathAbs: '/workspace',
