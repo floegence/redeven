@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation selection and detail reads
 tags: [flower, navigation, cancellation, recovery, detail]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ No smooth initial positioning/timer fallback. One cancellable200ms feedback dead
 
 ## Continuous history and concurrent activity
 Native scrolling reads bounded canonical windows, preserving visible/focused/selected rows, details and anchors through live updates. Collapsed short tails retain prepend room until outside view/filled; resize corrects anchors, destination preparation clears temporary geometry. Attach observation after mount and correct before paint without new reads/disclosures.
+
+While the live tail is installed, root and child readers reuse the single adjacent-window response for settled items at the same canonical leaf and exact retained anchor. The independent read extends the local document, not live membership. Latest stays local and cancels an outstanding preview. Slow previews indicate loading at the reading edge without moving content. Mutable items, compaction metadata and folded-range navigation retain the observed-window path; a plain item page alone cannot supply historical decorations.
 
 Latest sits above composer away from actual tail, including historical-window bottom, and hides during preparation. Installed tail scrolls smoothly and retires room on arrival; otherwise cancel old demand, install one bounded tail interest and reveal without page walking. Root/child share this owner. Reading/observer revisions admit baselines; equal canonical versions cannot deduplicate distinct membership. Full-view watermarks cannot suppress reading baselines; retire stale refresh markers without touching newer interest/budgets.
 

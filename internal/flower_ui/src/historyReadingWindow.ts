@@ -186,13 +186,11 @@ export function historyGapRequest(viewport: HTMLElement, direction: 'before' | '
 // Resolve only the mounted anchor's disclosure. No historical scan or hidden
 // page traversal is needed; the canonical owner validates every skipped fact.
 export function historyFoldedNavigation(viewport: HTMLElement, input: FlowerHistoryRequest,
-  items: readonly FlowerRuntimeCurrentItem[], protectedIDs: readonly string[]): FlowerHistoryRequest | undefined {
+  members: () => { items: readonly FlowerRuntimeCurrentItem[]; protectedIDs: readonly string[] }): FlowerHistoryRequest | undefined {
   if (!input.anchor_id || input.anchor_offset || input.direction !== 'before' && input.direction !== 'after') return;
   const row = [...viewport.querySelectorAll<HTMLElement>('[data-flower-row-message-id]')]
     .find(node => node.dataset.flowerRowMessageId === input.anchor_id);
   if (!row || row.dataset.flowerTurnProcess !== 'true') return;
-  const source = items.find(item => item.id === input.anchor_id);
-  if (!source || source.live) return;
   const turn = row.dataset.flowerTurnId;
   const closedTurn = [...viewport.querySelectorAll<HTMLElement>('[data-flower-turn-id]')]
     .filter(node => node.dataset.flowerTurnId === turn)
@@ -205,6 +203,9 @@ export function historyFoldedNavigation(viewport: HTMLElement, input: FlowerHist
   const sequence = sequenceID ? [...viewport.querySelectorAll<HTMLElement>('[data-flower-sequence]')].find(node => node.dataset.flowerSequence === sequenceID && node.querySelector('.flower-tool-sequence-toggle')) : message?.closest('[data-flower-sequence]');
   const closedTools = sequence?.querySelector('.flower-tool-sequence-toggle')?.getAttribute('aria-expanded') === 'false';
   if (!closedTurn && !closedTools) return;
+  const { items, protectedIDs } = members();
+  const source = items.find(item => item.id === input.anchor_id);
+  if (!source || source.live) return;
   const limit = Math.min(input.limit ?? HISTORY_PAGE_ITEMS, HISTORY_PAGE_ITEMS);
   const available = new Set(items.map(item => item.id));
   const retained = new Set(protectedIDs.filter(id => available.has(id)));

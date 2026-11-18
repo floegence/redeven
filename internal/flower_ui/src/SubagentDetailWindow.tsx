@@ -20,6 +20,7 @@ export type SubagentDetailWindowProps = Readonly<{
   statusIndicator: JSX.Element;
   agentSwitcher?: JSX.Element;
   syncNotice?: JSX.Element;
+  edgeNotice?: JSX.Element;
   progressDock?: JSX.Element;
   elapsedLabel: string;
   description: string;
@@ -128,6 +129,7 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
             tabIndex={0}
           >
             <div class="flower-subagent-detail-timeline" inert={props.preparing}>
+              {props.edgeNotice}
               <Show
                 when={props.entries.length > 0}
                 fallback={<div class="flower-subagent-detail-empty">{props.copy.emptyDescription}</div>}

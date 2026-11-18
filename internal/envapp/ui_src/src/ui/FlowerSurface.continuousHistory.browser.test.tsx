@@ -61,12 +61,12 @@ function pageBounds(items: FlowerRuntimeCurrentItem[], selected: FlowerRuntimeCu
     has_before: selected.length > 0 && selected[0].id !== items[0].id,
     has_after: selected.length > 0 && selected.at(-1)!.id !== items.at(-1)!.id };
 }
-async function mountContinuous(count = 330, _varied = false, collapsed = false) {
+async function mountContinuous(count = 330, _varied = false, collapsed = false, sealed = false) {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'continuous-history', title: 'Continuous reading', messages: [] });
   const items: FlowerRuntimeCurrentItem[] = Array.from({ length: count }, (_, index) => ({
     id: 'entry-' + index, kind: 'assistant', turn_id: 'turn', run_id: 'run', ordinal: index + 1,
-    text: collapsed ? 'Message ' + index : 'Message ' + index + '\n\nA readable paragraph for the continuous history viewport.', live: true,
+    text: collapsed ? 'Message ' + index : 'Message ' + index + '\n\nA readable paragraph for the continuous history viewport.', live: !sealed || index === count - 1,
   }));
   let version = 7;
   const events: FlowerLiveStreamEnvelope[] = [];
@@ -85,7 +85,7 @@ async function mountContinuous(count = 330, _varied = false, collapsed = false) 
     const selected = selectPage(items, request);
     const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: version, activity: 'active', run_progress: { phase: 'streaming' },
       turn_id: 'turn', run_id: 'run', turns: [], interactions: [], queue: [], items: selected,
-      window: pageBounds(items, selected) };
+      window: { ...pageBounds(items, selected), leaf_id: sealed ? 'verified-leaf' : undefined } };
     const callback = request.observer_id ? afterSnapshot : undefined; if (callback) afterSnapshot = undefined;
     if (responseHold && request.observer_id) {
       const hold = responseHold; responseHold = undefined;
@@ -134,7 +134,7 @@ async function mountContinuous(count = 330, _varied = false, collapsed = false) 
   return { root, history, releaseHistory, viewport, scroll, append, failNext(error: unknown, count = 1) { failure = error; failureCount = count; }, delayNextResponse() { loseResponse = false; const hold = deferred<void>(); responseHold = hold; return hold; }, loseNextResponse() { loseResponse = true; const hold = deferred<void>(); responseHold = hold; return hold; }, afterNextSnapshot(callback: (revision: number) => void) { afterSnapshot = callback; }, pauseNext() { const pending = deferred<void>(); pause = pending; return pending; } };
 }
 
-async function mountChild(count = 330, _varied = false) {
+async function mountChild(count = 330, _varied = false, sealed = false) {
     await page.viewport(1280, 900);
     const summary = subagentSummary({ parent_thread_id: 'history-parent', thread_id: 'history-child', task_name: 'Reader' });
     const parent = thread({ thread_id: summary.parent_thread_id, subagents: [summary], messages: [{
@@ -147,7 +147,7 @@ async function mountChild(count = 330, _varied = false) {
     const base = subagentDetail({ summary });
     const items: FlowerRuntimeCurrentItem[] = Array.from({ length: count }, (_, index) => ({
       id: 'child-entry-' + index, kind: 'assistant', turn_id: base.current.turn_id!, run_id: base.current.run_id!, ordinal: index + 1,
-      text: 'Child message ' + index + '\n\nA readable paragraph.', live: true,
+      text: 'Child message ' + index + '\n\nA readable paragraph.', live: !sealed || index === count - 1,
     }));
     let version = 10;
     let failNext = false;
@@ -162,7 +162,7 @@ async function mountChild(count = 330, _varied = false) {
       const selected = selectPage(items, request);
       if (request?.observer_id && onSnapshot) { const callback = onSnapshot; onSnapshot = undefined; callback(); await new Promise(resolve => setTimeout(resolve, 50)); }
       return { ...base, current: { ...base.current, run_progress: { phase: 'streaming' as const }, view_version: version, items: selected },
-        window: pageBounds(items, selected) };
+        window: { ...pageBounds(items, selected), leaf_id: sealed ? 'verified-leaf' : undefined } };
     });
     const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [parent],
       loadHistory: async () => liveBootstrap(parent), loadSubagentDetail: loadChild, releaseHistory,
@@ -188,6 +188,45 @@ async function mountChild(count = 330, _varied = false) {
 }
 
 describe('continuous history navigation', () => {
+  it.each(['main', 'child'])('cancels a slow %s preview on Latest without reloading or installing it', async kind => {
+    const mounted = kind === 'main' ? await mountContinuous(330, false, false, true) : await mountChild(330, false, true);
+    const calls = () => 'history' in mounted ? mounted.history.mock.calls.length : mounted.loadChild.mock.calls.length;
+    const { viewport, scroll } = mounted;
+    const initial = calls();
+    const hold = mounted.pauseNext();
+    try {
+      scroll(400, -100);
+      await waitFor(() => Boolean(viewport.querySelector('.flower-history-edge-notice')));
+      expect(document.querySelector('.flower-chat-notices .flower-history-loading-notice')).toBeNull();
+      const latest = document.querySelector<HTMLButtonElement>(kind === 'main' ? '.flower-chat-bottom-dock [data-flower-scroll-to-latest]' : '.flower-subagent-detail-window [data-flower-scroll-to-latest]')!;
+      latest.click();
+      await waitFor(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1);
+    } finally { hold.resolve(); }
+    await waitFor(() => !viewport.querySelector('.flower-history-edge-notice'));
+    expect(calls()).toBe(initial + 1);
+    expect(viewport.querySelector('[data-flower-message-id$="entry-150"]')).toBeNull();
+    expect(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
+  });
+  it.each(['main', 'child'])('reads a sealed %s page once without displacing the live tail', async kind => {
+    const mounted = kind === 'main' ? await mountContinuous(330, false, false, true) : await mountChild(330, false, true);
+    const calls = () => 'history' in mounted ? mounted.history.mock.calls.map(call => call[1]) : mounted.loadChild.mock.calls.map(call => call[2]!);
+    const prefix = kind === 'main' ? 'entry-' : 'child-entry-';
+    const { viewport, scroll } = mounted;
+    const initial = calls().length;
+    const tail = viewport.querySelector(`[data-flower-message-id="${prefix}329"]`);
+    scroll(400, -100);
+    await waitFor(() => Boolean(viewport.querySelector(`[data-flower-message-id="${prefix}150"]`)));
+    expect(calls().slice(initial).map(input => [input.limit, Boolean(input.observer_id)])).toEqual([[40, false]]);
+    if ('append' in mounted) {
+      mounted.append(329, ' still streaming', calls()[0].reading_revision!);
+      await waitFor(() => tail?.textContent?.includes('still streaming') === true);
+    }
+    const latest = document.querySelector<HTMLButtonElement>(kind === 'main' ? '.flower-chat-bottom-dock [data-flower-scroll-to-latest]' : '.flower-subagent-detail-window [data-flower-scroll-to-latest]')!;
+    latest.click();
+    await waitFor(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1);
+    expect(viewport.querySelector(`[data-flower-message-id="${prefix}329"]`)).toBe(tail);
+    expect(calls()).toHaveLength(initial + 1);
+  });
   it('returns from paged history to the canonical latest window with one action', async () => {
     const { root, history, viewport, scroll, append } = await mountContinuous();
     expect(root.querySelector('[data-flower-scroll-to-latest]')).toBeNull();
@@ -390,7 +429,8 @@ describe('continuous history navigation', () => {
     requestAnimationFrame(sample);
     try {
       viewport().dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
-      await waitFor(() => Boolean(root.querySelector('.flower-history-loading-notice')));
+      await waitFor(() => Boolean(viewport().querySelector('.flower-history-edge-notice')));
+      expect(root.querySelector('.flower-chat-notices .flower-history-loading-notice')).toBeNull();
       await new Promise(resolve => setTimeout(resolve, 100));
       expect(Math.max(...samples.map(value => Math.abs(value - top)))).toBeLessThanOrEqual(1);
       held.resolve();
@@ -576,7 +616,7 @@ describe('continuous history navigation', () => {
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -900, bubbles: true }));
     viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
     await waitFor(() => preparing);
-    const loading = root.querySelector<HTMLElement>('.flower-history-loading-notice[role="status"]')!;
+    const loading = viewport.querySelector<HTMLElement>('.flower-history-edge-notice[role="status"]')!;
     expect(loading.querySelectorAll('.flower-thread-wave-bar')).toHaveLength(4);
     expect(getComputedStyle(loading.querySelector('.flower-thread-wave-bar')!).animationName).toBe('flower-thread-wave');
     expect(root.querySelector('[data-flower-turn-id="large"]')).toBeNull();
