@@ -177,6 +177,28 @@ try {
   await expect(installedFrame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
   const installedID = await installedHost.getAttribute('data-plugin-instance-id');
   assert.ok(installedID);
+  const toolbarSettings = installedFrame.getByRole('button', { name: 'Flower for this plugin', exact: true });
+  const toolbarModel = installedFrame.getByRole('menuitem', { name: 'Model', exact: true });
+  const cancelPanel = page.getByRole('dialog').filter({ has: configurationPanel }).getByRole('button', { name: 'Cancel', exact: true });
+  const beforeDismiss = writes.length;
+  await toolbarSettings.click();
+  await configurationAction('GET', toolbarModel);
+  await cancelPanel.click();
+  await expect(configurationPanel).toHaveCount(0);
+  await toolbarSettings.click();
+  await expect(toolbarModel).toBeEnabled();
+  await expect(installedFrame.getByRole('alert')).toHaveCount(0);
+  assert.equal(writes.length, beforeDismiss);
+  report.assertions.push('Dismissing model settings from the installed official Flower toolbar produces no error notification and makes no write');
+
+  const configPath = '**/api/plugins/flower/configuration?*';
+  await page.route(configPath, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'fixture unavailable' }) }), { times: 1 });
+  assert.equal((await configurationAction('GET', toolbarModel)).status(), 503);
+  await expect(configurationPanel.getByRole('alert')).toBeVisible();
+  await cancelPanel.click();
+  await expect(installedFrame.getByRole('alert')).toContainText('Could not confirm the settings. Reopen the panel to check the current values.');
+  assert.equal(writes.length, beforeDismiss);
+  report.assertions.push('A failed settings read remains a real failure in the official Flower toolbar, with localized recovery guidance');
   const installedConfigRead = await configurationAction('GET', installedFrame.getByRole('button', { name: 'Configure model', exact: true }));
   assert.equal(new URL(installedConfigRead.url()).searchParams.get('installation'), installedID);
   await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));

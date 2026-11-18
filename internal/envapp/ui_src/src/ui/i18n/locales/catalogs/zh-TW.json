@@ -7965,6 +7965,7 @@
       "shellDescription": "建立執行環境終端工作階段時使用的預設 Shell 執行檔。"
     },
     "pluginFlower": {
+      "reviewUnavailable": "無法確認設定，請重新開啟面板查看目前的設定。",
       "title": "外掛程式中的 Flower",
       "scope": "這些設定僅套用於此外掛程式功能。",
       "models": "模型",

@@ -19,6 +19,12 @@ import { SettingsPanelContext, type SettingsPanelHost } from '../settings_ui/src
 import './view.css';
 
 type MountInput = { binding_id: string; conversation_id: string; protocol: string; preset: 'official'; appearance: 'embedded' | 'page'; history: boolean };
+// The requesting plugin and the official view load separate SDK bundles.
+function isDismissedReview(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'errorCode' in error && error.errorCode === 'PLUGIN_CONFIRMATION_REJECTED'
+    && 'details' in error && typeof error.details === 'object' && error.details !== null && 'review' in error.details && error.details.review === 'dismissed';
+}
+
 function parseInput(raw: unknown): MountInput {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid Flower view binding.');
   const input = raw as Partial<MountInput>;
@@ -100,7 +106,9 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
           await transport.configure(area, conversationID);
           setSettingsRevision(value => value + 1);
         } catch (error) {
-          if (!options.signal.aborted) notifications.error(i18n().t('uiCopy.pluginFlower.title'), error instanceof Error ? error.message : String(error));
+          if (!options.signal.aborted && !isDismissedReview(error)) {
+            notifications.error(i18n().t('uiCopy.pluginFlower.title'), i18n().t('uiCopy.pluginFlower.reviewUnavailable'));
+          }
         } finally { setConfigurationPending(false); }
       };
       const settingsHost: SettingsPanelHost = {

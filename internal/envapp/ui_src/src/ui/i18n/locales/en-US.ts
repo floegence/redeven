@@ -1710,6 +1710,7 @@ export const enUS = defineDictionary({
       },
     },
     pluginFlower: {
+      reviewUnavailable: 'Could not confirm the settings. Reopen the panel to check the current values.',
       mcpContent: "MCP resources and prompts",
       resources: "Resources",
       prompts: "Prompts",

@@ -7969,6 +7969,7 @@
       "shellDescription": "Standardmäßige Shell-Datei für neue Terminal-Sitzungen der Laufzeit."
     },
     "pluginFlower": {
+      "reviewUnavailable": "Die Einstellungen konnten nicht bestätigt werden. Öffnen Sie das Fenster erneut, um die aktuellen Werte zu prüfen.",
       "title": "Flower für dieses Plugin",
       "scope": "Diese Einstellungen gelten nur für diese Plugin-Funktion.",
       "models": "Modell",
