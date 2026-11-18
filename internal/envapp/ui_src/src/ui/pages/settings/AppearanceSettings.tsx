@@ -8,15 +8,21 @@ import { EnvAppThemePicker } from '../../EnvAppThemePicker';
 import { useMarkdownPreviewPreferences, MIN_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MAX_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MARKDOWN_PREVIEW_TEXT_SCALE_STEP_PERCENT } from '../../services/markdownPreviewPreferences';
 import { SettingsSection, SettingsList, SettingRow } from './SettingsPrimitives';
 import { WorkbenchAppearanceSettings } from './WorkbenchAppearanceSettings';
-import type { PortableShellTheme } from '@floegence/floe-webapp-core/themes';
+import { Show, createEffect, createSignal, lazy } from 'solid-js';
+import { themeDesignIntent } from '../../flower/themeDesignIntent';
+import { themeStudioLabel } from '../../../../../../settings_ui/src/themeStudioLocale';
+
+const ThemeDesignDialog = lazy(() => import('./ThemeDesignDialog'));
 
 export function AppearanceSettings(props: {
-  generate?: (doc: PortableShellTheme) => void;
+  onOpenDesignThread?: (thread: string) => void;
   onThemeSourceChange: (value: ThemeType) => boolean | Promise<boolean>;
   onShellThemeChange: (mode: FloeShellThemeMode, preset: string) => boolean | Promise<boolean>;
 }) {
   const i18n = useI18n();
   const presented = useSettingsPresentation('appearance');
+  const [intent, setIntent] = createSignal<ReturnType<typeof themeDesignIntent>>();
+  createEffect(() => { if (!presented()) setIntent(undefined); });
   const markdown = useMarkdownPreviewPreferences();
   // IMPORTANT: These controls call the existing preference owners. Settings
   // never creates a competing persistence layer or changes Desktop ownership.
@@ -29,7 +35,8 @@ export function AppearanceSettings(props: {
         ]} onChange={value => void i18n.setLocalePreference(normalizeLocalePreference(value))} />} />
     </SettingsList>
     <SettingsSection title={i18n.t('shell.themePicker.title')}>
-      <EnvAppThemePicker active={presented()} generate={props.generate} onSourceChange={value => presented() ? props.onThemeSourceChange(value) : false} onShellThemeChange={(mode, preset) => presented() ? props.onShellThemeChange(mode, preset) : false} />
+      <EnvAppThemePicker active={presented()} generate={props.onOpenDesignThread ? doc => { if (presented()) setIntent(themeDesignIntent(doc, themeStudioLabel(i18n.locale(), 'prompt'))); } : undefined} onSourceChange={value => presented() ? props.onThemeSourceChange(value) : false} onShellThemeChange={(mode, preset) => presented() ? props.onShellThemeChange(mode, preset) : false} />
+      <Show when={presented() && intent()} keyed>{request => <ThemeDesignDialog intent={request} close={() => setIntent(undefined)} openThread={thread => { setIntent(undefined); props.onOpenDesignThread?.(thread); }} />}</Show>
     </SettingsSection>
     <WorkbenchAppearanceSettings />
     <SettingsSection title={i18n.t('uiCopy.preview.markdownControls')}><SettingsList>

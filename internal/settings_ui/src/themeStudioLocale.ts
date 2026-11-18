@@ -36,7 +36,13 @@ const attachmentLabel = {
   'en-US': 'Theme files', 'zh-CN': '主题文件', 'zh-TW': '佈景主題檔案', 'ja-JP': 'テーマファイル', 'ko-KR': '테마 파일',
   'de-DE': 'Designdateien', 'fr-FR': 'Fichiers du thème', 'es-ES': 'Archivos del tema', 'pt-BR': 'Arquivos do tema', 'ru-RU': 'Файлы темы',
 } satisfies Record<RedevenLocale, string>;
-export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached'): string {
+const designReceipt = {
+  'en-US': ['Sent to Flower', 'Open conversation'], 'zh-CN': ['已发送给 Flower', '打开会话'], 'zh-TW': ['已傳送給 Flower', '開啟對話'],
+  'ja-JP': ['Flower に送信しました', '会話を開く'], 'ko-KR': ['Flower에 보냈습니다', '대화 열기'], 'de-DE': ['An Flower gesendet', 'Unterhaltung öffnen'],
+  'fr-FR': ['Envoyé à Flower', 'Ouvrir la conversation'], 'es-ES': ['Enviado a Flower', 'Abrir conversación'], 'pt-BR': ['Enviado para Flower', 'Abrir conversa'], 'ru-RU': ['Отправлено в Flower', 'Открыть диалог'],
+} as const satisfies Record<RedevenLocale, readonly [string, string]>;
+export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached' | 'sent' | 'conversation'): string {
+  if (key === 'sent' || key === 'conversation') return designReceipt[locale][key === 'sent' ? 0 : 1];
   if (key === 'attached') return attachmentLabel[locale];
   if (key === 'blank' || key === 'light' || key === 'dark') return creation[locale][key === 'blank' ? 0 : key === 'light' ? 1 : 2];
   const index = fieldKeys.indexOf(key as typeof fieldKeys[number]);

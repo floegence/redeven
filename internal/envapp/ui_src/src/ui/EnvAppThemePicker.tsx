@@ -1,12 +1,13 @@
-import { createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { getShellThemePresetsForMode, deferAfterPaint, useFloeConfig, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
-import type { PortableShellTheme } from '@floegence/floe-webapp-core/themes';
+import { exportShellTheme, type PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
 import { saveBrowserTheme } from './services/browserThemeLibrary';
 import { desktopThemeBridge } from './services/desktopTheme';
-import { ThemePicker } from '@floegence/floe-webapp-core/ui';
+import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
+import { FlowerIcon } from '../../../../flower_ui/src/icons/FlowerIcon';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
 
 export type EnvAppThemePickerProps = Readonly<{
@@ -123,8 +124,8 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
         studio={(() => {
           const preset = theme.shellPreset();
           if (!preset) return undefined;
-          return { ...themeStudioSelection(preset, presetLabel(i18n, preset)), active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key), generate: props.generate,
-            renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} />,
+          return { ...themeStudioSelection(preset, presetLabel(i18n, preset)), active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key),
+            renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} action={<Show when={props.generate}>{generate => <Button size="sm" variant="outline" icon={FlowerIcon} disabled={!presentation() || !!pending()} onClick={() => generate()(exportShellTheme(draft()))}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}</Show>} />,
             save: async (doc, existingID) => {
               if (!presentation()) throw new Error('Inactive');
               const bridge = desktopThemeBridge();
@@ -140,6 +141,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
         modeLabel={i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()} presetLabel={preset => presetLabel(i18n, preset)}
         presetsLabel={i18n.t('shell.themePicker.themesLabel')} pending={pending()} pendingLabel={i18n.t('shell.themePicker.switching')} error={error()}
         onModeChange={value => void selectSource(value as ThemeType)} onPresetChange={preset => void selectPreset(preset)} />
+      <Show when={props.generate && theme.shellPreset()}>{preset => <Button size="sm" variant="outline" icon={FlowerIcon} class="redeven-theme-library-design" disabled={!presentation() || !!pending()} onClick={() => props.generate?.(themeStudioSelection(preset(), presetLabel(i18n, preset())).current)}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}</Show>
     </div>
   );
 }

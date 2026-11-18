@@ -57,6 +57,7 @@ const adapter = { runtime: { display_name: 'Test environment' }, computerManagem
   listSkills: async () => ({ skills: [], catalog_version: 1 }), listSkillSources: async () => ({ items: [] }), listMCP: async () => ({ servers: [] }),
 } };
 const env = {
+  sendFlowerTurn: vi.fn(async (_request: import('../../../../../../flower_ui/src/FlowerTurnLauncherWindow').FlowerTurnLauncherSubmitInput) => 'theme-thread'),
   openFlowerTurnLauncher: vi.fn(),
   openFlowerConversation: storageNavigation.thread, openSurface: storageNavigation.surface, openFileBrowserAtPath: storageNavigation.files, setViewMode: storageNavigation.workbench,
   env_id: () => 'one', flowerScopeKey: () => 'one:incarnation', env: () => ({ permissions: { can_admin: true, can_read: true, can_write: true, can_execute: true } }),
@@ -233,10 +234,32 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   const studio = page.getByRole('dialog', { name: '新建主题', exact: true });
   await studio.getByRole('textbox', {name: '主题名称'}).fill('Harbor');
   await studio.getByRole('button', {name: '用 Flower 设计'}).click();
-  await expect.poll(() => document.querySelectorAll('[role=dialog]').length).toBe(0);
-  expect(env.openFlowerTurnLauncher).toHaveBeenCalledTimes(1);
-  const intent = env.openFlowerTurnLauncher.mock.lastCall![0];
-  expect(JSON.parse(intent.context_items[0].content).starting_document).toMatchObject({version: 2, name: 'Harbor'});
+  const designer = page.getByRole('dialog', {name: '用 Flower 设计', exact: true});
+  await expect.element(designer).toBeVisible();
+  await designer.getByRole('button', {name: 'Harbor', exact: true}).click();
+  const reference = page.getByRole('dialog', {name: 'Harbor', exact: true});
+  await expect.element(reference).toHaveTextContent('starting_document');
+  await userEvent.keyboard('{Escape}');
+  await expect.element(designer.getByRole('textbox')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(studio.getByRole('textbox', {name: '主题名称'})).toHaveValue('Harbor');
+  const launch = studio.getByRole('button', {name: '用 Flower 设计'});
+  expect(launch.element().querySelector('svg.redeven-flower-icon')).toBeTruthy();
+  await launch.click();
+  await designer.getByRole('textbox').fill('Design a harbor palette');
+  env.sendFlowerTurn.mockRejectedValueOnce(new Error('Disconnected'));
+  await designer.getByTestId('flower-turn-launcher-inline-send').click();
+  await expect.element(designer.getByText(/Disconnected/)).toBeVisible();
+  await expect.element(designer.getByRole('textbox')).toHaveValue('Design a harbor palette');
+  await designer.getByTestId('flower-turn-launcher-inline-send').click();
+  await expect.element(designer.getByRole('status')).toBeVisible();
+  const {intent, prompt} = env.sendFlowerTurn.mock.lastCall![0];
+  expect(prompt).toBe('Design a harbor palette');
+  expect(env.openFlowerConversation).not.toHaveBeenCalled();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(studio.getByRole('textbox', {name: '主题名称'})).toHaveValue('Harbor');
+  const snapshot = intent.context_items.find(item => item.kind === 'text_snapshot');
+  expect(JSON.parse(snapshot!.content).starting_document).toMatchObject({version: 2, name: 'Harbor'});
   expect(intent.initial_prompt).toContain('可导入');
 });
 it('retains actual terminal history drafts across categories, invalid resources and browser history', async () => {

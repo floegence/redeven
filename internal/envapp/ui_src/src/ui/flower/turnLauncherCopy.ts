@@ -1,0 +1,45 @@
+import type { FlowerTurnLauncherWindowCopyInput } from '../../../../../flower_ui/src/flowerTurnLauncherCopy';
+import type { useI18n } from '../i18n';
+
+export function createFlowerTurnLauncherCopy(i18n: ReturnType<typeof useI18n>): FlowerTurnLauncherWindowCopyInput {
+  return {
+    window_title: i18n.t('flowerTurnLauncher.windowTitle'),
+    add_attachments: i18n.t('flowerSurface.attachments.add'),
+    select_model: i18n.t('flowerSurface.settings.selectModelPlaceholder'),
+    models_failed: i18n.t('flowerSurface.chat.modelsCheckFailed'),
+    working_dir_label: i18n.t('flowerTurnLauncher.workingDirLabel'),
+    working_directory_unavailable: i18n.t('flowerTurnLauncher.workingDirectoryUnavailable'),
+    sending: i18n.t('flowerTurnLauncher.sending'),
+    linked_context_label: i18n.t('flowerTurnLauncher.linkedContextLabel'),
+    remove_reference: (path) => i18n.t('flowerSurface.chat.composerReferenceRemove', { path }),
+    you_label: i18n.t('flowerTurnLauncher.youLabel'),
+    send_turn: i18n.t('flowerTurnLauncher.launchTurn'),
+    empty_message: i18n.t('flowerTurnLauncher.validation.emptyMessage'),
+    ready: i18n.t('common.status.ready'),
+    close: i18n.t('common.actions.close'),
+    launch_failed_title: i18n.t('shell.notifications.failedToSendToFlowerTitle'),
+    launch_unknown_title: i18n.t('flowerTurnLauncher.admissionUnknownTitle'),
+    context: {
+      environment_fallback: i18n.t('flowerTurnLauncher.context.environmentFallback'),
+      context_fallback: i18n.t('flowerTurnLauncher.contextFallback'),
+      terminal_fallback: i18n.t('flowerTurnLauncher.terminalFallback'),
+      selected_content: i18n.t('flowerTurnLauncher.context.selectedContent'),
+      selected_content_title: i18n.t('flowerTurnLauncher.context.selectedContentTitle'),
+      selected_output: i18n.t('flowerTurnLauncher.context.selectedOutput'),
+      selected_terminal_output_title: i18n.t('flowerTurnLauncher.context.selectedTerminalOutputTitle'),
+      process_snapshot: i18n.t('flowerTurnLauncher.context.processSnapshot'),
+      snapshot_fallback: i18n.t('flowerTurnLauncher.context.snapshotFallback'),
+      snapshot_detail_fallback: i18n.t('flowerTurnLauncher.context.snapshotDetailFallback'),
+      queued_attachment: i18n.t('flowerTurnLauncher.context.queuedAttachment'),
+      browse_folder_target: i18n.t('flowerTurnLauncher.context.browseFolderTarget'),
+      open_live_file_preview_for_target: i18n.t('flowerTurnLauncher.context.openLiveFilePreviewForTarget'),
+      preview_selected_content_from_target: i18n.t('flowerTurnLauncher.context.previewSelectedContentFromTarget'),
+      preview_monitoring_snapshot_for_pid: i18n.t('flowerTurnLauncher.context.previewMonitoringSnapshotForPid'),
+      preview_target: i18n.t('flowerTurnLauncher.context.previewTarget'),
+      preview_selected_terminal_output: i18n.t('flowerTurnLauncher.context.previewSelectedTerminalOutput'),
+      attachment_snapshot_title: i18n.t('flowerTurnLauncher.context.attachmentSnapshotTitle'),
+      preview_attachment_target: i18n.t('flowerTurnLauncher.context.previewAttachmentTarget'),
+      preview_attached_snapshot_for_target: i18n.t('flowerTurnLauncher.context.previewAttachedSnapshotForTarget'),
+    },
+  };
+}

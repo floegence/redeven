@@ -73,6 +73,17 @@ it.each([360, 1080])('previews, cancels, installs, exports and restores an impor
   const name = page.getByRole('textbox', { name: '主题名称' });
   await name.fill(''); await name.fill('Draft'); await expect.element(button('保存主题')).toBeEnabled();
   const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'Flower', exact: true}).click();
+  const painted = (selector: string) => getComputedStyle(dialog.element().querySelector(selector)!).color;
+  const linkPaint = painted('.redeven-theme-preview__attachment');
+  const textColor = dialog.element().querySelector<HTMLInputElement>('.floe-theme-studio__swatches label:nth-child(4) input')!;
+  textColor.value = '#564078';
+  textColor.dispatchEvent(new Event('input', {bubbles:true}));
+  for (const selector of ['__chrome b', '__chrome svg', '__rail button:not([aria-pressed="true"]) svg', '__flower h3', '__flower p', '__sender svg', '__status svg']) {
+    expect(painted(`.redeven-theme-preview${selector}`), selector).toBe('rgb(86, 64, 120)');
+  }
+  expect(painted('.redeven-theme-preview__attachment')).toBe(linkPaint);
+  await dialog.getByRole('button', {name:'撤销'}).click();
   await dialog.getByRole('button',{name:'从空白开始'}).click();
   await dialog.getByRole('button',{name:'用 Flower 设计'}).click();
   expect(generate.mock.lastCall?.[0]).toMatchObject({version:2,name:'Draft',colors:{'--primary':'$primary'}});

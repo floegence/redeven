@@ -54,27 +54,28 @@
 .redeven-theme-preview__caption span { font-size: 11px; color: var(--muted-foreground); }
 .redeven-theme-preview__caption svg { width: 12px; }
 .redeven-theme-preview__stage {
-  --terminal-green: initial; --terminal-yellow: initial; --terminal-cursor: initial;
+  --terminal-background: initial; --terminal-foreground: initial; --terminal-green: initial; --terminal-yellow: initial; --terminal-cursor: initial;
   --theme-part-flower-link: initial; --theme-part-flower-inline-code-ink: initial; --theme-part-flower-inline-code-fill: initial;
   overflow: hidden; border: 1px solid var(--border); border-radius: 8px;
   background: var(--background); color: var(--foreground); box-shadow: 0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 .redeven-theme-preview__chrome { padding: 9px 11px; background: var(--card); color: var(--card-foreground); border-bottom: 1px solid var(--border); }
 .redeven-theme-preview__chrome svg:nth-of-type(2) { width: 11px; }
-.redeven-theme-preview__chrome span { font-size: 11px; color: var(--muted-foreground); }
-.redeven-theme-preview__workspace { display: grid; grid-template-columns: 42px minmax(0, 1fr); }
+.redeven-theme-preview__chrome span { font-size: 11px; opacity: .8; }
+.redeven-theme-preview__workspace { display: grid; grid-template-columns: 42px minmax(0, 1fr); min-height: 176px; }
 .redeven-theme-preview__rail { display: grid; gap: 4px; align-content: start; justify-items: center; padding-block: 7px; background: var(--sidebar); color: var(--sidebar-foreground); border-inline-end: 1px solid var(--border); }
-.redeven-theme-preview__rail button { width: 32px; height: 32px; display: grid; place-content: center; border-radius: 5px; }
+.redeven-theme-preview__rail button { width: 32px; height: 32px; display: grid; place-content: center; border-radius: 5px; color: inherit; }
 .redeven-theme-preview__rail button:hover { background: var(--sidebar-accent, var(--accent)); color: var(--sidebar-accent-foreground, var(--accent-foreground)); }
 .redeven-theme-preview__rail button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
 .redeven-theme-preview__scene { display: grid; align-items: stretch; min-width: 0; }
-.redeven-theme-preview__scene > * { min-width: 0; padding: 16px; }
-.redeven-theme-preview__board h3 { font-size: 19px; line-height: 1.3; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.redeven-theme-preview__scene > * { min-width: 0; padding: 18px; }
+.redeven-theme-preview__scene h3 { font-size: 18px; line-height: 1.3; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--foreground); }
 .redeven-theme-preview__metric { justify-content: space-between; margin-block: 14px 2px; }
 .redeven-theme-preview__metric span { font-weight: 550; }
 .redeven-theme-preview__metric code, .redeven-theme-preview__ticks, .redeven-theme-preview__status { font: 10px/1.5 var(--font-mono, monospace); }
 .redeven-theme-preview__metric code, .redeven-theme-preview__ticks { color: var(--muted-foreground); }
-.redeven-theme-preview__chart { display: flex; gap: 3px; height: 46px; border-bottom: 1px solid var(--border); }
+.redeven-theme-preview__chart { display: flex; gap: 3px; position: relative; isolation: isolate; height: 58px; border-bottom: 1px solid var(--border); }
+.redeven-theme-preview__chart::before { content: ''; position: absolute; z-index: -1; inset: 25% 0; border-block: 1px dotted var(--border); }
 .redeven-theme-preview__chart button { display: flex; align-items: end; flex: 1; gap: 2px; border-radius: 2px; }
 .redeven-theme-preview__chart button:hover { background: var(--muted); }
 .redeven-theme-preview__chart i { flex: 1; background: currentColor; border-radius: 2px 2px 0 0; }
@@ -84,13 +85,21 @@
 .redeven-theme-preview__status svg { width: 12px; }
 .redeven-theme-preview__status button { min-height: 26px; font: inherit; text-transform: uppercase; }
 .redeven-theme-preview__status button i { width: 11px; height: 11px; border-radius: 50%; background: var(--primary); border: 1px solid var(--border); }
-.redeven-theme-preview__flower p { margin-block: 12px 6px; }
-.redeven-theme-preview__sender svg { color: var(--primary); }
+.redeven-theme-preview__flower { display: grid; align-content: center; gap: 6px; }
+.redeven-theme-preview__flower p { margin: 0; color: inherit; font-size: 12px; }
+.redeven-theme-preview__sender { width: fit-content; padding-bottom: 5px; font-size: 11px; }
+.redeven-theme-preview__sender svg { width: 18px; height: 18px; }
+.redeven-theme-preview__files { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.redeven-theme-preview__attachment, .redeven-theme-preview__inline { min-height: 26px; }
+.redeven-theme-preview__inline { font: 11px/1.4 var(--font-mono, monospace); }
+.redeven-theme-preview > button, .redeven-theme-library-design { margin-top: 10px; }
+.redeven-theme-design-receipt, .redeven-theme-design-receipt p { display: flex; align-items: center; gap: 8px; }
+.redeven-theme-design-receipt { justify-content: space-between; flex-wrap: wrap; }
 .redeven-theme-preview__attachment { color: var(--theme-part-flower-link, var(--info)); margin-inline-end: 8px; }
 .redeven-theme-preview__attachment span { text-decoration: underline; text-underline-offset: 3px; }
 .redeven-theme-preview__inline { padding: 1px 4px; border: 1px solid transparent; border-radius: 4px; color: var(--theme-part-flower-inline-code-ink, var(--inline-code-foreground)); background: var(--theme-part-flower-inline-code-fill, var(--inline-code-background)); }
 .redeven-theme-preview__source, .redeven-theme-preview__shell { text-align: start; white-space: normal; overflow: hidden; }
-.redeven-theme-preview__filename { margin-bottom: 12px; font-weight: 550; }
+.redeven-theme-preview__filename { min-height: 30px; margin: -4px 0 12px; border-bottom: 1px solid var(--border); font-weight: 550; }
 .redeven-theme-preview__scene code { font-family: var(--font-mono, monospace); }
 .redeven-theme-preview__source code { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; font: 11px/1.6 var(--font-mono, monospace); }
 .redeven-theme-preview__source code span { overflow: hidden; white-space: pre; text-overflow: ellipsis; }
