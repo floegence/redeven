@@ -1,4 +1,6 @@
 import type { BrowserWindow } from 'electron';
+import { randomUUID } from 'node:crypto';
+import { customShellPreset, putCustomShellTheme } from '../shared/customShellThemes';
 
 import {
   desktopSemanticPaletteForShellTheme,
@@ -41,14 +43,15 @@ function resolveDesktopThemeSnapshot(
     ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
     : source;
   const activeShellTheme = shellThemes[resolvedTheme];
+  const custom = customShellPreset(shellThemes.custom, activeShellTheme);
 
   return {
     source,
     resolvedTheme,
     shellThemes,
     activeShellTheme,
-    window: desktopWindowThemeSnapshotForShellTheme(activeShellTheme),
-    semantic: desktopSemanticPaletteForShellTheme(activeShellTheme),
+    window: desktopWindowThemeSnapshotForShellTheme(activeShellTheme, custom),
+    semantic: desktopSemanticPaletteForShellTheme(activeShellTheme, custom),
   };
 }
 
@@ -125,7 +128,7 @@ export class DesktopThemeState {
     this.initialize();
 
     if ((mode !== 'light' && mode !== 'dark')
-      || !isDesktopShellThemePresetForMode(presetName, mode)) {
+      || !isDesktopShellThemePresetForMode(presetName, mode, this.shellThemes.custom)) {
       return this.snapshot;
     }
 
@@ -142,6 +145,16 @@ export class DesktopThemeState {
           ...this.shellThemes,
           dark: presetName as DesktopDarkShellThemePreset,
         };
+    return this.commitSelection(nextSelection);
+  }
+
+  saveCustomTheme(document: unknown, existingID?: string): DesktopThemeSnapshot {
+    this.initialize();
+    const { entry, entries, mode } = putCustomShellTheme(this.shellThemes.custom ?? [], document, randomUUID, existingID);
+    return this.commitSelection({ ...this.shellThemes, custom: entries, [mode]: entry.id });
+  }
+
+  private commitSelection(nextSelection: DesktopShellThemeSelection): DesktopThemeSnapshot {
     this.store.setRendererItem(
       DESKTOP_SHELL_THEME_SELECTION_STATE_KEY,
       JSON.stringify(nextSelection),

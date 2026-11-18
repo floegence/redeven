@@ -2,6 +2,7 @@ import {
   BUILT_IN_SHELL_THEME_DEFAULTS,
   builtInShellThemePresets,
 } from './floeThemeMetadata';
+import { readThemeLibrary, themeEntryMode, type ThemeLibrary } from './customShellThemes';
 
 export type DesktopThemeSource = 'system' | 'light' | 'dark';
 export type DesktopResolvedTheme = 'light' | 'dark';
@@ -32,6 +33,7 @@ export type DesktopDarkShellThemePreset = typeof DESKTOP_SHELL_THEME_PRESETS.dar
 export type DesktopShellThemePreset = DesktopLightShellThemePreset | DesktopDarkShellThemePreset;
 
 export type DesktopShellThemeSelection = Readonly<{
+  custom?: ThemeLibrary;
   version: 1;
   light: DesktopLightShellThemePreset;
   dark: DesktopDarkShellThemePreset;
@@ -115,9 +117,10 @@ export function normalizeDesktopThemeSource(value: unknown, fallback: DesktopThe
 export function isDesktopShellThemePresetForMode(
   value: unknown,
   mode: DesktopResolvedTheme,
+  library?: ThemeLibrary,
 ): value is DesktopShellThemePreset {
   const candidate = compact(value);
-  return (DESKTOP_SHELL_THEME_PRESETS[mode] as readonly string[]).includes(candidate);
+  return (DESKTOP_SHELL_THEME_PRESETS[mode] as readonly string[]).includes(candidate) || !!library?.some(entry => entry.id === candidate && themeEntryMode(entry) === mode);
 }
 
 export function normalizeDesktopShellThemeSelection(value: unknown): DesktopShellThemeSelection {
@@ -137,12 +140,14 @@ export function normalizeDesktopShellThemeSelection(value: unknown): DesktopShel
   if (selection.version !== 1) {
     return { ...DESKTOP_SHELL_THEME_DEFAULTS };
   }
+  const custom = readThemeLibrary(selection.custom);
   return {
     version: 1,
-    light: isDesktopShellThemePresetForMode(selection.light, 'light')
+    ...(custom.length ? { custom } : {}),
+    light: isDesktopShellThemePresetForMode(selection.light, 'light', custom)
       ? selection.light as DesktopLightShellThemePreset
       : DESKTOP_SHELL_THEME_DEFAULTS.light,
-    dark: isDesktopShellThemePresetForMode(selection.dark, 'dark')
+    dark: isDesktopShellThemePresetForMode(selection.dark, 'dark', custom)
       ? selection.dark as DesktopDarkShellThemePreset
       : DESKTOP_SHELL_THEME_DEFAULTS.dark,
   };
@@ -153,9 +158,10 @@ export function isDesktopShellThemeSelection(value: unknown): value is DesktopSh
     return false;
   }
   const selection = value as Partial<DesktopShellThemeSelection>;
-  return selection.version === 1
-    && isDesktopShellThemePresetForMode(selection.light, 'light')
-    && isDesktopShellThemePresetForMode(selection.dark, 'dark');
+  try {
+    const custom = readThemeLibrary(selection.custom);
+    return selection.version === 1 && isDesktopShellThemePresetForMode(selection.light, 'light', custom) && isDesktopShellThemePresetForMode(selection.dark, 'dark', custom);
+  } catch { return false; }
 }
 
 export function sameDesktopShellThemeSelection(
@@ -164,7 +170,8 @@ export function sameDesktopShellThemeSelection(
 ): boolean {
   return left.version === right.version
     && left.light === right.light
-    && left.dark === right.dark;
+    && left.dark === right.dark
+    && (left.custom === right.custom || JSON.stringify(left.custom) === JSON.stringify(right.custom));
 }
 
 export function sameDesktopWindowThemeSnapshot(

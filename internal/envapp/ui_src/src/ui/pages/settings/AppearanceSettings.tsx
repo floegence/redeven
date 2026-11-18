@@ -8,8 +8,10 @@ import { EnvAppThemePicker } from '../../EnvAppThemePicker';
 import { useMarkdownPreviewPreferences, MIN_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MAX_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MARKDOWN_PREVIEW_TEXT_SCALE_STEP_PERCENT } from '../../services/markdownPreviewPreferences';
 import { SettingsSection, SettingsList, SettingRow } from './SettingsPrimitives';
 import { WorkbenchAppearanceSettings } from './WorkbenchAppearanceSettings';
+import type { FloeThemeDocument } from '@floegence/floe-webapp-core/themes';
 
 export function AppearanceSettings(props: {
+  generate?: (doc: FloeThemeDocument) => void;
   onThemeSourceChange: (value: ThemeType) => boolean | Promise<boolean>;
   onShellThemeChange: (mode: FloeShellThemeMode, preset: string) => boolean | Promise<boolean>;
 }) {
@@ -27,7 +29,7 @@ export function AppearanceSettings(props: {
         ]} onChange={value => void i18n.setLocalePreference(normalizeLocalePreference(value))} />} />
     </SettingsList>
     <SettingsSection title={i18n.t('shell.themePicker.title')}>
-      <EnvAppThemePicker active={presented()} onSourceChange={value => presented() ? props.onThemeSourceChange(value) : false} onShellThemeChange={(mode, preset) => presented() ? props.onShellThemeChange(mode, preset) : false} />
+      <EnvAppThemePicker active={presented()} generate={props.generate} onSourceChange={value => presented() ? props.onThemeSourceChange(value) : false} onShellThemeChange={(mode, preset) => presented() ? props.onShellThemeChange(mode, preset) : false} />
     </SettingsSection>
     <WorkbenchAppearanceSettings />
     <SettingsSection title={i18n.t('uiCopy.preview.markdownControls')}><SettingsList>

@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { contextBridge, ipcRenderer } from 'electron';
+import { createDocumentThemeProjection } from './documentTheme';
 import { normalizeDesktopThemeSnapshot } from '../shared/desktopThemeIPC';
 import { isRedevenLocale } from '../shared/i18n/localeMeta';
 import { desktopWindowChromeCSSVariables, normalizeDesktopWindowChromeSnapshot } from '../shared/windowChromeContract';
@@ -20,11 +21,12 @@ if (process.isMainFrame && (location.pathname.endsWith('/_redeven_host_app/') ||
   let chrome = resolveDesktopWindowChromeSnapshot(process.platform);
   let theme: ReturnType<typeof normalizeDesktopThemeSnapshot> = null;
   let locale = '';
+  const project = createDocumentThemeProjection();
   const applyChrome = (): void => {
     const root = document.documentElement;
     if (!root) return;
     root.dataset.redevenHostApplicationChrome = 'true';
-    if (theme && root.dataset.floeShellTheme !== theme.activeShellTheme) root.dataset.floeShellTheme = theme.activeShellTheme;
+    if (theme) project(root, theme);
     if (locale && root.lang !== locale) root.lang = locale;
     for (const [key, value] of Object.entries(desktopWindowChromeCSSVariables(chrome))) root.style.setProperty(key, value);
   };

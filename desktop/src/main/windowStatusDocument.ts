@@ -1,4 +1,5 @@
 import { builtInShellThemePresets } from '../shared/floeThemeMetadata';
+import { customShellPreset } from '../shared/customShellThemes';
 import type { DesktopThemeSnapshot } from '../shared/desktopTheme';
 
 import windowStatusCSS from '@floegence/floe-webapp-core/window-status.css?raw';
@@ -6,7 +7,7 @@ import progressCSS from '@floegence/floe-webapp-core/progress-shimmer.css?raw';
 
 /** Product-owned documents consume the published theme and layout without a renderer or network. */
 export function windowStatusDocumentStyleText(theme: DesktopThemeSnapshot): string {
-  const preset = builtInShellThemePresets.find((entry) => entry.name === theme.activeShellTheme);
+  const preset = customShellPreset(theme.shellThemes.custom, theme.activeShellTheme) ?? builtInShellThemePresets.find((entry) => entry.name === theme.activeShellTheme);
   if (!preset) throw new Error(`Unknown window status theme: ${theme.activeShellTheme}`);
   const tokens = Object.entries(preset.semanticTokens ?? {}).map(([name, value]) => `${name}: ${value};`).join('\n');
   return `${windowStatusCSS}\n${progressCSS}

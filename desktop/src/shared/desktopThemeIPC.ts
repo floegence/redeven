@@ -9,6 +9,7 @@ export const DESKTOP_THEME_GET_SNAPSHOT_CHANNEL = 'redeven-desktop:theme-get-sna
 export const DESKTOP_THEME_SET_SOURCE_CHANNEL = 'redeven-desktop:theme-set-source';
 export const DESKTOP_THEME_SET_SHELL_THEME_CHANNEL = 'redeven-desktop:theme-set-shell-theme';
 export const DESKTOP_THEME_UPDATED_CHANNEL = 'redeven-desktop:theme-updated';
+export const DESKTOP_THEME_SAVE_CUSTOM_CHANNEL = 'redeven-desktop:theme-save-custom';
 
 function compact(value: unknown): string {
   return String(value ?? '').trim();

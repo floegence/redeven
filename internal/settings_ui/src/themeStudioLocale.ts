@@ -1,0 +1,17 @@
+import type { RedevenLocale } from '../../../desktop/src/shared/i18n/localeMeta';
+
+const keys = ['create','edit','import','export','generate','name','colors','advanced','save','cancel','invalid','failed','background','foreground','primary','card','sidebar','border','prompt'] as const;
+const catalogs = {
+  'en-US': ['New theme','Edit theme','Import theme','Export theme','Design with Flower','Theme name','Palette','Theme JSON','Save theme','Cancel','Invalid theme','Could not save theme','Background','Text','Primary','Surface','Sidebar','Border','Design a new theme and return an importable theme file.'],
+  'zh-CN': ['新建主题','编辑主题','导入主题','导出主题','用 Flower 设计','主题名称','配色','主题 JSON','保存主题','取消','主题格式无效','未能保存主题','背景','文字','主色','面板','侧栏','边框','请设计一个新主题，并提供可导入的主题文件。'],
+  'zh-TW': ['新增佈景主題','編輯佈景主題','匯入佈景主題','匯出佈景主題','用 Flower 設計','佈景主題名稱','配色','佈景主題 JSON','儲存佈景主題','取消','佈景主題格式無效','無法儲存佈景主題','背景','文字','主色','面板','側邊欄','框線','請設計新的佈景主題，並提供可匯入的佈景主題檔案。'],
+  'ja-JP': ['新しいテーマ','テーマを編集','テーマを読み込む','テーマを書き出す','Flower でデザイン','テーマ名','配色','テーマの JSON','テーマを保存','キャンセル','テーマの形式が無効です','テーマを保存できませんでした','背景','文字','メイン','パネル','サイドバー','枠線','新しいテーマをデザインして、読み込み可能なテーマファイルを作成してください。'],
+  'ko-KR': ['새 테마','테마 편집','테마 가져오기','테마 내보내기','Flower로 디자인','테마 이름','색상 팔레트','테마 JSON','테마 저장','취소','잘못된 테마 형식','테마를 저장하지 못했습니다','배경','텍스트','강조색','패널','사이드바','테두리','새 테마를 디자인하고 가져올 수 있는 테마 파일을 만들어 주세요.'],
+  'de-DE': ['Neues Design','Design bearbeiten','Design importieren','Design exportieren','Mit Flower gestalten','Designname','Farbpalette','Design-JSON','Design speichern','Abbrechen','Ungültiges Design','Design konnte nicht gespeichert werden','Hintergrund','Text','Primärfarbe','Fläche','Seitenleiste','Rahmen','Entwirf ein neues Design und erstelle eine importierbare Designdatei.'],
+  'fr-FR': ['Nouveau thème','Modifier le thème','Importer un thème','Exporter le thème','Créer avec Flower','Nom du thème','Palette','JSON du thème','Enregistrer le thème','Annuler','Thème non valide','Impossible d’enregistrer le thème','Arrière-plan','Texte','Couleur principale','Surface','Barre latérale','Bordure','Crée un nouveau thème et fournis un fichier de thème importable.'],
+  'es-ES': ['Nuevo tema','Editar tema','Importar tema','Exportar tema','Diseñar con Flower','Nombre del tema','Paleta','JSON del tema','Guardar tema','Cancelar','Tema no válido','No se pudo guardar el tema','Fondo','Texto','Color principal','Superficie','Barra lateral','Borde','Diseña un tema nuevo y entrega un archivo de tema que pueda importar.'],
+  'pt-BR': ['Novo tema','Editar tema','Importar tema','Exportar tema','Criar com Flower','Nome do tema','Paleta','JSON do tema','Salvar tema','Cancelar','Tema inválido','Não foi possível salvar o tema','Fundo','Texto','Cor principal','Superfície','Barra lateral','Borda','Crie um novo tema e forneça um arquivo de tema que possa ser importado.'],
+  'ru-RU': ['Новая тема','Изменить тему','Импортировать тему','Экспортировать тему','Создать с Flower','Название темы','Палитра','JSON темы','Сохранить тему','Отмена','Недопустимый формат темы','Не удалось сохранить тему','Фон','Текст','Основной цвет','Панель','Боковая панель','Граница','Создай новую тему и предоставь файл темы для импорта.'],
+} as const satisfies Record<RedevenLocale, readonly string[] & { length: typeof keys['length'] }>;
+
+export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number]): string { return catalogs[locale][keys.indexOf(key)]; }

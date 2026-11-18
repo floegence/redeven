@@ -7,6 +7,7 @@ export type DesktopResolvedTheme = 'light' | 'dark';
 export type DesktopShellThemeMode = 'light' | 'dark';
 
 export type DesktopShellThemeSelection = Readonly<{
+  custom?: import('../../../../../../desktop/src/shared/customShellThemes').ThemeLibrary;
   version: 1;
   light: string;
   dark: string;
@@ -24,6 +25,7 @@ export type DesktopThemeSnapshot = Readonly<{
 }>;
 
 export type DesktopThemeBridge = Readonly<{
+  saveCustomTheme?: (document: unknown, existingID?: string) => Promise<DesktopThemeSnapshot>;
   getSnapshot: () => DesktopThemeSnapshot;
   setSource: (source: DesktopThemeSource) => Promise<DesktopThemeSnapshot>;
   setShellTheme: (mode: DesktopShellThemeMode, presetName: string) => Promise<DesktopThemeSnapshot>;

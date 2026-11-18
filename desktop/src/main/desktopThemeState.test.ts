@@ -52,6 +52,23 @@ function createStore(
 }
 
 describe('DesktopThemeState', () => {
+  it('commits a theme and selection together, restores them on restart and rejects an invalid edit unchanged', () => {
+    const store = createStore('light'), state = new DesktopThemeState(store, new FakeNativeTheme());
+    const document = { version: 1, base: 'mist', name: 'Sea Glass', colors: { '--background': '#f0faf7', '--primary': '#215844' } };
+    const saved = state.saveCustomTheme(document);
+    expect(saved).toMatchObject({ window: { backgroundColor: '#f0faf7' }, semantic: { primary: '#215844' }, shellThemes: { light: saved.activeShellTheme, custom: [{ id: saved.activeShellTheme, document }] } });
+    expect(store.setRendererItem).toHaveBeenCalledTimes(1);
+    expect(new DesktopThemeState(store, new FakeNativeTheme()).getSnapshot()).toEqual(saved);
+    expect(() => state.saveCustomTheme({ ...document, colors: { '--unknown': '#ffffff' } }, saved.activeShellTheme)).toThrow();
+    store.setRendererItem.mockImplementationOnce(() => { throw new Error('disk unavailable'); });
+    expect(() => state.saveCustomTheme({ ...document, name: 'Edit' }, saved.activeShellTheme)).toThrow('disk unavailable');
+    expect(state.getSnapshot()).toBe(saved);
+    expect(state.setShellTheme('light', 'mist').activeShellTheme).toBe('mist');
+    expect(state.setShellTheme('light', saved.activeShellTheme).semantic).toEqual(saved.semantic);
+    const second = state.saveCustomTheme(document);
+    expect(second.activeShellTheme).not.toBe(saved.activeShellTheme);
+    expect(second.shellThemes.custom).toHaveLength(2);
+  });
   it('migrates the existing source-only state to the published Classic presets', () => {
     const store = createStore('dark');
     const nativeTheme = new FakeNativeTheme();

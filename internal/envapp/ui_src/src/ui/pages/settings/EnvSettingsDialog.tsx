@@ -14,6 +14,8 @@ import { useEnvContext, type EnvSettingsSection } from '../EnvContext';
 import { useEnvSettingsPage } from './EnvSettingsPageContext';
 import { PluginSettingsPanel, type PluginSettingsOwner } from '../../plugins/PluginSettingsPanel';
 import { AppearanceSettings } from './AppearanceSettings';
+import { themeStudioLabel } from '../../../../../../settings_ui/src/themeStudioLocale';
+import { themeDesignIntent } from '../../flower/themeDesignIntent';
 import { BrowserDisplaySettings } from './BrowserDisplaySettings';
 import { ConversationDefaultsSettings } from './ConversationDefaultsSettings';
 import { StorageSettings } from './StorageSettings';
@@ -89,7 +91,12 @@ export function EnvSettingsDialog(props: {
     </div>;
   };
   const panels: Partial<Record<EnvSettingsSection, () => JSX.Element>> = {
-    appearance: () => <AppearanceSettings onThemeSourceChange={props.onThemeSourceChange} onShellThemeChange={props.onShellThemeChange} />,
+    appearance: () => <AppearanceSettings onThemeSourceChange={props.onThemeSourceChange} onShellThemeChange={props.onShellThemeChange} generate={doc => {
+      if (!props.session.present() || target()?.section !== 'appearance') return;
+      const intent = themeDesignIntent(doc, themeStudioLabel(i18n.locale(), 'prompt'));
+      props.session.close();
+      env.openFlowerTurnLauncher(intent);
+    }} />,
     storage: () => {
       const ctx = useEnvSettingsPage();
       return <StorageSettings canClean={ctx.canInteract() && !!env.env()?.permissions?.can_read && !!env.env()?.permissions?.can_write && !!env.env()?.permissions?.can_execute} canAdmin={ctx.canAdmin() && ctx.canInteract()} active={props.session.present() && target()?.section === 'storage'} scope={scope()} onManage={destination => {

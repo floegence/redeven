@@ -48,8 +48,8 @@ function nativeHexColor(preset: FloeThemePreset, value: string | undefined, role
 
 function semanticPaletteForPublishedPreset(
   name: DesktopShellThemePreset,
+  preset = publishedPreset(name),
 ): DesktopThemeSemanticPalette {
-  const preset = publishedPreset(name);
   return {
     version: DESKTOP_THEME_SEMANTIC_PALETTE_VERSION,
     background: semanticToken(preset, 'background') as DesktopThemeSemanticPalette['background'],
@@ -91,8 +91,9 @@ export const desktopShellThemeSemanticCatalog = Object.fromEntries(
 
 export function desktopSemanticPaletteForShellTheme(
   preset: DesktopShellThemePreset,
+  custom?: FloeThemePreset,
 ): DesktopThemeSemanticPalette {
-  return desktopShellThemeSemanticCatalog[preset];
+  return custom ? semanticPaletteForPublishedPreset(preset, custom) : desktopShellThemeSemanticCatalog[preset];
 }
 
 export function desktopWindowThemeSnapshotForResolvedTheme(
@@ -103,6 +104,8 @@ export function desktopWindowThemeSnapshotForResolvedTheme(
 
 export function desktopWindowThemeSnapshotForShellTheme(
   preset: DesktopShellThemePreset,
+  custom?: FloeThemePreset,
 ): DesktopWindowThemeSnapshot {
+  if (custom) return { backgroundColor: nativeHexColor(custom, custom.preview?.background, 'background'), symbolColor: nativeHexColor(custom, custom.semanticTokens?.['--foreground'], 'foreground') };
   return desktopShellThemeCatalog[preset].window;
 }

@@ -3,6 +3,9 @@ import { builtInShellThemePresets, getShellThemePresetsForMode, deferAfterPaint,
 import { ThemePicker } from '@floegence/floe-webapp-core/ui';
 import type { DesktopI18n, DesktopTranslationKey } from '../shared/i18n';
 import type { DesktopThemeSource } from '../shared/desktopTheme';
+import { desktopThemeBridge } from './desktopTheme';
+import { themeStudioPresets, themeStudioSelection } from '../../../internal/settings_ui/src/themeStudio';
+import { themeStudioLabel } from '../../../internal/settings_ui/src/themeStudioLocale';
 
 export type DesktopThemePickerSnapshot = Readonly<{
   source: DesktopThemeSource;
@@ -77,7 +80,7 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
   const activeMode = createMemo<FloeShellThemeMode>(() => (
     props.snapshot.source === 'system' ? props.snapshot.resolvedTheme : props.snapshot.source
   ));
-  const presets = createMemo(() => desktopThemePresetsForMode(activeMode()));
+  const presets = createMemo(() => [...themeStudioPresets().filter(preset => preset.mode === activeMode()), ...desktopThemePresetsForMode(activeMode())]);
   const selectedPresetName = createMemo(() => props.snapshot.shellThemes[activeMode()]);
 
   const showUpdateFailure = () => {
@@ -138,6 +141,12 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
   // IMPORTANT: Welcome and Env consume the same published appearance surface.
   // This adapter owns only native theme persistence and pending validation.
   return <ThemePicker mode={props.snapshot.source}
+    studio={(() => {
+      const preset = presets().find(item => item.name === selectedPresetName()), bridge = typeof window === 'undefined' ? null : desktopThemeBridge();
+      if (!preset || !bridge?.saveCustomTheme) return undefined;
+      const persist = bridge.saveCustomTheme;
+      return { ...themeStudioSelection(preset, desktopThemePresetLabel(props.i18n, preset)), active: !!presentation(), label: key => themeStudioLabel(props.i18n.locale, key), save: async (doc, existingID) => { if (!presentation()) throw new Error('Inactive'); await persist(doc, existingID); } };
+    })()}
     modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: props.i18n.t(sourceLabelKey(value)) }))}
     modeLabel={props.i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()}
     presetLabel={preset => desktopThemePresetLabel(props.i18n, preset)} presetsLabel={props.i18n.t('shell.themePicker.themesLabel')}

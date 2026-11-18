@@ -50,6 +50,7 @@ describe('Welcome desktop theme adapter', () => {
   it('requires the complete Desktop theme bridge contract', () => {
     const bridge = {
       getSnapshot: vi.fn(() => snapshot()),
+      saveCustomTheme: vi.fn(async () => snapshot()),
       setSource: vi.fn(async () => snapshot()),
       setShellTheme: vi.fn(async () => snapshot()),
       subscribe: vi.fn(),

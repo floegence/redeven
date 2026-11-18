@@ -1,10 +1,16 @@
 import { createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
-import { getShellThemePresetsForMode, deferAfterPaint, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
+import { getShellThemePresetsForMode, deferAfterPaint, useFloeConfig, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
+import type { FloeThemeDocument } from '@floegence/floe-webapp-core/themes';
+import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
+import { themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
+import { saveBrowserTheme } from './services/browserThemeLibrary';
+import { desktopThemeBridge } from './services/desktopTheme';
 import { ThemePicker } from '@floegence/floe-webapp-core/ui';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
 
 export type EnvAppThemePickerProps = Readonly<{
   active?: boolean;
+  generate?: (doc: FloeThemeDocument) => void;
   onSourceChange: (source: ThemeType) => boolean | Promise<boolean>;
   onShellThemeChange: (mode: FloeShellThemeMode, presetName: string) => boolean | Promise<boolean>;
 }>;
@@ -47,6 +53,7 @@ function presetLabel(i18n: ReturnType<typeof useI18n>, preset: FloeThemePreset):
 
 export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   const theme = useTheme();
+  const config = useFloeConfig();
   const i18n = useI18n();
   // IMPORTANT: A deferred choice belongs to one presentation lifetime. Hiding
   // and immediately returning must not revive an unadmitted preference write.
@@ -112,6 +119,22 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   return (
     <div data-envapp-theme-menu="inline" role="region" aria-label={i18n.t('shell.themePicker.title')}>
       <ThemePicker mode={theme.theme()} modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: i18n.t(`shell.themePicker.mode.${value}` as EnvAppTranslationKey) }))}
+        studio={(() => {
+          const preset = theme.shellPreset();
+          if (!preset) return undefined;
+          return { ...themeStudioSelection(preset, presetLabel(i18n, preset)), active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key), generate: props.generate,
+            save: async (doc, existingID) => {
+              if (!presentation()) throw new Error('Inactive');
+              const bridge = desktopThemeBridge();
+              if (bridge) {
+                if (!bridge.saveCustomTheme) throw new Error('Desktop theme library unavailable');
+                await bridge.saveCustomTheme(doc, existingID);
+              } else {
+                const saved = saveBrowserTheme(config.config.storage.namespace, doc, existingID);
+                if (!await props.onShellThemeChange(saved.mode, saved.id)) throw new Error('Selection failed');
+              }
+            } };
+        })()}
         modeLabel={i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()} presetLabel={preset => presetLabel(i18n, preset)}
         presetsLabel={i18n.t('shell.themePicker.themesLabel')} pending={pending()} pendingLabel={i18n.t('shell.themePicker.switching')} error={error()}
         onModeChange={value => void selectSource(value as ThemeType)} onPresetChange={preset => void selectPreset(preset)} />

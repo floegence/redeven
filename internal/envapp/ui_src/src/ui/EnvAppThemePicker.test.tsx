@@ -20,6 +20,7 @@ vi.mock('@floegence/floe-webapp-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@floegence/floe-webapp-core')>();
   return {
     ...actual,
+    useFloeConfig: () => ({ config: { storage: { namespace: 'theme-picker-test' } } }),
     useTheme: () => ({
       theme: themeHarness.source,
       resolvedTheme: themeHarness.resolved,

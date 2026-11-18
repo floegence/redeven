@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
 import { ipcRenderer } from 'electron';
+import { createDocumentThemeProjection } from './documentTheme';
 
 import {
   DESKTOP_WEB_SERVICE_BROWSER_ACTION_CHANNEL,
@@ -28,11 +29,14 @@ import {
 
 // The trusted toolbar observes Desktop appearance without exposing a page bridge.
 function installAppearanceSubscription(): void {
+  const project = createDocumentThemeProjection();
   const applyTheme = (value: unknown): void => {
     const snapshot = normalizeDesktopThemeSnapshot(value);
     if (!snapshot || !document.documentElement) return;
-    document.documentElement.dataset.floeShellTheme = snapshot.activeShellTheme;
-    document.documentElement.style.colorScheme = snapshot.resolvedTheme;
+    const root = document.documentElement;
+    project(root, snapshot);
+    if (snapshot.shellThemes.custom?.some(entry => entry.id === snapshot.activeShellTheme)) root.style.setProperty('--chrome', snapshot.window.backgroundColor);
+    else root.style.removeProperty('--chrome');
   };
   const applyChrome = (value: unknown): void => {
     const snapshot = normalizeDesktopWindowChromeSnapshot(value);

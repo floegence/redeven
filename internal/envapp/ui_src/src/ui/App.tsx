@@ -1,4 +1,6 @@
 import { FILE_PREVIEW_WINDOW } from '../../../../../desktop/src/shared/filePreviewWindowRoute';
+import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
+import { observeBrowserThemeLibrary } from './services/browserThemeLibrary';
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
 import { desktopShellBridgeAvailable } from './services/desktopShellBridge';
 import { createActivityNavigation, activityTargetID, type ActivityNavigation } from './services/activityNavigation';
@@ -79,6 +81,7 @@ function buildFloeConfig(t: I18nHelpers['t'], navigation: ActivityNavigation) {
       shellPresetStorageKey: 'theme-shell-preset',
       defaultTheme: shellTheme?.getSnapshot().source ?? 'system',
       shellPresets: builtInShellThemePresets,
+      additionalShellPresets: themeStudioPresets,
       defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS,
       defaultSurfaceStyle: 'soft-neumorphic',
     },
@@ -187,6 +190,7 @@ function DesktopThemeSync() {
     };
 
     const applyShellTheme = (next: DesktopThemeSnapshot) => batch(() => {
+      setThemeStudioEntries(next.shellThemes.custom);
       const nextThemeSnapshotKey = desktopThemeSnapshotKey(next);
       if (nextThemeSnapshotKey !== lastThemeSnapshotKey) {
         lastThemeSnapshotKey = nextThemeSnapshotKey;
@@ -214,6 +218,9 @@ function DesktopThemeSync() {
 }
 
 function EnvAppProviders(props: { standaloneTessiven: boolean; standaloneFilePreview: boolean }) {
+  const desktop = desktopThemeBridge();
+  if (desktop) setThemeStudioEntries(desktop.getSnapshot().shellThemes.custom);
+  else onCleanup(observeBrowserThemeLibrary(persistenceBinding.namespace));
   const i18n = useI18n();
   const navigation = createActivityNavigation({ envID });
   const floeConfig = createMemo(() => buildFloeConfig(i18n.t, navigation));

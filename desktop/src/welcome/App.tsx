@@ -567,6 +567,8 @@ const FALLBACK_DESKTOP_LANGUAGE_SNAPSHOT: RedevenLanguageSnapshot = {
   system_candidates: [],
 };
 
+import { themeStudioPresets, setThemeStudioEntries } from '../../../internal/settings_ui/src/themeStudio';
+
 function buildDesktopFloeConfig(i18n: DesktopI18n) {
   const themeBridge = desktopThemeBridge();
   const stateStorage = desktopStateStorageBridge();
@@ -589,6 +591,7 @@ function buildDesktopFloeConfig(i18n: DesktopI18n) {
       shellPresetStorageKey: DESKTOP_FLOE_SHELL_THEME_STORAGE_KEY,
       defaultTheme: themeBridge?.getSnapshot().source ?? 'system',
       shellPresets: builtInShellThemePresets,
+      additionalShellPresets: themeStudioPresets,
       defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS,
       defaultSurfaceStyle: 'soft-neumorphic',
     },
@@ -3015,6 +3018,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
 
   if (shellTheme) {
     const applyShellTheme = (next: ReturnType<typeof shellTheme.getSnapshot>) => batch(() => {
+      setThemeStudioEntries(next.shellThemes.custom);
       setThemeSnapshot(next);
       for (const mode of ['light', 'dark'] as const) {
         if (theme.shellPresetForMode(mode)?.name !== next.shellThemes[mode]) {
