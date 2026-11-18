@@ -26,6 +26,13 @@
 .automation-flower-entry[hidden] { display: none; }
 .automation-entry-content { box-sizing: border-box; max-width: 1152px; margin: 0 auto; padding: clamp(28px, 7vh, 80px) 36px 22px; }
 .automation-entry-content > .automation-flower-composer { max-width: 700px; margin-inline: auto; }
+/* Reserve the same five lines Flower uses for long drafts, even while the starter is empty. */
+.automation-entry-content .flower-composer[data-flower-bottom-mode='chat'] .flower-composer-entry > textarea {
+  min-block-size: 5lh;
+  max-block-size: 5lh;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+}
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-canvas-top-tools,
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-view-tools { visibility: hidden; }
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-dock { box-shadow: none; background: transparent; border-color: transparent; }

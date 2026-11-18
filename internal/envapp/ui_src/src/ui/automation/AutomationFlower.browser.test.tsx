@@ -515,9 +515,9 @@ it.each([
 });
 
 
-it.each(["blank", "guided", "template"]) ("binds the first real Flower submission from the %s path", async method => {
+async function mountStarter(width: number, height: number) {
   fixture.creates = fixture.designs = 0; fixture.routes = [];
-  await page.viewport(1440, 900);
+  await page.viewport(width, height);
   localStorage.setItem("redeven_ui_language_preference", "en-US");
   const snapshot = thread({ thread_id: "new-designer", messages: [], turns: [] });
   const base = adapter();
@@ -529,10 +529,47 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
     launchTurn: vi.fn(async input => ({ client_request_id: input.client_request_id, thread_id: "new-designer" })),
     connectLiveStream: async function* ({ signal }) { yield { schema_version: 3, kind: "ready", baseline_complete: true, summaries: [] }; if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true })); },
   };
-  const host = document.createElement("div"); host.style.cssText = "width:1440px;height:900px"; document.body.append(host);
+  const host = document.createElement("div"); host.style.cssText = `width:${width}px;height:${height}px`; document.body.append(host);
   mounts = 0;
   const dispose = render(() => <I18nProvider><AutomationHost /></I18nProvider>, host);
   onTestFinished(() => { dispose(); host.remove(); localStorage.clear(); fixture.routes = []; fixture.definition = undefined; });
+  return host;
+}
+
+it.each([390, 1440])('keeps template browsing and the writing area stationary at %i pixels', async width => {
+  const host = await mountStarter(width, 760);
+  await page.getByRole('button', {name:/^Blank workflow/}).click();
+  const entry = host.querySelector<HTMLElement>('.automation-flower-entry')!;
+  await expect.poll(() => entry.dataset.floatingPresence).toBe('open');
+  const editor = entry.querySelector('textarea')!;
+  const grid = entry.querySelector<HTMLElement>('.automation-recipe-grid')!;
+  const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const geometry = () => [editor.clientHeight, grid.getBoundingClientRect().top - entry.getBoundingClientRect().top + entry.scrollTop,
+    entry.querySelector('.flower-composer-footer')!.getBoundingClientRect().top - entry.getBoundingClientRect().top + entry.scrollTop].map(Math.round);
+  await Promise.all(entry.getAnimations().map(animation => animation.finished));
+  await settle(); const initial = geometry();
+  for (const id of ['project', 'invoices', 'meeting']) {
+    const card = grid.querySelector<HTMLButtonElement>(`[data-recipe=${id}]`)!;
+    // Playwright may scroll a card into view before pressing it, just as a user would.
+    let top: number | undefined;
+    card.addEventListener('pointerdown', () => { top = entry.scrollTop; }, {once:true});
+    await userEvent.click(card); await settle();
+    expect(entry.scrollTop).toBe(top);
+    expect(geometry()).toEqual(initial);
+    expect(document.activeElement).toBe(card);
+    expect(editor.scrollTop).toBe(0);
+  }
+  await userEvent.fill(editor, 'One more line.\n'.repeat(80)); await settle();
+  expect(geometry()).toEqual(initial);
+  expect(editor.scrollHeight).toBeGreaterThan(editor.clientHeight);
+  editor.scrollTop = editor.scrollHeight; expect(editor.scrollTop).toBeGreaterThan(0);
+  await page.getByRole('button', {name:/^Invoice reconciliation/}).click(); await settle();
+  expect(editor.scrollTop).toBe(0);
+  expect(runtime.launchTurn).not.toHaveBeenCalled();
+});
+
+it.each(["blank", "guided", "template"]) ("binds the first real Flower submission from the %s path", async method => {
+  await mountStarter(1440, 900);
   if (method !== "blank") {
     if (method === "guided") await page.getByRole("button", { name: /^Design with Flower/ }).click();
     else {
@@ -540,28 +577,32 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
       await page.getByRole('button', { name: /^Blank workflow/ }).click();
       const editor = document.querySelector<HTMLTextAreaElement>('.automation-flower-entry textarea')!;
       await userEvent.fill(editor, 'My original request');
-      await page.getByRole('button', { name: /^Morning research brief/ }).click();
-      await expect.poll(() => editor.value).toContain('[/work]');
-      editor.focus(); const offset = editor.value.indexOf('[/work]') + 1; editor.setSelectionRange(offset, offset);
+      await page.getByRole('button', { name: /^Release notes/ }).click();
+      await expect.poll(() => editor.value).toContain('[Project directory]');
+      editor.focus(); const offset = editor.value.indexOf('[Project directory]') + 1; editor.setSelectionRange(offset, offset);
       await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
       await page.getByRole('button', { name: 'Choose file', exact: true }).click();
       const picker = page.getByRole('dialog', { name: 'Choose file' });
+      await picker.getByRole('textbox').fill('/work');
+      await picker.getByRole('button', { name: 'Go', exact:true }).click();
       await picker.getByText('brief [Q1].md', { exact: true }).click();
       await picker.getByRole('button', { name: 'Confirm' }).click();
       await expect.poll(() => editor.value).toContain('[/work/brief [Q1].md]');
-      await page.getByRole('button', { name: 'Run artifacts', exact: true }).click();
-      await page.getByRole('button', { name: 'Choose directory' }).click();
-      await page.getByRole('dialog', { name: 'Choose directory' }).getByRole('button', { name: 'Cancel' }).click();
       expect(editor.value).toContain('[Run artifacts]');
       await page.getByRole("button", { name: /^Invoice reconciliation/ }).click();
       await expect.poll(() => editor.value).toContain('unmatched invoices');
+      await page.getByRole('button', { name: 'Project directory', exact: true }).click();
+      await page.getByRole('button', { name: 'Choose directory' }).click();
+      await page.getByRole('dialog', { name: 'Choose directory' }).getByRole('button', { name: 'Cancel' }).click();
+      const invoiceDefaults = editor.value;
       await userEvent.fill(editor, 'Convert each input file.\nKeep the originals.');
       await page.getByRole('button', { name: 'My draft', exact: true }).click();
       await expect.poll(() => editor.value).toBe('My original request');
       await page.getByRole('button', { name: /^Invoice reconciliation/ }).click();
-      await expect.poll(() => editor.value).toBe('Convert each input file.\nKeep the originals.');
+      await expect.poll(() => editor.value).toBe(invoiceDefaults);
       expect(document.querySelector('.automation-flower-entry textarea')).toBe(editor);
       expect(fixture.creates).toBe(0); expect(runtime.launchTurn).not.toHaveBeenCalled();
+      await userEvent.fill(editor, 'Convert each input file.\nKeep the originals.');
       await userEvent.click(editor); await userEvent.keyboard('{Control>}{Enter}{/Control}');
     }
     await expect.poll(() => vi.mocked(runtime.launchTurn).mock.calls.length).toBe(1);

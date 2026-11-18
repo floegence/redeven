@@ -654,7 +654,7 @@ export type FlowerConversationParts = Readonly<{
   submit: (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope; submissionMode?: 'steer' | 'queue' }>) => Promise<void>;
   canSubmit: (fallbackPrompt?: string) => boolean;
   /** Replace only the visible draft text; reject a stale or already submitting draft. */
-  replaceDraftText?: (expected: string, text: string) => boolean;
+  replaceDraftText?: (expected: string, text: string, options?: { preserveFocus?: boolean }) => boolean;
   /** Queue an independent message with only its explicit context, preserving the composer. */
   submitMessage?: (input: Readonly<{ prompt: string; context?: ContextActionEnvelope; files?: readonly File[] }>) => Promise<boolean>;
   canSubmitMessage?: () => boolean;
@@ -16232,11 +16232,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           actionOverlays: subagentDropdown(), get trailingActions() { return props.headerTrailingActions; },
           threadID: selectedThreadID, newConversation: startCompose, selectConversation: selectThread,
           hasConversationContent: selectedThreadHasContent,
-          replaceDraftText: (expected, text) => {
+          replaceDraftText: (expected, text, options) => {
             const operation = currentComposerDraftOperation(), value = operation.session.snapshot().value;
             if (!surfaceEngaged() || pendingThreadSelection() || draftSubmissionActive(value) || value.text !== expected) return false;
             updateComposerSessionText(operation.sessionKey, text);
-            requestComposerFocus();
+            if (!options?.preserveFocus) requestComposerFocus();
             return true;
           },
           conversationBusy: () => selectedThreadHasActiveTurnEvidence() || selectedActiveSubagentItems().length > 0 || Boolean(selectedThread()?.queued_turn_count || selectedThread()?.input_request || selectedThread()?.approval_pending) || visibleTransportOutbox().some(entry => entry.delivery !== 'failed' && !entry.terminalError) })}

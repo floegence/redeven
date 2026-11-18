@@ -1,5 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { SurfaceAnchoredLayer } from '@floegence/floe-webapp-core/ui';
+import type { FlowerConversationParts } from '../../../../../flower_ui/src/FlowerSurface';
 import { ArrowUpRight, Check, ChevronDown, NotebookPen, RotateCcw, Undo2 } from 'lucide-solid';
 import { useI18n, type RedevenLocale } from '../i18n';
 import { readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
@@ -22,11 +23,11 @@ const oldIDs = ['single', 'batch', 'refine', 'compare', 'track', 'reconcile', 't
 type DraftID = TemplateID | typeof oldIDs[number];
 const isScenario = (id?: DraftID): id is TemplateID => templateIDs.some(value => value === id);
 type Notebook = { drafts: Partial<Record<DraftID, PromptDraft>> };
-type Binding = { active?: DraftID; free: string };
+type Binding = { active?: DraftID; free: string; draft?: PromptDraft };
 
 export function AutomationTemplateGallery(props: GalleryHost & {
   locale: RedevenLocale; bindingKey: string; text: string; enabled: boolean; composerHost?: HTMLElement;
-  replace?: (expected: string, next: string) => boolean; reveal: () => void;
+  replace?: FlowerConversationParts['replaceDraftText'];
 }) {
   const i18n = useI18n(), copy = () => automationStudioMessages[props.locale];
   const notebookKey = `${props.storageKey}:${props.locale}:automation-prompts`, bindingKey = `${props.bindingKey}:template-selection`;
@@ -44,17 +45,18 @@ export function AutomationTemplateGallery(props: GalleryHost & {
     if (clean !== saved) { restored.set(id as DraftID, saved.text); book.drafts[id as DraftID] = clean; }
   }
   if (restored.size) writeUIStorageJSON(notebookKey, book);
-  let controls: HTMLDivElement | undefined, revision = 0;
+  let controls: HTMLDivElement | undefined, values: HTMLDivElement | undefined, revision = 0;
   const persist = (id: DraftID, next: PromptDraft) => {
-    book.drafts[id] = next; writeUIStorageJSON(notebookKey, book); setDraft(next);
+    if (!isScenario(id)) { book.drafts[id] = next; writeUIStorageJSON(notebookKey, book); }
+    binding.draft = next; writeUIStorageJSON(bindingKey, binding); setDraft(next);
   };
   createEffect(on(() => props.text, text => {
     const id = active(), previous = draft();
     if (id && previous && previous.text !== text) {
       revision++; setMenu(undefined); setBeforeReset(undefined); persist(id, editPrompt(previous, text));
     } else if (!id && binding.active) {
-      const saved = book.drafts[binding.active];
-      if (saved && (saved.text === text || restored.get(binding.active) === text && props.replace?.(text, saved.text))) {
+      const saved = binding.draft ?? book.drafts[binding.active];
+      if (saved && (saved.text === text || !binding.draft && restored.get(binding.active) === text && props.replace?.(text, saved.text, { preserveFocus: true }))) {
         setActive(binding.active); setDraft(saved);
       }
     }
@@ -91,27 +93,36 @@ export function AutomationTemplateGallery(props: GalleryHost & {
     host.addEventListener('click', open); host.addEventListener('keydown', open); host.addEventListener('keydown', escape);
     onCleanup(() => { host.removeEventListener('click', open); host.removeEventListener('keydown', open); host.removeEventListener('keydown', escape); });
   });
+  function showPromptStart() {
+    const editor = props.composerHost?.querySelector('textarea');
+    if (editor) { editor.setSelectionRange(0, 0); editor.scrollTop = 0; }
+    if (values) values.scrollLeft = 0;
+  }
   function pick(id?: DraftID) {
     if (!props.enabled) return;
     const text = props.text;
-    const next = id ? book.drafts[id] ?? (isScenario(id) ? instantiatePrompt(copy(), id) : undefined) : { text: binding.free };
+    const next = isScenario(id) ? instantiatePrompt(copy(), id) : id ? book.drafts[id] : { text: binding.free };
     if (!next) return;
-    batch(() => {
-      if (!props.replace?.(text, next.text)) return;
-      revision++; setMenu(undefined); setBeforeReset(undefined);
+    const undo = isScenario(id) && active() === id ? (text !== next.text ? draft() : beforeReset()) : undefined;
+    const applied = batch(() => {
+      if (!props.replace?.(text, next.text, { preserveFocus: !!id })) return false;
+      revision++; setMenu(undefined); setBeforeReset(undo);
       binding = { active: id, free: active() ? binding.free : text };
-      writeUIStorageJSON(bindingKey, binding); setActive(id); setDraft(next);
-      if (id) persist(id, next);
-      props.reveal();
+      setActive(id);
+      if (id) persist(id, next); else { writeUIStorageJSON(bindingKey, binding); setDraft(undefined); }
+      return true;
     });
+    if (applied) showPromptStart();
   }
   function reset() {
     const id = active(), prior = draft(), next = beforeReset() ?? original();
     if (!id || !prior || !next || !props.enabled) return;
-    batch(() => {
-      if (!props.replace?.(prior.text, next.text)) return;
-      revision++; setMenu(undefined); setBeforeReset(beforeReset() ? undefined : prior); persist(id, next); props.reveal();
+    const applied = batch(() => {
+      if (!props.replace?.(prior.text, next.text, { preserveFocus: true })) return false;
+      revision++; setMenu(undefined); setBeforeReset(beforeReset() ? undefined : prior); persist(id, next);
+      return true;
     });
+    if (applied) showPromptStart();
   }
   function patch(slot: PromptSlot, value: string, pathType?: 'file' | 'directory') {
     const id = active(), before = draft();
@@ -145,10 +156,10 @@ export function AutomationTemplateGallery(props: GalleryHost & {
     onCleanup(() => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('focusin', outside, true); });
   });
   return <>
-    <Show when={active()}><div class="automation-template-values">
+    <div ref={values} class="automation-template-values">
       <For each={draft()?.slots?.filter(slot => slot.kind !== 'output')}>{slot => { const Icon = parameterIcons[slot.kind]; return <button type="button" data-parameter={slot.kind} data-offset={slot.start} aria-expanded={menu()?.slot === slot}
         onClick={e => setMenu(menu()?.slot === slot ? undefined : { slot, button: e.currentTarget })}><Icon size={13}/><span>{props.text.slice(slot.start + 1, slot.end - 1)}</span><ChevronDown size={11}/></button>; }}</For>
-    </div></Show>
+    </div>
     <section class="automation-template-shelf" aria-label={copy().library}>
       <header><h3>{copy().library}</h3><Show when={active()}><div class="automation-recipe-actions">
         <Show when={isScenario(active()) && (beforeReset() || draft()?.text !== original()?.text) && active() as TemplateID}>{id => <button type="button" onClick={reset}

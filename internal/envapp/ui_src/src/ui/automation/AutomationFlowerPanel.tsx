@@ -72,8 +72,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
               <Show when={props.galleryEnabled && `${props.storageKey}:${props.locale}:${props.workflowID}`} keyed>{owner => <AutomationTemplateGallery
                 locale={props.locale} storageKey={props.storageKey} bindingKey={owner} directory={props.directory}
                 onInputSelected={props.onInputSelected}
-                text={preparedText()} enabled={visible()} composerHost={composerHost()} replace={parts.replaceDraftText} selectFile={props.selectFile} selectDirectory={props.selectDirectory}
-                reveal={() => entry()?.scrollTo({ top: 0, behavior: 'instant' })} />}</Show>
+                text={preparedText()} enabled={visible()} composerHost={composerHost()} replace={parts.replaceDraftText} selectFile={props.selectFile} selectDirectory={props.selectDirectory} />}</Show>
             </Show>
             </div>
         </div>

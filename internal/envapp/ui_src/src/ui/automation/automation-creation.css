@@ -16,8 +16,9 @@
 .automation-recipe-actions > button { padding-inline: 4px; }
 .automation-template-shelf header button, .automation-template-values button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; color: var(--muted-foreground); font-size: 12px; }
 .automation-template-shelf header button:hover, .automation-template-values button:hover { color: var(--foreground); }
-.automation-template-values { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 7px; margin: 10px auto 0; max-width: 700px; }
-.automation-template-values button { min-width: 0; max-width: 100%; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); }
+.automation-template-values { display: flex; align-items: center; justify-content: safe center; gap: 7px; block-size: 42px; max-width: 700px; margin: 4px auto 0; padding-inline: 3px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.automation-template-values button { flex: none; min-width: 0; max-width: 100%; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); }
+.automation-template-values button svg { flex: none; }
 .automation-template-values button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .automation-recipe-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 20px 16px; }
 .automation-recipe-card { --print: var(--info); min-width: 0; padding: 14px; text-align: start; border-radius: 8px; display: flex; flex-direction: column; border: 1px solid var(--border); background: var(--card); transition: border-color 150ms, background-color 150ms; }
@@ -33,6 +34,7 @@
 .automation-recipe-caption { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-top: 9px; }
 .automation-recipe-caption strong { font-weight: 550; font-size: 13px; overflow-wrap: anywhere; }
 .automation-recipe-caption > svg { color: var(--muted-foreground); opacity: .6; }
+.automation-recipe-card[aria-pressed=true] .automation-recipe-caption > svg { color: var(--print); opacity: 1; }
 .automation-recipe-card small, .automation-recipe-caption strong { white-space: normal; overflow-wrap: anywhere; }
 .automation-recipe-card small { display: block; max-width: 100%; margin-top: 3px; color: var(--muted-foreground); font-size: 12px; line-height: 1.55; }
 .automation-recipe-card:is(:hover,:focus-visible,[aria-pressed=true]) .automation-recipe-print { background-color: color-mix(in srgb,var(--print) 11%,var(--card)); border-color: color-mix(in srgb,var(--print) 64%,var(--border)); }

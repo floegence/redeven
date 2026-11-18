@@ -2,20 +2,21 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { I18nProvider } from '../i18n';
 import { AutomationTemplateGallery } from './AutomationTemplateGallery';
 
-function mount(initial = 'Free draft') {
+function mount(initial = 'Free draft', bindingKey = 'blank:test') {
   const [text, setText] = createSignal(initial);
   const picker = vi.fn<(path: string, accept: (result: string) => void) => void>();
   const host = document.createElement('div'); document.body.append(host);
   const editor = document.createElement('textarea'); host.append(editor);
   editor.style.cssText = 'position:fixed;left:20px;top:300px;width:320px;height:150px';
-  const dispose = render(() => <I18nProvider><AutomationTemplateGallery locale="en-US" storageKey="gallery" directory="/work" bindingKey="blank:test" composerHost={host}
-    selectDirectory={picker} text={text()} enabled replace={(before, after) => { if (text() !== before) return false; setText(after); return true; }} reveal={() => {}}/></I18nProvider>, host);
-  onTestFinished(() => { dispose(); host.remove(); localStorage.clear(); });
-  return { text, picker, setText, editor };
+  const dispose = render(() => <I18nProvider><AutomationTemplateGallery locale="en-US" storageKey="gallery" directory="/work" bindingKey={bindingKey} composerHost={host}
+    selectDirectory={picker} text={text()} enabled replace={(before, after) => { if (text() !== before) return false; setText(after); return true; }}/></I18nProvider>, host);
+  const close = () => { if (host.isConnected) { dispose(); host.remove(); } };
+  onTestFinished(() => { close(); localStorage.clear(); });
+  return { text, picker, setText, editor, close };
 }
 
 it.each([390,1200])('anchors the inline parameter at its clicked position at %i pixels',async width => {
@@ -54,6 +55,7 @@ it('preserves a notebook written by the retired studio and returns to the free d
 it('edits operational parameters and rejects late picker results after a template switch', async () => {
   const {text,picker} = mount();
   await page.getByRole('button', {name:/^Invoice reconciliation/}).click();
+  const original = text();
   await page.getByRole('button', {name:'Parallel, up to 4 at a time'}).click();
   await page.getByRole('spinbutton', {name:'Concurrency'}).fill('7');
   await page.getByRole('button', {name:'Confirm: Concurrency'}).click();
@@ -68,4 +70,34 @@ it('edits operational parameters and rejects late picker results after a templat
   await page.getByRole('button',{name:'/work/[Q1] reports',exact:true}).click(); await page.getByRole('button',{name:'Choose directory'}).click();
   await page.getByRole('button',{name:/^Weekly project update/}).click(); picker.mock.calls[1][1]('/stale');
   expect(text()).not.toContain('/stale'); expect(text()).toContain('milestone changes');
+  await page.getByRole('button', {name:/^Invoice reconciliation/}).click();
+  expect(text()).toBe(original);
+  await expect.element(page.getByRole('button', {name:'Project directory',exact:true})).toBeVisible();
+});
+
+it('starts from the defaults even when reselecting the edited active card', async () => {
+  const {text,setText} = mount();
+  const card = page.getByRole('button', {name:/^Morning research brief/});
+  await card.click(); const original = text();
+  setText('Only report acquisitions.');
+  (card.element() as HTMLButtonElement).focus(); await userEvent.keyboard('{Enter}');
+  expect(text()).toBe(original);
+  await page.getByRole('button', {name:'Undo: Morning research brief'}).click();
+  expect(text()).toBe('Only report acquisitions.');
+});
+
+it('resumes only the current workflow edit while every scenario card still inserts its defaults', async () => {
+  const card = page.getByRole('button', {name:/^Morning research brief/});
+  const first = mount('Free draft A');
+  await card.click(); const defaults = first.text();
+  first.setText(`${defaults}\nInclude policy changes.`); const unsent = first.text(); first.close();
+  const second = mount('Free draft B', 'blank:other');
+  await card.click(); expect(second.text()).toBe(defaults);
+  second.setText('A different request.'); second.close();
+  const resumed = mount(unsent);
+  await expect.element(card).toHaveAttribute('aria-pressed', 'true');
+  expect(resumed.text()).toBe(unsent);
+  await expect.element(page.getByRole('button', {name:/^Daily at 09:00/})).toBeVisible();
+  await card.click(); expect(resumed.text()).toBe(defaults);
+  await page.getByRole('button', {name:'My draft', exact:true}).click(); expect(resumed.text()).toBe('Free draft A');
 });
