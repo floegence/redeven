@@ -25,7 +25,8 @@ try {
   const configure = document.createElement('button');
   configure.textContent = 'Configure model';
   configure.addEventListener('click', () => {
-    void agent.configure({ area: 'models', conversation }).then(() => { configure.dataset.configured = 'true'; });
+    configure.dataset.review = 'open';
+    void agent.reviewConfiguration({ area: 'models', conversation }).then(result => { configure.dataset.review = result; });
   });
   document.body.prepend(configure);
   const temporary = document.createElement('button');

@@ -86,6 +86,12 @@ history in view memory; use saved threads when the user needs persistence or
 the official view. Classify the original SDK error before formatting it. An
 empty blocker list is not a successful bind, send, or reply.
 
+For an in-plugin model and reasoning picker, use the binding directory and
+revision-checked preferences described in the host guide. For a trusted panel,
+use `agent.reviewConfiguration`; cancellation is a normal exit. Verify closing
+the panel without saving and saving separately. Never interpret a transport
+timeout as cancellation or retry an uncertain write.
+
 A capability binding selects a contract; it does not declare callable methods.
 Declare the contract methods the actual UI uses, including configuration and
 embedded-view controls. Profile tool methods are a different list. Follow the

@@ -77,8 +77,24 @@ try {
   await frame.getByRole('button', { name: 'Temporary reply', exact: true }).click();
   await expect(frame.getByRole('button', { name: 'preview-reply-verified browser-document-observed', exact: true })).toBeVisible();
   report.assertions.push('The published SDK renders a temporary model reply in the exact preview');
-  const configurationRead = await configurationAction('GET', frame.getByRole('button', { name: 'Configure model', exact: true }));
   const configurationPanel = page.locator('[data-plugin-flower-configuration]');
+  const configure = frame.getByRole('button', { name: 'Configure model', exact: true });
+  const writes = [];
+  page.on('request', request => { if (request.method() === 'PUT' && request.url().includes('/api/plugins/flower/configuration')) writes.push(request); });
+  for (const wait of [false, true]) {
+    await configurationAction('GET', configure);
+    await expect(configurationPanel).toBeVisible();
+    if (wait) await new Promise(resolve => setTimeout(resolve, 31_000)); // Exercise the real default transport deadline.
+    await expect(configurationPanel).toBeVisible();
+    if (wait) await page.keyboard.press('Escape');
+    else await page.getByRole('dialog').filter({has: configurationPanel}).getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(configure).toHaveAttribute('data-review', 'cancelled');
+    await expect(configurationPanel).toHaveCount(0);
+    assert.equal(writes.length, 0);
+    assert.deepEqual(errors, []);
+  }
+  report.assertions.push('Cancel immediately and Escape after 31 seconds return to the plugin without an error or a configuration write');
+  const configurationRead = await configurationAction('GET', configure);
   await expect(configurationPanel).toBeVisible();
   const configurationResponse = await configurationRead.json();
   const selectedModel = (configurationResponse.data ?? configurationResponse).models.directory.models.find(model => model.id === 'fixture/deepseek-v4-pro');
@@ -91,7 +107,8 @@ try {
   assert.equal(saved.status(), 200);
   assert.equal(saved.request().postDataJSON().installation, preview.settings_target.pluginInstanceID);
   assert.equal(saved.request().postDataJSON().model_id, 'fixture/deepseek-v4-pro');
-  await expect(frame.getByRole('button', { name: 'Configure model', exact: true })).toHaveAttribute('data-configured', 'true');
+  await expect(configure).toHaveAttribute('data-review', 'saved');
+  assert.equal(writes.length, 1);
   report.assertions.push('The documented configure call opens trusted model settings and saves the selected model on the same preview conversation');
   const firstOrigin = new URL(await page.locator('iframe').first().getAttribute('src')).origin;
   assert.notEqual(firstOrigin, origin);
@@ -169,7 +186,7 @@ try {
   assert.equal(installedSaved.status(), 200);
   assert.equal(installedSaved.request().postDataJSON().installation, installedID);
   assert.equal(installedSaved.request().postDataJSON().model_id, selectedModel.id);
-  await expect(installedFrame.getByRole('button', { name: 'Configure model', exact: true })).toHaveAttribute('data-configured', 'true');
+  await expect(installedFrame.getByRole('button', { name: 'Configure model', exact: true })).toHaveAttribute('data-review', 'saved');
   await installedFrame.locator('.flower-composer textarea').fill('Read the installed document.');
   await installedFrame.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(installedFrame.locator('.flower-chat-transcript')).toContainText('installed-reply-verified browser-document-observed', { timeout: 45000 });

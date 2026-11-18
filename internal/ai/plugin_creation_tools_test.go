@@ -65,7 +65,7 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 		if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 {
 			t.Fatalf("guide lost at model boundary: %s %v %d", reference.ID, err, len(encoded.text))
 		}
-		if reference.ID == "agent-conversation" && (!strings.Contains(string(encoded.text), "agent.configure") || !strings.Contains(string(encoded.text), "agent.conversation.configure")) {
+		if reference.ID == "agent-conversation" && (!strings.Contains(string(encoded.text), "agent.reviewConfiguration") || !strings.Contains(string(encoded.text), "agent.conversation.configure")) {
 			t.Fatal("configuration example or declaration lost")
 		}
 	}

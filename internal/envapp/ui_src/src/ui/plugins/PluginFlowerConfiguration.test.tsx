@@ -54,6 +54,13 @@ it('keeps a plugin proposal untrusted and saves only the reviewed selection', as
   expect(JSON.parse(saved![1].body)).toEqual({ installation: 'installation', binding_id: 'binding', conversation_id: '', revision: 7, area: 'tools', host_tools: ['terminal_exec', 'file_apply_patch'] });
 });
 
+it('reports a user dismissal without writing configuration', async () => {
+  const { container, pending } = await mount();
+  [...container.querySelectorAll('button')].find(button => button.textContent === 'common.actions.cancel')!.click();
+  await expect(pending).resolves.toEqual({ confirmed: false, dismissed: true });
+  expect(api.mock.calls.some(([, input]) => input.method === 'PUT')).toBe(false);
+});
+
 it('cancels without changing grants and keeps a failed save available for review', async () => {
   const { container, pending } = await mount();
   api.mockRejectedValueOnce(new Error('revision conflicts'));

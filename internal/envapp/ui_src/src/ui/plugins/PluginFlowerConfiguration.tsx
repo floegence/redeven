@@ -38,6 +38,7 @@ export function PluginFlowerConfigurationDialog(props: {
   const abort = new AbortController();
   onCleanup(() => abort.abort());
   const [saving, setSaving] = createSignal(false);
+  let saveAttempted = false;
   const [error, setError] = createSignal('');
   const [model, setModel] = createSignal('');
   const [permission, setPermission] = createSignal('approval_required');
@@ -80,10 +81,16 @@ export function PluginFlowerConfigurationDialog(props: {
     addedConnection = '';
   };
   onMount(props.onPresented);
-  const cancel = () => { if (!saving()) props.queue.rejectActive(props.entry.id); };
+  const cancel = () => {
+    if (saving()) return;
+    // A lost save response does not prove the write was cancelled.
+    if (saveAttempted || error()) props.queue.rejectActive(props.entry.id);
+    else props.queue.dismissActive(props.entry.id);
+  };
   const save = async () => {
     const current = config();
     if (!current || !area || saving() || !props.approvalArmed() || !props.entry.owner.canConfirm()) return;
+    saveAttempted = true;
     setSaving(true); setError('');
     const patch = area === 'models' ? { model_id: model() }
       : area === 'skills' ? { skills: skills() }

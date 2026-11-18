@@ -34,6 +34,7 @@ export type PluginConfirmationQueue = Readonly<{
   createHandler: (owner: PluginConfirmationOwner) => PluginConfirmationHandler;
   approveActive: (expectedEntryID: number) => void;
   rejectActive: (expectedEntryID: number) => void;
+  dismissActive: (expectedEntryID: number) => void;
   cancelOwner: (owner: object) => void;
   cancelAll: () => void;
 }>;
@@ -42,21 +43,24 @@ export function createPluginConfirmationQueue(): PluginConfirmationQueue {
   const [entries, setEntries] = createSignal<readonly ConfirmationQueueEntry[]>([]);
   let nextID = 0;
 
-  const resolveEntry = (entry: ConfirmationQueueEntry, confirmed: boolean) => {
+  const resolveEntry = (entry: ConfirmationQueueEntry, confirmed: boolean, dismissed = false) => {
     if (entry.settled) return;
     entry.settled = true;
     entry.removeAbortListener();
-    entry.resolve({ confirmed });
+    entry.resolve(dismissed ? { confirmed: false, dismissed: true } : { confirmed });
   };
 
-  const settleActive = (expectedEntryID: number, confirmed: boolean) => {
+  const settleActive = (expectedEntryID: number, confirmed: boolean, dismissed = false) => {
     let settled: ConfirmationQueueEntry | undefined;
     setEntries((current) => {
       if (current[0]?.id !== expectedEntryID) return current;
       [settled] = current;
       return current.slice(1);
     });
-    if (settled) resolveEntry(settled, confirmed && settled.owner.canConfirm());
+    if (settled) {
+      const activeOwner = settled.owner.canConfirm() && !settled.intent.signal.aborted;
+      resolveEntry(settled, confirmed && activeOwner, dismissed && activeOwner);
+    }
   };
 
   const cancelMatching = (matches: (entry: ConfirmationQueueEntry) => boolean) => {
@@ -100,6 +104,7 @@ export function createPluginConfirmationQueue(): PluginConfirmationQueue {
     },
     approveActive: (expectedEntryID) => settleActive(expectedEntryID, true),
     rejectActive: (expectedEntryID) => settleActive(expectedEntryID, false),
+    dismissActive: (expectedEntryID) => settleActive(expectedEntryID, false, true),
     cancelOwner: (owner) => cancelMatching((entry) => entry.owner === owner),
     cancelAll: () => cancelMatching(() => true),
   });
