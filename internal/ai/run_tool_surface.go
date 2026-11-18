@@ -71,6 +71,9 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	permissionFilter := newPermissionToolFilter(!r.noUserInteraction)
 	permissionFilter = r.withToolAllowlistFilter(permissionFilter)
 	available := registry.Snapshot()
+	if r.isolatedAutomation {
+		available = slices.DeleteFunc(available, func(d ToolDef) bool { return !isolatedAutomationTool(d.Name) })
+	}
 	if r.pluginFlower != nil {
 		scoped := make([]ToolDef, 0, len(available))
 		for _, def := range available {

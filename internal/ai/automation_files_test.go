@@ -146,6 +146,10 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 		t.Fatalf("run did not finish: %+v", current)
 	}
 	thread := current.Attempts[0].ThreadID
+	view, err := svc.GetThread(t.Context(), meta, thread)
+	if err != nil || view.WorkingDir != current.Attempts[0].Directory || view.ProjectDir != "" {
+		t.Fatalf("attempt workspace: %+v, %v", view, err)
+	}
 	presentations, err := svc.AutomationPresentations(t.Context(), meta, current)
 	if err != nil || len(presentations) != 1 || presentations[0].Path != "outputs/report.html" || presentations[0].NodeID != "work" || presentations[0].Title != "Report" {
 		t.Fatalf("canvas receipts: %+v %v", presentations, err)
@@ -173,6 +177,28 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 	}
 	check(output)
 	worker := &run{stateDir: svc.stateDir, threadID: thread, agentHomeDir: svc.agentHomeDir, workingDir: svc.agentHomeDir, scope: svc.scope, sessionMeta: meta, host: runHostCapabilities{automation: store, authorityThreadID: thread}}
+	if err := worker.bindAutomationWorkspace(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(svc.agentHomeDir, "unselected.txt")
+	if err := os.WriteFile(outside, []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(worker.workingDir, "link")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{outside, link} {
+		if _, err := worker.toolFileRead(t.Context(), FileReadArgs{FilePath: target}); err == nil {
+			t.Fatal("unselected source was readable")
+		}
+		if _, err := worker.toolFileWrite(t.Context(), FileWriteArgs{FilePath: target, Content: "changed"}); err == nil {
+			t.Fatal("unselected source was writable")
+		}
+	}
+	if _, err := worker.toolFileWrite(t.Context(), FileWriteArgs{FilePath: filepath.Join(current.Directory, "inputs", "input.json"), Content: "changed"}); err == nil {
+		t.Fatal("captured input was writable")
+	}
 	scoped, err := worker.runPathScope()
 	if err != nil {
 		t.Fatal(err)

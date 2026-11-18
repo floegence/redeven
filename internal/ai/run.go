@@ -95,6 +95,7 @@ type runOptions struct {
 }
 
 type run struct {
+	isolatedAutomation    bool
 	ruleScope             *activeRuleScope
 	pluginFlower          *pluginFlowerRun
 	platformHTTPTransport func() (http.RoundTripper, error)
@@ -3436,6 +3437,13 @@ func (r *run) runPathScope() (runPathScope, error) {
 		return runPathScope{}, errEmptyWorkingDir
 	}
 	registry := r.scope
+	if r.isolatedAutomation {
+		resolved, err := registry.Resolve(workingDir, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true})
+		if err != nil || resolved.RealAbs != workingDir {
+			return runPathScope{}, errInvalidWorkingDir
+		}
+		return runPathScope{Registry: registry, WorkingDirAbs: workingDir}, nil
+	}
 	if registry == nil {
 		var err error
 		registry, err = filesystemscope.NewDefaultRegistry(r.agentHomeDir)

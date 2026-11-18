@@ -287,7 +287,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		runtime:      runtimeMgr,
 	}
 
-	automationStore, err := automation.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "workflows.sqlite"))
+	automationStore, err := automation.OpenWithSourceScope(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "workflows.sqlite"), scope)
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()

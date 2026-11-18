@@ -80,6 +80,17 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 	if err != nil {
 		return ThreadView{}, err
 	}
+	projectDir := th.WorkingDir
+	w, _, err := workspaceForAutomationThread(ctx, s.automation, th.ThreadID)
+	if err != nil {
+		return ThreadView{}, err
+	}
+	if w != nil {
+		projectDir = ""
+		if w.attempt != "" {
+			workingDir = w.attempt
+		}
+	}
 	reasoningSelection, err := parseStoredReasoningSelection(th.ReasoningSelectionJSON)
 	if err != nil {
 		return ThreadView{}, err
@@ -94,7 +105,7 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 		ModelID:            strings.TrimSpace(th.ModelID),
 		PermissionType:     permissionTypeString(permissionType),
 		WorkingDir:         workingDir,
-		ProjectDir:         th.WorkingDir,
+		ProjectDir:         projectDir,
 		RunStatus:          string(RunStateIdle),
 		ReasoningSelection: reasoningSelection,
 		// Model capability is live catalog state. Read projections preserve the

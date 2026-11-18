@@ -37,6 +37,6 @@ export function AutomationTemplateParameters(props: {
       </form>
     </Show>
     <Show when={props.hasFile && (props.slot.kind === 'source' || props.slot.kind === 'file')}><button class="automation-slot-action" type="button" onClick={() => props.browse('file')}><FileText size={16}/>{copy().chooseFile}<ChevronRight size={14}/></button></Show>
-    <Show when={props.hasDirectory && ['source', 'directory', 'output'].includes(props.slot.kind)}><button class="automation-slot-action" type="button" onClick={() => props.browse('directory')}><FolderOpen size={16}/>{copy().chooseDirectory}<ChevronRight size={14}/></button></Show>
+    <Show when={props.hasDirectory && ['source', 'directory'].includes(props.slot.kind)}><button class="automation-slot-action" type="button" onClick={() => props.browse('directory')}><FolderOpen size={16}/>{copy().chooseDirectory}<ChevronRight size={14}/></button></Show>
   </>;
 }

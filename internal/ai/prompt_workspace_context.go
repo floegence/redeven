@@ -67,6 +67,9 @@ func collectPromptWorkspaceContext(ctx context.Context, r *run, permission Flowe
 		return workspace
 	}
 	ruleDirectory := workspace.Environment.WorkingDir
+	if r.isolatedAutomation {
+		return workspace
+	}
 	if r.stateDir != "" && r.threadID != "" {
 		state, err := filepath.EvalSymlinks(r.stateDir)
 		if err != nil {
@@ -109,6 +112,9 @@ func collectPromptEnvironmentFacts(r *run, permission FlowerPermissionType) prom
 		}
 	}
 	out.Shell = strings.TrimSpace(r.shell)
+	if r.isolatedAutomation {
+		out.AgentHomeDir, out.Shell = "", ""
+	}
 	out.PermissionType = permission
 	out.SubagentDelegation = r.allowSubagentDelegate
 	return out
@@ -244,7 +250,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 	if threadID := strings.TrimSpace(r.threadID); threadID != "" {
 		runtimeLines = append(runtimeLines, "Current thread ID: "+threadID)
 	}
-	if r.stateDir != "" && r.threadID != "" {
+	if !r.isolatedAutomation && r.stateDir != "" && r.threadID != "" {
 		space, err := r.prepareTaskFilesContext(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("%w: task files: %v", flruntime.ErrModelContextUnavailable, err)

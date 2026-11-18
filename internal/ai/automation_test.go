@@ -95,7 +95,7 @@ func TestAutomationDesignerReportsIncompleteDraftAtModelBoundary(t *testing.T) {
 	defer store.Close()
 	meta := testSendTurnMeta()
 	owner, _ := automation.OwnerFromSession(meta)
-	d := automation.Definition{Format: automation.FlowFormat, Title: "Draft", Goal: strings.Repeat("Design arbitrary work. ", 400), Model: "test/model", WorkingDirectory: t.TempDir(), MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "start", Title: "Start", Kind: "trigger", DependsOn: []string{}}}}
+	d := automation.Definition{Format: automation.FlowFormat, Title: "Draft", Goal: strings.Repeat("Design arbitrary work. ", 400), Model: "test/model", MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "start", Title: "Start", Kind: "trigger", DependsOn: []string{}}}}
 	raw, _ := json.Marshal(d)
 	if automation.ValidateOutput(json.RawMessage(automation.DefinitionSchema), raw) == nil {
 		t.Fatal("model-facing schema accepts a trigger without its configuration")

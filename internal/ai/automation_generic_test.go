@@ -91,7 +91,7 @@ func testAutomationFixedToolBoundary(t *testing.T, changed, failedTail bool) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	d := automation.Definition{Format: automation.FlowFormat, Title: "Write evidence", Goal: "Persist arbitrary intermediate files", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 1, TimeoutSeconds: 30, References: []automation.Reference{{ID: "style", Label: "Editorial guidance", Kind: "text", Mode: "fixed", Value: "Keep observed evidence separate from assumptions."}}, Nodes: []automation.Node{{ID: "write", Title: "Write evidence", Kind: "task", Tool: "file_write", Parameters: json.RawMessage(args)}}}
+	d := automation.Definition{Format: automation.FlowFormat, Title: "Write evidence", Goal: "Persist arbitrary intermediate files", Model: "openai/gpt-5-mini", MaxConcurrent: 1, TimeoutSeconds: 30, References: []automation.Reference{{ID: "style", Label: "Editorial guidance", Kind: "text", Mode: "fixed", Value: "Keep observed evidence separate from assumptions."}}, Nodes: []automation.Node{{ID: "write", Title: "Write evidence", Kind: "task", Tool: "file_write", Parameters: json.RawMessage(args)}}}
 	flow, err := store.Create(t.Context(), owner, "create", d)
 	if err != nil {
 		t.Fatal(err)
@@ -137,8 +137,8 @@ func testAutomationFixedToolBoundary(t *testing.T, changed, failedTail bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if thread.WorkingDir == attempt.Directory || thread.WorkingDir == d.WorkingDirectory {
-		t.Fatal("execution borrowed a project or attempt cwd")
+	if thread.WorkingDir != attempt.Directory || thread.WorkingDir == d.WorkingDirectory {
+		t.Fatal("execution did not use its attempt cwd")
 	}
 	data, err := os.ReadFile(filepath.Join(thread.WorkingDir, "intermediate.txt"))
 	if changed {
@@ -204,6 +204,26 @@ func TestAutomationDesignerReopenRetainsBoundThreadSettings(t *testing.T) {
 	}
 	if err = svc.SetThreadPermissionType(t.Context(), meta, first.ThreadID, string(FlowerPermissionFullAccess)); err != nil {
 		t.Fatal(err)
+	}
+	if first.ProjectDir != "" || first.WorkingDir == opts.AgentHomeDir {
+		t.Fatal("designer inherited a project directory")
+	}
+	settings, err := svc.threadsDB.GetThreadSettings(t.Context(), meta.EndpointID, first.ThreadID)
+	if err != nil || settings.WorkingDir != "" {
+		t.Fatal("a project directory was persisted", err)
+	}
+	admitted, err := svc.workspaceForAdmission(t.Context(), meta, SendUserTurnRequest{ThreadID: first.ThreadID, Options: RunOptions{PermissionType: string(FlowerPermissionFullAccess)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := collectPromptEnvironmentFacts(admitted, FlowerPermissionFullAccess)
+	if facts.WorkingDir != first.WorkingDir || facts.AgentHomeDir != "" || len(facts.FilesystemRoots) != 1 || facts.FilesystemRoots[0].Path != first.WorkingDir {
+		t.Fatal("ambient workspace in model context", facts)
+	}
+	for _, tool := range []string{"terminal_exec", "computer_exec", "subagent_manage"} {
+		if err := admitted.authorizeAutomationTool(t.Context(), tool); err == nil {
+			t.Fatal("designer allowed unconfined tool", tool)
+		}
 	}
 	d.Title = "Revised workflow"
 	if _, err = store.Save(t.Context(), owner, flow.ID, flow.Revision, d); err != nil {

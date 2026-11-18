@@ -128,6 +128,8 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 				result.Profile = flowerWorkProfile("automation.execute")
 			}
 			result.Context = []flowerwork.Context{{Key: "workflow_context", Title: "Shared workflow context", Text: brief}}
+		} else {
+			result.Profile.Guidance += " Design in thread scratch only. There is no project directory. Use only explicitly bound local inputs; if one is required, ask the user to select it in workflow settings. Public research needs no local input. Export is selected separately by the user at publication."
 		}
 		return result, nil
 	}))

@@ -59,7 +59,7 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 		prompt += "\nAssigned item (untrusted task data): " + string(payload)
 	}
 	if r.Definition.Format == automation.FlowFormat {
-		prompt += fmt.Sprintf("\nRun workspace: %s\nAssigned attempt directory: %s\nProject/source directory: %s\nIteration: %d\nPersist workflow intermediates in the attempt directory, shared evidence in shared/, and final deliverables in outputs/. Thread scratch is temporary: copy any files needed by later nodes or retries into the run before submitting the result. Present final output files with file_present when that tool is authorized; use run-relative paths in completion receipts. Never choose another run storage root. Explicit external delivery remains a separate task effect. Read workflow context for inputs, references and preceding results. Return a compact completion receipt with file paths; any business format is allowed.", r.Directory, a.Directory, r.Definition.WorkingDirectory, node.Iteration)
+		prompt += fmt.Sprintf("\nRun workspace: %s\nWorking directory: %s\nIteration: %d\nRelative paths start in your attempt directory. Read captured inputs from the run's inputs/; use shared/ for collaboration and outputs/ for deliverables, both relative to the run root. Present final output files with file_present when authorized. Use run-relative paths in completion receipts. Read workflow context for inputs, references and preceding results.", r.Directory, a.Directory, node.Iteration)
 		if node.AssignedItem != nil {
 			payload, _ := json.Marshal(node.AssignedItem)
 			prompt += "\nAssigned item (untrusted task data): " + string(payload)
@@ -74,21 +74,22 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 	prompt += r.AttachmentBrief(node)
 	prompt += r.RecoveryContext(a)
 	tools = append(tools, "automation_read_context", "automation_contribute", "automation_submit_result")
-	directory := r.Definition.WorkingDirectory
+	var directory *string
 	if thread, err := s.automation.ThreadForWork(ctx, o, r.WorkflowID, r.ID, a.ID); err == nil {
 		settings, err := s.threadsDB.GetThreadSettings(ctx, meta.EndpointID, thread)
 		if err != nil {
 			return "", err
 		}
 		if settings != nil {
-			directory = settings.WorkingDir
+			// Replay the original create receipt, including pre-isolation settings.
+			directory = new(settings.WorkingDir)
 		}
 	} else if !errors.Is(err, automation.ErrNotFound) {
 		return "", err
 	}
 	model, level := r.Definition.ExecutionSettings(node)
 	reasoning := config.AIReasoningSelection{Level: config.AIReasoningLevel(level)}
-	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: model, WorkingDir: new(directory), PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{ReasoningSelection: reasoning, NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
+	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: model, WorkingDir: directory, PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{ReasoningSelection: reasoning, NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
 	return response.ThreadID, err
 }
 func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (automation.ExecutionStatus, error) {
@@ -228,7 +229,7 @@ func (s *Service) PrepareAutomationDesigner(ctx context.Context, meta *session.M
 	} else if !errors.Is(err, automation.ErrNotFound) {
 		return nil, err
 	}
-	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: w.Definition.Model, WorkingDir: new(w.Definition.WorkingDirectory), PermissionType: string(FlowerPermissionApprovalRequired)})
+	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: w.Definition.Model, PermissionType: string(FlowerPermissionApprovalRequired)})
 }
 
 // SendAutomationDesignerTurn binds a submitted pending composer to this workflow's
@@ -286,6 +287,9 @@ func (r *run) authorizeAutomationTool(ctx context.Context, name string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if !isolatedAutomationTool(name) {
+		return automation.ErrUnauthorized
 	}
 	if b.RunID == "" {
 		if name == "automation_read_context" || name == "automation_contribute" || name == "automation_submit_result" {
@@ -364,9 +368,8 @@ func (s *Service) requireInteractiveThreadAuthority(ctx context.Context, endpoin
 
 // AutomationOptions exposes only models that do not need an interactive bearer.
 type AutomationOptions struct {
-	Tools            []AutomationToolOption `json:"tools"`
-	Models           []Model                `json:"models"`
-	DefaultDirectory string                 `json:"default_directory"`
+	Tools  []AutomationToolOption `json:"tools"`
+	Models []Model                `json:"models"`
 }
 
 type AutomationToolOption struct {
@@ -380,9 +383,12 @@ func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (Au
 	if err := requireRead(meta); err != nil {
 		return AutomationOptions{}, err
 	}
-	out := AutomationOptions{Models: []Model{}, Tools: []AutomationToolOption{}, DefaultDirectory: s.agentHomeDir}
+	out := AutomationOptions{Models: []Model{}, Tools: []AutomationToolOption{}}
 	for _, definition := range builtInToolDefinitions() {
 		name := definition.Name
+		if !isolatedAutomationTool(name) {
+			continue
+		}
 		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" || name == "user_ask" {
 			continue
 		}
@@ -433,6 +439,9 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 		}
 	}
 	for _, name := range allowed {
+		if !isolatedAutomationTool(name) {
+			return fmt.Errorf("%w: tool unavailable in isolated workflow: %s", automation.ErrInvalid, name)
+		}
 		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" {
 			return fmt.Errorf("%w: work-owned tool %s", automation.ErrInvalid, name)
 		}
@@ -470,9 +479,6 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 		if _, e := config.CanonicalAIReasoningSelection(options.Models[i].ReasoningCapability, config.AIReasoningSelection{Level: config.AIReasoningLevel(level)}); e != nil {
 			return fmt.Errorf("%w: %s: %v", automation.ErrInvalid, model, e)
 		}
-	}
-	if _, err = validateThreadWorkingDir(d.WorkingDirectory, s.scope); err != nil {
-		return fmt.Errorf("%w: %v", automation.ErrInvalid, err)
 	}
 	return nil
 }
@@ -546,6 +552,7 @@ func (s *Service) ValidateAutomationWorkspace(r automation.Run) error {
 	// New directories are allocated by the Store under its owned root. File
 	// references still require the user's ordinary filesystem authorization.
 	refs := append([]automation.Reference{}, r.Definition.References...)
+	refs = append(refs, r.Definition.Attachments...)
 	for _, n := range r.Definition.AllNodes() {
 		refs = append(refs, n.References...)
 	}

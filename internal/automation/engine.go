@@ -317,7 +317,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 			return err
 		}
 	}
-	if r.Definition.Format == FlowFormat {
+	if r.Directory != "" || r.Definition.Format == FlowFormat {
 		if err = e.Store.prepareWorkspace(ctx, o, r); err != nil {
 			_, saveErr := e.Store.UpdateRun(ctx, o, id, func(current *Run) error {
 				current.Status = "blocked"
@@ -523,7 +523,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 			if err != nil {
 				return err
 			}
-			if r.Definition.Format == FlowFormat {
+			if r.Directory != "" || r.Definition.Format == FlowFormat {
 				var prepareErr error
 				r, a, prepareErr = e.Store.prepareAttempt(ctx, o, r, a, n)
 				if prepareErr != nil {
@@ -578,6 +578,17 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 		}
 	}
 	if all {
+		if complete && r.Definition.Format == FlowFormat {
+			g, err := e.Store.GrantVersion(ctx, o, r.WorkflowID, r.DefinitionVersion)
+			if err != nil {
+				return err
+			}
+			if g.ExportDirectory != "" {
+				if err = e.Store.exportOutputs(ctx, o, r, g.ExportDirectory); err != nil {
+					return err
+				}
+			}
+		}
 		_, err = e.Store.UpdateRun(ctx, o, id, func(r *Run) error {
 			r.Status = "completed"
 			if !complete {

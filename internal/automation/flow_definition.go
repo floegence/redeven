@@ -124,9 +124,6 @@ func (d Definition) validateFlow() []ValidationIssue {
 				if !filepath.IsAbs(v.Value) {
 					add(id, "references", "absolute_path_required")
 				}
-				if v.Kind == "directory" && v.Mode != "latest" {
-					add(id, "references", "invalid_mode")
-				}
 			case "url":
 				u, e := url.Parse(v.Value)
 				if e != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {

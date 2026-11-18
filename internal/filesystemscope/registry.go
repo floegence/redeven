@@ -178,6 +178,29 @@ func NewDefaultRegistry(homeDir string) (*Registry, error) {
 	return NewRegistry(&config.Config{AgentHomeDir: homeDir})
 }
 
+// NewIsolatedRegistry has no ambient home, computer or configured project roots.
+// Its caller supplies verified, canonical managed directories, never model paths.
+func NewIsolatedRegistry(cwd string, roots []Root) (*Registry, error) {
+	r := &Registry{revision: 1, byID: map[string]Root{}}
+	for _, root := range roots {
+		real, err := pathutil.CanonicalizeExistingDirAbs(root.PathAbs)
+		if err != nil || real != root.PathAbs || root.ID == "" {
+			return nil, ErrPathOutsideScope
+		}
+		root.PathReal, root.Kind = real, RootKindCustom
+		r.roots = append(r.roots, root)
+		r.byID[root.ID] = root
+		if real == cwd {
+			r.defaultRootID = root.ID
+		}
+	}
+	if r.defaultRootID == "" {
+		return nil, ErrPathOutsideScope
+	}
+	sort.SliceStable(r.roots, func(i, j int) bool { return len(r.roots[i].PathReal) > len(r.roots[j].PathReal) })
+	return r, nil
+}
+
 func (r *Registry) HomePathAbs() string {
 	if r == nil {
 		return ""

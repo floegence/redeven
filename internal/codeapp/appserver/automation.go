@@ -365,9 +365,10 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "publish":
 				var req struct {
-					Revision  int64     `json:"revision"`
-					Tools     []string  `json:"tools"`
-					ExpiresAt time.Time `json:"expires_at"`
+					ExportDirectory string    `json:"export_directory,omitempty"`
+					Revision        int64     `json:"revision"`
+					Tools           []string  `json:"tools"`
+					ExpiresAt       time.Time `json:"expires_at"`
 				}
 				if e = decodePluginDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
@@ -403,6 +404,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					}
 				}
 				grant := automation.Grant{Enabled: true, Tools: req.Tools, ExpiresAt: req.ExpiresAt, Model: flow.Definition.Model, WorkingDirectory: flow.Definition.WorkingDirectory, Authority: automation.GrantAuthority{Namespace: meta.NamespacePublicID, App: meta.FloeApp, Read: meta.CanRead, Write: meta.CanWrite, Execute: meta.CanExecute}}
+				grant.ExportDirectory = req.ExportDirectory
 				v, e := g.automation.Publish(r.Context(), o, id, req.Revision, grant)
 				writeAutomation(w, v, e)
 				return true

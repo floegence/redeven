@@ -49,6 +49,7 @@ type EditOperation struct {
 	Destination *EditDestination `json:"destination,omitempty"`
 }
 type EditRequest struct {
+	designer         bool
 	restoreVersion   int64
 	undoOf           string
 	RequestID        string          `json:"request_id"`
@@ -558,6 +559,11 @@ func applyEdit(root map[string]any, op EditOperation, internal bool) ([]EditOper
 func (s *Store) Edit(ctx context.Context, o Owner, id string, req EditRequest) (EditReceipt, error) {
 	return s.edit(ctx, o, id, req, false, "")
 }
+
+func (s *Store) EditAsDesigner(ctx context.Context, o Owner, id string, req EditRequest) (EditReceipt, error) {
+	req.designer = true
+	return s.Edit(ctx, o, id, req)
+}
 func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, internal bool, fingerprint string) (EditReceipt, error) {
 	if !identityPattern.MatchString(req.RequestID) || req.ExpectedRevision < 1 || len(req.Summary) > 2000 || len(req.Operations) == 0 || len(req.Operations) > maxEditOperations || len(jsonText(req)) > maxEditBytes {
 		return EditReceipt{}, ErrInvalid
@@ -597,8 +603,11 @@ func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, i
 	for i, op := range req.Operations {
 		// Retained undo receipts may contain the retired placement field.
 		// Their business edits remain usable without restoring physical roots.
-		if internal && len(op.Target.NodePath) == 0 && op.Path == "/output_directory" {
+		if internal && len(op.Target.NodePath) == 0 && (op.Path == "/output_directory" || op.Path == "/working_directory") {
 			continue
+		}
+		if len(op.Target.NodePath) == 0 && op.Path == "/working_directory" {
+			return EditReceipt{}, ErrInvalid
 		}
 		undo, e := applyEdit(root, op, internal)
 		if e != nil {
@@ -611,6 +620,24 @@ func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, i
 		return EditReceipt{}, fmt.Errorf("%w: %s", ErrInvalid, err)
 	}
 	preserveUnchangedJSON(w.Definition, &definition)
+	if req.designer {
+		// Linking an existing selection is fine. Only the user can bind a new
+		// local source or change its capture mode through the canvas.
+		type source struct{ kind, path, mode string }
+		owned := map[source]bool{}
+		for _, refs := range definitionReferences(w.Definition) {
+			for _, r := range refs {
+				owned[source{r.Kind, r.Value, r.Mode}] = true
+			}
+		}
+		for _, refs := range definitionReferences(definition) {
+			for _, r := range refs {
+				if (r.Kind == "file" || r.Kind == "directory") && !owned[source{r.Kind, r.Value, r.Mode}] {
+					return EditReceipt{}, fmt.Errorf("add the local input in workflow settings first: %w", ErrUnauthorized)
+				}
+			}
+		}
+	}
 	if err = validateDraftChange(w, definition); err != nil {
 		return EditReceipt{}, err
 	}
@@ -685,6 +712,9 @@ func pointerKey(key string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(key, "~", "~0"), "/", "~1")
 }
 func DiffDefinitions(before, after Definition) []DefinitionChange {
+	if before.Format == FlowFormat && after.Format == FlowFormat {
+		before.WorkingDirectory, after.WorkingDirectory = "", ""
+	}
 	before.OutputDirectory = ""
 	after.OutputDirectory = ""
 	out := []DefinitionChange{}

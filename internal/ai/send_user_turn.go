@@ -464,6 +464,9 @@ func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta,
 		SessionMeta: &metaCopy, EndpointID: strings.TrimSpace(meta.EndpointID), ThreadID: strings.TrimSpace(req.ThreadID),
 		NoUserInteraction: req.Options.NoUserInteraction, FloretThreadRuntime: s.threadRuntime, SkillManager: skills, MCPManager: mcp,
 	})
+	if err := r.bindAutomationWorkspace(ctx); err != nil {
+		return nil, err
+	}
 	r.pluginFlower, err = s.preparePluginFlowerRun(ctx, meta, req.ThreadID, req.ClientRequestID)
 	if err != nil {
 		return nil, err

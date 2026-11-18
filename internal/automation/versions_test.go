@@ -87,7 +87,7 @@ func TestVersionHistoryRestoreAndUndoPreservePublications(t *testing.T) {
 	}
 	undone, _ := s.Get(ctx, testOwner, w.ID)
 	d.Goal = independent.Goal
-	if jsonText(undone.Definition) != jsonText(d) {
+	if jsonText(undone.Definition) != jsonText(d.withNodeArray()) {
 		t.Fatal("prior draft lost", undone.Definition)
 	}
 	kept, _ := s.Publication(ctx, testOwner, w.ID, 1)

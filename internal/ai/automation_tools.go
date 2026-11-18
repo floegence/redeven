@@ -63,7 +63,7 @@ func (r *run) execAutomationTool(ctx context.Context, meta *session.Meta, name s
 		if err := decodeAutomationEditArgs(args, &req); err != nil {
 			return nil, err
 		}
-		receipt, err := r.host.automation.Edit(ctx, o, w.ID, req)
+		receipt, err := r.host.automation.EditAsDesigner(ctx, o, w.ID, req)
 		if err != nil {
 			return nil, err
 		}

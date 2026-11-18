@@ -14,6 +14,7 @@ import './automation-creation.css';
 
 export type GalleryHost = {
   storageKey: string; directory: string; galleryEnabled?: boolean;
+  onInputSelected?: (kind: 'file' | 'directory', path: string) => void;
   selectFile?: (dir: string, accept: (path: string) => void) => void;
   selectDirectory?: (dir: string, accept: (path: string) => void, purpose: 'prompt') => void;
 };
@@ -66,7 +67,7 @@ export function AutomationTemplateGallery(props: GalleryHost & {
       const editor = event.target;
       if (!(editor instanceof HTMLTextAreaElement) || !props.enabled || editor.value !== draft()?.text || editor.selectionStart !== editor.selectionEnd) return;
       if (event instanceof KeyboardEvent ? !(event.altKey && event.key === 'ArrowDown') : event.detail !== 1) return;
-      const slot = draft()?.slots?.find(s => editor.selectionStart >= s.start && editor.selectionStart < s.end);
+      const slot = draft()?.slots?.find(s => s.kind !== 'output' && editor.selectionStart >= s.start && editor.selectionStart < s.end);
       if (!slot) return;
       const rect = editor.getBoundingClientRect();
       const anchor = document.createElement('span');
@@ -118,6 +119,7 @@ export function AutomationTemplateGallery(props: GalleryHost & {
     const text = before.text.slice(0, slot.start + 1) + value + before.text.slice(slot.end - 1);
     batch(() => {
       if (!props.replace?.(before.text, text)) return;
+      if (pathType && slot.kind !== 'output') props.onInputSelected?.(pathType, value);
       const next = editPrompt(before, text);
       if (pathType) next.slots = next.slots?.map(s => s.start === slot.start ? { ...s, pathType } : s);
       revision++; persist(id, next); setMenu(undefined); setBeforeReset(undefined);
@@ -144,7 +146,7 @@ export function AutomationTemplateGallery(props: GalleryHost & {
   });
   return <>
     <Show when={active()}><div class="automation-template-values">
-      <For each={draft()?.slots}>{slot => { const Icon = parameterIcons[slot.kind]; return <button type="button" data-parameter={slot.kind} data-offset={slot.start} aria-expanded={menu()?.slot === slot}
+      <For each={draft()?.slots?.filter(slot => slot.kind !== 'output')}>{slot => { const Icon = parameterIcons[slot.kind]; return <button type="button" data-parameter={slot.kind} data-offset={slot.start} aria-expanded={menu()?.slot === slot}
         onClick={e => setMenu(menu()?.slot === slot ? undefined : { slot, button: e.currentTarget })}><Icon size={13}/><span>{props.text.slice(slot.start + 1, slot.end - 1)}</span><ChevronDown size={11}/></button>; }}</For>
     </div></Show>
     <section class="automation-template-shelf" aria-label={copy().library}>

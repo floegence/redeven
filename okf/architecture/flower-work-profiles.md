@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Flower work profiles and installed-plugin Agent work
 tags: [flower, ownership, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
@@ -11,7 +11,7 @@ Flower uses one owner-bound profile to adapt ordinary conversations, Tessiven, p
 
 # Contract
 
-flowerwork resolves one owner-bound thread profile: plugin authoring, Tessiven design, workflow design/execution or plugin analysis. Profiles supply guidance, tools, skills, result contracts and context references. Product stores retain lifecycle; Floret retains history, without a parallel ledger. Ordinary chats expose no owner-specific tools. All profiles use the same [thread-owned default working directory](../ai/flower-task-files.md); domain source/output paths are explicit task targets, never the process startup directory.
+flowerwork resolves one owner-bound thread profile: plugin authoring, Tessiven design, workflow design/execution or plugin analysis. Profiles supply guidance, tools, skills, result contracts and context references. Product stores retain lifecycle; Floret retains history, without a parallel ledger. Ordinary chats expose no owner-specific tools. Designers and ordinary conversations use [thread-owned scratch](../ai/flower-task-files.md). Workflow execution uses its retained attempt directory; source data and external delivery require separate explicit bindings.
 
 One profile catalog drives tool scoping, model-visible skill discovery and explicit skill activation. A new declared capability needs no business-name branch in these selectors. Owner adapters still validate live domain ownership; declarations never grant permission. Resolve work once when collecting a model-context snapshot and fail closed on an unavailable or conflicting owner.
 

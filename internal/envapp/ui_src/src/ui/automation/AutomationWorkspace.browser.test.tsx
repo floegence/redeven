@@ -542,7 +542,7 @@ it("disables every editor input for a read-only viewer", async () => {
   await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Model", exact: true })).toBeDisabled();
   await expect.element(page.getByRole("textbox", { name: "Goal", exact: true })).toBeDisabled();
-  await expect.element(page.getByRole("textbox", { name: "Working directory", exact: true })).toBeDisabled();
+  expect(page.getByRole("textbox", { name: "Working directory", exact: true }).elements()).toHaveLength(0);
 });
 it("pauses an existing schedule while retaining an unsaved draft", async () => {
   state.schedule = {
@@ -570,7 +570,7 @@ it("pauses an existing schedule while retaining an unsaved draft", async () => {
     .element(page.getByRole("textbox", { name: "Instruction", exact: true }))
     .toHaveValue("Unsaved requirement");
 });
-it("restricts plugin analysis to host model and directory review", async () => {
+it("restricts plugin analysis to host model review", async () => {
   state.plugin = true;
   await mount();
   await expect
@@ -589,12 +589,11 @@ it("restricts plugin analysis to host model and directory review", async () => {
   await expect.element(page.getByRole("textbox", { name: "Goal", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Model", exact: true }).click();
   await page.getByRole("menuitem", { name: "Research model", exact: true }).click();
-  await page.getByRole("textbox", { name: "Working directory", exact: true }).fill("/review");
+  expect(page.getByRole("textbox", { name: "Working directory", exact: true }).elements()).toHaveLength(0);
   await page.getByText("Advanced settings", { exact: true }).click();
   await expect.element(page.getByRole("spinbutton", { name: "Concurrency", exact: true })).toBeDisabled();
   await page.getByRole("dialog", { name: "Workflow settings", exact: true }).getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved?.model).toBe("provider/research");
-  expect(state.saved?.working_directory).toBe("/review");
   expect(state.saved?.goal).toBe("Evidence from every source");
 });
 it("retains settings in the workflow draft and saves only explicit edits", async () => {
@@ -603,7 +602,7 @@ it("retains settings in the workflow draft and saves only explicit edits", async
   await page.getByRole("textbox", { name: "Goal", exact: true }).fill("A concise report with original sources");
   await page.getByRole("button", { name: "Model", exact: true }).click();
   await page.getByRole("menuitem", { name: "Research model", exact: true }).click();
-  await page.getByRole("textbox", { name: "Working directory", exact: true }).fill("/reports");
+  expect(page.getByRole("textbox", { name: "Working directory", exact: true }).elements()).toHaveLength(0);
   await page.getByText("Advanced settings", { exact: true }).click();
   await page.getByRole("spinbutton", { name: "Concurrency", exact: true }).fill("4");
   await page.getByRole("spinbutton", { name: "Timeout (seconds)", exact: true }).fill("1200");
@@ -612,7 +611,7 @@ it("retains settings in the workflow draft and saves only explicit edits", async
   expect(state.saved).toBeUndefined();
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  expect(state.saved).toMatchObject({ goal: "A concise report with original sources", model: "provider/research", working_directory: "/reports", max_concurrent: 4, timeout_seconds: 1200, allow_partial: true });
+  expect(state.saved).toMatchObject({ goal: "A concise report with original sources", model: "provider/research", max_concurrent: 4, timeout_seconds: 1200, allow_partial: true });
   await page.getByRole("button", { name: "Workflow settings", exact: true }).click();
   await expect.element(page.getByRole("textbox", { name: "Goal", exact: true })).toHaveValue("A concise report with original sources");
 });

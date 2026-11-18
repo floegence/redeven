@@ -30,6 +30,7 @@ import {
   Redo2,
   FileText,
   ChevronLeft,
+  FolderOutput,
   X,
   Check,
   ChevronDown,
@@ -199,8 +200,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [options, setOptions] = createSignal<{
     models: AutomationModel[];
     tools?: AuthorizationTool[];
-    default_directory: string;
-  }>({ models: [], default_directory: props.defaultDirectory ?? "" });
+  }>({ models: [] });
   const [extensionTools, setExtensionTools] = createSignal<AuthorizationTool[]>([]);
   const [extensionRevision, refreshExtensionTools] = createSignal(0);
   const workflowTools = createMemo(() => [...options().tools ?? [], ...extensionTools()]);
@@ -370,9 +370,10 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     ),
     [requirement, setRequirement] = createSignal("");
   let grantSequence = 0;
+  const [exportDirectory, setExportDirectory] = createSignal('');
   const [publicationReady, setPublicationReady] = createSignal(false);
   const [authorizationExpired, setAuthorizationExpired] = createSignal(false);
-  function openGrant() { grantSequence++; setPublicationReady(false); setPanel("grant"); }
+  function openGrant() { grantSequence++; setExportDirectory(''); setPublicationReady(false); setPanel("grant"); }
   function closeGrant() { grantSequence++; setPanel(""); }
   const [runInputOpen, setRunInputOpen] = createSignal(false);
   const [archiveTarget, setArchiveTarget] = createSignal<Workflow>();
@@ -659,9 +660,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     edit(d => { if (!scope().length) { change(d); return; } let nodes = d.nodes; let parent: FlowNode | undefined; for (const id of scope()) { parent = nodes.find(node => node.id === id); if (!parent) return; nodes = parent.steps ?? []; } const scoped = { ...d, nodes }; change(scoped); parent!.steps = scoped.nodes; });
   }
   function attachFile() {
-    const owner = flow()?.id, target = selectedCanvasID(), dir = draft()?.working_directory;
-    if (!canEdit() || !owner || !dir) return;
-    props.selectFile?.(dir, value => {
+    const owner = flow()?.id, target = selectedCanvasID();
+    if (!canEdit() || !owner) return;
+    props.selectFile?.('', value => {
       if (!value || disposed || flow()?.id !== owner || !canEdit() || (draft()?.attachments?.length ?? 0) >= 32) return;
       const id = crypto.randomUUID();
       edit(d => {
@@ -885,7 +886,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     await refreshList(signal);
   }
   async function create(starter: Starter = "blank", prompt?: string) {
-    const definition = starterDefinition(t, options().models[0]?.id ?? "", options().default_directory);
+    const definition = starterDefinition(t, options().models[0]?.id ?? "");
     const retained = starter === 'blank' ? readUIStorageJSON<RetainedStarter | null>(starterKey('blank'), null) : null;
     const requestID = crypto.randomUUID();
     const session = retained?.session ?? { kind: starter === 'blank' ? starter : `${starter}:${requestID}`, request_id: requestID };
@@ -1145,7 +1146,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (!current || disposed || flow()?.id !== owner.id || sequence !== grantSequence) return;
     if (dirty() || reviewed !== JSON.stringify(draft()) || !props.canWrite) throw new Error(t("dirty"));
     try {
-      await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt });
+      await request<{ version: number }>(`/workflows/${current.id}/publish`, { revision: current.revision, tools, expires_at: expiresAt, export_directory: exportDirectory() || undefined });
     } catch (error) {
       if (error instanceof LocalApiError && error.code === "AUTOMATION_CONFLICT") setConflict(true);
       throw error;
@@ -2278,7 +2279,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               <div class="automation-editor">
                 <AutomationWorkflowSettings definition={draft()!} models={options().models}
                   canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
-                  onEdit={edit} selectDirectory={props.selectDirectory}
+                  onEdit={edit}
                   onFlower={() => { setInspector(""); void action(design); }} />
                 <Show when={!flow()?.plugin}><Button size="sm" variant="outline" disabled={!ready() || busy() || (!!starterSession() && !canEdit())} onClick={() => void action(async () => {
                   const owner = starterSession() ? await save() : flow();
@@ -2296,7 +2297,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}
               galleryEnabled={ready() && props.canWrite && !busy() && !autoSubmitFlower() && !starterSession()?.kind.startsWith('guided:')}
-              storageKey={props.storageKey} directory={draft()?.working_directory || options().default_directory}
+              storageKey={props.storageKey} directory=""
+              onInputSelected={(kind, value) => edit(d => { if (!d.references?.some(ref => ref.value === value && ref.kind === kind)) d.references = [...d.references ?? [], {id: crypto.randomUUID(), kind, mode: kind === 'file' ? 'fixed' : 'latest', label: value.split('/').at(-1) || value, value}]; })}
               selectFile={props.selectFile} selectDirectory={props.selectDirectory}
               onDraftPresence={present => { const session = starterSession(); if (present && session) writeUIStorageJSON(starterKey(session.kind), { session, definition: draft() }); }}
               onChanged={designerAccepted()} renderSurface={props.renderFlower!}
@@ -2423,10 +2425,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                             "—"}
                         </dd>
                       </div>
-                      <div>
-                        <dt>{t("directory")}</dt>
-                        <dd>{draft()?.working_directory || "—"}</dd>
-                      </div>
                     </dl>
                     <Button
                       variant="ghost"
@@ -2449,6 +2447,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       />
                     </Field>
                     <Show when={!flow()?.plugin}>
+                      <Show when={props.selectDirectory && draft()?.format === 2}>
+                        <div class="automation-property-field"><span>{automationStudioMessages[i18n.locale()].exportFolder}</span>
+                          <div class="flex min-w-0 items-center gap-2"><Button variant="ghost" size="sm" class="min-w-0" title={exportDirectory()} onClick={() => {
+                            const sequence = grantSequence, owner = flow()?.id;
+                            props.selectDirectory?.(exportDirectory(), path => { if (path && sequence === grantSequence && flow()?.id === owner && panel() === 'grant') setExportDirectory(path); });
+                          }}><FolderOutput size={15}/><span class="truncate">{exportDirectory() || automationStudioMessages[i18n.locale()].chooseDirectory}</span></Button>
+                          <Show when={exportDirectory()}><Button variant="ghost" size="icon" aria-label={t('remove')} onClick={() => setExportDirectory('')}><X size={14}/></Button></Show></div>
+                        </div>
+                      </Show>
                       <AutomationAuthorization tools={workflowTools()} selected={allowedTools().split(",").map(value => value.trim()).filter(Boolean)}
                         disabled={!props.canWrite || busy()} locale={i18n.locale()} t={t} onChange={tools => setAllowedTools(tools.join(", "))} />
                     </Show>

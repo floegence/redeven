@@ -16,9 +16,7 @@
     "model": {
       "type": "string"
     },
-    "working_directory": {
-      "type": "string"
-    },
+    "working_directory": { "const": "", "deprecated": true, "description": "Omit. Workspace placement belongs to the host." },
     "nodes": {
       "type": "array",
       "minItems": 1,
@@ -91,7 +89,6 @@
     "title",
     "goal",
     "model",
-    "working_directory",
     "nodes",
     "max_concurrent",
     "timeout_seconds",

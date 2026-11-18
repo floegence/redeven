@@ -49,7 +49,7 @@ type Definition struct {
 	Title            string          `json:"title"`
 	Goal             string          `json:"goal"`
 	Model            string          `json:"model"`
-	WorkingDirectory string          `json:"working_directory"`
+	WorkingDirectory string          `json:"working_directory"` // Historical wire field; an empty value preserves creation request hashes.
 	Nodes            []Node          `json:"nodes"`
 	MaxConcurrent    int             `json:"max_concurrent"`
 	TimeoutSeconds   int             `json:"timeout_seconds"`
@@ -59,6 +59,9 @@ type Definition struct {
 // Empty drafts are valid, but their persisted and public node collection must
 // remain an array. Keep this separate from the original creation request hash.
 func (d Definition) withNodeArray() Definition {
+	if d.Format == FlowFormat {
+		d.WorkingDirectory = ""
+	}
 	if d.Nodes == nil {
 		d.Nodes = []Node{}
 	}
@@ -302,13 +305,14 @@ type GrantAuthority struct {
 	Execute   bool   `json:"execute"`
 }
 type Grant struct {
-	Authority GrantAuthority `json:"authority"`
+	ExportDirectory string         `json:"export_directory,omitempty"`
+	Authority       GrantAuthority `json:"authority"`
 
 	Revision         int64     `json:"revision"`
 	Enabled          bool      `json:"enabled"`
 	Tools            []string  `json:"tools"`
 	Model            string    `json:"model"`
-	WorkingDirectory string    `json:"working_directory"`
+	WorkingDirectory string    `json:"working_directory,omitempty"`
 	ExpiresAt        time.Time `json:"expires_at"`
 }
 

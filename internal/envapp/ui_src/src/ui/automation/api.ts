@@ -48,7 +48,7 @@ export type Definition = {
   title: string;
   goal: string;
   model: string;
-  working_directory: string;
+  working_directory?: string; // Historical definitions only.
   nodes: FlowNode[];
   max_concurrent: number;
   timeout_seconds: number;

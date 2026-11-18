@@ -61,6 +61,9 @@ func (r *run) toolAttachmentMaterialize(ctx context.Context, meta *session.Meta,
 	if err != nil {
 		return nil, err
 	}
+	if r.isolatedAutomation {
+		space.Scratch = r.workingDir
+	}
 	result, err := materializeAttachment(ctx, space, reader, name, mime, size, digest)
 	if err != nil {
 		return nil, err

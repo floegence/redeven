@@ -1627,6 +1627,9 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		TargetResolver:     targetResolver, InteractionSafetyGate: interactionSafetyGate,
 		PublishComputerFrame: func(frame FlowerComputerFrame) { _ = s.PublishFlowerComputerFrame(metaRef, frame) },
 	})
+	if err := builder.bindAutomationWorkspace(context.Background()); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(settings.ParentThreadID) != "" {
 		builder.subagentDepth = 1
 		builder.allowSubagentDelegate = false

@@ -85,7 +85,7 @@ func (r *run) attachTurnRules(ctx context.Context, input *flruntime.TurnInput) e
 		return err
 	}
 	input.ModelContextSnapshot = snapshot
-	if r.pluginFlower != nil {
+	if r.pluginFlower != nil || r.isolatedAutomation {
 		return nil
 	}
 	var docs []ruleDocument
@@ -234,6 +234,9 @@ func (state *activeRuleScope) observe(docs []ruleDocument, page *FileReadResult)
 }
 
 func (r *run) targetRuleDiscovery(ctx context.Context, dir string) (promptRepoRuleDiscovery, error) {
+	if r.isolatedAutomation {
+		return promptRepoRuleDiscovery{}, nil
+	}
 	for {
 		_, err := os.Stat(dir)
 		if err == nil {

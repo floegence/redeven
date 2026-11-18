@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import { Button, Checkbox } from "@floegence/floe-webapp-core/ui";
-import { ChevronDown, FolderOpen, Gauge, Timer } from "lucide-solid";
+import { ChevronDown, Gauge, Timer } from "lucide-solid";
 import { AutomationModelSettings, type AutomationModel } from './AutomationModelSettings';
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { AutomationReferences } from "./AutomationReferences";
@@ -14,7 +14,6 @@ export type AutomationWorkflowSettingsProps = {
   pluginLocked?: boolean;
   t: (key: string) => string;
   onEdit: (update: (draft: Definition) => void) => void;
-  selectDirectory?: (current: string, onSelect: (path: string) => void) => void;
   onFlower?: () => void;
 };
 
@@ -55,43 +54,6 @@ export function AutomationWorkflowSettings(props: AutomationWorkflowSettingsProp
       <div class="automation-settings-properties">
         <AutomationModelSettings definition={props.definition} models={props.models} label={props.t('model')} disabled={!props.canWrite} onChange={patch => props.onEdit(d => Object.assign(d, patch))}/>
 
-        <div class="automation-settings-property automation-settings-directory-property">
-          <span class="automation-settings-property-label">
-            <FolderOpen size={15} aria-hidden="true" />
-            {props.t("directory")}
-          </span>
-          <div class="automation-settings-directory">
-            <input
-              type="text"
-              aria-label={props.t("directory")}
-              title={props.definition.working_directory}
-              value={props.definition.working_directory}
-              spellcheck={false}
-              autocomplete="off"
-              disabled={!props.canWrite}
-              onInput={(event) => {
-                const value = event.currentTarget.value;
-                props.onEdit((draft) => { draft.working_directory = value; });
-              }}
-            />
-            <Show when={props.selectDirectory}>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="automation-settings-browse"
-                aria-label={props.t("directory")}
-                title={props.t("directory")}
-                disabled={!props.canWrite}
-                onClick={() => props.selectDirectory?.(
-                  props.definition.working_directory,
-                  (path) => props.onEdit((draft) => { draft.working_directory = path; }),
-                )}
-              >
-                <FolderOpen size={15} aria-hidden="true" />
-              </Button>
-            </Show>
-          </div>
-        </div>
       </div>
 
       <Show when={props.definition.format === 2}>

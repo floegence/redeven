@@ -32,6 +32,7 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 	if req.View != "changes" && req.Revision != 0 && req.Revision != w.Revision {
 		return nil, ErrConflict
 	}
+	w.Definition.WorkingDirectory = "" // Retired configuration is never designer context.
 	result := map[string]any{"workflow_id": w.ID, "revision": w.Revision, "format": w.Definition.Format, "validation": w.Definition.Validate()}
 	if req.View == "changes" {
 		if req.RequestID == "" {
@@ -158,7 +159,7 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 		result["next_offset"] = end
 		result["has_more"] = end < len(entries)
 		result["complete"] = req.Offset == 0 && end == len(entries)
-		result["definition_fields"] = map[string]any{"model": w.Definition.Model, "reasoning_level": w.Definition.ReasoningLevel, "attachments_count": len(w.Definition.Attachments), "working_directory": w.Definition.WorkingDirectory, "max_concurrent": w.Definition.MaxConcurrent, "timeout_seconds": w.Definition.TimeoutSeconds, "allow_partial": w.Definition.AllowPartial, "references_count": len(w.Definition.References), "goal_path": "/goal", "input_schema_path": "/input_schema"}
+		result["definition_fields"] = map[string]any{"model": w.Definition.Model, "reasoning_level": w.Definition.ReasoningLevel, "attachments_count": len(w.Definition.Attachments), "max_concurrent": w.Definition.MaxConcurrent, "timeout_seconds": w.Definition.TimeoutSeconds, "allow_partial": w.Definition.AllowPartial, "references_count": len(w.Definition.References), "goal_path": "/goal", "input_schema_path": "/input_schema"}
 	case "full":
 		if len(req.Target.NodePath) > 0 || req.Target.Member != nil || req.Path != "" || req.StartLine != 0 || req.LineCount != 0 {
 			return nil, ErrInvalid

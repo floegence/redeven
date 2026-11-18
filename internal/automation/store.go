@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/floegence/redeven/internal/filesystemscope"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,7 @@ import (
 )
 
 type Store struct {
+	sourceScope    *filesystemscope.Registry
 	processLock    *lockfile.Lock
 	pluginMu       sync.RWMutex
 	pluginValidate func(context.Context, capability.ExecutionBinding) error
@@ -41,6 +43,10 @@ var tables = []string{
 }
 
 func Open(path string) (*Store, error) {
+	return OpenWithSourceScope(path, nil)
+}
+
+func OpenWithSourceScope(path string, scope *filesystemscope.Registry) (*Store, error) {
 	if !filepath.IsAbs(path) {
 		return nil, ErrInvalid
 	}
@@ -97,6 +103,15 @@ func Open(path string) (*Store, error) {
 		if len(expected) > 0 {
 			return ErrInvalid
 		}
+		if version >= 8 {
+			var invalid int
+			if err := tx.QueryRow(`SELECT count(*) FROM workflows WHERE json_extract(body,'$.definition.format')=2 AND coalesce(json_extract(body,'$.definition.working_directory'),'')<>''`).Scan(&invalid); err != nil {
+				return err
+			}
+			if invalid != 0 {
+				return ErrInvalid
+			}
+		}
 		if version >= 7 {
 			var invalid int
 			if err := tx.QueryRow("SELECT count(*) FROM workflows WHERE json_type(body,'$.definition.output_directory') IS NOT NULL").Scan(&invalid); err != nil {
@@ -117,7 +132,7 @@ func Open(path string) (*Store, error) {
 		}
 		return nil
 	}
-	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 7, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
+	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 8, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 		for _, q := range []string{"ALTER TABLE grants RENAME TO grants_old", tables[2], "INSERT INTO grants(workflow_id,version,body) SELECT workflow_id,json_extract(body,'$.revision'),body FROM grants_old", "DROP TABLE grants_old"} {
 			if _, err := tx.Exec(q); err != nil {
 				return err
@@ -133,6 +148,15 @@ func Open(path string) (*Store, error) {
 		// Storage placement is host policy. Retain publications, admitted runs,
 		// edit receipts and request hashes as historical evidence.
 		_, err := tx.Exec("UPDATE workflows SET body=json_remove(body,'$.definition.output_directory') WHERE json_type(body,'$.definition.output_directory') IS NOT NULL")
+		return err
+	}}, {FromVersion: 7, ToVersion: 8, Apply: func(tx *sql.Tx) error {
+		// Mark old directory-bearing publications for review without rewriting any
+		// historical grant, snapshot, run, or idempotency receipt.
+		_, err := tx.Exec(`UPDATE workflows SET body=json_set(body,'$.published_revision',0) WHERE EXISTS (SELECT 1 FROM publications p WHERE p.workflow_id=workflows.id AND p.version=json_extract(workflows.body,'$.published_version') AND json_extract(p.body,'$.definition.format')=2 AND coalesce(json_extract(p.body,'$.definition.working_directory'),'')<>'')`)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE workflows SET body=json_remove(body,'$.definition.working_directory') WHERE json_extract(body,'$.definition.format')=2`)
 		return err
 	}}}, Initialize: func(tx *sql.Tx) error {
 		for _, s := range tables {
@@ -151,7 +175,7 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, e
 	}
-	store := &Store{db: db, processLock: processLock, workspaceRoot: filepath.Join(directory, "runs")}
+	store := &Store{db: db, processLock: processLock, workspaceRoot: filepath.Join(directory, "runs"), sourceScope: scope}
 	rows, err := db.Query(`SELECT id, json_extract(body, '$.directory') FROM runs WHERE coalesce(json_extract(body, '$.directory'), '') <> ''`)
 	if err == nil {
 		for rows.Next() {
@@ -334,7 +358,7 @@ func (s *Store) Publish(ctx context.Context, o Owner, id string, revision int64,
 		return Published{}, e
 	}
 	for _, n := range w.Definition.AllNodes() {
-		if (n.Kind == "agent" || n.Kind == "task" || n.Kind == "parallel") && (w.Definition.Model == "" || w.Definition.WorkingDirectory == "") {
+		if (n.Kind == "agent" || n.Kind == "task" || n.Kind == "parallel") && w.Definition.Model == "" {
 			return Published{}, ErrInvalid
 		}
 	}
@@ -343,6 +367,17 @@ func (s *Store) Publish(ctx context.Context, o Owner, id string, revision int64,
 	}
 	if err := w.validatePluginPublication(g); err != nil {
 		return Published{}, err
+	}
+	if g.ExportDirectory != "" {
+		if w.Plugin != nil || w.Definition.Format != FlowFormat {
+			return Published{}, ErrUnauthorized
+		}
+		dest, err := s.openExport(g.ExportDirectory)
+		if err != nil {
+			return Published{}, err
+		}
+		g.ExportDirectory = dest.Name()
+		dest.Close()
 	}
 	if len(g.Tools) > 128 {
 		return Published{}, ErrInvalid
@@ -354,11 +389,12 @@ func (s *Store) Publish(ctx context.Context, o Owner, id string, revision int64,
 		}
 		seen[tool] = true
 	}
-	if !g.ExpiresAt.After(time.Now()) || g.ExpiresAt.After(time.Now().Add(366*24*time.Hour)) || g.Model != w.Definition.Model || g.WorkingDirectory != w.Definition.WorkingDirectory {
+	if !g.ExpiresAt.After(time.Now()) || g.ExpiresAt.After(time.Now().Add(366*24*time.Hour)) || g.Model != w.Definition.Model || w.Definition.Format != FlowFormat && g.WorkingDirectory != w.Definition.WorkingDirectory {
 		return Published{}, ErrInvalid
 	}
 	if w.Definition.Format == FlowFormat {
-		if err := captureReferences(&w.Definition); err != nil {
+		w.Definition.WorkingDirectory, g.WorkingDirectory = "", ""
+		if err := s.captureReferences(ctx, &w.Definition); err != nil {
 			return Published{}, err
 		}
 	}
@@ -463,6 +499,7 @@ type RetryRequest struct {
 	Instruction string `json:"instruction"`
 }
 type Run struct {
+	ExportState       string          `json:"export_state,omitempty"`
 	Retries           []RetryRequest  `json:"retries,omitempty"`
 	Error             string          `json:"error,omitempty"`
 	Directory         string          `json:"directory,omitempty"`
@@ -581,6 +618,9 @@ func (s *Store) createRun(ctx context.Context, o Owner, id, request string, vers
 	if !errors.Is(e, sql.ErrNoRows) {
 		return Run{}, e
 	}
+	if p.Definition.Format == FlowFormat && p.Definition.WorkingDirectory != "" {
+		return Run{}, fmt.Errorf("review input sources and republish this workflow before running: %w", ErrConflict)
+	}
 	w, e = s.Get(ctx, o, id)
 	if e != nil {
 		return Run{}, e
@@ -602,8 +642,8 @@ func (s *Store) createRun(ctx context.Context, o Owner, id, request string, vers
 		return Run{}, admissionErr
 	}
 	r := Run{ID: runID, WorkflowID: id, DefinitionVersion: version, Definition: p.Definition, Revision: 1, ContextRevision: 1, Status: admitted, Purpose: purpose, TriggerID: request, ScheduledAt: at, CreatedAt: time.Now().UTC(), DeadlineAt: time.Now().UTC().Add(time.Duration(p.Definition.TimeoutSeconds) * time.Second), Attempts: []Attempt{}, Contributions: []Contribution{}, Artifacts: []Artifact{}}
+	r.Directory = filepath.Join(s.workspaceRoot, id, r.CreatedAt.Format("2006-01-02_150405")+"_"+runID)
 	if p.Definition.Format == FlowFormat {
-		r.Directory = filepath.Join(s.workspaceRoot, id, r.CreatedAt.Format("2006-01-02_150405")+"_"+runID)
 		r.Execution = append([]Node(nil), p.Definition.Nodes...)
 		r.Input = input
 		r.Entry = entry

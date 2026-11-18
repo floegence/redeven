@@ -71,6 +71,7 @@ func (s *Store) RestoreVersion(ctx context.Context, o Owner, id string, req Rest
 		return EditReceipt{}, err
 	}
 	p.Definition.OutputDirectory = "" // Retired host placement is never restored into an editable draft.
+	p.Definition.WorkingDirectory = ""
 	before := jsonValue(w.Definition).(map[string]any)
 	after := jsonValue(p.Definition).(map[string]any)
 	keys := map[string]bool{}

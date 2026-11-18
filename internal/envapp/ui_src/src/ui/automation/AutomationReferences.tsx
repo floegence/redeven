@@ -157,7 +157,7 @@ export function AutomationReferences(props: {
               onInput={(event) => update({ value: event.currentTarget.value })}
             />
           </label>
-          <Show when={editing()?.kind === "file"}>
+          <Show when={editing()?.kind === "file" || editing()?.kind === "directory"}>
             <AutomationChoice
               label={props.t("flow.fixed")}
               value={editing()?.mode ?? "fixed"}

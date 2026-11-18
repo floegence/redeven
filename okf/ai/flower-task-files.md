@@ -3,17 +3,17 @@ type: AI Runtime Contract
 title: Flower working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
-Every newly created Flower thread owns an independent default working directory in runtime state. Scratch retains working files across turns and is subject to explicit cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
+Every newly created Flower thread owns independent scratch in runtime state. Scratch retains working files across turns and is subject to explicit cleanup. Private roots confer no sibling authority and cwd only resolves paths. Files are discovered through authorized canonical results,never crawled or mirrored. Settings/upload claims publish transactionally under deletion admission; original filesystem policy remains authoritative.
 
 # Contract
 
 ## Placement and authority
 
-`StateDir/task-files/ThreadID/scratch` is the default process cwd and the single disposable thread workspace. Automation also advertises its retained run/attempt directories for durable workflow intermediates. New threads do not create a separate staging directory. Existing sibling `staging` files remain ordinary working files in place; no relocation changes historical paths. Ordinary chats, Tessiven, plugin creation, workflow designers/executors, children and Forks use the same host-owned placement. Create prepares the directories before publishing product settings. A complete `.workspace-owner` marker identifies the thread; `workspace_ready` distinguishes first preparation from lost or replaced storage. Missing directories, foreign markers and linked task roots fail without falling back to a project, Home or process cwd. Admission returns `THREAD_WORKSPACE_UNAVAILABLE` with localized recovery copy and the original unsent-message identity.
+`StateDir/task-files/ThreadID/scratch` is the default process cwd and the single disposable thread workspace. Workflow execution uses its retained attempt directory instead; its thread scratch is not the workflow cwd. New threads do not create a separate staging directory. Existing sibling `staging` files remain ordinary working files in place; no relocation changes historical paths. Ordinary chats, Tessiven, plugin creation, workflow designers, children and Forks use the same host-owned placement. Create prepares the directories before publishing product settings. A complete `.workspace-owner` marker identifies the thread; `workspace_ready` distinguishes first preparation from lost or replaced storage. Missing directories, foreign markers and linked task roots fail without falling back to a project, Home or process cwd. Admission returns `THREAD_WORKSPACE_UNAVAILABLE` with localized recovery copy and the original unsent-message identity.
 
 The optional selected project remains `ThreadSettings.WorkingDir` as the project selection; public `project_dir` exposes it separately from actual `working_dir`; there is no legacy execution-mode flag. Model context and repository rule discovery distinguish the project from cwd. Repository tools use explicit project paths or command cwd. Embedded Tessiven never inherits ordinary project preferences. Plugin source comes from live platform ownership; automation attempts/shared/outputs remain explicit workflow targets. UI project selection, recent paths and project grouping use project identity; private directory actions open temporary files directly in the conversation file panel and omit unsupported generic terminal routing.
 

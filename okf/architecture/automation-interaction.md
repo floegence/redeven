@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Automation canvas and run inspection
 tags: [automation, ui, canvas]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ Blank starters persist on save, edited return, publication or Send; unsent edits
 
 Floe InfiniteCanvas, FloatingWindow and SurfaceFloatingLayer own mechanics. No card grips/glows. Ports support click/drag, snapping/cancel; wide-hit curves support exclusive selection, pointer/keyboard menus and undoable Delete/Backspace. References accept text/URL paste/drop. Parallel/loop blocks expand inline, retaining scoped IDs/viewport; frames, neighbors and curves animate unless reduced motion applies. Manual placement translates structural layout: overlap cannot feed back into dragging. Collapsed children are inert; local positions restore on collapse. Owner/environment/workflow UI storage and bounded undo survive tabs without rewriting definitions. Null/omitted dependencies mean no edges, including nested/local drafts.
 
-Node/workflow settings remain separate. The persistent node inspector has inline titles, type selectors and dependency chips before one scrolling instruction/reference body and fixed Ask Flower/removal footer. Workflow settings use a transient Floe Dialog with explicit save and close actions. Workflow settings prioritize goal/model/project directory; internal run storage has no editable path; triggers own cadence/timezone, capacity, overlap and termination. Run forms use schema/trigger defaults and omit cleared optional values. Required input remains actionable through submit validation, including schema enums; malformed JSON has a visible explanation. Equivalent refreshes retain field identity, drafts, focus/selection and invalid JSON. Typed fields synchronize JSON without changing its type; removal clears obsolete validation only. Invalid JSON survives navigation/closure; schemas/limits expand on demand.
+Node/workflow settings remain separate. The persistent node inspector has inline titles, type selectors and dependency chips before one scrolling instruction/reference body and fixed Ask Flower/removal footer. Workflow settings use a transient Floe Dialog with explicit save and close actions. Workflow settings prioritize goal, model and explicit input references; internal run storage has no editable path; output export is optional at publication; triggers own cadence/timezone, capacity, overlap and termination. Run forms use schema/trigger defaults and omit cleared optional values. Required input remains actionable through submit validation, including schema enums; malformed JSON has a visible explanation. Equivalent refreshes retain field identity, drafts, focus/selection and invalid JSON. Typed fields synchronize JSON without changing its type; removal clears obsolete validation only. Invalid JSON survives navigation/closure; schemas/limits expand on demand.
 
 ## Published versions
 

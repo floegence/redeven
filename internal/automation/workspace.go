@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/floegence/redeven/internal/filesystemscope"
 	"io"
 	"maps"
 	"os"
@@ -83,31 +84,46 @@ func (s *Store) prepareWorkspace(ctx context.Context, o Owner, r Run) error {
 	}
 	refs := definitionReferences(r.Definition)
 	manifest := []ReferenceReceipt{}
+	budget := snapshotBudget{bytes: 32 << 20, entries: 2048}
 	for _, scope := range slices.Sorted(maps.Keys(refs)) {
 		values := refs[scope]
 		for _, ref := range values {
+			name := referenceFilename(scope, ref.ID)
+			dest := filepath.Join("inputs", name)
 			data := ref.Content
 			switch ref.Kind {
 			case "text":
 				data = []byte(ref.Value)
 			case "file":
 				if ref.Mode == "latest" {
-					data, err = readReferenceFile(ref.Value)
+					data, err = s.readReferenceFile(ref.Value)
 					if err != nil {
 						return err
 					}
 				}
+			case "directory":
+				if ref.Mode == "latest" {
+					data, err = s.directorySnapshot(ctx, ref.Value, &budget)
+					if err != nil {
+						return err
+					}
+				}
+				if err = restoreDirectoryInput(root, dest, data); err != nil {
+					return err
+				}
 			default:
 				data = []byte(ref.Value)
 			}
-			name := referenceFilename(scope, ref.ID)
 			sum := sha256.Sum256(data)
 			source := ref.Value
 			if ref.Kind == "text" {
 				source = ""
 			}
 			manifest = append(manifest, ReferenceReceipt{ID: ref.ID, Scope: scope, Kind: ref.Kind, Label: ref.Label, Mode: ref.Mode, Source: source, Path: filepath.ToSlash(filepath.Join("inputs", name)), Digest: hex.EncodeToString(sum[:]), CapturedAt: time.Now().UTC()})
-			if err = root.WriteFile(filepath.Join("inputs", name), data, 0600); err != nil {
+			if ref.Kind == "directory" {
+				continue
+			}
+			if err = root.WriteFile(dest, data, 0600); err != nil {
 				return err
 			}
 		}
@@ -135,8 +151,22 @@ type ReferenceReceipt struct {
 	CapturedAt time.Time `json:"captured_at"`
 }
 
-func readReferenceFile(path string) ([]byte, error) {
-	file, err := os.Open(path)
+func (s *Store) openReference(path string) (*os.File, error) {
+	if s.sourceScope != nil {
+		file, err := s.sourceScope.OpenRead(path)
+		if err != nil {
+			return nil, err
+		}
+		if file.Name() != filepath.Clean(path) {
+			file.Close()
+			return nil, fmt.Errorf("selected input path changed: %w", ErrConflict)
+		}
+		return file, nil
+	}
+	return os.Open(path)
+}
+func (s *Store) readReferenceFile(path string) ([]byte, error) {
+	file, err := s.openReference(path)
 	if err != nil {
 		return nil, err
 	}
@@ -154,13 +184,30 @@ func readReferenceFile(path string) ([]byte, error) {
 	}
 	return data, err
 }
-func captureReferences(d *Definition) error {
+func (s *Store) captureReferences(ctx context.Context, d *Definition) error {
+	budget := snapshotBudget{bytes: 2 << 20, entries: 2048}
 	var capture func([]Reference) error
 	capture = func(refs []Reference) error {
 		for i := range refs {
 			ref := &refs[i]
-			if ref.Kind == "file" && ref.Mode == "fixed" {
-				data, err := readReferenceFile(ref.Value)
+			if s.sourceScope != nil && (ref.Kind == "file" || ref.Kind == "directory") {
+				resolved, err := s.sourceScope.Resolve(ref.Value, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: ref.Kind == "directory"})
+				if err != nil {
+					return err
+				}
+				ref.Value = resolved.RealAbs
+			}
+			if (ref.Kind == "file" || ref.Kind == "directory") && ref.Mode == "fixed" {
+				var data []byte
+				var err error
+				if ref.Kind == "file" {
+					data, err = s.readReferenceFile(ref.Value)
+				} else {
+					data, err = s.directorySnapshot(ctx, ref.Value, &budget)
+					if len(data) > 2<<20 {
+						return ErrInvalid
+					}
+				}
 				if err != nil {
 					return err
 				}
@@ -300,7 +347,7 @@ func (r Run) ReferenceBrief() string {
 	}
 	refs := definitionReferences(r.Definition)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Run files: %s\nInputs: %s\nWrite intermediate work inside the assigned attempt directory; shared/ is explicitly shared and outputs/ contains deliverables. Project/source directory: %s. These directories do not constitute an OS sandbox.\nRun input and reference manifest: inputs/input.json and inputs/references.json. Manifest digests describe captured bytes; URL/directory entries describe the location, not fetched remote contents.\n", r.Directory, filepath.Join(r.Directory, "inputs"), r.Definition.WorkingDirectory)
+	fmt.Fprintf(&b, "Run files: %s\nInputs: %s\nWrite intermediate work inside the assigned attempt directory; shared/ is explicitly shared and outputs/ contains deliverables.\nRun input and reference manifest: inputs/input.json and inputs/references.json. Manifest digests describe captured bytes; URL/directory entries describe the location, not fetched remote contents.\n", r.Directory, filepath.Join(r.Directory, "inputs"))
 	b.WriteString(r.RelocationBrief())
 	for _, scope := range slices.Sorted(maps.Keys(refs)) {
 		if scope == "attachments" {
@@ -313,7 +360,7 @@ func (r Run) ReferenceBrief() string {
 				return b.String()
 			}
 			value := ref.Value
-			if ref.Kind == "file" || ref.Kind == "text" {
+			if ref.Kind == "file" || ref.Kind == "directory" || ref.Kind == "text" {
 				value = filepath.Join(r.Directory, "inputs", referenceFilename(scope, ref.ID))
 			}
 			raw, _ := json.Marshal(map[string]string{"id": ref.ID, "scope": scope, "kind": ref.Kind, "label": ref.Label, "location": value, "mode": ref.Mode})
