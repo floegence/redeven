@@ -20,7 +20,7 @@ func validateEditOperation(op EditOperation) error {
 	if op.Op != "set" && op.Op != "insert" && len(op.Value) > 0 {
 		return fmt.Errorf("value requires set or insert")
 	}
-	if op.Op == "set" && (op.Path == "/references" || op.Path == "/depends_on" || op.Path == "/items") && op.Target.Member == nil {
+	if op.Op == "set" && (op.Path == "/references" || op.Path == "/attachments" || op.Path == "/attachment_ids" || op.Path == "/depends_on" || op.Path == "/items") && op.Target.Member == nil {
 		var value any
 		if decodeEditJSON(op.Value, &value) != nil {
 			return fmt.Errorf("invalid value")
@@ -39,7 +39,7 @@ func validateEditOperation(op EditOperation) error {
 				return err
 			}
 		}
-		if op.Path == "/references" {
+		if op.Path == "/references" || op.Path == "/attachments" {
 			if err := checkAuthoredReference(value); err != nil {
 				return err
 			}

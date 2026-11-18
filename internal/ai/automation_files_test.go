@@ -2,33 +2,73 @@ package ai
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 )
 
 func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 	var calls atomic.Int32
 	var output string
+	png := imageReadFixture(t, "png")
+	prepared, _, e := prepareModelImage(t.Context(), ContentPart{Type: "image", MimeType: "image/png", FileURI: "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)})
+	if e != nil {
+		t.Fatal(e)
+	}
+	native, e := modelImageBytes(prepared)
+	if e != nil {
+		t.Fatal(e)
+	}
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		switch calls.Add(1) {
 		case 1:
+			var request struct {
+				Model     string
+				Reasoning struct{ Effort string }
+				Input     json.RawMessage
+			}
+			if e := json.NewDecoder(req.Body).Decode(&request); e != nil || request.Model != "gpt-5-mini" || request.Reasoning.Effort != "low" || !strings.Contains(string(request.Input), "chart.png") || !strings.Contains(string(request.Input), "Linked context file") {
+				t.Errorf("incorrect node admission: model=%s reasoning=%s contains attachment=%t error=%v", request.Model, request.Reasoning.Effort, strings.Contains(string(request.Input), "chart.png"), e)
+			}
+			location := regexp.MustCompile(`/[^"\\\s]+/inputs/reference_[a-zA-Z0-9_-]+`).FindString(string(request.Input))
+			args, _ := json.Marshal(map[string]string{"file_path": location})
+			writeEncodingIntegrationCall(w, "image_read", "read-chart", string(args))
+		case 2:
+			body, e := io.ReadAll(req.Body)
+			if e != nil || !strings.Contains(string(body), `"type":"input_image"`) || !strings.Contains(string(body), base64.StdEncoding.EncodeToString(native)) {
+				var request struct {
+					Input []struct {
+						CallID string `json:"call_id"`
+						Output string
+					}
+				}
+				_ = json.Unmarshal(body, &request)
+				for _, item := range request.Input {
+					if item.CallID == "read-chart" {
+						t.Logf("image read receipt: %.1500s", item.Output)
+					}
+				}
+				t.Error("linked PNG did not reach the provider as the expected native image")
+			}
 			args, _ := json.Marshal(map[string]any{"file_path": output, "content": "<h1>Managed report</h1>"})
 			writeEncodingIntegrationCall(w, "file_write", "write-report", string(args))
-		case 2:
+		case 3:
 			args, _ := json.Marshal(map[string]any{"file_path": output, "title": "Report"})
 			writeEncodingIntegrationCall(w, "file_present", "present-report", string(args))
-		case 3:
+		case 4:
 			writeEncodingIntegrationCall(w, "automation_submit_result", "result", `{"result_json":"{\"files\":[\"outputs/report.html\"]}"}`)
 		default:
 			writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Report delivered.")
@@ -36,6 +76,8 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 	}))
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	opts.Config.Providers[0].Models[0], _ = config.AIModelCatalogEntry("openai", "gpt-5-mini")
+	opts.Config.Providers[0].Models = append(opts.Config.Providers[0].Models, config.AIProviderModel{ModelName: "gpt-5"})
 	// The managed Environment is deliberately outside the authorized project/Home.
 	store, err := automation.Open(filepath.Join(opts.StateDir, "apps", "automation", "workflows.sqlite"))
 	if err != nil {
@@ -55,11 +97,28 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 	}
 	defer svc.Close()
 	d := automation.Definition{Format: 2, Title: "Report", Goal: "Create a report", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "work", Kind: "task", Title: "Work", Instruction: "Write and present a report."}}}
+	d.Model, d.ReasoningLevel = "openai/gpt-5", "high"
+	d.Nodes[0].Model, d.Nodes[0].ReasoningLevel = "openai/gpt-5-mini", "low"
+	chart := filepath.Join(opts.AgentHomeDir, "chart.png")
+	if e := os.WriteFile(chart, png, 0600); e != nil {
+		t.Fatal(e)
+	}
+	d.Attachments = []automation.Reference{{ID: "chart", Kind: "file", Mode: "fixed", Label: "chart.png", Value: chart}}
+	d.Nodes[0].AttachmentIDs = []string{"chart"}
+	if e := svc.ValidateAutomationPublication(t.Context(), meta, d, []string{"file_present", "file_write"}); e != nil {
+		t.Fatal(e)
+	}
+	bad := d
+	bad.Nodes = append([]automation.Node{}, d.Nodes...)
+	bad.Nodes[0].ReasoningLevel = "unsupported"
+	if e := svc.ValidateAutomationPublication(t.Context(), meta, bad, nil); e == nil {
+		t.Fatal("accepted unsupported task reasoning")
+	}
 	workflow, err := store.Create(t.Context(), owner, "report", d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	published, err := store.Publish(t.Context(), owner, workflow.ID, workflow.Revision, automation.Grant{Enabled: true, Model: d.Model, WorkingDirectory: d.WorkingDirectory, Tools: []string{"file_write", "file_present"}, ExpiresAt: time.Now().Add(time.Hour), Authority: automation.GrantAuthority{Namespace: meta.NamespacePublicID, App: meta.FloeApp, Read: true, Write: true, Execute: true}})
+	published, err := store.Publish(t.Context(), owner, workflow.ID, workflow.Revision, automation.Grant{Enabled: true, Model: d.Model, WorkingDirectory: d.WorkingDirectory, Tools: []string{"file_write", "file_present", "image_read"}, ExpiresAt: time.Now().Add(time.Hour), Authority: automation.GrantAuthority{Namespace: meta.NamespacePublicID, App: meta.FloeApp, Read: true, Write: true, Execute: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +127,9 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	output = filepath.Join(current.Directory, "outputs", "report.html")
+	if err := os.Remove(chart); err != nil {
+		t.Fatal(err)
+	}
 	engine := automation.Engine{Store: store, Executor: AutomationExecutor{Service: svc}}
 	deadline := time.Now().Add(20 * time.Second)
 	for current.Status != "completed" && time.Now().Before(deadline) {
@@ -84,6 +146,15 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 		t.Fatalf("run did not finish: %+v", current)
 	}
 	thread := current.Attempts[0].ThreadID
+	presentations, err := svc.AutomationPresentations(t.Context(), meta, current)
+	if err != nil || len(presentations) != 1 || presentations[0].Path != "outputs/report.html" || presentations[0].NodeID != "work" || presentations[0].Title != "Report" {
+		t.Fatalf("canvas receipts: %+v %v", presentations, err)
+	}
+	other := current
+	other.ID = "another-run"
+	if got, e := svc.AutomationPresentations(t.Context(), meta, other); e != nil || len(got) != 0 {
+		t.Fatalf("foreign delivery projected: %+v %v", got, e)
+	}
 	check := func(path string) {
 		t.Helper()
 		file, err := svc.OpenTaskFile(t.Context(), meta, thread, path, false)

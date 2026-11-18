@@ -15,7 +15,7 @@ func automationEditSchemas() (map[string]any, map[string]any) {
 	}
 	target := object(map[string]any{
 		"node_path": map[string]any{"type": "array", "items": text, "maxItems": 7, "description": "Local node IDs from outermost block to target; [] targets workflow properties."},
-		"member":    object(map[string]any{"collection": map[string]any{"type": "string", "enum": []string{"references", "items", "depends_on"}}, "id": text, "value": text}, "collection"),
+		"member":    object(map[string]any{"collection": map[string]any{"type": "string", "enum": []string{"references", "items", "depends_on", "attachments", "attachment_ids"}}, "id": text, "value": text}, "collection"),
 	}, "node_path")
 	expectation := object(map[string]any{"exists": map[string]any{"type": "boolean"}, "value_json": map[string]any{"type": "string", "description": "One complete JSON value as text; preserve number precision. Strings include their JSON quotes."}}, "exists")
 	operation := object(map[string]any{

@@ -7,20 +7,20 @@ import { FileBrowserQuickAccess } from './FileBrowserQuickAccess';
 
 describe('directory favorites sidebar', () => {
   it('marks only the exact current shortcut, never an enclosing root', () => {
-    const [current, setCurrent] = createSignal('/Volumes/JianDisk');
+    const [current, setCurrent] = createSignal('/Volumes/ExampleDrive');
     const host = document.createElement('div');
     const dispose = render(() => <FileBrowserQuickAccess currentPath={current()}
       roots={[{ id: 'computer', kind: 'computer', label: 'Computer', pathAbs: '/', permissions: { read: true, write: false }, system: true }]}
-      favorites={{ paths: ['/', '/Volumes/JianDisk', '/Volumes/JianDisk/code'] }}
+      favorites={{ paths: ['/', '/Volumes/ExampleDrive', '/Volumes/ExampleDrive/code'] }}
       copy={{ ...filesystemPickerEnUS, selectedCount: String }} onNavigate={vi.fn()} onContextMenu={vi.fn()} />, host);
     const selected = () => [...host.querySelectorAll('[aria-current="page"]')]
       .map(button => button.closest('[data-file-shortcut-path]')?.getAttribute('data-file-shortcut-path'));
     try {
-      expect(selected()).toEqual(['/Volumes/JianDisk']);
-      for (const path of ['/', '/Volumes/JianDisk/code']) {
+      expect(selected()).toEqual(['/Volumes/ExampleDrive']);
+      for (const path of ['/', '/Volumes/ExampleDrive/code']) {
         setCurrent(path); expect(selected()).toEqual([path]);
       }
-      for (const path of ['/Volumes/JianDisk/child', '']) {
+      for (const path of ['/Volumes/ExampleDrive/child', '']) {
         setCurrent(path); expect(selected()).toEqual([]);
       }
     } finally { dispose(); }
@@ -80,7 +80,7 @@ describe('directory favorites sidebar', () => {
     } finally { dispose(); host.remove(); }
   });
 
-  it.each(['/', '/JianDisk', '/Volumes/团队磁盘/项目 文件'])('keeps the complete path identity for %s', path => {
+  it.each(['/', '/ExampleDrive', '/Volumes/团队磁盘/项目 文件'])('keeps the complete path identity for %s', path => {
     const host = document.createElement('div');
     const dispose = render(() => <FileBrowserQuickAccess favorites={{ paths: [path] }}
       copy={{ ...filesystemPickerEnUS, selectedCount: (count) => `Selected: ${count}` }}
@@ -94,7 +94,7 @@ describe('directory favorites sidebar', () => {
   });
 
   it('uses a compact path row with a full-path tooltip and a separate menu action', () => {
-    const path = '/Volumes/JianDisk';
+    const path = '/Volumes/ExampleDrive';
     const navigate = vi.fn();
     const contextMenu = vi.fn();
     const host = document.createElement('div');
@@ -103,10 +103,10 @@ describe('directory favorites sidebar', () => {
       favorites={{ paths: [path] }} copy={{ ...filesystemPickerEnUS, selectedCount: (count) => `Selected: ${count}` }}
       onNavigate={navigate} onContextMenu={contextMenu} />, host);
     try {
-      const row = host.querySelector<HTMLButtonElement>('[aria-label="/Volumes/JianDisk"]')!;
+      const row = host.querySelector<HTMLButtonElement>('[aria-label="/Volumes/ExampleDrive"]')!;
       expect(row.textContent).toBe(path);
       expect(row.querySelector('[data-directory-favorite-parent]')?.textContent).toBe('/Volumes');
-      expect(row.querySelector('[data-directory-favorite-name]')?.textContent).toBe('/JianDisk');
+      expect(row.querySelector('[data-directory-favorite-name]')?.textContent).toBe('/ExampleDrive');
       expect(host.querySelector('[data-redeven-tooltip-anchor]')).not.toBeNull();
       expect(host.textContent).not.toContain('Favorites');
       const menu = host.querySelector<HTMLButtonElement>('[data-directory-favorite-menu]')!;

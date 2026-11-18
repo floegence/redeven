@@ -1,6 +1,7 @@
-import { createMemo, Show } from "solid-js";
-import { Button, Checkbox, Dropdown } from "@floegence/floe-webapp-core/ui";
-import { ChevronDown, Cpu, FolderOpen, Gauge, Timer } from "lucide-solid";
+import { Show } from "solid-js";
+import { Button, Checkbox } from "@floegence/floe-webapp-core/ui";
+import { ChevronDown, FolderOpen, Gauge, Timer } from "lucide-solid";
+import { AutomationModelSettings, type AutomationModel } from './AutomationModelSettings';
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { AutomationReferences } from "./AutomationReferences";
 import type { Definition } from "./api";
@@ -8,7 +9,7 @@ import "./automation-settings.css";
 
 export type AutomationWorkflowSettingsProps = {
   definition: Definition;
-  models: { id: string; label?: string }[];
+  models: AutomationModel[];
   canWrite: boolean;
   pluginLocked?: boolean;
   t: (key: string) => string;
@@ -18,21 +19,6 @@ export type AutomationWorkflowSettingsProps = {
 };
 
 export function AutomationWorkflowSettings(props: AutomationWorkflowSettingsProps) {
-  const modelLabel = createMemo(() =>
-    props.models.find((model) => model.id === props.definition.model)?.label
-      || props.definition.model
-      || props.t("model"),
-  );
-  const modelItems = createMemo(() => {
-    const items = props.models.map((model) => ({
-      id: model.id,
-      label: model.label || model.id,
-    }));
-    if (props.definition.model && !items.some((model) => model.id === props.definition.model)) {
-      items.unshift({ id: props.definition.model, label: props.definition.model });
-    }
-    return items;
-  });
 
   return (
     <div class="automation-workflow-settings">
@@ -67,22 +53,7 @@ export function AutomationWorkflowSettings(props: AutomationWorkflowSettingsProp
       </label>
 
       <div class="automation-settings-properties">
-        <div class="automation-settings-property">
-          <span class="automation-settings-property-label">
-            <Cpu size={15} aria-hidden="true" />
-            {props.t("model")}
-          </span>
-          <Dropdown
-            disabled={!props.canWrite || modelItems().length === 0}
-            triggerAriaLabel={props.t("model")}
-            triggerClass="automation-settings-model"
-            trigger={<><span title={modelLabel()}>{modelLabel()}</span><ChevronDown size={13} aria-hidden="true" /></>}
-            items={modelItems}
-            value={props.definition.model}
-            align="end"
-            onSelect={(id) => props.onEdit((draft) => { draft.model = id; })}
-          />
-        </div>
+        <AutomationModelSettings definition={props.definition} models={props.models} label={props.t('model')} disabled={!props.canWrite} onChange={patch => props.onEdit(d => Object.assign(d, patch))}/>
 
         <div class="automation-settings-property automation-settings-directory-property">
           <span class="automation-settings-property-label">

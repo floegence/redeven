@@ -68,7 +68,7 @@ async function mountDelete(theme = 'porcelain-light', branchName = 'codex/floret
   document.body.append(host);
   dispose = render(() => <FloeProvider config={{ storage: { enabled: false }, theme: { defaultSurfaceStyle: 'soft-neumorphic' } }}>
     <GitDeleteBranchConfirmDialog open branch={{ name: branchName, kind: 'local' }}
-      preview={{ repoRootPath: '/Volumes/JianDisk/code/floegence/redeven', name: branchName,
+      preview={{ repoRootPath: '/Volumes/ExampleDrive/code/floegence/redeven', name: branchName,
         safeDeleteAllowed: false, safeDeleteReason: reason, safeDeleteBaseRef: 'origin/main',
         forceDeleteAllowed: true, forceDeleteRequiresConfirm: true, requiresWorktreeRemoval: false,
         requiresDiscardConfirmation: false, planFingerprint: 'reviewed-plan' }} onClose={() => {}} />

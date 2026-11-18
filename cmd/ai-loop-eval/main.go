@@ -212,7 +212,7 @@ func waitForTypedTurn(ctx context.Context, svc *ai.Service, meta *session.Meta, 
 }
 
 func main() {
-	workspace := flag.String("workspace", "/Users/tangjianyin/Downloads/code/openclaw", "workspace absolute path for evaluation tasks")
+	workspace := flag.String("workspace", "", "workspace absolute path for evaluation tasks")
 	reportDir := flag.String("report-dir", "", "output directory for reports (default: ~/.redeven/ai/evals/<timestamp>)")
 	taskSpecPath := flag.String("task-spec", filepath.Clean("eval/tasks/default.yaml"), "task specification yaml path")
 	baselinePath := flag.String("baseline", filepath.Clean("eval/baselines/open_source_best.json"), "behavioral benchmark baseline json path")

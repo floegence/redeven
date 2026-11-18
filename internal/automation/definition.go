@@ -39,7 +39,9 @@ func (o Owner) valid() bool {
 }
 
 type Definition struct {
-	Format int `json:"format,omitempty"`
+	Attachments    []Reference `json:"attachments,omitempty"`
+	ReasoningLevel string      `json:"reasoning_level,omitempty"`
+	Format         int         `json:"format,omitempty"`
 	// OutputDirectory is retained only in historical snapshots; new drafts reject it.
 	OutputDirectory  string          `json:"output_directory,omitempty"`
 	References       []Reference     `json:"references,omitempty"`
@@ -64,6 +66,9 @@ func (d Definition) withNodeArray() Definition {
 }
 
 type Node struct {
+	Model          string            `json:"model,omitempty"`
+	ReasoningLevel string            `json:"reasoning_level,omitempty"`
+	AttachmentIDs  []string          `json:"attachment_ids,omitempty"`
 	Origin         string            `json:"origin,omitempty"`
 	Groups         []string          `json:"groups,omitempty"`
 	AssignedItem   *Item             `json:"assigned_item,omitempty"`
@@ -91,6 +96,18 @@ type Node struct {
 	RequireReview  bool              `json:"require_review,omitempty"`
 	OutputSchema   json.RawMessage   `json:"output_schema,omitempty"`
 }
+
+func (d Definition) ExecutionSettings(n Node) (model, level string) {
+	model, level = d.Model, d.ReasoningLevel
+	if n.Model != "" {
+		model = n.Model
+	}
+	if n.ReasoningLevel != "" {
+		level = n.ReasoningLevel
+	}
+	return
+}
+
 type Item struct {
 	ID    string          `json:"id"`
 	Label string          `json:"label"`

@@ -508,6 +508,23 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 			writeAutomation(w, run, nil)
 			return true
 		}
+		if len(parts) == 3 && parts[2] == "presentations" && r.Method == http.MethodGet {
+			if g.aiProvider == nil || len(run.Attempts) == 0 {
+				writeAutomation(w, []ai.AutomationPresentation{}, nil)
+				return true
+			}
+			svc, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+			if release != nil {
+				defer release()
+			}
+			if err != nil {
+				writeAutomation(w, nil, err)
+				return true
+			}
+			v, err := svc.AutomationPresentations(ctx, meta, run)
+			writeAutomation(w, v, err)
+			return true
+		}
 		if len(parts) == 5 && parts[2] == "attempts" && parts[4] == "context" && r.Method == http.MethodGet {
 			if g.aiProvider == nil {
 				writeAutomation(w, nil, automation.ErrNotFound)

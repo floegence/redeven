@@ -2,7 +2,7 @@ import type { Definition, FlowNode } from './api';
 export type EditTarget = {
   node_path: string[];
   member?: {
-    collection: 'references' | 'items' | 'depends_on';
+    collection: 'references' | 'items' | 'depends_on' | 'attachments' | 'attachment_ids';
     id?: string;
     value?: string;
   };
@@ -80,7 +80,7 @@ export function definitionEdits(
     const collection = path.slice(1);
     const structural =
       !target.member &&
-      ['nodes', 'steps', 'references', 'items', 'depends_on'].includes(
+      ['nodes', 'steps', 'references', 'items', 'depends_on', 'attachments', 'attachment_ids'].includes(
         collection,
       );
     if (
@@ -92,7 +92,7 @@ export function definitionEdits(
       const left = (a ?? []) as Record<string, unknown>[],
         right = b as Record<string, unknown>[];
       const id = (v: unknown): string =>
-        collection === 'depends_on'
+        ['depends_on', 'attachment_ids'].includes(collection)
           ? String(v)
           : String((v as { id: string }).id);
       const member = (key: string): EditTarget =>
@@ -101,10 +101,10 @@ export function definitionEdits(
           : {
               ...target,
               member:
-                collection === 'depends_on'
-                  ? { collection, value: key }
+                ['depends_on', 'attachment_ids'].includes(collection)
+                  ? { collection: collection as 'depends_on' | 'attachment_ids', value: key }
                   : {
-                      collection: collection as 'references' | 'items',
+                      collection: collection as 'references' | 'items' | 'attachments',
                       id: key,
                     },
             };
@@ -119,10 +119,10 @@ export function definitionEdits(
         const previous = left.find((n) => id(n) === id(v));
         if (previous === undefined)
           out.push({ op: 'insert', target, path, value: v });
-        else if (collection !== 'depends_on')
+        else if (!['depends_on', 'attachment_ids'].includes(collection))
           walk(previous, v, member(id(v)), '');
       }
-      if (collection !== 'depends_on') {
+      if (!['depends_on', 'attachment_ids'].includes(collection)) {
         const order = [
           ...left.filter((v) => right.some((n) => id(n) === id(v))).map(id),
           ...right.filter((v) => !left.some((n) => id(n) === id(v))).map(id),

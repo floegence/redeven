@@ -15,7 +15,7 @@ function target(definition: Definition, selected: EditTarget): Value {
   });
   if (selected.member)
     value = (value[selected.member.collection] as Value[]).find((v) =>
-      selected.member!.collection === 'depends_on'
+      selected.member!.value !== undefined
         ? String(v) === selected.member!.value
         : v.id === selected.member!.id,
     )!;
@@ -58,7 +58,7 @@ export function applyFixtureEdits(
         parent = target(next, { node_path: op.target.node_path });
       parent[member.collection] = (parent[member.collection] as Value[]).filter(
         (v) =>
-          member.collection === 'depends_on'
+          member.value !== undefined
             ? String(v) !== member.value
             : v.id !== member.id,
       );

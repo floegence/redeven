@@ -12,6 +12,43 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+type AutomationPresentation struct {
+	Path   string `json:"path"`
+	Title  string `json:"title"`
+	NodeID string `json:"node_id"`
+	Status string `json:"status"`
+}
+
+// Project successful file_present receipts from the run's own attempt threads.
+func (s *Service) AutomationPresentations(ctx context.Context, meta *session.Meta, current automation.Run) ([]AutomationPresentation, error) {
+	out := []AutomationPresentation{}
+	seen := map[string]bool{}
+	for _, a := range current.Attempts {
+		if a.Invalidated || a.ThreadID == "" {
+			continue
+		}
+		cursor := ""
+		for {
+			page, err := s.deliveredTaskFiles(ctx, meta, a.ThreadID, cursor)
+			if err != nil {
+				return nil, err
+			}
+			for _, f := range page.Files {
+				if f.AutomationRunID != current.ID || f.ThreadID != a.ThreadID || !strings.HasPrefix(f.RunPath, "outputs/") || seen[f.RunPath] {
+					continue
+				}
+				seen[f.RunPath] = true
+				out = append(out, AutomationPresentation{Path: f.RunPath, Title: f.Title, NodeID: a.NodeID, Status: f.Status})
+			}
+			cursor = page.NextCursor
+			if cursor == "" {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
 // The retained thread binding, never a client path, selects a run's files.
 func boundAutomationRun(ctx context.Context, store *automation.Store, meta *session.Meta, thread string) (automation.Run, bool, error) {
 	if store == nil || thread == "" {

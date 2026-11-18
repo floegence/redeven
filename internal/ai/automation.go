@@ -12,6 +12,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -70,6 +71,7 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 		prompt = fmt.Sprintf("Execute exactly one invocation of %s with these exact JSON arguments: %s. Do not change arguments or repeat the invocation. The runtime validates the exact invocation and publishes the canonical tool result. After completion submit a compact result receipt with automation_submit_result.", node.Tool, node.Parameters)
 	}
 	prompt += r.RelocationBrief()
+	prompt += r.AttachmentBrief(node)
 	prompt += r.RecoveryContext(a)
 	tools = append(tools, "automation_read_context", "automation_contribute", "automation_submit_result")
 	directory := r.Definition.WorkingDirectory
@@ -84,7 +86,9 @@ func (x AutomationExecutor) Start(ctx context.Context, o automation.Owner, r aut
 	} else if !errors.Is(err, automation.ErrNotFound) {
 		return "", err
 	}
-	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: r.Definition.Model, WorkingDir: new(directory), PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
+	model, level := r.Definition.ExecutionSettings(node)
+	reasoning := config.AIReasoningSelection{Level: config.AIReasoningLevel(level)}
+	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, automationInternal: true, Create: &CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: r.WorkflowID, RunID: r.ID, AttemptID: a.ID}, ClientRequestID: a.RequestID, Title: node.Title, ModelID: model, WorkingDir: new(directory), PermissionType: string(FlowerPermissionFullAccess)}, Input: RunInput{Text: prompt}, Options: RunOptions{ReasoningSelection: reasoning, NoUserInteraction: true, PermissionType: string(FlowerPermissionFullAccess), ToolAllowlist: tools}})
 	return response.ThreadID, err
 }
 func (x AutomationExecutor) Inspect(ctx context.Context, o automation.Owner, r automation.Run, a automation.Attempt) (automation.ExecutionStatus, error) {
@@ -438,6 +442,7 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 	}
 	if d.Format == automation.FlowFormat {
 		refs := append([]automation.Reference{}, d.References...)
+		refs = append(refs, d.Attachments...)
 		for _, n := range d.AllNodes() {
 			refs = append(refs, n.References...)
 		}
@@ -456,8 +461,15 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(options.Models, func(m Model) bool { return m.ID == d.Model }) {
-		return fmt.Errorf("%w: model unavailable for background work", automation.ErrInvalid)
+	for _, n := range append([]automation.Node{{}}, d.AllNodes()...) {
+		model, level := d.ExecutionSettings(n)
+		i := slices.IndexFunc(options.Models, func(m Model) bool { return m.ID == model })
+		if i < 0 {
+			return fmt.Errorf("%w: model %q unavailable for background work", automation.ErrInvalid, model)
+		}
+		if _, e := config.CanonicalAIReasoningSelection(options.Models[i].ReasoningCapability, config.AIReasoningSelection{Level: config.AIReasoningLevel(level)}); e != nil {
+			return fmt.Errorf("%w: %s: %v", automation.ErrInvalid, model, e)
+		}
 	}
 	if _, err = validateThreadWorkingDir(d.WorkingDirectory, s.scope); err != nil {
 		return fmt.Errorf("%w: %v", automation.ErrInvalid, err)

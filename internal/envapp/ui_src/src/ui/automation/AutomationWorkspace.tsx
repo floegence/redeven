@@ -91,6 +91,7 @@ import { automationSurfaceMessages } from "./automationSurfaceMessages";
 import { starterDefinition, type Starter } from "./templates";
 import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { AutomationControlEditor } from "./AutomationControlEditor";
+import { AutomationModelSettings, type AutomationModel } from './AutomationModelSettings';
 import { AutomationRunInput } from "./AutomationRunInput";
 import { AutomationRunRecovery } from "./AutomationRunRecovery";
 import { AutomationRunCanvas, type AutomationRunFlowerSurfaceProps } from "./AutomationRunCanvas";
@@ -196,7 +197,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     [libraryError, setLibraryError] = createSignal(""),
     [libraryRefresh, setLibraryRefresh] = createSignal(0);
   const [options, setOptions] = createSignal<{
-    models: { id: string; label?: string }[];
+    models: AutomationModel[];
     tools?: AuthorizationTool[];
     default_directory: string;
   }>({ models: [], default_directory: props.defaultDirectory ?? "" });
@@ -362,7 +363,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   };
   const [schedule, setSchedule] = createSignal<Schedule>(initialSchedule);
   const [allowedTools, setAllowedTools] = createSignal(
-      "web_search_pages, web_fetch, file_read, file_write",
+      "web_search_pages, web_fetch, file_read, image_read, file_write, file_present",
     ),
     [expires, setExpires] = createSignal(
       new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
@@ -565,7 +566,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setDraftBase(cached?.base ? editableDefinition(cached.base) : cached?.revision && cached.revision!==item.revision ? undefined : clone(item.definition));
     setDraft(editableDefinition(cached?.definition ?? item.definition));
     const openingDefinition = JSON.stringify(draft());
-    setAllowedTools(item.plugin ? "" : item.definition.format === 2 ? "web_search_pages, web_fetch, file_read, file_write" : "web_search_pages, web_fetch");
+    setAllowedTools(item.plugin ? "" : item.definition.format === 2 ? "web_search_pages, web_fetch, file_read, image_read, file_write, file_present" : "web_search_pages, web_fetch");
     setVersionsOpen(false);
     grantSequence++;
     setArchiveTarget(undefined);
@@ -656,6 +657,28 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   function editNodes(change: (d: Definition) => void) {
     edit(d => { if (!scope().length) { change(d); return; } let nodes = d.nodes; let parent: FlowNode | undefined; for (const id of scope()) { parent = nodes.find(node => node.id === id); if (!parent) return; nodes = parent.steps ?? []; } const scoped = { ...d, nodes }; change(scoped); parent!.steps = scoped.nodes; });
+  }
+  function attachFile() {
+    const owner = flow()?.id, target = selectedCanvasID(), dir = draft()?.working_directory;
+    if (!canEdit() || !owner || !dir) return;
+    props.selectFile?.(dir, value => {
+      if (!value || disposed || flow()?.id !== owner || !canEdit() || (draft()?.attachments?.length ?? 0) >= 32) return;
+      const id = crypto.randomUUID();
+      edit(d => {
+        d.attachments = [...(d.attachments ?? []), {id, kind:'file', mode:'fixed', label:value.split('/').at(-1) || value, value}];
+        let nodes = d.nodes, node: FlowNode | undefined;
+        for (const part of canvasGraph().paths.get(target) ?? []) {node = nodes.find(n => n.id === part); nodes = node?.steps ?? [];}
+        if (node?.kind === 'task') node.attachment_ids = [...(node.attachment_ids ?? []), id];
+      });
+      canvasControl?.place(`@file:${id}`);
+    });
+  }
+  function removeAttachment(id:string) {
+    edit(d => {
+      d.attachments = d.attachments?.filter(f => f.id !== id);
+      const unlink = (nodes: FlowNode[]) => { for (const n of nodes) {if (n.attachment_ids?.includes(id)) n.attachment_ids=n.attachment_ids.filter(key => key!==id); if(n.steps) unlink(n.steps);} };
+      unlink(d.nodes);
+    });
   }
   function clearJSONDrafts(
     matches: (field: string) => boolean,
@@ -1610,6 +1633,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               <Show when={editorID()} keyed>{(_key) => <AutomationCanvas
                 active={tab() === "canvas"} legacy={draft()?.format !== 2} nested={scope().length > 0}
                 nodes={canvasGraph().nodes} expanded={expandedBlocks()} selected={selectedCanvasID()}
+                attachments={draft()?.attachments} onAttach={props.selectFile ? attachFile : undefined} onRemoveAttachment={removeAttachment}
+                onAttachmentLink={(id,target,linked) => {selectCanvasNode(target); const current=node(); if(current?.kind === 'task') patchNode({attachment_ids: linked ? [...new Set([...(current.attachment_ids ?? []),id])] : current.attachment_ids?.filter(key => key !== id)});}}
                 storageKey={`${props.storageKey}:automation-view:${flow()!.id}:`}
                 canEdit={canEdit()} t={t} status={stateFor}
                 triggerEnabled={id => !!flow()?.trigger_states?.[id]?.enabled && flow()?.trigger_states?.[id]?.version === flow()?.published_version}
@@ -1761,6 +1786,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           }
                         />
                       </div>
+                      <Show when={inspectedNode()?.kind === 'task' || inspectedNode()?.kind === 'agent' || (draft()?.format !== 2 && inspectedNode()?.kind === 'parallel')}>
+                        <AutomationModelSettings definition={draft()!} node={inspectedNode()} models={options().models} label={t('model')} disabled={!canEdit()} onChange={patchNode}/>
+                      </Show>
                       <Show when={draft()?.format === 2} fallback={<>                      <Show
                         when={
                           draft()?.format !== 2 && (inspectedNode()?.kind === "agent" || inspectedNode()?.kind === "parallel")

@@ -17,8 +17,8 @@ import { createI18nHelpers, I18nProvider, type RedevenLocale } from '../i18n';
 import { loadEnvAppDictionary } from '../i18n/locales';
 import { writeStoredLanguagePreference } from '../i18n/storage';
 
-const home = '/Users/tangjianyin';
-const target = '/Volumes/JianDisk/code/floegence/floebrowser-projection-lifecycle';
+const home = '/Users/example-user';
+const target = '/Volumes/ExampleDrive/code/floegence/floebrowser-projection-lifecycle';
 const transport = vi.hoisted(() => ({ session: {}, list: vi.fn(), context: vi.fn(), repo: vi.fn(), capabilities: vi.fn(), summary: vi.fn(), workspace: vi.fn(), branches: vi.fn(), commits: vi.fn(), stashes: vi.fn(), statuses: vi.fn() }));
 vi.mock('@floegence/floe-webapp-protocol', async () => ({
   ...await vi.importActual<typeof import('@floegence/floe-webapp-protocol')>('@floegence/floe-webapp-protocol'),
@@ -588,7 +588,7 @@ describe('Files path entry through the published components and runtime navigati
     await expect.element(page.getByRole('button', { name: 'Open Home', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Open Home', exact: true }).click();
     await expect.poll(() => viewport.querySelector('dd')?.textContent).toBe(home);
-    await expect.element(page.getByRole('heading', { name: 'tangjianyin', exact: true })).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'example-user', exact: true })).toBeVisible();
   });
 
   it('keeps readable file contents with a dismissible notice after a transient refresh failure', async () => {
@@ -683,7 +683,7 @@ describe('Files path entry through the published components and runtime navigati
     await page.getByRole('button', { name: 'Refresh current directory', exact: true }).click();
     await expect.poll(() => f.host.querySelector('[data-testid="file-browser-navigation-failure"]')).not.toBeNull();
     await page.getByRole('button', { name: 'Open parent folder', exact: true }).click();
-    await expect.poll(() => f.host.querySelector('[data-testid="file-browser-navigation-failure"] dd')?.textContent).toBe('/Volumes/JianDisk/code/floegence');
+    await expect.poll(() => f.host.querySelector('[data-testid="file-browser-navigation-failure"] dd')?.textContent).toBe('/Volumes/ExampleDrive/code/floegence');
     expect(f.committedPath()).toBe(target);
     await page.getByRole('button', { name: 'Open Home', exact: true }).click();
     await expect.poll(f.committedPath).toBe(home);
@@ -704,8 +704,8 @@ describe('Files path entry through the published components and runtime navigati
     expect(transport.list.mock.calls.map(([request]) => request.path)).toEqual([target]);
     expect(f.host.querySelector('[data-testid="file-browser-content-scroll-region"] [data-file-browser-item-path]')).toBeNull();
     await page.getByRole('button', { name: 'Open parent folder', exact: true }).click();
-    await expect.poll(f.committedPath).toBe('/Volumes/JianDisk/code/floegence');
-    await expect.poll(f.savedPaths).toContain('/Volumes/JianDisk/code/floegence');
+    await expect.poll(f.committedPath).toBe('/Volumes/ExampleDrive/code/floegence');
+    await expect.poll(f.savedPaths).toContain('/Volumes/ExampleDrive/code/floegence');
     expect(f.host.querySelector('[data-testid="file-browser-navigation-failure"]')).toBeNull();
   });
 

@@ -2594,7 +2594,7 @@ describe('RemoteFileBrowser persistence', () => {
 
       setOpenPathRequest({
         requestId: 'open-volume-repo',
-        path: '/Volumes/JianDisk/code/find-disk-killer',
+        path: '/Volumes/ExampleDrive/code/find-disk-killer',
         homePath: '/workspace',
       });
       await flush();
@@ -2604,16 +2604,16 @@ describe('RemoteFileBrowser persistence', () => {
       expect(mockRpc.fs.list.mock.calls.map(([request]) => request.path)).toEqual([
         '/',
         '/Volumes',
-        '/Volumes/JianDisk',
-        '/Volumes/JianDisk/code',
-        '/Volumes/JianDisk/code/find-disk-killer',
+        '/Volumes/ExampleDrive',
+        '/Volumes/ExampleDrive/code',
+        '/Volumes/ExampleDrive/code/find-disk-killer',
       ]);
-      expect(host.querySelector('[data-testid="mock-current-path"]')?.textContent).toBe('/Volumes/JianDisk/code/find-disk-killer');
+      expect(host.querySelector('[data-testid="mock-current-path"]')?.textContent).toBe('/Volumes/ExampleDrive/code/find-disk-killer');
       expect(host.querySelector('[data-testid="file-browser-navigation-failure"]')).toBeNull();
       expect(widgetStateStore.updateCalls).toContainEqual({
         widgetId: 'widget-1',
         key: 'lastPathByEnv',
-        value: { 'env-1': '/Volumes/JianDisk/code/find-disk-killer' },
+        value: { 'env-1': '/Volumes/ExampleDrive/code/find-disk-killer' },
       });
     } finally {
       dispose();
@@ -2721,7 +2721,7 @@ describe('RemoteFileBrowser persistence', () => {
         <EnvContext.Provider value={createEnvContext()}>
           <RemoteFileBrowser
             stateScope="floating-volume"
-            initialPathOverride="/Volumes/JianDisk/code/find-disk-killer"
+            initialPathOverride="/Volumes/ExampleDrive/code/find-disk-killer"
             homePathOverride="/workspace"
           />
         </EnvContext.Provider>
@@ -2731,7 +2731,7 @@ describe('RemoteFileBrowser persistence', () => {
     try {
       await flush();
       await flush();
-      expect(host.querySelector('[data-testid="mock-current-path"]')?.textContent).toBe('/Volumes/JianDisk/code/find-disk-killer');
+      expect(host.querySelector('[data-testid="mock-current-path"]')?.textContent).toBe('/Volumes/ExampleDrive/code/find-disk-killer');
       expect(mockRpc.fs.getPathContext).toHaveBeenCalled();
       expect(host.querySelector('[data-testid="file-browser-navigation-failure"]')).toBeNull();
     } finally {

@@ -7,7 +7,7 @@ import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { automationText } from './messages';
 import { templateIDs, type TemplateID } from './automationCreationMessages';
 import { automationStudioMessages } from './automationStudioMessages';
-import { editPrompt, instantiatePrompt, type PromptDraft, type PromptSlot } from './automationPromptDocument';
+import { clearImplicitDirectory, editPrompt, instantiatePrompt, type PromptDraft, type PromptSlot } from './automationPromptDocument';
 import { AutomationTemplateParameters } from './AutomationTemplateParameters';
 import { AutomationTemplateArt, parameterIcons } from './AutomationTemplateArt';
 import './automation-creation.css';
@@ -35,9 +35,14 @@ export function AutomationTemplateGallery(props: GalleryHost & {
   const [active, setActive] = createSignal<DraftID>();
   const [draft, setDraft] = createSignal<PromptDraft>();
   const [beforeReset, setBeforeReset] = createSignal<PromptDraft>();
-  const original = createMemo(() => { const id = active(); return isScenario(id) ? instantiatePrompt(copy(), id, props.directory) : undefined; });
-  const [menu, setMenu] = createSignal<{ slot: PromptSlot; button: HTMLButtonElement; fromEditor?: boolean }>();
-  let parameters: HTMLDivElement | undefined;
+  const original = createMemo(() => { const id = active(); return isScenario(id) ? instantiatePrompt(copy(), id) : undefined; });
+  const [menu, setMenu] = createSignal<{ slot: PromptSlot; button: HTMLElement; anchor?: HTMLElement; keepFocus?: boolean }>();
+  const restored = new Map<DraftID, string>();
+  for (const [id, saved] of Object.entries(book.drafts)) {
+    const clean = clearImplicitDirectory(saved, props.directory, copy().source);
+    if (clean !== saved) { restored.set(id as DraftID, saved.text); book.drafts[id as DraftID] = clean; }
+  }
+  if (restored.size) writeUIStorageJSON(notebookKey, book);
   let controls: HTMLDivElement | undefined, revision = 0;
   const persist = (id: DraftID, next: PromptDraft) => {
     book.drafts[id] = next; writeUIStorageJSON(notebookKey, book); setDraft(next);
@@ -46,8 +51,11 @@ export function AutomationTemplateGallery(props: GalleryHost & {
     const id = active(), previous = draft();
     if (id && previous && previous.text !== text) {
       revision++; setMenu(undefined); setBeforeReset(undefined); persist(id, editPrompt(previous, text));
-    } else if (!id && binding.active && book.drafts[binding.active]?.text === text) {
-      setActive(binding.active); setDraft(book.drafts[binding.active]);
+    } else if (!id && binding.active) {
+      const saved = book.drafts[binding.active];
+      if (saved && (saved.text === text || restored.get(binding.active) === text && props.replace?.(text, saved.text))) {
+        setActive(binding.active); setDraft(saved);
+      }
     }
   }));
   onCleanup(() => { revision++; });
@@ -59,10 +67,24 @@ export function AutomationTemplateGallery(props: GalleryHost & {
       if (!(editor instanceof HTMLTextAreaElement) || !props.enabled || editor.value !== draft()?.text || editor.selectionStart !== editor.selectionEnd) return;
       if (event instanceof KeyboardEvent ? !(event.altKey && event.key === 'ArrowDown') : event.detail !== 1) return;
       const slot = draft()?.slots?.find(s => editor.selectionStart >= s.start && editor.selectionStart < s.end);
-      const button = slot && parameters?.querySelector<HTMLButtonElement>(`[data-offset="${slot.start}"]`);
-      if (!slot || !button) return;
+      if (!slot) return;
+      const rect = editor.getBoundingClientRect();
+      const anchor = document.createElement('span');
+      anchor.setAttribute('aria-hidden', 'true');
+      let x: number, y: number;
+      if (event instanceof MouseEvent) { x = event.clientX; y = event.clientY; }
+      else {
+        // A mirror measures the native textarea caret after line wrapping and scrolling.
+        const mirror = document.createElement('div'), marker = document.createElement('span'), css = getComputedStyle(editor);
+        Object.assign(mirror.style, { position: 'fixed', visibility: 'hidden', left: `${rect.left}px`, top: `${rect.top}px`, width: `${editor.clientWidth}px`, boxSizing: 'border-box', padding: css.padding, font: css.font, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing, direction: css.direction, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
+        mirror.append(editor.value.slice(0, editor.selectionStart), marker, editor.value.slice(editor.selectionStart));
+        marker.textContent = '\u200b'; document.body.append(mirror);
+        const caret = marker.getBoundingClientRect(); x = caret.left - editor.scrollLeft; y = caret.bottom - editor.scrollTop; mirror.remove();
+      }
+      Object.assign(anchor.style, { position: 'fixed', pointerEvents: 'none', left: `${Math.max(rect.left,Math.min(rect.right,x))}px`, top: `${Math.max(rect.top,Math.min(rect.bottom,y))}px`, width:'1px', height:'1px' });
+      document.body.append(anchor);
       event.preventDefault(); editor.setSelectionRange(slot.start + 1, slot.end - 1);
-      setMenu({ slot, button, fromEditor: event instanceof MouseEvent });
+      setMenu({ slot, button: editor, anchor, keepFocus: event instanceof MouseEvent });
     }
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && menu()) { setMenu(undefined); event.stopPropagation(); } };
     host.addEventListener('click', open); host.addEventListener('keydown', open); host.addEventListener('keydown', escape);
@@ -71,7 +93,7 @@ export function AutomationTemplateGallery(props: GalleryHost & {
   function pick(id?: DraftID) {
     if (!props.enabled) return;
     const text = props.text;
-    const next = id ? book.drafts[id] ?? (isScenario(id) ? instantiatePrompt(copy(), id, props.directory) : undefined) : { text: binding.free };
+    const next = id ? book.drafts[id] ?? (isScenario(id) ? instantiatePrompt(copy(), id) : undefined) : { text: binding.free };
     if (!next) return;
     batch(() => {
       if (!props.replace?.(text, next.text)) return;
@@ -111,12 +133,17 @@ export function AutomationTemplateGallery(props: GalleryHost & {
   }
   createEffect(() => {
     const current = menu(); if (!current) return;
+    if (current.anchor) {
+      const dismiss = (event: Event) => { if (!controls?.contains(event.target as Node)) setMenu(undefined); };
+      document.addEventListener('scroll', dismiss, true); window.addEventListener('resize', dismiss);
+      onCleanup(() => { current.anchor?.remove(); document.removeEventListener('scroll', dismiss, true); window.removeEventListener('resize', dismiss); });
+    }
     const outside = (e: Event) => { if (!controls?.contains(e.target as Node) && !current.button.contains(e.target as Node)) setMenu(undefined); };
     document.addEventListener('pointerdown', outside, true); document.addEventListener('focusin', outside, true);
     onCleanup(() => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('focusin', outside, true); });
   });
   return <>
-    <Show when={active()}><div ref={parameters} class="automation-template-values">
+    <Show when={active()}><div class="automation-template-values">
       <For each={draft()?.slots}>{slot => { const Icon = parameterIcons[slot.kind]; return <button type="button" data-parameter={slot.kind} data-offset={slot.start} aria-expanded={menu()?.slot === slot}
         onClick={e => setMenu(menu()?.slot === slot ? undefined : { slot, button: e.currentTarget })}><Icon size={13}/><span>{props.text.slice(slot.start + 1, slot.end - 1)}</span><ChevronDown size={11}/></button>; }}</For>
     </div></Show>
@@ -134,8 +161,8 @@ export function AutomationTemplateGallery(props: GalleryHost & {
         <button type="button" aria-pressed={active() === id} disabled={!props.enabled} onClick={() => pick(id)}><NotebookPen size={14}/><span>{(active() === id ? draft()?.text : book.drafts[id]?.text) || copy().freeDraft}</span></button>
       }</For></details></Show>
     </section>
-    <Show when={menu()} keyed>{m => <SurfaceAnchoredLayer anchor={m.button} align="start" portalScope="viewport" onAnchorDisconnect={() => setMenu(undefined)} gap={5} style={{'z-index': ENV_APP_FLOATING_LAYER.productModal}}>
-      <div ref={el => { controls = el; if (!m.fromEditor) queueMicrotask(() => el.querySelector('button')?.focus()); }} class="automation-slot-controls" role="group" aria-label={m.button.textContent ?? ''} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(undefined); m.button.focus(); } }}>
+    <Show when={menu()} keyed>{m => <SurfaceAnchoredLayer anchor={m.anchor ?? m.button} align="start" portalScope="viewport" onAnchorDisconnect={() => setMenu(undefined)} gap={5} style={{'z-index': ENV_APP_FLOATING_LAYER.productModal}}>
+      <div ref={el => { controls = el; if (!m.keepFocus) queueMicrotask(() => el.querySelector('button')?.focus({preventScroll:true})); }} class="automation-slot-controls" role="group" aria-label={props.text.slice(m.slot.start+1,m.slot.end-1)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(undefined); m.button.focus({preventScroll:true}); } }}>
         <AutomationTemplateParameters locale={props.locale} slot={m.slot} value={props.text.slice(m.slot.start+1,m.slot.end-1)} confirm={i18n.t('common.actions.confirm')} hasFile={!!props.selectFile} hasDirectory={!!props.selectDirectory}
           apply={value => patch(m.slot, value)} browse={type => browse(m.slot, type)}/>
       </div></SurfaceAnchoredLayer>}</Show>

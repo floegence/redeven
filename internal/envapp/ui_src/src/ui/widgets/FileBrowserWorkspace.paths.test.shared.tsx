@@ -5,8 +5,8 @@ import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FileBrowserWorkspace } from './FileBrowserWorkspace';
 
-const home = '/Users/tangjianyin';
-const externalPath = '/Volumes/JianDisk/code/floegence/floebrowser-projection-lifecycle';
+const home = '/Users/example-user';
+const externalPath = '/Volumes/ExampleDrive/code/floegence/floebrowser-projection-lifecycle';
 const cleanups: Array<() => void> = [];
 
 afterEach(() => {
@@ -55,8 +55,8 @@ describe('Files absolute path input', () => {
     ['~/Documents', `${home}/Documents`],
     [`${home}-other/project`, `${home}-other/project`],
     ['/Volumes/团队磁盘/项目 文件', '/Volumes/团队磁盘/项目 文件'],
-    ['/Volumes//JianDisk/./code/../code', '/Volumes/JianDisk/code'],
-    ['  /Volumes/JianDisk/  ', '/Volumes/JianDisk'],
+    ['/Volumes//ExampleDrive/./code/../code', '/Volumes/ExampleDrive/code'],
+    ['  /Volumes/ExampleDrive/  ', '/Volumes/ExampleDrive'],
   ])('submits %s as the same absolute location used by directory navigation', async (input, expected) => {
     const f = await mountFiles();
     expect(f.input.value).toBe('~');

@@ -11,6 +11,8 @@ Automation keeps its format-2 JSON definition. Flower and canvas edits target fi
 
 # Contract
 
+Canvas attachments use root `/attachments` members by ID; task `/attachment_ids` members use their string value. Change these collections by identity, and remove links in the same batch when removing a file. Model and reasoning are ordinary draft fields, resolved against the model catalog at publication.
+
 ## Identity and operations
 
 `automation_read_schema` exposes the complete definition schema plus editing rules. `automation_read_definition` defaults to a flat outline with scoped identities, relationships and collection counts; offset/limit page that outline or an explicitly selected array field. Full/node/field views carry the observed revision. Repeated reads pin that revision or fail on change. Pages report next offset, total and completeness; string ranges report exact line bounds. Oversized reads fail explicitly, never silently truncate. Immutable receipt changes are separately readable by request ID and page, with before/after line reads for large values.

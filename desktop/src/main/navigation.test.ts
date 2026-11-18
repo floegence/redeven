@@ -44,7 +44,7 @@ describe('navigation', () => {
       expect(sessionRootNavigationAction(target, base, entry)).toBe('allow');
     }
     for (const target of [
-      `${base}Users/tangjianyin/Downloads/code/test/pelican-ride.html`,
+      `${base}Users/example-user/Downloads/code/test/pelican-ride.html`,
       `${base}missing.html`, `${entry}pelican-ride.html`, `${entry}pelican-ride%2ehtml`, `${base}_redeven_proxy/api/health`,
       `${entry}assets/index.js`, `${entry}browser/?instance=fixture`,
       'http://localhost:43123/Users/demo/report.html', 'file:///Users/demo/report.html',

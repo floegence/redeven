@@ -576,13 +576,13 @@ describe('Flower inline media', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['/Users/tangjianyin/Downloads/code/test/pelican-ride.html', './pelican-ride.html'])(
+  it.each(['/Users/example-user/Downloads/code/test/pelican-ride.html', './pelican-ride.html'])(
     'keeps the chat document and scroll position while HTML preview %s loads', async (source) => {
     await page.viewport(1200, 900);
     let resolveFile!: (value: Blob) => void;
     const loadMessageFile = vi.fn(() => new Promise<Blob>(resolve => { resolveFile = resolve; }));
     const openMessageFile = vi.fn(async () => undefined);
-    const seed = thread({ thread_id: 'html-loading', title: 'Loading report', working_dir: '/Users/tangjianyin/Downloads/code/test', messages: [{
+    const seed = thread({ thread_id: 'html-loading', title: 'Loading report', working_dir: '/Users/example-user/Downloads/code/test', messages: [{
       id: 'html-loading-reply', role: 'assistant', status: 'complete', turn_id: 'html-loading-turn', created_at_ms: 2,
       content: `${'Report details.\n\n'.repeat(30)}[Interactive report](${source})\n\n${'More report details.\n\n'.repeat(30)}`,
     }] });
@@ -614,7 +614,7 @@ describe('Flower inline media', () => {
     expect(runtime.querySelector('.flower-chat-transcript')).toBe(transcript);
     expect(transcript.scrollTop).toBe(initialScroll);
     expect(openMessageFile).not.toHaveBeenCalled();
-    expect(loadMessageFile).toHaveBeenCalledWith(expect.objectContaining({ path: '/Users/tangjianyin/Downloads/code/test/pelican-ride.html' }));
+    expect(loadMessageFile).toHaveBeenCalledWith(expect.objectContaining({ path: '/Users/example-user/Downloads/code/test/pelican-ride.html' }));
 
     resolveFile(new Blob(['<h1>Ready</h1>'], { type: 'text/plain' }));
     await waitFor(() => Boolean(media.querySelector('iframe')));
@@ -624,7 +624,7 @@ describe('Flower inline media', () => {
     await userEvent.click(media.querySelector<HTMLElement>('[aria-label="More actions"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Open file preview' }));
     await vi.waitFor(() => expect(openMessageFile).toHaveBeenCalled());
-    expect(openMessageFile).toHaveBeenCalledWith({ path: '/Users/tangjianyin/Downloads/code/test/pelican-ride.html', action: 'preview' });
+    expect(openMessageFile).toHaveBeenCalledWith({ path: '/Users/example-user/Downloads/code/test/pelican-ride.html', action: 'preview' });
   });
 
   it('retries a failed HTML file in place and restores its preview', async () => {

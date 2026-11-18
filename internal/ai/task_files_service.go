@@ -40,6 +40,14 @@ type FlowerTaskFiles struct {
 
 // Task files are queried from canonical tool results, never a second artifact ledger.
 func (s *Service) GetTaskFiles(ctx context.Context, meta *session.Meta, threadID, cursor string) (FlowerTaskFiles, error) {
+	out, err := s.deliveredTaskFiles(ctx, meta, threadID, cursor)
+	if err != nil {
+		return out, err
+	}
+	return s.withWorkingFiles(ctx, meta, threadID, out)
+}
+
+func (s *Service) deliveredTaskFiles(ctx context.Context, meta *session.Meta, threadID, cursor string) (FlowerTaskFiles, error) {
 	out := FlowerTaskFiles{Files: []FlowerDeliveredFile{}, Working: []FlowerWorkingFile{}}
 	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
 	if err != nil {
@@ -116,6 +124,14 @@ func (s *Service) GetTaskFiles(ctx context.Context, meta *session.Meta, threadID
 		out.Files = append(out.Files, file)
 	}
 	out.NextCursor = page.NextCursor
+	return out, nil
+}
+
+func (s *Service) withWorkingFiles(ctx context.Context, meta *session.Meta, threadID string, out FlowerTaskFiles) (FlowerTaskFiles, error) {
+	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+	if err != nil {
+		return out, err
+	}
 	space, err := taskFiles(s.stateDir, threadID)
 	if err != nil {
 		return out, err

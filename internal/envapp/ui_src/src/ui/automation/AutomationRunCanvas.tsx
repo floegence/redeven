@@ -84,7 +84,7 @@ export function AutomationRunCanvas(props: {
     </div>
     <div class="automation-run-stage">
       <AutomationCanvas active={props.active !== false} inspect canEdit={false} nodes={nodes()} expanded={expanded()} selected={selected()} storageKey={`${props.storageKey}:automation-run-view:${props.run.id}:root:`} t={props.t}
-        summary={id => nodeSummary(props.run, id)} detail={id => attemptDuration(graph().latest.get(id)?.at(-1))}
+        attachments={props.run.definition.attachments} summary={id => nodeSummary(props.run, id)} detail={id => attemptDuration(graph().latest.get(id)?.at(-1))}
         status={id => graph().state(id)} progress={id => { const value = graph().progressFor(id); return value.total > 1 ? `${value.finished}/${value.total}` : undefined; }} blockCount={id => graph().children.get(id)?.length ?? 0}
         renderBlockControls={id => <Show when={groupsFor(id).length}><Show when={groupsFor(id).length > 1} fallback={<span class="automation-block-instance">{graph().progress(groupFor(id)!.nodes).finished} / {groupFor(id)!.nodes.length} {props.t("recovery.steps")}</span>}><AutomationChoice label={`${props.t("runView.instance")} · ${graph().byID.get(id)?.title}`} value={groupFor(id)?.id ?? ""} items={groupsFor(id).map(item => ({ id: item.id, label: `${groupLabel(item, id)} · ${graph().progress(item.nodes).finished}/${graph().progress(item.nodes).total}` }))} onChange={group => {
           setChosenGroups(previous => ({ ...previous, [id]: group }));

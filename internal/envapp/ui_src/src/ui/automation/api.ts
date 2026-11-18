@@ -1,5 +1,6 @@
 import { fetchSessionJSON } from '../services/sessionHTTP';
 export type FlowNode = {
+  model?: string; reasoning_level?: string; attachment_ids?: string[];
   origin?: string;
   groups?: string[];
   assigned_item?: { id: string; label?: string };
@@ -40,6 +41,7 @@ export type FlowNode = {
 };
 export type FlowReference = { id: string; kind: "text" | "file" | "directory" | "url"; label: string; value: string; mode: "fixed" | "latest" };
 export type Definition = {
+  attachments?: FlowReference[]; reasoning_level?: string;
   format?: number;
   references?: FlowReference[];
   input_schema?: unknown;

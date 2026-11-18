@@ -70,6 +70,7 @@ const state = vi.hoisted(() => ({
   previews: [] as string[],
   filePaths: [] as string[],
   fileCount: 0,
+  presentations: [] as {path:string; title:string; node_id:string; status:string}[],
   flowerMounts: 0,
   versions: [] as PublishedVersion[],
   versionWait: undefined as Promise<void> | undefined,
@@ -103,13 +104,14 @@ vi.mock("../services/sessionHTTP", () => ({
       return { bytes: btoa(content), size: content.length, next_offset: content.length, version: "report-1", media_type: "text/html" };
     }
     if (path.endsWith("/extensions/tools")) return [];
+    if (path.endsWith('/presentations')) return state.presentations;
     if (path.endsWith('/extensions/skills')) return { catalog_version: 1, skills: [] };
     if (path.endsWith('/extensions/skills/sources')) return { items: [] };
     if (path.endsWith('/extensions/mcp')) return { servers: [] };
     if (path.endsWith('/extensions/agent-plugins')) return { items: [], operations: [], sources: [], revision: 1 };
     if (path.endsWith("/options"))
       return {
-        models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model" }],
+        models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model", reasoning_capability:{kind:'effort',supported_levels:['low','high']} }],
         default_directory: "/work",
         tools: ["web_search_pages", "web_fetch", "file_read", "file_write", "terminal_exec"].map(name => ({ name, schema: { type: "object" }, capabilities: [name.startsWith("web_") ? "readonly_network" : name === "file_read" ? "readonly_local" : name === "terminal_exec" ? "shell" : "mutation"] })),
       };
@@ -305,6 +307,7 @@ afterEach(() => {
   localStorage.clear();
   state.genericAsk = 0;state.editReplyError=false;state.editRequests=[];state.receipts={};state.reviews=[];state.reviewConflicts=[];
   state.saved = undefined;
+  state.presentations=[];
   state.revision = 1;
   state.schedule = undefined;
   state.calls = [];
@@ -327,7 +330,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.documentElement.classList.remove("dark");
 });
-async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, select = true, ready: boolean | (() => boolean) = true) {
+async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, select = true, ready: boolean | (() => boolean) = true, filePicker?: (dir:string, accept:(file:string)=>void)=>void) {
   await page.viewport(width, 900);
   host = document.createElement("div");
   host.style.cssText = `height:800px;width:${width}px`;
@@ -339,6 +342,7 @@ async function mount(width = 1200, canWrite: boolean | (() => boolean) = true, s
         ready={typeof ready === "function" ? ready() : ready}
         canWrite={typeof canWrite === "function" ? canWrite() : canWrite}
         storageKey="acceptance"
+        selectFile={filePicker}
         renderFlower={renderTestFlower}
       /></GlobalFlowerContextMenu>
     ),
@@ -2728,6 +2732,35 @@ it("shows bounded final outputs on the canvas and opens the selected real file",
   expect(host.querySelector(".automation-output-content")?.hasAttribute("inert")).toBe(true);
   setRun({ ...state.run, id: "other", workspace_ready: false });
   await expect.element(page.getByText("No output files yet", { exact: true })).toBeVisible();
+});
+
+it('shows an explicit Flower presentation with its title, node and run-relative preview',async()=>{
+  const run={...runCanvasFixture(),id:'large',directory:'/runs/large',workspace_ready:true};
+  state.presentations=[{path:'outputs/report.html',title:'Morning brief',node_id:'work',status:'available'}];
+  const preview=vi.fn(); host=document.createElement('div');document.body.append(host);
+  dispose=render(()=><AutomationRunOutputs run={run} t={key=>automationText('en-US',key)} onFiles={()=>{}} onPreview={preview}/>,host);
+  await page.getByRole('button',{name:/Morning brief/}).click();expect(preview).toHaveBeenCalledWith('outputs/report.html');
+  expect(host.querySelectorAll('.automation-output-file')).toHaveLength(1);
+});
+
+it('saves a shared canvas attachment and task reasoning without creating execution dependencies',async()=>{
+  state.saved={format:2,title:'Morning research',goal:'Summarize',model:'provider/model',working_directory:'/work',max_concurrent:2,timeout_seconds:90,allow_partial:false,nodes:[{id:'one',kind:'task',title:'Read chart',instruction:'Read'},{id:'two',kind:'task',title:'Review chart',instruction:'Review'}]};
+  await mount(1200,true,false,true,(_dir,accept)=>accept('/work/chart.png'));
+  await page.getByRole('button',{name:'Attach file',exact:true}).click();
+  for(const title of ['Read chart','Review chart']) {
+    await page.getByRole('button',{name:'Connect from chart.png'}).click();await page.getByRole('button',{name:`Connect to ${title}`}).click();
+  }
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  const id=state.saved.attachments![0].id;
+  for(const n of state.saved.nodes){expect(n.attachment_ids).toEqual([id]);expect(n.depends_on ?? []).toEqual([]);}
+  await page.screenshot({path:'__screenshots__/canvas-linked-context.png'});
+  await page.getByRole('button',{name:'Read chart',exact:true}).click();
+  await page.getByRole('button',{name:'Model',exact:true}).click(); await page.getByText('Research model',{exact:true}).last().click();
+  await page.getByRole('button',{name:'Reasoning',exact:true}).click();await page.getByText('Low',{exact:true}).last().click();
+  await page.getByRole('button',{name:'Save',exact:true}).last().click();
+  expect(state.saved.nodes[0]).toMatchObject({model:'provider/research',reasoning_level:'low'});expect(state.saved.nodes[1].model).toBeUndefined();
+  await page.getByRole('button',{name:'Delete chart.png'}).click();await page.getByRole('button',{name:'Save',exact:true}).click();
+  expect(state.saved.attachments ?? []).toHaveLength(0);for(const n of state.saved.nodes) expect(n.attachment_ids ?? []).toHaveLength(0);
 });
 
 it("keeps completed execution results out of workflow lifecycle badges", async () => {

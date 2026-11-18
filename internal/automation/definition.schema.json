@@ -1,6 +1,8 @@
 {
   "type": "object",
   "properties": {
+    "attachments": { "type": "array", "maxItems": 32, "items": { "$ref": "#/properties/references/items" }, "description": "Fixed file snapshots. A task links these as context through attachment_ids." },
+    "reasoning_level": { "type": "string", "description": "Default reasoning level supported by the background model." },
     "title": {
       "type": "string",
       "minLength": 1,
@@ -103,6 +105,9 @@
     "node": {
       "type": "object",
       "properties": {
+        "model": { "type": "string", "description": "Task model override; omit to inherit the workflow model." },
+        "reasoning_level": { "type": "string", "description": "Task reasoning override; omit to inherit the workflow level." },
+        "attachment_ids": { "type": "array", "maxItems": 32, "uniqueItems": true, "items": { "type": "string" } },
         "id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"

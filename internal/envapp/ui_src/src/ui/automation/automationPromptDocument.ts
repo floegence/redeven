@@ -7,10 +7,10 @@ export type PromptSlot = { kind: SlotKind; start: number; end: number; pathType?
 export type PromptDraft = { text: string; slots?: PromptSlot[] };
 export const dailyAt = (copy: Copy, time: string) => `${copy.daily.replace('{time}', time)} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`;
 
-export function instantiatePrompt(copy: Copy, template: TemplateID, directory: string): PromptDraft {
+export function instantiatePrompt(copy: Copy, template: TemplateID): PromptDraft {
   const values: Record<SlotKind, string> = {
     schedule: template === 'research' || template === 'pricing' ? dailyAt(copy, '09:00') : copy.manual,
-    source: directory || copy.source, directory: directory || copy.source, file: copy.file, output: copy.output,
+    source: copy.source, directory: copy.source, file: copy.file, output: copy.output,
     execution: copy.parallel.replace('{n}', '4'),
   };
   let text = '', cursor = 0;
@@ -25,6 +25,14 @@ export function instantiatePrompt(copy: Copy, template: TemplateID, directory: s
     cursor = match.index + match[0].length;
   }
   return { text: text + body.slice(cursor), slots };
+}
+
+// Earlier notebooks inserted the picker root without recording a user choice.
+export function clearImplicitDirectory(draft: PromptDraft, directory: string, label: string): PromptDraft {
+  return [...(draft.slots ?? [])].reverse().reduce((current, slot) => {
+    if (!directory || slot.pathType || !['source', 'directory'].includes(slot.kind) || current.text.slice(slot.start, slot.end) !== `[${directory}]`) return current;
+    return editPrompt(current, current.text.slice(0, slot.start + 1) + label + current.text.slice(slot.end - 1));
+  }, draft);
 }
 
 // Track the original bracket pairs across a native text edit. Brackets in paths or pasted prose are literal.

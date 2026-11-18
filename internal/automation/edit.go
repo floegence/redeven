@@ -200,10 +200,10 @@ func locateTarget(root map[string]any, t EditTarget) (editLocation, error) {
 		if !ok {
 			return editLocation{}, fmt.Errorf("invalid collection owner")
 		}
-		if m.Collection == "depends_on" && len(t.NodePath) > 0 && m.Value != nil && m.ID == "" {
+		if (m.Collection == "depends_on" || m.Collection == "attachment_ids") && len(t.NodePath) > 0 && m.Value != nil && m.ID == "" {
 			return collectionMember(fieldLocation(obj, m.Collection), func(v any) bool { return v == *m.Value })
 		}
-		if (m.Collection != "references" && m.Collection != "items") || m.Value != nil || !identityPattern.MatchString(m.ID) || m.Collection == "items" && len(t.NodePath) == 0 {
+		if (m.Collection != "references" && m.Collection != "items" && !(m.Collection == "attachments" && len(t.NodePath) == 0)) || m.Value != nil || !identityPattern.MatchString(m.ID) || m.Collection == "items" && len(t.NodePath) == 0 {
 			return editLocation{}, fmt.Errorf("invalid member selector")
 		}
 		return collectionMember(fieldLocation(obj, m.Collection), func(v any) bool { return memberID(v) == m.ID })
@@ -295,7 +295,7 @@ func writableField(t EditTarget, path string) error {
 	case "id", "format", "nodes", "steps", "origin", "groups", "assigned_item", "iteration":
 		return fmt.Errorf("identity, structure and runtime fields are not assignable")
 	}
-	if (parts[0] == "references" || parts[0] == "items" || parts[0] == "depends_on") && len(parts) > 1 {
+	if (parts[0] == "references" || parts[0] == "attachments" || parts[0] == "attachment_ids" || parts[0] == "items" || parts[0] == "depends_on") && len(parts) > 1 {
 		return fmt.Errorf("use a stable member selector")
 	}
 
@@ -318,7 +318,7 @@ func insertMember(root map[string]any, op EditOperation) ([]EditOperation, error
 		return nil, fmt.Errorf("insert requires a collection owner")
 	}
 	collection := strings.TrimPrefix(op.Path, "/")
-	if op.Path != "/"+collection || !(collection == "references" || collection == "items" && len(op.Target.NodePath) > 0 || collection == "depends_on" && len(op.Target.NodePath) > 0 || collection == "nodes" && len(op.Target.NodePath) == 0 || collection == "steps" && len(op.Target.NodePath) > 0) {
+	if op.Path != "/"+collection || !(collection == "references" || collection == "attachments" && len(op.Target.NodePath) == 0 || collection == "attachment_ids" && len(op.Target.NodePath) > 0 || collection == "items" && len(op.Target.NodePath) > 0 || collection == "depends_on" && len(op.Target.NodePath) > 0 || collection == "nodes" && len(op.Target.NodePath) == 0 || collection == "steps" && len(op.Target.NodePath) > 0) {
 		return nil, fmt.Errorf("unsupported structural collection")
 	}
 	obj := base.value.(map[string]any)
@@ -335,7 +335,7 @@ func insertMember(root map[string]any, op EditOperation) ([]EditOperation, error
 		return nil, fmt.Errorf("invalid value")
 	}
 	id := memberID(value)
-	if collection == "depends_on" {
+	if collection == "depends_on" || collection == "attachment_ids" {
 		id, _ = value.(string)
 	}
 	if !identityPattern.MatchString(id) {
@@ -345,7 +345,7 @@ func insertMember(root map[string]any, op EditOperation) ([]EditOperation, error
 	found := op.BeforeID == ""
 	for i, v := range values {
 		key := memberID(v)
-		if collection == "depends_on" {
+		if collection == "depends_on" || collection == "attachment_ids" {
 			key, _ = v.(string)
 		}
 		if key == id {
@@ -371,7 +371,7 @@ func insertMember(root map[string]any, op EditOperation) ([]EditOperation, error
 		target.NodePath = append(append([]string{}, target.NodePath...), id)
 	default:
 		target.Member = &EditMember{Collection: collection, ID: id}
-		if collection == "depends_on" {
+		if collection == "depends_on" || collection == "attachment_ids" {
 			target.Member.ID = ""
 			target.Member.Value = &id
 		}
@@ -419,12 +419,12 @@ func removeMember(root map[string]any, op EditOperation) ([]EditOperation, error
 	anchor := ""
 	for i, v := range values {
 		key := memberID(v)
-		if collection == "depends_on" {
+		if collection == "depends_on" || collection == "attachment_ids" {
 			key, _ = v.(string)
 		}
 		if key == id && i+1 < len(values) {
 			anchor = memberID(values[i+1])
-			if collection == "depends_on" {
+			if collection == "depends_on" || collection == "attachment_ids" {
 				anchor, _ = values[i+1].(string)
 			}
 		}
@@ -717,7 +717,7 @@ func DiffDefinitions(before, after Definition) []DefinitionChange {
 		}
 		av, aa := a.([]any)
 		bv, ba := b.([]any)
-		structural := target.Member == nil && (path == "/nodes" || path == "/steps" || path == "/references" || path == "/items")
+		structural := target.Member == nil && (path == "/nodes" || path == "/steps" || path == "/references" || path == "/attachments" || path == "/items")
 		if structural && (!ae || a == nil) && ba && len(bv) > 0 {
 			av = []any{}
 			aa = true
@@ -726,7 +726,7 @@ func DiffDefinitions(before, after Definition) []DefinitionChange {
 			bv = []any{}
 			ba = true
 		}
-		if aa && ba && target.Member == nil && (path == "/nodes" || path == "/steps" || path == "/references" || path == "/items") {
+		if aa && ba && target.Member == nil && (path == "/nodes" || path == "/steps" || path == "/references" || path == "/attachments" || path == "/items") {
 			ids := []string{}
 			left, right := map[string]any{}, map[string]any{}
 			for _, v := range av {

@@ -138,6 +138,14 @@ func (d Definition) validateFlow() []ValidationIssue {
 		}
 	}
 	refs("", d.References)
+	refs("", d.Attachments)
+	attachments := map[string]bool{}
+	for _, r := range d.Attachments {
+		if r.Kind != "file" || r.Mode != "fixed" {
+			add("", "attachments", "unsupported")
+		}
+		attachments[r.ID] = true
+	}
 	total := 0
 	var walk func([]Node, int)
 	walk = func(nodes []Node, depth int) {
@@ -174,6 +182,16 @@ func (d Definition) validateFlow() []ValidationIssue {
 				add(n.ID, "output_schema", "invalid_json")
 			}
 			refs(n.ID, n.References)
+			if n.Kind != "task" && (n.Model != "" || n.ReasoningLevel != "" || len(n.AttachmentIDs) > 0) {
+				add(n.ID, "configuration", "unsupported")
+			}
+			seenAttachments := map[string]bool{}
+			for _, id := range n.AttachmentIDs {
+				if !attachments[id] || seenAttachments[id] {
+					add(n.ID, "attachment_ids", "invalid_reference")
+				}
+				seenAttachments[id] = true
+			}
 			switch n.Kind {
 			case "task":
 				if strings.TrimSpace(n.Instruction) == "" && n.Tool == "" {

@@ -271,7 +271,7 @@ func TestFloretDurableContextFormatsProcessSnapshot(t *testing.T) {
 				Kind:         "process_snapshot",
 				PID:          12264,
 				Name:         "Remote Agent (Service)",
-				Username:     "tangjianyin",
+				Username:     "example-user",
 				CPUPercent:   0.24,
 				MemoryBytes:  575668224,
 				Platform:     "darwin",
@@ -293,7 +293,7 @@ func TestFloretDurableContextFormatsProcessSnapshot(t *testing.T) {
 	for key, want := range map[string]string{
 		"pid":            "12264",
 		"name":           "Remote Agent (Service)",
-		"username":       "tangjianyin",
+		"username":       "example-user",
 		"cpu_percent":    "0.24",
 		"memory_bytes":   "575668224",
 		"platform":       "darwin",

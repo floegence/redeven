@@ -473,3 +473,12 @@
 .automation-inspector-window .automation-dependency-chip { max-width: 100%; }
 .automation-inspector-actions { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
 .automation-inspector-actions > button:first-child { color: var(--muted-foreground); }
+.automation-material-body { display:flex; align-items:center; gap:12px; height:100%; padding:12px 32px 12px 14px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--foreground); cursor:grab; touch-action:none; user-select:none; }
+.automation-material-body:active { cursor:grabbing; }
+.automation-material-icon { display:grid; place-items:center; width:38px; height:44px; border-radius:6px; background:var(--muted); color:var(--muted-foreground); flex:none; }
+.automation-material-body > span:last-child { min-width:0; display:grid; gap:4px; }
+.automation-material-body strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:550; }
+.automation-material-body small { font-size:10px; color:var(--muted-foreground); }
+.automation-material-remove { position:absolute; top:4px; right:4px; display:grid; place-items:center; width:24px; height:24px; border:0; border-radius:5px; background:transparent; color:var(--muted-foreground); }
+.automation-material-remove:hover,.automation-material-remove:focus-visible {background:var(--muted); color:var(--foreground);}
+.automation-attachment-node .automation-port { top:27px; }

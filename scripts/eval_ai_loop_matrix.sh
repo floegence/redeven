@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)
 ROOT_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
 
-WORKSPACE_PATH="${1:-/Users/tangjianyin/Downloads/code/openclaw}"
+WORKSPACE_PATH="${1:?specify the absolute evaluation workspace}"
 REPORT_DIR="${2:-}"
 TASK_SPEC_PATH="${TASK_SPEC_PATH:-$ROOT_DIR/eval/tasks/default.yaml}"
 BASELINE_PATH="${BASELINE_PATH:-$ROOT_DIR/eval/baselines/open_source_best.json}"

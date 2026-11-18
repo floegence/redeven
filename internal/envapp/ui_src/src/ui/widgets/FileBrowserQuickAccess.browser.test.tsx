@@ -23,7 +23,7 @@ vi.mock('../services/directoryFavorites', async () => {
   return { useEnvDirectoryFavorites: () => ({ directoryFavorites: favorites, copy: { ...filesystemPickerEnUS, selectedCount: (count: number) => 'Selected: ' + count } }) };
 });
 const cleanups: (() => void)[] = [];
-const longPath = '/Volumes/' + 'very-long-parent-directory/'.repeat(4) + 'JianDisk';
+const longPath = '/Volumes/' + 'very-long-parent-directory/'.repeat(4) + 'ExampleDrive';
 const home = '/Users/test';
 
 beforeEach(() => { localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY); favorites.paths = [longPath]; favorites.loading = false; favorites.error = undefined; favorites.onRefresh.mockClear(); });
@@ -111,7 +111,7 @@ describe('favorite directory locations', () => {
     const name = favorite.querySelector<HTMLElement>('[data-directory-favorite-name]')!;
     expect(parent.scrollWidth).toBeGreaterThan(parent.clientWidth);
     expect(getComputedStyle(parent).textOverflow).toBe('ellipsis');
-    expect(name.textContent).toBe('/JianDisk');
+    expect(name.textContent).toBe('/ExampleDrive');
     expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
     expect(favorite.scrollWidth).toBeLessThanOrEqual(favorite.clientWidth);
     expect(name.getBoundingClientRect().height).toBeLessThan(favorite.getBoundingClientRect().height);
@@ -371,7 +371,7 @@ it('keeps translated quick access usable in every shipped locale at narrow width
 it.each(['light', 'dark'] as const)('distinguishes hover, keyboard focus and exclusive pending selection in %s', async theme => {
   await page.viewport(1100, 650);
   document.documentElement.classList.toggle('dark', theme === 'dark');
-  const [current, setCurrent] = createSignal('/Volumes/JianDisk');
+  const [current, setCurrent] = createSignal('/Volumes/ExampleDrive');
   const [pending, setPending] = createSignal('');
   const host = document.createElement('div'); document.body.append(host);
   cleanups.push(render(() => <FloeConfigProvider><LayoutProvider>
@@ -381,7 +381,7 @@ it.each(['light', 'dark'] as const)('distinguishes hover, keyboard focus and exc
           { id: 'home', kind: 'home', label: 'Home', pathAbs: home, permissions: { read: true, write: true }, system: true },
           { id: 'computer', kind: 'computer', label: 'Computer', pathAbs: '/', permissions: { read: true, write: false }, system: true },
         ]}
-        favorites={{ paths: ['/Volumes/JianDisk/code', '/Volumes/JianDisk'] }}
+        favorites={{ paths: ['/Volumes/ExampleDrive/code', '/Volumes/ExampleDrive'] }}
         copy={{ ...filesystemPickerEnUS, selectedCount: String }} onNavigate={setPending} onContextMenu={() => {}} />
     </div>
   </LayoutProvider></FloeConfigProvider>, host));
@@ -397,15 +397,15 @@ it.each(['light', 'dark'] as const)('distinguishes hover, keyboard focus and exc
     return { weight: getComputedStyle(element).fontWeight, size: getComputedStyle(element).fontSize, rect: range.getBoundingClientRect().toJSON() };
   });
   const beforeText = textGeometry();
-  await userEvent.hover(button('/Volumes/JianDisk/code'));
-  expect(selected()).toEqual(['/Volumes/JianDisk']);
-  expect(getComputedStyle(row('/Volumes/JianDisk/code')).backgroundColor).not.toBe(getComputedStyle(row('/Volumes/JianDisk')).backgroundColor);
-  expect(getComputedStyle(row('/Volumes/JianDisk')).transitionDuration).toBe('0s');
+  await userEvent.hover(button('/Volumes/ExampleDrive/code'));
+  expect(selected()).toEqual(['/Volumes/ExampleDrive']);
+  expect(getComputedStyle(row('/Volumes/ExampleDrive/code')).backgroundColor).not.toBe(getComputedStyle(row('/Volumes/ExampleDrive')).backgroundColor);
+  expect(getComputedStyle(row('/Volumes/ExampleDrive')).transitionDuration).toBe('0s');
   await page.screenshot({ element: host, path: '../../../node_modules/.cache/files-navigation-feedback/selected-' + theme + '.png' });
   button(home).focus();
   await userEvent.keyboard('{ArrowDown}');
   expect(document.activeElement).toBe(button('/'));
-  expect(selected()).toEqual(['/Volumes/JianDisk']);
+  expect(selected()).toEqual(['/Volumes/ExampleDrive']);
   await userEvent.keyboard('{Enter}');
   expect(selected()).toEqual(['/']);
   expect(button('/').getAttribute('aria-busy')).toBe('true');
@@ -431,10 +431,10 @@ it('does not flash or replay progress for fast or superseded shortcut requests',
   const host = document.createElement('div'); document.body.append(host);
   cleanups.push(render(() => <FloeConfigProvider><LayoutProvider>
     <FileBrowserQuickAccess currentPath={home} pendingNavigationPath={pending()}
-      favorites={{ paths: [home, '/Volumes/JianDisk'] }}
+      favorites={{ paths: [home, '/Volumes/ExampleDrive'] }}
       copy={{ ...filesystemPickerEnUS, selectedCount: String }} onNavigate={setPending} onContextMenu={() => {}} />
   </LayoutProvider></FloeConfigProvider>, host));
-  setPending('/Volumes/JianDisk');
+  setPending('/Volumes/ExampleDrive');
   await settle();
   expect(host.querySelector('.animate-spin')).toBeNull();
   setPending(home);

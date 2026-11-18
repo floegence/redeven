@@ -29,13 +29,16 @@ import {
   Minus,
   MoreHorizontal,
   Plus,
+  Paperclip, FileCode2, FileImage, FileTerminal, FileText,
   SlidersHorizontal,
   Trash2,
 } from "lucide-solid";
 import { NodeIcon } from "./AutomationNodeIcon";
 export { NodeIcon } from "./AutomationNodeIcon";
 import { FlowerIcon } from "../icons/FlowerIcon";
-import { dependencies, descendants, referenceFromText, type FlowNode } from "./api";
+import { dependencies, descendants, referenceFromText, type FlowNode, type FlowReference } from "./api";
+import { useI18n } from '../i18n';
+import { canvasCopy } from './automationCanvasMessages';
 import { layoutCanvas, NODE_WIDTH as WIDTH, NODE_HEIGHT as HEIGHT, type CanvasNode } from "./canvasLayout";
 import { readUIStorageJSON, writeUIStorageJSON } from "../services/uiStorage";
 
@@ -93,6 +96,10 @@ export function AutomationCanvas(props: {
   legacy?: boolean;
   nested?: boolean;
   nodes: FlowNode[];
+  attachments?: FlowReference[];
+  onAttach?: () => void;
+  onRemoveAttachment?: (id: string) => void;
+  onAttachmentLink?: (id: string, target: string, linked: boolean) => void;
   selected: string;
   storageKey: string;
   canEdit: boolean;
@@ -121,6 +128,12 @@ export function AutomationCanvas(props: {
   prepareAsk?: (subject?: CanvasSubject) => () => void;
   flowerDisabled: boolean;
 }) {
+  const i18n = useI18n();
+  const fileKey = (id:string) => `@file:${id}`;
+  const isFile = (id:string) => id.startsWith('@file:');
+  const incoming = (node?:FlowNode) => [...dependencies(node), ...(node?.attachment_ids ?? []).map(fileKey)];
+  const connect = (source:string, target:string) => isFile(source) ? props.onAttachmentLink?.(source.slice(6),target,true) : props.onConnect(source,target);
+  const disconnect = (source:string, target:string) => isFile(source) ? props.onAttachmentLink?.(source.slice(6),target,false) : props.onDisconnect?.(source,target);
   const editable = () => props.canEdit && !props.inspect;
   const kinds = () => props.legacy ? legacyNodeKinds : nodeKinds.filter(kind => !props.nested || kind !== "trigger");
   const stored = readUIStorageJSON(props.storageKey, null) as {
@@ -148,11 +161,15 @@ export function AutomationCanvas(props: {
   const [selectedEdge, setSelectedEdge] = createSignal<{ source: string; target: string }>();
   createEffect(() => {
     const edge = selectedEdge();
-    if (edge && (props.selected || !dependencies(allNodes().find(node => node.id === edge.target)).includes(edge.source))) setSelectedEdge(undefined);
+    if (edge && (props.selected || !incoming(allNodes().find(node => node.id === edge.target)).includes(edge.source))) setSelectedEdge(undefined);
   });
   let linkDrag: { pointer: number; element: HTMLElement; x: number; y: number; moved: boolean } | undefined;
   let suppressLinkClick = false;
-  const validLink = (source: string, target: string) => source !== target && sameScope(source, target) && !descendants(allNodes(), target).has(source) && !dependencies(allNodes().find(n => n.id === target)).includes(source) && allNodes().find(n => n.id === target)?.kind !== "trigger";
+  const validLink = (source: string, target: string) => {
+    const node = allNodes().find(n => n.id === target);
+    if (!source || !node || isFile(target) || incoming(node).includes(source)) return false;
+    return isFile(source) ? node.kind === 'task' : source !== target && sameScope(source,target) && !descendants(allNodes(),target).has(source) && node.kind !== 'trigger';
+  };
   const triggerSummary = (node: FlowNode) => {
     const cadence = node.trigger?.cadence;
     if (!cadence) return props.t(`flow.${node.trigger?.mode ?? "manual"}`);
@@ -183,7 +200,7 @@ export function AutomationCanvas(props: {
     if (!linkDrag) return;
     const moved = linkDrag.moved;
     suppressLinkClick = moved;
-    if (!cancel && moved && linkTarget()) props.onConnect(linkSource(), linkTarget());
+    if (!cancel && moved && linkTarget()) connect(linkSource(), linkTarget());
     if (linkDrag.element.hasPointerCapture(linkDrag.pointer)) linkDrag.element.releasePointerCapture(linkDrag.pointer);
     linkDrag = undefined; setLinkPreview(undefined); setLinkTarget("");
     if (moved || cancel) setLinkSource("");
@@ -223,7 +240,14 @@ export function AutomationCanvas(props: {
   });
   onCleanup(() => clearTimeout(reflowTimer));
   const expanded = () => props.expanded ?? new Set<string>();
-  const points = createMemo(() => layoutCanvas(props.nodes, positions(), expanded(), props.inspect ? 176 : HEIGHT, props.inspect));
+  const points = createMemo(() => {
+    const tasks = layoutCanvas(props.nodes, positions(), expanded(), props.inspect ? 176 : HEIGHT, props.inspect);
+    const files: CanvasNode[] = (props.attachments ?? []).map((file,i) => {
+      const id = fileKey(file.id), base = positions()[id] ?? {x:-WIDTH-84, y:i*112};
+      return {...base, base, node:{id,kind:'task',title:file.label},width:WIDTH,height:80,visible:true,ancestors:[]};
+    });
+    return [...tasks,...files];
+  });
   const connectionY = (point: CanvasNode) => point.y + (expanded().has(point.node.id) ? HEIGHT : point.height) / 2;
   const visiblePoints = () => points().filter(point => point.visible);
   const allNodes = () => points().map(point => point.node);
@@ -427,7 +451,7 @@ export function AutomationCanvas(props: {
     ) {
       event.preventDefault();
       const edge = selectedEdge();
-      if (edge) { props.onDisconnect?.(edge.source, edge.target); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } else props.onRemove(props.selected);
+      if (edge) { disconnect(edge.source, edge.target); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } else props.onRemove(props.selected);
     }
   }
   return (
@@ -495,29 +519,38 @@ export function AutomationCanvas(props: {
         <svg class="automation-edges" style={{ "--automation-edge-hit-width": `${18 / viewport().scale}px` }}>
           <For each={allNodes().map(node => node.id)}>{targetID => {
             const target = () => points().find(point => point.node.id === targetID)!;
-            return <For each={dependencies(target().node)}>{id => {
+            return <For each={incoming(target().node)}>{id => {
             const source = () => points().find(p => p.node.id === id);
             const path = () => source() ? curve({ x: source()!.x + source()!.width, y: connectionY(source()!) }, { x: target().x, y: connectionY(target()) }) : "";
             const chosen = () => selectedEdge()?.source === id && selectedEdge()?.target === target().node.id;
             return <Show when={source() && source()!.visible && target().visible}><g classList={{ "is-selected": chosen() }} role={props.inspect ? "img" : "button"} tabindex={props.inspect ? undefined : "0"} aria-label={`${source()!.node.title} → ${target().node.title}`} aria-pressed={props.inspect ? undefined : chosen()} data-floe-canvas-interactive="true" onContextMenu={event => openMenu(event, undefined, { source: id, target: target().node.id })}
               onPointerDown={event => { event.stopPropagation(); if (event.button !== 0) return; dismiss(); props.onSelect(""); setLinkSource(""); setSelectedEdge({ source: id, target: target().node.id }); event.currentTarget.focus({ preventScroll: true }); }} onKeyDown={event => {
-                if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openMenu(event, undefined, { source: id, target: target().node.id }); if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onSelect(""); setSelectedEdge({ source: id, target: target().node.id }); } if ((event.key === "Delete" || event.key === "Backspace") && editable()) { event.preventDefault(); event.stopPropagation(); props.onDisconnect?.(id, target().node.id); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } }}>
-              <path d={path()} class="automation-edge-line" data-state={props.inspect ? props.status(target().node.id) : undefined} classList={{ "is-selected": chosen() || props.selected === id || props.selected === target().node.id }} />
+                if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) openMenu(event, undefined, { source: id, target: target().node.id }); if (event.key === "Enter" || event.key === " ") { event.preventDefault(); props.onSelect(""); setSelectedEdge({ source: id, target: target().node.id }); } if ((event.key === "Delete" || event.key === "Backspace") && editable()) { event.preventDefault(); event.stopPropagation(); disconnect(id, target().node.id); setSelectedEdge(undefined); host.focus({ preventScroll: true }); } }}>
+              <path d={path()} class="automation-edge-line" stroke-dasharray={isFile(id) ? '5 5' : undefined} data-state={props.inspect ? props.status(target().node.id) : undefined} classList={{ "is-selected": chosen() || props.selected === id || props.selected === target().node.id }} />
               <path d={path()} class="automation-edge-hit" />
               <Show when={target().node.branches?.[id]}><text x={(source()!.x + source()!.width + target().x) / 2} y={(connectionY(source()!) + connectionY(target())) / 2 - 9}>{props.t(target().node.branches?.[id] === "true" ? "flow.matches" : "flow.otherwise")}</text></Show>
             </g></Show>;
           }}</For>; }}</For>
           <Show when={linkPreview()}>{target => { const source = () => points().find(p => p.node.id === linkSource()); return <Show when={source()}><path class="automation-edge-preview" d={curve({ x: source()!.x + source()!.width, y: connectionY(source()!) }, target())} /></Show>; }}</Show>
         </svg>
-        <For each={allNodes().filter(node => renderedIDs().has(node.id)).map((n) => n.id)}>
+        <For each={(props.attachments ?? []).map(f => f.id)}>{key => {
+          const id = fileKey(key), point = () => points().find(p => p.node.id === id)!, label = () => point().node.title;
+          const ext = () => label().includes('.') ? label().split('.').at(-1)!.toLowerCase() : '';
+          const icon = () => /^(png|jpg|jpeg|webp|gif|svg|avif)$/.test(ext()) ? FileImage : /^(sh|ps1|bash|zsh|bat)$/.test(ext()) ? FileTerminal : /^(go|tsx?|jsx?|py|rs|java|c|cpp|rb|sql)$/.test(ext()) ? FileCode2 : FileText;
+          return <div class="automation-node-wrap automation-attachment-node" data-floe-canvas-interactive="true" style={{left:`${point().x}px`,top:`${point().y}px`,width:`${WIDTH}px`,height:'80px'}}>
+            <div class="automation-material-body" onPointerDown={e => { if (!editable() || e.button !== 0) return; e.stopPropagation(); drag={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,moved:false,element:e.currentTarget,previous:positions()}; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={() => endDrag()} onPointerCancel={() => endDrag(true)}>
+              <span class="automation-material-icon">{(() => {const Icon=icon();return <Icon size={22}/>;})()}</span><span><strong title={label()}>{label()}</strong><small>{ext().toUpperCase() || props.t('flow.file')}</small></span>
+            </div>
+            <Show when={editable()}><button class="automation-material-remove" aria-label={`${i18n.t('common.actions.delete')} ${label()}`} title={i18n.t('common.actions.delete')} onClick={() => props.onRemoveAttachment?.(key)}><Trash2 size={14}/></button>
+              <button class="automation-port automation-port-out" aria-label={`${props.t('connectFrom')} ${label()}`} aria-pressed={linkSource() === id} classList={{active:linkSource() === id}} onPointerDown={e => {if(e.button !== 0)return;e.stopPropagation();setLinkSource(id);setSelectedEdge(undefined);linkDrag={pointer:e.pointerId,element:e.currentTarget,x:e.clientX,y:e.clientY,moved:false};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={moveLink} onPointerUp={() => endLink()} onPointerCancel={() => endLink(true)} onClick={() => {if(suppressLinkClick){suppressLinkClick=false;return;}setLinkSource(id);}}/>
+            </Show>
+          </div>;
+        }}</For>
+        <For each={allNodes().filter(node => !isFile(node.id) && renderedIDs().has(node.id)).map((n) => n.id)}>
           {(id) => {
             const point = () => points().find((p) => p.node.id === id)!;
             const node = () => point().node;
-            const canConnect = () =>
-              !!linkSource() && sameScope(linkSource(), id) &&
-              linkSource() !== id &&
-              !descendants(allNodes(), id).has(linkSource()) &&
-              !dependencies(node()).includes(linkSource()) && node().kind !== "trigger";
+            const canConnect = () => validLink(linkSource(), id);
             return (
               <div
                 class="automation-node-wrap"
@@ -542,6 +575,7 @@ export function AutomationCanvas(props: {
                       suppressClick = false;
                       return;
                     }
+                    if (isFile(linkSource()) && canConnect()) {connect(linkSource(),id); setLinkSource(''); return;}
                     setSelectedEdge(undefined);
                     props.onEdit(id);
                   }}
@@ -669,7 +703,7 @@ export function AutomationCanvas(props: {
                     aria-label={`${props.t("connectTo")} ${node().title}`}
                     onClick={() => {
                       if (canConnect()) {
-                        props.onConnect(linkSource(), id);
+                        connect(linkSource(), id);
                         setLinkSource("");
                       }
                     }}
@@ -711,6 +745,7 @@ export function AutomationCanvas(props: {
         </Button>
       </div>
       <nav class="automation-dock" aria-label={props.t("add")}>
+        <Show when={!props.legacy && props.onAttach}><Button variant="ghost" size="icon" disabled={!editable() || (props.attachments?.length ?? 0) >= 32} aria-label={canvasCopy[i18n.locale()].attach} title={canvasCopy[i18n.locale()].attach} onClick={props.onAttach}><Paperclip size={23}/><span class="automation-dock-tooltip">{canvasCopy[i18n.locale()].attach}</span></Button></Show>
         <For each={kinds()}>
           {(kind) => (
             <Button
@@ -811,12 +846,12 @@ export function AutomationCanvas(props: {
               }}><FlowerIcon size={15} />{props.t("askFlower")}</Button>
             </Show>
             <Show when={m().edge}>
-              <For each={[m().edge!.source, m().edge!.target]}>{id => <Button variant="ghost" role="menuitem" onClick={() => { setSelectedEdge(undefined); props.onEdit(id); dismiss(); }}>
+              <For each={[m().edge!.source, m().edge!.target].filter(id => !isFile(id))}>{id => <Button variant="ghost" role="menuitem" onClick={() => { setSelectedEdge(undefined); props.onEdit(id); dismiss(); }}>
                 <SlidersHorizontal size={15} />{allNodes().find(node => node.id === id)?.title ?? id}
               </Button>}</For>
               <Show when={!props.inspect}><Button variant="ghost-destructive" role="menuitem" disabled={!editable() || !props.onDisconnect} onClick={() => {
                 const edge = m().edge!;
-                props.onDisconnect?.(edge.source, edge.target);
+                disconnect(edge.source, edge.target);
                 setSelectedEdge(undefined); dismiss(); host.focus({ preventScroll: true });
               }}><Trash2 size={15} />{props.t("removeConnection")}</Button></Show>
             </Show>

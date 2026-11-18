@@ -220,7 +220,7 @@ for (const theme of ['light', 'dark'] as const) {
     document.documentElement.classList.add(theme);
     const copy = zhCN.flowerSurface.taskFiles;
     const base = fixture();
-    const path = '/Volumes/JianDisk/code/floegence/cloudflare-security-insights-2026-10-28.html';
+    const path = '/Volumes/ExampleDrive/code/floegence/cloudflare-security-insights-2026-10-28.html';
     const dispose = render(() => <FlowerTaskFiles open threadID="one" onOpenChange={() => {}} copy={copy}
       adapter={{ ...adapter(), loadTaskFiles: async () => ({ ...base, files: [
         { ...base.files[0], title: 'Cloudflare 账号安全洞察汇总（可视化报告）', name: 'cloudflare-security-insights-2026-10-28.html', file_path: path, mime: 'text/html; charset=utf-8' },
