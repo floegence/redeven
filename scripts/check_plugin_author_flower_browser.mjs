@@ -99,10 +99,18 @@ try {
   const configurationResponse = await configurationRead.json();
   const selectedModel = (configurationResponse.data ?? configurationResponse).models.directory.models.find(model => model.id === 'fixture/deepseek-v4-pro');
   assert.equal(selectedModel?.state, 'ready');
-  await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
-  await configurationPanel.getByRole('combobox').click();
-  await expect(configurationPanel.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('option', { name: selectedModel.label || selectedModel.id, exact: true }).click();
+  const selectModel = async () => {
+    const label = selectedModel.label || selectedModel.id;
+    const selector = configurationPanel.getByRole('combobox');
+    await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
+    await selector.click();
+    await expect(selector).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('option', { name: label, exact: true }).click();
+    await expect(selector).toHaveText(label);
+    // The portalled listbox stays mounted during its exit animation.
+    await expect(page.locator('[role="listbox"]').filter({hasText: label})).toHaveCount(0);
+  };
+  await selectModel();
   const saved = await configurationAction('PUT', page.locator('[data-plugin-flower-save]'));
   assert.equal(saved.status(), 200);
   assert.equal(saved.request().postDataJSON().installation, preview.settings_target.pluginInstanceID);
@@ -201,9 +209,7 @@ try {
   report.assertions.push('A failed settings read remains a real failure in the official Flower toolbar, with localized recovery guidance');
   const installedConfigRead = await configurationAction('GET', installedFrame.getByRole('button', { name: 'Configure model', exact: true }));
   assert.equal(new URL(installedConfigRead.url()).searchParams.get('installation'), installedID);
-  await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
-  await configurationPanel.getByRole('combobox').click();
-  await page.getByRole('option', { name: selectedModel.label || selectedModel.id, exact: true }).click();
+  await selectModel();
   const installedSaved = await configurationAction('PUT', page.locator('[data-plugin-flower-save]'));
   assert.equal(installedSaved.status(), 200);
   assert.equal(installedSaved.request().postDataJSON().installation, installedID);
