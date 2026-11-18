@@ -42,6 +42,13 @@ Canonical repository rules. Keep this file within 100 lines, including headings 
 - Use isolated task-owned ports, state, and processes for local debugging; identify the actual product target and verify cleanup before reporting successful qualification.
 - `.node-version` is the single source of truth for the first-party Node.js toolchain; `go.mod` owns the Go toolchain. Do not add older-version fallbacks.
 
+## Storage Paths
+
+- Use the shared [storage layout](okf/architecture/storage-ownership.md). Resolve `StateRoot` from an explicit setting, then `REDEVEN_STATE_ROOT`, then `~/.redeven`. Never derive runtime paths from the source tree or launch directory.
+- Keep device data under `StateRoot` and local Environment data under `StateDir` (`StateRoot/local-environment`). Separate persistent data, caches, logs and working files by owner and lifecycle.
+- Scope managed workspaces by ID: each service instance and automation run owns its files; every Flower thread gets its own `StateDir/task-files/<ThreadID>/scratch`.
+- Leave Desktop `userData`, OS/browser registrations and explicitly bound projects with their owners, outside Environment backup and cleanup. Migrate retired layouts once; never use them as runtime fallbacks.
+
 ## Ownership And Localization
 
 - Consume published upstream artifacts; use the [ReDevPlugin host boundary](okf/architecture/redevplugin-boundary.md) for plugin integration. Slug-only source/release identity, versioned author references and canonical capability inspection belong to ReDevPlugin; Redeven owns author-tool wiring, product notes and exact-instance settings navigation. Shared UI, terminal, template-format and Floret mechanics belong to their owning repositories; Redeven implements thin product adapters.
