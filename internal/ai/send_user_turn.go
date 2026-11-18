@@ -6,7 +6,6 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/floegence/floret/v7/identity"
@@ -307,12 +306,13 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		return finish(SendUserTurnResponse{}, err)
 	}
 	var effect *threadEffect
+	var contextOwner *run
 	if simple {
-		runtimeContext, contextErr := s.modelContextSnapshotForAdmission(ctx, meta, req)
+		owner, contextErr := s.workspaceForAdmission(ctx, meta, req)
 		if contextErr != nil {
 			return finish(SendUserTurnResponse{}, contextErr)
 		}
-		turnInput.ModelContextSnapshot = runtimeContext
+		contextOwner = owner
 	} else {
 		effect, err = s.prepareThreadEffect(meta, executionKey, RunStartRequest{
 			ThreadID:          strings.TrimSpace(req.ThreadID),
@@ -336,17 +336,16 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		if projectionErr != nil {
 			return finish(SendUserTurnResponse{}, projectionErr)
 		}
-		runtimeContext, contextErr := effect.builder.collectModelContextSnapshot(ctx, effect.builder.currentPermissionType(), time.Now)
-		if contextErr != nil {
-			return finish(SendUserTurnResponse{}, contextErr)
-		}
+		contextOwner = effect.builder
 
 		turnInput, err = effect.builder.floretTurnInput(ctx, effect.req.Input, projection.References)
 		if err != nil {
 			return finish(SendUserTurnResponse{}, err)
 		}
 		turnInput.Context = projection.Context
-		turnInput.ModelContextSnapshot = runtimeContext
+	}
+	if err := contextOwner.attachTurnRules(ctx, &turnInput); err != nil {
+		return finish(SendUserTurnResponse{}, err)
 	}
 	if err := turnInput.Validate(); err != nil {
 		return finish(SendUserTurnResponse{}, err)
@@ -429,7 +428,7 @@ func simpleTypedTurnInput(input RunInput) (flruntime.TurnInput, bool, error) {
 	return turnInput, true, nil
 }
 
-func (s *Service) modelContextSnapshotForAdmission(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (*flruntime.ModelContextSnapshot, error) {
+func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (*run, error) {
 	settings, err := s.threadSettingsForRead(ctx, meta, req.ThreadID)
 	if err != nil {
 		return nil, err
@@ -471,7 +470,7 @@ func (s *Service) modelContextSnapshotForAdmission(ctx context.Context, meta *se
 	}
 	r.setPermissionState(permission, PermissionSnapshot{})
 	r.subagentRuntime = newServiceFloretSubagentRuntime(s, r)
-	return r.collectModelContextSnapshot(ctx, permission, time.Now)
+	return r, nil
 }
 
 func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (SendUserTurnResponse, bool, error) {
@@ -569,7 +568,9 @@ func (s *Service) validateTypedSendReplay(meta *session.Meta, input RunInput, or
 			return ErrTurnIdempotencyConflict
 		}
 	}
-	submittedContext := slices.DeleteFunc(slices.Clone(original.Context), func(item flruntime.MessageContextItem) bool { return item.Kind == "runtime_context" })
+	submittedContext := slices.DeleteFunc(slices.Clone(original.Context), func(item flruntime.MessageContextItem) bool {
+		return item.Kind == "runtime_context" || item.Kind == turnRuleKind
+	})
 	if floretUserInputText(input) != original.Text || !slices.Equal(projection.References, original.References) || !slices.Equal(projection.Context, submittedContext) {
 		return ErrTurnIdempotencyConflict
 	}

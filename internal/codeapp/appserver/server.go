@@ -4669,6 +4669,43 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		serveAIFlowerLiveStream(w, r, aiSvc, meta)
 		return
 
+	case (r.Method == http.MethodGet || r.Method == http.MethodPut) && r.URL.Path == "/_redeven_proxy/api/ai/global_rules":
+		permission := requiredPermissionRead
+		if r.Method == http.MethodPut {
+			permission = requiredPermissionFull
+		}
+		meta, ok := g.requirePermission(w, r, permission)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		var doc ai.GlobalRulesDocument
+		var err error
+		if r.Method == http.MethodGet {
+			doc, err = aiSvc.GlobalRules(meta)
+		} else {
+			var input struct {
+				Text     *string `json:"text"`
+				Revision string  `json:"revision"`
+			}
+			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
+			decoder.DisallowUnknownFields()
+			if decoder.Decode(&input) != nil || decoder.Decode(&struct{}{}) != io.EOF || input.Text == nil || input.Revision == "" {
+				writeJSON(w, 400, apiResp{OK: false, Error: "invalid global rules document"})
+				return
+			}
+			doc, err = aiSvc.SaveGlobalRules(meta, input.Revision, *input.Text)
+		}
+		if err != nil {
+			status := http.StatusBadRequest
+			if errors.Is(err, ai.ErrGlobalRulesConflict) {
+				status = http.StatusConflict
+			}
+			writeJSON(w, status, apiResp{OK: false, Error: err.Error()})
+			return
+		}
+		writeJSON(w, 200, apiResp{OK: true, Data: doc})
+		return
+
 	case (r.Method == http.MethodGet || r.Method == http.MethodPatch) && r.URL.Path == "/_redeven_proxy/api/ai/conversation_preferences":
 		permission := requiredPermissionRead
 		if r.Method == http.MethodPatch {

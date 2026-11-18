@@ -95,6 +95,7 @@ type runOptions struct {
 }
 
 type run struct {
+	ruleScope             *activeRuleScope
 	pluginFlower          *pluginFlowerRun
 	platformHTTPTransport func() (http.RoundTripper, error)
 	log                   *slog.Logger
@@ -1935,7 +1936,11 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		if err := json.Unmarshal(b, &p); err != nil {
 			return nil, errors.New("invalid args")
 		}
-		return r.toolFileRead(ctx, FileReadArgs{FilePath: p.Path, Offset: p.Offset, Limit: p.Limit})
+		result, err := r.toolFileRead(ctx, FileReadArgs{FilePath: p.Path, Offset: p.Offset, Limit: p.Limit})
+		if err == nil {
+			r.ruleScope.observe(result.Rules, &result)
+		}
+		return result, err
 
 	case "file_read_many":
 		if meta == nil || !meta.CanRead {
@@ -1967,7 +1972,11 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		if err := json.Unmarshal(b, &p); err != nil {
 			return nil, errors.New("invalid args")
 		}
-		return r.toolReadonlyFind(ctx, p.Root, p.Name, p.Type, p.MaxResults, p.MaxDepth, p.IncludeHidden)
+		result, err := r.toolReadonlyFind(ctx, p.Root, p.Name, p.Type, p.MaxResults, p.MaxDepth, p.IncludeHidden)
+		if err == nil {
+			r.ruleScope.observe(result.Rules, nil)
+		}
+		return result, err
 
 	case "file_search":
 		if !r.canExecuteReadonlyExclusiveTool(ctx) {
@@ -2439,6 +2448,9 @@ func (r *run) toolReadFiles(ctx context.Context, paths []string, limit int) (rea
 		}
 		remainingBytes -= len(encoded)
 		out.Files = append(out.Files, item)
+		if item.Result != nil {
+			r.ruleScope.observe(item.Result.Rules, item.Result)
+		}
 	}
 	if out.Truncated {
 		out.NextIndex = len(out.Files)
@@ -2447,6 +2459,7 @@ func (r *run) toolReadFiles(ctx context.Context, paths []string, limit int) (rea
 }
 
 type readonlyFindResult struct {
+	Rules     []ruleDocument         `json:"rule_sources,omitempty"`
 	Root      string                 `json:"root"`
 	Results   []readonlyFindItem     `json:"results"`
 	Truncated bool                   `json:"truncated,omitempty"`
@@ -2507,6 +2520,10 @@ func (r *run) toolReadonlyFind(ctx context.Context, root string, namePattern str
 	}
 	budget := newReadonlyScanBudget(readonlyFindMaxVisitedEntries, 0, 0, readonlyFindMaxElapsed)
 	out := readonlyFindResult{Root: resolvedRoot, Results: make([]readonlyFindItem, 0, min(maxResults, 64))}
+	out.Rules, err = r.nearbyRuleDocuments(ctx, resolvedRoot)
+	if err != nil {
+		return readonlyFindResult{}, err
+	}
 	remainingBytes := maxFileDiscoveryJSONBytes
 	walkErr := filepath.WalkDir(resolvedRoot, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
@@ -3517,7 +3534,7 @@ func (r *run) toolApplyPatch(ctx context.Context, patchText string) (any, error)
 	if err != nil {
 		return nil, &patchApplyError{cause: err}
 	}
-	parsed, err = applyParsedPatch(ctx, scope, parsed)
+	parsed, err = applyParsedPatch(ctx, scope, parsed, r.checkWriteRules)
 	if err != nil {
 		if len(parsed.mutations) > 0 {
 			return confirmedPatchResult(parsed), err

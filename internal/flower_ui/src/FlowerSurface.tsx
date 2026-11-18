@@ -1,5 +1,6 @@
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
+import { FlowerGlobalRules } from './settings/FlowerGlobalRules';
 import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory } from './contracts/flowerSurfaceContracts';
 import { historicalToolName } from './historicalToolName';
 import { computerObservationInterruption } from './computerActivityOutcome';
@@ -13319,6 +13320,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 hasReferences={Boolean(contextDisplay())}
               />
               <Show when={copyText() || messageTime()}>
+                <Show when={message().rule_sources?.length}><details class="text-xs text-muted-foreground"><summary>{copy().settings.globalRules.turn}</summary>
+                  <ul><For each={message().rule_sources}>{doc => <li class="break-words"><code>{doc.source}</code> · {doc.scope === 'personal' ? copy().settings.globalRules.title : doc.scope} · {doc.status === 'complete' ? copy().settings.globalRules.complete : doc.status === 'unreadable' ? copy().settings.globalRules.unreadable : copy().settings.globalRules.pending}</li>}</For></ul>
+                </details></Show>
                 <div class="flower-message-action-row flower-message-action-row-user">
                   <Show when={messageTime()}>
                     {(value) => <time class="flower-message-time" datetime={new Date(message().created_at_ms).toISOString()}>{value()}</time>}
@@ -15909,6 +15913,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       inert={!settingsDialogPresent()} aria-hidden={!settingsDialogPresent()}>
       <Show when={settingsOpened()}>
         {settingsReadNotice()}
+        <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={copy().settings} editable={settingsDialogPresent() && !surfaceReadOnly()} />}</Show>
         <Suspense fallback={<div class="flower-settings-skeleton flower-loading-rows" aria-hidden="true"><span /><span /><span /><span /></div>}>
           <div inert={!settingsReady() || surfaceReadOnly()} aria-busy={settingsLoading()}>
           <FlowerSettingsSurface

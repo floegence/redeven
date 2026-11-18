@@ -197,6 +197,9 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 			if err != nil {
 				return flruntime.ToolSurface{}, err
 			}
+			if request.Phase == "provider_request" {
+				r.ruleScope.advance()
+			}
 		}
 		return flruntime.ToolSurface{
 			ModelContextSnapshot:   snapshot,

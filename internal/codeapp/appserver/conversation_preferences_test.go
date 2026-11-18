@@ -25,9 +25,10 @@ func TestServer_ConversationPreferencesPermissionsStrictJSONAndConflict(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	path := "/_redeven_proxy/api/ai/conversation_preferences"
 	request := func(method, body string, want int) map[string]any {
 		t.Helper()
-		req := httptest.NewRequest(method, "/_redeven_proxy/api/ai/conversation_preferences", bytes.NewBufferString(body))
+		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
 		req.Header.Set("Origin", envOriginWithChannel(channel))
 		rr := httptest.NewRecorder()
 		srv.serveHTTP(rr, req)
@@ -61,4 +62,19 @@ func TestServer_ConversationPreferencesPermissionsStrictJSONAndConflict(t *testi
 	}
 	meta.CanRead = false
 	request(http.MethodGet, "", http.StatusForbidden)
+	path = "/_redeven_proxy/api/ai/global_rules"
+	request(http.MethodGet, "", http.StatusForbidden)
+	meta.CanRead = true
+	doc := request(http.MethodGet, "", http.StatusOK)
+	doc["text"] = "private rules"
+	raw, _ := json.Marshal(doc)
+	request(http.MethodPut, string(raw), http.StatusForbidden)
+	meta.CanWrite = true
+	request(http.MethodPut, string(raw), http.StatusOK)
+	request(http.MethodPut, string(raw), http.StatusConflict)
+	request(http.MethodPut, `{"revision":"wrong"}`, http.StatusBadRequest)
+	meta.UserPublicID = "alice"
+	if other := request(http.MethodGet, "", http.StatusOK); other["text"] != "" {
+		t.Fatal("read another user's global rules")
+	}
 }

@@ -118,6 +118,7 @@ type Options struct {
 }
 
 type Service struct {
+	globalRulesMu          sync.Mutex
 	automation             *automation.Store
 	automationAuthorize    func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
 	openAIConnections      *openAIResponsesPool

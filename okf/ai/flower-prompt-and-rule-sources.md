@@ -32,7 +32,9 @@ task file list; it neither creates files nor imposes a task completion step.
 domain results and submission interfaces. Optional results do not acquire a
 policy limiting artifacts to explicit user requests.
 
-Discovery checks symlinks and Git boundaries; incomplete discovery and context overflow fail admission rather than silently clipping facts.
+Rule discovery respects authorized roots and Git worktrees. The inventory is a managed fact, not an instruction. On ordinary user submission, Flower captures the owner's personal rules and the selected project chain in Floret's published `TurnInput.Context`. The chronological source is the admitted input, including on Retry and Fork, not a reread of personal settings. Isolated plugin conversations do not receive personal rules. The current turn's list supersedes older lists. Root-to-target sources name their scope, with `AGENTS.md` first and matching sibling bodies rendered once. Incomplete discovery and context overflow are explicit; an unreadable individual source does not prevent an unrelated answer.
+
+Project content beyond the automatic byte budget is marked for explicit `file_read` from line one. Structured reads and targeted directory searches discover nested sources. Before a structured write or multi-file patch, Flower checks every target's applicable sources; new, unreadable or changed documents prevent mutation. Complete paginated reads count only across consecutive lines, and do not unlock another write in the same tool batch. Shell syntax is not interpreted. Rules do not authorize tools, delegation or broader filesystem access. Message details project source, scope and delivery status without copying rule bodies into the timeline.
 
 [Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.
 

@@ -2,6 +2,7 @@ import { Show, createResource, createSignal, createEffect, on, onCleanup } from 
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { withFlowerModelDirectory } from '../modelDirectory';
 import { FlowerSettingsSurface } from './FlowerSettingsSurface';
+import { FlowerGlobalRules } from './FlowerGlobalRules';
 import type { FlowerSurfaceAdapter, FlowerSettingsSnapshot } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from '../copy';
 
@@ -50,6 +51,7 @@ export function FlowerSettingsPanel(props: {
     } finally { if (!lifetime.signal.aborted) setSaving(false); }
   };
   return <>
+    <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={props.active !== false && props.adapter.canMutate !== false} />}</Show>
     <Show when={snapshot.error}><p role="alert">{String(snapshot.error)}</p><Button onClick={() => void refetch()}>{props.copy.chat.handlerRetry}</Button></Show>
     <Show when={snapshotData()} fallback={<p role="status">{props.copy.chat.loadingSettings}</p>}>
       <div inert={!props.canEdit || props.adapter.canMutate === false}>

@@ -69,9 +69,13 @@ func TestPluginConversationContinuesAfterSourceRelocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	send := SendUserTurnRequest{ClientRequestID: "continued-after-relocation", ThreadID: thread.ThreadID, Input: RunInput{Text: "continue"}, Options: RunOptions{PermissionType: "full_access"}}
-	snapshot, err := svc.modelContextSnapshotForAdmission(t.Context(), meta, send)
+	workspace, err := svc.workspaceForAdmission(t.Context(), meta, send)
 	if err != nil {
 		t.Fatalf("relocated model context: %v", err)
+	}
+	snapshot, err := workspace.collectModelContextSnapshot(t.Context(), workspace.currentPermissionType(), time.Now)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if text := modelContextSnapshotText(snapshot); !strings.Contains(text, current.Directory) || strings.Contains(text, source.Directory) {
 		t.Fatalf("context retained obsolete directory: %s", text)
@@ -135,7 +139,7 @@ func TestPluginConversationContinuesAfterSourceRelocation(t *testing.T) {
 	}
 	foreign := *meta
 	foreign.UserPublicID = "other-owner"
-	if _, err := svc.modelContextSnapshotForAdmission(t.Context(), &foreign, send); err == nil {
+	if _, err := svc.workspaceForAdmission(t.Context(), &foreign, send); err == nil {
 		t.Fatal("foreign owner acquired managed source")
 	}
 }

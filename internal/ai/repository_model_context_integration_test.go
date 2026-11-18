@@ -144,6 +144,13 @@ func TestModelContextGitChangesStayInToolHistory(t *testing.T) {
 	t.Cleanup(func() { _ = svc.Close() })
 	svc.skillManager.userHome = stateDir
 	meta := testSendTurnMeta()
+	initialRules, err := svc.GlobalRules(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SaveGlobalRules(meta, initialRules.Revision, "PERSONAL_RULE_BEFORE_FIRST_ACTION"); err != nil {
+		t.Fatal(err)
+	}
 	thread, err := svc.CreateThread(t.Context(), meta, "Git on demand", "openai/gpt-5-mini", string(FlowerPermissionFullAccess), repo)
 	if err != nil {
 		t.Fatal(err)
@@ -167,6 +174,14 @@ func TestModelContextGitChangesStayInToolHistory(t *testing.T) {
 		t.Fatalf("requests=%d want %d", len(requests), len(commands)+1)
 	}
 	for i, request := range requests {
+		if i == 0 {
+			input, _ := json.Marshal(request["input"])
+			for _, marker := range []string{"PERSONAL_RULE_BEFORE_FIRST_ACTION", "RULES_READ_ON_DEMAND"} {
+				if !strings.Contains(string(input), marker) || strings.Contains(anyToString(request["instructions"]), marker) {
+					t.Fatalf("first request did not provide %s as scoped data", marker)
+				}
+			}
+		}
 		updates := openAIModelContextUpdates(t, request)
 		if len(updates) != 1 || !updates[0].Baseline {
 			t.Fatalf("request %d: Git changes appended automatic facts: %+v", i, updates)

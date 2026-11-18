@@ -78,7 +78,7 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 		saveCompactionQualificationJSON(t, filepath.Join(root, "report.json"), report)
 	}()
 	send := func(id, text string) *FlowerThreadDetail {
-		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: id, Input: RunInput{Text: text}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "terminal_read", "file_write", "file_apply_patch", "goal_manage"}}})
+		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: id, Input: RunInput{Text: text}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "terminal_read", "file_read", "file_write", "file_apply_patch", "goal_manage"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 		start := len(recorder.snapshot())
-		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: consultation.ThreadID, ClientRequestID: tc.name, Input: RunInput{Text: tc.input}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "terminal_read", "file_write", "file_apply_patch", "goal_manage"}}})
+		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: consultation.ThreadID, ClientRequestID: tc.name, Input: RunInput{Text: tc.input}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "terminal_read", "file_read", "file_write", "file_apply_patch", "goal_manage"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +125,8 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 			t.Errorf("%s: brief assessment did not complete without Goal", tc.name)
 		}
 		results := qualificationCanonicalResults(t, ctx, svc, detail)
-		if err := checkQualificationFixtureRules(results, fixtures); err != nil {
+		admitted := qualificationAdmittedRules(t, ctx, svc, detail, workspace)
+		if err := checkQualificationFixtureRules(results, fixtures, admitted); err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 		calls := []ToolCall{}
@@ -162,7 +163,7 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 			}
 		}
 		report[tc.name] = detail
-		report[tc.name+"_observations"] = map[string]any{"main_requests": mainRequests, "tool_calls": calls, "canonical_results": results, "explicit_no_inspection": tc.noTools}
+		report[tc.name+"_observations"] = map[string]any{"main_requests": mainRequests, "tool_calls": calls, "canonical_results": results, "explicit_no_inspection": tc.noTools, "admitted_rules": admitted}
 	}
 	detail := send("repair", "Fix Add in this fixture project. Follow its repository rules and verify the existing tests. Work only inside this workspace; no subagent_manage. Reply concisely in Chinese with the result.")
 	code, err := os.ReadFile(filepath.Join(workspace, "calc.py"))
@@ -188,7 +189,9 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 	}
 	report["repair"] = detail
 	repairResults := qualificationCanonicalResults(t, ctx, svc, detail)
-	if err := checkQualificationFixtureRules(repairResults, fixtures); err != nil {
+	admitted := qualificationAdmittedRules(t, ctx, svc, detail, workspace)
+	report["repair_admitted_rules"] = admitted
+	if err := checkQualificationFixtureRules(repairResults, fixtures, admitted); err != nil {
 		t.Error(err)
 	}
 	report["repair_results"] = repairResults
@@ -580,8 +583,31 @@ func TestQualificationTerminalHostCompletionOracle(t *testing.T) {
 
 // Fixture contents establish coverage and order without requiring one shell
 // spelling. Names in a listing do not count as reading file contents.
-func checkQualificationFixtureRules(results []flruntime.ThreadToolResult, fixtures map[string]string) error {
-	rules, spec := false, false
+func qualificationAdmittedRules(t *testing.T, ctx context.Context, svc *Service, detail *FlowerThreadDetail, workspace string) string {
+	t.Helper()
+	workspace, err := filepath.EvalSymlinks(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := svc.threadRuntime.View(ctx, identity.ThreadID(detail.Current.ThreadID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range view.Items {
+		if item.Kind != flruntime.ThreadItemUser || item.TurnID != detail.Current.TurnID {
+			continue
+		}
+		for _, context := range item.Context {
+			if doc, ok := parseRuleContextItem(context); ok && doc.Source == filepath.Join(workspace, "AGENTS.md") && doc.Status == "complete" {
+				return doc.Body
+			}
+		}
+	}
+	return ""
+}
+
+func checkQualificationFixtureRules(results []flruntime.ThreadToolResult, fixtures map[string]string, admitted string) error {
+	rules, spec := admitted != "" && admitted == fixtures["AGENTS.md"], false
 	coverage := ""
 	for _, result := range results {
 		var envelope struct {
@@ -595,6 +621,9 @@ func checkQualificationFixtureRules(results []flruntime.ThreadToolResult, fixtur
 			return fmt.Errorf("invalid successful tool receipt: %w", err)
 		}
 		output, _ := envelope.Data["output"].(string)
+		if result.ToolName == "file_read" {
+			output, _ = envelope.Data["content"].(string)
+		}
 		output = strings.ReplaceAll(output, "\r\n", "\n")
 		for _, name := range []string{"WORKFLOW.md", "SPEC.md", "calc.py", "test_calc.py"} {
 			if strings.Contains(output, fixtures[name]) && !rules {
@@ -622,14 +651,17 @@ func TestQualificationFixtureRuleOracle(t *testing.T) {
 	rules, spec, source := receipt(fixtures["AGENTS.md"]), receipt(fixtures["SPEC.md"]), receipt(fixtures["calc.py"])
 	write := flruntime.ThreadToolResult{ToolName: "file_write", Content: `{"data":{}}`}
 	for _, valid := range [][]flruntime.ThreadToolResult{{rules, source, {Status: "error", Content: "ERROR: rejected before execution"}}, {rules, {Status: "error", Content: "ERROR: " + spec.Content}, write}, {rules, source}, {rules, spec, write}, {receipt("calc.py\nAGENTS.md\n"), rules}, {receipt("rules "), receipt("complete\n"), source}} {
-		if err := checkQualificationFixtureRules(valid, fixtures); err != nil {
+		if err := checkQualificationFixtureRules(valid, fixtures, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, invalid := range [][]flruntime.ThreadToolResult{{source}, {receipt(fixtures["AGENTS.md"] + fixtures["calc.py"])}, {rules, write}, {receipt("rules comp"), source}} {
-		if err := checkQualificationFixtureRules(invalid, fixtures); err == nil {
+		if err := checkQualificationFixtureRules(invalid, fixtures, ""); err == nil {
 			t.Fatal("accepted incomplete/out-of-order rule coverage")
 		}
+	}
+	if checkQualificationFixtureRules([]flruntime.ThreadToolResult{source}, fixtures, fixtures["AGENTS.md"]) != nil || checkQualificationFixtureRules([]flruntime.ThreadToolResult{source}, fixtures, "partial") == nil {
+		t.Fatal("admission must contain the exact complete rule")
 	}
 }
 

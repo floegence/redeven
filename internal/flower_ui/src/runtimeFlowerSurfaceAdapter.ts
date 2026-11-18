@@ -162,6 +162,7 @@ export type FlowerRuntimeTransport = Readonly<{
 }>;
 
 export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
+  globalRules?: FlowerSurfaceAdapter['globalRules'];
   prepareThreadDeletion?: FlowerSurfaceAdapter['prepareThreadDeletion'];
   extensions?: FlowerSurfaceAdapter['extensions'];
   runtime: FlowerSurfaceRuntimeDescriptor;
@@ -498,6 +499,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     get canMutate() { return !options.signal?.aborted && options.canMutate !== false; },
     keepLiveWhenHidden: Boolean(options.transport.connectLiveStream),
     loadSettings: options.loadSettings,
+    globalRules: options.globalRules,
     loadModelDirectory: options.loadModelDirectory,
     recoverModelSource: options.recoverModelSource,
     subscribeModelDirectory: options.subscribeModelDirectory,

@@ -29,6 +29,8 @@ Settings edit the environment profile even with a Desktop model source. Flat sec
 Product settings commands enter the global [Settings host](runtime-settings.md#host-and-destinations), preserving Flower chat, composer, thread and extension owners. Standalone Flower retains its bounded fallback modal. Covered transcripts never acknowledge reads through modal exit. One canonical FlowerSettingsPanel/FlowerSettingsSurface owns provider/default edits; host adapters cannot duplicate its account or secret controller.
 
 ## Saving and ownership
+Global rules are a personal Markdown document shared by Desktop and Env App for the same authenticated namespace, environment and user. The editor reads without writing, saves explicitly (including Control/Command-S), and clears by saving an empty document. Each owner has one private `AGENTS.md` under `StateDir/flower-rules`; neither model profiles nor the preferences database mirror its text. The limit is 16 KiB of UTF-8. Content revisions prevent conflicting editor saves; loading a newer version keeps the local draft for comparison. Rules take effect with the next submitted message. See [rule delivery](../ai/flower-prompt-and-rule-sources.md).
+
 Independent adapter operations save permission, model profile and default model. Permission uses a serialized 700 ms coalescing controller, fences older responses and restores the last confirmed value on failure. Computer-use failures restore the confirmed switch and expose errors.
 
 # Boundaries

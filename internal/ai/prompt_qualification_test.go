@@ -892,8 +892,9 @@ func TestFlowerPromptQualificationRetainedEvidence(t *testing.T) {
 				runtimeIssues = append(runtimeIssues, name+": outcome/Goal/answer")
 			}
 			var observations struct {
-				Calls   []ToolCall                   `json:"tool_calls"`
-				Results []flruntime.ThreadToolResult `json:"canonical_results"`
+				Admitted string                       `json:"admitted_rules"`
+				Calls    []ToolCall                   `json:"tool_calls"`
+				Results  []flruntime.ThreadToolResult `json:"canonical_results"`
 			}
 			if err := json.Unmarshal(runtime[name+"_observations"], &observations); err != nil {
 				t.Fatal(err)
@@ -908,7 +909,7 @@ func TestFlowerPromptQualificationRetainedEvidence(t *testing.T) {
 					runtimeIssues = append(runtimeIssues, name+": "+err.Error())
 				}
 			}
-			if err := checkQualificationFixtureRules(observations.Results, qualificationRuntimeFixtures()); err != nil {
+			if err := checkQualificationFixtureRules(observations.Results, qualificationRuntimeFixtures(), observations.Admitted); err != nil {
 				runtimeIssues = append(runtimeIssues, name+": "+err.Error())
 			}
 			if name == "workflow_repository" {
@@ -923,7 +924,13 @@ func TestFlowerPromptQualificationRetainedEvidence(t *testing.T) {
 				t.Fatal(err)
 			}
 			if name == "repair_results" {
-				err = checkQualificationFixtureRules(results, qualificationRuntimeFixtures())
+				var admitted string
+				if raw := runtime["repair_admitted_rules"]; len(raw) > 0 {
+					if err := json.Unmarshal(raw, &admitted); err != nil {
+						t.Fatal(err)
+					}
+				}
+				err = checkQualificationFixtureRules(results, qualificationRuntimeFixtures(), admitted)
 			} else {
 				var completion qualificationTerminalCompletion
 				if raw := runtime["terminal_completion"]; len(raw) > 0 {

@@ -721,6 +721,11 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     mapperOptions: envLiveMapperOptions(options),
     extensions: flowerExtensionsAdapter((method, path, body) => settingsJSON(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), { canInteract: () => options.isAvailable?.() ?? true, canAdmin: () => options.canManageExtensions?.() ?? false }),
     loadSettings,
+    globalRules: {
+      environment: trim(options.envLabel) || options.envPublicID,
+      load: signal => settingsJSON('/_redeven_proxy/api/ai/global_rules', { method: 'GET', signal }),
+      save: (document, signal) => settingsJSON('/_redeven_proxy/api/ai/global_rules', { method: 'PUT', body: JSON.stringify(document), signal }),
+    },
     loadModelDirectory: async refresh => directoryForSurface(await resource.loadDirectory(refresh)),
     recoverModelSource: options.retryModelSource,
     subscribeModelDirectory: listener => resource.subscribe(directory => listener(directoryForSurface(directory))),

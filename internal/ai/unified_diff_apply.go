@@ -594,7 +594,7 @@ func resolvePatchFiles(scope runPathScope, files []unifiedDiffFile) ([]unifiedDi
 	return resolved, nil
 }
 
-func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatch) (parsedPatch, error) {
+func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatch, checkRules func(context.Context, string) error) (parsedPatch, error) {
 	files, err := resolvePatchFiles(scope, parsed.files)
 	if err != nil {
 		return parsedPatch{}, &patchApplyError{cause: err}
@@ -602,6 +602,18 @@ func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatc
 	parsed.files = files
 	if err := validateAuthorizedPatchResources(ctx, parsed); err != nil {
 		return parsedPatch{}, err
+	}
+	if checkRules != nil {
+		checked := map[string]bool{}
+		for _, ref := range resourceRefsFromPatchFiles(files) {
+			dir := filepath.Dir(ref.Value)
+			if !checked[dir] {
+				if err := checkRules(ctx, dir); err != nil {
+					return parsedPatch{}, &patchApplyError{cause: err}
+				}
+				checked[dir] = true
+			}
+		}
 	}
 	plans := make([]patchFilePlan, 0, len(files))
 	seen := map[string]bool{}

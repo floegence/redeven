@@ -88,6 +88,7 @@ type flowerPublicInteraction struct {
 	ComputerAssistance *ComputerInputAssistance         `json:"computer_assistance,omitempty"`
 }
 type flowerPublicItem struct {
+	RuleSources      []ruleDocument                   `json:"rule_sources,omitempty"`
 	WindowBytes      int                              `json:"window_bytes,omitempty"`
 	ActivitySummary  *flruntime.ThreadActivitySummary `json:"activity_summary,omitempty"`
 	OutputStartedAt  *time.Time                       `json:"output_started_at,omitempty"`
@@ -188,6 +189,7 @@ func projectFlowerItem(value flruntime.ThreadItem, threadID string, evidence *fl
 		interaction := projectFlowerInteraction(*value.Interaction, evidence)
 		out.Interaction = &interaction
 	}
+	out.Context, out.RuleSources = publicTurnRuleSources(value.Context)
 	return out
 }
 
@@ -242,7 +244,8 @@ func publicFlowerActivitySummary(source *flruntime.ThreadActivitySummary) *flrun
 }
 
 func projectFlowerInput(value flruntime.UserInput, threadID, queueID string) flowerPublicInput {
-	return flowerPublicInput{value.ModelContextSnapshot, value.Text, projectFlowerAttachments(value.Attachments, threadID, "", queueID), publicRuntimeReferences(value.References), value.Context}
+	facts, _ := publicTurnRuleSources(value.Context)
+	return flowerPublicInput{value.ModelContextSnapshot, value.Text, projectFlowerAttachments(value.Attachments, threadID, "", queueID), publicRuntimeReferences(value.References), facts}
 }
 func projectFlowerQueue(values []flruntime.QueuedInput, threadID string) []flowerPublicQueuedInput {
 	if values == nil {

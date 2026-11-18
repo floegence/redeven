@@ -947,6 +947,11 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     mapperOptions: localEnvironmentLiveMapperOptions(),
     extensions: flowerExtensionsAdapter((method, path, body) => runtimeJSON(bridge, method, path, body, undefined, options.runtimeEnvironmentID), { canInteract: () => !options.signal?.aborted && options.isAvailable?.() !== false, canAdmin: () => !options.signal?.aborted && options.isAvailable?.() !== false }),
     loadSettings,
+    globalRules: {
+      environment: options.runtimeDisplayName || options.runtimeEnvironmentID,
+      load: signal => runtimeJSON(bridge, 'GET', '/_redeven_proxy/api/ai/global_rules', undefined, undefined, options.runtimeEnvironmentID, signal),
+      save: (document, signal) => runtimeJSON(bridge, 'PUT', '/_redeven_proxy/api/ai/global_rules', document, undefined, options.runtimeEnvironmentID, signal),
+    },
     loadModelDirectory: refresh => resource.loadDirectory(refresh),
     recoverModelSource: async () => { await bridge.retryDesktopModels?.(); },
     subscribeModelDirectory: resource.subscribe,

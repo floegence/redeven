@@ -137,6 +137,9 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 			return nil, err
 		}
 		effect.builder.threadID = request.ThreadID.String()
+		if effect.builder.pluginFlower == nil {
+			effect.builder.ruleScope = newActiveRuleScope(request.CanonicalTurnInput.Context)
+		}
 		effect.builder.turnID = request.TurnID.String()
 		effect.builder.messageID = request.TurnID.String()
 		if request.InteractionID != "" {

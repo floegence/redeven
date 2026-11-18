@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -33,15 +34,17 @@ type FileReadArgs struct {
 }
 
 type FileReadResult struct {
-	FilePath    string `json:"file_path"`
-	DisplayName string `json:"display_name"`
-	Content     string `json:"content"`
-	LineOffset  int    `json:"line_offset"`
-	LineCount   int    `json:"line_count"`
-	TotalLines  int    `json:"total_lines,omitempty"`
-	Truncated   bool   `json:"truncated"`
-	NextOffset  int    `json:"next_offset,omitempty"`
-	EOF         bool   `json:"eof"`
+	rulePath    string
+	Rules       []ruleDocument `json:"rule_sources,omitempty"`
+	FilePath    string         `json:"file_path"`
+	DisplayName string         `json:"display_name"`
+	Content     string         `json:"content"`
+	LineOffset  int            `json:"line_offset"`
+	LineCount   int            `json:"line_count"`
+	TotalLines  int            `json:"total_lines,omitempty"`
+	Truncated   bool           `json:"truncated"`
+	NextOffset  int            `json:"next_offset,omitempty"`
+	EOF         bool           `json:"eof"`
 }
 
 type FileWriteArgs struct {
@@ -413,6 +416,18 @@ func (r *run) toolFileRead(ctx context.Context, args FileReadArgs) (FileReadResu
 	}
 	start, limit := normalizeFileReadWindow(args.Offset, args.Limit)
 	out := FileReadResult{FilePath: file.Name(), DisplayName: displayNameForFilePath(file.Name()), LineOffset: start}
+	if r.ruleScope != nil && slices.Contains(promptRepoRuleCandidateNames, filepath.Base(args.FilePath)) {
+		logical := scope.resolveInput(args.FilePath)
+		parent, err := scope.ResolveExistingPath(filepath.Dir(logical))
+		if err != nil {
+			return FileReadResult{}, err
+		}
+		out.rulePath = filepath.Join(parent, filepath.Base(logical))
+	}
+	out.Rules, err = r.nearbyRuleDocuments(ctx, filepath.Dir(out.FilePath))
+	if err != nil {
+		return FileReadResult{}, err
+	}
 	reader := bufio.NewReaderSize(io.LimitReader(file, maxFileReadScanBytes+1), 64<<10)
 	var content strings.Builder
 	scanned, lineNumber, encodedBytes := 0, 0, 0
@@ -501,6 +516,9 @@ func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutati
 		return FileMutationResult{}, err
 	}
 	if _, err = scope.Registry.ResolveTarget(path, filesystemscope.ResolveOptions{ForWrite: true}); err != nil {
+		return FileMutationResult{}, err
+	}
+	if err := r.checkWriteRules(ctx, filepath.Dir(path)); err != nil {
 		return FileMutationResult{}, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

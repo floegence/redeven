@@ -273,5 +273,5 @@ func applyUnifiedDiff(workingDir string, patchText string) (parsedPatch, error) 
 	if err != nil {
 		return parsedPatch{}, err
 	}
-	return applyParsedPatch(context.Background(), runPathScope{Registry: registry, WorkingDirAbs: workingDir}, parsed)
+	return applyParsedPatch(context.Background(), runPathScope{Registry: registry, WorkingDirAbs: workingDir}, parsed, nil)
 }

@@ -47,9 +47,10 @@ type promptFilesystemRootFact struct {
 }
 
 type promptRepoRuleFile struct {
-	Path      string
-	ScopeDir  string
-	ReadError string
+	Path         string
+	ScopeDir     string
+	CanonicalDir string
+	ReadError    string
 }
 
 type promptRepoRuleDiscovery struct {
@@ -163,7 +164,7 @@ func (r *run) collectPromptRepoRuleFiles(ctx context.Context, workingDir string)
 			if !names[name] {
 				continue
 			}
-			file := promptRepoRuleFile{Path: filepath.Join(dir, name), ScopeDir: dir}
+			file := promptRepoRuleFile{Path: filepath.Join(dir, name), ScopeDir: dir, CanonicalDir: resolvedDir.RealAbs}
 			resolved, err := scope.Registry.Resolve(file.Path, filesystemscope.ResolveOptions{RequireExisting: true})
 			if err != nil {
 				file.ReadError = "path is not readable within authorized filesystem roots"
@@ -226,16 +227,15 @@ func (r *run) collectModelContextSnapshot(ctx context.Context, permission Flower
 		return nil, fmt.Errorf("%w: runtime execution configuration is unavailable", flruntime.ErrModelContextUnavailable)
 	}
 	workspace := collectPromptWorkspaceContext(ctx, r, permission)
+	return r.modelContextFromWorkspace(ctx, permission, now, workspace)
+}
+
+func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPermissionType, now func() time.Time, workspace promptWorkspaceContext) (*flruntime.ModelContextSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if workspace.RepoRulesError != nil {
 		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, workspace.RepoRulesError)
-	}
-	for _, file := range workspace.RepoRules.Files {
-		if file.ReadError != "" {
-			return nil, fmt.Errorf("%w: repository rule source %q: %s", flruntime.ErrModelContextUnavailable, file.Path, file.ReadError)
-		}
 	}
 	runtimeLines := []string{"- Working directory: " + workspace.Environment.WorkingDir}
 	if r.projectDir != "" {
@@ -355,12 +355,12 @@ func renderPromptRepoRuleLines(discovery promptRepoRuleDiscovery, discoveryErr e
 	if discoveryErr != nil || len(discovery.Directories) == 0 {
 		status = "incomplete"
 	}
-	lines := []string{fmt.Sprintf("- Rule discovery %s; scanned directories: %q; source contents not loaded", status, discovery.Directories)}
+	lines := []string{fmt.Sprintf("- Rule discovery %s; scanned directories: %q; source contents not loaded by this inventory. See the current turn's rule documents and subsequent file reads.", status, discovery.Directories)}
 	if len(discovery.Files) == 0 && status == "complete" {
 		lines = append(lines, "- No rule sources found in this scope. Discover applicable rules again for another target or worktree.")
 	}
 	for _, file := range discovery.Files {
-		status := "readable; contents not loaded"
+		status := "readable; contents not loaded by this inventory"
 		if file.ReadError != "" {
 			status = "unreadable: " + file.ReadError
 		}

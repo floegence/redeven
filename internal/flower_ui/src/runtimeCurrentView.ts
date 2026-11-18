@@ -296,6 +296,7 @@ export function runtimeMessages(base: FlowerThreadSnapshot, view: FlowerRuntimeC
     messages.push({
       id: itemID, thread_id: base.thread_id, turn_id: identity.turnID, run_id: identity.runID,
       role: item.kind === 'user' || item.kind === 'steering' ? 'user' : 'assistant',
+      ...(item.rule_sources?.length ? { rule_sources: item.rule_sources } : {}),
       ...(item.steering ? { steering: item.steering } : {}), content: String(item.text ?? ''),
       ...(item.kind === 'assistant' && item.sources?.length ? { sources: mapFlowerCitationSources(item.sources) } : {}),
       status: messageStatus(item), created_at_ms: createdAtMs, canonical_ordinal: item.canonical_ordinal,

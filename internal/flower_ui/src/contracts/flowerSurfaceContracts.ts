@@ -286,6 +286,7 @@ export type FlowerChatMessage = Readonly<{
   canonical_ordinal?: number;
   sources?: readonly FlowerCitationSource[];
   role: FlowerChatMessageRole;
+  rule_sources?: readonly Readonly<{ source: string; scope: string; status: string }>[];
   content: string;
   status: FlowerChatMessageStatus;
   created_at_ms: number;
@@ -1010,6 +1011,7 @@ export type FlowerActivityFieldChunk = Readonly<{
 }>;
 export type FlowerItemBody = Readonly<{ run_id?: string; entry_id?: string; source_id?: string; field: string; bytes: number; preview_bytes: number }>;
 export type FlowerRuntimeCurrentItem = Readonly<{
+  rule_sources?: FlowerChatMessage['rule_sources'];
   /** Canonical window cost before product summary compaction; never body bytes. */
   window_bytes?: number;
   body?: FlowerItemBody;
@@ -1782,6 +1784,11 @@ export type FlowerSurfaceAdapter = Readonly<{
   loadChatGPTAccounts?: () => Promise<Readonly<{ accounts: Readonly<Record<string, FlowerChatGPTAccount>>; saved_accounts: readonly FlowerChatGPTAccount[]; account_sign_outs?: readonly FlowerAccountSignOutResult[] }>>;
   discoverProviderModels?: FlowerModelCatalogDiscovery;
   loadSettings: (refresh?: boolean, signal?: AbortSignal) => Promise<FlowerSettingsSnapshot>;
+  globalRules?: Readonly<{
+    environment?: string;
+    load: (signal: AbortSignal) => Promise<{ text: string; revision: string }>;
+    save: (document: { text: string; revision: string }, signal: AbortSignal) => Promise<{ text: string; revision: string }>;
+  }>;
   loadModelDirectory?: (refresh?: boolean) => Promise<FlowerModelDirectory>;
   subscribeModelDirectory?: (listener: (directory: FlowerModelDirectory) => void) => () => void;
   saveDefaultPermission: (permissionType: FlowerPermissionType) => Promise<FlowerSettingsSnapshot>;

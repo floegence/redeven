@@ -7,7 +7,7 @@ import (
 
 func assertFlowerSystemPrompt(t *testing.T, prompt string) {
 	t.Helper()
-	const want = flowerIdentityIntroduction + "\n\n" + flowerResourceInstruction + "\n\n" + flowerHTMLPreviewInstruction + "\n\n" + flowerLocalFileLinks
+	const want = flowerIdentityIntroduction + "\n\n" + flowerResourceInstruction + "\n\n" + flowerRuleGuidance + "\n\n" + flowerHTMLPreviewInstruction + "\n\n" + flowerLocalFileLinks
 	if prompt != want {
 		t.Fatalf("core system prompt differs from its expected contract:\ngot: %q\nwant: %q", prompt, want)
 	}
