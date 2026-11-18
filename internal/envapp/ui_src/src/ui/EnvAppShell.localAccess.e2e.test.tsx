@@ -5913,11 +5913,10 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(host.querySelector('button[aria-label="Command palette"]')).toBeNull();
       expect(notesButton).toBeTruthy();
       expect(notesButton?.getAttribute('data-tooltip')).toBeNull();
-      expect(notesOverlayState.lastProps?.open).toBe(false);
+      expect(notesOverlayState.lastProps).toBeNull();
 
       notesButton?.click();
-      await flushAsync();
-      expect(notesOverlayState.lastProps?.open).toBe(true);
+      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
 
       expect(host.querySelector('[data-envapp-theme-trigger]')).toBeNull();
       expect(host.querySelector('button[aria-label="Change appearance"]')).toBeNull();
@@ -5943,19 +5942,21 @@ describe('EnvAppShell environment entry affordances', () => {
       const notesButton = host.querySelector('button[aria-label="Notes overlay"]') as HTMLButtonElement | null;
       const displayModeShell = host.querySelector('[data-testid="display-mode-page-shell"]') as HTMLElement | null;
       expect(notesButton).toBeTruthy();
-      expect(notesOverlayState.lastProps?.open).toBe(false);
-      expect(notesOverlayState.lastProps?.viewportHosts).toHaveLength(1);
-      expect(displayModeShell?.contains(notesOverlayState.lastProps?.viewportHosts?.[0] ?? null)).toBe(true);
+      expect(notesOverlayState.lastProps).toBeNull();
 
       notesButton?.click();
-      await flushAsync();
-      expect(notesOverlayState.lastProps?.open).toBe(true);
+      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
+      const mountedOverlay = host.querySelector('[data-testid="notes-overlay"]');
+      expect(mountedOverlay).toBeTruthy();
       expect(notesOverlayState.lastProps?.viewportHosts).toHaveLength(1);
       expect(displayModeShell?.contains(notesOverlayState.lastProps?.viewportHosts?.[0] ?? null)).toBe(true);
 
       notesOverlayState.lastProps?.onClose();
       await flushAsync();
       expect(notesOverlayState.lastProps?.open).toBe(false);
+      notesButton?.click();
+      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
+      expect(host.querySelector('[data-testid="notes-overlay"]')).toBe(mountedOverlay);
     } finally {
       dispose();
     }
@@ -5977,6 +5978,8 @@ describe('EnvAppShell environment entry affordances', () => {
       const displayModeShell = host.querySelector('[data-testid="display-mode-page-shell"]') as HTMLElement | null;
 
       expect(displayModeShell).toBeTruthy();
+      host.querySelector<HTMLButtonElement>('button[aria-label="Notes overlay"]')!.click();
+      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
       expect(notesOverlayState.lastProps?.viewportHosts).toHaveLength(1);
       expect(displayModeShell?.contains(notesOverlayState.lastProps?.viewportHosts?.[0] ?? null)).toBe(true);
     } finally {
@@ -6008,12 +6011,11 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(notesCommand).toBeTruthy();
       expect(notesCommand?.keybind).toBe('mod+.');
       expect(notesCommand?.allowWhileTyping).toBe(true);
-      expect(notesOverlayState.lastProps?.open).toBe(false);
-      expect(notesOverlayState.lastProps?.toggleKeybind).toBe('mod+.');
+      expect(notesOverlayState.lastProps).toBeNull();
 
       notesCommand?.execute();
-      await flushAsync();
-      expect(notesOverlayState.lastProps?.open).toBe(true);
+      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
+      expect(notesOverlayState.lastProps?.toggleKeybind).toBe('mod+.');
 
       notesCommand?.execute();
       await flushAsync();

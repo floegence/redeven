@@ -15,6 +15,7 @@ import {
   launchReceipt,
   renderSurfaceWithAdapter,
   renderSurfaceWithDraftCoordinator,
+  settingsSnapshot,
   waitFor,
 } from './FlowerSurface.navigation.testHarness';
 
@@ -51,6 +52,7 @@ function composerReferenceAdapter(input: Readonly<{
 }> = {}): FlowerSurfaceAdapter {
   return {
     ...adapter(true),
+    loadSettings: async () => ({ ...settingsSnapshot(), conversation_preferences: { revision: 1, working_dir: '/workspace', reasoning_by_model: {} } }),
     listThreads: vi.fn(async () => []),
     getWorkingDirectoryPathContext: vi.fn(async () => pathContext),
     listWorkingDirectoryEntries: vi.fn(async ({ path }) => input.listEntries?.(path) ?? []),
