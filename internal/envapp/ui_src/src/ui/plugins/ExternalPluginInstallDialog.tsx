@@ -29,7 +29,7 @@ import { resolveAuthorPresentation } from './officialPluginCatalog';
 import { Dialog } from '../primitives/EnvAppModal';
 import { ExternalPackageInspectionTerminalError } from './pluginApi';
 import { pluginFailureCategory } from './pluginInstallFailure';
-import { PLUGIN_MOBILE_TOUCH_TARGET_CLASS } from './pluginPresentation';
+import { PLUGIN_MOBILE_TOUCH_TARGET_CLASS, PLUGIN_PACKAGE_DIALOG_HEIGHT } from './pluginPresentation';
 import type {
   ExternalPluginCommitResult,
   ExternalPluginInspection,
@@ -275,7 +275,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
       onOpenChange={(open) => { if (!open) close(); }}
       title={dialogTitle()}
       class={cn(
-        'w-[min(40rem,calc(100%-1rem))] max-w-[40rem] max-h-[calc(100dvh-1rem)] bg-background text-foreground sm:max-h-[80vh] sm:w-[min(40rem,calc(100%-2rem))]',
+        PLUGIN_PACKAGE_DIALOG_HEIGHT, 'w-[min(40rem,calc(100%-1rem))] max-w-[40rem] bg-background text-foreground sm:w-[min(40rem,calc(100%-2rem))]',
         commitNeedsReconciliation() && '[&>div:first-child>button]:hidden',
       )}
       footer={(

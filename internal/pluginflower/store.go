@@ -209,8 +209,15 @@ func (s *Store) Bind(ctx context.Context, owner Owner, objectKey, profileID, fin
 		if b.Lifecycle != "active" {
 			return Binding{}, ErrUnavailable
 		}
-		if b.Fingerprint == fingerprint && bytes.Equal(b.Profile, canonical) {
-			return b, nil
+		if bytes.Equal(b.Profile, canonical) {
+			if b.Fingerprint == fingerprint {
+				return b, nil
+			}
+			// A fresh surface has no cached revision. An unchanged profile is
+			// still an open, but package-bound grants cannot cross the update.
+			if expected == 0 {
+				expected = b.Revision
+			}
 		}
 		if b.Revision != expected {
 			return Binding{}, ErrConflict

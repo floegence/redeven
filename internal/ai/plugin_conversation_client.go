@@ -159,6 +159,7 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		return s.ComputerEnvironment(ctx, m)
 	}),
 	"conversation.open": pluginOperation("write", openPluginClientConversation),
+	"temporary.reply":   pluginOperation("execute", temporaryReply),
 	"mcp.connections":   pluginOperation("read", pluginMCPConnections),
 	"mcp.content":       pluginOperation("execute", pluginMCPContent),
 	"mcp.call":          pluginOperation("execute", pluginMCPCall),

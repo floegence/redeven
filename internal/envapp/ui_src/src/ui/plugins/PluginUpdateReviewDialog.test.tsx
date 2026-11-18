@@ -5,6 +5,7 @@ import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ExternalPackageInspectionTerminalError } from './pluginApi';
 import { PluginUpdateReviewDialog } from './PluginUpdateReviewDialog';
+import { createInstallPermissionChoices } from './InstallPermissionChoices';
 import { exampleInspection, EXAMPLE_PACKAGE_HASHES } from './examplePluginPackage.test-fixture';
 import type { ExternalPluginInspection, PluginInventoryItem } from './pluginTypes';
 
@@ -50,14 +51,26 @@ it('rejects a changed management revision before submitting', async () => {
   expect(props.onCommitExternal).not.toHaveBeenCalled();
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('target changed');
 });
-it('requires opt-in for additional access when updating and binds it to the reviewed candidate', async () => {
+it('preselects additional access on manual update and honors the final choices', async () => {
   const checked = { ...inspection, grantable_permissions: ['agent.conversation.read', 'agent.conversation.execute'] };
   const { props } = mount({ onInspect: vi.fn(async () => checked) }); await ready();
   const choices = Array.from(document.querySelectorAll<HTMLInputElement>('[data-install-permission-choices] input'));
-  expect(choices.map(choice => choice.checked)).toEqual([false, false]);
-  choices[1]!.click();
+  expect(choices.map(choice => choice.checked)).toEqual([true, true]);
+  choices[0]!.click();
   document.querySelector<HTMLButtonElement>('[data-plugin-update-submit]')!.click();
   await vi.waitFor(() => expect(props.onCommitExternal).toHaveBeenCalledExactlyOnceWith(checked, expect.any(AbortSignal), ['agent.conversation.execute']));
+});
+it('leaves revoked and denied access unchecked and omits granted and restricted access', () => {
+  const access = createInstallPermissionChoices();
+  const offered = ['new', 'granted', 'revoked', 'denied', 'restricted'];
+  access.review(offered, true, { ...item, authorization: {
+    permissions: offered.slice(1).map(permissionID => ({permissionID, group: 'other', methods: [], requiredToOpen: false,
+      granted: permissionID === 'granted', deniedByGrant: permissionID === 'denied', blockedByPolicy: permissionID === 'restricted', grantBlockedByPolicy: permissionID === 'restricted', blockedToOpen: false})),
+    grants: [{plugin_instance_id: 'metrics', permission_id: 'revoked', effect: 'grant', granted_at: '2026-11-05T00:00:00Z', revoked_at:'2026-11-06T00:00:00Z'}],
+    revisions: {policyRevision:1, managementRevision:1, revokeEpoch:1},
+  } });
+  expect(access.permissions()).toEqual(['new','revoked','denied']);
+  expect(access.selected()).toEqual(['new']);
 });
 it('discards an inspection response after the review is canceled', async () => {
   let resolve!: (value: ExternalPluginInspection) => void;

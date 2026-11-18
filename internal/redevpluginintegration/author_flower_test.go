@@ -149,6 +149,66 @@ func TestAuthorFlowerPreviewAdmitsConversationCapability(t *testing.T) {
 	}
 }
 
+func TestAuthorFlowerRebuildRestoresUnchangedConversation(t *testing.T) {
+	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}})
+	d, ctx, owner, artifact := stageAuthorConversation(t, f, "rebuild")
+	author := f.integration.author
+	env, err := author.environment(ctx, owner, d.WorkspaceID, f.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := *f
+	p.ctx = ctx
+	open := func(artifact authoring.Artifact) (any, any) {
+		t.Helper()
+		if err := env.Apply(ctx, artifact.ID); err != nil {
+			t.Fatal(err)
+		}
+		p.installed = env.Snapshot().PluginInstanceID
+		openConversationSurface(t, &p, env.Host(), nil)
+		b, err := p.call("agent.conversation.bind", map[string]any{"object_key": "board", "profile": map[string]any{"id": "opponent", "methods": []string{}, "instructions": "Play."}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := p.call("agent.conversation.open", map[string]any{"binding_id": b["binding_id"], "key": "game"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b["binding_id"], c["conversation_id"]
+	}
+	b, c := open(artifact)
+	w, err := author.store.Get(ctx, owner, d.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{w.SourceDirectory, filepath.Join(w.SourceDirectory, "dist")} {
+		path := filepath.Join(dir, "manifest.json")
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		if err = json.Unmarshal(raw, &m); err != nil {
+			t.Fatal(err)
+		}
+		m["plugin"].(map[string]any)["version"] = "1.0.1"
+		raw, err = json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next, err := author.store.Capture(ctx, owner, d.WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bb, cc := open(next); bb != b || cc != c {
+		t.Fatal("rebuild substituted a new binding or conversation")
+	}
+}
+
 func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
 	f := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}})
 	type preview struct {

@@ -21,7 +21,7 @@ Lead with verified localized identity and versions. Show access changes and save
 
 Dialogs provide scrollable content, visible actions, keyboard focus, localization, touch targets and reduced motion. Progress retains identity. Cancellation fences late replies; source edits clear repository selection and market expectations.
 
-The install dialog shows the Host's grantable permissions for the exact package. First installs offer all shown choices selected; users may clear any or all. The final action says whether it will install and allow access or just install. Cancellation writes nothing. Manual updates start with no additional grants selected. Automatic updates submit none. Installed details remain available for later review or revocation. Surface launch targets come only from Host `action_state` and per-Surface authority; missing permissions lead to review of the exact installed instance.
+Manual installation and update review preselect the exact package's grantable permissions. Existing grants need no new consent; revoked or denied access stays unchecked and policy limits still apply. Users may clear any or all before confirming. Cancellation writes nothing; automatic updates submit no new grants. Long reviews scroll inside a viewport-bounded panel with a 38rem ceiling and visible actions. Surface launch targets come only from Host `action_state` and per-Surface authority; missing permissions lead to review of the exact installed instance.
 
 ## Installation progress
 

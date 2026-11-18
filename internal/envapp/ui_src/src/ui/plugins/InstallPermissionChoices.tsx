@@ -7,12 +7,13 @@ import type { PluginInventoryItem } from './pluginTypes';
 export function createInstallPermissionChoices() {
   const [permissions, setPermissions] = createSignal<string[]>([]), [selected, setSelected] = createSignal<string[]>([]);
   const review = (offered: readonly string[], update: boolean, item?: PluginInventoryItem) => {
-    const choices = offered.filter(id => {
-      const previous = update && item?.authorization?.permissions.find(permission => permission.permissionID === id);
-      return !previous || (!previous.grantBlockedByPolicy && (!previous.granted || previous.deniedByGrant));
-    });
+    const auth = update ? item?.authorization : undefined;
+    const previous = new Map(auth?.permissions.map(permission => [permission.permissionID, permission]));
+    const decisions = new Map(auth?.grants.map(grant => [grant.permission_id, grant]));
+    const allowed = auth?.policy?.allowed_permissions;
+    const choices = offered.filter(id => (!allowed?.length || allowed.includes(id)) && !previous.get(id)?.grantBlockedByPolicy && !previous.get(id)?.granted);
     setPermissions(choices);
-    setSelected(update ? [] : [...choices]);
+    setSelected(choices.filter(id => !previous.get(id)?.deniedByGrant && !decisions.get(id)?.revoked_at));
   };
   return { permissions, selected, setSelected, review };
 }

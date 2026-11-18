@@ -42,6 +42,26 @@ function geometry(selector: string, maxHeight?: number) {
 }
 async function capture(name: string) { await page.screenshot({ path: '../../../.vitest-attachments/package-review/' + name + '.png' }); }
 
+it.each([{ width: 1440, height: 1024 }, { width: 390, height: 540 }])('scrolls only the manual update review body at $width by $height', async ({width, height}) => {
+  await page.viewport(width, height);
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  const grants = Array.from({ length: 24 }, (_, i) => `fixture.read.${i}`);
+  dispose = render(() => <PluginUpdateReviewDialog open item={item} canManage onOpenChange={vi.fn()} onInspect={async () => ({...inspection, grantable_permissions: grants})}
+    onCommitExternal={vi.fn()} onRefresh={vi.fn()} onCommitted={vi.fn()} onOpenSurface={vi.fn()} onViewPermissions={vi.fn()} />, host());
+  await expect.poll(() => document.querySelectorAll('[data-install-permission-choices] input:checked').length).toBe(grants.length);
+  await settled();
+  const panel = geometry('[role="dialog"]', Math.min(height - 31, 609));
+  const actions = geometry('[data-plugin-update-footer]');
+  const body = document.querySelector<HTMLElement>('[role="dialog"] .overflow-auto')!;
+  expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+  body.scrollTop = body.scrollHeight;
+  await settled();
+  expect(body.scrollTop).toBeGreaterThan(0);
+  expect(geometry('[role="dialog"]').top).toEqual(panel.top);
+  expect(geometry('[data-plugin-update-footer]').bottom).toEqual(actions.bottom);
+  await capture(`bounded-manual-update-${width}`);
+});
+
 it.each([320, 390, 1180].flatMap(width => ['light', 'dark'].map(theme => ({ width, theme }))))(
   'keeps update review and completion compact at $width in $theme', async ({ width, theme }) => {
     await page.viewport(width, 844); await media.emulateMediaPreferences({ reducedMotion: 'reduce' });

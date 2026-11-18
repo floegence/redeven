@@ -11,6 +11,22 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/version"
 )
 
+const authorFlowerGuide = `For short text exchanges such as game moves, prefer temporary.reply. Bind a stable object/profile once. Flower does not save a thread, transcript or task directory. Model settings belong to that binding: agent.configure({area: "models"}) without a conversation. Keep only the exchanges the view needs in memory; discard them on a new game or disposal. When the current board contains all relevant facts, omit history.
+
+Declare agent.conversation.bind and agent.conversation.client.execute using the released declarations. Add .configure for model settings. Use the generated client from the same SDK as createAgentClient:
+
+import { AgentConversationClient } from "@floegence/redevplugin-ui/agent-conversation";
+const rpc = new AgentConversationClient(bridge);
+const {output_json} = await rpc.clientExecute({
+  binding_id: agent.binding.binding_id, protocol: agent.binding.client_protocol,
+  operation: "temporary.reply", input_json: JSON.stringify({text, history}),
+}, {signal});
+const reply = JSON.parse(output_json).text;
+
+history is optional: up to 32 previous {user, assistant} text pairs, up to 128 KiB of UTF-8 text including the new message. This mode returns final text only. Use conversations.open for tools, files, MCP, replay receipts, saved history or the official view. Never silently substitute a persistent chat. Set a suitable bounded timeoutMs on PluginBridgeClient for interactive model requests (default 30 seconds), and pass a view-owned abort signal on disposal. A timeout does not prove that no work occurred.
+
+Preserve the SDK error until classified. Use isAgentConversationBusinessError(error) from the same module and error.details.business_error_code, not error.message matching. A conflict indicates changed state, not disabled Flower. An unchanged profile reopens after a package update; changing profile content requires its known current revision. Never guess a revision or choose a new object key to bypass a conflict. Offer permission review only for an observed authorization blocker on this instance. When the cause is unknown, say Flower could not finish this action and keep the board and settings available. Do not suggest installing a preview or enabling Flower as a generic remedy. Never replay an unknown send automatically.`
+
 // Product notes complement the released reference, not its SDK/permission rules.
 const pluginAuthorHostGuide = `Redeven supports scoped Flower conversations and its official embedded view in installed plugins and author previews when the capability adapter is configured. Inspect the current preview to confirm its actual registration and method declarations. The author's chat model and full-access mode do not grant plugin authority.
 The creation preview presents canonical surface startup blockers before opening. Its View permissions action opens exact-instance settings and continues after review and a fresh authoritative read. More > Capabilities remains available for detailed inspection; its View permissions action and More > Permissions use the same preview target. Policy restrictions are not consent requests. Installed plugin settings apply only to that installed instance. Do not instruct preview users to install or switch instances to repair their current preview.

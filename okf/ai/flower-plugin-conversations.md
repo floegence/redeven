@@ -13,7 +13,9 @@ Published agent.conversation embeds official Flower or drives custom/headless UI
 
 ## Public integration
 
-Consume coordinated ReDevPlugin 3.33.0/Floe 0.101.48. Register contracts 1.1.0 and exact legacy 1.0.0. Import createAgentClient/defineAgentProfile from `@floegence/redevplugin-ui/agent-conversation`, bind objectKey/profile, open a conversation, call agent.mount. The host builds the official FlowerSurface; authors implement no chat transport.
+Register released contracts 1.1.0 and exact legacy 1.0.0. Import createAgentClient/defineAgentProfile from `@floegence/redevplugin-ui/agent-conversation`, bind objectKey/profile, open a saved conversation and call agent.mount for the official FlowerSurface. An unchanged profile may reopen on a new package fingerprint without caching a revision: identity/history survive, obsolete package grants do not. Replacing profile content requires an exact revision.
+
+For temporary text chat, `temporary.reply` uses the released synchronous `agent.conversation.client.execute` route. The view owns optional prior exchanges in memory. A request-scoped Floret Host executes against `storage.Memory()` and shuts down before the call returns; no product thread, scratch directory or saved transcript is created. Binding and model preferences persist independently. No tools, replay or automatic fallback to durable chat. The [host guide](../../internal/redevpluginintegration/author_capabilities.go) specifies the SDK call and limits. Both preview and installed surfaces receive the same operation.
 
 The closed redeven.flower.client/1 catalog provides history, model/reasoning, pins, queue/edit/fork, Goal/compaction, files, input/approval, live state and computer interaction. Byte schemas match JSON Base64. Host export handles empty/binary files up to 16 MiB. Workspace reads require file_read; creation adds file_write/full_access and Git filesystem coordination. Favorites and model/reasoning/directory preferences belong to the binding; revision conflicts fail without replay. Creation freezes only binding defaults, never ordinary personal defaults.
 

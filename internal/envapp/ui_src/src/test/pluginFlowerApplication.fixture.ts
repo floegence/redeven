@@ -1,5 +1,5 @@
 import { PluginBridgeClient } from '@floegence/redevplugin-ui/plugin';
-import { createAgentClient, defineAgentProfile } from '@floegence/redevplugin-ui/agent-conversation';
+import { AgentConversationClient, createAgentClient, defineAgentProfile } from '@floegence/redevplugin-ui/agent-conversation';
 
 // An ordinary user plugin: only public SDK imports, no product implementation.
 const bridge = new PluginBridgeClient({ presentation: 'explicit' });
@@ -28,6 +28,14 @@ try {
     void agent.configure({ area: 'models', conversation }).then(() => { configure.dataset.configured = 'true'; });
   });
   document.body.prepend(configure);
+  const temporary = document.createElement('button');
+  temporary.textContent = 'Temporary reply';
+  temporary.onclick = async () => {
+    const reply = await new AgentConversationClient(bridge).clientExecute({ binding_id: agent.binding.binding_id,
+      protocol: agent.binding.client_protocol, operation: 'temporary.reply', input_json: JSON.stringify({text: 'Read this temporary board position.'}) });
+    temporary.textContent = JSON.parse(reply.output_json).text;
+  };
+  document.body.prepend(temporary);
   await agent.mount(document.querySelector<HTMLElement>('#flower')!, conversation, { appearance: 'embedded', history: true });
   status.value = 'Ready';
   bridge.present();

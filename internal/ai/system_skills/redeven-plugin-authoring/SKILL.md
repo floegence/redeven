@@ -80,6 +80,12 @@ exact contract pin, method declarations and permission requirements; Redeven's
 host notes explain trusted configuration and preview navigation. These references
 describe available capabilities, not user requests or permission grants.
 
+For short-lived text interactions, use the Redeven `flower` section of the
+agent-conversation guide for temporary replies and their limits. Keep game
+history in view memory; use saved threads when the user needs persistence or
+the official view. Classify the original SDK error before formatting it. An
+empty blocker list is not a successful bind, send, or reply.
+
 A capability binding selects a contract; it does not declare callable methods.
 Declare the contract methods the actual UI uses, including configuration and
 embedded-view controls. Profile tool methods are a different list. Follow the

@@ -67,6 +67,9 @@ try {
   await expect(frame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
   assert.equal(surfaceOpens.length, 1);
   report.assertions.push('Explicit exact-preview grants and closing settings open one fresh surface automatically without a page reload');
+  await frame.getByRole('button', { name: 'Temporary reply', exact: true }).click();
+  await expect(frame.getByRole('button', { name: 'preview-reply-verified browser-document-observed', exact: true })).toBeVisible();
+  report.assertions.push('The published SDK renders a temporary model reply in the exact preview');
   const configurationRead = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'GET');
   await frame.getByRole('button', { name: 'Configure model', exact: true }).click();
   const configurationPanel = page.locator('[data-plugin-flower-configuration]');
@@ -74,7 +77,9 @@ try {
   const configurationResponse = await (await configurationRead).json();
   const selectedModel = (configurationResponse.data ?? configurationResponse).models.directory.models.find(model => model.id === 'fixture/deepseek-v4-pro');
   assert.equal(selectedModel?.state, 'ready');
+  await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
   await configurationPanel.getByRole('combobox').click();
+  await expect(configurationPanel.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('option', { name: selectedModel.label || selectedModel.id, exact: true }).click();
   const savedConfiguration = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'PUT');
   await page.locator('[data-plugin-flower-save]').click();
@@ -151,6 +156,7 @@ try {
   await frame.getByRole('button', { name: 'Configure model', exact: true }).click();
   const installedID = new URL((await installedConfigRead).url()).searchParams.get('installation');
   assert.ok(installedID && installedID !== preview.settings_target.pluginInstanceID);
+  await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
   await configurationPanel.getByRole('combobox').click();
   await page.getByRole('option', { name: selectedModel.label || selectedModel.id, exact: true }).click();
   const installedSave = page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === 'PUT');

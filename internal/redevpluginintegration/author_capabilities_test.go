@@ -98,6 +98,9 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 				t.Fatal(err)
 			}
 			guide := document.(map[string]any)["reference"].(authorguide.Document)
+			if notes, ok := document.(map[string]any)["flower"].(string); !ok || !strings.Contains(notes, "temporary.reply") || !strings.Contains(notes, "isAgentConversationBusinessError") {
+				t.Fatal("missing host-specific lifetime and error guidance")
+			}
 			if guide.PlatformVersion != version.CurrentPlatformVersion() || guide.Binding.Contract != bindings[0].Contract {
 				t.Fatal("guide and runtime contract differ")
 			}

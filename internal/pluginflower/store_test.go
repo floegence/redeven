@@ -100,6 +100,32 @@ func TestProfileChangesRequireRevisionAndRevokeGrants(t *testing.T) {
 	}
 }
 
+func TestPackageUpdateReopensUnchangedProfileWithoutCachedRevision(t *testing.T) {
+	s, owner, b := fixture(t)
+	b, err := s.SetGrants(t.Context(), owner, b.ID, b.Revision, json.RawMessage(`{"host_tools":["terminal"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.Open(t.Context(), owner, b.ID, "game")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := s.Bind(t.Context(), owner, b.ObjectKey, b.ProfileID, "updated-package", b.Profile, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.ID != b.ID || updated.Fingerprint != "updated-package" || updated.Revision != b.Revision+1 || string(updated.Grants) != "{}" {
+		t.Fatalf("unexpected binding: %+v", updated)
+	}
+	reopened, err := s.Open(t.Context(), owner, updated.ID, "game")
+	if err != nil || c.ID != reopened.ID {
+		t.Fatalf("lost conversation: %+v %v", reopened, err)
+	}
+	if _, err = s.Bind(t.Context(), owner, b.ObjectKey, b.ProfileID, "next-package", b.Profile, b.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("accepted stale explicit revision: %v", err)
+	}
+}
+
 func TestProfileTextChangesPreserveReviewedCapabilities(t *testing.T) {
 	s, o, b := fixture(t)
 	profile := json.RawMessage(`{"id":"assistant","title":"Reader","instructions":"Help","methods":["document.read"],"skills":[{"name":"style","description":"Style","content":"Be concise"}],"mcp_slots":[{"id":"docs","description":"Documentation","required":false}]}`)
