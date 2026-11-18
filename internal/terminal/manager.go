@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -202,8 +203,8 @@ func (r fixedShellResolver) ResolveShellContext(ctx context.Context, logger term
 }
 
 func newTerminalGoManagerConfig(shell string, shellInitBaseDir string, log *slog.Logger) termgo.ManagerConfig {
-	if shellInitBaseDir == "" {
-		shellInitBaseDir = defaultRedevenShellInitBaseDir()
+	if !filepath.IsAbs(shellInitBaseDir) {
+		panic("terminal shell integration requires an absolute storage directory")
 	}
 	return termgo.ManagerConfig{
 		Logger:        slogTerminalLogger{log: log},
@@ -220,21 +221,17 @@ func newTerminalGoManagerConfig(shell string, shellInitBaseDir string, log *slog
 	}
 }
 
-func NewManager(shell string, agentHomeAbs string, log *slog.Logger) *Manager {
+func NewManager(shell string, agentHomeAbs string, shellInitBaseDir string, log *slog.Logger) *Manager {
 	scope, err := filesystemscope.NewDefaultRegistry(agentHomeAbs)
 	if err != nil {
 		panic(err)
 	}
-	return NewManagerWithScope(shell, scope, log)
+	return NewManagerWithScope(shell, scope, shellInitBaseDir, log)
 }
 
-func NewManagerWithScope(shell string, scope *filesystemscope.Registry, log *slog.Logger) *Manager {
-	return NewManagerWithStorage(shell, scope, "", log)
-}
-
-// NewManagerWithStorage injects the Environment-owned shell integration cache
+// NewManagerWithScope injects the Environment-owned shell integration cache
 // through the published terminal-go configuration, without changing user HOME.
-func NewManagerWithStorage(shell string, scope *filesystemscope.Registry, shellInitBaseDir string, log *slog.Logger) *Manager {
+func NewManagerWithScope(shell string, scope *filesystemscope.Registry, shellInitBaseDir string, log *slog.Logger) *Manager {
 	if scope == nil {
 		panic("nil filesystem scope")
 	}

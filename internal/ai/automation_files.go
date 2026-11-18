@@ -42,9 +42,6 @@ func openAutomationOutput(ctx context.Context, store *automation.Store, meta *se
 	if err != nil || !found {
 		return nil, "", found, err
 	}
-	if !store.ManagedWorkspace(current) {
-		return nil, "", false, nil
-	}
 	relative, matches := current.FileRelativePath(path)
 	if !matches {
 		return nil, "", false, nil

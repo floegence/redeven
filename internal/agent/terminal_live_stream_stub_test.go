@@ -16,7 +16,7 @@ import (
 )
 
 func TestTerminalLiveStreamFailsClosedWithoutNativeActor(t *testing.T) {
-	manager := terminal.NewManager("/bin/sh", t.TempDir(), nil)
+	manager := terminal.NewManager("/bin/sh", t.TempDir(), t.TempDir(), nil)
 	t.Cleanup(manager.Cleanup)
 	created, err := manager.CreateSession("native-engine-required", "")
 	if err != nil {

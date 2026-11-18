@@ -15,7 +15,7 @@ import (
 )
 
 func TestRegisterTerminalLiveStreamServesAuthorizedAttachAndResize(t *testing.T) {
-	manager := terminal.NewManager("/bin/sh", t.TempDir(), nil)
+	manager := terminal.NewManager("/bin/sh", t.TempDir(), t.TempDir(), nil)
 	t.Cleanup(manager.Cleanup)
 	created, err := manager.CreateSession("named-stream-authorized", "")
 	if err != nil {

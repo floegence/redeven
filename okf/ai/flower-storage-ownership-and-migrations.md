@@ -53,7 +53,7 @@ Redeven also owns the [Agent Plugins registry](flower-agent-plugins.md), snapsho
 
 ## Thread directories
 
-Product schema 13→14 adds `workspace_ready` and `thread_workspace` to existing product settings/authority. [Working files](flower-task-files.md) owns placement and lifecycle. Migration preserves historical paths and execution configuration; historical authorities keep their directory mode, while new commands use thread-owned scratch. This is Redeven filesystem policy, with no Floret schema or upstream API change.
+Product schema 14→15 removes the obsolete execution-directory mode. [Working files](flower-task-files.md) owns one-time directory preparation before live admission. Every execution uses thread-owned scratch; project selections and execution configuration remain intact. This is Redeven filesystem policy, with no Floret schema or upstream API change.
 
 ## Execution configuration
 Product schema 11 to 12 adds bounded execution configuration to the existing

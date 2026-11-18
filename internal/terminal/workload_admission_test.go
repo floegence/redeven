@@ -8,7 +8,7 @@ import (
 )
 
 func TestTerminalCreationFailsBeforeProcessLaunchWhenWorkloadAdmissionFails(t *testing.T) {
-	manager := NewManager("", t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	manager := NewManager("", t.TempDir(), t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Cleanup(manager.Cleanup)
 	manager.SetWorkloadAdmission(func() (func(), error) {
 		return nil, errors.New("workload admission denied")

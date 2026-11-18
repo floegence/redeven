@@ -122,13 +122,13 @@ describe('Flower published absolute directory picker', () => {
 
   it('recommends unique recent conversation directories and validates them before draft confirmation', async () => {
     const f = await setup(context, [
-      thread({ thread_id: 'older-pinned', working_dir: '/Volumes/older', updated_at_ms: 1, pinned_at_ms: 500 }),
-      thread({ thread_id: 'recent', working_dir: target, updated_at_ms: 90 }),
-      thread({ thread_id: 'duplicate', working_dir: target + '/', updated_at_ms: 80 }),
-      thread({ thread_id: 'other-project', working_dir: '/Volumes/other/project', updated_at_ms: 70 }),
-      thread({ thread_id: 'third', working_dir: '/Volumes/third', updated_at_ms: 60 }),
-      thread({ thread_id: 'invalid', working_dir: 'relative', updated_at_ms: 100 }),
-      thread({ thread_id: 'child', parent_thread_id: 'recent', working_dir: '/Volumes/child-task', updated_at_ms: 110 }),
+      thread({ thread_id: 'older-pinned', project_dir: '/Volumes/older', updated_at_ms: 1, pinned_at_ms: 500 }),
+      thread({ thread_id: 'recent', project_dir: target, updated_at_ms: 90 }),
+      thread({ thread_id: 'duplicate', project_dir: target + '/', updated_at_ms: 80 }),
+      thread({ thread_id: 'other-project', project_dir: '/Volumes/other/project', updated_at_ms: 70 }),
+      thread({ thread_id: 'third', project_dir: '/Volumes/third', updated_at_ms: 60 }),
+      thread({ thread_id: 'invalid', project_dir: 'relative', updated_at_ms: 100 }),
+      thread({ thread_id: 'child', parent_thread_id: 'recent', project_dir: '/Volumes/child-task', updated_at_ms: 110 }),
     ]);
     await f.open();
     const recents = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-picker-suggested-path]'));
@@ -152,9 +152,9 @@ describe('Flower published absolute directory picker', () => {
   });
 
   it('retains ten unique root conversation directories and truncates the eleventh', async () => {
-    const history = Array.from({ length: 11 }, (_, index) => thread({ thread_id: 'recent-' + index, working_dir: '/srv/project-' + index, updated_at_ms: 100 - index }));
-    history.push(thread({ thread_id: 'duplicate', working_dir: '/srv/project-0/', updated_at_ms: 200 }));
-    history.push(thread({ thread_id: 'child', parent_thread_id: 'recent-0', working_dir: '/srv/child', updated_at_ms: 300 }));
+    const history = Array.from({ length: 11 }, (_, index) => thread({ thread_id: 'recent-' + index, project_dir: '/srv/project-' + index, updated_at_ms: 100 - index }));
+    history.push(thread({ thread_id: 'duplicate', project_dir: '/srv/project-0/', updated_at_ms: 200 }));
+    history.push(thread({ thread_id: 'child', parent_thread_id: 'recent-0', project_dir: '/srv/child', updated_at_ms: 300 }));
     const f = await setup(context, history); await f.open();
     const recents = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-picker-suggested-path]'));
     expect(recents.map(item => item.title)).toEqual(Array.from({ length: 10 }, (_, index) => '/srv/project-' + index));
@@ -168,7 +168,7 @@ describe('Flower published absolute directory picker', () => {
   });
 
   it('keeps an unavailable recent directory unconfirmed and preserves the draft on cancel', async () => {
-    const f = await setup(context, [thread({ working_dir: target })]);
+    const f = await setup(context, [thread({ project_dir: target })]);
     await f.open();
     f.a.listWorkingDirectoryEntries.mockRejectedValueOnce({ code: 404, message: 'Directory no longer exists' });
     document.querySelector<HTMLButtonElement>('[data-picker-suggested-path]')!.click();

@@ -292,9 +292,6 @@ func (m *Manager) inspectServiceResources(ctx context.Context, service *pfregist
 	}
 	if binding != nil && binding.Host != nil {
 		item := ServiceResourceFact{ResourceID: "host-data", Kind: "directory", Identity: m.resolveBindingPath(binding.Host.DataRoot), Ownership: "owned"}
-		if !strings.HasPrefix(binding.Host.DataRoot, "instances/") {
-			item.Ownership = "unverified"
-		}
 		inspectDirectory(&item)
 		facts.Resources = append(facts.Resources, item)
 	}

@@ -96,23 +96,38 @@ func (s *Service) requireThreadWorkspace(ctx context.Context, settings *threadst
 		return "", err
 	}
 	defer release()
-	// Re-read readiness while cleanup is excluded. Historical threads prepare on
-	// their first new command, never by crawling all histories during startup.
 	current, err := s.threadsDB.GetThreadSettings(ctx, settings.EndpointID, settings.ThreadID)
 	if err != nil {
 		return "", err
 	}
-	if current == nil {
+	if current == nil || !current.WorkspaceReady {
 		return "", ErrThreadWorkspaceUnavailable
-	}
-	if !current.WorkspaceReady {
-		if err := s.prepareThreadWorkspace(current); err != nil {
-			return "", err
-		}
-		if err := s.threadsDB.MarkWorkspaceReady(ctx, current.EndpointID, current.ThreadID); err != nil {
-			return "", err
-		}
 	}
 	space, err := existingTaskFiles(s.stateDir, settings.ThreadID)
 	return space.Scratch, err
+}
+
+// Prepare old product settings once before admission. No canonical histories or
+// user projects are scanned or moved. Completed directories are never recreated.
+func (s *Service) migrateThreadWorkspaces(ctx context.Context) error {
+	for {
+		batch, err := s.threadsDB.UnpreparedWorkspaces(ctx)
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		for _, item := range batch {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := s.prepareThreadWorkspace(&item); err != nil {
+				return err
+			}
+			if err := s.threadsDB.MarkWorkspaceReady(ctx, item.EndpointID, item.ThreadID); err != nil {
+				return err
+			}
+		}
+	}
 }

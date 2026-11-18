@@ -816,19 +816,15 @@ it('finishes OAuth once and refreshes the connection catalog without a second sa
   expect(oauth.mock.calls.filter(([action]) => action === 'start')).toHaveLength(1);
 });
 
-it('requires an explicit directory decision for legacy stdio connections before enabling', async () => {
+it('edits a migrated managed connection without a compatibility state', async () => {
   const state = await mount(390, false, 'en-US', false, 0, adapter => {
-    vi.mocked(adapter.listMCP).mockResolvedValue({ servers: [{ ...server, id: 'legacy', name: 'Legacy local', transport: 'stdio', command: 'local-mcp', workspace_required: true, url: undefined, enabled: false }] });
+    vi.mocked(adapter.listMCP).mockResolvedValue({ servers: [{ ...server, id: 'local', name: 'Local MCP', transport: 'stdio', command: 'local-mcp', workspace: { mode: 'managed' }, working_directory: '/state/ai/mcp/servers/local/work', url: undefined, enabled: false }] });
   });
   await page.getByRole('tab', { name: 'MCP', exact: true }).click();
-  await expect.element(page.getByRole('switch', { name: 'Legacy local: Enabled', exact: true })).toBeVisible();
-  host.querySelector<HTMLInputElement>('[aria-label="Legacy local: Enabled"]')!.focus();
-  await userEvent.keyboard(' ');
+  await page.getByRole('button', { name: 'Details: Local MCP', exact: true }).click();
+  await expect.element(page.getByText('/state/ai/mcp/servers/local/work', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit server: Local MCP', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect.element(dialog).toBeVisible();
-  expect(state.saveMCP).not.toHaveBeenCalled();
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  expect(state.saveMCP).not.toHaveBeenCalled();
   await dialog.getByRole('combobox', { name: extensionI18n('en-US').t('workspaceTitle') }).click();
   await page.getByRole('option', { name: extensionI18n('en-US').t('workspaceDirectory'), exact: true }).click();
   const input = dialog.getByRole('textbox', { name: extensionI18n('en-US').t('workspaceDirectory') });

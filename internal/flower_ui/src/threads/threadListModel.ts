@@ -31,7 +31,7 @@ export function flowerDirectoryName(path: string): string {
 
 // A thread's private cwd is storage, not a project grouping key.
 export function flowerThreadProjectDirectory(thread: FlowerThreadListItem): string {
-  return (thread.project_dir ?? (thread.thread_workspace ? '' : thread.working_dir)).trim();
+  return (thread.project_dir ?? '').trim();
 }
 
 export function groupFlowerThreadsByDirectory(threads: readonly FlowerThreadListItem[], order: readonly string[]): FlowerDirectoryGroup[] {

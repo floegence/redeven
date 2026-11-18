@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/floegence/redeven/internal/storagecontract"
 )
 
 // Config contains product installation choices, not trust or verification
@@ -49,7 +51,11 @@ func (c Config) normalized() (Config, error) {
 		return c, errors.New("user home must be an absolute single-line path")
 	}
 	if c.InstallDir == "" {
-		c.InstallDir = filepath.Join(c.Home, ".redeven", "bin")
+		root, err := storagecontract.ResolveStateRoot("", os.LookupEnv, func() (string, error) { return c.Home, nil })
+		if err != nil {
+			return c, err
+		}
+		c.InstallDir = filepath.Join(root, "bin")
 	}
 	if !filepath.IsAbs(c.InstallDir) || strings.ContainsAny(c.InstallDir, "\x00\r\n") {
 		return c, errors.New("installation directory must be an absolute single-line path")

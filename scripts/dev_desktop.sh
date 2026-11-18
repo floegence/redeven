@@ -1075,7 +1075,7 @@ check_development_plugin_storage() {
     # Reject an impossible recovery before interrupting an existing session.
     # Apply revalidates these opaque bytes under the offline ownership locks.
     if [ "$DRY_RUN" -eq 0 ] && [ -e "$DEVELOPMENT_STATE_ROOT/local-environment" ]; then
-      python3 "$SCRIPT_DIR/relocate_prerelease_storage.py" \
+      python3 "$SCRIPT_DIR/relocate_environment_storage.py" \
         --state-dir "$DEVELOPMENT_STATE_ROOT/local-environment" >/dev/null
     fi
     return 0
@@ -1093,7 +1093,7 @@ relocate_development_storage() {
   fi
   [ -d "$DEVELOPMENT_STATE_ROOT/local-environment" ] || return 0
   stop_current_instance_runtime
-  python3 "$SCRIPT_DIR/relocate_prerelease_storage.py" \
+  python3 "$SCRIPT_DIR/relocate_environment_storage.py" \
     --state-dir "$DEVELOPMENT_STATE_ROOT/local-environment" --apply
   python3 "$SCRIPT_DIR/relocate_prerelease_storage.py" \
     --state-dir "$DEVELOPMENT_STATE_ROOT/local-environment" --check-plugins

@@ -29,7 +29,7 @@ func TestDeletingTerminalGroupCleansSessionsFromEveryWorkbenchWidget(t *testing.
 		t.Fatalf("Replace() error = %v", err)
 	}
 
-	manager := terminal.NewManager("/bin/sh", root, nil)
+	manager := terminal.NewManager("/bin/sh", root, t.TempDir(), nil)
 	t.Cleanup(manager.Cleanup)
 	if err := manager.EnablePersistentGroups(filepath.Join(root, "groups.sqlite")); err != nil {
 		t.Fatalf("EnablePersistentGroups() error = %v", err)

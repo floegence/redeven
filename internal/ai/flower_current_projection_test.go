@@ -158,7 +158,7 @@ func mustProjectRuntimeThread(t *testing.T, settings threadstore.ThreadSettings,
 	if settings.WorkingDir == "" {
 		settings.WorkingDir = "/workspace"
 	}
-	view, err := (&Service{}).threadViewFromRuntimeCurrent(context.Background(), &settings, current, &summary)
+	view, err := (&Service{stateDir: t.TempDir()}).threadViewFromRuntimeCurrent(context.Background(), &settings, current, &summary)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,11 +471,12 @@ func TestFlowerSummaryAndCurrentProjectionsStayIdenticalAcrossLifecycleStates(t 
 				current.Queue = append(current.Queue, flruntime.QueuedInput{ID: string(rune('a' + index))})
 			}
 
-			fromSummary, err := (&Service{}).threadViewFromSummary(t.Context(), &settings, summary)
+			service := &Service{stateDir: t.TempDir()}
+			fromSummary, err := service.threadViewFromSummary(t.Context(), &settings, summary)
 			if err != nil {
 				t.Fatal(err)
 			}
-			fromCurrent, err := (&Service{}).threadViewFromRuntimeCurrent(t.Context(), &settings, current, &summary)
+			fromCurrent, err := service.threadViewFromRuntimeCurrent(t.Context(), &settings, current, &summary)
 			if err != nil {
 				t.Fatal(err)
 			}

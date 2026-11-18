@@ -521,11 +521,6 @@ func (s *Service) ValidateAutomationWorkspace(r automation.Run) error {
 	if r.Definition.Format != automation.FlowFormat {
 		return nil
 	}
-	if r.Directory != "" && !s.automation.ManagedWorkspace(r) {
-		if _, err := s.scope.ResolveTarget(r.Directory, filesystemscope.ResolveOptions{ForWrite: true}); err != nil {
-			return err
-		}
-	}
 	if r.WorkspaceReady {
 		_, _, err := s.automation.WorkspaceScope(r)
 		return err

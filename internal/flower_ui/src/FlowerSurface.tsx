@@ -2666,7 +2666,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const recent = threads()
       .filter((thread) => !thread.parent_thread_id)
       .sort((left, right) => right.updated_at_ms - left.updated_at_ms || right.created_at_ms - left.created_at_ms);
-    return [...new Set(recent.map((thread) => normalizeAbsolutePath(thread.project_dir ?? (thread.thread_workspace ? '' : thread.working_dir))).filter(Boolean))].slice(0, 10);
+    return [...new Set(recent.map((thread) => normalizeAbsolutePath(thread.project_dir ?? '')).filter(Boolean))].slice(0, 10);
   });
   let filesystemRevision = 0;
   const filesystemScopeKey = createMemo(() => {
@@ -2734,6 +2734,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (props.embeddedConversation) return '';
     return normalizeAbsolutePath(newConversationDefaults()?.working_dir ?? '');
   });
+  const composerReferenceRoot = () => selectedThreadID() ? selectedThread()?.project_dir || defaultWorkingDirectory() : displayedWorkingDirectory();
   const displayedWorkingDirectoryLabel = createMemo(() => (
     !displayedWorkingDirectory() ? copy().chat.scratchWorkspace : basenameFromAbsolutePath(displayedWorkingDirectory(), selectedThreadID() ? copy().threadList.workingDirectoryLabel : copy().chat.projectDirectoryLabel)
   ));
@@ -3274,7 +3275,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       t.source_label ?? '',
       t.model_id ?? '',
       t.target_labels?.join('\x1e') ?? '',
-      t.working_dir ?? '', t.project_dir ?? '', String(t.thread_workspace ?? false),
+      t.working_dir ?? '', t.project_dir ?? '',
       t.read_only_reason ?? '', t.summary_unavailable?.code ?? '',
       stableLiveSidebar ? 'live' : String(visibleThread.read_status.is_unread),
       stableLiveSidebar ? 'live' : String(flowerThreadActivityRevision(t.read_status.snapshot)),
@@ -3292,7 +3293,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     t.source_label,
     t.model_id,
     t.target_labels.join('\x1e'),
-    t.working_dir, t.project_dir, String(t.thread_workspace ?? false),
+    t.working_dir, t.project_dir,
     t.read_only_reason ?? '', t.summary_unavailable?.code ?? '',
     SIDEBAR_STABLE_LIVE_STATUSES.has(t.status) ? 'live' : String(t.read_status.is_unread),
     SIDEBAR_STABLE_LIVE_STATUSES.has(t.status) ? 'live' : String(flowerThreadActivityRevision(t.read_status.snapshot)),
@@ -5094,6 +5095,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ...(props.adapter.openWorkingDirectoryInTerminal ? { terminal: state?.terminal ?? { enabled: true } } : {}),
     };
   });
+  const threadDirectoryMenuAvailability = createMemo<FlowerDirectoryMenuAvailability>(() => ({ browse: { enabled: Boolean(props.adapter.loadTaskFiles) } }));
   const workingDirectoryBrowseDisabledReason = createMemo(() => {
     if (!displayedWorkingDirectory()) return copy().threadList.workingDirectoryUnavailable;
     const availability = directoryMenuAvailability().browse;
@@ -5122,7 +5124,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     restore?: HTMLElement,
   ) => {
     const path = normalizeAbsolutePath(request.path);
-    const target = { thread_id: request.thread_id, path };
     try {
       if (!path || !request.thread_id) throw new Error(copy().threadList.workingDirectoryUnavailable);
       if (action === 'copy_workdir') {
@@ -5130,21 +5131,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         restoreThreadMenuFocus(restore);
         return;
       }
-      if (action === 'browse_workdir') {
-        const thread = threadCache().summaries.get(request.thread_id);
-        if (thread?.thread_workspace && props.adapter.loadTaskFiles) {
-          setTaskFilesInitialView('working');
-          if (selectedThreadID() === request.thread_id) setTaskFilesOpen(true);
-          else { setPendingTaskFilesThread(request.thread_id); selectThread(request.thread_id); }
-          return;
-        }
-        await browseWorkingDirectory(target, restore);
-        return;
-      }
-      if (threadCache().summaries.get(request.thread_id)?.thread_workspace) return;
-      const availability = directoryMenuAvailability().terminal;
-      if (!availability?.enabled) throw new Error(availability?.reason || copy().threadList.workingDirectoryUnavailable);
-      await props.adapter.openWorkingDirectoryInTerminal?.(target);
+      if (action !== 'browse_workdir' || !props.adapter.loadTaskFiles) throw new Error(copy().threadList.workingDirectoryUnavailable);
+      setTaskFilesInitialView('working');
+      if (selectedThreadID() === request.thread_id) setTaskFilesOpen(true);
+      else { setPendingTaskFilesThread(request.thread_id); selectThread(request.thread_id); }
     } catch (error) {
       notifyThreadActionError(getErrorMessage(error));
       restoreThreadMenuFocus(restore);
@@ -7764,7 +7754,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ...(contextAction ? { context_action: contextAction } : {}),
       model_id: selectedComposerModelID(),
       permission_type: composerPermissionType(),
-      working_dir: selectedThread()?.thread_workspace ? selectedThread()?.project_dir ?? '' : displayedWorkingDirectory(),
+      working_dir: selectedThreadID() ? selectedThread()?.project_dir ?? '' : displayedWorkingDirectory(),
       ...(serializeFlowerReasoningSelection(composerLaunchReasoningSelection()) ? { reasoning_selection: serializeFlowerReasoningSelection(composerLaunchReasoningSelection()) } : {}),
       decision: capturedDecision,
     };
@@ -10351,7 +10341,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       selectionEnd: target.selectionEnd,
     });
     if (!token) return;
-    const root = normalizeFlowerComposerReferencePath(selectedThread()?.project_dir || (selectedThread()?.thread_workspace ? defaultWorkingDirectory() : displayedWorkingDirectory()));
+    const root = normalizeFlowerComposerReferencePath(composerReferenceRoot());
     const path = normalizeFlowerComposerReferencePath(candidate.path);
     const rootPrefix = root === '/' ? '/' : `${root}/`;
     const relative = path.startsWith(rootPrefix) ? path.slice(rootPrefix.length) : candidate.label;
@@ -10406,7 +10396,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     const token = composerReferenceToken();
     const signature = composerReferenceTokenSignature();
-    const rootPath = selectedThread()?.project_dir || (selectedThread()?.thread_workspace ? defaultWorkingDirectory() : displayedWorkingDirectory());
+    const rootPath = composerReferenceRoot();
     if (!composerReferenceIndex || !token || !signature || signature === composerReferenceDismissedSignature() || !rootPath) {
       composerReferenceIndex?.softAbort();
       return;
@@ -10479,7 +10469,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const retryComposerReferenceSearch = () => {
     const token = composerReferenceToken();
-    const rootPath = selectedThread()?.project_dir || (selectedThread()?.thread_workspace ? defaultWorkingDirectory() : displayedWorkingDirectory());
+    const rootPath = composerReferenceRoot();
     if (!composerReferenceIndex || !token || !rootPath) return;
     composerReferenceIndex.invalidate(props.adapter.runtime.runtime_id);
     void composerReferenceIndex.search({
@@ -15551,7 +15541,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const chatHeaderActions = () => (
           <div class="flower-chat-header-actions">
 
-            <Show when={!selectedThread()?.thread_workspace && !props.embeddedConversation && presentation() !== 'companion'}><FlowerWorkingDirectoryControl
+            <Show when={!selectedThreadID() && !props.embeddedConversation && presentation() !== 'companion'}><FlowerWorkingDirectoryControl
               variant="browse"
               name={displayedWorkingDirectoryLabel()}
               title={workingDirectoryBrowseTitle()}
@@ -15892,7 +15882,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           busyThreadID={threadActionBusy()?.threadID}
           busyAction={threadActionBusy()?.action}
           actionsBusy={threadActionBusy() !== null}
-          directoryActions={directoryMenuAvailability()}
+          directoryActions={threadDirectoryMenuAvailability()}
           visible={surfaceEngaged() && transcriptVisible()}
           onMenuAction={(action, item, restore) => void handleThreadMenuAction(action, item, restore)}
         />
@@ -16104,7 +16094,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <FlowerDirectoryMenuItems
                   path={target().path}
                   copy={copy().threadList}
-                  availability={selectedThread()?.thread_workspace ? { browse: { enabled: Boolean(props.adapter.loadTaskFiles) } } : directoryMenuAvailability()}
+                  availability={threadDirectoryMenuAvailability()}
                   onAction={(action) => {
                     const state = menu();
                     const request = target();

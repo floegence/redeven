@@ -48,7 +48,7 @@ func mustEvalPath(t *testing.T, path string) string {
 
 func TestResolveWorkingDir(t *testing.T) {
 	root := t.TempDir()
-	m := NewManager("/bin/bash", root, nil)
+	m := NewManager("/bin/bash", root, t.TempDir(), nil)
 
 	got, err := m.resolveWorkingDir("")
 	if err != nil {
@@ -187,7 +187,7 @@ func TestCreateSessionReportsWorkingDirErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRegistry() error = %v", err)
 	}
-	outsideManager := NewManagerWithScope(filepath.Join(root, "sleep-shell.sh"), homeOnlyScope, nil)
+	outsideManager := NewManagerWithScope(filepath.Join(root, "sleep-shell.sh"), homeOnlyScope, t.TempDir(), nil)
 	t.Cleanup(func() {
 		outsideManager.Cleanup()
 	})
@@ -1477,7 +1477,7 @@ func newQuietTestManager(t *testing.T, root string) *Manager {
 		t.Fatalf("WriteFile(%q): %v", shellPath, err)
 	}
 
-	return NewManager(shellPath, root, nil)
+	return NewManager(shellPath, root, t.TempDir(), nil)
 }
 
 func waitForLifecycle(t *testing.T, m *Manager, sessionID string, lifecycle SessionLifecycle, timeout time.Duration) {
@@ -1551,5 +1551,18 @@ func waitForLifecycleEvent(
 		case <-timer.C:
 			t.Fatalf("timeout waiting for lifecycle event %q for session %q", lifecycle, sessionID)
 		}
+	}
+}
+
+func TestTerminalRequiresExplicitStorage(t *testing.T) {
+	for _, path := range []string{"", "relative/cache"} {
+		t.Run(path, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("implicit cache directory accepted")
+				}
+			}()
+			newTerminalGoManagerConfig("/bin/sh", path, nil)
+		})
 	}
 }

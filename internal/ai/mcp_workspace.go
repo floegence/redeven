@@ -14,14 +14,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// A nil workspace on a retained stdio connection means that its historical
-// launch directory was never recorded. Only an explicit edit can resolve it.
+// Ordinary stdio servers persist an explicit managed or external workspace.
 type MCPWorkspace struct {
 	Mode string `json:"mode"`
 	Path string `json:"path,omitempty"`
 }
 
-var errMCPWorkspaceRequired = errors.New("MCP_WORKSPACE_REQUIRED")
 var errMCPWorkspaceUnavailable = errors.New("MCP_WORKSPACE_UNAVAILABLE")
 
 func validateMCPWorkspace(input MCPServerInput) error {
@@ -115,7 +113,7 @@ func (m *mcpManager) prepareMCPWorkspace(input MCPServerInput) error {
 func (m *mcpManager) connect(ctx context.Context, input MCPServerInput, options ...*mcp.ClientOptions) (*mcp.ClientSession, error) {
 	if input.Transport == "stdio" && input.cwd == "" {
 		if input.Workspace == nil {
-			return nil, errMCPWorkspaceRequired
+			return nil, errMCPWorkspaceUnavailable
 		}
 		path := m.workspacePath(input)
 		if input.Workspace.Mode == "managed" {
@@ -152,10 +150,6 @@ func (m *mcpManager) connect(ctx context.Context, input MCPServerInput, options 
 		input.cwd = canonical
 	}
 	return connectMCP(ctx, input, options...)
-}
-
-func mcpWorkspaceRequired(record mcpServerRecord) bool {
-	return record.Transport == "stdio" && record.pluginID == "" && record.nativeConnect == nil && record.Workspace == nil
 }
 
 func cloneMCPWorkspace(value *MCPWorkspace) *MCPWorkspace {

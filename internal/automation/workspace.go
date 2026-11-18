@@ -377,12 +377,6 @@ func (r Run) FileRelativePath(path string) (string, bool) {
 	return "", false
 }
 
-// ManagedWorkspace distinguishes host placement from retained external roots.
-func (s *Store) ManagedWorkspace(r Run) bool {
-	relative, err := filepath.Rel(s.workspaceRoot, r.Directory)
-	return err == nil && relative != "." && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
-}
-
 // WorkspaceScope validates existing ownership before granting the exact run tree.
 func (s *Store) WorkspaceScope(r Run) (parent, directory string, err error) {
 	root, err := s.openWorkspace(r)
@@ -390,11 +384,7 @@ func (s *Store) WorkspaceScope(r Run) (parent, directory string, err error) {
 		return "", "", err
 	}
 	root.Close()
-	parent = s.workspaceRoot
-	if relative, e := filepath.Rel(parent, r.Directory); e != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		parent = filepath.Dir(r.Directory) // Retained pre-relocation workspace.
-	}
-	return parent, r.Directory, nil
+	return s.workspaceRoot, r.Directory, nil
 }
 
 // Offline relocation owns a durable admission fence until files and metadata agree.
@@ -426,8 +416,8 @@ func checkWorkspaceRelocation(directory string) error {
 
 func (s *Store) checkWorkspacePath(r Run) error {
 	relative, err := filepath.Rel(s.workspaceRoot, r.Directory)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return nil
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("automation run %s requires offline directory relocation; run scripts/relocate_automation_workspaces.py before startup: %w", r.ID, ErrInvalid)
 	}
 	path := s.workspaceRoot
 	for _, component := range append([]string{""}, strings.Split(relative, string(filepath.Separator))...) {

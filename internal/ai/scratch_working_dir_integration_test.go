@@ -73,7 +73,7 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 		t.Fatalf("omitted directory did not inherit: %+v %v", inherited, err)
 	}
 	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "scratch-thread", WorkingDir: new(""), PermissionType: config.AIPermissionFullAccess})
-	if err != nil || !thread.ThreadWorkspace || thread.ProjectDir != "" {
+	if err != nil || thread.WorkingDir == "" || thread.ProjectDir != "" {
 		t.Fatalf("clear did not select scratch: %+v %v", thread, err)
 	}
 	terminal, err := runTypedTurnForTest(t, t.Context(), svc, meta, "scratch-execute", RunStartRequest{ThreadID: thread.ThreadID, Model: thread.ModelID, Input: RunInput{Text: "Verify the working directory and write a relative file."}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess}})
@@ -100,11 +100,11 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 		t.Fatalf("clear lost on restart: %+v %v", preferences, err)
 	}
 	view, err := svc.GetFlowerThreadDetail(t.Context(), meta, thread.ThreadID)
-	if err != nil || view.Thread.WorkingDir != thread.WorkingDir || !view.Thread.ThreadWorkspace || !strings.Contains(ollamaTaskText(view.Current), "Scratch execution confirmed.") {
+	if err != nil || view.Thread.WorkingDir != thread.WorkingDir || view.Thread.WorkingDir == "" || !strings.Contains(ollamaTaskText(view.Current), "Scratch execution confirmed.") {
 		t.Fatalf("restart view: %+v %v", view, err)
 	}
 	fork, err := svc.ForkThread(t.Context(), meta, thread.ThreadID, "Scratch fork")
-	if err != nil || !fork.ThreadWorkspace || fork.WorkingDir == thread.WorkingDir {
+	if err != nil || fork.WorkingDir == "" || fork.WorkingDir == thread.WorkingDir {
 		t.Fatalf("fork: %+v %v", fork, err)
 	}
 	copied := filepath.Join(fork.WorkingDir, "relative.txt")

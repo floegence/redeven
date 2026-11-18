@@ -44,7 +44,7 @@ function expectViewSwitchPresentation(host: HTMLElement, compact: boolean) {
   }
 }
 function item(id: string, path: string, index: number, pinned = false): FlowerThreadListItem {
-  return { thread_id: id, title: id, title_status: 'ready', model_id: 'model', working_dir: path, pinned, pin_rank: pinned ? 10 : 0,
+  return { thread_id: id, title: id, title_status: 'ready', model_id: 'model', working_dir: `/state/task-files/${id}/scratch`, project_dir: path, pinned, pin_rank: pinned ? 10 : 0,
     created_at_ms: 1000 - index, updated_at_ms: 1000 - index, preview: '', status: 'idle', source_label: '', target_labels: [],
     read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } } };
 }
@@ -75,8 +75,8 @@ describe('Flower directory navigation', () => {
   it('groups scratch conversations together without using private paths as directory choices', async () => {
     const ui = mount();
     ui.setItems([
-      { ...item('scratch-a', '/state/task-files/a', 0), thread_workspace: true, project_dir: '' },
-      { ...item('scratch-b', '/state/task-files/b', 1), thread_workspace: true, project_dir: '' },
+      { ...item('scratch-a', '/state/task-files/a', 0), project_dir: '' },
+      { ...item('scratch-b', '/state/task-files/b', 1), project_dir: '' },
       item('project', '/project', 2),
     ]);
     await userEvent.click(page.getByRole('radio', { name: copy.viewByDirectory }));
@@ -485,7 +485,7 @@ describe('Flower directory navigation', () => {
     ui.header('/one/project').querySelector<HTMLButtonElement>('button')!.click();
     const outgoing = ui.host.querySelector<HTMLElement>('[data-thread-id="alpha-0"]')!;
     expect(outgoing.inert).toBe(true);
-    ui.setItems(ui.items().filter(entry => entry.working_dir !== '/one/project'));
+    ui.setItems(ui.items().filter(entry => entry.project_dir !== '/one/project'));
     expect(outgoing.isConnected).toBe(false);
     expect(ui.host.querySelector('[data-flower-thread-exiting]')).toBeNull();
     expect(ui.host.getAnimations({ subtree: true }).some(animation => animation.id === 'flower-thread-exit')).toBe(false);
@@ -667,7 +667,7 @@ describe('Flower directory navigation', () => {
 
   it('keeps a newly pinned or unpinned row rendered and focused beyond the initial batch', async () => {
     const ui = mount(); ui.host.style.height = '300px';
-    ui.setItems(ui.items().map(entry => entry.working_dir === '/one/project' && entry.thread_id !== 'alpha-14'
+    ui.setItems(ui.items().map(entry => entry.project_dir === '/one/project' && entry.thread_id !== 'alpha-14'
       ? { ...entry, pinned: Number(entry.thread_id.slice(6)) < 7, pin_rank: 20 - Number(entry.thread_id.slice(6)) } : entry));
     ui.onMenu.mockImplementation((_action, changed: FlowerThreadListItem) => ui.setItems(ui.items().map(entry => entry.thread_id === changed.thread_id
       ? { ...entry, pinned: !entry.pinned, pin_rank: entry.pinned ? 0 : 1 } : entry)));
@@ -690,7 +690,7 @@ describe('Flower directory navigation', () => {
 
   it('keeps a panel conversation and its focused pin control when unpinning moves it past the visible batch', async () => {
     const ui = mount();
-    ui.setItems(ui.items().map(entry => entry.working_dir === '/one/project'
+    ui.setItems(ui.items().map(entry => entry.project_dir === '/one/project'
       ? { ...entry, pinned: Number(entry.thread_id.slice(6)) >= 7, pin_rank: 20 - Number(entry.thread_id.slice(6)) } : entry));
     ui.onMenu.mockImplementation((_action, changed: FlowerThreadListItem) => ui.setItems(ui.items().map(entry => entry.thread_id === changed.thread_id
       ? { ...entry, pinned: !entry.pinned, pin_rank: entry.pinned ? 0 : 1 } : entry)));
@@ -718,7 +718,7 @@ describe('Flower directory navigation', () => {
     await userEvent.click(ui.host.querySelector<HTMLButtonElement>('[data-thread-id="alpha-0"] .flower-thread-card-menu-button')!);
     ui.setItems(ui.items().map(entry => {
       const number = Number(entry.thread_id.slice(6));
-      return entry.working_dir === '/one/project' && number >= 1 && number <= 5 ? { ...entry, pinned: true, pin_rank: 6 - number } : entry;
+      return entry.project_dir === '/one/project' && number >= 1 && number <= 5 ? { ...entry, pinned: true, pin_rank: 6 - number } : entry;
     }));
     ui.onMenu.mockImplementation((_action, changed: FlowerThreadListItem) => ui.setItems(ui.items().map(entry => entry.thread_id === changed.thread_id
       ? { ...entry, pinned: true, pin_rank: 1 } : entry.pinned ? { ...entry, pin_rank: (entry.pin_rank ?? 0) + 1 } : entry)));

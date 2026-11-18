@@ -13,8 +13,8 @@ ALTER TABLE ai_flower_execution_authority ADD COLUMN thread_workspace INTEGER NO
 	return err
 }
 
-// Released executions retain their original directory semantics. New admission
-// opts in explicitly; neither migration nor recovery reinterprets pending effects.
+// Historical v14 edge. The v15 edge below removes its execution-mode flag;
+// directory readiness remains separate from canonical execution receipts.
 func migrateThreadstoreV13ToV14(tx *sql.Tx) error {
 	if err := verifyProductSchemaVersion(tx, 13); err != nil {
 		return err
@@ -41,4 +41,39 @@ func (s *Store) MarkWorkspaceReady(ctx context.Context, endpoint, thread string)
 		return err
 	}
 	return tx.Commit()
+}
+
+// Directory placement is host policy, independent of an execution receipt.
+// Retain the project selection and every receipt; remove the obsolete mode.
+func dropExecutionWorkspaceModeTx(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE ai_flower_execution_authority DROP COLUMN thread_workspace;
+CREATE INDEX idx_ai_thread_workspaces_unprepared ON ai_thread_settings(thread_id) WHERE workspace_ready = 0;`)
+	return err
+}
+func migrateThreadstoreV14ToV15(tx *sql.Tx) error {
+	if err := verifyProductSchemaVersion(tx, 14); err != nil {
+		return err
+	}
+	if err := dropExecutionWorkspaceModeTx(tx); err != nil {
+		return err
+	}
+	return verifyProductSchemaVersion(tx, 15)
+}
+
+// UnpreparedWorkspaces returns only outstanding one-time directory preparation.
+func (s *Store) UnpreparedWorkspaces(ctx context.Context) ([]ThreadSettings, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT endpoint_id, thread_id FROM ai_thread_settings WHERE workspace_ready = 0 ORDER BY thread_id LIMIT 100`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ThreadSettings
+	for rows.Next() {
+		var item ThreadSettings
+		if err := rows.Scan(&item.EndpointID, &item.ThreadID); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
 }

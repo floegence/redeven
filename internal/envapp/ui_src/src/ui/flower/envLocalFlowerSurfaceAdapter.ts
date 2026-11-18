@@ -113,6 +113,7 @@ type EnvLocalFlowerSurfaceAdapterOptions = Readonly<{
   onSettingsChanged?: () => void | Promise<unknown>;
   uploadAttachment?: FlowerSurfaceAdapter['uploadAttachment'];
   openMessageFile?: FlowerSurfaceAdapter['openMessageFile'];
+  fileNavigation?: (defaults: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>) => Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>;
   openMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
   openCanonicalReferenceTarget?: (target: FlowerCanonicalReferenceNavigationTarget) => Promise<void>;
   openLinkedFilePreview?: FlowerSurfaceAdapter['openLinkedFilePreview'];
@@ -571,6 +572,15 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     return guarded.model_directory ? withFlowerModelDirectory(guarded, directoryForSurface(guarded.model_directory)) : guarded;
   }, 'Flower settings read timed out.', signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal, 0);
 
+  const messageFiles: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'> = {
+    loadMessageFile: async ({ path, signal }) => {
+      const response = await fetchFlowerHTTP(messageFilePath(path), { method: 'GET', signal });
+      if (!response.ok) throw new Error('File preview is unavailable.');
+      return response.blob();
+    },
+    ...(options.openMessageFile ? { openMessageFile: options.openMessageFile } : {}),
+  };
+  // Compose host routing before the runtime installs lifetime/authority guards.
   return createRuntimeFlowerSurfaceAdapter({
     signal: options.signal,
     runtime: {
@@ -869,11 +879,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       return blob;
     },
     loadMessageAttachment: ({ url, signal }) => loadEnvMessageAttachment(url, signal),
-    loadMessageFile: async ({ path, signal }) => {
-      const response = await fetchFlowerHTTP(messageFilePath(path), { method: 'GET', signal });
-      if (!response.ok) throw new Error('File preview is unavailable.');
-      return response.blob();
-    },
+    ...(options.fileNavigation ? options.fileNavigation(messageFiles) : messageFiles),
     computerFrameRate: envComputerViewerFrameRate,
     inputComputerControl: async (input) => {
       await fetchFlowerJSON('/_redeven_proxy/api/ai/computer/input', { method: 'POST', body: JSON.stringify(input) });
@@ -1034,7 +1040,6 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     },
     get missingThreadID() { return copy.missingThreadID; },
     get failedToCreateThread() { return copy.failedToCreateChat; },
-    ...(options.openMessageFile ? { openMessageFile: options.openMessageFile } : {}),
     ...(options.openMessageURL ? { openMessageURL: options.openMessageURL } : {}),
     resolveCanonicalReference,
     ...(openCanonicalReference ? { openCanonicalReference } : {}),

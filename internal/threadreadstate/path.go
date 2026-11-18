@@ -3,23 +3,36 @@ package threadreadstate
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/floegence/redeven/internal/storagecontract"
 )
 
 // ExistingPath selects the existing authoritative store without changing paths.
 func ExistingPath(stateDir string) (string, error) {
-	current := filepath.Join(stateDir, "apps", "appserver", "thread_read_state.sqlite")
-	if _, err := os.Stat(current); err == nil {
-		return current, nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
+	current := filepath.Join(storagecontract.LocationPath(stateDir, "read_state"), "thread_read_state.sqlite")
+	previous := filepath.Join(stateDir, "gateway", "thread_read_state.sqlite")
+	found := ""
+	for _, candidate := range []string{current, previous} {
+		info, err := os.Lstat(candidate)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if !info.Mode().IsRegular() {
+			return "", fmt.Errorf("read-state database must be a regular file: %s", candidate)
+		}
+		if found != "" {
+			return "", errors.New("conflicting current and retired read-state databases; resolve placement before startup")
+		}
+		found = candidate
 	}
-	legacy := filepath.Join(stateDir, "gateway", "thread_read_state.sqlite")
-	if _, err := os.Stat(legacy); err == nil {
-		return legacy, nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
+	if found != "" {
+		return found, nil
 	}
 	return current, nil
 }
@@ -31,7 +44,7 @@ func PreparePath(ctx context.Context, stateDir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	current := filepath.Join(stateDir, "apps", "appserver", "thread_read_state.sqlite")
+	current := filepath.Join(storagecontract.LocationPath(stateDir, "read_state"), "thread_read_state.sqlite")
 	if source == current {
 		return current, nil
 	}

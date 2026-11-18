@@ -26,7 +26,7 @@ func TestTerminalLiveStreamHandlerReturnsInvalidStreamError(t *testing.T) {
 }
 
 func TestRegisterTerminalLiveStreamHandlesNamedStream(t *testing.T) {
-	manager := terminal.NewManager("/bin/sh", t.TempDir(), nil)
+	manager := terminal.NewManager("/bin/sh", t.TempDir(), t.TempDir(), nil)
 	t.Cleanup(manager.Cleanup)
 	created, err := manager.CreateSession("named-stream", "")
 	if err != nil {

@@ -6,7 +6,7 @@ import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor 
 
 it('browses private thread files through the authorized conversation panel', async () => {
   await page.viewport(1280, 900);
-  const owned = thread({ thread_id: 'private', title: 'Private conversation', working_dir: '/state/task-files/private/scratch', project_dir: '/project', thread_workspace: true });
+  const owned = thread({ thread_id: 'private', title: 'Private conversation', working_dir: '/state/task-files/private/scratch', project_dir: '/project' });
   const browse = vi.fn(async () => undefined), terminal = vi.fn(async () => undefined);
   const load = vi.fn(async () => ({ files: [], working: [{ path: owned.working_dir + '/evidence.txt', name: 'scratch/evidence.txt', size: 5 }], working_path: '/state/task-files/private', working_files: 1, working_bytes: 5, working_truncated: false, can_clean: true, state_in_workspace: false }));
   const surface = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [owned], loadThread: async () => liveBootstrap(owned), loadTaskFiles: load, openWorkingDirectoryInFileBrowser: browse, openWorkingDirectoryInTerminal: terminal }, { layout: true });

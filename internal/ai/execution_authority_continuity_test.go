@@ -448,6 +448,9 @@ func TestSubagentSpawnReplayUsesExistingChildPermissionBeforeInputAdmission(t *t
 		return childView, nil
 	}
 	service := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+	if err := service.migrateThreadWorkspaces(ctx); err != nil {
+		t.Fatal(err)
+	}
 	parent := &run{
 		sessionMeta: meta, endpointID: meta.EndpointID, threadID: parentThreadID, turnID: "turn-pending-parent",
 		currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionFullAccess,
@@ -509,6 +512,9 @@ func TestHistoricalSubagentSpawnReplayKeepsOriginalInputAndPermission(t *testing
 		return flruntime.ThreadView{}, nil
 	}
 	service := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+	if err := service.migrateThreadWorkspaces(ctx); err != nil {
+		t.Fatal(err)
+	}
 	parent := &run{
 		sessionMeta: meta, endpointID: meta.EndpointID, threadID: parentThreadID, turnID: "turn-parent-legacy",
 		currentModelID: "anthropic/claude-sonnet", permissionType: FlowerPermissionFullAccess,
@@ -590,6 +596,9 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 				return threadRuntime.send(ctx, flruntime.SendInput{ThreadID: input.ThreadID, Input: input.Input, RequestKey: input.RequestKey})
 			}
 			service := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+			if err := service.migrateThreadWorkspaces(ctx); err != nil {
+				t.Fatal(err)
+			}
 			parent := &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: parentID, turnID: "turn-parent", currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionReadonly}
 			runtime := newServiceFloretSubagentRuntime(service, parent)
 			args := map[string]any{"action": action, "target": childID, "task_name": "pending input", "task_description": "Investigate with terminal access.", "message": message}

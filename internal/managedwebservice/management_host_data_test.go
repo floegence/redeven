@@ -2,9 +2,6 @@ package managedwebservice
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,31 +13,15 @@ import (
 func TestManagementHostDataOwnershipDiagnosticsAndUninstall(t *testing.T) {
 	for _, test := range []struct {
 		name                        string
-		sharedData, deleteWorkspace bool
+		retainData, deleteWorkspace bool
 	}{
-		{name: "retain unverified data and workspace", sharedData: true},
-		{name: "retain unverified data and delete reviewed workspace", sharedData: true, deleteWorkspace: true},
+		{name: "retain instance data and workspace", retainData: true},
+		{name: "retain instance data and delete reviewed workspace", retainData: true, deleteWorkspace: true},
 		{name: "delete instance data and reviewed workspace", deleteWorkspace: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := context.Background()
 			m, registry, service, _ := newRuntimeResolutionTestService(t, TemplateSpec{SchemaVersion: templateSpecSchemaVersion, Kind: DeploymentHost, Endpoint: WebEndpointSpec{Scheme: "http"}, Host: &HostTemplateSpec{StartScript: "exec sleep 60"}}, ReleaseIdentity{Kind: "none"}, "stopped")
-			if test.sharedData {
-				binding, err := decodeRuntimeBinding(service)
-				if err != nil {
-					t.Fatal(err)
-				}
-				binding.Host.DataRoot = "families/" + binding.ServiceFamilyID + "/data"
-				raw, err := json.Marshal(binding)
-				if err != nil {
-					t.Fatal(err)
-				}
-				sum := sha256.Sum256(raw)
-				service.RuntimeBindingJSON, service.RuntimeBindingSHA256 = string(raw), hex.EncodeToString(sum[:])
-				if err := registry.UpdateManagedService(ctx, service.ServiceID, pfregistry.ManagedServicePatch{RuntimeBindingJSON: &service.RuntimeBindingJSON, RuntimeBindingSHA256: &service.RuntimeBindingSHA256}); err != nil {
-					t.Fatal(err)
-				}
-			}
 			driver := m.host.(*hostScriptDriver)
 			identity, err := driver.Start(ctx, service)
 			if err != nil {
@@ -57,35 +38,7 @@ func TestManagementHostDataOwnershipDiagnosticsAndUninstall(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			plan, err := m.PreflightManagement(ctx, service.ServiceID, ManagementPlanRequest{Action: ActionUninstall, DeleteData: true, DeleteWorkspace: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if test.sharedData {
-				if !slices.Contains(plan.Blockers, "RESOURCE_OWNERSHIP_UNVERIFIED") {
-					t.Fatalf("unverified deletion admitted: %+v", plan)
-				}
-				var resource ServiceResourceFact
-				for _, item := range plan.Facts.Resources {
-					if item.ResourceID == "host-data" {
-						resource = item
-					}
-				}
-				if resource.Identity != data || resource.Ownership != "unverified" || resource.ProblemCode != "RESOURCE_OWNERSHIP_UNVERIFIED" {
-					t.Fatalf("data blocker is not attributed to the resource: %+v", resource)
-				}
-				_, err = m.Operate(ctx, service.ServiceID, OperationRequest{RequestID: "blocked-data-deletion", Action: ActionUninstall, DeleteData: true, DeleteWorkspace: true, PlanDigest: plan.PlanDigest, Administrator: true})
-				if managedErrorCode(err) != "RESOURCE_OWNERSHIP_UNVERIFIED" {
-					t.Fatalf("blocked request result: %v", err)
-				}
-				if op, err := registry.GetManagedOperationByRequestID(ctx, "blocked-data-deletion"); err != nil || op != nil {
-					t.Fatalf("blocked review created an operation: %+v %v", op, err)
-				}
-				if !managedProcessRunning(hostPIDFromIdentity(identity)) {
-					t.Fatal("blocked review stopped the service")
-				}
-			}
-			op := managementRun(t, m, service, ManagementPlanRequest{Action: ActionUninstall, DeleteData: !test.sharedData, DeleteWorkspace: test.deleteWorkspace})
+			op := managementRun(t, m, service, ManagementPlanRequest{Action: ActionUninstall, DeleteData: !test.retainData, DeleteWorkspace: test.deleteWorkspace})
 			if op.State != "succeeded" {
 				t.Fatalf("uninstall failed: %+v", op)
 			}
@@ -100,13 +53,13 @@ func TestManagementHostDataOwnershipDiagnosticsAndUninstall(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if test.sharedData && (archived == nil || archived.ManagementState != "uninstalled") {
+			if test.retainData && (archived == nil || archived.ManagementState != "uninstalled") {
 				t.Fatalf("retained resources lost their archive: %+v", archived)
 			}
-			if !test.sharedData && archived != nil {
+			if !test.retainData && archived != nil {
 				t.Fatalf("complete cleanup retained a service record: %+v", archived)
 			}
-			for path, retained := range map[string]bool{filepath.Join(data, "data-marker"): test.sharedData, filepath.Join(service.WorkspacePath, "workspace-marker"): !test.deleteWorkspace} {
+			for path, retained := range map[string]bool{filepath.Join(data, "data-marker"): test.retainData, filepath.Join(service.WorkspacePath, "workspace-marker"): !test.deleteWorkspace} {
 				_, err := os.Stat(path)
 				if retained && err != nil || !retained && !os.IsNotExist(err) {
 					t.Fatalf("incorrect resource result: %s retained=%v err=%v", path, retained, err)
@@ -123,10 +76,10 @@ func TestManagementUninstallResourceDiagnosticsFollowSelection(t *testing.T) {
 		retain                       bool
 		problem                      string
 	}{
-		{name: "selected unverified directory", present: true, deleteData: true, problem: "RESOURCE_OWNERSHIP_UNVERIFIED"},
-		{name: "unselected unverified directory", present: true},
+		{name: "selected instance directory", present: true, deleteData: true},
+		{name: "unselected instance directory", present: true},
 		{name: "explicitly retained directory", present: true, deleteData: true, retain: true},
-		{name: "absent unverified directory", deleteData: true},
+		{name: "absent instance directory", deleteData: true},
 		{name: "specific unsafe path diagnosis", present: true, symlink: true, deleteData: true, problem: "WORKSPACE_DELETE_UNSAFE"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -135,13 +88,6 @@ func TestManagementUninstallResourceDiagnosticsFollowSelection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			binding.Host.DataRoot = "families/" + binding.ServiceFamilyID + "/data"
-			raw, err := json.Marshal(binding)
-			if err != nil {
-				t.Fatal(err)
-			}
-			sum := sha256.Sum256(raw)
-			service.RuntimeBindingJSON, service.RuntimeBindingSHA256 = string(raw), hex.EncodeToString(sum[:])
 			path := m.resolveBindingPath(binding.Host.DataRoot)
 			if test.present {
 				if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {

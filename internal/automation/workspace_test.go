@@ -30,3 +30,11 @@ func TestFlowWorkspaceListsEveryExpandedStep(t *testing.T) {
 		t.Fatal("unbounded directory listing accepted")
 	}
 }
+
+func TestWorkspaceRejectsUnmigratedExternalDirectory(t *testing.T) {
+	s, _, run := flowFixture(t, []Node{task("work")})
+	run.Directory = t.TempDir()
+	if err := s.checkWorkspacePath(run); err == nil {
+		t.Fatal("retired external run directory accepted")
+	}
+}

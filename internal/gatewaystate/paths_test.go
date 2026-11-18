@@ -22,3 +22,18 @@ func TestDefaultRootHonorsDedicatedThenDeviceRoot(t *testing.T) {
 		t.Fatal(DefaultRoot())
 	}
 }
+
+func TestDefaultRootNormalizesRelativeDeviceAndDedicatedRoots(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("REDEVEN_STATE_ROOT", "device")
+	t.Setenv("REDEVEN_GATEWAY_STATE_ROOT", "")
+	want, _ := filepath.Abs("device/gateways/default/state")
+	if got := DefaultRoot(); got != want {
+		t.Fatalf("root=%s, want %s", got, want)
+	}
+	t.Setenv("REDEVEN_GATEWAY_STATE_ROOT", "dedicated")
+	want, _ = filepath.Abs("dedicated")
+	if got := DefaultRoot(); got != want {
+		t.Fatalf("root=%s, want %s", got, want)
+	}
+}

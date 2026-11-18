@@ -151,8 +151,26 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, e
 	}
+	store := &Store{db: db, processLock: processLock, workspaceRoot: filepath.Join(directory, "runs")}
+	rows, err := db.Query(`SELECT id, json_extract(body, '$.directory') FROM runs WHERE coalesce(json_extract(body, '$.directory'), '') <> ''`)
+	if err == nil {
+		for rows.Next() {
+			var run Run
+			if err = rows.Scan(&run.ID, &run.Directory); err != nil {
+				break
+			}
+			if err = store.checkWorkspacePath(run); err != nil {
+				break
+			}
+		}
+		err = errors.Join(err, rows.Err(), rows.Close())
+	}
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	transferred = true
-	return &Store{db: db, processLock: processLock, workspaceRoot: filepath.Join(directory, "runs")}, nil
+	return store, nil
 }
 
 // Recover the editable/published relationship from the retained definitions,

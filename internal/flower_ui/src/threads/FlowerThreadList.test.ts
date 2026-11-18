@@ -17,7 +17,8 @@ function thread(overrides: Partial<FlowerThreadListItem> = {}): FlowerThreadList
     thread_id: 'thread-1',
     title: 'Thread',
     model_id: 'default/model',
-    working_dir: '/workspace/redeven',
+    working_dir: '/state/task-files/thread/scratch',
+    project_dir: '/workspace/redeven',
     pinned: false,
     created_at_ms: Date.now(),
     updated_at_ms: Date.now(),
@@ -63,10 +64,10 @@ describe('groupFlowerThreadItems', () => {
 describe('directory grouping', () => {
   it('uses full paths, excludes global pins, and respects the saved directory order', () => {
     const groups = groupFlowerThreadsByDirectory([
-      thread({ thread_id: 'a', working_dir: '/one/project', created_at_ms: 30 }),
-      thread({ thread_id: 'b', working_dir: '/two/project', created_at_ms: 20 }),
-      thread({ thread_id: 'c', working_dir: '/one/project', pinned: true, pin_rank: 1, created_at_ms: 10 }),
-      thread({ thread_id: 'd', working_dir: '', created_at_ms: 5 }),
+      thread({ thread_id: 'a', project_dir: '/one/project', created_at_ms: 30 }),
+      thread({ thread_id: 'b', project_dir: '/two/project', created_at_ms: 20 }),
+      thread({ thread_id: 'c', project_dir: '/one/project', pinned: true, pin_rank: 1, created_at_ms: 10 }),
+      thread({ thread_id: 'd', project_dir: '', created_at_ms: 5 }),
     ], ['/two/project', '/missing']);
     expect(groups.map(group => group.path)).toEqual(['/two/project', '/one/project', '']);
     expect(groups[1].threads.map(item => item.thread_id)).toEqual(['a']);
@@ -75,17 +76,17 @@ describe('directory grouping', () => {
 
   it('aggregates only unpinned running summaries, including threads beyond the visible batch', () => {
     const groups = groupFlowerThreadsByDirectory([
-      ...Array.from({ length: 100 }, (_, i) => thread({ thread_id: `idle-${i}`, working_dir: '/one' })),
-      thread({ thread_id: 'running', working_dir: '/one', status: 'running' }),
-      thread({ thread_id: 'pin', working_dir: '/one', pinned: true, status: 'running' }),
-      thread({ thread_id: 'only-pin', working_dir: '/two', pinned: true, status: 'running' }),
+      ...Array.from({ length: 100 }, (_, i) => thread({ thread_id: `idle-${i}`, project_dir: '/one' })),
+      thread({ thread_id: 'running', project_dir: '/one', status: 'running' }),
+      thread({ thread_id: 'pin', project_dir: '/one', pinned: true, status: 'running' }),
+      thread({ thread_id: 'only-pin', project_dir: '/two', pinned: true, status: 'running' }),
     ], []);
     expect(groups.find(group => group.path === '/one')).toMatchObject({ runningCount: 1 });
     expect(groups.find(group => group.path === '/two')).toMatchObject({ runningCount: 0, threads: [] });
   });
 
   it('matches complete working directory paths', () => {
-    expect(filterFlowerThreadItems([thread({ working_dir: '/one/project' }), thread({ thread_id: 'other', working_dir: '/two/project' })], '/two').map(item => item.thread_id)).toEqual(['other']);
+    expect(filterFlowerThreadItems([thread({ project_dir: '/one/project' }), thread({ thread_id: 'other', project_dir: '/two/project' })], '/two').map(item => item.thread_id)).toEqual(['other']);
   });
 });
 
@@ -193,9 +194,9 @@ describe('filterFlowerThreadItems', () => {
 
 it('groups thread-owned working directories by their explicit project', () => {
   const groups = groupFlowerThreadsByDirectory([
-    thread({ thread_id: 'a', working_dir: '/state/task-files/a/scratch', project_dir: '/project', thread_workspace: true }),
-    thread({ thread_id: 'b', working_dir: '/state/task-files/b/scratch', project_dir: '/project', thread_workspace: true }),
-    thread({ thread_id: 'c', working_dir: '/state/task-files/c/scratch', thread_workspace: true }),
+    thread({ thread_id: 'a', working_dir: '/state/task-files/a/scratch', project_dir: '/project' }),
+    thread({ thread_id: 'b', working_dir: '/state/task-files/b/scratch', project_dir: '/project' }),
+    thread({ thread_id: 'c', working_dir: '/state/task-files/c/scratch', project_dir: '' }),
   ], []);
   expect(groups.find(group => group.path === '/project')?.threads.map(item => item.thread_id)).toEqual(['a', 'b']);
   expect(groups.find(group => group.path === '')?.threads.map(item => item.thread_id)).toEqual(['c']);

@@ -42,7 +42,7 @@ func TestSourceUpdatePreservesServiceAndRejectsActiveOperation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding := fmt.Sprintf(`{"schema_version":2,"service_family_id":%q,"deployment":"host","host":{"install_root":"instances/mws_existing/install","data_root":%q,"log_path":"instances/mws_existing/logs/service.log"}}`, imported.ServiceFamilyID, "families/"+imported.ServiceFamilyID+"/data")
+	binding := fmt.Sprintf(`{"schema_version":2,"service_family_id":%q,"deployment":"host","host":{"install_root":"instances/mws_existing/install","data_root":%q,"log_path":"instances/mws_existing/logs/service.log"}}`, imported.ServiceFamilyID, "instances/mws_existing/data")
 	bindingHash := sha256.Sum256([]byte(binding))
 	service := pfregistry.ManagedService{ServiceID: "mws_existing", TemplateID: imported.TemplateID, WorkspacePath: "/existing", WorkspaceOwnership: "user_selected", RuntimeBindingJSON: binding, RuntimeBindingSHA256: fmt.Sprintf("%x", bindingHash), ForwardID: "pf-existing", DesiredState: "running", ObservedState: "running", RuntimeIdentity: "unchanged-process", RuntimeSpecSHA256: strings.Repeat("c", 64), RuntimeManifestJSON: "{}", RuntimePort: 38080}
 	if err := registry.CreateManagedService(ctx, service, pfregistry.Forward{ForwardID: service.ForwardID, TargetURL: "http://127.0.0.1:38080"}); err != nil {

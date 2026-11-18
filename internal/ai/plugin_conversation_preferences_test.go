@@ -123,7 +123,7 @@ func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T)
 	}
 	cleared := pluginConversationPreferences{WorkingDir: new("")}
 	_, scratch, err := svc.openPluginConversation(t.Context(), meta, owner, binding.ID, "scratch", "", &cleared)
-	if err != nil || !scratch.ThreadWorkspace || scratch.ProjectDir != "" {
+	if err != nil || scratch.WorkingDir == "" || scratch.ProjectDir != "" {
 		t.Fatalf("explicit plugin clear restored remembered project: %+v %v", scratch, err)
 	}
 	if _, _, err := svc.openPluginConversation(t.Context(), meta, owner, binding.ID, "scratch", "", &pluginConversationPreferences{WorkingDir: &chosen}); !errors.Is(err, pluginflower.ErrConflict) {

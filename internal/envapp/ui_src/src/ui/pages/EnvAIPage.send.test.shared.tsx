@@ -1,11 +1,15 @@
 import { DownloadContext } from '../downloads/DownloadContext';
 import { createDownloadManager } from '../downloads/createDownloadManager';
 import { render } from 'solid-js/web';
-import { Show, createEffect, createSignal } from 'solid-js';
+import { Show, createEffect, createSignal, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { EnvAIPage, type EnvAIPageProps } from './EnvAIPage';
 import { bindSessionHTTP } from '../services/sessionHTTP';
+import { automationFileNavigation } from '../automation/automationFiles';
+import type { Run } from '../automation/api';
+import { AutomationRunCanvas } from '../automation/AutomationRunCanvas';
+import { automationText } from '../automation/messages';
 
 const mocks = vi.hoisted(() => {
   const state: {
@@ -531,8 +535,9 @@ async function selectHistoryThread(host: HTMLElement, threadID = 'thread-1') {
   });
 }
 
-async function renderPage(waitForSurface = true, props: Partial<EnvAIPageProps> = {}) {
+async function renderPage(waitForSurface = true, props: Partial<EnvAIPageProps> = {}, wrap?: (page: (extra: Partial<EnvAIPageProps>) => JSX.Element) => JSX.Element) {
   const host = document.createElement('div');
+  if (wrap) host.style.cssText = 'width:100%;height:800px;display:flex;position:relative';
   const draftCoordinator = createFlowerComposerDraftCoordinator();
   document.body.appendChild(host);
   // Match the Shell-owned session transport. These cases drive current views
@@ -551,11 +556,9 @@ async function renderPage(waitForSurface = true, props: Partial<EnvAIPageProps> 
       });
     },
   });
+  const content = (extra: Partial<EnvAIPageProps>) => <EnvAIPage {...props} {...extra} draftCoordinator={draftCoordinator} />;
   const disposeSurface = render(() => (
-    <DownloadContext.Provider value={createDownloadManager({})}><EnvAIPage
-      {...props}
-      draftCoordinator={draftCoordinator}
-    /></DownloadContext.Provider>
+    <DownloadContext.Provider value={createDownloadManager({})}>{wrap ? wrap(content) : content({})}</DownloadContext.Provider>
   ), host);
   const dispose = () => { disposeSurface(); unbindSession(); };
   if (waitForSurface) {
@@ -803,6 +806,48 @@ export function registerEnvAIPageSendTests() {
         expect(host.querySelector<HTMLButtonElement>('.flower-composer-submit')!.disabled).toBe(true);
         editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         await flush();
+        expect(mocks.fetchLocalApiJSONMock.mock.calls.filter(([url, init]) => url.endsWith('/turns') && init?.method === 'POST')).toHaveLength(0);
+      } finally { dispose(); }
+    });
+
+    it.each(['completed', 'failed'])('opens a %s automation node and its files through the real guarded adapter', async state => {
+      const preview = vi.fn(), directory = vi.fn();
+      const node = { id: 'report', title: 'Inspect saved report', kind: 'task' as const };
+      const run: Run = { id: 'saved-run', workflow_id: 'workflow', directory: '/state/automation/runs/saved-run', previous_directory: '/old/run', workspace_ready: true,
+        definition_version: 1, definition: { format: 2, title: 'Report', goal: 'Inspect report', model: 'openai/gpt-5.2', working_directory: '/project', max_concurrent: 1, timeout_seconds: 600, allow_partial: false, nodes: [node] },
+        status: state, revision: 1, context_revision: 1, scheduled_at: '2026-11-17T12:00:00Z', contributions: [], artifacts: [],
+        attempts: [{ id: 'attempt', node_id: node.id, number: 1, state, context_revision: 1, thread_id: 'thread-1' }],
+      };
+      mockCurrentItems([
+        { id: 'summary', turn_id: 'turn-report', kind: 'assistant', text: 'Retained report evidence.' },
+        ...['/old/run/outputs/report.txt', '/project/reference.txt'].map((path, index) => ({
+          id: `file-${index}`, turn_id: 'turn-report', kind: 'tool', activity: {
+            item_id: `file-${index}`, tool_id: `file-${index}`, tool_name: 'file.read', kind: 'tool', status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false,
+            presentation: { label: path.split('/').at(-1), renderer: 'file', target_refs: [{ kind: 'file', label: path.split('/').at(-1), path }], payload: { operation: 'read', display_name: path.split('/').at(-1), content: 'Evidence', line_offset: 1, line_count: 1, total_lines: 1 } },
+          },
+        })),
+      ]);
+      const { host, dispose } = await renderPage(false, {
+        readOnly: true,
+        presentation: 'companion',
+        fileNavigation: defaults => automationFileNavigation(() => run, defaults, { onPreview: preview, onOpenDirectory: directory }),
+      }, page => <AutomationRunCanvas run={run} storageKey="guarded-node-inspection" t={key => automationText('en-US', key)} busy={false} canWrite onResume={() => {}} onFiles={directory}
+        renderFlower={surface => page({ embeddedConversation: surface.embeddedConversation, get engaged() { return surface.engaged; }, get transcriptVisible() { return surface.transcriptVisible; } })} />);
+      try {
+        host.querySelector<HTMLButtonElement>('button[aria-label="Inspect saved report"]')!.click();
+        await vi.waitFor(() => expect(host.textContent).toContain('Retained report evidence.'));
+        for (const [index, name] of ['report.txt', 'reference.txt'].entries()) {
+          host.querySelector<HTMLButtonElement>(`[data-flower-activity-item-id="file-${index}"] .flower-activity-inline-button`)!.click();
+          await flush();
+          host.querySelector<HTMLButtonElement>(`button[aria-label="Preview file: ${name}"]`)!.click();
+          host.querySelector<HTMLButtonElement>(`button[aria-label="Browse folder: ${name}"]`)!.click();
+          await flush();
+        }
+        expect(preview).toHaveBeenCalledWith('outputs/report.txt');
+        expect(directory).toHaveBeenCalledWith('outputs');
+        expect(mocks.openFilePreviewMock).toHaveBeenCalledWith(expect.objectContaining({ path: '/project/reference.txt' }), expect.anything());
+        expect(mocks.openFileBrowserAtPathMock).toHaveBeenCalledWith('/project', expect.anything());
+        expect(host.querySelector('textarea')).toBeNull();
         expect(mocks.fetchLocalApiJSONMock.mock.calls.filter(([url, init]) => url.endsWith('/turns') && init?.method === 'POST')).toHaveLength(0);
       } finally { dispose(); }
     });
@@ -1279,7 +1324,7 @@ export function registerEnvAIPageSendTests() {
           create: expect.objectContaining({
             client_request_id: expect.stringMatching(/^client_/u),
             model_id: 'openai/gpt-5.2',
-            working_dir: '/workspace/env-flower',
+            working_dir: '',
           }),
         }));
         expect(turnBody).not.toHaveProperty('thread_id');

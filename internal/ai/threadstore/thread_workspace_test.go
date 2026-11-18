@@ -3,6 +3,7 @@ package threadstore
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -33,7 +34,7 @@ INSERT INTO ai_flower_execution_authority(request_key,thread_id,turn_id,endpoint
 			t.Fatalf("history changed: %+v %v", settings, err)
 		}
 		authority, err := store.GetExecutionAuthority(t.Context(), "pending")
-		if err != nil || authority.ThreadWorkspace || authority.ExecutionConfigJSON != frozen || authority.TurnID != "turn" {
+		if err != nil || authority.ExecutionConfigJSON != frozen || authority.TurnID != "turn" {
 			t.Fatalf("pending admission changed: %+v %v", authority, err)
 		}
 		store.Close()
@@ -98,5 +99,37 @@ func TestThreadWorkspaceMigrationRollback(t *testing.T) {
 			}
 			store.Close()
 		})
+	}
+}
+
+func TestWorkspaceModeRemovalPreservesBothAdmissionModes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.sqlite")
+	createReviewedVersionDatabaseForTest(t, path, 14)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []int{0, 1} {
+		if _, err := db.Exec(`INSERT INTO ai_flower_execution_authority(request_key,thread_id,endpoint_id,user_public_id,permission_type,thread_workspace,created_at_unix_ms) VALUES(?, 'thread', 'env', 'user', 'approval_required', ?, 3)`, fmt.Sprint(mode), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	for range 2 {
+		store, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"0", "1"} {
+			record, err := store.GetExecutionAuthority(t.Context(), key)
+			if err != nil || record == nil || record.ThreadID != "thread" || record.CreatedAtUnixMs != 3 {
+				t.Fatalf("admission changed: %+v %v", record, err)
+			}
+		}
+		var obsolete int
+		if err := store.db.QueryRow(`SELECT count(*) FROM pragma_table_info('ai_flower_execution_authority') WHERE name='thread_workspace'`).Scan(&obsolete); err != nil || obsolete != 0 {
+			t.Fatalf("obsolete directory mode remains: %d %v", obsolete, err)
+		}
+		store.Close()
 	}
 }

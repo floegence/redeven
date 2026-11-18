@@ -829,7 +829,6 @@ export type FlowerThreadSnapshot = Readonly<{
   model_id: string;
   working_dir: string;
   project_dir?: string;
-  thread_workspace?: boolean;
   pinned_at_ms?: number;
   pin_rank?: number;
   settings_revision: number;
@@ -1295,7 +1294,6 @@ export type FlowerThreadListItem = Readonly<{
   model_id: string;
   working_dir: string;
   project_dir?: string;
-  thread_workspace?: boolean;
   pinned: boolean;
   pinned_at_ms?: number;
   pin_rank?: number;

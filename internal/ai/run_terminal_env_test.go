@@ -30,11 +30,11 @@ func TestPrependRedevenBinToEnvPrefersBundledCLI(t *testing.T) {
 	}
 }
 
-func TestPrependRedevenBinToEnvFallsBackToUserCLI(t *testing.T) {
+func TestPrependRedevenBinToEnvPreservesPathWithoutExplicitCLI(t *testing.T) {
 	base := []string{"HOME=/tmp/flower-home", "PATH=/usr/bin"}
 
 	got := envValue(prependRedevenBinToEnv(base), "PATH")
-	want := strings.Join([]string{"/tmp/flower-home/.redeven/bin", "/usr/bin"}, string(os.PathListSeparator))
+	want := "/usr/bin"
 	if got != want {
 		t.Fatalf("PATH = %q, want %q", got, want)
 	}

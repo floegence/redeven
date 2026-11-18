@@ -3,7 +3,7 @@ import { Card, Dialog, DialogPlacementProvider, StableText, Input, SegmentedCont
 import { flowerThreadIsStopping } from '../flowerSurfaceModel';
 import type { Component, JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { ArrowUp, ArrowDown, Clock, Copy, Folder, FolderOpen, GitBranch, Grid, MessageSquare, MoreHorizontal, Pencil, Plus, Refresh, Search, ShieldCheck, Trash, XCircle } from '@floegence/floe-webapp-core/icons';
 
@@ -226,8 +226,6 @@ type FlowerThreadContextMenuProps = Readonly<{
 }>;
 
 const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props) => {
-  // Like workingDirectory, routing belongs to the identity captured when the menu opens.
-  const privateWorkspace = untrack(() => props.item.thread_workspace);
   const action = (kind: FlowerThreadMenuAction) => {
     if (kind === 'fork' && !canForkThreadItem(props.item)) return;
     if (kind === 'pin' && !canPinThreadItem(props.item)) return;
@@ -271,7 +269,7 @@ const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props)
       <FlowerDirectoryMenuItems
         path={props.workingDirectory}
         copy={props.copy}
-        availability={privateWorkspace ? { browse: props.directoryActions?.browse } : props.directoryActions}
+        availability={{ browse: props.directoryActions?.browse }}
         onAction={(kind) => props.onAction(kind, { ...props.item, working_dir: props.workingDirectory })}
       />
       <div class="flower-thread-menu-separator" />

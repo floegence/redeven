@@ -39,7 +39,7 @@ trap cleanup EXIT
 mkdir -p "$FAKE_CHECKOUT/internal/envapp/ui_src/node_modules" "$FAKE_CHECKOUT/internal/codeapp/ui_src/node_modules" "$FAKE_DESKTOP/node_modules/electron" "$FAKE_SCRIPTS" "$FAKE_BIN" "$TEST_HOME"
 cp "$ROOT_DIR/scripts/dev_desktop.sh" "$ROOT_DIR/scripts/ui_package_common.sh" "$ROOT_DIR/scripts/source_build_identity.mjs" "$FAKE_SCRIPTS/"
 cp "$ROOT_DIR/scripts/prune_dev_desktop_bundles.mjs" "$ROOT_DIR/scripts/run_parallel_builds.mjs" "$FAKE_SCRIPTS/"
-cp "$ROOT_DIR/scripts/dev_desktop_gateways.mjs" "$ROOT_DIR/scripts/relocate_prerelease_storage.py" "$FAKE_SCRIPTS/"
+cp "$ROOT_DIR/scripts/dev_desktop_gateways.mjs" "$ROOT_DIR/scripts/relocate_prerelease_storage.py" "$ROOT_DIR/scripts/relocate_environment_storage.py" "$ROOT_DIR/scripts/relocate_automation_workspaces.py" "$ROOT_DIR/scripts/relocate_service_data.py" "$FAKE_SCRIPTS/"
 cp "$ROOT_DIR/.node-version" "$FAKE_CHECKOUT/.node-version"
 # Signing discovery is covered separately; this lifecycle fixture owns no keys.
 cat > "$FAKE_SCRIPTS/desktop_access_signing.mjs" <<'JS'

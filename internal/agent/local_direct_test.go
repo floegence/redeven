@@ -93,7 +93,7 @@ func (*failedPluginSessionLifecycle) BindPluginSessionGeneration(context.Context
 }
 
 func TestLocalDirectSessionSurvivesPluginBindingFailure(t *testing.T) {
-	manager := terminal.NewManager("/bin/sh", t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	manager := terminal.NewManager("/bin/sh", t.TempDir(), t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Cleanup(manager.Cleanup)
 	peer := &recordingNotificationPeer{notifications: make(chan uint32, 4)}
 	sess := &acceptedNotificationSession{peer: peer, started: make(chan struct{}), release: make(chan struct{})}
@@ -235,7 +235,7 @@ func TestServeRedevenAgentSessionRequiresPreConnectPlan(t *testing.T) {
 }
 
 func TestServeLocalDirectAcceptorSessionAttachesAndDetachesTerminalNotificationSink(t *testing.T) {
-	manager := terminal.NewManager("/bin/sh", t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	manager := terminal.NewManager("/bin/sh", t.TempDir(), t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Cleanup(manager.Cleanup)
 	peer := &recordingNotificationPeer{notifications: make(chan uint32, 4)}
 	sess := &acceptedNotificationSession{

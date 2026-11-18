@@ -407,7 +407,7 @@ func New(opts Options) (*Agent, error) {
 		return nil, fmt.Errorf("load Runtime access identity: %w", err)
 	}
 	runtimeWorkloads := runtimeservice.NewWorkloadManager()
-	terminalManager := terminal.NewManagerWithStorage(shell, filesystemScope, storagecontract.TerminalShellInitRoot(stateDir), logger)
+	terminalManager := terminal.NewManagerWithScope(shell, filesystemScope, storagecontract.TerminalShellInitRoot(stateDir), logger)
 	if err := terminalManager.SetHistoryRetentionDefaults(opts.Config.TerminalHistoryRetention); err != nil {
 		terminalManager.Cleanup()
 		return nil, fmt.Errorf("configure terminal history retention: %w", err)

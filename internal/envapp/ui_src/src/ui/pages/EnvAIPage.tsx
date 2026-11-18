@@ -13,7 +13,6 @@ import type {
   FlowerEmbeddedConversation,
   FlowerComposerDraftCoordinator,
   FlowerSurfaceProps,
-  FlowerSurfaceAdapter,
   FlowerSurfaceNotification,
   FlowerThreadFocusRequest,
   FlowerThreadSwitcherCopy,
@@ -56,7 +55,7 @@ export type EnvAIPageProps = Readonly<{
   draftCoordinator: FlowerComposerDraftCoordinator;
   /** Inspect an existing conversation without granting mutation authority. */
   readOnly?: boolean;
-  fileNavigation?: (defaults: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>) => Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>;
+  fileNavigation?: Parameters<typeof createEnvLocalFlowerSurfaceAdapter>[0]['fileNavigation'];
   embeddedConversation?: FlowerEmbeddedConversation;
   prepareTurnRoute?: (requestID: string) => Promise<string>;
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
@@ -137,6 +136,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
     revealHostApplication: env.revealHostApplication,
     ...env.flowerWorkingDirectoryActions,
     openMessageFile: env.openFlowerMessageFile,
+    fileNavigation: props.fileNavigation,
     openMessageURL: env.openFlowerMessageURL,
     openCanonicalReferenceTarget: env.openFlowerCanonicalReferenceTarget,
     openLinkedFilePreview: env.openFlowerLinkedFilePreview,
@@ -213,7 +213,6 @@ export function EnvAIPage(props: EnvAIPageProps) {
         const lifetime = new AbortController();
         onCleanup(() => lifetime.abort());
         const adapter = createAdapter(lifetime.signal);
-        if (props.fileNavigation) Object.assign(adapter, props.fileNavigation(adapter));
         return <FlowerSurface renderTaskFilePreviewContent={FlowerTaskFilePreviewContent}
           threadListPreferenceStorage={threadListPreferenceStorage}
           embeddedConversation={props.embeddedConversation}

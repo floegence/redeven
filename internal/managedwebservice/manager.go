@@ -97,6 +97,9 @@ func New(opts ManagerOptions) (*Manager, error) {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, err
 	}
+	if err := checkServiceDataPlacement(root, opts.Registry); err != nil {
+		return nil, err
+	}
 	logger := opts.Logger
 	if logger == nil {
 		logger = slog.Default()

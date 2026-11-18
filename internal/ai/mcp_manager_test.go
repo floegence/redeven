@@ -42,6 +42,9 @@ func TestMCPIconSchemaUpgradePreservesConfiguration(t *testing.T) {
 		t.Fatal("migration changed configuration revision")
 	}
 	for index, record := range manager.servers {
+		if original.Servers[index].Transport == "stdio" {
+			original.Servers[index].Workspace = &MCPWorkspace{Mode: "managed"}
+		}
 		resolved, err := manager.resolveMCPInput(record)
 		if err != nil || !reflect.DeepEqual(resolved, original.Servers[index].MCPServerInput) {
 			t.Fatalf("migration changed resolved connection: %v", err)
@@ -63,8 +66,8 @@ func TestMCPIconSchemaUpgradePreservesConfiguration(t *testing.T) {
 	if bytes.Contains(data, []byte("private-token")) || bytes.Contains(data, []byte("private-env")) {
 		t.Fatal("configuration retained secret values")
 	}
-	if json.Unmarshal(data, &upgraded) != nil || upgraded.SchemaVersion != 4 {
-		t.Fatal("migration did not persist schema version 4")
+	if json.Unmarshal(data, &upgraded) != nil || upgraded.SchemaVersion != 5 {
+		t.Fatal("migration did not persist schema version 5")
 	}
 	if _, err := openMCPManager(dir); err != nil {
 		t.Fatal(err)
@@ -501,14 +504,13 @@ func TestMCPManagedWorkingDirectoryIsIndependentOfLauncher(t *testing.T) {
 	}
 }
 
-func TestMCPLegacyDirectoryRequiresSelectionWithoutLosingCredentials(t *testing.T) {
+func TestMCPDirectoryMigrationIsOneTimeAndPreservesCredentials(t *testing.T) {
 	state := t.TempDir()
 	path := filepath.Join(state, "ai", "mcp.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
-	legacy := strings.Replace(mcpV1Configuration, `"enabled":false`, `"enabled":true`, 1)
-	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(mcpV1Configuration), 0600); err != nil {
 		t.Fatal(err)
 	}
 	manager, err := openMCPManager(state)
@@ -516,32 +518,27 @@ func TestMCPLegacyDirectoryRequiresSelectionWithoutLosingCredentials(t *testing.
 		t.Fatal(err)
 	}
 	view := manager.List().Servers[1]
-	if !view.WorkspaceRequired || view.Workspace != nil || !view.Enabled {
-		t.Fatalf("legacy directory was guessed: %+v", view)
+	if view.Workspace == nil || view.Workspace.Mode != "managed" || view.WorkingDirectory != filepath.Join(state, "ai", "mcp", "servers", view.ID, "work") {
+		t.Fatalf("migration did not publish managed directory: %+v", view)
+	}
+	input, err := manager.resolveMCPInput(manager.servers[1])
+	if err != nil || input.Env["KEY"] != "private-env" {
+		t.Fatal("migration lost credentials", err)
 	}
 	before, _ := os.ReadFile(path)
-	if _, err = manager.Check(t.Context(), view.ID, view.Revision); !errors.Is(err, errMCPWorkspaceRequired) {
-		t.Fatalf("check = %v", err)
+	if err := os.RemoveAll(view.WorkingDirectory); err != nil {
+		t.Fatal(err)
+	}
+	manager, err = openMCPManager(state)
+	if err != nil {
+		t.Fatal(err)
 	}
 	after, _ := os.ReadFile(path)
 	if !bytes.Equal(before, after) {
-		t.Fatal("failed directory selection changed retained config")
+		t.Fatal("current configuration rewritten")
 	}
-	old, err := manager.resolveMCPInput(manager.servers[1])
-	if err != nil || old.Env["KEY"] != "private-env" {
-		t.Fatal("legacy credentials lost", err)
-	}
-	old.Enabled = false
-	if _, err = manager.Save(t.Context(), old); err != nil {
-		t.Fatal("could not disable unresolved connection", err)
-	}
-	input := manager.servers[1].MCPServerInput
-	input.Workspace = &MCPWorkspace{Mode: "managed"}
-	if _, err = manager.Save(t.Context(), input); err != nil {
-		t.Fatal(err)
-	}
-	if manager.List().Servers[1].WorkspaceRequired {
-		t.Fatal("explicit choice did not resolve directory")
+	if _, err := manager.connect(t.Context(), input); !errors.Is(err, errMCPWorkspaceUnavailable) {
+		t.Fatalf("missing workspace silently replaced: %v", err)
 	}
 }
 

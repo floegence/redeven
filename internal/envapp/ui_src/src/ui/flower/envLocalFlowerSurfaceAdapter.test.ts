@@ -65,6 +65,32 @@ function jsonResponse(data: unknown): Response {
   } as Response;
 }
 
+it('guards composed file navigation and retains live mutation authority', async () => {
+  const lifetime = new AbortController();
+  const loadMessageFile = vi.fn(async () => new Blob(['report']));
+  const openMessageFile = vi.fn(async () => {});
+  let canMutate = true;
+  const adapter = createEnvLocalFlowerSurfaceAdapter({
+    envPublicID: 'env', envLabel: 'Environment', rpc: { ai: {} } as never,
+    signal: lifetime.signal, get canMutate() { return canMutate; },
+    fileNavigation: () => ({ loadMessageFile, openMessageFile }),
+  });
+  const load = adapter.loadMessageFile!, open = adapter.openMessageFile!;
+  canMutate = false;
+  expect(adapter.canMutate).toBe(false);
+  expect(adapter.forkThread).toBeUndefined();
+  await expect(adapter.retryThread('thread')).rejects.toMatchObject({ name: 'NotAllowedError' });
+  const input = { path: '/run/report.txt', signal: new AbortController().signal };
+  expect(await (await load(input)).text()).toBe('report');
+  await open({ path: input.path, action: 'preview' });
+  lifetime.abort();
+  await expect(load(input)).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(open({ path: input.path, action: 'preview' })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(loadMessageFile).toHaveBeenCalledOnce();
+  expect(openMessageFile).toHaveBeenCalledOnce();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 function errorResponse(code: string, data: unknown, status = 500): Response {
   return {
     ok: false,

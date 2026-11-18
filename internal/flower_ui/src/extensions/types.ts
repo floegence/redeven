@@ -152,7 +152,7 @@ export type MCPServerInput = Readonly<{
   headers?: Record<string, string>; env?: Record<string, string>;
 }>;
 export type MCPServer = Readonly<{
-  workspace?: MCPWorkspace; working_directory?: string; workspace_required?: boolean;
+  workspace?: MCPWorkspace; working_directory?: string;
   auth_method?: 'headers' | 'oauth';
   plugin_id?: string;
   icons?: readonly ExtensionIconSource[];

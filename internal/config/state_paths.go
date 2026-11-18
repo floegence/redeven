@@ -5,15 +5,16 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/floegence/redeven/internal/storagecontract"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/floegence/redeven/internal/storagecontract"
 )
 
-var ErrHomeDirUnavailable = errors.New("user home directory is unavailable")
+var ErrHomeDirUnavailable = storagecontract.ErrHomeDirUnavailable
 
 const (
 	DefaultLocalEnvironmentID = "local"
@@ -62,29 +63,7 @@ func LocalEnvironmentStateLayout(stateRoot string) (StateLayout, error) {
 }
 
 func ResolveStateRoot(override string) (string, error) {
-	cleanOverride := strings.TrimSpace(override)
-	if cleanOverride == "" {
-		if value, ok := lookupEnv(stateRootEnvName); ok {
-			cleanOverride = strings.TrimSpace(value)
-		}
-	}
-	if cleanOverride != "" {
-		absPath, err := filepath.Abs(cleanOverride)
-		if err != nil {
-			return "", fmt.Errorf("resolve state root %q: %w", cleanOverride, err)
-		}
-		return filepath.Clean(absPath), nil
-	}
-
-	home, err := userHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrHomeDirUnavailable, err)
-	}
-	cleanHome := strings.TrimSpace(home)
-	if cleanHome == "" {
-		return "", ErrHomeDirUnavailable
-	}
-	return filepath.Join(cleanHome, ".redeven"), nil
+	return storagecontract.ResolveStateRoot(override, lookupEnv, userHomeDir)
 }
 
 func stateLayoutForResolvedRoot(stateRoot string) StateLayout {

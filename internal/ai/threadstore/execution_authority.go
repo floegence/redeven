@@ -18,7 +18,6 @@ var ErrExecutionAuthorityConflict = errors.New("execution authority conflicts wi
 // transcript store; Floret remains authoritative for all execution state.
 type ExecutionAuthority struct {
 	ExecutionConfigJSON string
-	ThreadWorkspace     bool
 	RequestKey          string
 	ThreadID            string
 	TurnID              string
@@ -81,8 +80,8 @@ func putExecutionAuthorityTx(ctx context.Context, tx *sql.Tx, authority Executio
 	}
 	ctx = ctxOrBackground(ctx)
 	var existing ExecutionAuthority
-	err = tx.QueryRowContext(ctx, `SELECT request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, thread_workspace, created_at_unix_ms FROM ai_flower_execution_authority WHERE request_key = ?`, authority.RequestKey).Scan(
-		&existing.RequestKey, &existing.ThreadID, &existing.TurnID, &existing.EndpointID, &existing.NamespacePublicID, &existing.ChannelID, &existing.UserPublicID, &existing.UserEmail, &existing.PermissionType, &existing.ExecutionConfigJSON, &existing.ThreadWorkspace, &existing.CreatedAtUnixMs,
+	err = tx.QueryRowContext(ctx, `SELECT request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, created_at_unix_ms FROM ai_flower_execution_authority WHERE request_key = ?`, authority.RequestKey).Scan(
+		&existing.RequestKey, &existing.ThreadID, &existing.TurnID, &existing.EndpointID, &existing.NamespacePublicID, &existing.ChannelID, &existing.UserPublicID, &existing.UserEmail, &existing.PermissionType, &existing.ExecutionConfigJSON, &existing.CreatedAtUnixMs,
 	)
 	switch {
 	case err == nil:
@@ -93,7 +92,6 @@ func putExecutionAuthorityTx(ctx context.Context, tx *sql.Tx, authority Executio
 			existing.UserPublicID != authority.UserPublicID ||
 			existing.UserEmail != authority.UserEmail ||
 			existing.PermissionType != authority.PermissionType ||
-			existing.ThreadWorkspace != authority.ThreadWorkspace ||
 			authority.ExecutionConfigJSON != "" && existing.ExecutionConfigJSON != "" && existing.ExecutionConfigJSON != authority.ExecutionConfigJSON {
 			return ErrExecutionAuthorityConflict
 		}
@@ -112,7 +110,7 @@ func putExecutionAuthorityTx(ctx context.Context, tx *sql.Tx, authority Executio
 	case !errors.Is(err, sql.ErrNoRows):
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO ai_flower_execution_authority(request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, thread_workspace, created_at_unix_ms) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, authority.RequestKey, authority.ThreadID, authority.TurnID, authority.EndpointID, authority.NamespacePublicID, authority.ChannelID, authority.UserPublicID, authority.UserEmail, authority.PermissionType, authority.ExecutionConfigJSON, authority.ThreadWorkspace, authority.CreatedAtUnixMs)
+	_, err = tx.ExecContext(ctx, `INSERT INTO ai_flower_execution_authority(request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, created_at_unix_ms) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, authority.RequestKey, authority.ThreadID, authority.TurnID, authority.EndpointID, authority.NamespacePublicID, authority.ChannelID, authority.UserPublicID, authority.UserEmail, authority.PermissionType, authority.ExecutionConfigJSON, authority.CreatedAtUnixMs)
 	if err != nil {
 		return err
 	}
@@ -120,7 +118,7 @@ func putExecutionAuthorityTx(ctx context.Context, tx *sql.Tx, authority Executio
 }
 
 func scanExecutionAuthority(row rowScanner, authority *ExecutionAuthority) error {
-	if err := row.Scan(&authority.RequestKey, &authority.ThreadID, &authority.TurnID, &authority.EndpointID, &authority.NamespacePublicID, &authority.ChannelID, &authority.UserPublicID, &authority.UserEmail, &authority.PermissionType, &authority.ExecutionConfigJSON, &authority.ThreadWorkspace, &authority.CreatedAtUnixMs); err != nil {
+	if err := row.Scan(&authority.RequestKey, &authority.ThreadID, &authority.TurnID, &authority.EndpointID, &authority.NamespacePublicID, &authority.ChannelID, &authority.UserPublicID, &authority.UserEmail, &authority.PermissionType, &authority.ExecutionConfigJSON, &authority.CreatedAtUnixMs); err != nil {
 		return err
 	}
 	permissionType, err := canonicalPermissionType(authority.PermissionType)
@@ -140,7 +138,7 @@ func (s *Store) GetExecutionAuthority(ctx context.Context, requestKey string) (*
 		return nil, errors.New("missing execution authority request key")
 	}
 	var authority ExecutionAuthority
-	err := scanExecutionAuthority(s.db.QueryRowContext(ctxOrBackground(ctx), `SELECT request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, thread_workspace, created_at_unix_ms FROM ai_flower_execution_authority WHERE request_key = ?`, requestKey), &authority)
+	err := scanExecutionAuthority(s.db.QueryRowContext(ctxOrBackground(ctx), `SELECT request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, created_at_unix_ms FROM ai_flower_execution_authority WHERE request_key = ?`, requestKey), &authority)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -156,7 +154,7 @@ func (s *Store) GetExecutionAuthorityByTurn(ctx context.Context, threadID, turnI
 		return nil, errors.New("execution authority turn identity is incomplete")
 	}
 	var authority ExecutionAuthority
-	err := scanExecutionAuthority(s.db.QueryRowContext(ctxOrBackground(ctx), `SELECT request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, thread_workspace, created_at_unix_ms FROM ai_flower_execution_authority WHERE thread_id = ? AND turn_id = ? ORDER BY created_at_unix_ms DESC, request_key DESC LIMIT 1`, threadID, turnID), &authority)
+	err := scanExecutionAuthority(s.db.QueryRowContext(ctxOrBackground(ctx), `SELECT request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id, user_public_id, user_email, permission_type, execution_config_json, created_at_unix_ms FROM ai_flower_execution_authority WHERE thread_id = ? AND turn_id = ? ORDER BY created_at_unix_ms DESC, request_key DESC LIMIT 1`, threadID, turnID), &authority)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -172,7 +170,7 @@ func (s *Store) ListExecutionAuthoritiesPage(ctx context.Context, cursor Executi
 	}
 	rows, err := s.db.QueryContext(ctxOrBackground(ctx), `
 SELECT request_key, thread_id, turn_id, endpoint_id, namespace_public_id, channel_id,
-       user_public_id, user_email, permission_type, execution_config_json, thread_workspace, created_at_unix_ms
+       user_public_id, user_email, permission_type, execution_config_json, created_at_unix_ms
 FROM ai_flower_execution_authority
 WHERE thread_id > ? OR (thread_id = ? AND request_key > ?)
 ORDER BY thread_id, request_key

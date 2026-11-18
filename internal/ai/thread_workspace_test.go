@@ -188,7 +188,7 @@ func TestThreadWorkspaceCanvasChildForkAndCleanup(t *testing.T) {
 	}
 }
 
-func TestThreadWorkspaceRetainsAdmittedDirectory(t *testing.T) {
+func TestThreadWorkspaceUsesOneDirectoryForRetainedAndNewCommands(t *testing.T) {
 	project := t.TempDir()
 	svc := newWorkingDirTestService(t, project)
 	meta := workingDirTestMeta()
@@ -208,18 +208,18 @@ func TestThreadWorkspaceRetainsAdmittedDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy, err := svc.executionWorkingDir(t.Context(), meta, settings, "old")
-	if err != nil || legacy != settings.WorkingDir {
-		t.Fatalf("old execution changed cwd: %q %v", legacy, err)
+	if err != nil || legacy != thread.WorkingDir {
+		t.Fatalf("retained command bypassed managed cwd: %q %v", legacy, err)
 	}
 	if err := svc.persistExecutionAuthority(t.Context(), meta, thread.ThreadID, "new", "", "approval_required"); err != nil {
 		t.Fatal(err)
 	}
 	fresh, err := svc.executionWorkingDir(t.Context(), meta, settings, "new")
-	if err != nil || fresh != thread.WorkingDir || fresh == legacy {
+	if err != nil || fresh != thread.WorkingDir || fresh != legacy {
 		t.Fatal("new execution did not use owned cwd", err)
 	}
 	saved, err := svc.threadsDB.GetExecutionAuthority(t.Context(), "old")
-	if err != nil || saved.ThreadWorkspace {
+	if err != nil || saved.RequestKey != "old" {
 		t.Fatal("legacy authority rewritten", err)
 	}
 	foreign := *settings
@@ -305,10 +305,10 @@ func TestThreadWorkspaceRejectsSiblingFileAccess(t *testing.T) {
 	}
 }
 
-func TestThreadWorkspacePreservesLegacyCreateReceipt(t *testing.T) {
+func TestThreadWorkspaceMigrationPreparesOnceWithoutMovingProjects(t *testing.T) {
 	svc := newWorkingDirTestService(t, t.TempDir())
 	meta := workingDirTestMeta()
-	const key = "legacy-create"
+	const key = "retained-thread"
 	current, err := svc.threadRuntime.Create(t.Context(), flruntime.CreateThreadInput{RequestKey: key})
 	if err != nil {
 		t.Fatal(err)
@@ -321,28 +321,24 @@ func TestThreadWorkspacePreservesLegacyCreateReceipt(t *testing.T) {
 	if err := svc.threadsDB.AdoptCanonicalRootSettings(t.Context(), settings); err != nil {
 		t.Fatal(err)
 	}
-	replayed, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: key})
-	if err != nil || replayed.ThreadID != settings.ThreadID || replayed.WorkingDir != svc.agentHomeDir {
-		t.Fatalf("legacy create receipt changed: %+v %v", replayed, err)
-	}
-	if _, err := os.Stat(filepath.Join(svc.stateDir, "task-files", settings.ThreadID)); !os.IsNotExist(err) {
-		t.Fatal("create replay changed legacy storage", err)
-	}
-	oldAuthority, err := executionAuthorityFromMeta(meta, settings.ThreadID, key, "old-turn", settings.PermissionType)
-	if err != nil {
+	if err := svc.migrateThreadWorkspaces(t.Context()); err != nil {
 		t.Fatal(err)
-	}
-	if err := svc.threadsDB.PutExecutionAuthority(t.Context(), oldAuthority); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.executionWorkingDir(t.Context(), meta, &settings); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: key}); err != nil {
-		t.Fatalf("prepared legacy replay: %v", err)
 	}
 	prepared, err := svc.threadsDB.GetThreadSettings(t.Context(), meta.EndpointID, settings.ThreadID)
-	if err != nil || !prepared.WorkspaceReady || prepared.SettingsUpdatedAtUnixMs <= settings.SettingsUpdatedAtUnixMs {
-		t.Fatalf("readiness not published: %+v %v", prepared, err)
+	if err != nil || !prepared.WorkspaceReady || prepared.WorkingDir != settings.WorkingDir {
+		t.Fatalf("migration: %+v %v", prepared, err)
+	}
+	directory, err := svc.executionWorkingDir(t.Context(), meta, prepared)
+	if err != nil || directory == settings.WorkingDir {
+		t.Fatalf("directory: %q %v", directory, err)
+	}
+	if err := os.RemoveAll(directory); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.migrateThreadWorkspaces(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.executionWorkingDir(t.Context(), meta, prepared); !errors.Is(err, ErrThreadWorkspaceUnavailable) {
+		t.Fatal("lost directory recreated", err)
 	}
 }

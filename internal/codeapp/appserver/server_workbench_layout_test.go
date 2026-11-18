@@ -43,7 +43,7 @@ func newWorkbenchLayoutServerForTest(t *testing.T, svc *workbenchlayout.Service,
 
 func newWorkbenchLayoutServerWithTerminalForTest(t *testing.T, svc *workbenchlayout.Service, cap config.PermissionSet) *Server {
 	t.Helper()
-	manager := terminal.NewManager("/bin/bash", t.TempDir(), nil)
+	manager := terminal.NewManager("/bin/bash", t.TempDir(), t.TempDir(), nil)
 	t.Cleanup(func() {
 		manager.Cleanup()
 	})

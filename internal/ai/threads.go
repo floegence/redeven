@@ -76,10 +76,7 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 	if err != nil {
 		return ThreadView{}, err
 	}
-	workingDir := th.WorkingDir
-	if th.WorkspaceReady {
-		workingDir, err = s.threadWorkspacePath(th.ThreadID)
-	}
+	workingDir, err := s.threadWorkspacePath(th.ThreadID)
 	if err != nil {
 		return ThreadView{}, err
 	}
@@ -98,7 +95,6 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 		PermissionType:     permissionTypeString(permissionType),
 		WorkingDir:         workingDir,
 		ProjectDir:         th.WorkingDir,
-		ThreadWorkspace:    th.WorkspaceReady,
 		RunStatus:          string(RunStateIdle),
 		ReasoningSelection: reasoningSelection,
 		// Model capability is live catalog state. Read projections preserve the
@@ -931,36 +927,6 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		}
 	} else {
 		t.WorkspaceReady = existingWorkspace.WorkspaceReady
-		// Pre-v14 initial-command receipts compared the effective project/home
-		// path. Preserve that comparison only for an existing legacy identity.
-		originalAuthority, err := db.GetExecutionAuthority(ctx, clientRequestID)
-		if err != nil {
-			return nil, err
-		}
-		legacyCreate := !existingWorkspace.WorkspaceReady || originalAuthority != nil && !originalAuthority.ThreadWorkspace
-		if legacyCreate && req.managedSource == nil {
-			legacy := t.WorkingDir
-			if req.TessivenCanvasID != "" {
-				legacy = ""
-				if req.WorkingDir != nil {
-					legacy = strings.TrimSpace(*req.WorkingDir)
-				}
-				if legacy == "" {
-					preferences, err := s.conversationPreferencesForCreate(ctx, meta)
-					if err != nil {
-						return nil, err
-					}
-					legacy = preferences.WorkingDir
-				}
-			}
-			if legacy == "" {
-				legacy = s.agentHomeDir
-			}
-			t.WorkingDir, err = validateThreadWorkingDir(legacy, s.scope)
-			if err != nil {
-				return nil, err
-			}
-		}
 	}
 	if err := db.AdoptCanonicalRootSettings(ctxOrBackground(ctx), t); err != nil {
 		return nil, err

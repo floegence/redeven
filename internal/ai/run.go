@@ -304,9 +304,6 @@ func newRun(opts runOptions) *run {
 
 	agentHomeDir := strings.TrimSpace(opts.AgentHomeDir)
 	workingDir := strings.TrimSpace(opts.WorkingDir)
-	if workingDir == "" {
-		workingDir = agentHomeDir
-	}
 
 	effectAuthorizations := opts.EffectAuthorizations
 	if effectAuthorizations == nil {
@@ -3419,9 +3416,6 @@ func (s runPathScope) ResolveTargetPath(path string) (string, error) {
 func (r *run) runPathScope() (runPathScope, error) {
 	workingDir := strings.TrimSpace(r.workingDir)
 	if workingDir == "" {
-		workingDir = strings.TrimSpace(r.agentHomeDir)
-	}
-	if workingDir == "" {
 		return runPathScope{}, errEmptyWorkingDir
 	}
 	registry := r.scope
@@ -3458,7 +3452,7 @@ func (r *run) runPathScope() (runPathScope, error) {
 	if err != nil {
 		return runPathScope{}, err
 	}
-	if found && r.host.automation.ManagedWorkspace(current) {
+	if found {
 		parent, directory, err := r.host.automation.WorkspaceScope(current)
 		if err != nil {
 			return runPathScope{}, err
@@ -3881,16 +3875,6 @@ func prependRedevenBinToEnv(baseEnv []string) []string {
 	if cliPath := strings.TrimSpace(envMap["REDEVEN_CLI_PATH"]); cliPath != "" {
 		redevenBin = filepath.Dir(cliPath)
 		preferBundledCLI = true
-	} else {
-		home := strings.TrimSpace(envMap["HOME"])
-		if home == "" {
-			if h, err := os.UserHomeDir(); err == nil {
-				home = strings.TrimSpace(h)
-			}
-		}
-		if home != "" {
-			redevenBin = filepath.Join(home, ".redeven", "bin")
-		}
 	}
 	if redevenBin != "" {
 		pathVal := strings.TrimSpace(envMap["PATH"])

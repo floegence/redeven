@@ -19,7 +19,7 @@ func TestSameSizeReattachBootstrapsLatestAtomicFullscreenPresentation(t *testing
 	if err := os.WriteFile(shellPath, []byte("#!/bin/sh\nprintf '\\033[?1049h\\033[2J\\033[HFLOETERM_FULLSCREEN_READY\\n'\ntrap 'exit 0' TERM INT\nwhile true; do sleep 1; done\n"), 0o755); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	manager := NewManager(shellPath, root, nil)
+	manager := NewManager(shellPath, root, t.TempDir(), nil)
 	t.Cleanup(manager.Cleanup)
 	session, err := manager.term.CreateSession("fullscreen-refresh", manager.agentHomeAbs)
 	if err != nil {

@@ -274,7 +274,7 @@ func TestNewPrunesStaleWorkbenchTerminalSessions(t *testing.T) {
 		t.Fatalf("layout Close: %v", err)
 	}
 
-	term := terminal.NewManager("/bin/sh", stateDir, nil)
+	term := terminal.NewManager("/bin/sh", stateDir, t.TempDir(), nil)
 	t.Cleanup(term.Cleanup)
 	runtimePath := testReDevPluginRuntimePath(t, stateDir)
 
