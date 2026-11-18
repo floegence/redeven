@@ -96,6 +96,7 @@ vi.mock("../services/filesystemPicker", () => ({
     loadDirectory: async (path: string) => path === "/work" ? [
       { id: "reports", name: "reports", path: "/work/reports", type: "folder" },
       { id: "sources", name: "sources", path: "/work/sources", type: "folder" },
+      { id: 'brief', name: 'brief [Q1].md', path: '/work/brief [Q1].md', type: 'file' },
     ] : [],
   }),
 }));
@@ -478,7 +479,10 @@ it.each([
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   const toolbar = document.querySelector<HTMLElement>(".automation-toolbar")!.getBoundingClientRect();
   expect(toolbar.height).toBeLessThanOrEqual(60);
-  if (!reduced) await page.screenshot({ path: `__screenshots__/flower-initial-${theme}-${width}.png` });
+  if (!reduced) {
+    await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
+    await page.screenshot({ path: `__screenshots__/flower-initial-${theme}-${width}.png` });
+  }
   await userEvent.click(editor);
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
   await expect.poll(() => vi.mocked(base.launchTurn).mock.calls.length).toBe(1);
@@ -528,10 +532,33 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
   if (method !== "blank") {
     if (method === "guided") await page.getByRole("button", { name: /^Design with Flower/ }).click();
     else {
-      await page.getByRole("button", { name: /^Use a template/ }).click();
+      expect(page.getByRole('button', { name: /^Use a template/ }).query()).toBeNull();
+      await page.getByRole('button', { name: /^Blank workflow/ }).click();
+      const editor = document.querySelector<HTMLTextAreaElement>('.automation-flower-entry textarea')!;
+      await userEvent.fill(editor, 'My original request');
+      await page.getByRole('button', { name: /^Staged delivery/ }).click();
+      await expect.poll(() => editor.value).toContain('[/work]');
+      editor.focus(); const offset = editor.value.indexOf('[/work]') + 1; editor.setSelectionRange(offset, offset);
+      await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+      await page.getByRole('button', { name: 'Choose file', exact: true }).click();
+      const picker = page.getByRole('dialog', { name: 'Choose file' });
+      await picker.getByText('brief [Q1].md', { exact: true }).click();
+      await picker.getByRole('button', { name: 'Confirm' }).click();
+      await expect.poll(() => editor.value).toContain('[/work/brief [Q1].md]');
+      await page.getByRole('button', { name: 'Run artifacts', exact: true }).click();
+      await page.getByRole('button', { name: 'Choose directory' }).click();
+      await page.getByRole('dialog', { name: 'Choose directory' }).getByRole('button', { name: 'Cancel' }).click();
+      expect(editor.value).toContain('[Run artifacts]');
       await page.getByRole("button", { name: /^Batch processing/ }).click();
-      await page.getByRole("textbox", { name: "Workflow prompt" }).fill("Convert each input file.\nKeep the originals.");
-      await page.getByRole("button", { name: "Send to Flower" }).click();
+      await expect.poll(() => editor.value).toContain('failure manifest');
+      await userEvent.fill(editor, 'Convert each input file.\nKeep the originals.');
+      await page.getByRole('button', { name: 'My draft', exact: true }).click();
+      await expect.poll(() => editor.value).toBe('My original request');
+      await page.getByRole('button', { name: /^Batch processing/ }).click();
+      await expect.poll(() => editor.value).toBe('Convert each input file.\nKeep the originals.');
+      expect(document.querySelector('.automation-flower-entry textarea')).toBe(editor);
+      expect(fixture.creates).toBe(0); expect(runtime.launchTurn).not.toHaveBeenCalled();
+      await userEvent.click(editor); await userEvent.keyboard('{Control>}{Enter}{/Control}');
     }
     await expect.poll(() => vi.mocked(runtime.launchTurn).mock.calls.length).toBe(1);
     const input = vi.mocked(runtime.launchTurn).mock.calls[0][0];

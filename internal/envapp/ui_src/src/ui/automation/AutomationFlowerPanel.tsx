@@ -4,6 +4,7 @@ import type { FlowerConversationParts, FlowerEmbeddedConversation } from "../../
 import type { RedevenLocale } from "../i18n";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { automationFlowerMessages } from "./automationFlowerMessages";
+import { AutomationTemplateGallery, type GalleryHost } from './AutomationTemplateGallery';
 import "./automation-flower.css";
 
 export type AutomationFlowerSurfaceProps = {
@@ -14,7 +15,7 @@ export type AutomationFlowerSurfaceProps = {
 };
 
 /** Canvas placement over one canonical Flower surface and its retained composer. */
-export function AutomationFlowerPanel(props: {
+export function AutomationFlowerPanel(props: GalleryHost & {
   threadID: string;
   request?: FlowerEmbeddedConversation["request"];
   autoSubmit?: boolean;
@@ -52,6 +53,7 @@ export function AutomationFlowerPanel(props: {
       });
     });
     const [entry, setEntry] = createSignal<HTMLDivElement>();
+    const [composerHost, setComposerHost] = createSignal<HTMLDivElement>();
     const presence = createFloatingPresence({ open: () => visible() && initial(), element: entry });
     // The composer and transcript belong to Flower, outside the window's presence lifecycle.
     const composer = parts.composer;
@@ -61,13 +63,18 @@ export function AutomationFlowerPanel(props: {
         <div ref={setEntry} class="automation-flower-entry floe-floating-presence floe-floating-menu"
           data-floating-presence={presence.state()} hidden={!presence.mounted()}
           inert={!visible() || !initial()} aria-hidden={!visible() || !initial()}>
-            <header class="automation-flower-welcome">
+            <div class="automation-entry-content"><header class="automation-flower-welcome">
               <span><FlowerIcon size={24} /></span>
               <h2>{copy().welcome}</h2>
             </header>
             <Show when={initial()}>
-              <div class="automation-flower-composer">{composer}</div>
+              <div ref={setComposerHost} class="automation-flower-composer">{composer}</div>
+              <Show when={props.galleryEnabled && `${props.storageKey}:${props.locale}:${props.workflowID}`} keyed>{owner => <AutomationTemplateGallery
+                locale={props.locale} storageKey={props.storageKey} bindingKey={owner} directory={props.directory}
+                text={preparedText()} enabled={visible()} composerHost={composerHost()} replace={parts.replaceDraftText} selectFile={props.selectFile} selectDirectory={props.selectDirectory}
+                reveal={() => entry()?.scrollTo({ top: 0, behavior: 'instant' })} />}</Show>
             </Show>
+            </div>
         </div>
         <FloatingWindow open={windowOpen()} onOpenChange={props.onOpenChange}
           boundary={props.boundary} title="Flower" titleIcon={<FlowerIcon size={18} />}

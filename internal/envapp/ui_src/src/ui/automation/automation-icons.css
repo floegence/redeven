@@ -13,9 +13,6 @@
   border-radius: 14px;
   background: linear-gradient(145deg, var(--automation-art-surface), color-mix(in srgb, var(--automation-art-ink) 4%, var(--card)));
 }
-.automation-starter-icon[data-starter="template"] {
-  --automation-art-ink: var(--warning);
-}
 .automation-starter-icon[data-starter="guided"] {
   --automation-art-ink: var(--success);
   --automation-art-accent: var(--info);

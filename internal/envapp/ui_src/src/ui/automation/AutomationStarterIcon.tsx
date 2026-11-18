@@ -25,14 +25,6 @@ export function AutomationStarterIcon(props: { kind: Starter }) {
               <rect x="31.5" y="30.5" width="7" height="7" rx="2" stroke="var(--automation-art-paper)" stroke-opacity=".5" />
               <circle cx="37" cy="11" r="2.5" fill="var(--automation-art-ink)" opacity=".4" />
             </Match>
-            <Match when={props.kind === "template"}>
-              <rect x="8" y="13" width="26" height="29" rx="4" fill="var(--automation-art-ink)" opacity=".2" />
-              <path d="M17 7h14l9 9v20a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z" fill={`url(#${fillID})`} />
-              <path d="M31 7v6a3 3 0 0 0 3 3h6" fill="var(--automation-art-paper)" fill-opacity=".5" />
-              <path d="M19 15h7" stroke="var(--automation-art-paper)" stroke-width="2" />
-              <rect x="18" y="21" width="8" height="9" rx="1.5" fill="var(--automation-art-paper)" fill-opacity=".9" />
-              <path d="M30 22h4m-4 4h4m-4 4h4m-15 5h15" stroke="var(--automation-art-paper)" stroke-width="1.6" stroke-opacity=".85" />
-            </Match>
             <Match when={props.kind === "guided"}>
               <path d="M11 9h23a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H23l-9 7v-7h-3a6 6 0 0 1-6-6V15a6 6 0 0 1 6-6Z" fill={`url(#${fillID})`} />
               <FlowerIcon x="12.5" y="12" size={20} />

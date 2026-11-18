@@ -1,0 +1,135 @@
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { SurfaceAnchoredLayer } from '@floegence/floe-webapp-core/ui';
+import { ArrowUpRight, Check, ChevronDown, NotebookPen, RotateCcw, Undo2 } from 'lucide-solid';
+import { useI18n, type RedevenLocale } from '../i18n';
+import { readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
+import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
+import { automationText } from './messages';
+import { templateIDs, type TemplateID } from './automationCreationMessages';
+import { automationStudioMessages } from './automationStudioMessages';
+import { editPrompt, instantiatePrompt, type PromptDraft, type PromptSlot } from './automationPromptDocument';
+import { AutomationTemplateParameters } from './AutomationTemplateParameters';
+import { AutomationTemplateArt, parameterIcons } from './AutomationTemplateArt';
+import './automation-creation.css';
+
+export type GalleryHost = {
+  storageKey: string; directory: string; galleryEnabled?: boolean;
+  selectFile?: (dir: string, accept: (path: string) => void) => void;
+  selectDirectory?: (dir: string, accept: (path: string) => void, purpose: 'prompt') => void;
+};
+type Notebook = { drafts: Partial<Record<TemplateID, PromptDraft>> };
+type Binding = { active?: TemplateID; free: string };
+
+export function AutomationTemplateGallery(props: GalleryHost & {
+  locale: RedevenLocale; bindingKey: string; text: string; enabled: boolean; composerHost?: HTMLElement;
+  replace?: (expected: string, next: string) => boolean; reveal: () => void;
+}) {
+  const i18n = useI18n(), copy = () => automationStudioMessages[props.locale];
+  const notebookKey = `${props.storageKey}:${props.locale}:automation-prompts`, bindingKey = `${props.bindingKey}:template-selection`;
+  const book = readUIStorageJSON<Notebook>(notebookKey, { drafts: {} });
+  let binding = readUIStorageJSON<Binding>(bindingKey, { free: '' });
+  const [active, setActive] = createSignal<TemplateID>();
+  const [draft, setDraft] = createSignal<PromptDraft>();
+  const [beforeReset, setBeforeReset] = createSignal<PromptDraft>();
+  const original = createMemo(() => active() ? instantiatePrompt(copy(), active()!, props.directory) : undefined);
+  const [menu, setMenu] = createSignal<{ slot: PromptSlot; button: HTMLButtonElement; fromEditor?: boolean }>();
+  let parameters: HTMLDivElement | undefined;
+  let controls: HTMLDivElement | undefined, revision = 0;
+  const persist = (id: TemplateID, next: PromptDraft) => {
+    book.drafts[id] = next; writeUIStorageJSON(notebookKey, book); setDraft(next);
+  };
+  createEffect(on(() => props.text, text => {
+    const id = active(), previous = draft();
+    if (id && previous && previous.text !== text) {
+      revision++; setMenu(undefined); setBeforeReset(undefined); persist(id, editPrompt(previous, text));
+    } else if (!id && binding.active && book.drafts[binding.active]?.text === text) {
+      setActive(binding.active); setDraft(book.drafts[binding.active]);
+    }
+  }));
+  onCleanup(() => { revision++; });
+  createEffect(() => {
+    const host = props.composerHost;
+    if (!host) return;
+    function open(event: MouseEvent | KeyboardEvent) {
+      const editor = event.target;
+      if (!(editor instanceof HTMLTextAreaElement) || !props.enabled || editor.value !== draft()?.text || editor.selectionStart !== editor.selectionEnd) return;
+      if (event instanceof KeyboardEvent ? !(event.altKey && event.key === 'ArrowDown') : event.detail !== 1) return;
+      const slot = draft()?.slots?.find(s => editor.selectionStart >= s.start && editor.selectionStart < s.end);
+      const button = slot && parameters?.querySelector<HTMLButtonElement>(`[data-offset="${slot.start}"]`);
+      if (!slot || !button) return;
+      event.preventDefault(); editor.setSelectionRange(slot.start + 1, slot.end - 1);
+      setMenu({ slot, button, fromEditor: event instanceof MouseEvent });
+    }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && menu()) { setMenu(undefined); event.stopPropagation(); } };
+    host.addEventListener('click', open); host.addEventListener('keydown', open); host.addEventListener('keydown', escape);
+    onCleanup(() => { host.removeEventListener('click', open); host.removeEventListener('keydown', open); host.removeEventListener('keydown', escape); });
+  });
+  function pick(id?: TemplateID) {
+    if (!props.enabled) return;
+    const text = props.text;
+    const next = id ? book.drafts[id] ?? instantiatePrompt(copy(), id, props.directory) : { text: binding.free };
+    batch(() => {
+      if (!props.replace?.(text, next.text)) return;
+      revision++; setMenu(undefined); setBeforeReset(undefined);
+      binding = { active: id, free: active() ? binding.free : text };
+      writeUIStorageJSON(bindingKey, binding); setActive(id); setDraft(next);
+      if (id) persist(id, next);
+      props.reveal();
+    });
+  }
+  function reset() {
+    const id = active(), prior = draft(), next = beforeReset() ?? original();
+    if (!id || !prior || !next || !props.enabled) return;
+    batch(() => {
+      if (!props.replace?.(prior.text, next.text)) return;
+      revision++; setMenu(undefined); setBeforeReset(beforeReset() ? undefined : prior); persist(id, next); props.reveal();
+    });
+  }
+  function patch(slot: PromptSlot, value: string, pathType?: 'file' | 'directory') {
+    const id = active(), before = draft();
+    if (!props.enabled || !id || !before || !before.slots?.includes(slot) || before.text !== props.text) return;
+    const text = before.text.slice(0, slot.start + 1) + value + before.text.slice(slot.end - 1);
+    batch(() => {
+      if (!props.replace?.(before.text, text)) return;
+      const next = editPrompt(before, text);
+      if (pathType) next.slots = next.slots?.map(s => s.start === slot.start ? { ...s, pathType } : s);
+      revision++; persist(id, next); setMenu(undefined); setBeforeReset(undefined);
+    });
+  }
+  function browse(slot: PromptSlot, type: 'file' | 'directory') {
+    const token = ++revision, value = props.text.slice(slot.start + 1, slot.end - 1);
+    const parent = slot.pathType === 'file' || slot.kind === 'file';
+    const dir = value.startsWith('/') ? parent ? value.slice(0, value.lastIndexOf('/')) || '/' : value : props.directory;
+    const accept = (path: string) => { if (path && token === revision) patch(slot, path, type); };
+    setMenu(undefined);
+    if (type === 'file') props.selectFile?.(dir, accept); else props.selectDirectory?.(dir, accept, 'prompt');
+  }
+  createEffect(() => {
+    const current = menu(); if (!current) return;
+    const outside = (e: Event) => { if (!controls?.contains(e.target as Node) && !current.button.contains(e.target as Node)) setMenu(undefined); };
+    document.addEventListener('pointerdown', outside, true); document.addEventListener('focusin', outside, true);
+    onCleanup(() => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('focusin', outside, true); });
+  });
+  return <>
+    <Show when={active()}><div ref={parameters} class="automation-template-values">
+      <For each={draft()?.slots}>{slot => { const Icon = parameterIcons[slot.kind]; return <button type="button" data-parameter={slot.kind} data-offset={slot.start} aria-expanded={menu()?.slot === slot}
+        onClick={e => setMenu(menu()?.slot === slot ? undefined : { slot, button: e.currentTarget })}><Icon size={13}/><span>{props.text.slice(slot.start + 1, slot.end - 1)}</span><ChevronDown size={11}/></button>; }}</For>
+    </div></Show>
+    <section class="automation-template-shelf" aria-label={copy().library}>
+      <header><h3>{copy().library}</h3><Show when={active()}>{id => <div class="automation-recipe-actions">
+        <Show when={beforeReset() || draft()?.text !== original()?.text}><button type="button" onClick={reset}
+          aria-label={`${automationText(props.locale, beforeReset() ? 'undo' : 'restore')}: ${copy().recipes[id()][0]}`} title={`${automationText(props.locale, beforeReset() ? 'undo' : 'restore')}: ${copy().recipes[id()][0]}`}>
+          <Show when={beforeReset()} fallback={<RotateCcw size={14}/>}><Undo2 size={14}/></Show></button></Show>
+        <button type="button" onClick={() => pick()}><NotebookPen size={14}/>{copy().freeDraft}</button>
+      </div>}</Show></header>
+      <div class="automation-recipe-grid"><For each={templateIDs}>{id => <button class="automation-recipe-card" type="button" data-recipe={id} aria-pressed={active() === id} disabled={!props.enabled} onClick={() => pick(id)}>
+        <AutomationTemplateArt id={id}/><span class="automation-recipe-caption"><strong>{copy().recipes[id][0]}</strong><Show when={active() === id} fallback={<ArrowUpRight size={14}/>}><Check size={14}/></Show></span><small>{copy().recipes[id][1]}</small>
+      </button>}</For></div>
+    </section>
+    <Show when={menu()} keyed>{m => <SurfaceAnchoredLayer anchor={m.button} align="start" portalScope="viewport" onAnchorDisconnect={() => setMenu(undefined)} gap={5} style={{'z-index': ENV_APP_FLOATING_LAYER.productModal}}>
+      <div ref={el => { controls = el; if (!m.fromEditor) queueMicrotask(() => el.querySelector('button')?.focus()); }} class="automation-slot-controls" role="group" aria-label={m.button.textContent ?? ''} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(undefined); m.button.focus(); } }}>
+        <AutomationTemplateParameters locale={props.locale} slot={m.slot} value={props.text.slice(m.slot.start+1,m.slot.end-1)} confirm={i18n.t('common.actions.confirm')} hasFile={!!props.selectFile} hasDirectory={!!props.selectDirectory}
+          apply={value => patch(m.slot, value)} browse={type => browse(m.slot, type)}/>
+      </div></SurfaceAnchoredLayer>}</Show>
+  </>;
+}

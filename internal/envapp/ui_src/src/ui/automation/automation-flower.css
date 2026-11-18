@@ -15,19 +15,23 @@
 }
 .automation-flower-entry {
   position: absolute;
-  bottom: max(104px, calc(50% - 140px));
-  left: max(20px, calc((100% - 600px) / 2));
-  width: min(600px, calc(100% - 40px));
+  inset: 0 0 82px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  background: var(--background);
   pointer-events: auto;
   transform-origin: bottom center;
 }
 .automation-flower-entry[hidden] { display: none; }
+.automation-entry-content { box-sizing: border-box; max-width: 1152px; margin: 0 auto; padding: clamp(28px, 7vh, 80px) 36px 22px; }
+.automation-entry-content > .automation-flower-composer { max-width: 700px; margin-inline: auto; }
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-canvas-top-tools,
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-view-tools { visibility: hidden; }
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-dock { box-shadow: none; background: transparent; border-color: transparent; }
 .automation-flower-welcome { text-align: center; margin-bottom: 20px; }
 .automation-flower-welcome > span { display: inline-flex; margin-bottom: 12px; }
-.automation-flower-welcome h2 { margin: 0 0 8px; font-size: 22px; font-weight: 560; letter-spacing: -.035em; }
+.automation-flower-welcome h2 { margin: 0 0 8px; font-size: 22px; font-weight: 560; letter-spacing: 0; }
 .automation-flower-composer { min-width: 0; flex: none; }
 .automation-flower-composer .flower-chat-bottom-dock { padding: 0; border: 0; background: none; }
 .automation-flower-composer .flower-chat-bottom-dock-track { max-width: none; width: 100%; padding: 0; }
@@ -42,5 +46,5 @@
 .automation-flower-window .flower-component-rail-resizer { display: none; }
 @media (max-width: 720px) {
   .automation-flower-welcome h2 { font-size: 19px; }
-  .automation-flower-entry { bottom: max(100px, calc(50% - 120px)); }
+  .automation-flower-entry { bottom: 72px; }
 }

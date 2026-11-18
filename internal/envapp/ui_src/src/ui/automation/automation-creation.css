@@ -1,42 +1,3 @@
-.automation-studio { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
-.automation-studio-bar { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-bottom: 1px solid var(--border); }
-.automation-studio-bar button, .automation-template-library h2, .automation-paper-heading label, .automation-recipe-heading, .automation-recipe-stages li { display: flex; align-items: center; gap: 8px; }
-.automation-studio-bar button { min-height: 36px; color: var(--muted-foreground); font-size: 13px; }
-.automation-studio-bar button:hover { color: var(--foreground); }
-.automation-studio-bar > svg { color: var(--muted-foreground); opacity: .55; }
-.automation-studio-bar h1 { margin: 0; font-size: 13px; font-weight: 550; outline: none; }
-.automation-studio-layout { display: grid; grid-template-columns: minmax(188px, 240px) minmax(0, 1fr); flex: 1; min-height: 0; overflow: auto; align-items: start; }
-.automation-template-library { position: sticky; top: 0; align-self: start; padding: 32px 16px; min-height: 100%; background: color-mix(in srgb, var(--muted) 24%, var(--background)); border-right: 1px solid var(--border); }
-.automation-template-library h2 { margin: 0 10px 14px; font-size: 12px; color: var(--muted-foreground); font-weight: 550; }
-.automation-template-library > div { display: grid; gap: 4px; }
-.automation-template-library button { display: flex; align-items: center; gap: 11px; padding: 8px 10px; min-height: 47px; text-align: start; border: 1px solid transparent; border-radius: 8px; color: var(--muted-foreground); font-size: 13px; line-height: 1.4; transition: background-color 140ms ease, color 140ms ease; }
-.automation-template-library button:hover { color: var(--foreground); background: var(--muted); }
-.automation-template-library button[aria-pressed=true] { background: var(--card); color: var(--foreground); border-color: var(--border); font-weight: 560; box-shadow: 0 1px 3px color-mix(in srgb, var(--redeven-surface-shadow-source) 8%, transparent); }
-.automation-template-library button > svg { margin-inline-start: auto; opacity: 0; }
-.automation-template-library button[aria-pressed=true] > svg { opacity: .7; }
-.automation-recipe-glyph { --recipe-ink: var(--info); display: inline-grid; place-items: center; width: 29px; height: 29px; flex: none; color: var(--recipe-ink); background: color-mix(in srgb, var(--recipe-ink) 10%, transparent); border-radius: 7px; }
-.automation-recipe-glyph[data-recipe=refine], .automation-recipe-glyph[data-recipe=single] { --recipe-ink: var(--warning); }
-.automation-recipe-glyph[data-recipe=track], .automation-recipe-glyph[data-recipe=compare] { --recipe-ink: var(--success); }
-.automation-manuscript { width: 100%; max-width: 980px; justify-self: center; padding: 44px clamp(20px, 4cqw, 64px) 40px; min-width: 0; }
-.automation-manuscript-inner { animation: automation-paper-in 180ms ease-out; }
-.automation-recipe-heading { gap: 13px; }
-.automation-recipe-heading .automation-recipe-glyph { width: 38px; height: 38px; border-radius: 8px; }
-.automation-recipe-heading h2 { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; }
-.automation-recipe-stages { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 25px; padding: 0; color: var(--muted-foreground); font-size: 12px; }
-.automation-recipe-stages li { gap: 12px; }
-.automation-recipe-stages svg { opacity: .65; }
-.automation-writing-desk { border: 1px solid var(--border); border-radius: 8px; background: var(--card); box-shadow: var(--automation-shadow); }
-.automation-paper-heading { display: flex; justify-content: space-between; align-items: center; padding: 0 22px; height: 46px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); }
-.automation-paper-heading label { font-weight: 550; font-size: 12px; }
-.automation-paper-heading button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 5px; }
-.automation-paper-heading button:hover { background: var(--muted); }
-.automation-prompt-paper { position: relative; min-width: 0; }
-.automation-prompt-mirror, .automation-prompt-paper textarea { box-sizing: border-box; display: block; margin: 0; padding: 22px 26px; border: 0; width: 100%; font-family: inherit; font-size: 15px; line-height: 1.92; letter-spacing: 0; font-weight: 400; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; }
-.automation-prompt-mirror { color: transparent; pointer-events: none; min-height: 270px; }
-.automation-prompt-mirror mark { background: color-mix(in srgb, var(--info) 13%, transparent); box-shadow: inset 0 -1px color-mix(in srgb, var(--info) 42%, transparent); border-radius: 3px; color: transparent; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.automation-prompt-mirror mark[data-active=true] { background: color-mix(in srgb, var(--info) 25%, transparent); }
-.automation-prompt-paper textarea { position: absolute; inset: 0; height: 100%; resize: none; background: transparent; color: var(--foreground); overflow: hidden; }
-.automation-writing-desk footer { display: flex; align-items: center; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--border); }
 .automation-slot-controls { width: max-content; min-width: 162px; max-width: min(310px, 94vw); padding: 5px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 5px 20px color-mix(in srgb, var(--redeven-surface-shadow-source) 20%, transparent); animation: automation-paper-in 110ms ease-out; }
 .automation-slot-action, .automation-slot-controls form, .automation-slot-controls label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .automation-slot-action { min-height: 38px; width: 100%; padding: 6px 9px; text-align: start; border-radius: 5px; }
@@ -48,21 +9,34 @@
 .automation-slot-controls input[type=number] { width: 66px; }
 .automation-slot-controls form button { display: grid; place-items: center; width: 30px; height: 32px; border-radius: 5px; }
 @keyframes automation-paper-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
-@container (max-width: 720px) {
-  .automation-studio-bar { padding: 0 16px; }
-  .automation-studio-layout { display: block; }
-  .automation-template-library { position: static; min-height: 0; border: 0; border-bottom: 1px solid var(--border); padding: 16px; }
-  .automation-template-library h2 { margin: 0 0 8px; }
-  .automation-template-library > div { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-  .automation-template-library button { padding: 4px 8px; min-height: 36px; gap: 6px; font-size: 12px; }
-  .automation-template-library button > svg { display: none; }
-  .automation-template-library .automation-recipe-glyph { width: 21px; height: 21px; background: transparent; }
-  .automation-manuscript { padding: 22px 16px 32px; }
-  .automation-recipe-heading h2 { font-size: 20px; }
-  .automation-recipe-heading .automation-recipe-glyph { width: 30px; height: 30px; }
-  .automation-recipe-stages { margin: 9px 0 17px; }
-  .automation-paper-heading { height: 39px; padding: 0 14px; }
-  .automation-prompt-mirror, .automation-prompt-paper textarea { padding: 14px 16px; font-size: 14px; line-height: 1.85; }
-  .automation-writing-desk footer { padding: 10px 12px; }
+.automation-template-shelf { margin-top: clamp(30px, 6vh, 56px); }
+.automation-template-shelf > header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin-bottom: 10px; }
+.automation-template-shelf h3 { font-size: 14px; font-weight: 580; margin: 0; }
+.automation-recipe-actions { display: flex; align-items: center; gap: 12px; }
+.automation-recipe-actions > button { padding-inline: 4px; }
+.automation-template-shelf header button, .automation-template-values button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; color: var(--muted-foreground); font-size: 12px; }
+.automation-template-shelf header button:hover, .automation-template-values button:hover { color: var(--foreground); }
+.automation-template-values { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 7px; margin: 10px auto 0; max-width: 700px; }
+.automation-template-values button { min-width: 0; max-width: 100%; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); }
+.automation-template-values button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.automation-recipe-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 20px 16px; }
+.automation-recipe-card { --print: var(--info); min-width: 0; text-align: start; border-radius: 8px; display: flex; flex-direction: column; }
+.automation-recipe-card[data-recipe=single], .automation-recipe-card[data-recipe=triage] { --print: var(--warning); }
+.automation-recipe-card[data-recipe=track], .automation-recipe-card[data-recipe=reconcile] { --print: var(--success); }
+.automation-recipe-card[data-recipe=refine], .automation-recipe-card[data-recipe=handoff] { --print: var(--muted-foreground); }
+.automation-recipe-print { width: 100%; height: clamp(78px,8cqw,96px); display: grid; place-items: center; overflow: hidden; border-radius: 8px; color: var(--print); border: 1px solid color-mix(in srgb,var(--print) 18%,var(--border)); background-color: color-mix(in srgb,var(--print) 6%,var(--card)); background-image: radial-gradient(color-mix(in srgb,var(--print) 19%,transparent) .7px,transparent .85px); background-size: 9px 9px; transition: background-color 150ms,border-color 150ms; }
+.automation-recipe-print > svg { width: min(100%,200px); height: 100%; transition: transform 160ms ease-out; }
+.automation-print-node { fill: var(--card); stroke: color-mix(in srgb,var(--print) 70%,var(--border)); }
+.automation-print-node[data-key=true] { fill: color-mix(in srgb,var(--print) 16%,var(--card)); }
+.automation-recipe-caption { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-top: 9px; }
+.automation-recipe-caption strong { font-weight: 550; font-size: 13px; overflow-wrap: anywhere; }
+.automation-recipe-caption > svg { color: var(--muted-foreground); opacity: .6; }
+.automation-recipe-card small { display: block; margin-top: 3px; color: var(--muted-foreground); font-size: 11px; line-height: 1.55; }
+.automation-recipe-card:is(:hover,:focus-visible,[aria-pressed=true]) .automation-recipe-print { background-color: color-mix(in srgb,var(--print) 11%,var(--card)); border-color: color-mix(in srgb,var(--print) 64%,var(--border)); }
+.automation-recipe-card:hover .automation-recipe-print > svg { transform: translateY(-2px); }
+@container (max-width: 760px) {
+  .automation-entry-content { padding: 24px 18px 22px; }
+  .automation-recipe-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
+  .automation-template-shelf { margin-top: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { .automation-manuscript-inner, .automation-slot-controls { animation: none; } .automation-template-library button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .automation-recipe-print, .automation-recipe-print > svg { transition: none; } .automation-recipe-card:hover .automation-recipe-print > svg { transform: none; } .automation-slot-controls { animation: none !important; } }

@@ -1,6 +1,6 @@
 import type { Definition } from './api';
 
-export type Starter = 'blank' | 'template' | 'guided';
+export type Starter = 'blank' | 'guided';
 
 /** Creation methods share an empty draft; Flower owns generated steps. */
 export function starterDefinition(

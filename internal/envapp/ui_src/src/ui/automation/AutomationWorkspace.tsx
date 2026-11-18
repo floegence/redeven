@@ -111,7 +111,6 @@ import { AutomationVersions, type PublishedVersion } from "./AutomationVersions"
 import { automationVersionMessages } from "./automationVersionMessages";
 import { AutomationConflictReview, reviewKey, type ReviewChoice } from "./AutomationConflictReview";
 import { automationActionMessages } from "./automationActionMessages";
-import { AutomationCreation } from "./AutomationCreation";
 import { automationCreationMessages } from "./automationCreationMessages";
 
 type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string };
@@ -152,8 +151,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   type RetainedStarter = { session: StarterSession; definition: Definition };
   const [starterSession, setStarterSession] = createSignal<StarterSession>();
   const [editorID, setEditorID] = createSignal("");
-  const [creationOpen, setCreationOpen] = createSignal(false);
-  let templateEntry: HTMLButtonElement | undefined;
   const [autoSubmitFlower, setAutoSubmitFlower] = createSignal(false);
   const creationCopy = () => automationCreationMessages[i18n.locale()];
   const [flowerMounted, setFlowerMounted] = createSignal(false);
@@ -858,7 +855,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     }
   }
   function chooseCreation(method: Starter) {
-    if (method === "template") { setCreationOpen(true); return; }
     void action(() => create(method, method === "guided" ? creationCopy().guidedPrompt : undefined));
   }
   async function closeEditor() {
@@ -1313,7 +1309,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   );
   return (
     <div ref={askScope} class="automation-workspace" data-automation-workspace>
-      <div class="automation-home" hidden={!!flow() || creationOpen()} inert={!!flow() || creationOpen()}>
+      <div class="automation-home" hidden={!!flow()} inert={!!flow()}>
             <header class="redeven-resource-header">
               <h1>{t("title")}</h1>
             </header>
@@ -1323,20 +1319,19 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </nav>
           <section class="automation-library" hidden={libraryTab() !== "workflows"} inert={libraryTab() !== "workflows"}>
             <section class="automation-starters" aria-label={t("startFrom")}>
-              <For each={["blank", "template", "guided"] as const}>
+              <For each={["blank", "guided"] as const}>
                 {(kind) => (
                   <Button
                     variant="ghost"
                     class="automation-starter"
-                    ref={el => { if (kind === 'template') templateEntry = el; }}
                     disabled={!props.canWrite || (kind !== 'blank' && !props.renderFlower) || !ready() || libraryLoading() || !!libraryError() || busy()}
                     onClick={() => chooseCreation(kind)}
                   >
                     <AutomationStarterIcon kind={kind} />
                     <span class="automation-starter-copy">
-                      <strong>{kind === 'blank' ? t('blank') : kind === "template" ? creationCopy().templates : creationCopy().guided}</strong>
+                      <strong>{kind === 'blank' ? t('blank') : creationCopy().guided}</strong>
                       <small>
-                        {kind === 'blank' ? t('blankHint') : kind === "template" ? creationCopy().templateHint : creationCopy().guidedHint}
+                        {kind === 'blank' ? t('blankHint') : creationCopy().guidedHint}
                       </small>
                     </span>
                     <ArrowRight size={16} />
@@ -2246,6 +2241,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               autoSubmit={autoSubmitFlower()} onAutoSubmit={() => setAutoSubmitFlower(false)} onError={fail} workflowID={editorID()} prepareTurnRoute={prepareTurnRoute()}
               open={flowerOpen()} canvasActive={tab() === "canvas"} onOpenChange={setFlowerOpen} boundary={boundary()}
               initialComposer={initialComposer()} locale={i18n.locale()} t={t}
+              galleryEnabled={ready() && props.canWrite && !busy() && !autoSubmitFlower() && !starterSession()?.kind.startsWith('guided:')}
+              storageKey={props.storageKey} directory={draft()?.working_directory || options().default_directory}
+              selectFile={props.selectFile} selectDirectory={props.selectDirectory}
               onDraftPresence={present => { const session = starterSession(); if (present && session) writeUIStorageJSON(starterKey(session.kind), { session, definition: draft() }); }}
               onChanged={designerAccepted()} renderSurface={props.renderFlower!}
               changeSummary={<Show when={editReceipt()}>{receipt =>
@@ -2671,13 +2669,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
           </Button>
         </div>
       </Show>
-      <Show when={creationOpen() && `${props.storageKey}:${i18n.locale()}`} keyed>{ownerKey => <AutomationCreation locale={i18n.locale()} storageKey={ownerKey}
-        onBack={() => { setCreationOpen(false); templateEntry?.focus(); }} libraryLabel={t('title')}
-        directory={options().default_directory} selectFile={props.selectFile} selectDirectory={props.selectDirectory}
-        disabled={!ready() || !props.canWrite || !props.renderFlower || busy()} onGenerate={prompt => {
-          setCreationOpen(false);
-          void action(() => create("template", prompt));
-        }} />}</Show>
       <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}><AutomationFilePreview target={filePreview()} onClose={() => setFilePreview(undefined)} /></DialogPlacementProvider>
       <Show when={busy()}>
         <div

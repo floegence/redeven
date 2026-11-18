@@ -2,7 +2,7 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvAutomationPage from './EnvAutomationPage';
 import { bindSessionHTTP } from '../services/sessionHTTP';
@@ -64,37 +64,6 @@ function bind(fetch: typeof globalThis.fetch) {
   release?.();
   release = bindSessionHTTP({ fetch, events: async function* () {} });
 }
-
-it('browses environment files and directories from a prompt without issuing a workflow mutation', async () => {
-  await page.viewport(1200, 800);
-  const phase = mount();
-  const fetch = vi.fn<typeof globalThis.fetch>(async input => response(input));
-  bind(fetch); phase('ready');
-  await expect.element(page.getByRole('button', { name: /Use a template/ })).toBeEnabled();
-  await page.getByRole('button', { name: /Use a template/ }).click();
-  await expect.element(page.getByRole('textbox', { name: 'Workflow prompt' })).toBeVisible();
-  const editor = page.getByRole('textbox', { name: 'Workflow prompt' }).element() as HTMLTextAreaElement;
-  const original = editor.value;
-  async function browse(kind: string, label: string) {
-    const start = Number(host.querySelector<HTMLElement>(`mark[data-kind="${kind}"]`)!.dataset.slot);
-    editor.focus(); editor.setSelectionRange(start + 1, start + 1);
-    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
-    await page.getByRole('button', { name: label, exact: true }).click();
-    return page.getByRole('dialog', { name: label });
-  }
-  const file = await browse('source', 'Choose file');
-  await file.getByText('brief [Q1].md', { exact: true }).click();
-  await file.getByRole('button', { name: 'Confirm' }).click();
-  await expect.poll(() => editor.value).toBe(original.replace('[/work]', '[/work/brief [Q1].md]'));
-  const prior = editor.value, directory = await browse('output', 'Choose directory');
-  await directory.getByRole('button', { name: 'Cancel' }).click();
-  expect(editor.value).toBe(prior);
-  await browse('output', 'Choose directory');
-  await directory.getByText('results', { exact: true }).dblClick();
-  await directory.getByRole('button', { name: 'Confirm' }).click();
-  await expect.poll(() => editor.value).toContain('[/work/results]');
-  expect(fetch.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true);
-});
 
 it('recovers a retained starter from the library without replaying its launch', async () => {
   const definition = workflow('Earlier project').definition;
