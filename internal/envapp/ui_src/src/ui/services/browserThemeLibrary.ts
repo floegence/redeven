@@ -1,5 +1,6 @@
 import { readThemeLibrary, putCustomShellTheme } from '../../../../../../desktop/src/shared/customShellThemes';
 import { resolveUIStorage } from './uiStorage';
+import { createClientId } from '../utils/clientId';
 import { setThemeStudioEntries } from '../../../../../settings_ui/src/themeStudio';
 
 const key = (namespace: string) => `${namespace}-theme-library`;
@@ -20,7 +21,7 @@ export function observeBrowserThemeLibrary(namespace: string) {
 }
 
 export function saveBrowserTheme(namespace: string, doc: unknown, existingID?: string) {
-  const { entries, entry, mode } = putCustomShellTheme(read(namespace), doc, () => crypto.randomUUID(), existingID);
+  const { entries, entry, mode } = putCustomShellTheme(read(namespace), doc, createClientId, existingID);
   resolveUIStorage().setItem(key(namespace), JSON.stringify(entries));
   setThemeStudioEntries(entries);
   return { mode, id: entry.id };

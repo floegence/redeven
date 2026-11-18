@@ -12,13 +12,14 @@ import { writeStoredLanguagePreference } from './i18n/storage';
 let dispose: (() => void) | undefined;
 const namespace = 'portable-theme-acceptance';
 afterEach(() => {
-  dispose?.(); vi.restoreAllMocks(); document.body.replaceChildren(); setThemeStudioEntries();
+  dispose?.(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); setThemeStudioEntries();
   for (const key of Object.keys(localStorage)) if (key.startsWith(namespace)) localStorage.removeItem(key);
   writeStoredLanguagePreference('system');
 });
 
 it.each([360, 1080])('previews, cancels, installs, exports and restores an imported theme at %i px', async width => {
   await page.viewport(width, 820);
+  vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
   writeStoredLanguagePreference('zh-CN');
   const host = document.createElement('div'); document.body.appendChild(host);
   const themeFile = { version: 1, name: 'Sea Glass', base: 'mist', colors: { '--primary': '#215844' } };
