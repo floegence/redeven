@@ -190,6 +190,12 @@ func localModelConfig(cfg *config.AIConfig) (*config.AIConfig, error) {
 }
 
 func (s *Service) sessionSelectedModel(meta *session.Meta, cfg *config.AIConfig) string {
+	if p := s.temporaryParent; p != nil {
+		p.mu.Lock()
+		cfg = p.cfg
+		p.mu.Unlock()
+		return p.sessionSelectedModel(meta, cfg)
+	}
 	if meta != nil {
 		s.mu.Lock()
 		selected := s.platformModelPreferences[platformPreferenceScope(meta)]
@@ -207,6 +213,12 @@ func (s *Service) sessionSelectedModel(meta *session.Meta, cfg *config.AIConfig)
 // Resolve the chosen source before making any platform network request. Platform
 // failures must never block explicit local/Desktop work or silently change sources.
 func (s *Service) sessionConfigForModel(ctx context.Context, meta *session.Meta, cfg *config.AIConfig, model string) (*config.AIConfig, error) {
+	if p := s.temporaryParent; p != nil {
+		p.mu.Lock()
+		cfg = p.cfg
+		p.mu.Unlock()
+		return p.sessionConfigForModel(ctx, meta, cfg, model)
+	}
 	if model == "" {
 		model = s.sessionSelectedModel(meta, cfg)
 	}
@@ -228,6 +240,12 @@ func (s *Service) sessionConfigForModel(ctx context.Context, meta *session.Meta,
 // Cloud metadata is scoped to trusted session identity and entitlement version.
 // It is never persisted and never substitutes for invocation lease renewal.
 func (s *Service) sessionModelConfig(ctx context.Context, meta *session.Meta, cfg *config.AIConfig) (*config.AIConfig, error) {
+	if p := s.temporaryParent; p != nil {
+		p.mu.Lock()
+		cfg = p.cfg
+		p.mu.Unlock()
+		return p.sessionModelConfig(ctx, meta, cfg)
+	}
 	next, err := localModelConfig(cfg)
 	if err != nil || !platformSessionAvailable(meta) {
 		return next, err

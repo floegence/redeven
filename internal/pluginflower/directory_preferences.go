@@ -11,6 +11,9 @@ import (
 )
 
 func (s *Store) DirectoryFavorites(ctx context.Context, owner Owner, binding string) (directoryfavorites.Snapshot, error) {
+	if s.bindings != nil {
+		return s.bindings.DirectoryFavorites(ctx, owner, binding)
+	}
 	out := directoryfavorites.Snapshot{Paths: []string{}}
 	if err := s.draftBinding(ctx, owner, binding); err != nil {
 		return out, err
@@ -28,6 +31,9 @@ func (s *Store) DirectoryFavorites(ctx context.Context, owner Owner, binding str
 }
 
 func (s *Store) SetDirectoryFavorite(ctx context.Context, owner Owner, binding, path string, favorite bool) (directoryfavorites.Snapshot, error) {
+	if s.bindings != nil {
+		return s.bindings.SetDirectoryFavorite(ctx, owner, binding, path, favorite)
+	}
 	path, err := directoryfavorites.NormalizePath(path)
 	if err != nil || len(path) > 4096 {
 		return directoryfavorites.Snapshot{}, ErrInvalid

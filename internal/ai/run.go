@@ -2976,6 +2976,7 @@ func (r *run) shouldRouteTargetTool(toolName string) bool {
 }
 
 func (r *run) execTargetTool(ctx context.Context, toolID string, toolName string, args map[string]any) (output any, outputErr error) {
+	ctx = withComputerStore(ctx, r.host.computerStore)
 	runID, threadID, turnID := r.floretCanonicalIdentity()
 	if runID == "" || threadID == "" || turnID == "" || strings.TrimSpace(toolID) == "" {
 		return nil, errors.New("target tool canonical execution identity is unavailable")

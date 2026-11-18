@@ -63,6 +63,33 @@ func computerBindingFixture(t *testing.T) (*ComputerUseRuntime, *bindingTestExec
 	return runtime, executor, store, path
 }
 
+func TestTemporaryConversationComputerBindingUsesOnlyWindowStore(t *testing.T) {
+	runtime, _, disk, _ := computerBindingFixture(t)
+	window, err := threadstore.OpenMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer window.Close()
+	ctx := withComputerStore(t.Context(), window)
+	const id = "thread-first"
+	settings, err := disk.GetThreadSettingsByCanonicalThreadID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = window.AdoptCanonicalRootSettings(ctx, *settings); err != nil {
+		t.Fatal(err)
+	}
+	if err = runtime.BindThreadTarget(ctx, id, "desktop-main"); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := runtime.ResolveTargetForThread(ctx, id, "current"); err != nil || target.ID != "desktop-main" {
+		t.Fatalf("window target: %v %v", target, err)
+	}
+	if target, err := disk.GetComputerTarget(ctx, id); err != nil || target != "" {
+		t.Fatalf("durable target: %s %v", target, err)
+	}
+}
+
 func TestComputerTargetSwitchPersistsOnlyForExecutingThread(t *testing.T) {
 	runtime, executor, _, _ := computerBindingFixture(t)
 	first := &run{threadID: "thread-first", turnID: "turn-first", id: "run-first", targetResolver: runtime, targetToolExecutor: runtime}

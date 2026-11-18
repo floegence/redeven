@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
@@ -213,20 +214,29 @@ func (s *Service) finishPluginConversationDeletion(ctx context.Context, meta *se
 	if err := s.pluginFlower.FinishDeleteConversation(ctx, owner, c.BindingID, c.ID); err != nil {
 		return err
 	}
-	s.closePluginUploads(c.BindingID)
-	s.closePluginConversationObservers(c.BindingID)
+	if s.temporaryParent != nil {
+		s.closeConversationObservers(c.BindingID, c.ID, ids)
+		s.closeConversationUploads(c.BindingID, c.ID)
+	} else {
+		s.closePluginUploads(c.BindingID)
+		s.closePluginConversationObservers(c.BindingID)
+	}
 	return nil
 }
 
 func (s *Service) closePluginConversationObservers(bindingID string) {
+	s.closeConversationObservers(bindingID, "", nil)
+}
+
+func (s *Service) closeConversationObservers(bindingID, conversationID string, threads []string) {
 	s.pluginApprovalsMu.Lock()
 	for key, value := range s.pluginApprovals {
-		if value.authority.BindingID == bindingID {
+		if value.authority.BindingID == bindingID && (conversationID == "" || slices.Contains(threads, key.Thread)) {
 			delete(s.pluginApprovals, key)
 		}
 	}
 	for key, value := range s.pluginApprovalReviews {
-		if value.scope.BindingID == bindingID {
+		if value.scope.BindingID == bindingID && (conversationID == "" || value.scope.ConversationID == conversationID) {
 			delete(s.pluginApprovalReviews, key)
 		}
 	}
@@ -234,7 +244,7 @@ func (s *Service) closePluginConversationObservers(bindingID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, sub := range s.flowerLiveSubscribers {
-		if scope, scoped := pluginScope(sub.observerContext); scoped && scope.BindingID == bindingID {
+		if scope, scoped := pluginScope(sub.observerContext); scoped && scope.BindingID == bindingID && (conversationID == "" || scope.ConversationID == conversationID) {
 			closeFlowerLiveSubscriberLocked(s, sub, flowerLiveSubscriberCloseRuntime)
 		}
 	}

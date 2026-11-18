@@ -106,6 +106,14 @@ func (s *Service) pluginConfigurationContext(ctx context.Context, meta *session.
 }
 
 func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *session.Meta, scope PluginFlowerConfigurationScope) (PluginFlowerConfiguration, error) {
+	if s.temporaryParent == nil && strings.HasPrefix(scope.ConversationID, "pft_") {
+		child, release, err := s.temporaryDialog(ctx, meta, scope)
+		if err != nil {
+			return PluginFlowerConfiguration{}, err
+		}
+		defer release()
+		return child.GetPluginFlowerConfiguration(ctx, meta, scope)
+	}
 	var out PluginFlowerConfiguration
 	ctx, binding, err := s.pluginConfigurationContext(ctx, meta, scope)
 	if err != nil {
@@ -169,6 +177,14 @@ func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *sessio
 // UpdatePluginFlowerConfiguration commits exactly one settings area. Updating a
 // role's configuration never changes ordinary Flower defaults or MCP credentials.
 func (s *Service) UpdatePluginFlowerConfiguration(ctx context.Context, meta *session.Meta, patch PluginFlowerConfigurationPatch) (PluginFlowerBinding, error) {
+	if s.temporaryParent == nil && strings.HasPrefix(patch.ConversationID, "pft_") {
+		child, release, err := s.temporaryDialog(ctx, meta, patch.PluginFlowerConfigurationScope)
+		if err != nil {
+			return PluginFlowerBinding{}, err
+		}
+		defer release()
+		return child.UpdatePluginFlowerConfiguration(ctx, meta, patch)
+	}
 	ctx, binding, err := s.pluginConfigurationContext(ctx, meta, patch.PluginFlowerConfigurationScope)
 	if err != nil {
 		return PluginFlowerBinding{}, err

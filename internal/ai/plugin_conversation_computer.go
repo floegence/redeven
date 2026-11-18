@@ -20,6 +20,14 @@ type PluginFlowerComputerRequest struct {
 }
 
 func (s *Service) ConfigurePluginFlowerComputer(ctx context.Context, meta *session.Meta, in PluginFlowerComputerRequest) (any, error) {
+	if s.temporaryParent == nil && strings.HasPrefix(in.ConversationID, "pft_") {
+		child, release, err := s.temporaryDialog(ctx, meta, in.PluginFlowerConfigurationScope)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		return child.ConfigurePluginFlowerComputer(ctx, meta, in)
+	}
 	ctx, binding, err := s.pluginConfigurationContext(ctx, meta, in.PluginFlowerConfigurationScope)
 	if err != nil {
 		return nil, err

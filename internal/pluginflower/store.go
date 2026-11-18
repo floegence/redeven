@@ -55,6 +55,7 @@ type Conversation struct {
 
 type Store struct {
 	db         *sql.DB
+	bindings   *Store // live binding authority for a temporary conversation store
 	mu         sync.Mutex
 	operations map[string]*bindingLock
 }
@@ -79,8 +80,8 @@ var schemaStatements = []string{
 const bindingColumns = `id,owner_user,owner_env,installation,object_key,profile_id,fingerprint,profile_json,context_json,grants_json,revision,lifecycle,created_at,updated_at`
 const conversationColumns = `id,binding_id,conversation_key,thread_id,request_key,source_thread_id,source_item_id,fork_request_id,creation_json,revision,lifecycle,created_at,updated_at`
 
-func Open(path string) (*Store, error) {
-	spec := sqliteutil.Spec{Kind: "redeven_plugin_flower", CurrentVersion: 1, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000", "PRAGMA foreign_keys=ON"}, ValidateExisting: verifySchema, Verify: verifySchema, Initialize: func(tx *sql.Tx) error {
+func storeSchema() sqliteutil.Spec {
+	return sqliteutil.Spec{Kind: "redeven_plugin_flower", CurrentVersion: 1, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000", "PRAGMA foreign_keys=ON"}, ValidateExisting: verifySchema, Verify: verifySchema, Initialize: func(tx *sql.Tx) error {
 		for _, statement := range schemaStatements {
 			if _, err := tx.Exec(statement); err != nil {
 				return err
@@ -88,6 +89,29 @@ func Open(path string) (*Store, error) {
 		}
 		return nil
 	}}
+}
+
+// Temporary keeps conversation membership, drafts and the outbox private to
+// this store. The foreign-key anchor never owns or authorizes a binding.
+func (s *Store) Temporary(ctx context.Context, owner Owner, binding string) (*Store, error) {
+	b, err := s.Get(ctx, owner, binding)
+	if err != nil {
+		return nil, err
+	}
+	db, err := sqliteutil.OpenMemory(storeSchema())
+	if err != nil {
+		return nil, err
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO bindings(id,owner_user,owner_env,installation,object_key,profile_id,fingerprint,profile_json,revision,lifecycle,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'{}',1,'active',0,0)`, b.ID, owner.User, owner.Environment, owner.Installation, b.ObjectKey, b.ProfileID, b.Fingerprint)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return &Store{db: db, bindings: s, operations: map[string]*bindingLock{}}, nil
+}
+
+func Open(path string) (*Store, error) {
+	spec := storeSchema()
 	if _, err := sqliteutil.Inspect(path, spec); err != nil {
 		return nil, err
 	}
@@ -186,6 +210,9 @@ func canonicalObject(raw json.RawMessage, maximum int) ([]byte, error) {
 }
 
 func (s *Store) Get(ctx context.Context, owner Owner, id string) (Binding, error) {
+	if s.bindings != nil {
+		return s.bindings.Get(ctx, owner, id)
+	}
 	if !owner.valid() {
 		return Binding{}, ErrUnavailable
 	}
@@ -293,6 +320,9 @@ func (s *Store) SetContext(ctx context.Context, owner Owner, id string, expected
 // SetGrants is called only after trusted host configuration. Plugin-provided
 // profile data never reaches this method as an authorization decision.
 func (s *Store) SetGrants(ctx context.Context, owner Owner, id string, expected int64, value json.RawMessage) (Binding, error) {
+	if s.bindings != nil {
+		return s.bindings.SetGrants(ctx, owner, id, expected, value)
+	}
 	return s.updateJSON(ctx, owner, id, expected, "grants_json", value)
 }
 func (s *Store) updateJSON(ctx context.Context, owner Owner, id string, expected int64, column string, value json.RawMessage) (Binding, error) {
@@ -394,7 +424,11 @@ func (s *Store) reserveConversation(ctx context.Context, owner Owner, bindingID,
 	if !errors.Is(err, ErrUnavailable) {
 		return Conversation{}, err
 	}
-	id, err := newID("pfc_")
+	prefix := "pfc_"
+	if s.bindings != nil {
+		prefix = "pft_"
+	}
+	id, err := newID(prefix)
 	if err != nil {
 		return Conversation{}, err
 	}
@@ -500,6 +534,9 @@ func (s *Store) ThreadOwner(ctx context.Context, thread string) (Binding, Conver
 		return Binding{}, Conversation{}, err
 	}
 	b, err := scanBinding(s.db.QueryRowContext(ctx, `SELECT `+bindingColumns+` FROM bindings WHERE id=?`, c.BindingID))
+	if err == nil && s.bindings != nil {
+		b, err = s.bindings.Get(ctx, b.Owner, b.ID)
+	}
 	return b, c, err
 }
 

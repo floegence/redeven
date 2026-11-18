@@ -14,17 +14,18 @@ import (
 // attachment identity, integrity, staging, idempotency and persisted files.
 // Losing this buffer never creates a turn or adopts another upload.
 type pluginUploadTransport struct {
-	owner     pluginflower.Owner
-	bindingID string
-	input     pluginUploadBegin
-	data      []byte
-	expires   time.Time
-	finishing bool
-	result    *UploadResponse
-	cancel    context.CancelFunc
-	timer     *time.Timer
-	deadline  time.Time
-	validate  func(context.Context) error
+	owner          pluginflower.Owner
+	bindingID      string
+	conversationID string
+	input          pluginUploadBegin
+	data           []byte
+	expires        time.Time
+	finishing      bool
+	result         *UploadResponse
+	cancel         context.CancelFunc
+	timer          *time.Timer
+	deadline       time.Time
+	validate       func(context.Context) error
 }
 type pluginUploadScope struct {
 	ScopeID    string `json:"staging_scope_id"`
@@ -93,6 +94,9 @@ func (s *Service) beginPluginUpload(ctx context.Context, c pluginClientScope, in
 		s.pluginUploads = map[string]*pluginUploadTransport{}
 	}
 	stream := &pluginUploadTransport{owner: c.owner, bindingID: c.bindingID, input: in}
+	if scope, ok := pluginScope(ctx); ok {
+		stream.conversationID = scope.ConversationID
+	}
 	if authority, ok := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority); ok {
 		stream.deadline = authority.Source.Quota.ExpiresAt
 		stream.validate = func(check context.Context) error {
@@ -186,13 +190,16 @@ func (s *Service) abortPluginUpload(c pluginClientScope, id string) error {
 	return nil
 }
 func (s *Service) closePluginUploads(bindingID string) {
+	s.closeConversationUploads(bindingID, "")
+}
+func (s *Service) closeConversationUploads(bindingID, conversationID string) {
 	s.pluginUploadsMu.Lock()
 	defer s.pluginUploadsMu.Unlock()
 	if bindingID == "" {
 		s.pluginUploadsClosed = true
 	}
 	for id, stream := range s.pluginUploads {
-		if bindingID == "" || stream.bindingID == bindingID {
+		if bindingID == "" || stream.bindingID == bindingID && (conversationID == "" || stream.conversationID == conversationID) {
 			s.removePluginUploadLocked(id, stream)
 		}
 	}

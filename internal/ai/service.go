@@ -17,6 +17,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	flstorage "github.com/floegence/floret/v7/storage"
 	"github.com/floegence/redeven/internal/ai/agentplugins"
 	contextadapter "github.com/floegence/redeven/internal/ai/context/adapter"
 	contextmodel "github.com/floegence/redeven/internal/ai/context/model"
@@ -69,6 +70,7 @@ type Options struct {
 	BuildVersion           string
 	DeferExecution         bool
 	skipStorageMaintenance bool
+	temporaryParent        *Service
 
 	AgentHomeDir                  string
 	Shell                         string
@@ -130,6 +132,9 @@ type Service struct {
 	platformHTTPTransport  func() (http.RoundTripper, error)
 	pluginCreation         *plugincreation.Service
 	pluginFlower           *pluginflower.Store
+	temporaryParent        *Service
+	temporaryMu            sync.Mutex
+	temporaryWindows       map[temporaryWindowKey]*temporaryWindow
 	pluginFlowerHost       PluginFlowerHost
 	pluginExecutionWatches map[string]*pluginExecutionWatch // guarded by mu
 	pluginApprovalsMu      sync.Mutex
@@ -393,9 +398,14 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	if err := storagecontract.CheckSkillsPlacement(opts.StateDir); err != nil {
 		return nil, err
 	}
-	mcpManager, err := openMCPManager(opts.StateDir)
-	if err != nil {
-		return nil, err
+	var extensions *mcpManager
+	if parent := opts.temporaryParent; parent != nil {
+		extensions = parent.mcpManager
+	} else {
+		extensions, err = openMCPManager(opts.StateDir)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	logger := opts.Logger
@@ -421,28 +431,51 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		persistTO = defaultPersistOpTimeout
 	}
 
-	floretStorePath, err := floretThreadStorePath(opts.StateDir)
-	if err != nil {
-		return nil, err
+	var floretBootstrap *floretBootstrapResult
+	if opts.temporaryParent != nil {
+		var host *flruntime.Host
+		host, err = flruntime.Open(ctx, flruntime.Options{Storage: flstorage.Memory(), EnableParentEvents: true, DeferExecution: true})
+		if err == nil {
+			floretBootstrap, err = configureFloretRuntime(host)
+			if err != nil {
+				err = errors.Join(err, host.Shutdown(context.Background()))
+			}
+		}
+	} else {
+		var path string
+		path, err = floretThreadStorePath(opts.StateDir)
+		if err == nil {
+			floretBootstrap, err = openFloretRuntime(ctx, path, opts.StoreStartupProgress, logger, opts.StoreStartupWorkProgress)
+		}
 	}
-	floretBootstrap, err := openFloretRuntime(ctx, floretStorePath, opts.StoreStartupProgress, logger, opts.StoreStartupWorkProgress)
 	if err != nil {
 		return nil, err
 	}
 	threadsPath := filepath.Join(storagecontract.LocationPath(strings.TrimSpace(opts.StateDir), "flower"), "threads.sqlite")
-	ts, err := threadstore.OpenWithPendingInputMigration(
-		ctx,
-		threadsPath,
-		newPendingInputMigrationHandler(floretBootstrap.threadRuntime, floretBootstrap.effects),
-	)
+	var ts *threadstore.Store
+	if opts.temporaryParent != nil {
+		ts, err = threadstore.OpenMemory()
+	} else {
+		ts, err = threadstore.OpenWithPendingInputMigration(
+			ctx,
+			threadsPath,
+			newPendingInputMigrationHandler(floretBootstrap.threadRuntime, floretBootstrap.effects),
+		)
+	}
 	if err != nil {
 		return nil, errors.Join(flowerStorageError("product", "migrating", err), flowerGenerationCloseError(floretBootstrap.close()))
 	}
-	readPath, err := threadreadstate.PreparePath(ctx, opts.StateDir)
-	if err != nil {
-		return nil, errors.Join(flowerStorageError("read_state", "migrating", err), flowerGenerationCloseError(errors.Join(ts.Close(), floretBootstrap.close())))
+	var reads *threadreadstate.Store
+	if opts.temporaryParent != nil {
+		reads, err = threadreadstate.OpenMemory()
+	} else {
+		var readPath string
+		readPath, err = threadreadstate.PreparePath(ctx, opts.StateDir)
+		if err != nil {
+			return nil, errors.Join(flowerStorageError("read_state", "migrating", err), flowerGenerationCloseError(errors.Join(ts.Close(), floretBootstrap.close())))
+		}
+		reads, err = threadreadstate.Open(readPath)
 	}
-	reads, err := threadreadstate.Open(readPath)
 	if err != nil {
 		return nil, errors.Join(flowerStorageError("read_state", "migrating", err), flowerGenerationCloseError(errors.Join(ts.Close(), floretBootstrap.close())))
 	}
@@ -477,6 +510,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		buildVersion:          strings.TrimSpace(opts.BuildVersion),
 		pluginCreation:        opts.PluginCreation,
 		pluginFlower:          opts.PluginFlower,
+		temporaryParent:       opts.temporaryParent,
 		pluginFlowerHost:      opts.PluginFlowerHost,
 		tessiven:              opts.Tessiven, tessivenResources: opts.TessivenResources,
 		activateFloret:                  floretBootstrap.activate,
@@ -526,47 +560,54 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		orphanCanonicalRootIDs:          make(map[string]struct{}),
 		capabilityResolver:              capabilityResolver,
 		skillManager:                    newSkillManager(agentHomeDir, strings.TrimSpace(opts.StateDir)),
-		mcpManager:                      mcpManager,
+		mcpManager:                      extensions,
 		flowerReadStateCleaner:          opts.FlowerReadStateCleaner,
 		lifecycleCtx:                    lifecycleCtx,
 		lifecycleCancel:                 lifecycleCancel,
 	}
-	svc.mcpManager.oauth = mcpauth.New(lifecycleCtx)
-	mcpManager.resolveWorkspace = func(path string) (string, error) {
-		svc.mu.Lock()
-		scope := svc.scope
-		svc.mu.Unlock()
-		resolved, err := scope.Resolve(path, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true, ForWrite: true})
-		return resolved.RealAbs, err
-	}
-	catalogRoot := strings.TrimSpace(opts.ModelCatalogDir)
-	if catalogRoot == "" {
-		catalogRoot = filepath.Join(opts.StateDir, "runtime", "model-catalog")
-	}
-	svc.modelCatalogs = newModelCatalogManager(catalogRoot, resolveProviderKey, svc.discoverProviderCatalog, svc.publishModelDirectoryChanged)
-	svc.modelCatalogs.configure(opts.Config)
-	if svc.chatGPT != nil {
-		svc.accountUnsubscribe = svc.chatGPT.Subscribe(func(string) { svc.publishModelDirectoryChanged() })
-	}
-	// Keep the scheduler alive for the service lifetime. It remains idle while
-	// automatic updates are disabled, and a later settings change can therefore
-	// take effect without restarting the service.
-	svc.serviceWorkers.Add(1)
-	go func() { defer svc.serviceWorkers.Done(); svc.modelCatalogs.run(lifecycleCtx) }()
-	if opts.ModelCatalogDir != "" {
-		svc.serviceWorkers.Add(1)
-		go func() { defer svc.serviceWorkers.Done(); svc.runPlatformModelCatalogs(lifecycleCtx) }()
-	}
-	// Restore staging owns conversation storage only. Environment extension
-	// configuration and credentials stay in the live runtime state directory.
-	if !opts.skipStorageMaintenance {
-		if err := svc.initializeAgentPlugins(); err != nil {
-			_ = svc.Close()
-			return nil, err
+	if parent := opts.temporaryParent; parent != nil {
+		svc.skillManager = parent.skillManager
+		svc.agentPlugins = parent.agentPlugins
+		svc.desktopModelSource = parent.desktopModelSource
+		svc.modelCatalogs = parent.modelCatalogs
+	} else {
+		svc.mcpManager.oauth = mcpauth.New(lifecycleCtx)
+		extensions.resolveWorkspace = func(path string) (string, error) {
+			svc.mu.Lock()
+			scope := svc.scope
+			svc.mu.Unlock()
+			resolved, err := scope.Resolve(path, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true, ForWrite: true})
+			return resolved.RealAbs, err
 		}
+		catalogRoot := strings.TrimSpace(opts.ModelCatalogDir)
+		if catalogRoot == "" {
+			catalogRoot = filepath.Join(opts.StateDir, "runtime", "model-catalog")
+		}
+		svc.modelCatalogs = newModelCatalogManager(catalogRoot, resolveProviderKey, svc.discoverProviderCatalog, svc.publishModelDirectoryChanged)
+		svc.modelCatalogs.configure(opts.Config)
+		if svc.chatGPT != nil {
+			svc.accountUnsubscribe = svc.chatGPT.Subscribe(func(string) { svc.publishModelDirectoryChanged() })
+		}
+		// Keep the scheduler alive for the service lifetime. It remains idle while
+		// automatic updates are disabled, and a later settings change can therefore
+		// take effect without restarting the service.
+		svc.serviceWorkers.Add(1)
+		go func() { defer svc.serviceWorkers.Done(); svc.modelCatalogs.run(lifecycleCtx) }()
+		if opts.ModelCatalogDir != "" {
+			svc.serviceWorkers.Add(1)
+			go func() { defer svc.serviceWorkers.Done(); svc.runPlatformModelCatalogs(lifecycleCtx) }()
+		}
+		// Restore staging owns conversation storage only. Environment extension
+		// configuration and credentials stay in the live runtime state directory.
+		if !opts.skipStorageMaintenance {
+			if err := svc.initializeAgentPlugins(); err != nil {
+				_ = svc.Close()
+				return nil, err
+			}
+		}
+		svc.skillManager.mcpManager = extensions
 	}
-	svc.skillManager.mcpManager = mcpManager
-	if computer, ok := opts.TargetToolExecutor.(*ComputerUseRuntime); ok {
+	if computer, ok := opts.TargetToolExecutor.(*ComputerUseRuntime); ok && opts.temporaryParent == nil {
 		svc.toolMedia = computer.media
 		computer.mu.Lock()
 		computer.bindings = ts
@@ -591,7 +632,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	)
 	svc.terminalProcesses = newTerminalProcessManager()
 	svc.terminalProcesses.SetWorkloadAdmission(opts.WorkloadAdmission)
-	if svc.skillManager != nil {
+	if svc.skillManager != nil && opts.temporaryParent == nil {
 		svc.skillManager.Discover()
 	}
 	svc.typedSendOps = make(map[string]*typedSendOperation)
@@ -650,6 +691,7 @@ func (s *Service) closeService() error {
 	s.maintenanceStopCh = nil
 	s.maintenanceDoneCh = nil
 	s.mu.Unlock()
+	s.closeTemporaryWindows()
 	var suspendErr error
 	if s.suspendFloret != nil {
 		suspendErr = s.suspendFloret(context.Background())
@@ -658,7 +700,7 @@ func (s *Service) closeService() error {
 	if lifecycleCancel != nil {
 		lifecycleCancel()
 	}
-	if s.mcpManager != nil && s.mcpManager.oauth != nil {
+	if s.temporaryParent == nil && s.mcpManager != nil && s.mcpManager.oauth != nil {
 		s.mcpManager.oauth.Close()
 	}
 	if summaryPublisher != nil {
@@ -677,7 +719,7 @@ func (s *Service) closeService() error {
 		closeCancel()
 	}
 	var targetCloseErr error
-	if closer, ok := targetExecutor.(interface{ Close() error }); ok {
+	if closer, ok := targetExecutor.(interface{ Close() error }); ok && s.temporaryParent == nil {
 		targetCloseErr = closer.Close()
 	}
 	if maintenanceStopCh != nil {
@@ -705,7 +747,7 @@ func (s *Service) closeService() error {
 		readCloseErr = s.readState.Close()
 	}
 	var pluginCloseErr error
-	if s.agentPlugins != nil {
+	if s.agentPlugins != nil && s.temporaryParent == nil {
 		pluginCloseErr = s.agentPlugins.Close()
 	}
 	for _, ext := range s.workflowExtensions {

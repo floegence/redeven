@@ -13,6 +13,9 @@ type bindingLock struct {
 // Lock orders canonical admission against profile changes and deletion. It
 // covers only admission; it is never held during model or tool execution.
 func (s *Store) Lock(ctx context.Context, owner Owner, id string) (func(), error) {
+	if s.bindings != nil {
+		return s.bindings.Lock(ctx, owner, id)
+	}
 	if _, err := s.Get(ctx, owner, id); err != nil {
 		return nil, err
 	}

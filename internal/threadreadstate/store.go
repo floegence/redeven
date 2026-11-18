@@ -43,6 +43,14 @@ func Open(path string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
+func OpenMemory() (*Store, error) {
+	db, err := sqliteutil.OpenMemory(schemaSpec())
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}
+
 func (s *Store) Close() error {
 	if s == nil || s.db == nil {
 		return nil

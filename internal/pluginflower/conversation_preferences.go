@@ -19,6 +19,9 @@ type ConversationPreferences struct {
 }
 
 func (s *Store) ConversationPreferences(ctx context.Context, owner Owner, binding string) (ConversationPreferences, error) {
+	if s.bindings != nil {
+		return s.bindings.ConversationPreferences(ctx, owner, binding)
+	}
 	out := ConversationPreferences{ReasoningByModel: map[string]config.AIReasoningSelection{}}
 	if err := s.draftBinding(ctx, owner, binding); err != nil {
 		return out, err
@@ -36,6 +39,9 @@ func (s *Store) ConversationPreferences(ctx context.Context, owner Owner, bindin
 }
 
 func (s *Store) SaveConversationPreferences(ctx context.Context, owner Owner, binding string, expected int64, next ConversationPreferences) (ConversationPreferences, error) {
+	if s.bindings != nil {
+		return s.bindings.SaveConversationPreferences(ctx, owner, binding, expected, next)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current, err := s.ConversationPreferences(ctx, owner, binding)

@@ -1,0 +1,260 @@
+package ai
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redevplugin/v3/pkg/capability"
+)
+
+func TestTemporaryConversationSlowTurnContinuityAndCancellation(t *testing.T) {
+	ctx := t.Context()
+	entered := make(chan struct{}, 1)
+	cancelled := make(chan struct{}, 1)
+	release := make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var body map[string]any
+		_ = json.Unmarshal(raw, &body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		flush := w.(http.Flusher)
+		if len(extractOpenAIToolNames(body)) == 0 {
+			writeDeepSeekIntegrationTextResponse(w, flush, "title", "Board")
+			return
+		}
+		if bytes.Contains(raw, []byte("END-THIS-GAME")) {
+			if !bytes.Contains(raw, []byte("MOVE-AT-D4")) {
+				t.Error("second turn lost the opponent's previous answer")
+			}
+			entered <- struct{}{}
+			select {
+			case <-r.Context().Done():
+				cancelled <- struct{}{}
+			case <-release:
+			}
+			return
+		}
+		if bytes.Contains(raw, []byte("FIRST-BOARD-PRIVATE")) {
+			select {
+			case <-time.After(31 * time.Second):
+			case <-r.Context().Done():
+				return
+			}
+			writeDeepSeekIntegrationTextResponse(w, flush, "first", "MOVE-AT-D4")
+			return
+		}
+		writeDeepSeekIntegrationTextResponse(w, flush, "new", "new game")
+	}))
+	defer provider.Close()
+	defer close(release)
+	store, err := pluginflower.Open(filepath.Join(t.TempDir(), "bindings.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	s := newSendTurnTestServiceWithActivation(t, false, func(o *Options) {
+		o.PluginFlower = store
+		o.PluginFlowerHost = &pluginFlowerTestHost{}
+		o.Config = &config.AIConfig{CurrentModelID: "test/deepseek-flash", Providers: []config.AIProvider{{ID: "test", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}}}
+		o.ResolveProviderAPIKey = func(string) (string, bool, error) { return "fixture", true, nil }
+		o.ProviderRequestTimeoutPolicy.MaxAttemptDuration = time.Minute
+		o.ProviderRequestTimeoutPolicy.FirstOutputTimeout = time.Minute
+		o.ProviderRequestTimeoutPolicy.IdleTimeout = time.Minute
+	})
+	meta := testSendTurnMeta()
+	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "game"}
+	b, e := store.Bind(ctx, owner, "board", "opponent", "release", json.RawMessage(`{"id":"opponent","instructions":"Play","methods":[]}`), 0)
+	if e != nil {
+		t.Fatal(e)
+	}
+	life, end := context.WithCancel(ctx)
+	defer end()
+	call := func(method string, args map[string]any) (any, error) {
+		args["binding_id"] = b.ID
+		src := capability.ExecutionBinding{InvocationID: "demo-" + method, SurfaceInstanceID: "browser", BridgeChannelID: "gateway", PluginInstanceID: "game", ActiveFingerprint: "release", TargetMethod: "agent.conversation." + method, Effect: capability.EffectExecute}
+		return s.InvokePluginFlowerSurface(ctx, meta, capability.Invocation{Execution: capability.ExecutionContext{ExecutionBinding: src}, Arguments: args}, life)
+	}
+	opened, e := call("open", map[string]any{"key": "board", "lifetime": "temporary"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	id := opened.(PluginFlowerConversation).ID
+	send := func(req, text string) {
+		start := time.Now()
+		if _, e := call("send", map[string]any{"conversation_id": id, "request_id": req, "text": text}); e != nil {
+			t.Fatal(e)
+		}
+		if time.Since(start) > 5*time.Second {
+			t.Fatal("send waited for model completion")
+		}
+	}
+	send("first", "FIRST-BOARD-PRIVATE")
+	deadline := time.Now().Add(time.Minute)
+	after := ""
+	seen := false
+	for time.Now().Before(deadline) {
+		out, e := call("events.read", map[string]any{"conversation_id": id, "after": after})
+		if e != nil {
+			t.Fatal(e)
+		}
+		raw, _ := json.Marshal(out)
+		var page struct{ Events []PluginFlowerEvent }
+		_ = json.Unmarshal(raw, &page)
+		for _, event := range page.Events {
+			after = event.Cursor
+			seen = seen || strings.Contains(event.DetailsJSON, "MOVE-AT-D4")
+		}
+		if seen {
+			break
+		}
+	}
+	if !seen {
+		t.Fatal("slow response did not arrive")
+	}
+	send("second", "END-THIS-GAME")
+	select {
+	case <-entered:
+	case <-time.After(8 * time.Second):
+		t.Fatal("second request was not dispatched")
+	}
+	if _, e = call("close", map[string]any{"conversation_id": id}); e != nil {
+		t.Fatal(e)
+	}
+	select {
+	case <-cancelled:
+	case <-time.After(8 * time.Second):
+		t.Fatal("closing did not cancel provider request")
+	}
+	if v, e := call("open", map[string]any{"key": "board", "lifetime": "temporary"}); e != nil || v.(PluginFlowerConversation).ID == id {
+		t.Fatalf("fresh game: %v %v", v, e)
+	}
+	if e = filepath.WalkDir(s.stateDir, func(path string, d os.DirEntry, e error) error {
+		if e != nil || d.IsDir() {
+			return e
+		}
+		if !strings.Contains(path, "sqlite") {
+			return nil
+		}
+		raw, e := os.ReadFile(path)
+		if e == nil && (bytes.Contains(raw, []byte("FIRST-BOARD-PRIVATE")) || bytes.Contains(raw, []byte("MOVE-AT-D4"))) {
+			return fmt.Errorf("conversation content persisted in %s", path)
+		}
+		return e
+	}); e != nil {
+		t.Fatal(e)
+	}
+}
+
+func TestTemporaryConversationWindowIsolationAndRetirement(t *testing.T) {
+	ctx := t.Context()
+	meta := testSendTurnMeta()
+	store, err := pluginflower.Open(filepath.Join(t.TempDir(), "bindings.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	s := newSendTurnTestServiceWithActivation(t, false, func(o *Options) { o.PluginFlower = store; o.PluginFlowerHost = &pluginFlowerTestHost{} })
+	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "game"}
+	b, err := store.Bind(ctx, owner, "game", "opponent", "release", json.RawMessage(`{"id":"opponent","instructions":"Play","methods":[]}`), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, closeA := context.WithCancel(ctx)
+	defer closeA()
+	other, closeOther := context.WithCancel(ctx)
+	defer closeOther()
+	call := func(life context.Context, surface, method string, args map[string]any) (any, error) {
+		args["binding_id"] = b.ID
+		src := capability.ExecutionBinding{SurfaceInstanceID: surface, BridgeChannelID: surface + "-bridge", PluginInstanceID: "game", ActiveFingerprint: "release", TargetMethod: "agent.conversation." + method}
+		if method == "client.read" || method == "get" || method == "events.read" {
+			src.Effect = capability.EffectRead
+		}
+		return s.InvokePluginFlowerSurface(ctx, meta, capability.Invocation{Execution: capability.ExecutionContext{ExecutionBinding: src}, Arguments: args}, life)
+	}
+	open := func(life context.Context, surface string) string {
+		v, e := call(life, surface, "open", map[string]any{"key": "board", "lifetime": "temporary"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		snapshot := v.(PluginFlowerConversation)
+		if snapshot.Lifetime != "temporary" {
+			t.Fatal(snapshot)
+		}
+		return snapshot.ID
+	}
+	first := open(a, "a")
+	sibling, e := call(a, "a", "open", map[string]any{"key": "other-board", "lifetime": "temporary"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	siblingID := sibling.(PluginFlowerConversation).ID
+	live := func(op, id, input string) string {
+		t.Helper()
+		out, e := call(a, "a", "client.read", map[string]any{"operation": "live." + op, "protocol": PluginFlowerClientProtocol, "conversation_id": id, "input_json": input})
+		if e != nil {
+			t.Fatalf("live.%s(%s, %s): %v", op, id, input, e)
+		}
+		return out.(map[string]any)["output_json"].(string)
+	}
+	reader := live("attach", siblingID, "{}")
+	if open(a, "a") != first {
+		t.Fatal("same game lost")
+	}
+	second := open(other, "b")
+	if second == first {
+		t.Fatal("cross-window game")
+	}
+	args := map[string]any{"conversation_id": first}
+	if _, e := call(other, "b", "get", args); !errors.Is(e, ErrPluginConversationClosed) {
+		t.Fatalf("cross-window get: %v", e)
+	}
+	if _, e := call(a, "a", "events.read", args); e != nil {
+		t.Fatal(e)
+	}
+	for range 2 {
+		if _, e := call(a, "a", "close", args); e != nil {
+			t.Fatal(e)
+		}
+	}
+	frame := live("next", siblingID, reader)
+	if strings.Contains(frame, `"reset"`) {
+		reader = live("attach", siblingID, "{}")
+		frame = live("next", siblingID, reader)
+	}
+	if !strings.Contains(frame, "data") {
+		t.Fatal("sibling observer stopped")
+	}
+	live("detach", siblingID, reader)
+	if open(a, "a") == first {
+		t.Fatal("retired ID reused")
+	}
+	if _, e := call(a, "a", "get", args); !errors.Is(e, ErrPluginConversationClosed) {
+		t.Fatal(e)
+	}
+	closeA()
+	if _, e := call(a, "a", "open", map[string]any{"key": "board", "lifetime": "temporary"}); !errors.Is(e, ErrPluginConversationClosed) {
+		t.Fatal(e)
+	}
+	if open(other, "b") != second {
+		t.Fatal("unrelated window was closed")
+	}
+	if rows, _, e := store.ConversationPage(ctx, owner, b.ID, "", false, 50); e != nil || len(rows) > 0 {
+		t.Fatalf("persisted plugin history %v %v", rows, e)
+	}
+	if rows, e := s.ListThreads(ctx, meta, 50, ""); e != nil || len(rows.Threads) != 0 {
+		t.Fatalf("persisted threads %v %v", rows, e)
+	}
+}

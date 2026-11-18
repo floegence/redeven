@@ -145,13 +145,31 @@ func (r *ComputerUseRuntime) targetBindings() ComputerTargetBindingStore {
 	return r.bindings
 }
 
+// The shared computer runtime must use the calling Flower host's thread store.
+// Only a host-created context can override its normal durable binding store.
+type computerStoreKey struct{}
+
+func withComputerStore(ctx context.Context, store ComputerTargetBindingStore) context.Context {
+	if store == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, computerStoreKey{}, store)
+}
+
+func (r *ComputerUseRuntime) computerStore(ctx context.Context) ComputerTargetBindingStore {
+	if store, ok := ctx.Value(computerStoreKey{}).(ComputerTargetBindingStore); ok {
+		return store
+	}
+	return r.targetBindings()
+}
+
 func (r *ComputerUseRuntime) ResolveTargetForThread(ctx context.Context, threadID, alias string) (TargetDescriptor, error) {
 	alias = strings.TrimSpace(alias)
 	if strings.HasPrefix(alias, "candidate-") {
 		return TargetDescriptor{}, &targetToolPolicyError{code: "invalid_computer_arguments", repairAction: "select_computer_candidate"}
 	}
 	if strings.TrimSpace(threadID) != "" && (alias == "" || alias == "current") {
-		bindings := r.targetBindings()
+		bindings := r.computerStore(ctx)
 		if bindings == nil {
 			return TargetDescriptor{}, errors.New("computer target binding store is unavailable")
 		}
@@ -177,7 +195,7 @@ func (r *ComputerUseRuntime) ResolveTargetForThread(ctx context.Context, threadI
 // effect. Storage failure must not discard the result of an already executed
 // action or invite its replay. A failed effect retains the selected target.
 func (r *ComputerUseRuntime) BindThreadTarget(ctx context.Context, threadID, targetID string) error {
-	bindings := r.targetBindings()
+	bindings := r.computerStore(ctx)
 	if bindings == nil {
 		return errors.New("computer target binding store is unavailable")
 	}

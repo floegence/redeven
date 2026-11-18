@@ -18,6 +18,7 @@ import (
 )
 
 type PluginFlowerConversation struct {
+	Lifetime string `json:"lifetime,omitempty"`
 	ID       string `json:"conversation_id"`
 	Key      string `json:"key"`
 	Title    string `json:"title"`
@@ -149,6 +150,9 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 	}
 	switch method {
 	case "agent.conversation.open":
+		if text("lifetime") == "temporary" && s.temporaryParent == nil {
+			return nil, ErrPluginConversationClosed
+		}
 		c, _, err := s.OpenPluginConversation(ctx, meta, owner, bindingID, text("key"), text("title"))
 		if err != nil {
 			return nil, err
@@ -199,6 +203,16 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 		return nil, err
 	}
 	switch method {
+	case "agent.conversation.close":
+		if s.temporaryParent == nil {
+			return nil, pluginflower.ErrInvalid
+		}
+		return pluginEmpty{}, s.DeletePluginConversation(ctx, meta, owner, bindingID, c.ID, c.Revision)
+	case "agent.conversation.events.read":
+		if s.temporaryParent == nil {
+			return nil, pluginflower.ErrInvalid
+		}
+		return s.readTemporaryEvents(ctx, meta, owner, c, source, text("after"))
 	case "agent.conversation.get":
 		return s.pluginFlowerConversationView(ctx, meta, c)
 	case "agent.conversation.update":
@@ -312,7 +326,11 @@ func (s *Service) pluginFlowerConversationView(ctx context.Context, meta *sessio
 	case "failed", "timed_out":
 		state = "failed"
 	}
-	return PluginFlowerConversation{ID: c.ID, Key: c.Key, Title: view.Title, Archived: c.Lifecycle == "archived", Revision: c.Revision, State: state}, nil
+	out := PluginFlowerConversation{ID: c.ID, Key: c.Key, Title: view.Title, Archived: c.Lifecycle == "archived", Revision: c.Revision, State: state}
+	if s.temporaryParent != nil {
+		out.Lifetime = "temporary"
+	}
+	return out, nil
 }
 func (s *Service) pluginFlowerReceipt(ctx context.Context, c pluginflower.Conversation, requestID string) (PluginFlowerReceipt, error) {
 	out := PluginFlowerReceipt{RequestID: requestID, ConversationID: c.ID, State: "unknown"}

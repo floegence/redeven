@@ -279,6 +279,8 @@ type flowerLiveCurrentEncodingDiagnostics struct {
 }
 
 type flowerLiveSubscriber struct {
+	reader             *FlowerLiveStreamSubscription
+	parkedEvents       *temporaryEventCursor // guarded by Service.mu
 	namespacePublicID  string
 	history            flowerHistoryInterest
 	subagentHistory    flowerHistoryInterest
@@ -402,12 +404,13 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	// Cancellation owns subscription lifetime even while the transport is not
 	// awaiting Next (for example while a disconnected client is writing).
 	subscriber.observerStop = context.AfterFunc(observerContext, func() { closeFlowerLiveSubscription(s, subscriber) })
+	subscription := &FlowerLiveStreamSubscription{service: s, subscriber: subscriber}
+	subscriber.reader = subscription
 	s.flowerLiveSubscribers[subscriber.id] = subscriber
 	s.flowerLiveSubscribersByEndpoint[endpointID]++
 	s.flowerLiveMetrics.subscriberOpened()
 	s.mu.Unlock()
 
-	subscription := &FlowerLiveStreamSubscription{service: s, subscriber: subscriber}
 	if s.threadsDB != nil {
 		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID)
 		if err == nil && s.pluginCreation != nil {
@@ -1171,6 +1174,10 @@ func closeFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveSub
 	queuedBytes := subscriber.queuedBytes + subscriber.mediaBytes
 	globalBytes := service.flowerLiveQueuedBytes
 	subscriber.closed = true
+	if p := subscriber.parkedEvents; p != nil {
+		p.idle.Stop()
+		subscriber.parkedEvents = nil
+	}
 	if subscriber.observerStop != nil {
 		subscriber.observerStop()
 		subscriber.observerStop = nil

@@ -56,10 +56,11 @@ func (r *ComputerUseRuntime) authorizeComputerCall(ctx context.Context, call *Ta
 			return err
 		}
 	}
-	if call.ThreadID == "" || r.targetBindings() == nil {
+	bindings := r.computerStore(ctx)
+	if call.ThreadID == "" || bindings == nil {
 		return ctx.Err()
 	}
-	store, ok := r.targetBindings().(interface {
+	store, ok := bindings.(interface {
 		GetThreadSettingsByCanonicalThreadID(context.Context, string) (*threadstore.ThreadSettings, error)
 		GetComputerAccess(context.Context, string) (ComputerAccess, error)
 	})

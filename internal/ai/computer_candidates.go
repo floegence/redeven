@@ -253,10 +253,11 @@ func (r *ComputerUseRuntime) ComputerTargets(ctx context.Context, call TargetToo
 			return inventory, err
 		}
 	}
-	if call.ThreadID == "" || r.targetBindings() == nil {
+	bindings := r.computerStore(ctx)
+	if call.ThreadID == "" || bindings == nil {
 		return inventory, errors.New("computer discovery requires a thread")
 	}
-	selected, err := r.targetBindings().GetComputerTarget(ctx, call.ThreadID)
+	selected, err := bindings.GetComputerTarget(ctx, call.ThreadID)
 	if err != nil {
 		return inventory, err
 	}

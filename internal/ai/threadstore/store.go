@@ -26,6 +26,14 @@ func Open(path string) (*Store, error) {
 	return open(context.Background(), path, nil)
 }
 
+func OpenMemory() (*Store, error) {
+	db, err := sqliteutil.OpenMemory(threadstoreSchemaSpec())
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}
+
 // OpenWithPendingInputMigration opens the current product store and gives the
 // startup owner one atomic opportunity to convert retired queue inputs into
 // canonical Floret state before their old table is removed.

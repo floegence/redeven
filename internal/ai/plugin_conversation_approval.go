@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
@@ -188,6 +189,14 @@ func (s *Service) pluginApprovalContext(ctx context.Context, meta *session.Meta,
 // PreparePluginFlowerApproval belongs only to the authenticated parent surface.
 // A request selects canonical identities, never native arguments or a plan.
 func (s *Service) PreparePluginFlowerApproval(ctx context.Context, meta *session.Meta, req PluginFlowerApprovalRequest) (PluginFlowerApprovalReview, error) {
+	if s.temporaryParent == nil && strings.HasPrefix(req.ConversationID, "pft_") {
+		child, release, err := s.temporaryDialog(ctx, meta, req.PluginFlowerConfigurationScope)
+		if err != nil {
+			return PluginFlowerApprovalReview{}, err
+		}
+		defer release()
+		return child.PreparePluginFlowerApproval(ctx, meta, req)
+	}
 	ctx, binding, selected, err := s.pluginApprovalContext(ctx, meta, req)
 	if err != nil {
 		return PluginFlowerApprovalReview{}, err
@@ -265,6 +274,14 @@ func (s *Service) PreparePluginFlowerApproval(ctx context.Context, meta *session
 	return result, nil
 }
 func (s *Service) AuthorizePluginFlowerApproval(ctx context.Context, meta *session.Meta, decision PluginFlowerApprovalDecision) error {
+	if s.temporaryParent == nil && strings.HasPrefix(decision.ConversationID, "pft_") {
+		child, release, err := s.temporaryDialog(ctx, meta, decision.PluginFlowerConfigurationScope)
+		if err != nil {
+			return err
+		}
+		defer release()
+		return child.AuthorizePluginFlowerApproval(ctx, meta, decision)
+	}
 	s.pluginApprovalsMu.Lock()
 	review := s.pluginApprovalReviews[decision.ReviewID]
 	s.pluginApprovalsMu.Unlock()

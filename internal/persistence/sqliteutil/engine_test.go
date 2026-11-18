@@ -576,6 +576,32 @@ PRAGMA user_version=1;
 	}
 }
 
+func TestOpenMemoryHasNoBackingFileAndStartsEmpty(t *testing.T) {
+	for range 2 {
+		db, err := OpenMemory(toySpec("window"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var path string
+		var rows, tempStore int
+		if err = db.QueryRow(`SELECT file FROM pragma_database_list WHERE name='main'`).Scan(&path); err != nil || path != "" {
+			t.Fatalf("main file %q: %v", path, err)
+		}
+		if err = db.QueryRow(`PRAGMA temp_store`).Scan(&tempStore); err != nil || tempStore != 2 {
+			t.Fatalf("temp_store %d: %v", tempStore, err)
+		}
+		if err = db.QueryRow(`SELECT count(*) FROM toy_data`).Scan(&rows); err != nil || rows != 0 {
+			t.Fatalf("previous session retained: %d, %v", rows, err)
+		}
+		if _, err = db.Exec(`INSERT INTO toy_data(name) VALUES('private')`); err != nil {
+			t.Fatal(err)
+		}
+		if err = db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func toySpec(kind string) Spec {
 	return Spec{
 		Kind:           kind,

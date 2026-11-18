@@ -282,7 +282,14 @@ func (s *Service) pluginConversationContext(ctx context.Context, meta *session.M
 	if b.Lifecycle == "deleted" {
 		return ctx, b, pluginflower.ErrUnavailable
 	}
-	return context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: bindingID}), b, nil
+	scope := pluginConversationScope{Owner: owner, BindingID: bindingID}
+	if s.temporaryParent != nil {
+		ctx = withComputerStore(ctx, s.snapshotThreadStore())
+	}
+	if previous, ok := pluginScope(ctx); ok && previous.Owner == owner && previous.BindingID == bindingID {
+		scope.ConversationID = previous.ConversationID
+	}
+	return context.WithValue(ctx, pluginConversationScopeKey{}, scope), b, nil
 }
 
 func (s *Service) admitPluginConversation(ctx context.Context, meta *session.Meta, req CreateThreadRequest, threadID string) error {

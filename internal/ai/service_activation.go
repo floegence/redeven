@@ -121,6 +121,10 @@ func (s *Service) Activate(ctx context.Context) error {
 		return err
 	}
 	s.activated = true
+	// Fresh memory stores never need restart recovery or disk maintenance.
+	if s.temporaryParent != nil {
+		return nil
+	}
 	s.mu.Lock()
 	s.maintenanceStopCh = make(chan struct{})
 	s.maintenanceDoneCh = make(chan struct{})

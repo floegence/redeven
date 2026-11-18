@@ -19,6 +19,20 @@ func (s *Service) RevalidatePluginFlowerExecutions(ctx context.Context, installa
 		return nil
 	}
 	s.revalidatePluginUploads(ctx, installation)
+	var failures []error
+	s.temporaryMu.Lock()
+	var windows []*temporaryWindow
+	for _, w := range s.temporaryWindows {
+		if installation == "" || w.key.owner.Installation == installation {
+			w.uses.Add(1)
+			windows = append(windows, w)
+		}
+	}
+	s.temporaryMu.Unlock()
+	for _, w := range windows {
+		failures = append(failures, w.service.RevalidatePluginFlowerExecutions(ctx, installation))
+		w.uses.Done()
+	}
 	// Idle observers are just as authority-bound as active turns. A revocation
 	// must wake a blocked read rather than wait for the next model event.
 	type observer struct {
@@ -46,7 +60,6 @@ func (s *Service) RevalidatePluginFlowerExecutions(ctx context.Context, installa
 	if err != nil {
 		return err
 	}
-	var failures []error
 	for _, root := range roots {
 		binding, _, err := s.pluginThreadOwner(ctx, root.ID.String())
 		if errors.Is(err, pluginflower.ErrUnavailable) {

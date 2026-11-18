@@ -48,12 +48,13 @@ func floretComputerResources(r *run, inv fltools.Invocation[map[string]any]) (re
 	}
 	var target TargetDescriptor
 	var err error
+	ctx := withComputerStore(context.Background(), r.host.computerStore)
 	if resolver, ok := r.targetResolver.(interface {
 		ResolveTargetForThread(context.Context, string, string) (TargetDescriptor, error)
 	}); ok {
-		target, err = resolver.ResolveTargetForThread(context.Background(), string(inv.ThreadID), alias)
+		target, err = resolver.ResolveTargetForThread(ctx, string(inv.ThreadID), alias)
 	} else {
-		target, err = r.targetResolver.ResolveTarget(context.Background(), alias)
+		target, err = r.targetResolver.ResolveTarget(ctx, alias)
 	}
 	if err != nil {
 		if errors.Is(err, errTargetNotRegistered) || errors.Is(err, errTargetAmbiguous) {

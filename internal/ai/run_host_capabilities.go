@@ -34,6 +34,7 @@ type runHostCapabilities struct {
 	saveToolMedia        func(context.Context, TargetToolAttachment, []byte) error
 	readToolMedia        func(context.Context, string) ([]byte, error)
 	terminal             runTerminalHost
+	computerStore        ComputerTargetBindingStore
 }
 
 func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (runHostCapabilities, error) {
@@ -96,8 +97,13 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 	if err != nil {
 		return runHostCapabilities{}, err
 	}
+	var computerStore ComputerTargetBindingStore
+	if s.temporaryParent != nil {
+		computerStore = s.snapshotThreadStore()
+	}
 	return runHostCapabilities{
-		automation: s.automation, automationAuthorize: s.automationAuthorize,
+		computerStore: computerStore,
+		automation:    s.automation, automationAuthorize: s.automationAuthorize,
 		tessivenCanvasID:   canvasID,
 		openAIConnections:  s.openAIConnectionPool(),
 		deepSeekImageFiles: s.deepSeekFiles(),

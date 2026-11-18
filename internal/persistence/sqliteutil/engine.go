@@ -140,7 +140,19 @@ func Open(path string, spec Spec) (*sql.DB, error) {
 		return nil, err
 	}
 
-	db, err := sql.Open("sqlite", immediateDSN(p))
+	return openDatabase(immediateDSN(p), spec)
+}
+
+// OpenMemory uses a private in-memory database, including temporary tables.
+func OpenMemory(spec Spec) (*sql.DB, error) {
+	if err := validateSpec(spec); err != nil {
+		return nil, err
+	}
+	return openDatabase(":memory:?_pragma=temp_store(MEMORY)&_txlock=immediate", spec)
+}
+
+func openDatabase(dsn string, spec Spec) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
