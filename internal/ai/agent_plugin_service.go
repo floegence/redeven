@@ -98,7 +98,10 @@ func (s *Service) PrepareAgentPlugin(ctx context.Context, meta *session.Meta, re
 		return agentplugins.Operation{}, e
 	}
 	if req.Source.Type == "local" {
-		resolved, e := s.scope.Resolve(req.Source.Directory, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true})
+		s.mu.Lock()
+		scope := s.scope
+		s.mu.Unlock()
+		resolved, e := scope.Resolve(req.Source.Directory, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true})
 		if e != nil || !resolved.Permissions.Read {
 			return agentplugins.Operation{}, errors.New("source_path_denied")
 		}

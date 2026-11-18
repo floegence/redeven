@@ -1,6 +1,6 @@
 import type { RedevenLocale } from '../i18n';
 
-export const templateIDs = ['single', 'batch', 'refine', 'compare', 'track', 'reconcile', 'triage', 'handoff'] as const;
+export const templateIDs = ['research', 'meeting', 'invoices', 'quotes', 'release', 'pricing', 'support', 'project'] as const;
 export type TemplateID = typeof templateIDs[number];
 type Copy = {
   guided: string; guidedHint: string; guidedPrompt: string;

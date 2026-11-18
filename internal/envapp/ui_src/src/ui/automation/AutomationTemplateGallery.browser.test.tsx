@@ -18,17 +18,22 @@ function mount() {
 
 it('preserves a notebook written by the retired studio and returns to the free draft', async () => {
   localStorage.setItem('gallery:en-US:automation-prompts',JSON.stringify({ selected:'single', drafts:{ single:{ text:'My edited historical prompt.' } } }));
-  const { text } = mount();
-  await page.getByRole('button', { name:/^Staged delivery/ }).click();
+  const { text, setText } = mount();
+  await page.getByRole('button', { name:/^Morning research brief/ }).click();
+  expect(text()).toContain('[Daily at 09:00');
+  expect(text()).toContain('past 24 hours');
+  setText('My custom research brief');
+  await page.getByRole('button', { name:'Restore: Morning research brief' }).click(); expect(text()).toContain('source link');
+  await page.getByRole('button', { name:'Undo: Morning research brief' }).click(); expect(text()).toBe('My custom research brief');
+  await page.getByText('Previous template drafts').click();
+  await page.getByRole('button', { name:'My edited historical prompt.' }).click();
   expect(text()).toBe('My edited historical prompt.');
-  await page.getByRole('button', { name:'Restore: Staged delivery' }).click(); expect(text()).toContain('source index');
-  await page.getByRole('button', { name:'Undo: Staged delivery' }).click(); expect(text()).toBe('My edited historical prompt.');
   await page.getByRole('button', { name:'My draft', exact:true }).click(); expect(text()).toBe('Free draft');
 });
 
 it('edits operational parameters and rejects late picker results after a template switch', async () => {
   const {text,picker} = mount();
-  await page.getByRole('button', {name:/^Batch processing/}).click();
+  await page.getByRole('button', {name:/^Invoice reconciliation/}).click();
   await page.getByRole('button', {name:'Parallel, up to 4 at a time'}).click();
   await page.getByRole('spinbutton', {name:'Concurrency'}).fill('7');
   await page.getByRole('button', {name:'Confirm: Concurrency'}).click();
@@ -40,6 +45,6 @@ it('edits operational parameters and rejects late picker results after a templat
   await page.getByRole('button', {name:'Choose directory'}).click(); picker.mock.calls[0][1]('/work/[Q1] reports');
   expect(text()).toContain('[/work/[Q1] reports]');
   await page.getByRole('button',{name:'/work/[Q1] reports',exact:true}).click(); await page.getByRole('button',{name:'Choose directory'}).click();
-  await page.getByRole('button',{name:/^Project handoff/}).click(); picker.mock.calls[1][1]('/stale');
-  expect(text()).not.toContain('/stale'); expect(text()).toContain('critical path');
+  await page.getByRole('button',{name:/^Weekly project update/}).click(); picker.mock.calls[1][1]('/stale');
+  expect(text()).not.toContain('/stale'); expect(text()).toContain('milestone changes');
 });

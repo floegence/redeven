@@ -38,6 +38,7 @@ export default function EnvAutomationPage() {
         selectDirectory={(path, accept, purpose) => setSelect({ kind: 'directory', path, accept, prompt: purpose === 'prompt' })}
         selectFile={(path, accept) => setSelect({ kind: 'file', path, accept })}
         canWrite={canWrite()}
+        canManageExtensions={!!(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner)}
         storageKey={env.flowerScopeKey?.() ?? env.env_id()}
         renderRunFlower={surface => <EnvAIPage draftCoordinator={drafts} readOnly fileNavigation={defaults => automationFileNavigation(() => surface.run, defaults, surface)} presentation="companion" engaged={surface.engaged} transcriptVisible={surface.transcriptVisible} embeddedConversation={surface.embeddedConversation} />}
         renderFlower={(surface) => (

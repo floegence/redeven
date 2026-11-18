@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -388,7 +389,13 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 						defer release()
 					}
 					if validationErr == nil {
-						validationErr = svc.ValidateAutomationPublication(ctx, meta, flow.Definition, req.Tools)
+						var options []ai.AutomationToolOption
+						if flow.Plugin == nil && slices.ContainsFunc(req.Tools, func(name string) bool { return strings.HasPrefix(name, "mcp_") }) {
+							options, validationErr = svc.WorkflowExtensionTools(ctx, meta, flow.ID)
+						}
+						if validationErr == nil {
+							validationErr = svc.ValidateAutomationPublication(ctx, meta, flow.Definition, req.Tools, options...)
+						}
 					}
 					if validationErr != nil {
 						writeAutomation(w, nil, validationErr)

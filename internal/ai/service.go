@@ -226,6 +226,7 @@ type Service struct {
 
 	capabilityResolver *contextadapter.Resolver
 	agentPlugins       *agentplugins.Manager
+	workflowExtensions map[string]*Service // extension-only managers, keyed by Store-issued workflow ID
 	skillManager       *skillManager
 	mcpManager         *mcpManager
 	terminalProcesses  *terminalProcessManager
@@ -706,6 +707,10 @@ func (s *Service) closeService() error {
 	if s.agentPlugins != nil {
 		pluginCloseErr = s.agentPlugins.Close()
 	}
+	for _, ext := range s.workflowExtensions {
+		ext.mcpManager.oauth.Close()
+		pluginCloseErr = errors.Join(pluginCloseErr, ext.agentPlugins.Close())
+	}
 	return flowerGenerationCloseError(errors.Join(suspendErr, pluginCloseErr, terminalCloseErr, targetCloseErr, floretCloseErr, threadCloseErr, readCloseErr))
 }
 
@@ -988,6 +993,11 @@ func (s *Service) UpdateFilesystemScope(scope *filesystemscope.Registry) error {
 	s.mu.Lock()
 	s.scope = scope
 	s.agentHomeDir = scope.HomePathAbs()
+	for _, ext := range s.workflowExtensions {
+		ext.mu.Lock()
+		ext.scope = scope
+		ext.mu.Unlock()
+	}
 	s.mu.Unlock()
 	return nil
 }
@@ -1593,6 +1603,10 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 	if err != nil {
 		return nil, err
 	}
+	skills, mcp, err := s.threadExtensionManagers(context.Background(), meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)
+	if err != nil {
+		return nil, err
+	}
 	builder := newRun(runOptions{
 		PlatformHTTPTransport: s.platformHTTPTransport,
 		TaskFiles:             &s.taskFiles,
@@ -1605,7 +1619,7 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		UserPublicID: strings.TrimSpace(metaRef.UserPublicID), UploadsDir: uploadsDir,
 		ProductCapabilities: productCapabilities,
 		FloretThreadRuntime: s.threadRuntime, ProviderRequestTimeoutPolicy: s.providerRequestTimeoutPolicy,
-		PersistOpTimeout: persistTO, SkillManager: s.skillManager, MCPManager: s.mcpManager,
+		PersistOpTimeout: persistTO, SkillManager: skills, MCPManager: mcp,
 		ToolAllowlist: append([]string(nil), req.Options.ToolAllowlist...), NoUserInteraction: req.Options.NoUserInteraction,
 		ToolTargetPolicy: toolTargetPolicy, CanonicalReferenceAuthority: referenceAuthority,
 		TargetToolExecutor: targetToolExecutor,

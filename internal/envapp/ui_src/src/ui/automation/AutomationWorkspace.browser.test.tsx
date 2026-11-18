@@ -102,6 +102,11 @@ vi.mock("../services/sessionHTTP", () => ({
       const content = "<h1>Retained report</h1>";
       return { bytes: btoa(content), size: content.length, next_offset: content.length, version: "report-1", media_type: "text/html" };
     }
+    if (path.endsWith("/extensions/tools")) return [];
+    if (path.endsWith('/extensions/skills')) return { catalog_version: 1, skills: [] };
+    if (path.endsWith('/extensions/skills/sources')) return { items: [] };
+    if (path.endsWith('/extensions/mcp')) return { servers: [] };
+    if (path.endsWith('/extensions/agent-plugins')) return { items: [], operations: [], sources: [], revision: 1 };
     if (path.endsWith("/options"))
       return {
         models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model" }],
@@ -910,8 +915,20 @@ it("opens the template chooser without persisting a definition", async () => {
     .not.toBeInTheDocument();
   expect(page.getByRole('button', { name: /Use a template/ }).query()).toBeNull();
   await page.getByRole('button', { name: /Blank workflow/ }).click();
-  await expect.element(page.getByRole("button", { name: /Batch processing/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /Invoice reconciliation/ })).toBeVisible();
   expect(state.saved).toBeUndefined();
+});
+
+it('opens all three extension catalogs for the current workflow only', async () => {
+  await mount(1200, true, false);
+  await page.getByRole('button', { name: 'Workflow settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Workflow extensions', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^Workflow extensions/ });
+  await expect.element(dialog.getByRole('tab', { name: 'Skills', exact: true })).toBeVisible();
+  await dialog.getByRole('tab', { name: 'MCP', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Plugins', exact: true }).click();
+  await expect.poll(() => state.calls.filter(path => path.includes('/extensions/')).map(path => path.slice(path.indexOf('/workflows/'))).sort()).toEqual(expect.arrayContaining(['skills', 'mcp', 'agent-plugins'].map(area => `/workflows/flow/extensions/${area}`)));
+  expect(state.calls.some(path => /^\/_redeven_proxy\/api\/ai\/(skills|mcp|agent-plugins)/.test(path))).toBe(false);
 });
 it("keeps the Flower draft when switching from a blank start to manual canvas editing", async () => {
   await mount(1200, true, false);
@@ -1946,7 +1963,7 @@ it("browses templates and the blank canvas without persisting a workflow or desi
   const before = state.calls.filter(path => path.endsWith("/designer")).length;
   for (let repeat = 0; repeat < 2; repeat++) {
     await page.getByRole("button", { name: /Blank workflow/ }).click();
-    await expect.element(page.getByRole('button', { name: /^Batch processing/ })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: /^Invoice reconciliation/ })).toBeVisible();
     await expect.element(page.getByRole("textbox", { name: "Workflow", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Close", exact: true }).first().click();
   }

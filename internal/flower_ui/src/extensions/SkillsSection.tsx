@@ -164,12 +164,12 @@ export function SkillsSection() {
                 <Input value={skillQuery()} onInput={(e) => setSkillQuery(e.currentTarget.value)}
                   aria-label={i18n.t('skillsSettings.searchLabel')} placeholder={i18n.t('skillsSettings.searchPlaceholder')} size="sm" class="w-full" disabled={!ctx.canInteract()} />
             </div>
-            <div class="flower-extension-filter">
+            <Show when={!ctx.managedSkillsOnly}><div class="flower-extension-filter">
               <Select aria-label={i18n.t('skillsSettings.scopeLabel')} value={skillScopeFilter()} onChange={(v) => { if (v === 'all' || v === 'user' || v === 'user_agents' || v === 'system') setSkillScopeFilter(v); }}
                 disabled={!ctx.canInteract()}
                 options={[{ value: 'all', label: i18n.t('skillsSettings.scopeAll') }, { value: 'system', label: i18n.t('skillsSettings.source.systemBundle') }, { value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]}
                 class="w-full" />
-            </div>
+            </div></Show>
         </Show>}
         actions={
           <>
@@ -233,7 +233,7 @@ export function SkillsSection() {
         }>
         <Show when={skillInstallError()}><p role="alert" class="mb-4 text-[length:var(--floe-type-body)] text-destructive">{skillInstallError()}</p></Show>
         <fieldset disabled={!canManage() || skillInstallSaving() || skillInstallValidating()} class="space-y-4 min-w-0">
-          <div><FieldLabel>{i18n.t('skillsSettings.scopeLabel')}</FieldLabel><Select aria-label={i18n.t('skillsSettings.scopeLabel')} value={skillInstallScope()} onChange={(v) => setSkillInstallScope(v)} options={[{ value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]} class="w-full" /></div>
+          <Show when={!ctx.managedSkillsOnly}><div><FieldLabel>{i18n.t('skillsSettings.scopeLabel')}</FieldLabel><Select aria-label={i18n.t('skillsSettings.scopeLabel')} value={skillInstallScope()} onChange={(v) => setSkillInstallScope(v)} options={[{ value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]} class="w-full" /></div></Show>
           <div><FieldLabel hint={i18n.t('skillsSettings.preferredHint')}>{i18n.t('skillsSettings.githubUrlLabel')}</FieldLabel><Input aria-label={i18n.t('skillsSettings.githubUrlLabel')} value={skillInstallURL()} onInput={(e) => setSkillInstallURL(e.currentTarget.value)} placeholder="https://github.com/openai/skills/tree/main/skills/.curated/skill-installer" size="sm" class="w-full" /></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div><FieldLabel>{i18n.t('skillsSettings.repoLabel')}</FieldLabel><Input aria-label={i18n.t('skillsSettings.repoLabel')} value={skillInstallRepo()} onInput={(e) => setSkillInstallRepo(e.currentTarget.value)} placeholder="openai/skills" size="sm" class="w-full font-mono text-xs" /></div>
@@ -253,7 +253,7 @@ export function SkillsSection() {
         footer={<><Button variant="outline" onClick={() => setSkillCreateOpen(false)} disabled={skillCreateSaving()}>{i18n.t('common.actions.cancel')}</Button><Button onClick={() => void createSkill()} loading={skillCreateSaving()} disabled={!canMutateCatalog() || !skillCreateName().trim() || !skillCreateDescription().trim()}>{i18n.t('skillsSettings.create')}</Button></>}>
         <Show when={skillCreateError()}><p role="alert" class="mb-4 text-[length:var(--floe-type-body)] text-destructive">{skillCreateError()}</p></Show>
         <fieldset disabled={!canManage() || skillCreateSaving()} class="space-y-3 min-w-0">
-          <div><FieldLabel>{i18n.t('skillsSettings.scopeLabel')}</FieldLabel><Select aria-label={i18n.t('skillsSettings.scopeLabel')} value={skillCreateScope()} onChange={(v) => setSkillCreateScope(v)} options={[{ value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]} class="w-full" /></div>
+          <Show when={!ctx.managedSkillsOnly}><div><FieldLabel>{i18n.t('skillsSettings.scopeLabel')}</FieldLabel><Select aria-label={i18n.t('skillsSettings.scopeLabel')} value={skillCreateScope()} onChange={(v) => setSkillCreateScope(v)} options={[{ value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]} class="w-full" /></div></Show>
           <div><FieldLabel>{i18n.t('skillsSettings.nameLabel')}</FieldLabel><Input aria-label={i18n.t('skillsSettings.nameLabel')} value={skillCreateName()} onInput={(e) => setSkillCreateName(e.currentTarget.value)} placeholder="incident-response" size="sm" class="w-full" /></div>
           <div><FieldLabel>{i18n.t('skillsSettings.descriptionLabel')}</FieldLabel><Input aria-label={i18n.t('skillsSettings.descriptionLabel')} value={skillCreateDescription()} onInput={(e) => setSkillCreateDescription(e.currentTarget.value)} placeholder={i18n.t('skillsSettings.briefDescriptionPlaceholder')} size="sm" class="w-full" /></div>
           <div><FieldLabel hint={i18n.t('skillsSettings.optionalHint')}>{i18n.t('skillsSettings.initialBodyLabel')}</FieldLabel><textarea class="flower-extension-control w-full resize-y rounded-lg border px-3 py-2.5 font-mono text-xs" style={{ 'min-height': '7rem' }} aria-label={i18n.t('skillsSettings.initialBodyLabel')} value={skillCreateBody()} onInput={(e) => setSkillCreateBody(e.currentTarget.value)} spellcheck={false} /></div>

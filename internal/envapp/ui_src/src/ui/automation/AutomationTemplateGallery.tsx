@@ -17,8 +17,11 @@ export type GalleryHost = {
   selectFile?: (dir: string, accept: (path: string) => void) => void;
   selectDirectory?: (dir: string, accept: (path: string) => void, purpose: 'prompt') => void;
 };
-type Notebook = { drafts: Partial<Record<TemplateID, PromptDraft>> };
-type Binding = { active?: TemplateID; free: string };
+const oldIDs = ['single', 'batch', 'refine', 'compare', 'track', 'reconcile', 'triage', 'handoff'] as const;
+type DraftID = TemplateID | typeof oldIDs[number];
+const isScenario = (id?: DraftID): id is TemplateID => templateIDs.some(value => value === id);
+type Notebook = { drafts: Partial<Record<DraftID, PromptDraft>> };
+type Binding = { active?: DraftID; free: string };
 
 export function AutomationTemplateGallery(props: GalleryHost & {
   locale: RedevenLocale; bindingKey: string; text: string; enabled: boolean; composerHost?: HTMLElement;
@@ -28,14 +31,15 @@ export function AutomationTemplateGallery(props: GalleryHost & {
   const notebookKey = `${props.storageKey}:${props.locale}:automation-prompts`, bindingKey = `${props.bindingKey}:template-selection`;
   const book = readUIStorageJSON<Notebook>(notebookKey, { drafts: {} });
   let binding = readUIStorageJSON<Binding>(bindingKey, { free: '' });
-  const [active, setActive] = createSignal<TemplateID>();
+  const retained = oldIDs.filter(id => typeof book.drafts[id]?.text === 'string');
+  const [active, setActive] = createSignal<DraftID>();
   const [draft, setDraft] = createSignal<PromptDraft>();
   const [beforeReset, setBeforeReset] = createSignal<PromptDraft>();
-  const original = createMemo(() => active() ? instantiatePrompt(copy(), active()!, props.directory) : undefined);
+  const original = createMemo(() => { const id = active(); return isScenario(id) ? instantiatePrompt(copy(), id, props.directory) : undefined; });
   const [menu, setMenu] = createSignal<{ slot: PromptSlot; button: HTMLButtonElement; fromEditor?: boolean }>();
   let parameters: HTMLDivElement | undefined;
   let controls: HTMLDivElement | undefined, revision = 0;
-  const persist = (id: TemplateID, next: PromptDraft) => {
+  const persist = (id: DraftID, next: PromptDraft) => {
     book.drafts[id] = next; writeUIStorageJSON(notebookKey, book); setDraft(next);
   };
   createEffect(on(() => props.text, text => {
@@ -64,10 +68,11 @@ export function AutomationTemplateGallery(props: GalleryHost & {
     host.addEventListener('click', open); host.addEventListener('keydown', open); host.addEventListener('keydown', escape);
     onCleanup(() => { host.removeEventListener('click', open); host.removeEventListener('keydown', open); host.removeEventListener('keydown', escape); });
   });
-  function pick(id?: TemplateID) {
+  function pick(id?: DraftID) {
     if (!props.enabled) return;
     const text = props.text;
-    const next = id ? book.drafts[id] ?? instantiatePrompt(copy(), id, props.directory) : { text: binding.free };
+    const next = id ? book.drafts[id] ?? (isScenario(id) ? instantiatePrompt(copy(), id, props.directory) : undefined) : { text: binding.free };
+    if (!next) return;
     batch(() => {
       if (!props.replace?.(text, next.text)) return;
       revision++; setMenu(undefined); setBeforeReset(undefined);
@@ -116,15 +121,18 @@ export function AutomationTemplateGallery(props: GalleryHost & {
         onClick={e => setMenu(menu()?.slot === slot ? undefined : { slot, button: e.currentTarget })}><Icon size={13}/><span>{props.text.slice(slot.start + 1, slot.end - 1)}</span><ChevronDown size={11}/></button>; }}</For>
     </div></Show>
     <section class="automation-template-shelf" aria-label={copy().library}>
-      <header><h3>{copy().library}</h3><Show when={active()}>{id => <div class="automation-recipe-actions">
-        <Show when={beforeReset() || draft()?.text !== original()?.text}><button type="button" onClick={reset}
+      <header><h3>{copy().library}</h3><Show when={active()}><div class="automation-recipe-actions">
+        <Show when={isScenario(active()) && (beforeReset() || draft()?.text !== original()?.text) && active() as TemplateID}>{id => <button type="button" onClick={reset}
           aria-label={`${automationText(props.locale, beforeReset() ? 'undo' : 'restore')}: ${copy().recipes[id()][0]}`} title={`${automationText(props.locale, beforeReset() ? 'undo' : 'restore')}: ${copy().recipes[id()][0]}`}>
-          <Show when={beforeReset()} fallback={<RotateCcw size={14}/>}><Undo2 size={14}/></Show></button></Show>
+          <Show when={beforeReset()} fallback={<RotateCcw size={14}/>}><Undo2 size={14}/></Show></button>}</Show>
         <button type="button" onClick={() => pick()}><NotebookPen size={14}/>{copy().freeDraft}</button>
-      </div>}</Show></header>
+      </div></Show></header>
       <div class="automation-recipe-grid"><For each={templateIDs}>{id => <button class="automation-recipe-card" type="button" data-recipe={id} aria-pressed={active() === id} disabled={!props.enabled} onClick={() => pick(id)}>
         <AutomationTemplateArt id={id}/><span class="automation-recipe-caption"><strong>{copy().recipes[id][0]}</strong><Show when={active() === id} fallback={<ArrowUpRight size={14}/>}><Check size={14}/></Show></span><small>{copy().recipes[id][1]}</small>
       </button>}</For></div>
+      <Show when={retained.length}><details class="automation-retained-prompts"><summary>{copy().retained}</summary><For each={retained}>{id =>
+        <button type="button" aria-pressed={active() === id} disabled={!props.enabled} onClick={() => pick(id)}><NotebookPen size={14}/><span>{(active() === id ? draft()?.text : book.drafts[id]?.text) || copy().freeDraft}</span></button>
+      }</For></details></Show>
     </section>
     <Show when={menu()} keyed>{m => <SurfaceAnchoredLayer anchor={m.button} align="start" portalScope="viewport" onAnchorDisconnect={() => setMenu(undefined)} gap={5} style={{'z-index': ENV_APP_FLOATING_LAYER.productModal}}>
       <div ref={el => { controls = el; if (!m.fromEditor) queueMicrotask(() => el.querySelector('button')?.focus()); }} class="automation-slot-controls" role="group" aria-label={m.button.textContent ?? ''} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(undefined); m.button.focus(); } }}>

@@ -7,6 +7,7 @@ import {
   For,
   batch,
   Show,
+  lazy,
   createEffect,
   createMemo,
   createSignal,
@@ -112,10 +113,13 @@ import { automationVersionMessages } from "./automationVersionMessages";
 import { AutomationConflictReview, reviewKey, type ReviewChoice } from "./AutomationConflictReview";
 import { automationActionMessages } from "./automationActionMessages";
 import { automationCreationMessages } from "./automationCreationMessages";
+import { automationStudioMessages } from './automationStudioMessages';
+const WorkflowExtensions = lazy(() => import('./AutomationWorkflowExtensions'));
 
 type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string };
 
 export type AutomationWorkspaceProps = {
+  canManageExtensions?: boolean;
   ready?: boolean;
   canWrite: boolean;
   storageKey: string;
@@ -196,6 +200,21 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     tools?: AuthorizationTool[];
     default_directory: string;
   }>({ models: [], default_directory: props.defaultDirectory ?? "" });
+  const [extensionTools, setExtensionTools] = createSignal<AuthorizationTool[]>([]);
+  const [extensionRevision, refreshExtensionTools] = createSignal(0);
+  const workflowTools = createMemo(() => [...options().tools ?? [], ...extensionTools()]);
+  const extensionOwner = createMemo(() => !starterSession() && !flow()?.plugin && ready() ? flow()?.id : undefined);
+  createEffect(() => {
+    const id = extensionOwner();
+    extensionRevision();
+    setExtensionTools([]);
+    if (!id) return;
+    const controller = new AbortController();
+    void request<AuthorizationTool[]>(`/workflows/${id}/extensions/tools`, undefined, controller.signal).then(tools => {
+      if (!controller.signal.aborted) setExtensionTools(tools);
+    }).catch(error => { if (!controller.signal.aborted) fail(error); });
+    onCleanup(() => controller.abort());
+  });
   const [issues, setIssues] = createSignal<ValidationIssue[]>([]);
   const [filter, setFilter] = createSignal("all");
   const [inspector, setInspector] = createSignal<"node" | "workflow" | "">("");
@@ -310,7 +329,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     [busy, setBusy] = createSignal(false);
   createEffect(on(() => [run()?.id, props.storageKey, ready()], () => setFilePreview(undefined)));
   const [panel, setPanel] = createSignal<
-      "schedule" | "grant" | "reviewChanges" | "savedChanges" | ""
+      "schedule" | "grant" | "reviewChanges" | "savedChanges" | "extensions" | ""
     >(""),
     [thread, setThread] = createSignal("");
   type EditSnapshot = {
@@ -377,7 +396,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   // Retain the presentation while published Floe presence finishes closing.
   const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? inspector() === "node" ? node() ?? previous : previous : undefined);
   const inspectorOpen = createMemo(() => inspector() === "node" && !panel() && tab() === "canvas");
-  const displayedPanel = createMemo<"" | "schedule" | "grant" | "reviewChanges" | "savedChanges">(previous => flow() ? panel() || previous : "", "");
+  const displayedPanel = createMemo<ReturnType<typeof panel>>(previous => flow() && panel() !== 'extensions' ? panel() || previous : "", "");
   const changesPanel = () => displayedPanel() === "reviewChanges" || displayedPanel() === "savedChanges";
   createEffect(() => {
     if (selected() && !node()) {
@@ -2099,7 +2118,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </details>
                       </Show>
 </>}>
-                        <AutomationControlEditor draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={options().tools ?? []} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={runnable() && canEdit()} prepareLabel={conflict() ? versionCopy().review : versionCopy().publish} onPrepare={() => conflict() ? void action(reviewChanges) : openGrant()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
+                        <AutomationControlEditor draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={workflowTools()} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={runnable() && canEdit()} prepareLabel={conflict() ? versionCopy().review : versionCopy().publish} onPrepare={() => conflict() ? void action(reviewChanges) : openGrant()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
                           const current = flow()!, target = inspectedNode()!;
                           if (target.trigger?.cadence && enabled) {
                             const prior = await request<Schedule | null>(`/workflows/${current.id}/trigger-schedule/${target.id}`);
@@ -2233,8 +2252,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
                   onEdit={edit} selectDirectory={props.selectDirectory}
                   onFlower={() => { setInspector(""); void action(design); }} />
+                <Show when={!flow()?.plugin}><Button size="sm" variant="outline" disabled={!ready() || busy() || (!!starterSession() && !canEdit())} onClick={() => void action(async () => {
+                  const owner = starterSession() ? await save() : flow();
+                  if (owner && flow()?.id === owner.id && !disposed) setPanel('extensions');
+                })}><Layers size={14}/>{automationStudioMessages[i18n.locale()].extensions}</Button></Show>
               </div>
             </Dialog>
+            <Show when={panel() === 'extensions' && !starterSession() && flow()?.id} keyed>{id => <Dialog open title={`${automationStudioMessages[i18n.locale()].extensions} · ${flow()?.definition.title}`} closeLabel={t('close')} onOpenChange={open => { if (!open) { setPanel(''); setInspector('workflow'); refreshExtensionTools(n => n+1); } }} class="w-[min(56rem,calc(100%-1rem))]" contentClass="automation-dialog-content">
+              <WorkflowExtensions id={id} ready={ready()} admin={!!props.canManageExtensions && canEdit()}/>
+            </Dialog>}</Show>
           </DialogPlacementProvider>
           <Show when={flowerMounted() && props.renderFlower}>
             <AutomationFlowerPanel threadID={thread()} request={flowerRequest()}
@@ -2395,7 +2421,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       />
                     </Field>
                     <Show when={!flow()?.plugin}>
-                      <AutomationAuthorization tools={options().tools ?? []} selected={allowedTools().split(",").map(value => value.trim()).filter(Boolean)}
+                      <AutomationAuthorization tools={workflowTools()} selected={allowedTools().split(",").map(value => value.trim()).filter(Boolean)}
                         disabled={!props.canWrite || busy()} locale={i18n.locale()} t={t} onChange={tools => setAllowedTools(tools.join(", "))} />
                     </Show>
                     <details class="automation-disclosure automation-management">

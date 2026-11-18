@@ -9,7 +9,7 @@ export const dailyAt = (copy: Copy, time: string) => `${copy.daily.replace('{tim
 
 export function instantiatePrompt(copy: Copy, template: TemplateID, directory: string): PromptDraft {
   const values: Record<SlotKind, string> = {
-    schedule: template === 'track' ? dailyAt(copy, '09:00') : copy.manual,
+    schedule: template === 'research' || template === 'pricing' ? dailyAt(copy, '09:00') : copy.manual,
     source: directory || copy.source, directory: directory || copy.source, file: copy.file, output: copy.output,
     execution: copy.parallel.replace('{n}', '4'),
   };

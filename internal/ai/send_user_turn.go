@@ -454,12 +454,16 @@ func (s *Service) modelContextSnapshotForAdmission(ctx context.Context, meta *se
 	if err != nil {
 		return nil, err
 	}
+	skills, mcp, err := s.threadExtensionManagers(ctx, meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)
+	if err != nil {
+		return nil, err
+	}
 	r := newRun(runOptions{
 		StateDir: s.stateDir, TaskFiles: &s.taskFiles, HostCapabilities: hostCapabilities,
 		PlatformHTTPTransport: s.platformHTTPTransport,
 		Log:                   s.log, AgentHomeDir: s.agentHomeDir, WorkingDir: workingDir, ProjectDir: projectDir, FilesystemScope: s.scope, Shell: s.shell,
 		SessionMeta: &metaCopy, EndpointID: strings.TrimSpace(meta.EndpointID), ThreadID: strings.TrimSpace(req.ThreadID),
-		NoUserInteraction: req.Options.NoUserInteraction, FloretThreadRuntime: s.threadRuntime, SkillManager: s.skillManager, MCPManager: s.mcpManager,
+		NoUserInteraction: req.Options.NoUserInteraction, FloretThreadRuntime: s.threadRuntime, SkillManager: skills, MCPManager: mcp,
 	})
 	r.pluginFlower, err = s.preparePluginFlowerRun(ctx, meta, req.ThreadID, req.ClientRequestID)
 	if err != nil {

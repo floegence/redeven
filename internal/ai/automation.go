@@ -367,6 +367,7 @@ type AutomationOptions struct {
 
 type AutomationToolOption struct {
 	Name         string                `json:"name"`
+	Label        string                `json:"label,omitempty"`
 	Schema       json.RawMessage       `json:"schema"`
 	Capabilities []ToolCapabilityClass `json:"capabilities"`
 }
@@ -400,7 +401,7 @@ func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (Au
 	}
 	return out, nil
 }
-func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *session.Meta, d automation.Definition, allowed []string) error {
+func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *session.Meta, d automation.Definition, allowed []string, extensionTools ...AutomationToolOption) error {
 	hasAgent := false
 	for _, n := range d.AllNodes() {
 		hasAgent = hasAgent || n.Kind == "agent" || n.Kind == "task" || (n.Kind == "parallel" && d.Format != automation.FlowFormat)
@@ -418,6 +419,11 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 				}
 			}
 			if !valid {
+				valid = slices.ContainsFunc(extensionTools, func(option AutomationToolOption) bool {
+					return option.Name == node.Tool && automation.ValidateOutput(option.Schema, node.Parameters) == nil
+				})
+			}
+			if !valid {
 				return fmt.Errorf("%w: fixed tool arguments", automation.ErrInvalid)
 			}
 		}
@@ -426,7 +432,7 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 		if strings.HasPrefix(name, "automation_") || strings.HasPrefix(name, "plugin_author_") || strings.HasPrefix(name, "tessiven_") || name == "subagent_manage" {
 			return fmt.Errorf("%w: work-owned tool %s", automation.ErrInvalid, name)
 		}
-		if _, ok := tools.LookupDefinition(name); !ok {
+		if _, ok := tools.LookupDefinition(name); !ok && !slices.ContainsFunc(extensionTools, func(option AutomationToolOption) bool { return option.Name == name }) {
 			return fmt.Errorf("%w: unknown tool %s", automation.ErrInvalid, name)
 		}
 	}

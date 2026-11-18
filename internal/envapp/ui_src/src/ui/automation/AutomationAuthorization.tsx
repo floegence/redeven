@@ -4,7 +4,7 @@ import { Check } from "lucide-solid";
 import { automationAuthorizationMessages } from "./automationAuthorizationMessages";
 import type { RedevenLocale } from "../i18n";
 
-export type AuthorizationTool = { name: string; schema: unknown; capabilities?: string[] };
+export type AuthorizationTool = { name: string; label?: string; schema: unknown; capabilities?: string[] };
 const capabilities = ["readonly_local", "readonly_network", "mutation", "shell", "delegation", "open_world", "interaction", "other"] as const;
 
 export function AutomationAuthorization(props: {
@@ -38,8 +38,8 @@ export function AutomationAuthorization(props: {
       <Show when={expanded()}>
         <input class="automation-tool-filter" type="search" aria-label={props.t("flow.findTool")} placeholder={props.t("flow.findTool")} value={filter()} onInput={event => setFilter(event.currentTarget.value)} />
         <div class="automation-authorization-tools">
-          <For each={props.tools.filter(tool => tool.name.toLowerCase().includes(filter().toLowerCase()))}>{tool =>
-            <Checkbox size="sm" label={["web_search_pages", "web_fetch"].includes(tool.name) ? props.t(`toolNames.${tool.name}`) : tool.name} disabled={props.disabled}
+          <For each={props.tools.filter(tool => `${tool.name} ${tool.label ?? ''}`.toLowerCase().includes(filter().toLowerCase()))}>{tool =>
+            <Checkbox size="sm" label={tool.label || (["web_search_pages", "web_fetch"].includes(tool.name) ? props.t(`toolNames.${tool.name}`) : tool.name)} disabled={props.disabled}
               checked={props.selected.includes(tool.name)} onChange={checked => props.onChange(checked ? [...props.selected, tool.name] : props.selected.filter(name => name !== tool.name))} />
           }</For>
         </div>

@@ -125,6 +125,7 @@ export type FlowerExtensionsAdapter = Readonly<{
   plugins: AgentPluginsAdapter;
   canInteract: () => boolean;
   canAdmin: () => boolean;
+  managedSkillsOnly?: boolean;
   listSkills: (reload?: boolean) => Promise<SkillsCatalogResponse>;
   listSkillSources: () => Promise<SkillSourcesResponse>;
   toggleSkill: (path: string, enabled: boolean) => Promise<SkillsCatalogResponse>;

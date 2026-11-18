@@ -2751,6 +2751,9 @@ func isRenderableMime(ct string) bool {
 }
 
 func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
+	if g.handleExtensionAPI(w, r) {
+		return
+	}
 	if r.URL.Path == "/_redeven_proxy/api/flower/source-icon" {
 		g.handleFlowerSourceIcon(w, r)
 		return
@@ -4587,358 +4590,6 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		g.handlePluginFlowerApproval(w, r, aiSvc, meta)
 		return
-	case r.URL.Path == "/_redeven_proxy/api/ai/agent-plugins" || strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/ai/agent-plugins/"):
-		permission := requiredPermissionAdmin
-		if r.Method == http.MethodGet && r.URL.Path != "/_redeven_proxy/api/ai/agent-plugins/operation" {
-			permission = requiredPermissionRead
-		}
-		meta, ok := g.requirePermission(w, r, permission)
-		if !ok || !g.requireAIService(w, aiSvc) {
-			return
-		}
-		g.handleAgentPlugins(w, r, aiSvc, meta)
-		return
-	case r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/start" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/status" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/cancel":
-		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
-		if !ok || !g.requireAIService(w, aiSvc) {
-			return
-		}
-		g.handleMCPOAuth(w, r, aiSvc, meta)
-		return
-	case r.URL.Path == "/_redeven_proxy/api/ai/mcp" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/check":
-		permission := requiredPermissionAdmin
-		if r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/mcp" {
-			permission = requiredPermissionRead
-		}
-		meta, ok := g.requirePermission(w, r, permission)
-		if !ok || !g.requireAIService(w, aiSvc) {
-			return
-		}
-		g.handleMCPManagement(w, r, aiSvc, meta)
-		return
-
-	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills":
-		meta, ok := g.requirePermission(w, r, requiredPermissionRead)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		catalog, err := aiSvc.ListSkillsCatalog()
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_list", "failure", nil, err)
-			writeAISkillError(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_list", "success", map[string]any{"catalog_version": catalog.CatalogVersion}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
-		return
-
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/reload":
-		meta, ok := g.requirePermission(w, r, requiredPermissionRead)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		catalog, err := aiSvc.ReloadSkillsCatalog()
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_reload", "failure", nil, err)
-			writeAISkillError(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_reload", "success", map[string]any{"catalog_version": catalog.CatalogVersion}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
-		return
-
-	case r.Method == http.MethodPut && r.URL.Path == "/_redeven_proxy/api/ai/skills/toggles":
-		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		var body struct {
-			Patches []ai.SkillTogglePatch `json:"patches"`
-		}
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		if err := dec.Decode(&struct{}{}); err != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		if len(body.Patches) == 0 {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "missing patches"})
-			return
-		}
-		catalog, err := aiSvc.PatchSkillToggles(body.Patches)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_toggle_update", "failure", map[string]any{"patches": len(body.Patches)}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_toggle_update", "success", map[string]any{"patches": len(body.Patches), "catalog_version": catalog.CatalogVersion}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
-		return
-
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills":
-		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		var body struct {
-			Scope       string `json:"scope"`
-			Name        string `json:"name"`
-			Description string `json:"description"`
-			Body        string `json:"body,omitempty"`
-		}
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		if err := dec.Decode(&struct{}{}); err != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		catalog, err := aiSvc.CreateSkill(body.Scope, body.Name, body.Description, body.Body)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_create", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name)}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_create", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name), "catalog_version": catalog.CatalogVersion}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
-		return
-
-	case r.Method == http.MethodDelete && r.URL.Path == "/_redeven_proxy/api/ai/skills":
-		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		var body struct {
-			Scope string `json:"scope"`
-			Name  string `json:"name"`
-		}
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		if err := dec.Decode(&struct{}{}); err != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		catalog, err := aiSvc.DeleteSkill(body.Scope, body.Name)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_delete", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name)}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_delete", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name), "catalog_version": catalog.CatalogVersion}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
-		return
-
-	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/import/github/catalog":
-		meta, ok := g.requirePermission(w, r, requiredPermissionRead)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		query := r.URL.Query()
-		req := ai.SkillGitHubCatalogRequest{
-			Repo:        strings.TrimSpace(query.Get("repo")),
-			Ref:         strings.TrimSpace(query.Get("ref")),
-			BasePath:    strings.TrimSpace(query.Get("base_path")),
-			ForceReload: strings.EqualFold(strings.TrimSpace(query.Get("force_reload")), "true"),
-		}
-		out, err := aiSvc.ListGitHubSkillCatalog(req)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_github_catalog_list", "failure", map[string]any{"repo": req.Repo, "ref": req.Ref, "base_path": req.BasePath}, err)
-			writeAISkillError(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_github_catalog_list", "success", map[string]any{"repo": out.Source.Repo, "ref": out.Source.Ref, "base_path": out.Source.BasePath, "skills": len(out.Skills)}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
-		return
-
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/import/github/validate":
-		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		var body ai.SkillGitHubImportRequest
-		if err := dec.Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		if err := dec.Decode(&struct{}{}); err != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		out, err := aiSvc.ValidateGitHubSkillImport(body)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_github_validate", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "paths": len(body.Paths), "url": strings.TrimSpace(body.URL) != ""}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_github_validate", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "resolved": len(out.Resolved)}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
-		return
-
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/import/github":
-		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		var body ai.SkillGitHubImportRequest
-		if err := dec.Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		if err := dec.Decode(&struct{}{}); err != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		out, err := aiSvc.ImportGitHubSkills(body)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_github_import", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "paths": len(body.Paths), "url": strings.TrimSpace(body.URL) != ""}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_github_import", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "imports": len(out.Imports), "catalog_version": out.Catalog.CatalogVersion}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
-		return
-
-	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/sources":
-		meta, ok := g.requirePermission(w, r, requiredPermissionRead)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		out, err := aiSvc.ListSkillSources()
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_sources_list", "failure", nil, err)
-			writeAISkillError(w, http.StatusServiceUnavailable, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_sources_list", "success", map[string]any{"items": len(out.Items)}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
-		return
-
-	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/reinstall":
-		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		var body struct {
-			Paths     []string `json:"paths"`
-			Overwrite bool     `json:"overwrite,omitempty"`
-		}
-		if err := dec.Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		if err := dec.Decode(&struct{}{}); err != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-			return
-		}
-		out, err := aiSvc.ReinstallSkills(body.Paths, body.Overwrite)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_reinstall", "failure", map[string]any{"paths": len(body.Paths), "overwrite": body.Overwrite}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_reinstall", "success", map[string]any{"paths": len(body.Paths), "reinstalled": len(out.Reinstalled), "catalog_version": out.Catalog.CatalogVersion}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
-		return
-
-	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/browse/tree":
-		meta, ok := g.requirePermission(w, r, requiredPermissionRead)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		query := r.URL.Query()
-		skillPath := strings.TrimSpace(query.Get("skill_path"))
-		dir := strings.TrimSpace(query.Get("dir"))
-		out, err := aiSvc.BrowseSkillTree(skillPath, dir)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_browse_tree", "failure", map[string]any{"skill_path": skillPath, "dir": dir}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_browse_tree", "success", map[string]any{"skill_path": skillPath, "dir": out.Dir, "entries": len(out.Entries)}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
-		return
-
-	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/browse/file":
-		meta, ok := g.requirePermission(w, r, requiredPermissionRead)
-		if !ok {
-			return
-		}
-		if !g.requireAIService(w, aiSvc) {
-			return
-		}
-		query := r.URL.Query()
-		skillPath := strings.TrimSpace(query.Get("skill_path"))
-		filePath := strings.TrimSpace(query.Get("file"))
-		encoding := strings.TrimSpace(query.Get("encoding"))
-		maxBytes := 0
-		if raw := strings.TrimSpace(query.Get("max_bytes")); raw != "" {
-			n, err := strconv.Atoi(raw)
-			if err != nil || n <= 0 {
-				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid max_bytes"})
-				return
-			}
-			maxBytes = n
-		}
-		out, err := aiSvc.BrowseSkillFile(skillPath, filePath, encoding, maxBytes)
-		if err != nil {
-			g.appendAudit(meta, "ai_skills_browse_file", "failure", map[string]any{"skill_path": skillPath, "file": filePath, "encoding": encoding}, err)
-			writeAISkillError(w, http.StatusBadRequest, err)
-			return
-		}
-		g.appendAudit(meta, "ai_skills_browse_file", "success", map[string]any{"skill_path": skillPath, "file": out.File, "encoding": out.Encoding, "truncated": out.Truncated}, nil)
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
-		return
-
 	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/model_catalog":
 		if _, ok := g.requirePermission(w, r, requiredPermissionAdmin); !ok {
 			return
@@ -8400,5 +8051,260 @@ func originRoleFromHost(host string) originRole {
 		return originRolePortForward
 	default:
 		return originRoleUnknown
+	}
+}
+
+func (g *Server) dispatchExtensionAPI(w http.ResponseWriter, r *http.Request, aiSvc *ai.Service, meta *session.Meta) {
+	switch {
+	case r.URL.Path == "/_redeven_proxy/api/ai/agent-plugins" || strings.HasPrefix(r.URL.Path, "/_redeven_proxy/api/ai/agent-plugins/"):
+		g.handleAgentPlugins(w, r, aiSvc, meta)
+		return
+	case r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/start" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/status" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/oauth/cancel":
+		g.handleMCPOAuth(w, r, aiSvc, meta)
+		return
+	case r.URL.Path == "/_redeven_proxy/api/ai/mcp" || r.URL.Path == "/_redeven_proxy/api/ai/mcp/check":
+		g.handleMCPManagement(w, r, aiSvc, meta)
+		return
+
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills":
+		catalog, err := aiSvc.ListSkillsCatalog()
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_list", "failure", nil, err)
+			writeAISkillError(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_list", "success", map[string]any{"catalog_version": catalog.CatalogVersion}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
+		return
+
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/reload":
+		catalog, err := aiSvc.ReloadSkillsCatalog()
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_reload", "failure", nil, err)
+			writeAISkillError(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_reload", "success", map[string]any{"catalog_version": catalog.CatalogVersion}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
+		return
+
+	case r.Method == http.MethodPut && r.URL.Path == "/_redeven_proxy/api/ai/skills/toggles":
+		var body struct {
+			Patches []ai.SkillTogglePatch `json:"patches"`
+		}
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		if len(body.Patches) == 0 {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "missing patches"})
+			return
+		}
+		catalog, err := aiSvc.PatchSkillToggles(body.Patches)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_toggle_update", "failure", map[string]any{"patches": len(body.Patches)}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_toggle_update", "success", map[string]any{"patches": len(body.Patches), "catalog_version": catalog.CatalogVersion}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
+		return
+
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills":
+		var body struct {
+			Scope       string `json:"scope"`
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			Body        string `json:"body,omitempty"`
+		}
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		catalog, err := aiSvc.CreateSkill(body.Scope, body.Name, body.Description, body.Body)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_create", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name)}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_create", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name), "catalog_version": catalog.CatalogVersion}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
+		return
+
+	case r.Method == http.MethodDelete && r.URL.Path == "/_redeven_proxy/api/ai/skills":
+		var body struct {
+			Scope string `json:"scope"`
+			Name  string `json:"name"`
+		}
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		catalog, err := aiSvc.DeleteSkill(body.Scope, body.Name)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_delete", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name)}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_delete", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "name": strings.TrimSpace(body.Name), "catalog_version": catalog.CatalogVersion}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: catalog})
+		return
+
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/import/github/catalog":
+		query := r.URL.Query()
+		req := ai.SkillGitHubCatalogRequest{
+			Repo:        strings.TrimSpace(query.Get("repo")),
+			Ref:         strings.TrimSpace(query.Get("ref")),
+			BasePath:    strings.TrimSpace(query.Get("base_path")),
+			ForceReload: strings.EqualFold(strings.TrimSpace(query.Get("force_reload")), "true"),
+		}
+		out, err := aiSvc.ListGitHubSkillCatalog(req)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_github_catalog_list", "failure", map[string]any{"repo": req.Repo, "ref": req.Ref, "base_path": req.BasePath}, err)
+			writeAISkillError(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_github_catalog_list", "success", map[string]any{"repo": out.Source.Repo, "ref": out.Source.Ref, "base_path": out.Source.BasePath, "skills": len(out.Skills)}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
+		return
+
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/import/github/validate":
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		var body ai.SkillGitHubImportRequest
+		if err := dec.Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		out, err := aiSvc.ValidateGitHubSkillImport(body)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_github_validate", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "paths": len(body.Paths), "url": strings.TrimSpace(body.URL) != ""}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_github_validate", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "resolved": len(out.Resolved)}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
+		return
+
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/import/github":
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		var body ai.SkillGitHubImportRequest
+		if err := dec.Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		out, err := aiSvc.ImportGitHubSkills(body)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_github_import", "failure", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "paths": len(body.Paths), "url": strings.TrimSpace(body.URL) != ""}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_github_import", "success", map[string]any{"scope": strings.TrimSpace(body.Scope), "repo": strings.TrimSpace(body.Repo), "ref": strings.TrimSpace(body.Ref), "imports": len(out.Imports), "catalog_version": out.Catalog.CatalogVersion}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
+		return
+
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/sources":
+		out, err := aiSvc.ListSkillSources()
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_sources_list", "failure", nil, err)
+			writeAISkillError(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_sources_list", "success", map[string]any{"items": len(out.Items)}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
+		return
+
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/skills/reinstall":
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		var body struct {
+			Paths     []string `json:"paths"`
+			Overwrite bool     `json:"overwrite,omitempty"`
+		}
+		if err := dec.Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		if err := dec.Decode(&struct{}{}); err != io.EOF {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			return
+		}
+		out, err := aiSvc.ReinstallSkills(body.Paths, body.Overwrite)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_reinstall", "failure", map[string]any{"paths": len(body.Paths), "overwrite": body.Overwrite}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_reinstall", "success", map[string]any{"paths": len(body.Paths), "reinstalled": len(out.Reinstalled), "catalog_version": out.Catalog.CatalogVersion}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
+		return
+
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/browse/tree":
+		query := r.URL.Query()
+		skillPath := strings.TrimSpace(query.Get("skill_path"))
+		dir := strings.TrimSpace(query.Get("dir"))
+		out, err := aiSvc.BrowseSkillTree(skillPath, dir)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_browse_tree", "failure", map[string]any{"skill_path": skillPath, "dir": dir}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_browse_tree", "success", map[string]any{"skill_path": skillPath, "dir": out.Dir, "entries": len(out.Entries)}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
+		return
+
+	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/skills/browse/file":
+		query := r.URL.Query()
+		skillPath := strings.TrimSpace(query.Get("skill_path"))
+		filePath := strings.TrimSpace(query.Get("file"))
+		encoding := strings.TrimSpace(query.Get("encoding"))
+		maxBytes := 0
+		if raw := strings.TrimSpace(query.Get("max_bytes")); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n <= 0 {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid max_bytes"})
+				return
+			}
+			maxBytes = n
+		}
+		out, err := aiSvc.BrowseSkillFile(skillPath, filePath, encoding, maxBytes)
+		if err != nil {
+			g.appendAudit(meta, "ai_skills_browse_file", "failure", map[string]any{"skill_path": skillPath, "file": filePath, "encoding": encoding}, err)
+			writeAISkillError(w, http.StatusBadRequest, err)
+			return
+		}
+		g.appendAudit(meta, "ai_skills_browse_file", "success", map[string]any{"skill_path": skillPath, "file": out.File, "encoding": out.Encoding, "truncated": out.Truncated}, nil)
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
+		return
+
+	default:
+		http.NotFound(w, r)
 	}
 }

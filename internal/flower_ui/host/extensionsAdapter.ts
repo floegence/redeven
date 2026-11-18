@@ -4,10 +4,11 @@ import type { FlowerExtensionsAdapter } from '../src/extensions/types';
 export function flowerExtensionsAdapter(
   request: <T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => Promise<T>,
   access: Pick<FlowerExtensionsAdapter, 'canInteract' | 'canAdmin'>,
+  base = '/_redeven_proxy/api/ai',
 ): FlowerExtensionsAdapter {
-  const skills = '/_redeven_proxy/api/ai/skills';
-  const plugins = '/_redeven_proxy/api/ai/agent-plugins';
-  const mcp = '/_redeven_proxy/api/ai/mcp';
+  const skills = `${base}/skills`;
+  const plugins = `${base}/agent-plugins`;
+  const mcp = `${base}/mcp`;
   return {
     ...access,
     plugins: {

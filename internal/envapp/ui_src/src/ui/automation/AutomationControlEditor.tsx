@@ -6,7 +6,7 @@ import { AutomationReferences } from "./AutomationReferences";
 import { dependencies, type FlowNode } from "./api";
 
 type Props = {
-  tools: { name: string; schema: unknown }[];
+  tools: { name: string; label?: string; schema: unknown }[];
   node: FlowNode;
   nodes: FlowNode[];
   disabled: boolean;
@@ -119,7 +119,7 @@ export function AutomationControlEditor(props: Props) {
               { id: "", label: props.t("flower") },
               ...props.tools.map((tool) => ({
                 id: tool.name,
-                label: tool.name,
+                label: tool.label || tool.name,
               })),
             ]}
             onChange={(tool) =>

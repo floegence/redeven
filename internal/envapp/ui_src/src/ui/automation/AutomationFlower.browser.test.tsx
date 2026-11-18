@@ -115,6 +115,7 @@ vi.mock("../services/sessionHTTP", () => ({
       definition,
       published_version: 0,
     };
+    if (path.endsWith("/extensions/tools")) return [];
     if (path.endsWith("/options"))
       return {
         models: [{ id: "provider/model", label: "Research model" }],
@@ -478,6 +479,9 @@ it.each([
   expect(document.querySelector(".automation-flower-window")).toBeNull();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   const toolbar = document.querySelector<HTMLElement>(".automation-toolbar")!.getBoundingClientRect();
+  const cards = document.querySelectorAll<HTMLElement>('.automation-recipe-card');
+  expect(cards.length).toBe(8);
+  for (const card of cards) expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   expect(toolbar.height).toBeLessThanOrEqual(60);
   if (!reduced) {
     await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
@@ -536,7 +540,7 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
       await page.getByRole('button', { name: /^Blank workflow/ }).click();
       const editor = document.querySelector<HTMLTextAreaElement>('.automation-flower-entry textarea')!;
       await userEvent.fill(editor, 'My original request');
-      await page.getByRole('button', { name: /^Staged delivery/ }).click();
+      await page.getByRole('button', { name: /^Morning research brief/ }).click();
       await expect.poll(() => editor.value).toContain('[/work]');
       editor.focus(); const offset = editor.value.indexOf('[/work]') + 1; editor.setSelectionRange(offset, offset);
       await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
@@ -549,12 +553,12 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
       await page.getByRole('button', { name: 'Choose directory' }).click();
       await page.getByRole('dialog', { name: 'Choose directory' }).getByRole('button', { name: 'Cancel' }).click();
       expect(editor.value).toContain('[Run artifacts]');
-      await page.getByRole("button", { name: /^Batch processing/ }).click();
-      await expect.poll(() => editor.value).toContain('failure manifest');
+      await page.getByRole("button", { name: /^Invoice reconciliation/ }).click();
+      await expect.poll(() => editor.value).toContain('unmatched invoices');
       await userEvent.fill(editor, 'Convert each input file.\nKeep the originals.');
       await page.getByRole('button', { name: 'My draft', exact: true }).click();
       await expect.poll(() => editor.value).toBe('My original request');
-      await page.getByRole('button', { name: /^Batch processing/ }).click();
+      await page.getByRole('button', { name: /^Invoice reconciliation/ }).click();
       await expect.poll(() => editor.value).toBe('Convert each input file.\nKeep the originals.');
       expect(document.querySelector('.automation-flower-entry textarea')).toBe(editor);
       expect(fixture.creates).toBe(0); expect(runtime.launchTurn).not.toHaveBeenCalled();

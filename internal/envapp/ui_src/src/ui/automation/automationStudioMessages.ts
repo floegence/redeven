@@ -1,152 +1,75 @@
 import type { RedevenLocale } from '../i18n';
 import type { TemplateID } from './automationCreationMessages';
 
+import { scenarios } from './automationScenarioMessages';
+
 type StudioCopy = {
   freeDraft: string;
+  retained: string; extensions: string;
   library: string; manual: string; daily: string; interval: string; serial: string; parallel: string;
   source: string; file: string; output: string; chooseFile: string; chooseDirectory: string;
-  recipes: Record<TemplateID, readonly [title: string, stages: string, body: string]>;
+  recipes: Record<TemplateID, readonly [title: string, outcome: string, body: string]>;
 };
 
 export const automationStudioMessages: Record<RedevenLocale, StudioCopy> = {
   'en-US': {
+    retained: 'Previous template drafts', extensions: 'Workflow extensions',
     freeDraft: 'My draft',
     library: 'Template library', manual: 'Manual start', daily: 'Daily at {time}', interval: 'Every {n} minutes', serial: 'Sequential', parallel: 'Parallel, up to {n} at a time', source: 'Project directory', file: 'Reference document', output: 'Run artifacts', chooseFile: 'Choose file', chooseDirectory: 'Choose directory',
-    recipes: {
-      reconcile: ['Reconcile records', 'Match · Explain · Reconcile', 'Read the reference ledger from {file} and the incoming records from {directory}. Normalize dates, units and identifiers without changing either source. Match unique keys first; keep ambiguous matches out of the totals.\n\nSeparate missing, conflicting and duplicate records. For every discrepancy show both values and their provenance. Reconcile the totals and save the audit table and unresolved cases to {output}.'],
-      triage: ['Exception triage', 'Detect · Prioritize · Route', 'Start: {schedule}. Inspect new items in {source}, group duplicate signals and identify the first supporting evidence for each independent issue.\n\nRank issues by impact and urgency; separate confirmed exceptions from signals that need verification. For each issue propose a next action, owner role and resolution check. Save the queue to {output}; do not dispatch or change the source.'],
-      handoff: ['Project handoff', 'Inventory · Trace · Hand off', 'Read the project materials in {directory}. Reconstruct the current state from dated decisions, completed work and open dependencies. Flag conflicting accounts and link each claim to its source.\n\nPrepare a handoff in {output} with the critical path, decisions awaiting an owner and the first three actions a successor can take. Check all cited paths and list anything that could not be verified.'],
-      single: ['Staged delivery', 'Collect · Verify · Deliver', 'Start: {schedule}. Gather the material from {source}, remove duplicates and build an index that links each entry to its source. Flag missing inputs before proceeding.\n\nGroup related entries and extract findings with supporting evidence. Check each finding against the index; keep unresolved questions separate from verified conclusions.\n\nWrite the findings, source index and outstanding questions to {output}. Preserve the originals and include a short handoff for the next person.'],
-      batch: ['Batch processing', 'Enumerate · Process · Reconcile', 'Start: {schedule}. Enumerate the eligible inputs in {directory} and give each a stable identifier. Skip items already completed for the same input version.\n\nExecution: {execution}. Validate each input, transform it into a normalized record and retain its source identifier. Isolate failures so that independent items can finish.\n\nReconcile counts and write the results and a failure manifest to {output}. A retry should process only failed or unfinished items.'],
-      refine: ['Iterative review', 'Inspect · Revise · Recheck', 'Review {file} against the acceptance criteria recorded in the document. Capture the original and identify missing evidence, contradictions and unmet criteria.\n\nRevise a separate copy, then independently recheck each finding. Stop when all criteria pass, when a round makes no progress, or after three rounds.\n\nSave the latest revision, the evidence for each resolved finding and the remaining decisions to {output}. Never replace the original.'],
-      compare: ['Decision analysis', 'Frame · Evaluate · Decide', 'Use {file} to identify the decision, constraints and mandatory criteria. Gather candidate options from {directory}; distinguish missing evidence from a failed requirement.\n\nEvaluation: {execution}. Apply the same rubric to each candidate, cite the supporting material and flag disqualifying constraints before ranking.\n\nSend a decision brief to {output} with the comparison, trade-offs and the assumptions that could change the recommendation.'],
-      track: ['Incremental tracking', 'Baseline · Compare · Checkpoint', 'Start: {schedule}. Inspect {source}. On the first run, record a baseline with stable identifiers and fingerprints; do not report existing items as changes.\n\nOn later runs, compare against the last successful checkpoint. Distinguish additions, removals and substantive changes, linking each difference to its source.\n\nWrite a dated change log to {output}. Advance the checkpoint only after the log is saved; a failed run must leave the previous checkpoint intact.'],
-    },
+    recipes: scenarios['en-US'],
   },
   'zh-CN': {
+    retained: '以前的模板草稿', extensions: '当前流程的扩展',
     freeDraft: '我的草稿',
     library: '模板目录', manual: '手动启动', daily: '每天 {time}', interval: '每 {n} 分钟', serial: '串行处理', parallel: '并行处理，最多同时 {n} 项', source: '项目目录', file: '参考文档', output: '本次运行的产物目录', chooseFile: '选择文件', chooseDirectory: '选择目录',
-    recipes: {
-      reconcile: ['多源数据核对', '匹配 · 归因 · 对账', '以{file}为基准台账，读取{directory}中的待核记录。保留原始值，统一日期、单位和标识；优先按唯一键匹配，不能唯一匹配的记录不计入合计。\n\n分别列出缺失、冲突和重复项，每条差异附上两侧数值与来源。最后核对总数和金额，将对账明细及待确认项写入{output}。'],
-      triage: ['异常分诊', '识别 · 定级 · 分流', '启动方式：{schedule}。检查{source}中的新增条目，合并重复信号，为每个独立问题保留最早的证据与最近的状态。\n\n按影响范围和紧急程度排序，将已确认的异常与待核实信号分开。为每项给出下一步、建议负责角色和解决后的验证方法。把队列保存到{output}，不直接派单或改动源数据。'],
-      handoff: ['项目交接', '盘点 · 溯源 · 交接', '阅读{directory}中的项目材料，按日期梳理关键决策、已完成工作与尚未解除的依赖。对说法冲突之处保留双方出处，不自行推定结论。\n\n在{output}生成交接文档：说明关键路径、待认领的决策，以及接手人可以立即执行的前三项行动。交付前逐个检查引用的路径，列明未能验证的信息。'],
-      single: ['分阶段交付', '归集 · 核验 · 交付', '启动方式：{schedule}。从{source}收集材料，去除重复项，建立能回溯到原始出处的索引。先列出缺失的输入，再进入分析。\n\n按主题归并材料，提炼结论并附上证据。逐条用索引核对；证据不足的内容单列为待确认问题，不混入已核实的结论。\n\n将分析结果、来源索引和待确认清单写入{output}。保留原始材料，并在交付说明中指出下一步需要谁处理什么。'],
-      batch: ['批量处理', '枚举 · 处理 · 对账', '启动方式：{schedule}。遍历{directory}，筛选符合条件的输入，为每项分配稳定标识。同一版本已成功处理的项直接跳过。\n\n执行方式：{execution}。逐项校验输入，转换为统一格式，并在结果中保留来源标识。单项失败时记录原因，允许其他独立项继续完成。\n\n核对输入总数与成功、跳过、失败的数量，将结果及失败清单写入{output}。重试时只处理失败或未完成的项。'],
-      refine: ['迭代审校', '评审 · 修订 · 复核', '以{file}为原稿，提取其中的验收标准，逐条找出证据缺口、前后矛盾和未达标项，保留原稿作为比较基准。\n\n在副本中修订，再独立复核每项问题。全部达标、连续一轮没有改进或已完成三轮时停止，记录停止原因。\n\n将最终修订稿、每项问题的处理依据和仍需人工判断的事项写入{output}，不要覆盖原稿。'],
-      compare: ['多方案决策', '界定 · 评估 · 权衡', '从{file}提取决策目标、硬性约束和评价标准，读取{directory}中的备选方案。缺少证据和明确不达标应分别标记。\n\n评估方式：{execution}。对每个方案使用同一套标准，列出证据出处；先标出违反硬性约束的方案，再比较其余方案。\n\n将对照表和决策简报保存到{output}，说明推荐理由、主要取舍，以及哪些假设一旦改变就需要重新评估。'],
-      track: ['增量追踪', '建基线 · 比差异 · 存检查点', '启动方式：{schedule}。检查{source}。首次运行时为各项记录稳定标识和内容指纹，建立基线，不把现有内容算作变更。\n\n后续运行与上次成功的检查点比较，区分新增、移除和实质修改，为每条差异附上可核对的来源。\n\n将带日期的变更记录写入{output}。仅在记录保存成功后更新检查点；运行失败时保留旧检查点，供下次接续。'],
-    },
+    recipes: scenarios['zh-CN'],
   },
   'zh-TW': {
+    retained: '先前的範本草稿', extensions: '目前流程的擴充功能',
     freeDraft: '我的草稿',
     library: '範本目錄', manual: '手動啟動', daily: '每天 {time}', interval: '每 {n} 分鐘', serial: '依序處理', parallel: '平行處理，最多同時 {n} 項', source: '專案目錄', file: '參考文件', output: '本次執行的產出目錄', chooseFile: '選擇檔案', chooseDirectory: '選擇目錄',
-    recipes: {
-      reconcile: ['跨來源資料核對', '配對 · 釐清 · 對帳', '以{file}為基準，讀取{directory}內的紀錄。保留原值並統一日期、單位及識別碼；優先依唯一鍵配對，不將有疑義的配對計入總數。\n\n分類列出遺漏、衝突與重複項目，附上兩邊的數值和出處。核對筆數與金額，將對帳明細和待確認事項存至{output}。'],
-      triage: ['異常分流', '辨識 · 分級 · 分流', '啟動方式：{schedule}。檢查{source}的新項目、合併重複訊號，為各個問題保留最早的佐證與最新狀態。\n\n依影響範圍和急迫性排序，區分已確認異常與待查訊號。列出下一步、建議負責角色和結案條件，存至{output}，不要派工或修改原始資料。'],
-      handoff: ['專案交接', '盤點 · 追溯 · 交接', '閱讀{directory}內的專案資料，依日期整理決策、已完成工作及尚未解除的相依關係。遇到矛盾說法，保留雙方出處。\n\n將交接文件存至{output}，說明關鍵路徑、待指派的決策及接手者能先做的三件事。逐一確認引用路徑，註明無法查證的資訊。'],
-      single: ['分階段交付', '彙整 · 查核 · 交付', '啟動方式：{schedule}。從{source}彙整資料、排除重複項目，建立可追溯原始出處的索引。先列出缺少的輸入，再進行分析。\n\n依主題整理資料，為每項結論附上佐證，逐一對照來源索引。證據不足的內容另外列為待釐清事項。\n\n將成果、來源索引和待釐清清單存至{output}。保留原始資料，附上交接說明與後續分工。'],
-      batch: ['批次處理', '列舉 · 處理 · 核對', '啟動方式：{schedule}。列出{directory}中符合條件的輸入，為每項配置固定識別碼。同一版本已成功處理的項目直接略過。\n\n執行方式：{execution}。逐項驗證，轉為統一格式並保留來源識別碼。記錄個別失敗原因，讓其他獨立項目繼續執行。\n\n核對總數與成功、略過、失敗的項目數，將結果和失敗清單寫入{output}。重試時只處理失敗或未完成的項目。'],
-      refine: ['反覆審校', '審閱 · 修訂 · 複核', '以{file}為原稿，整理文件中的驗收標準，逐項檢查證據缺口、矛盾及未達標之處，保留原稿以供比較。\n\n修訂副本，再獨立複核各項問題。全部通過、當輪沒有改善或已完成三輪時停止，記下原因。\n\n將最終修訂稿、各項處理依據與仍待人工判斷的事項存至{output}，不要覆寫原稿。'],
-      compare: ['多方案評估', '界定 · 評估 · 取捨', '從{file}整理決策目標、必要限制與評估標準，讀取{directory}中的候選方案。區分證據不足與明確未達標的情況。\n\n評估方式：{execution}。以相同標準檢視各方案，標示證據來源；先指出違反必要限制的方案，再比較其餘選項。\n\n將比較表與決策摘要存至{output}，說明推薦理由、主要取捨及哪些假設改變時應重新評估。'],
-      track: ['增量追蹤', '建立基準 · 比對差異 · 儲存檢查點', '啟動方式：{schedule}。檢查{source}。首次執行時記下固定識別碼及內容指紋，建立基準，不將既有內容列為變更。\n\n之後與上次成功的檢查點比對，區分新增、移除和實質修改，為每筆差異附上可查核的來源。\n\n將附有日期的變更紀錄寫入{output}。確認儲存成功後才更新檢查點；執行失敗時保留原檢查點。'],
-    },
+    recipes: scenarios['zh-TW'],
   },
   'ja-JP': {
+    retained: '以前のテンプレートの下書き', extensions: 'このフローの拡張機能',
     freeDraft: '自分の下書き',
     library: 'テンプレート一覧', manual: '手動開始', daily: '毎日 {time}', interval: '{n} 分ごと', serial: '順次処理', parallel: '最大 {n} 件を並列処理', source: 'プロジェクトフォルダー', file: '参照文書', output: '実行結果のフォルダー', chooseFile: 'ファイルを選択', chooseDirectory: 'フォルダーを選択',
-    recipes: {
-      reconcile: ['記録の突き合わせ', '照合 · 分類 · 集計', '{file}を基準に{directory}の記録を照合します。原本を変えず日付と単位を揃え、一意のキーで対応付けてください。曖昧な組は合計から除きます。\n\n欠落、重複、不一致を分け、双方の値と出典を示します。件数を検算し、明細と要確認事項を{output}に保存してください。'],
-      triage: ['例外の仕分け', '検出 · 優先付け · 振り分け', '開始条件：{schedule}。{source}の新着項目を調べ、重複する兆候をまとめ、個々の問題の根拠を記録します。\n\n影響と緊急度で並べ、確定した例外と要調査事項を区別します。次の対応、担当候補、解決の判定条件を{output}にまとめ、元データは変更しません。'],
-      handoff: ['プロジェクト引き継ぎ', '棚卸し · 照合 · 引き継ぎ', '{directory}の資料から、日付のある決定事項、完了した作業、残る依存関係を整理します。食い違う記録は双方の出典を示してください。\n\n重要な作業順序、担当未定の判断、後任が最初に行う三つの作業を{output}にまとめます。参照先を確認し、未確認事項を明示します。'],
-      single: ['段階的な成果物作成', '収集 · 検証 · 引き渡し', '開始条件：{schedule}。{source}から資料を集め、重複を除いて出典をたどれる索引を作ります。不足している入力を先に示してください。\n\nテーマ別に整理し、各結論を根拠と照合します。裏付けのない点は未解決事項として分けてください。\n\n結果、出典索引、未解決事項を{output}に保存します。原本を残し、次の担当者への引き継ぎ事項を添えてください。'],
-      batch: ['一括処理', '列挙 · 変換 · 照合', '開始条件：{schedule}。{directory}内の対象に固定の識別子を割り当て、同じ版で処理済みの項目を除きます。\n\n実行方式：{execution}。入力を検証し、出典の識別子を保持して統一形式に変換します。個別の失敗は記録し、他の項目を続行します。\n\n件数を照合し、結果と失敗一覧を{output}に保存してください。再試行は失敗または未完了の項目に限ります。'],
-      refine: ['反復レビュー', '点検 · 修正 · 再検証', '{file}を原本として保存し、文書中の受け入れ基準に沿って矛盾、根拠不足、未達項目を洗い出します。\n\n複製を修正し、指摘事項を改めて検証します。すべて合格、改善なし、または3回に達した時点で終了します。\n\n最新版、指摘への対応根拠、判断を要する点を{output}に保存し、原本は上書きしません。'],
-      compare: ['選択肢の評価', '条件整理 · 評価 · 判断', '{file}から目的と必須条件を整理し、{directory}内の候補を集めます。根拠不足と条件違反を区別してください。\n\n評価方式：{execution}。共通の基準で各候補を評価し、出典を示します。必須条件を満たさない候補を明示してから残りを比較します。\n\n比較表、推奨理由、主な妥協点、結論を左右する前提を{output}に保存してください。'],
-      track: ['差分の追跡', '基準作成 · 差分検出 · 状態保存', '開始条件：{schedule}。{source}を調べ、初回は識別子と内容の指紋を記録します。既存項目を変更として報告しません。\n\n次回から直近の成功時点と比較し、追加、削除、実質的な変更を出典とともに示します。\n\n日付付きの履歴を{output}に保存してからチェックポイントを更新します。失敗した場合は前回の状態を保持します。'],
-    },
+    recipes: scenarios['ja-JP'],
   },
   'ko-KR': {
+    retained: '이전 템플릿 초안', extensions: '이 흐름의 확장 기능',
     freeDraft: '내 초안',
     library: '템플릿 목록', manual: '수동 시작', daily: '매일 {time}', interval: '{n}분마다', serial: '순차 처리', parallel: '최대 {n}개 병렬 처리', source: '프로젝트 폴더', file: '참고 문서', output: '실행 결과 폴더', chooseFile: '파일 선택', chooseDirectory: '폴더 선택',
-    recipes: {
-      reconcile: ['기록 대조', '매칭 · 분류 · 대사', '{file}을 기준으로 {directory}의 기록을 대조하세요. 원본은 그대로 두고 날짜와 단위를 통일한 뒤 고유 키로 연결하세요. 불분명한 매칭은 합계에서 제외하세요.\n\n누락, 충돌, 중복을 나눠 양쪽 값과 출처를 표시하세요. 건수를 확인하고 대조표와 미해결 항목을 {output}에 저장하세요.'],
-      triage: ['예외 분류', '탐지 · 우선순위 · 분류', '시작 조건: {schedule}. {source}의 새 항목에서 반복 신호를 모으고 문제별로 첫 근거를 기록하세요.\n\n영향과 시급성에 따라 정렬하고 확정된 예외와 확인할 신호를 구분하세요. 다음 조치, 담당 역할, 해결 기준을 {output}에 기록하되 원본을 변경하거나 직접 배정하지 마세요.'],
-      handoff: ['프로젝트 인계', '파악 · 추적 · 인계', '{directory}의 자료에서 날짜별 결정, 완료된 작업, 남은 의존성을 정리하세요. 내용이 충돌하면 양쪽 출처를 남기세요.\n\n핵심 작업 순서, 담당자가 필요한 결정, 후임자가 먼저 할 일 세 가지를 {output}에 작성하세요. 참조 경로를 확인하고 검증되지 않은 내용을 구분하세요.'],
-      single: ['단계별 결과 작성', '수집 · 검증 · 전달', '시작 조건: {schedule}. {source}에서 자료를 모아 중복을 제거하고 출처 색인을 작성하세요. 분석 전에 누락된 입력을 표시하세요.\n\n주제별로 자료를 묶고 각 결론을 출처와 대조하세요. 근거가 부족한 내용은 확인이 필요한 항목으로 분리하세요.\n\n결과와 출처 색인, 미해결 목록을 {output}에 저장하세요. 원본은 보존하고 다음 담당자에게 전달할 사항을 적으세요.'],
-      batch: ['일괄 처리', '열거 · 처리 · 대조', '시작 조건: {schedule}. {directory}에서 대상 입력을 찾아 고정 식별자를 부여하세요. 같은 버전에서 처리한 항목은 건너뛰세요.\n\n실행 방식: {execution}. 입력을 검증한 뒤 출처 식별자를 유지하며 표준 형식으로 변환하세요. 개별 실패를 기록하고 다른 항목은 계속 처리하세요.\n\n건수를 대조하고 결과와 실패 목록을 {output}에 저장하세요. 재시도는 실패했거나 완료되지 않은 항목으로 제한하세요.'],
-      refine: ['반복 검토', '검토 · 수정 · 재검증', '{file} 원본을 보존하고 문서의 승인 기준에 따라 근거 부족, 모순, 미달 항목을 찾으세요.\n\n사본을 수정한 후 각 지적 사항을 독립적으로 재검토하세요. 모두 통과하거나 개선이 없거나 세 차례를 마치면 중단하세요.\n\n최종 수정본, 해결 근거 및 사람이 판단할 사항을 {output}에 저장하세요. 원본을 덮어쓰지 마세요.'],
-      compare: ['대안 평가', '조건 정리 · 평가 · 결정', '{file}에서 목표와 필수 조건을 추출하고 {directory}에서 후보를 모으세요. 근거 부족과 조건 미달을 구분하세요.\n\n평가 방식: {execution}. 같은 기준으로 후보를 평가하고 출처를 제시하세요. 필수 조건을 위반한 후보를 표시한 뒤 나머지를 비교하세요.\n\n비교표와 결정 요약을 {output}에 저장하고 추천 이유, 주요 절충점 및 결론을 바꿀 수 있는 가정을 설명하세요.'],
-      track: ['증분 추적', '기준 수립 · 비교 · 상태 저장', '시작 조건: {schedule}. {source}를 확인하고 첫 실행에서는 식별자와 내용 지문을 기준으로 저장하세요. 기존 항목은 변경으로 보고하지 마세요.\n\n이후 마지막 성공 시점과 비교해 추가, 삭제, 실질적 변경을 분류하고 각각의 출처를 연결하세요.\n\n날짜가 있는 변경 기록을 {output}에 저장한 뒤에만 체크포인트를 갱신하세요. 실패하면 이전 상태를 유지하세요.'],
-    },
+    recipes: scenarios['ko-KR'],
   },
   'fr-FR': {
+    retained: 'Anciens brouillons de modèles', extensions: 'Extensions du flux',
     freeDraft: 'Mon brouillon',
     library: 'Bibliothèque de modèles', manual: 'Démarrage manuel', daily: 'Chaque jour à {time}', interval: 'Toutes les {n} minutes', serial: 'En série', parallel: 'En parallèle, jusqu’à {n} à la fois', source: 'Dossier du projet', file: 'Document de référence', output: 'Dossier des résultats', chooseFile: 'Choisir un fichier', chooseDirectory: 'Choisir un dossier',
-    recipes: {
-      reconcile: ['Rapprochement de données', 'Apparier · Expliquer · Vérifier', 'Comparez le registre {file} aux entrées de {directory}. Harmonisez dates et unités sans modifier les originaux et appariez les clés uniques. Excluez du total les associations ambiguës.\n\nDistinguez absences, conflits et doublons. Indiquez les deux valeurs et leurs sources, vérifiez les totaux et déposez le relevé et les cas ouverts dans {output}.'],
-      triage: ['Tri des anomalies', 'Détecter · Prioriser · Orienter', 'Déclenchement : {schedule}. Examinez les nouveautés de {source}, regroupez les signaux répétés et relevez la première preuve de chaque incident.\n\nClassez par impact et urgence, en séparant incidents avérés et soupçons. Consignez dans {output} la prochaine action, le rôle responsable et le critère de résolution, sans attribuer de tâche.'],
-      handoff: ['Passation de projet', 'Inventorier · Retracer · Transmettre', 'Examinez {directory} pour retracer les décisions datées, le travail terminé et les dépendances ouvertes. Citez les sources divergentes sans trancher sans preuve.\n\nPréparez dans {output} le chemin critique, les décisions sans responsable et les trois premières actions du successeur. Vérifiez les références et signalez les inconnues.'],
-      single: ['Livraison par étapes', 'Collecte · Vérification · Livraison', 'Déclenchement : {schedule}. Rassemblez les éléments de {source}, éliminez les doublons et indexez les sources. Signalez les données manquantes avant l’analyse.\n\nRegroupez les éléments par thème. Vérifiez chaque conclusion à partir de son origine et séparez les questions ouvertes des faits établis.\n\nEnregistrez les résultats, l’index et les questions dans {output}. Conservez les originaux et précisez la suite à donner.'],
-      batch: ['Traitement par lots', 'Inventaire · Traitement · Bilan', 'Déclenchement : {schedule}. Recensez les entrées de {directory} avec un identifiant stable. Ignorez les versions déjà traitées.\n\nExécution : {execution}. Validez et normalisez chaque entrée en conservant son identifiant. Consignez chaque échec sans bloquer les autres entrées.\n\nVérifiez les totaux et déposez résultats et liste des échecs dans {output}. Ne reprenez que les éléments inachevés ou en échec.'],
-      refine: ['Révision itérative', 'Lecture · Révision · Contrôle', 'Conservez l’original de {file}. Relevez les contradictions, les preuves manquantes et les écarts aux critères d’acceptation du document.\n\nRévisez une copie et vérifiez à nouveau chaque constat. Arrêtez après validation complète, en l’absence de progrès ou après trois cycles.\n\nDéposez la dernière révision, les justificatifs et les décisions en suspens dans {output}, sans écraser l’original.'],
-      compare: ['Aide à la décision', 'Cadrage · Évaluation · Arbitrage', 'Tirez de {file} l’objectif et les contraintes impératives. Recensez les options dans {directory} en distinguant absence de preuve et non-conformité.\n\nÉvaluation : {execution}. Appliquez une grille commune, citez les sources et signalez les options non conformes avant tout classement.\n\nDéposez la comparaison dans {output} avec les compromis et les hypothèses susceptibles de modifier la recommandation.'],
-      track: ['Suivi incrémental', 'Référence · Écarts · Sauvegarde', 'Déclenchement : {schedule}. Examinez {source}. Au premier passage, enregistrez les identifiants et empreintes sans compter les entrées existantes comme nouvelles.\n\nComparez ensuite au dernier état validé. Documentez les ajouts, suppressions et modifications significatives avec leur source.\n\nÉcrivez un journal daté dans {output} avant d’avancer le point de reprise. En cas d’échec, conservez le précédent.'],
-    },
+    recipes: scenarios['fr-FR'],
   },
   'de-DE': {
+    retained: 'Frühere Vorlagenentwürfe', extensions: 'Erweiterungen dieses Ablaufs',
     freeDraft: 'Mein Entwurf',
     library: 'Vorlagenbibliothek', manual: 'Manueller Start', daily: 'Täglich um {time}', interval: 'Alle {n} Minuten', serial: 'Nacheinander', parallel: 'Parallel, höchstens {n} gleichzeitig', source: 'Projektordner', file: 'Referenzdokument', output: 'Ergebnisordner des Laufs', chooseFile: 'Datei auswählen', chooseDirectory: 'Ordner auswählen',
-    recipes: {
-      reconcile: ['Datenabgleich', 'Zuordnen · Erklären · Prüfen', 'Vergleichen Sie {file} mit den Einträgen in {directory}. Vereinheitlichen Sie Daten und Einheiten ohne Änderung der Originale. Ordnen Sie eindeutige Schlüssel zu und nehmen Sie unklare Paare aus der Summe.\n\nTrennen Sie Lücken, Konflikte und Duplikate. Belegen Sie beide Werte, prüfen Sie die Summen und speichern Sie Prüftabelle und offene Fälle unter {output}.'],
-      triage: ['Ausnahmen priorisieren', 'Erkennen · Einstufen · Zuordnen', 'Start: {schedule}. Prüfen Sie neue Einträge in {source}, bündeln Sie wiederholte Signale und sichern Sie den ersten Beleg je Problem.\n\nSortieren Sie nach Auswirkung und Dringlichkeit. Trennen Sie bestätigte Fälle von Verdachtsfällen. Halten Sie nächste Schritte, zuständige Rollen und Abschlusskriterien unter {output} fest, ohne Aufträge auszulösen.'],
-      handoff: ['Projektübergabe', 'Erfassen · Belegen · Übergeben', 'Ermitteln Sie aus {directory} datierte Entscheidungen, erledigte Aufgaben und offene Abhängigkeiten. Nennen Sie bei Widersprüchen beide Quellen.\n\nDokumentieren Sie unter {output} den kritischen Pfad, offene Zuständigkeiten und die ersten drei Schritte für die Nachfolge. Prüfen Sie alle Verweise und kennzeichnen Sie Unsicherheiten.'],
-      single: ['Schrittweise Ausarbeitung', 'Sammeln · Prüfen · Übergeben', 'Start: {schedule}. Sammeln Sie Material aus {source}, entfernen Sie Duplikate und erstellen Sie ein Quellenverzeichnis. Benennen Sie fehlende Eingaben vor der Analyse.\n\nBündeln Sie verwandte Inhalte und prüfen Sie jede Schlussfolgerung anhand der Quelle. Trennen Sie offene Fragen von belegten Ergebnissen.\n\nSpeichern Sie Ergebnisse, Verzeichnis und offene Fragen unter {output}. Behalten Sie die Originale und beschreiben Sie die nächsten Schritte.'],
-      batch: ['Stapelverarbeitung', 'Erfassen · Verarbeiten · Abgleichen', 'Start: {schedule}. Erfassen Sie die Eingaben in {directory} mit stabilen Kennungen. Überspringen Sie bereits erfolgreich verarbeitete Versionen.\n\nAusführung: {execution}. Prüfen und vereinheitlichen Sie jeden Eintrag mit seiner Quellenkennung. Protokollieren Sie Fehler einzeln und bearbeiten Sie unabhängige Einträge weiter.\n\nGleichen Sie die Anzahlen ab und speichern Sie Ergebnisse und Fehlerliste unter {output}. Wiederholen Sie nur fehlgeschlagene oder offene Einträge.'],
-      refine: ['Iterative Überarbeitung', 'Prüfen · Überarbeiten · Nachprüfen', 'Sichern Sie das Original von {file}. Ermitteln Sie anhand der Abnahmekriterien fehlende Belege, Widersprüche und offene Anforderungen.\n\nÜberarbeiten Sie eine Kopie und prüfen Sie jeden Befund erneut. Beenden Sie die Arbeit bei Erfüllung aller Kriterien, ausbleibendem Fortschritt oder nach drei Runden.\n\nSpeichern Sie die letzte Fassung, Belege und offene Entscheidungen unter {output}, ohne das Original zu ersetzen.'],
-      compare: ['Entscheidungsanalyse', 'Abgrenzen · Bewerten · Abwägen', 'Entnehmen Sie {file} das Ziel und die zwingenden Vorgaben. Sammeln Sie Kandidaten aus {directory} und unterscheiden Sie fehlende Belege von verletzten Vorgaben.\n\nBewertung: {execution}. Wenden Sie einheitliche Kriterien an, nennen Sie die Belege und kennzeichnen Sie Ausschlussgründe vor der Rangfolge.\n\nSpeichern Sie die Gegenüberstellung unter {output}, einschließlich Zielkonflikten und Annahmen, die die Empfehlung verändern könnten.'],
-      track: ['Änderungen nachverfolgen', 'Erfassen · Vergleichen · Sichern', 'Start: {schedule}. Untersuchen Sie {source}. Halten Sie beim ersten Lauf Kennungen und Prüfsummen fest, ohne vorhandene Einträge als Änderungen zu zählen.\n\nVergleichen Sie später mit dem letzten erfolgreichen Stand. Belegen Sie Ergänzungen, Entfernungen und inhaltliche Änderungen mit ihren Quellen.\n\nSpeichern Sie ein datiertes Protokoll unter {output}. Aktualisieren Sie erst danach den Prüfstand; bei Fehlern bleibt der letzte Stand erhalten.'],
-    },
+    recipes: scenarios['de-DE'],
   },
   'es-ES': {
+    retained: 'Borradores de plantillas anteriores', extensions: 'Extensiones de este flujo',
     freeDraft: 'Mi borrador',
     library: 'Biblioteca de plantillas', manual: 'Inicio manual', daily: 'Cada día a las {time}', interval: 'Cada {n} minutos', serial: 'En serie', parallel: 'En paralelo, hasta {n} a la vez', source: 'Carpeta del proyecto', file: 'Documento de referencia', output: 'Carpeta de resultados', chooseFile: 'Elegir archivo', chooseDirectory: 'Elegir carpeta',
-    recipes: {
-      reconcile: ['Conciliación de registros', 'Cruzar · Explicar · Conciliar', 'Contrasta {file} con los registros de {directory}. Normaliza fechas y unidades sin modificar los originales. Empareja claves únicas y excluye los cruces ambiguos de los totales.\n\nSepara ausencias, discrepancias y duplicados. Documenta ambos valores y sus fuentes, comprueba los totales y guarda el detalle y los casos abiertos en {output}.'],
-      triage: ['Clasificación de incidencias', 'Detectar · Priorizar · Derivar', 'Inicio: {schedule}. Revisa las novedades de {source}, agrupa señales repetidas y conserva la primera prueba de cada incidencia.\n\nOrdena por impacto y urgencia, separando casos confirmados de señales por verificar. Guarda la siguiente acción, el rol responsable y el criterio de cierre en {output}, sin asignar tareas.'],
-      handoff: ['Traspaso de proyecto', 'Inventariar · Contrastar · Entregar', 'Reconstruye a partir de {directory} las decisiones fechadas, el trabajo terminado y las dependencias pendientes. Documenta los testimonios contradictorios con sus fuentes.\n\nGuarda en {output} la ruta crítica, las decisiones sin responsable y las tres primeras acciones de quien tome el relevo. Verifica las referencias e indica qué queda por comprobar.'],
-      single: ['Entrega por etapas', 'Recopilar · Verificar · Entregar', 'Inicio: {schedule}. Recopila el material de {source}, elimina duplicados y crea un índice de fuentes. Indica qué datos faltan antes del análisis.\n\nAgrupa el material por tema, contrasta cada conclusión con su fuente y separa las dudas de los hechos verificados.\n\nGuarda los resultados, el índice y las cuestiones pendientes en {output}. Conserva los originales y señala los próximos pasos.'],
-      batch: ['Procesamiento por lotes', 'Enumerar · Procesar · Conciliar', 'Inicio: {schedule}. Enumera las entradas de {directory} con identificadores estables. Omite las versiones ya procesadas con éxito.\n\nEjecución: {execution}. Valida cada entrada, normalízala y conserva su identificador. Registra los fallos individuales sin bloquear las demás.\n\nCuadra los totales y guarda resultados y fallos en {output}. Los reintentos deben limitarse a las entradas fallidas o pendientes.'],
-      refine: ['Revisión iterativa', 'Inspeccionar · Corregir · Verificar', 'Conserva el original de {file}. Comprueba sus criterios de aceptación y detecta pruebas ausentes, contradicciones y requisitos pendientes.\n\nRevisa una copia y vuelve a comprobar cada hallazgo. Detente cuando se cumplan los criterios, no haya mejoras o terminen tres rondas.\n\nGuarda la última versión, las pruebas y las decisiones pendientes en {output}, sin sustituir el original.'],
-      compare: ['Análisis de alternativas', 'Definir · Evaluar · Decidir', 'Obtén de {file} el objetivo y los requisitos obligatorios. Recoge las opciones de {directory} y distingue falta de pruebas de incumplimiento.\n\nEvaluación: {execution}. Aplica la misma escala a cada opción, cita las fuentes y señala los criterios excluyentes antes de ordenar los resultados.\n\nGuarda la comparativa en {output} con las ventajas, renuncias y suposiciones que podrían cambiar la recomendación.'],
-      track: ['Seguimiento incremental', 'Registrar · Comparar · Guardar', 'Inicio: {schedule}. Examina {source}. En la primera ejecución registra identificadores y huellas sin contar el contenido existente como nuevo.\n\nCompara después con el último punto de control válido. Distingue altas, bajas y cambios sustanciales con su fuente.\n\nGuarda el historial fechado en {output} antes de actualizar el punto de control. Si algo falla, conserva el anterior.'],
-    },
+    recipes: scenarios['es-ES'],
   },
   'pt-BR': {
+    retained: 'Rascunhos de modelos anteriores', extensions: 'Extensões deste fluxo',
     freeDraft: 'Meu rascunho',
     library: 'Biblioteca de modelos', manual: 'Início manual', daily: 'Diariamente às {time}', interval: 'A cada {n} minutos', serial: 'Em sequência', parallel: 'Em paralelo, até {n} por vez', source: 'Pasta do projeto', file: 'Documento de referência', output: 'Pasta de resultados da execução', chooseFile: 'Escolher arquivo', chooseDirectory: 'Escolher pasta',
-    recipes: {
-      reconcile: ['Conciliação de registros', 'Cruzar · Explicar · Conciliar', 'Compare {file} com os registros de {directory}. Padronize datas e unidades sem alterar os originais. Cruze chaves únicas e retire pares ambíguos dos totais.\n\nSepare ausências, conflitos e duplicatas. Mostre os dois valores e suas fontes, confira os totais e salve os detalhes e os casos pendentes em {output}.'],
-      triage: ['Triagem de exceções', 'Detectar · Priorizar · Encaminhar', 'Início: {schedule}. Examine os novos itens de {source}, agrupe sinais repetidos e registre a primeira evidência de cada problema.\n\nOrdene por impacto e urgência e diferencie exceções confirmadas de sinais a verificar. Salve a próxima ação, o papel responsável e o critério de resolução em {output}, sem atribuir tarefas.'],
-      handoff: ['Transição de projeto', 'Inventariar · Rastrear · Transferir', 'Reconstrua com base em {directory} as decisões datadas, o trabalho concluído e as dependências em aberto. Registre as fontes de versões conflitantes.\n\nDescreva em {output} o caminho crítico, as decisões sem responsável e as três primeiras ações de quem assumir. Confira as referências e destaque o que não foi possível verificar.'],
-      single: ['Entrega em etapas', 'Coletar · Verificar · Entregar', 'Início: {schedule}. Reúna o material de {source}, elimine duplicatas e crie um índice de fontes. Aponte as entradas ausentes antes da análise.\n\nAgrupe os itens por tema, confira cada conclusão com a fonte e separe dúvidas de resultados comprovados.\n\nSalve resultados, índice e pendências em {output}. Preserve os originais e descreva os próximos passos para quem receber o trabalho.'],
-      batch: ['Processamento em lote', 'Enumerar · Processar · Conferir', 'Início: {schedule}. Liste as entradas de {directory} com identificadores estáveis. Pule as versões já processadas com sucesso.\n\nExecução: {execution}. Valide e normalize cada entrada, preservando a origem. Registre falhas individuais sem bloquear os demais itens.\n\nConfira os totais e grave resultados e falhas em {output}. Repita apenas itens com falha ou incompletos.'],
-      refine: ['Revisão iterativa', 'Inspecionar · Revisar · Conferir', 'Preserve o original de {file}. Use os critérios de aceitação do documento para apontar contradições, evidências ausentes e requisitos não atendidos.\n\nRevise uma cópia e confira cada apontamento separadamente. Pare ao atender a todos os critérios, se não houver progresso ou após três rodadas.\n\nSalve a última revisão, as evidências e as decisões pendentes em {output}. Não sobrescreva o original.'],
-      compare: ['Análise de alternativas', 'Definir · Avaliar · Decidir', 'Extraia de {file} o objetivo e as restrições obrigatórias. Reúna as opções de {directory} e diferencie evidência ausente de requisito não atendido.\n\nAvaliação: {execution}. Use os mesmos critérios, cite as fontes e identifique as opções inviáveis antes de classificar as demais.\n\nGrave a comparação em {output} com as vantagens, concessões e premissas que poderiam mudar a recomendação.'],
-      track: ['Acompanhamento incremental', 'Registrar · Comparar · Consolidar', 'Início: {schedule}. Examine {source}. Na primeira execução registre identificadores e assinaturas de conteúdo, sem contar itens existentes como novidades.\n\nCompare as próximas execuções com o último estado válido. Identifique inclusões, remoções e alterações relevantes, citando a origem.\n\nGrave o histórico datado em {output} antes de atualizar o ponto de controle. Em caso de falha, preserve o anterior.'],
-    },
+    recipes: scenarios['pt-BR'],
   },
   'ru-RU': {
+    retained: 'Черновики прежних шаблонов', extensions: 'Расширения этого процесса',
     freeDraft: 'Мой черновик',
     library: 'Библиотека шаблонов', manual: 'Ручной запуск', daily: 'Ежедневно в {time}', interval: 'Интервал в минутах: {n}', serial: 'Последовательно', parallel: 'Параллельно, до {n} одновременно', source: 'Папка проекта', file: 'Справочный документ', output: 'Папка результатов запуска', chooseFile: 'Выбрать файл', chooseDirectory: 'Выбрать папку',
-    recipes: {
-      reconcile: ['Сверка записей', 'Сопоставить · Объяснить · Сверить', 'Сравните реестр {file} с записями из {directory}. Приведите даты и единицы к общему виду, сохранив оригиналы. Сопоставьте уникальные ключи; неоднозначные пары не включайте в итог.\n\nРазделите пропуски, конфликты и дубликаты. Покажите оба значения и их источники, проверьте итоги и сохраните таблицу и спорные случаи в {output}.'],
-      triage: ['Разбор отклонений', 'Обнаружить · Оценить · Направить', 'Запуск: {schedule}. Изучите новые записи из {source}, объедините повторные сигналы и зафиксируйте первое подтверждение каждой проблемы.\n\nРасставьте приоритеты по влиянию и срочности. Отделите подтверждённые отклонения от подозрений. Запишите в {output} следующее действие, ответственную роль и критерий закрытия, не назначая задач.'],
-      handoff: ['Передача проекта', 'Инвентаризация · Сверка · Передача', 'По материалам {directory} восстановите решения с датами, завершённые работы и открытые зависимости. При противоречиях укажите оба источника.\n\nПодготовьте в {output} критический путь, решения без владельца и три первых действия для преемника. Проверьте ссылки и отметьте непроверенные сведения.'],
-      single: ['Поэтапная подготовка', 'Сбор · Проверка · Передача', 'Запуск: {schedule}. Соберите материалы из {source}, исключите дубликаты и составьте указатель источников. Перед анализом отметьте недостающие данные.\n\nСгруппируйте материалы по темам и сверьте каждый вывод с источником. Отделите открытые вопросы от подтверждённых выводов.\n\nСохраните результаты, указатель и вопросы в {output}. Оставьте оригиналы без изменений и укажите следующие шаги.'],
-      batch: ['Пакетная обработка', 'Перечень · Обработка · Сверка', 'Запуск: {schedule}. Перечислите входные данные из {directory} и присвойте им постоянные идентификаторы. Пропустите уже обработанные версии.\n\nРежим: {execution}. Проверьте каждый элемент и приведите его к единому формату с указанием источника. Запишите ошибки, не останавливая независимые элементы.\n\nСверьте количество элементов и сохраните результат со списком ошибок в {output}. Повторяйте только незавершённые или неудачные операции.'],
-      refine: ['Итеративная проверка', 'Проверка · Правка · Контроль', 'Сохраните оригинал {file}. По критериям приёмки выявите пробелы в доказательствах, противоречия и невыполненные требования.\n\nИсправьте копию и независимо проверьте каждое замечание. Остановитесь при выполнении критериев, отсутствии улучшений или после трёх циклов.\n\nСохраните последнюю редакцию, обоснования исправлений и открытые вопросы в {output}, не заменяя оригинал.'],
-      compare: ['Анализ вариантов', 'Условия · Оценка · Выбор', 'Извлеките из {file} цель и обязательные ограничения. Соберите варианты из {directory}; отличайте недостаток данных от явного несоответствия.\n\nОценка: {execution}. Примените общую шкалу, укажите источники и отметьте нарушения обязательных условий до ранжирования.\n\nСохраните сравнение в {output}, пояснив компромиссы и предположения, изменение которых повлияет на рекомендацию.'],
-      track: ['Отслеживание изменений', 'База · Сравнение · Фиксация', 'Запуск: {schedule}. Проверьте {source}. При первом запуске запишите идентификаторы и отпечатки содержимого, не считая существующие элементы новыми.\n\nЗатем сравнивайте с последним успешным состоянием. Различайте добавления, удаления и существенные изменения со ссылками на источники.\n\nСохраните журнал с датой в {output}, прежде чем обновить контрольную точку. При ошибке оставьте предыдущую точку без изменений.'],
-    },
+    recipes: scenarios['ru-RU'],
   },
 };
