@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-17: Keep decoded comment screenshots interactive from their entrance frame; qualify delayed-frame drags, rapid repeated selection and immediate input release on exit.
+
 - 2026-11-17: Group visual regions under shared descriptions; preserve fitted screenshot scale, avoid selected bounds, and discard the complete review on Escape or explicit exit. Migrate released local drafts without changing image bytes.
 
 - 2026-11-17: Preserve each placed screenshot annotation before description entry; document multi-region drafting, explicit removal, restart retention, complete numbered submission and upstream-owned arrow cursors during review.

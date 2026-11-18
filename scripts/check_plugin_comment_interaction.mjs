@@ -123,6 +123,29 @@ try {
   await page.getByRole('button', { name: 'Discard comments and exit', exact: true }).click();
   await expect(entry).toBeVisible();
   report.assertions.push('Reload retains grouped drafts without automatic inspection; Escape inside detailed review discards every selection and description, restores application cursor and clears undo history; Discard exits even before the first selection');
+  // A fast gesture must not depend on hover frames or completed entrance motion.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await entry.click();
+    const box = await page.locator('iframe').boundingBox();
+    await page.mouse.move(box.x + box.width * .55, box.y + box.height * .2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * .8, box.y + box.height * .35);
+    await page.mouse.up();
+    await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(1);
+    await expect(canvas).toBeAttached();
+    const frozen = await canvas.boundingBox();
+    for (let region = 0; region < 4; region++) {
+      const top = .45 + region * .1;
+      await page.mouse.move(frozen.x + frozen.width * .06, frozen.y + frozen.height * top);
+      await page.mouse.down();
+      await page.mouse.move(frozen.x + frozen.width * .21, frozen.y + frozen.height * (top + .06));
+      await page.mouse.up();
+      await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(region + 2);
+    }
+    await page.keyboard.press('Escape');
+    await expect(canvas).toHaveCount(0);
+  }
+  report.assertions.push('Rapid initial and repeated screenshot drags preserve every selected region without waiting for hover or entrance motion');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.evaluate(() => document.documentElement.classList.add('dark'));
