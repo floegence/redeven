@@ -117,6 +117,7 @@ import { classifyFilePreviewError, getFilePreviewErrorMeta } from './widgets/fil
 import type { createFlowerLinkedContextNavigation } from './flower/linkedContextNavigation';
 import { createAIReadinessController } from './flower/aiReadiness';
 import { buildPluginPanelModel } from './plugins/pluginInventoryProjection';
+import { presentPlugin } from './plugins/pluginPresentation';
 import { createPluginInventoryRefresh } from './plugins/pluginInventoryRefresh';
 import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
 import { PluginPanel } from './plugins/PluginPanel';
@@ -128,8 +129,10 @@ import { FloatingContextMenu } from './widgets/FloatingContextMenu';
 import { createPluginPageNavigation } from './plugins/pluginPageNavigation';
 import {
   hasPluginPlacementPin,
+  loadMissingActivityPins,
   loadPluginPlacementPins,
   pluginDockPinsStorageKey,
+  saveMissingActivityPins,
   savePluginPlacementPins,
   setPluginPlacementPin,
   type PluginPinPlacement,
@@ -1456,12 +1459,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return scope === null ? null : pluginDockPinsStorageKey(scope);
   });
   const [pluginPlacementPins, setPluginPlacementPins] = createSignal<PluginPlacementPins>(loadPluginPlacementPins(pluginDockPinsKey()));
+  const [missingActivityPins, setMissingActivityPins] = createSignal(loadMissingActivityPins(pluginDockPinsKey()));
   const [pluginPinMenu, setPluginPinMenu] = createSignal<Readonly<{
     placement: PluginPinPlacement;
     inventoryKey: string;
     request: BarItemContextMenuRequest;
   }> | null>(null);
-  createRenderEffect(on(pluginDockPinsKey, key => setPluginPlacementPins(loadPluginPlacementPins(key)), { defer: true }));
+  createRenderEffect(on(pluginDockPinsKey, key => {
+    setPluginPlacementPins(loadPluginPlacementPins(key));
+    setMissingActivityPins(loadMissingActivityPins(key));
+  }, { defer: true }));
   const persistPluginPlacementPins = (pins: PluginPlacementPins) => {
     const key = pluginDockPinsKey();
     if (key === null) return;
@@ -2036,14 +2043,21 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         ).catch(reportPluginNavigationFailure),
       } : undefined,
     })));
-  const pluginPinMenuItem = createMemo(() => {
-    const inventoryKey = pluginPinMenu()?.inventoryKey;
-    if (!inventoryKey) return undefined;
-    const tile = pluginPanelModel().tiles.find((candidate) => (
-      candidate.kind === 'plugin' && candidate.item.inventoryKey === inventoryKey
-    ));
-    return tile?.kind === 'plugin' ? tile.item : undefined;
+  const installedPinDirectory = createMemo(() => {
+    if (accessGateVisible() || !canOpenPluginSurfaces() || pluginInventoryError()) return undefined;
+    const projection = pluginInventoryProjection();
+    return projection && new Map(projection.items.filter(item => item.pluginInstanceID).map(item => [item.inventoryKey, item]));
   });
+  createEffect(() => {
+    const key = pluginDockPinsKey(), directory = installedPinDirectory();
+    if (!key || !directory) return;
+    const missing = pluginPlacementPins().activityInventoryKeys.filter(id => !directory.has(id));
+    const previous = missingActivityPins();
+    if (missing.length === previous.length && missing.every((id, index) => id === previous[index])) return;
+    setMissingActivityPins(missing);
+    saveMissingActivityPins(key, missing);
+  });
+  const pluginPinMenuItem = createMemo(() => installedPinDirectory()?.get(pluginPinMenu()?.inventoryKey ?? ''));
   const pinnedActivityPluginTiles = createMemo(() => pluginPlacementPins().activityInventoryKeys
     .map((inventoryKey) => pluginPanelModel().tiles.find((tile) => (
       tile.kind === 'plugin' && tile.item.inventoryKey === inventoryKey
@@ -4924,24 +4938,26 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onClick: () => { updatePluginPanel({ open: false }); setActivityMoreOpen(open => !open); },
     });
     if (!layout.isMobile()) {
-      const launchable = new Map(pinnedActivityPluginTiles().map(tile => [tile.item.inventoryKey, tile]));
+      const directory = installedPinDirectory();
       for (const inventoryKey of pluginPlacementPins().activityInventoryKeys) {
-        const tile = !accessGateVisible() ? launchable.get(inventoryKey) : undefined;
+        const item = directory?.get(inventoryKey);
+        if (!item && (directory || missingActivityPins().includes(inventoryKey))) continue;
         items.push({
           id: pluginActivityComponentID(inventoryKey),
-          icon: tile ? (iconProps) => <PluginIcon item={tile.item} size="dock" class={iconProps.class} /> : ActivityBarPluginsIcon,
-          label: tile?.item.displayName ?? i18n.t(pluginInventoryError() || pluginInventoryProjection() ? 'uiCopy.plugin.continuity.unavailable' : 'uiCopy.plugin.continuity.loading'),
+          icon: item ? (iconProps) => <PluginIcon item={item} size="dock" class={iconProps.class} /> : () => <span aria-hidden="true" class="size-4 rounded bg-current opacity-25" />,
+          label: item?.displayName ?? i18n.t(pluginInventoryError() ? 'uiCopy.plugin.continuity.unavailable' : 'uiCopy.plugin.continuity.loading'),
           collapseBehavior: 'preserve',
           buttonRef: button => { if (button) createRenderEffect(() => {
-            button.disabled = accessGateVisible() || !canOpenPluginSurfaces() || !pluginInventoryProjection();
+            button.disabled = !installedPinDirectory()?.has(inventoryKey);
           }); },
           onClick: () => {
-            if (accessGateVisible() || !canOpenPluginSurfaces() || !pluginInventoryProjection()) return;
-            if (tile) void openPinnedActivityPlugin(inventoryKey).catch(reportPluginNavigationFailure);
-            else notify.error(i18n.t('uiCopy.plugin.continuity.unavailable'));
+            const current = installedPinDirectory()?.get(inventoryKey);
+            if (!current) return;
+            const open = presentPlugin(current).canOpenSurface ? openPinnedActivityPlugin : openPluginCenter;
+            void open(inventoryKey).catch(reportPluginNavigationFailure);
           },
           onContextMenu: request => {
-            if (!accessGateVisible() && canOpenPluginSurfaces() && pluginInventoryProjection()) {
+            if (installedPinDirectory()?.has(inventoryKey)) {
               setPluginPinMenu({ placement: 'activity', inventoryKey, request });
             }
           },

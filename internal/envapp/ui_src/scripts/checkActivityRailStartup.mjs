@@ -52,7 +52,8 @@ try {
           for (const scope of ['env_local', environment]) localStorage.setItem(`redeven-envapp:${scope}-activity-navigation:local`, record);
         }
         localStorage.setItem(`redeven.navigation-placement:${environment}${suffix}`, JSON.stringify({ version: 1, activity: { order, hidden: ['codespaces', 'containers', 'tessiven'] } }));
-        localStorage.setItem(`redeven.plugin-dock-pins:${environment}${suffix}`, JSON.stringify({ schemaVersion: 2, activityInventoryKeys: [pin], workbenchInventoryKeys: [pin] }));
+        const keys = scenario === 'mixed' ? [pin, 'instance:missing-1', 'instance:missing-2', 'instance:missing-3'] : [pin];
+        localStorage.setItem(`redeven.plugin-dock-pins:${environment}${suffix}`, JSON.stringify({ schemaVersion: 2, activityInventoryKeys: keys, workbenchInventoryKeys: [pin] }));
         const trace = globalThis.railTrace = { edges: {}, orders: [], mainLeft: [], timing: {} };
         const sampleFrame = () => {
           const doc = globalThis.document;
@@ -87,7 +88,7 @@ try {
       }, { environment, pin, order, benchmark, scenario });
       const entry = new URL('_redeven_proxy/env/', runtime.baseURL).href;
       const item = id => page.locator(`nav [data-floe-bar-key="${id}"]`);
-      for (const cycle of scenario === 'ready' ? ['cold', 'reload'] : ['cold']) {
+      for (const cycle of scenario === 'ready' || scenario === 'mixed' ? ['cold', 'reload'] : ['cold']) {
         if (cycle === 'cold') await page.goto(entry, { waitUntil: 'domcontentloaded' });
         else await page.reload({ waitUntil: 'domcontentloaded' });
         if (scenario === 'unknown') {
@@ -123,8 +124,16 @@ try {
           assert.equal(await item(pinID).isEnabled(), scenario !== 'locked' && scenario !== 'offline');
           assert.ok(await item(pinID).evaluate((element, original) => element === original, trigger));
           const trace = await page.evaluate(() => globalThis.railTrace);
-          assert.deepEqual(trace.orders, [[...order, 'activity-more'].join(',')]);
-          for (const [key, [min, max]] of Object.entries(trace.edges)) assert.equal(max - min, 0, `${cycle} ${key} moved`);
+          if (scenario === 'mixed') {
+            const missing = page.locator('nav [data-floe-bar-key*="missing-"]');
+            assert.equal(await missing.count(), 0, 'missing exact pins must not leave an actionable slot');
+            assert.equal(await item('plugins').count(), 1);
+          }
+          const correcting = scenario === 'mixed' && cycle === 'cold';
+          if (!correcting) assert.deepEqual(trace.orders, [[...order, 'activity-more'].join(',')]);
+          for (const [key, [min, max]] of Object.entries(trace.edges)) {
+            if (!correcting || order.includes(key)) assert.equal(max - min, 0, `${cycle} ${key} moved`);
+          }
           if (scenario === 'unknown') {
             assert.deepEqual(trace.mainLeft, [48], 'reserved gutter must match the presented bar');
             assert.deepEqual(await page.evaluate(() => globalThis.previousPlacementReads), [], 'leave previous environment records untouched');
@@ -152,8 +161,8 @@ try {
     const builds = baseline ? [['before', baseline], ['after', server]] : [['current', server]];
     for (const [build, runtime] of (sample % 2 ? builds.reverse() : builds)) await measure(build, runtime);
   }
-  if (!benchmark) for (const scenario of ['unknown', 'locked', 'offline']) {
-    const isolated = await createBuiltDistServer({ tls, accessReady: true, pluginInitiallyInstalled: true,
+  if (!benchmark) for (const scenario of ['unknown', 'locked', 'offline', 'mixed']) {
+    const isolated = await createBuiltDistServer({ tls, accessReady: true, pluginInitiallyInstalled: true, renewPeerOnConnect: scenario === 'mixed',
       handleRequest: (_request, response, url) => {
         if (scenario !== 'offline' || url.pathname !== '/_redevplugin/api/plugins/catalog/query') return false;
         response.writeHead(503, { 'content-type': 'application/json' });

@@ -1,5 +1,6 @@
 import {
   readRendererScopedUIStorageJSON,
+  removeRendererScopedUIStorageItem,
   writeRendererScopedUIStorageJSON,
 } from '../services/uiStorage';
 
@@ -50,6 +51,15 @@ function normalizePlacementPins(value: PluginPlacementPins): PersistedPluginPlac
 export function pluginDockPinsStorageKey(environmentID: string): string {
   const scope = String(environmentID ?? '').trim();
   return `${PLUGIN_PLACEMENT_PINS_KEY_PREFIX}:${scope || 'default'}`;
+}
+
+export function loadMissingActivityPins(key: string | null): readonly string[] {
+  return key ? normalizePins(readRendererScopedUIStorageJSON(`${key}:missing-activity`, [])) : [];
+}
+
+export function saveMissingActivityPins(key: string, missing: readonly string[]): void {
+  if (missing.length) writeRendererScopedUIStorageJSON(`${key}:missing-activity`, missing);
+  else removeRendererScopedUIStorageItem(`${key}:missing-activity`);
 }
 
 export function loadPluginPlacementPins(key: string | null): PluginPlacementPins {

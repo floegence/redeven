@@ -5105,6 +5105,45 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
+  it('resolves mixed Activity pins by exact installed instance without treating missing pins as actions', async () => {
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    const [valid, restricted, returning] = activityPluginProjection(3).items;
+    const blocked = { ...restricted, lifecycleState: 'needs_attention' as const, attentionReason: 'permission_required' as const, defaultLaunchTarget: undefined };
+    const keys = [valid.inventoryKey, returning.inventoryKey, blocked.inventoryKey, 'instance:removed', 'instance:other-removed'];
+    const record = JSON.stringify({ schemaVersion: 2, activityInventoryKeys: keys, workbenchInventoryKeys: [returning.inventoryKey] });
+    const storageKey = 'redeven.plugin-dock-pins:env_local';
+    window.localStorage.setItem(storageKey, record);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const host = document.createElement('div'); document.body.append(host);
+    const button = (key: string) => findActivityButton(host, `redeven.plugin.activity:${encodeURIComponent(key)}`);
+    for (const cycle of ['cold', 'reload'] as const) {
+      const directory = deferred<PluginInventoryProjection>();
+      pluginLifecycleMocks.loadInventoryProjection.mockReturnValue(directory.promise);
+      const dispose = render(() => <EnvAppShell />, host);
+      try {
+        await flushUntil(() => Boolean(button(valid.inventoryKey)), 80);
+        expect(button(valid.inventoryKey)?.disabled).toBe(true);
+        if (cycle === 'reload') expect(button(returning.inventoryKey)).toBeNull();
+        directory.resolve({ items: cycle === 'cold' ? [valid, blocked] : [valid, blocked, returning] });
+        await flushUntil(() => button(valid.inventoryKey)?.disabled === false, 80);
+        expect(button('instance:removed')).toBeNull();
+        expect(button('instance:other-removed')).toBeNull();
+        if (cycle === 'cold') expect(button(returning.inventoryKey)).toBeNull();
+        else expect(button(returning.inventoryKey)?.textContent).toBe(returning.displayName);
+        expect(button(blocked.inventoryKey)?.textContent).toBe(blocked.displayName);
+        button(blocked.inventoryKey)!.click();
+        await flushUntil(() => pluginCenterViewState.lastProps?.selectedInventoryKey === blocked.inventoryKey, 80);
+        expect(host.querySelector(`[data-activity-plugin-surface-page][data-plugin-instance-id="${blocked.pluginInstanceID}"]`)).toBeNull();
+        button(valid.inventoryKey)!.click();
+        await flushUntil(() => sidebarActiveTabValue === `redeven.plugin.activity:${encodeURIComponent(valid.inventoryKey)}` && Boolean(host.querySelector(`[data-activity-plugin-surface-page][data-plugin-instance-id="${valid.pluginInstanceID}"]`)), 80);
+        expect(notificationErrorMock).not.toHaveBeenCalled();
+        expect(window.localStorage.getItem(storageKey)).toBe(record);
+      } finally { dispose(); }
+    }
+  });
+
   it('opens the selected Plugin Center details from a pinned Activity item context menu', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });

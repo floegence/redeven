@@ -3,7 +3,7 @@ type: UI Contract
 title: Activity navigation restoration
 tags: [ui, desktop, navigation, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -24,7 +24,7 @@ Activity and Workbench each own an independent hidden list and mixed-entry order
 
 Floe owns thresholded pointer sorting, native trigger identity, keyboard ordering, insertion previews and interruptible neighbor/placement motion. Activity uses Alt+Shift+Up/Down; Dock uses Alt+Shift+Left/Right. Sorting does not navigate, filter or create. A Dock drag released on the bar commits order; a drag released on the canvas preserves existing creation semantics. Escape, pointer cancellation and invalid drops do not commit. Dragged entries track the pointer directly; neighbor motion changes only when the insertion slot changes. The Activity viewport uses its available height and preserves the last presented scroll position when unpinning clamps its scroll offset. Repeated unpins must not create transient scrollbars, reverse travel or fade retained icons. Reduced motion preserves direct manipulation without decorative travel. Mode and composition tools remain independent of the Workbench work-mode layout.
 
-Desktop Activity presents the saved mixed order on its first visible frame. The local Desktop target supplies its scope synchronously; without a known target the shell reserves the rail width while identifying the environment. Neither path waits for the plugin directory to paint the workspace. Access checks and plugin discovery update existing buttons in place: a saved pin reserves a position, not permission to launch or display cached plugin details. Locked or failed discovery must not move adjacent buttons or erase pins. Explicit user reordering still uses Floe's normal motion.
+Desktop Activity presents the saved mixed order on its first visible frame. The local Desktop target supplies its scope synchronously; without a known target the shell reserves the rail width while identifying the environment. Neither path waits for the plugin directory to paint the workspace. Unverified pins reserve disabled slots, not permission to launch or display cached plugin details. The authorized installed directory resolves each exact instance: a launchable pin opens its view; another installed pin shows its own icon and opens its Plugin Center details. Confirmed absent pins leave the rail without changing saved membership or order. Only their keys are remembered for the next first paint; the same instance returning makes its pin visible again. Locked or failed discovery cannot change that hint. Explicit user reordering still uses Floe's normal motion.
 
 Restoring a saved Workbench plugin pin must not block Env App startup, including when Activity is the initial mode. Resolve Dock items after initializing the current plugin inventory model; saved pins do not require live directory results for the shell to report readiness.
 
