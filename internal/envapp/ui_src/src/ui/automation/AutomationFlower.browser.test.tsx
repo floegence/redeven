@@ -55,7 +55,7 @@ vi.mock("../pages/EnvAIPage", () => ({
     const i18n = useI18n();
     const base = runtime;
     const routed = { ...base, get canMutate() { return !props.readOnly && base.canMutate !== false; }, launchTurn: async (input: Parameters<FlowerSurfaceAdapter["launchTurn"]>[0]) => {
-      if (props.prepareTurnRoute) fixture.routes.push(await props.prepareTurnRoute(input.client_request_id));
+      if (props.prepareTurnRoute) fixture.routes.push(await props.prepareTurnRoute(input.client_request_id, input.model_id));
       return base.launchTurn(input);
     } };
     const ready = (): AIReadinessSnapshot => ({ state: "ready", reason_code: "", retryable: false, safe_to_retry: false });
@@ -119,7 +119,7 @@ vi.mock("../services/sessionHTTP", () => ({
     if (path.endsWith("/options"))
       return {
         models: [{ id: "provider/model", label: "Research model" }],
-        default_directory: "/work",
+        default_model_id: "provider/model",
       };
     if (path.endsWith("/workflows")) {
       if (options.method === "POST") {
@@ -322,18 +322,16 @@ it.each(["light", "dark"])(
     expect(fixture.routes.at(-1)).toBe("/_redeven_proxy/api/automation/workflows/news/designer-turns");
     await page.getByRole("button", { name: "关闭", exact: true }).last().click();
     await page.getByRole("button", { name: "流程设置", exact: true }).click();
-    await page.getByRole("button", { name: "工作目录", exact: true }).click();
-    await expect.element(page.getByRole("dialog", { name: "工作目录", exact: true })).toBeVisible();
-    await expect.element(page.getByText("reports", { exact: true })).toBeVisible();
+    const workflowModel = page.getByRole("button", { name: "模型", exact: true });
+    await expect.element(workflowModel).toHaveTextContent("Research model");
+    await workflowModel.click();
+    await expect.element(page.getByText("Research model", { exact: true }).last()).toBeVisible();
     await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
-    await page.screenshot({ path: `__screenshots__/audit-directory-${theme}.png` });
-    await userEvent.click([...document.querySelectorAll<HTMLElement>("[data-floe-dialog-backdrop]")].at(-1)!, { position: { x: 8, y: 100 } });
-    await expect.element(page.getByRole("dialog", { name: "工作目录", exact: true })).not.toBeInTheDocument();
+    await page.screenshot({ path: `__screenshots__/audit-workflow-model-${theme}.png` });
+    await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("dialog", { name: "流程设置", exact: true })).toBeVisible();
-    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("工作目录");
-    await page.getByRole("button", { name: "工作目录", exact: true }).click();
-    await page.getByRole("dialog", { name: "工作目录", exact: true }).getByRole("button", { name: "保存", exact: true }).click();
-    await expect.element(page.getByRole("textbox", { name: "工作目录", exact: true })).toHaveValue("/work");
+    await expect.element(workflowModel).toHaveTextContent("Research model");
+    await expect.element(page.getByRole("button", { name: "工作目录", exact: true })).not.toBeInTheDocument();
 
   },
 );
