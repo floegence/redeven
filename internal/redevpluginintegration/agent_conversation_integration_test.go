@@ -47,7 +47,7 @@ func TestFlowerRegistersOnlyImplementedConversationContracts(t *testing.T) {
 	for _, contract := range contracts {
 		versions = append(versions, contract.Pin.ContractVersion)
 	}
-	if !slices.Equal(versions, []string{"1.3.0", "1.2.0", "1.1.0", "1.0.0"}) {
+	if !slices.Equal(versions, []string{"1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"}) {
 		t.Fatalf("registered Flower contracts: %v", versions)
 	}
 }

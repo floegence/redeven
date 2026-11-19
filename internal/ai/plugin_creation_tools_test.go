@@ -86,6 +86,7 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 					Reference   authorguide.Document
 					Host        string
 					NextSection string `json:"next_section"`
+					Methods     []string
 				}
 			}
 			if err := json.Unmarshal(encoded.text, &reply); err != nil || reply.Data.Host != note || !reflect.DeepEqual(reply.Data.Reference, document) {
@@ -96,6 +97,22 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 			}
 			if section == "methods" && reply.Data.NextSection != "" {
 				t.Fatal("unexpected continuation")
+			}
+			if section == "methods" && len(reply.Data.Methods) == 0 {
+				t.Fatal("model did not receive a method index")
+			}
+			for _, name := range reply.Data.Methods {
+				exact, err := authorreference.ReadMethod(reference.ID, name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess, Data: exact})
+				var result struct {
+					Data struct{ Method authorguide.Method }
+				}
+				if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 || json.Unmarshal(encoded.text, &result) != nil || !reflect.DeepEqual(result.Data.Method, exact["method"]) || result.Data.Method.Declaration.Method != name {
+					t.Fatalf("model did not receive exact declaration %q", name)
+				}
 			}
 			section = reply.Data.NextSection
 		}

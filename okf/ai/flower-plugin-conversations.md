@@ -17,7 +17,7 @@ Floret's canonical send lookup distinguishes a queued input, removal, redirectio
 
 ## Public integration
 
-The author guide overview preserves the published SDK examples. Its `next_section` points to the method declarations, permissions and confirmation requirements of Redeven's registered contract, not the latest upstream contract.
+The author guide overview preserves the published SDK examples. Its `next_section` lists methods in Redeven's registered contract. Read one listed `method` for its complete declaration, permissions and confirmation requirement within the model result budget.
 
 Register 1.4 and exact earlier pins. `createFlowerClient` from `@floegence/redevplugin-ui/agent-conversation` opens a packaged role under its installation binding. `threads.list/open/create/pick` return authorized resources; `history`, `watch`, `body`, `attachment`, `send`, `findSend` and per-send `result/cancel` use the same thread handle across origins. Supply a stable request ID before sending when recovery matters. Per-send model and effort overrides do not alter defaults. `client.openAgent(id)` reads verified `agents.json` without starting work; revision-checked `bindAgent` remains dynamic. The embedded view remains optional.
 

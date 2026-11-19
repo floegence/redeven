@@ -211,6 +211,13 @@ func (a *authorBackend) AuthorOperation(ctx context.Context, meta *session.Meta,
 			return nil, plugincreation.ErrInvalid
 		}
 		section := "overview"
+		if value, exists := args["method"]; exists {
+			method, ok := value.(string)
+			if !ok || method == "" || len(args) != 2 {
+				return nil, plugincreation.ErrInvalid
+			}
+			return authorreference.ReadMethod(name, method)
+		}
 		if value, exists := args["section"]; exists {
 			if section, ok = value.(string); !ok || len(args) != 2 {
 				return nil, plugincreation.ErrInvalid

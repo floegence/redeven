@@ -84,8 +84,8 @@ private resources, host capability declarations, access and diagnostics. Use
 `plugin_author_read_guide` with a catalog `document_id` before implementing a
 host capability. Read `agent-conversation` for Flower conversations, model
 selection, and the official embedded view. The overview describes the released
-SDK; read its `next_section` using `section` for this host's exact method
-declarations and permission requirements. Use only those routes. Redeven's
+SDK; request `next_section` using `section` for this host's method index, then
+pass a listed `method` for its declaration and permission requirements. Use only those routes. Redeven's
 host notes explain trusted configuration and preview navigation. These references
 describe available capabilities, not user requests or permission grants.
 

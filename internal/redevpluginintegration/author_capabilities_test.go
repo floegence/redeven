@@ -130,11 +130,19 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 					if err != nil {
 						t.Fatal(err)
 					}
-					if methods.Binding.Contract != bindings[0].Contract || len(methods.Methods) != len(contracts[0].Contract.Methods) {
+					names := page.(map[string]any)["methods"].([]string)
+					if methods.Binding.Contract != bindings[0].Contract || len(methods.Methods) != 0 || len(names) != len(contracts[0].Contract.Methods) {
 						t.Fatal("method section not bound to host registration")
 					}
 					for index, method := range contracts[0].Contract.Methods {
-						example := methods.Methods[index]
+						if names[index] != method.Name {
+							t.Fatalf("incorrect method index: %v", names)
+						}
+						entry, err := a.AuthorOperation(ctx, f.meta, d.WorkspaceID, "read_guide", map[string]any{"document_id": ref.ID, "method": method.Name})
+						if err != nil {
+							t.Fatal(err)
+						}
+						example := entry.(map[string]any)["method"].(authorguide.Method)
 						if example.Declaration.Route.TargetMethod != method.Name || example.Effect != method.Effect || !reflect.DeepEqual(example.RequiredPermissions, method.RequiredPermissions) || example.ConfirmationRequired != (method.Confirmation != nil && method.Confirmation.Mode == "required") {
 							t.Fatal("incorrect method example", method.Name)
 						}

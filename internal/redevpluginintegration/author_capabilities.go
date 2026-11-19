@@ -11,7 +11,7 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/version"
 )
 
-const authorFlowerGuide = `Import createFlowerClient from @floegence/redevplugin-ui/agent-conversation. Open your packaged role with createFlowerClient(bridge, { capabilityBinding, role }). Use flower.threads.create() for your Agent or flower.threads.list()/open(id) for authorized history. flower.threads.pick() asks the user for one conversation and returns null on dismissal. Use thread.history() for pages, thread.watch({signal}) for a live UI, and (await thread.send(text, {requestId})).result() for that input's final reply. After an uncertain send use thread.findSend(requestId).result(); never resubmit to read. A temporary thread lasts until close or surface exit. temporary.reply is one-shot without tools. Check the released capability reference and preview.latest_rejection for exact declarations and grants.`
+const authorFlowerGuide = `Use createFlowerClient from @floegence/redevplugin-ui/agent-conversation. threads.pick() returns null on dismissal. Render thread.watch({signal}); use (await thread.send(text, {requestId})).result() for a final reply. After a lost response use thread.findSend(requestId).result(); never resend to read. temporary.reply is one-shot without tools. Inspect preview.latest_rejection for the exact blocker.`
 
 // Product notes complement the released reference, not its SDK/permission rules.
 const pluginAuthorHostGuide = `Redeven supports scoped Flower conversations and its official embedded view in installed plugins and author previews when the capability adapter is configured. Inspect the current preview to confirm its actual registration and method declarations. The author's chat model and full-access mode do not grant plugin authority.
