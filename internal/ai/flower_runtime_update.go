@@ -186,6 +186,11 @@ func (s *Service) reconcileFlowerRuntimeFacts(update flruntime.ThreadUpdate) {
 	s.reconcileAccountWatches(threadID, update.TurnID, update.Facts.Activity)
 	s.reconcilePluginExecutionExpiry(update)
 	s.reconcilePluginApprovalEvidence(update)
+	if update.Facts.Activity == flruntime.ThreadActivityActive {
+		s.workloadMu.Lock()
+		s.yieldMediaSweepLocked()
+		s.workloadMu.Unlock()
+	}
 	s.reconcileAIWorkloadLeases(threadID, update.Facts.Activity, update.Facts.QueueCount)
 }
 

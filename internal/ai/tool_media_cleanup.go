@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 var errToolMediaExecutionActive = errors.New("tool media execution is active")
@@ -35,17 +34,54 @@ func (s *Service) sweepToolMedia(ctx context.Context, executionDeferred bool) (i
 	})
 }
 
-func (s *Service) maintainToolMedia(ctx context.Context, reason string, executionDeferred bool) {
-	if s == nil || s.floretMediaInventory == nil {
-		return
+func (s *Service) requestMediaSweep(reason string) {
+	select {
+	case s.mediaSweepWake <- reason:
+	default:
 	}
-	ctx, cancel := context.WithTimeout(ctxOrBackground(ctx), 30*time.Second)
-	defer cancel()
-	removed, err := s.sweepToolMedia(ctx, executionDeferred)
-	if err != nil && !errors.Is(err, errToolMediaExecutionActive) && !errors.Is(err, errToolMediaMaintenanceBusy) && !errors.Is(err, context.Canceled) && s.log != nil {
-		s.log.Warn("ai: tool media retention failed", "reason", reason, "error", err)
-	} else if removed > 0 && s.log != nil {
-		s.log.Info("ai: tool media retention reclaimed snapshots", "reason", reason, "count", removed)
+}
+
+func (s *Service) yieldMediaSweepLocked() {
+	if s.mediaSweepCancel != nil {
+		s.mediaSweepDeferred = true
+		s.mediaSweepCancel()
+		s.mediaSweepCancel = nil
+	}
+}
+
+func (s *Service) resumeMediaSweepLocked() {
+	if s.mediaSweepDeferred && len(s.workloadLeases) == 0 {
+		s.mediaSweepDeferred = false
+		s.requestMediaSweep("foreground_settled")
+	}
+}
+
+func (s *Service) runMediaSweeps() {
+	for s.lifecycleCtx.Err() == nil {
+		select {
+		case <-s.lifecycleCtx.Done():
+			return
+		case reason := <-s.mediaSweepWake:
+			s.workloadMu.Lock()
+			if len(s.workloadLeases) != 0 {
+				s.mediaSweepDeferred = true
+				s.workloadMu.Unlock()
+				continue
+			}
+			ctx, cancel := context.WithCancel(s.lifecycleCtx)
+			s.mediaSweepCancel = cancel
+			s.workloadMu.Unlock()
+			removed, err := s.sweepToolMedia(ctx, false)
+			cancel()
+			s.workloadMu.Lock()
+			s.mediaSweepCancel = nil
+			s.workloadMu.Unlock()
+			if err != nil && !errors.Is(err, errToolMediaExecutionActive) && !errors.Is(err, errToolMediaMaintenanceBusy) && !errors.Is(err, context.Canceled) && s.log != nil {
+				s.log.Warn("ai: tool media retention failed", "reason", reason, "error", err)
+			} else if removed > 0 && s.log != nil {
+				s.log.Info("ai: tool media retention reclaimed snapshots", "reason", reason, "count", removed)
+			}
+		}
 	}
 }
 
@@ -65,6 +101,10 @@ func (store toolMediaStore) sweepUnreferenced(ctx context.Context, retained func
 	}
 	defer release()
 	ctx = scan
+	var candidates []string
+	if err := store.visitCandidates(ctx, func(path string) { candidates = append(candidates, path) }); err != nil || len(candidates) == 0 {
+		return 0, err
+	}
 	references, err := retained(ctx)
 	if err != nil {
 		return 0, err
@@ -87,7 +127,23 @@ func (store toolMediaStore) sweepUnreferenced(ctx context.Context, retained func
 		keep[path] = struct{}{}
 	}
 	removed := 0
-	err = filepath.WalkDir(store.directory, func(path string, entry fs.DirEntry, walkErr error) error {
+	for _, path := range candidates {
+		if err := ctx.Err(); err != nil {
+			return removed, err
+		}
+		if _, owned := keep[path]; owned {
+			continue
+		}
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return removed, err
+		}
+		removed++
+	}
+	return removed, nil
+}
+
+func (store toolMediaStore) visitCandidates(ctx context.Context, visit func(string)) error {
+	return filepath.WalkDir(store.directory, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if errors.Is(walkErr, os.ErrNotExist) && path == store.directory {
 				return nil
@@ -124,14 +180,7 @@ func (store toolMediaStore) sweepUnreferenced(ctx context.Context, retained func
 		if !candidate {
 			return nil
 		}
-		if _, owned := keep[path]; owned {
-			return nil
-		}
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		removed++
+		visit(path)
 		return nil
 	})
-	return removed, err
 }

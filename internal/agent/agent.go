@@ -1659,7 +1659,7 @@ func (a *Agent) serveRedevenAgentSession(ctx context.Context, sess flowersec.Ses
 		if err != nil {
 			return err
 		}
-		cleanupProxy, err := a.registerEnvSessionProxy(handlers, meta, origin, nil)
+		cleanupProxy, err := a.registerEnvSessionProxy(handlers, meta, origin, nil, nil)
 		if err != nil {
 			return err
 		}
@@ -1690,6 +1690,8 @@ func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin strin
 	fsSvc := fs.NewServiceWithCoordinator(a.filesystemScope, a.gitRuntime)
 	gitRepoSvc := gitrepo.NewServiceWithScopeAndRuntime(a.filesystemScope, a.gitRuntime)
 	cleanups := []func(){gitRepoSvc.Close}
+	diagnostics := &localStreamDiagnostics{channel: meta.ChannelID, log: a.log}
+	cleanups = append(cleanups, func() { diagnostics.flush(true) })
 	cleanup := func() {
 		for index := len(cleanups) - 1; index >= 0; index-- {
 			cleanups[index]()
@@ -1697,9 +1699,7 @@ func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin strin
 	}
 
 	handlers, err := flowersec.NewSessionHandlers(flowersec.SessionHandlerOptions{OnError: func(err error) {
-		if err != nil && a.log != nil {
-			a.log.Warn("local agent stream error", "channel_id", meta.ChannelID, "error", err)
-		}
+		diagnostics.failure("dispatch", err)
 	}})
 	if err != nil {
 		cleanup()
@@ -1720,20 +1720,20 @@ func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin strin
 		cleanup()
 		return nil, nil, err
 	}
-	if err := handlers.HandleStream("fs/read_file", func(ctx context.Context, incoming flowersec.IncomingStream) error {
+	if err := handlers.HandleStream("fs/read_file", diagnostics.observe("fs/read_file", func(ctx context.Context, incoming flowersec.IncomingStream) error {
 		fsSvc.ServeReadFileStreamWithAccessGate(ctx, incoming.Stream, meta, a.accessGate)
 		return nil
-	}); err != nil {
+	})); err != nil {
 		cleanup()
 		return nil, nil, err
 	}
 	if a.term != nil {
-		if err := handlers.HandleStream(livev1.StreamKind, a.terminalLiveStreamHandler(meta)); err != nil {
+		if err := handlers.HandleStream(livev1.StreamKind, diagnostics.observe(livev1.StreamKind, a.terminalLiveStreamHandler(meta))); err != nil {
 			cleanup()
 			return nil, nil, err
 		}
 	}
-	cleanupProxy, err := a.registerEnvSessionProxy(handlers, meta, externalOrigin, sessionReady)
+	cleanupProxy, err := a.registerEnvSessionProxy(handlers, meta, externalOrigin, sessionReady, func(err error) { diagnostics.failure("proxy", err) })
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -1745,7 +1745,7 @@ func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin strin
 
 // Both local and remote Env sessions bind one proxy to the same authenticated
 // channel and access gate. The peer cannot select an upstream or identity.
-func (a *Agent) registerEnvSessionProxy(handlers flowersec.StreamHandlerRegistrar, meta *session.Meta, origin string, ready <-chan struct{}) (func(), error) {
+func (a *Agent) registerEnvSessionProxy(handlers flowersec.StreamHandlerRegistrar, meta *session.Meta, origin string, ready <-chan struct{}, onError func(error)) (func(), error) {
 	if a == nil || a.code == nil || meta == nil || meta.CodeSpaceID != "env-ui" || meta.FloeApp != FloeAppRedevenAgent || strings.TrimSpace(origin) == "" {
 		return nil, errors.New("invalid Env session proxy authority")
 	}
@@ -1765,6 +1765,7 @@ func (a *Agent) registerEnvSessionProxy(handlers flowersec.StreamHandlerRegistra
 		ExtraResponseHeaders:   runtimeproxy.EnvAppResponseHeaders(),
 		MaxBodyBytes:           runtimeproxy.EnvAppMaxBodyBytes,
 		SessionBoundRequests:   true,
+		OnError:                onError,
 	})
 	if err != nil {
 		closeUpstream()

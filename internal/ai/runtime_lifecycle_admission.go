@@ -83,6 +83,7 @@ func (s *Service) admitAIUserTurn(endpointID, threadID, requestID string) (strin
 		threadID:   strings.TrimSpace(threadID),
 		release:    release,
 	}
+	s.yieldMediaSweepLocked()
 	return key, true, nil
 }
 
@@ -113,6 +114,7 @@ func (s *Service) rejectAIUserTurnLease(key string, newlyAdmitted bool) {
 	s.workloadMu.Lock()
 	lease := s.workloadLeases[key]
 	delete(s.workloadLeases, key)
+	s.resumeMediaSweepLocked()
 	s.workloadMu.Unlock()
 	lease.Release()
 }
@@ -129,6 +131,7 @@ func (s *Service) reconcileAIWorkloadLeases(threadID string, activity flruntime.
 			delete(s.workloadLeases, key)
 		}
 	}
+	s.resumeMediaSweepLocked()
 	s.workloadMu.Unlock()
 	for _, lease := range releases {
 		lease.Release()

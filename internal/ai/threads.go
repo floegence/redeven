@@ -1832,9 +1832,7 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 		})
 	}
 	s.scheduleThreadstoreCompaction("thread_delete")
-	s.startServiceWorker(func() {
-		s.maintainToolMedia(s.lifecycleCtx, "thread_delete", false)
-	})
+	s.requestMediaSweep("thread_delete")
 	return nil
 }
 

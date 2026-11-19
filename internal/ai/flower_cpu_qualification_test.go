@@ -26,6 +26,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/runtimeservice"
 )
 
 // This explicit qualification fixture is compiled unchanged against each frozen
@@ -100,6 +101,10 @@ func TestFlowerCPUQualification(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer service.Close()
+	mediaPressure := os.Getenv("REDEVEN_CPU_MEDIA_PRESSURE") == "1"
+	if mediaPressure {
+		service.SetWorkloadAdmission(func(runtimeservice.ManagedWorkload) (func(), error) { return func() {}, nil })
+	}
 	meta := testSendTurnMeta()
 	var produced atomic.Int64
 	var ready atomic.Bool
@@ -140,8 +145,24 @@ func TestFlowerCPUQualification(t *testing.T) {
 		return agent
 	}
 	send := func(id string, key string, agent *flruntime.Agent, text string) error {
+		var lease string
+		var admitted bool
+		if mediaPressure && running.Load() {
+			var err error
+			lease, admitted, err = service.admitAIUserTurn(meta.EndpointID, id, key)
+			if err != nil {
+				return err
+			}
+		}
 		service.floretEffects.put(identity.ThreadID(id), key, floretEffectRequest{agent: agent, meta: *meta, req: SendUserTurnRequest{Options: RunOptions{PermissionType: "approval_required"}}})
 		_, e := service.threadRuntime.Send(t.Context(), flruntime.SendInput{ThreadID: identity.ThreadID(id), RequestKey: flruntime.RequestKey(key), Input: flruntime.UserInput{Text: text}})
+		if lease != "" {
+			if e != nil {
+				service.rejectAIUserTurnLease(lease, admitted)
+			} else {
+				service.acceptAIUserTurnReceipt(t.Context(), lease, id)
+			}
+		}
 		return e
 	}
 	created, err := service.CreateThread(t.Context(), meta, "CPU qualification", "", "", "")
@@ -350,6 +371,33 @@ func TestFlowerCPUQualification(t *testing.T) {
 	}
 	mux.HandleFunc("/fixture", func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("op") {
+		case "media_candidates", "media_sweep", "media_remaining":
+			if !mediaPressure {
+				http.NotFound(w, r)
+				return
+			}
+			directory := filepath.Join(service.toolMedia.directory, "images")
+			switch r.URL.Query().Get("op") {
+			case "media_candidates":
+				if err := os.MkdirAll(directory, 0700); err != nil {
+					http.Error(w, err.Error(), 500)
+					return
+				}
+				for index := range 2450 {
+					if err := os.WriteFile(filepath.Join(directory, fmt.Sprintf("%064x.png", index)), []byte("synthetic orphan"), 0600); err != nil {
+						http.Error(w, err.Error(), 500)
+						return
+					}
+				}
+			case "media_sweep":
+				service.requestMediaSweep("qualification")
+			}
+			files, err := os.ReadDir(directory)
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			encode(w, len(files))
 		case "setup":
 			value := map[string]any{"threads": ids, "pid": os.Getpid(), "state": state, "ready": ready.Load(), "generation": generations.Load(), "history_turns": historyTurns, "history_messages": 2 * historyTurns, "history_completed_activities": 2 * historyTurns, "history_verified": true, "retained_seed_scope": retainSeedScope, "system_prompt_bytes": len(systemPrompt), "tool_every": toolEvery}
 			if !exportEvidence(w, "setup.json", value) {

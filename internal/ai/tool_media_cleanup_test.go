@@ -4,13 +4,99 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/runtimeservice"
 )
+
+func TestEmptyToolMediaSweepDoesNotReadCanonicalInventory(t *testing.T) {
+	store := newToolMediaStore(t.TempDir())
+	if err := os.WriteFile(filepath.Join(store.directory, "unmanaged"), []byte("leave alone"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := store.sweepUnreferenced(t.Context(), func(context.Context) ([]string, error) {
+		t.Fatal("empty sweep requested every canonical thread")
+		return nil, nil
+	})
+	if err != nil || removed != 0 {
+		t.Fatalf("removed=%d err=%v", removed, err)
+	}
+}
+
+func TestForegroundAdmissionPreemptsMediaSweepAndIdleDrainsBacklog(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	store := newToolMediaStore(t.TempDir())
+	dir := filepath.Join(store.directory, "images")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for index := range 2450 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%064x.png", index)), []byte("fixture"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entered, interrupted := make(chan struct{}), make(chan struct{})
+	reads := 0
+	svc := &Service{lifecycleCtx: ctx, toolMedia: store, workloadAdmission: func(runtimeservice.ManagedWorkload) (func(), error) { return func() {}, nil }, workloadLeases: make(map[string]*aiWorkloadLease), mediaSweepWake: make(chan string, 1), floretMediaInventory: func(scan context.Context) (flruntime.MediaInventory, error) {
+		reads++
+		if reads == 1 {
+			close(entered)
+			<-scan.Done()
+			close(interrupted)
+			return flruntime.MediaInventory{}, scan.Err()
+		}
+		return flruntime.MediaInventory{Idle: true}, nil
+	}}
+	done := make(chan struct{})
+	go func() { defer close(done); svc.runMediaSweeps() }()
+	defer func() { cancel(); <-done }()
+	svc.requestMediaSweep("startup")
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("scan did not start")
+	}
+	key, admitted, err := svc.admitAIUserTurn("endpoint", "thread", "request")
+	if err != nil || !admitted {
+		t.Fatalf("admission=%t %v", admitted, err)
+	}
+	select {
+	case <-interrupted:
+	case <-time.After(time.Second):
+		t.Fatal("foreground did not preempt maintenance")
+	}
+	for range 100 {
+		svc.requestMediaSweep("periodic")
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 2450 {
+		t.Fatalf("interrupted inventory removed data: count=%d err=%v", len(entries), err)
+	}
+	svc.rejectAIUserTurnLease(key, admitted)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("idle backlog=%d", len(entries))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if reads != 2 {
+		t.Fatalf("inventory reads=%d", reads)
+	}
+}
 
 func TestToolMediaCleanupPreservesSharedCanonicalBytesAndRemovesOrphans(t *testing.T) {
 	store := newToolMediaStore(t.TempDir())
@@ -173,6 +259,9 @@ func TestToolMediaWriterPreemptsMaintenance(t *testing.T) {
 func TestToolMediaWriterCancellationWhileInventoryIsBlocked(t *testing.T) {
 	store := newToolMediaStore(t.TempDir())
 	body, attachment := computerFrameFixture(t)
+	if err := store.put(t.Context(), attachment, body); err != nil {
+		t.Fatal(err)
+	}
 	entered, release, swept := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	defer func() { close(release); <-swept }()
 	go func() {
@@ -183,7 +272,11 @@ func TestToolMediaWriterCancellationWhileInventoryIsBlocked(t *testing.T) {
 			return nil, errors.New("inventory unavailable")
 		})
 	}()
-	<-entered
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("inventory did not start")
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- store.put(ctx, attachment, body) }()

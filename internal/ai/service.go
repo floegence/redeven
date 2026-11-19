@@ -198,9 +198,12 @@ type Service struct {
 	typedSendMu  sync.Mutex
 	typedSendOps map[string]*typedSendOperation
 
-	workloadMu        sync.Mutex
-	workloadAdmission WorkloadAdmission
-	workloadLeases    map[string]*aiWorkloadLease
+	workloadMu         sync.Mutex
+	workloadAdmission  WorkloadAdmission
+	workloadLeases     map[string]*aiWorkloadLease
+	mediaSweepWake     chan string
+	mediaSweepCancel   context.CancelFunc
+	mediaSweepDeferred bool
 
 	flowerLiveSubscriberSeq         uint64
 	flowerLiveSubscribersByEndpoint map[string]int
@@ -542,6 +545,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		interactionSafetyGate:           opts.InteractionSafetyGate,
 		workloadAdmission:               opts.WorkloadAdmission,
 		workloadLeases:                  make(map[string]*aiWorkloadLease),
+		mediaSweepWake:                  make(chan string, 1),
 		flowerLiveSubscribersByEndpoint: make(map[string]int),
 		flowerLiveSubscribers:           make(map[uint64]*flowerLiveSubscriber),
 		flowerRuntimeEndpointByThread:   make(map[string]string),

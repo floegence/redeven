@@ -130,6 +130,7 @@ func (s *Service) Activate(ctx context.Context) error {
 	s.maintenanceDoneCh = make(chan struct{})
 	s.mu.Unlock()
 	s.startBackgroundMaintenance()
+	s.startServiceWorker(s.runMediaSweeps)
 	s.startUploadRecovery()
 	s.startStartupPreparation()
 	if !s.skipStorageMaintenance {

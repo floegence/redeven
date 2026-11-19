@@ -38,8 +38,14 @@ images, not browsers, temporary servers or Base64 result JSON. One in-process me
 
 ## Maintenance and interactive writes
 
-Maintenance
-skips a held gate or queued writers. An interactive write cancels a running
+One lifecycle-owned worker coalesces startup, periodic and deletion requests.
+It checks local candidates before requesting global authority. An admitted
+foreground workload defers collection and can interrupt an existing scan;
+settlement wakes deferred work. Runtime activity observations may also yield a
+scan, but never authorize deletion. Upload maintenance has a separate budget.
+The global scan is paced by Floret outside transactions and may finish during
+an uninterrupted idle period without restarting at a fixed wall-time limit.
+Maintenance skips a held gate or queued writers. An interactive write cancels a running
 maintenance scan and waits for that scan to settle; its own wait honors caller
 cancellation. Partial or failed inventory never authorizes deletion. No second
 membership ledger, detached scan, speculative unlock or input replay is used.
