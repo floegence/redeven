@@ -3812,7 +3812,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     !pluginPageOpen() && viewMode() === 'activity'
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
     && activityFlowerPlacement() !== 'full_page'
-    && (standaloneFilePreview || (workspaceActivityTab() !== ENV_TESSIVEN_ACTIVITY_ID && workspaceActivityTab() !== 'automation'))
+    && (standaloneFilePreview || isEnvSurfaceId(workspaceActivityTab()))
     // Only the floating companion yields to Ask Flower; page hosts stay visible.
     && !activityFlowerLauncherVisible()
     && activityContentAvailable()

@@ -1766,7 +1766,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }) };
     const pins = JSON.stringify({ schemaVersion: 2, activityInventoryKeys: ['instance:launch-0', 'instance:launch-1'], workbenchInventoryKeys: [] });
     uiStorageItems.set('redeven.plugin-dock-pins:default', pins); uiStorageItems.set('redeven.plugin-dock-pins:env_local', pins);
-    await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    const fixture = await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    setInputValue(fixture.input, 'Retained Flower draft');
     const rail = document.querySelector<HTMLElement>('[data-floe-shell-slot="activity-bar"]')!;
     await expect.element(page.elementLocator(rail).getByRole('button', { name: 'Launch 0', exact: true })).toBeVisible();
     const openFromPanel = async (index: number) => {
@@ -1780,6 +1781,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.querySelector('[data-activity-plugin-surface-page] iframe')).not.toBeNull();
     const firstFrame = document.querySelector<HTMLIFrameElement>('[data-activity-plugin-surface-page] iframe')!;
     await expect.poll(() => firstFrame.contentDocument?.querySelector('input')).not.toBeNull();
+    await expect.element(page.elementLocator(fixture.input)).not.toBeVisible();
+    expect(fixture.companion.inert).toBe(true);
     const firstDocument = firstFrame.contentDocument!;
     firstDocument.querySelector('input')!.value = 'Keep pinned edits';
     const pinnedEntry = rail.querySelector<HTMLButtonElement>('[aria-label="Launch 0"]')!;
@@ -1806,6 +1809,13 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(firstFrame.contentDocument).toBe(firstDocument);
     expect(firstDocument.querySelector('input')!.value).toBe('Keep pinned edits');
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
+    await page.elementLocator(rail).getByRole('button', { name: 'File Browser', exact: true }).click();
+    await expect.element(page.elementLocator(fixture.input)).toBeVisible();
+    expect(fixture.input.value).toBe('Retained Flower draft');
+    await page.elementLocator(pinnedEntry).click();
+    await expect.element(page.elementLocator(firstFrame)).toBeVisible();
+    await expect.element(page.elementLocator(fixture.input)).not.toBeVisible();
+    expect(firstFrame.contentDocument).toBe(firstDocument);
   });
 
   it('uses mobile tap for the retained plugin page and More for the touch launcher', async () => {

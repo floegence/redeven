@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower Activity companion and contextual Ask Flower placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
@@ -14,6 +14,8 @@ One retained Flower surface moves between authorized Activity/Workbench hosts. E
 ## Companion
 ### Companion ownership
 Published BottomBarCompanion owns geometry, viewport/safe-area clamps, presence and Escape/outside dismissal in the explicit Activity overlay host, never body. Centered collapsed input grows bounded detail upward without moving body geometry. Running work cannot prevent collapse or destination input.
+
+The global companion stays hidden and inert while a pinned Activity plugin page is selected or being restored. Returning to an eligible Activity page reveals the same Flower editor and draft. Opening a plugin in an independent window does not change the underlying page's eligibility.
 
 ### Activity Terminal footer
 Desktop Activity Terminal provides a 24px anchor in its 28px footer, centered with shrinkable 360px maximum width; Workbench/mobile provide none. Only collapsed input uses terminal colors, restrained tint/border and monochrome Flower icon; expansion keeps shell theme. Palette changes retain editor/transport/input ownership and one Flower instance.
