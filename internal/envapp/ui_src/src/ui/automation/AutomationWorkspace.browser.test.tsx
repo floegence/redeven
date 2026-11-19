@@ -52,6 +52,7 @@ const state = vi.hoisted(() => ({
   plugin: false,
   archived: false,
   createWait: undefined as Promise<void> | undefined,
+  prepareDesigner: undefined as ((signal?: AbortSignal) => Promise<void>) | undefined,
   createError: false,
   flowerSurface: undefined as AutomationFlowerSurfaceProps | undefined,
   creates: [] as { request_id: string; definition: Definition }[],
@@ -96,7 +97,7 @@ vi.mock("../services/sessionHTTP", () => ({
   },
   fetchSessionJSON: async (
     path: string,
-    options: { method: string; body?: string },
+    options: { method: string; body?: string; signal?: AbortSignal },
   ) => {
     state.calls.push(path);
     if (path.endsWith("/file-content")) {
@@ -237,7 +238,7 @@ vi.mock("../services/sessionHTTP", () => ({
       state.versions.push({ workflow_id: workflow.id, version: state.publishedVersion, definition: structuredClone(definition), published_at: new Date().toISOString() });
       return { version: state.publishedVersion };
     }
-    if (path.endsWith("/designer")) return { thread_id: "design-thread" };
+    if (path.endsWith("/designer")) { await state.prepareDesigner?.(options.signal); return { thread_id: "design-thread" }; }
     if (path.endsWith("/workflows")) {
       if (options.method === "POST") {
         state.creates.push(JSON.parse(options.body!));
@@ -319,6 +320,7 @@ afterEach(() => {
   state.historyWait = undefined; state.historyFailure = false; state.runSelectionWait = undefined;
   state.run = undefined; state.runHistory = []; state.runMutationWait = undefined;
   state.saveWait = undefined;
+  state.prepareDesigner = undefined;
   state.previewWait = undefined;
   state.workflowWait = undefined;
   state.downloads = [];
@@ -2386,6 +2388,25 @@ it("opens node and connection menus, removes the dependency, and restores it wit
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved?.nodes.find(node => node.id === "render")?.depends_on).toEqual([]);
   expect(state.genericAsk).toBe(0);
+});
+
+it('discards a late designer response after leaving and reopening the same workflow', async () => {
+  await mount(1200, true, false);
+  let release!: () => void, pending: AbortSignal | undefined;
+  state.prepareDesigner = signal => { pending = signal; return new Promise(resolve => { release = resolve; }); };
+  const launch = page.getByRole('button', {name:'Design with Flower',exact:true});
+  await launch.click();
+  await expect.element(launch).toBeDisabled();
+  await page.getByRole('button', {name:'Close',exact:true}).first().click();
+  expect(pending?.aborted).toBe(true);
+  await page.getByRole('button', {name:/^Morning research/}).click();
+  release();
+  await expect.element(launch).toBeEnabled();
+  expect(state.flowerMounts).toBe(0);
+  state.prepareDesigner = undefined;
+  await launch.click();
+  await expect.element(page.getByRole('textbox', {name:'Message Flower',exact:true})).toBeVisible();
+  expect(state.flowerMounts).toBe(1);
 });
 
 it("routes a canvas-level Ask Flower to the workflow designer without submitting", async () => {

@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Automation canvas and run inspection
 tags: [automation, ui, canvas]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -30,6 +30,8 @@ Only saved edits newer than publication appear as pending with Undo; publication
 Restore is an explicit write-authorized, revision-bound undoable draft edit. Expose Save or conflict review first when needed; saving cannot restore. Legacy/plugin versions remain inspectable only. Keep concurrent/local edits and exact retry identity. Restore/publication atomically update the baseline, clearing only clean caches. No mutation of publications, grants, plans or runs; publish explicitly before execution.
 
 ## Flower ownership
+
+Opening the designer keeps the canvas, viewport and publication controls in place. Only the Flower launcher indicates pending thread preparation; leaving the editor or losing access invalidates that request. Embedded Flower reads suspend locally, not at the Activity page boundary. Reopening a prepared designer reuses its thread and composer.
 
 Blank flows center Flower with name/settings and secondary dock; steps enable execution controls. First Send moves the same composer into conversation via idempotent owner-bound preparation with canonical attachments. Preserve drafts through manual placement, exit and history restore; transcript scrolls above composer during resize/growth. Transparent readiness/context wrappers follow the canvas tab. Floe owns presence/motion; global companion yields without unmounting drafts. Ask freezes workflow/revision/scope/edge endpoints at menu open and focuses a removable reference; late actions never retarget, and only Send saves/submits.
 

@@ -127,6 +127,7 @@ export function AutomationCanvas(props: {
   onFlower: () => void;
   prepareAsk?: (subject?: CanvasSubject) => () => void;
   flowerDisabled: boolean;
+  flowerOpening?: boolean;
 }) {
   const i18n = useI18n();
   const fileKey = (id:string) => `@file:${id}`;
@@ -737,10 +738,11 @@ export function AutomationCanvas(props: {
           variant="ghost"
           size="sm"
           class="automation-design-trigger"
+          aria-busy={props.flowerOpening || undefined}
           disabled={props.flowerDisabled}
           onClick={props.onFlower}
         >
-          <FlowerIcon size={18} />
+          <Show when={!props.flowerOpening} fallback={<LoaderCircle size={18} class="automation-action-spinner" />}><FlowerIcon size={18} /></Show>
           {props.t("flower")}
         </Button>
       </div>

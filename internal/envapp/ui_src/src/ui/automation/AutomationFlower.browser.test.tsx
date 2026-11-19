@@ -48,7 +48,7 @@ function AutomationHost() {
     </DialogPlacementProvider>
   </GlobalFlowerContextMenu>;
 }
-const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank", designerThreadID: "news-design", creates: 0, designs: 0, routes: [] as string[], definition: undefined as Definition | undefined }));
+const fixture = vi.hoisted(() => ({ starter: "news" as "news" | "blank", designerThreadID: "news-design", designerWait: undefined as Promise<void> | undefined, creates: 0, designs: 0, routes: [] as string[], definition: undefined as Definition | undefined }));
 vi.mock("../pages/EnvAIPage", () => ({
   EnvAIPage: (props: EnvAIPageProps) => {
     mounts++;
@@ -133,10 +133,54 @@ vi.mock("../services/sessionHTTP", () => ({
     if (path.endsWith("/workflows/news")) return workflow;
     if (path.endsWith("/runs")) return [];
     if (path.endsWith("/latest-edit")) return null;
-    if (path.endsWith("/designer")) { fixture.designs++; return { thread_id: fixture.designerThreadID }; }
+    if (path.endsWith("/designer")) { fixture.designs++; await fixture.designerWait; return { thread_id: fixture.designerThreadID }; }
     throw new Error(path);
   },
 }));
+
+it('keeps the canvas and publication controls in place while the designer opens cold and warm', async () => {
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  const requests = fixture.designs;
+  let finishDesigner!: () => void, finishDirectory!: () => void;
+  fixture.designerWait = new Promise<void>(resolve => { finishDesigner = resolve; });
+  const directory = new Promise<void>(resolve => { finishDirectory = resolve; });
+  const loadDirectory = vi.fn(async () => {
+    await directory;
+    return {agentHomePathAbs:'/work', homePathAbs:'/work', defaultRootId:'', roots:[]};
+  });
+  const base = adapter();
+  runtime = {...base, getWorkingDirectoryPathContext:loadDirectory,
+    loadSettings:async () => withModelDirectoryFixture(await base.loadSettings()),
+    loadThread:async () => liveBootstrap(thread({thread_id:'news-design'}))};
+  const host = document.createElement('div'); host.style.cssText = 'width:1200px;height:800px'; document.body.append(host);
+  const dispose = render(() => <I18nProvider><Suspense fallback={<p>Loading activity</p>}><AutomationHost/></Suspense></I18nProvider>, host);
+  onTestFinished(() => { dispose(); finishDesigner(); finishDirectory(); fixture.designerWait = undefined; host.remove(); localStorage.clear(); });
+  await page.getByRole('button', {name:/^新闻日报/}).last().click();
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const graph = host.querySelector<HTMLElement>('.automation-infinite')!;
+  const node = graph.querySelector<HTMLElement>('.automation-node')!;
+  const before = node.getBoundingClientRect().toJSON();
+  const launch = page.getByRole('button',{name:'用 Flower 设计',exact:true});
+  const publish = host.querySelector<HTMLButtonElement>('.automation-next-action')!;
+  await launch.click();
+  expect(fixture.designs).toBe(requests + 1);
+  await expect.element(launch).toHaveAttribute('aria-busy', 'true');
+  expect(publish.disabled, 'opening a designer is not a publication').toBe(false);
+  expect(publish.querySelector('.automation-action-spinner')).toBeNull();
+  finishDesigner();
+  await expect.poll(() => loadDirectory.mock.calls.length).toBeGreaterThan(0);
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  expect(host.textContent).not.toContain('Loading activity');
+  expect(node.isConnected, 'pending Flower content must not replace the activity').toBe(true);
+  finishDirectory();
+  await expect.element(page.getByRole('dialog',{name:'Flower',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'关闭',exact:true}).last().click();
+  await launch.click();
+  await expect.element(page.getByRole('dialog',{name:'Flower',exact:true})).toBeVisible();
+  expect(fixture.designs).toBe(requests + 1);
+  expect(node.getBoundingClientRect().toJSON()).toEqual(before);
+  expect(graph.isConnected).toBe(true);
+});
 
 it.each(["light", "dark"])(
   "embeds the real Flower conversation and retains its editor in the %s canvas",

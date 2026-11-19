@@ -166,6 +166,11 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [autoSubmitFlower, setAutoSubmitFlower] = createSignal(false);
   const creationCopy = () => automationCreationMessages[i18n.locale()];
   const [flowerMounted, setFlowerMounted] = createSignal(false);
+  const [designerRequest, setDesignerRequest] = createSignal<AbortController>();
+  function cancelDesignerRequest() {
+    designerRequest()?.abort();
+    setDesignerRequest(undefined);
+  }
   const [flowerRequest, setFlowerRequest] = createSignal<FlowerEmbeddedConversation["request"]>();
   let flowerRequestNonce = 0;
   let creation: Promise<Workflow> | undefined;
@@ -559,6 +564,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     }
   }
   async function open(item: Workflow, starter?: StarterSession, initialRun?: Run) {
+    cancelDesignerRequest();
     setRecoveryOpen(false);
     setGlobalRun(false);
     setPublicationReady(false); setAuthorizationExpired(false);
@@ -651,7 +657,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const unconfigured = !item.published_version && (nodes.length === 0 ||
       (nodes.length === 1 && nodes[0].kind === "agent" && !nodes[0].instruction?.trim()));
     setInitialComposer(unconfigured);
-    if (unconfigured && props.canWrite && !item.plugin && props.renderFlower) await design();
+    if (unconfigured && props.canWrite && !item.plugin && props.renderFlower) void design();
   }
   createEffect(() => {
     const current = flow(),
@@ -920,6 +926,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }
   async function closeEditor() {
     if (starterSession() && dirty()) await save();
+    cancelDesignerRequest();
     refreshSequence++;
     batch(() => { setFlow(undefined); setDraft(undefined); setStarterSession(undefined); setPanel(""); setFlowerOpen(false); setFlowerMounted(false); });
   }
@@ -1247,7 +1254,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setTab("runs");
     await refreshRuns();
   }
-  const flowerDisabled = () => busy() || !ready() || !props.canWrite || !!flow()?.plugin || !props.renderFlower;
+  const flowerDisabled = () => busy() || !!designerRequest() || !ready() || !canEdit() || !props.renderFlower;
+  createEffect(() => { if (!ready() || !canEdit()) cancelDesignerRequest(); });
   function prepareAsk(subject?: CanvasSubject, selection = "") {
     const owner = editorID();
     const current = flow();
@@ -1266,33 +1274,35 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       } });
     return async () => {
       if (disposed || editorID() !== owner || flowerDisabled()) return;
-      await action(async () => {
-        await design();
-        if (disposed || editorID() !== owner || !flowerOpen() || !ready() || !canEdit()) return;
+      if (await design() && !disposed && editorID() === owner && flowerOpen() && ready() && canEdit()) {
         setFlowerRequest({ nonce: ++flowerRequestNonce, context });
-      });
+      }
     };
   }
   const askScope = createFlowerAskScope(() => flow() ? {
     disabled: flowerDisabled(), prepare: request => prepareAsk(undefined, request.selection),
   } : undefined);
   async function design() {
-    if (initialComposer()) setTab("canvas");
-    if (starterSession() || thread() || editorID() !== flow()?.id) {
-      setFlowerMounted(true);
-      setFlowerOpen(true);
-      return;
-    }
     const current = flow();
-    if (!current) return;
-    const result = await request<{ thread_id: string }>(
-      `/workflows/${current.id}/designer`,
-      {},
-    );
-    if (disposed || flow()?.id !== current.id) return;
-    setThread(result.thread_id);
-    setFlowerMounted(true);
-    setFlowerOpen(true);
+    if (!current || disposed || designerRequest() || !ready() || !canEdit() || !props.renderFlower) return false;
+    setError("");
+    if (initialComposer()) setTab("canvas");
+    if (!starterSession() && !thread() && editorID() === current.id) {
+      const controller = new AbortController();
+      setDesignerRequest(controller);
+      try {
+        const result = await request<{ thread_id: string }>(`/workflows/${current.id}/designer`, {}, controller.signal);
+        if (controller.signal.aborted || disposed || flow()?.id !== current.id || !ready() || !canEdit()) return false;
+        setThread(result.thread_id);
+      } catch (error) {
+        if (!controller.signal.aborted) fail(error);
+        return false;
+      } finally {
+        if (designerRequest() === controller) setDesignerRequest(undefined);
+      }
+    }
+    batch(() => { setFlowerOpen(true); setFlowerMounted(true); });
+    return true;
   }
   const prepareTurnRoute = createMemo(() => { const owner = editorID(); return (_requestID: string, modelID?: string) => prepareDesignerTurn(owner, modelID); });
   const designerAccepted = createMemo(() => {
@@ -1383,6 +1393,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   }));
   onCleanup(() => {
     disposed = true;
+    cancelDesignerRequest();
     refreshSequence++;
   });
   const Field = (p: { label: string; class?: string; children: JSX.Element }) => (
@@ -1535,7 +1546,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         { id: "delete", label: t("delete"), tone: "danger", disabled: !props.canWrite },
                       ]} onSelect={id => {
                         if (id === "delete") { setArchiveTarget(clone(item)); return; }
-                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "versions") setVersionsOpen(true); else if (id === "runs") showHistory(); else if (id === "run") { if (conflict()) await reviewChanges(); else if (runnable()) await runNow(); else openGrant(); } else if (id === "flower") await design(); else if (id === "settings") setInspector("workflow"); });
+                        void action(async () => { await open(item); if (flow()?.id !== item.id) return; if (id === "versions") setVersionsOpen(true); else if (id === "runs") showHistory(); else if (id === "run") { if (conflict()) await reviewChanges(); else if (runnable()) await runNow(); else openGrant(); } else if (id === "flower") void design(); else if (id === "settings") setInspector("workflow"); });
                       }} /></div>
                     </article>
                   )}
@@ -1705,12 +1716,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 onReference={(id, reference) => { selectCanvasNode(id); editNodes(d => { const node = d.nodes.find(n => n.id === selected()); if (node && (node.references?.length ?? 0) < 32) node.references = [...(node.references ?? []), reference]; }); }}
                 onUndo={undo} onRedo={redo}
                 onLayoutChange={positions => { setHistory(h => [...h.slice(-49), { ...snapshot(), positions: clone(positions) }]); setFuture([]); }}
-                onControl={control => { canvasControl = control; }} onFlower={() => void action(design)}
+                onControl={control => { canvasControl = control; }} onFlower={() => { if (!flowerDisabled()) void design(); }}
                 prepareAsk={subject => {
                   if (subject?.kind === "node") { selectCanvasNode(subject.id); return prepareAsk({ kind: "node", id: selected() }); }
                   if (subject?.kind === "edge") { selectCanvasNode(subject.target); return prepareAsk({ kind: "edge", source: canvasGraph().paths.get(subject.source)?.at(-1) ?? subject.source, target: selected() }); }
                   return prepareAsk();
-                }} flowerDisabled={flowerDisabled()}
+                }} flowerDisabled={flowerDisabled()} flowerOpening={!!designerRequest()}
               />}</Show>
             </div>
             <section class="automation-run-results" hidden={tab() !== "runs"} inert={tab() !== "runs"}>
@@ -2322,7 +2333,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
                   onEdit={edit}
                   onModelSelected={() => setStarterSession(current => current && { ...current, explicitModel: true })}
-                  onFlower={() => { setInspector(""); void action(design); }} />
+                  onFlower={() => { if (!flowerDisabled()) { setInspector(""); void design(); } }} />
                 <Show when={!flow()?.plugin}><Button size="sm" variant="outline" disabled={!ready() || busy() || (!!starterSession() && !canEdit())} onClick={() => void action(async () => {
                   const owner = starterSession() ? await save() : flow();
                   if (owner && flow()?.id === owner.id && !disposed) setPanel('extensions');

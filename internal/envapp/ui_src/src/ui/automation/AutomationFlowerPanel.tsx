@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
+import { Show, Suspense, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
 import { FloatingWindow, createFloatingPresence } from "@floegence/floe-webapp-core/ui";
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from "../../../../../flower_ui/src/FlowerSurface";
 import type { RedevenLocale } from "../i18n";
@@ -97,7 +97,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
   };
   return (
     <div class="automation-flower-layer" data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true">
-      {props.renderSurface({
+      <Suspense fallback={<Show when={visible()}><span class="automation-flower-loading" role="status">{props.t('waiting')}</span></Show>}>{props.renderSurface({
         prepareTurnRoute: props.prepareTurnRoute,
         get engaged() { return visible(); },
         get transcriptVisible() { return props.open && !initial(); },
@@ -113,7 +113,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
           onSubmit: () => { props.onAutoSubmit?.(); setStarted(true); props.onOpenChange(true); },
           render: renderConversation,
         },
-      })}
+      })}</Suspense>
     </div>
   );
 }

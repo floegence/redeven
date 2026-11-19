@@ -13,6 +13,13 @@
   border: 0;
   border-radius: 0;
 }
+.automation-flower-loading {
+  position: absolute;
+  inset-block-start: 56px;
+  inset-inline-start: 20px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
 .automation-flower-entry {
   position: absolute;
   inset: 0 0 82px;
