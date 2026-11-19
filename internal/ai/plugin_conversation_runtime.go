@@ -185,7 +185,7 @@ func (s *Service) preparePluginFlowerRun(ctx context.Context, meta *session.Meta
 	if err := validate(ctx); err != nil {
 		return nil, err
 	}
-	if s.temporaryParent != nil && c.SourceThreadID == "" {
+	if s.temporaryParent != nil {
 		var created pluginConversationPreferences
 		if err := decodePluginFlowerJSON(c.Creation, &created); err != nil {
 			return nil, err

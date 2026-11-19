@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -155,6 +156,93 @@ func TestTemporaryConversationSlowTurnContinuityAndCancellation(t *testing.T) {
 		return e
 	}); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestTemporaryForkPreservesPersonaAfterSourceCloses(t *testing.T) {
+	const private = "private-role-instructions-only"
+	var hostCalls, pluginCalls atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		var body struct {
+			Model string `json:"model"`
+		}
+		if err := json.Unmarshal(raw, &body); err != nil {
+			t.Error(err)
+			return
+		}
+		if bytes.Contains(raw, []byte("host-fork-question")) {
+			hostCalls.Add(1)
+			if bytes.Contains(raw, []byte(private)) {
+				t.Error("host fork received plugin instructions")
+			}
+		}
+		if bytes.Contains(raw, []byte("binding-fork-question")) && bytes.Contains(raw, []byte(private)) {
+			pluginCalls.Add(1)
+		}
+		writeDeepSeekIntegrationTextResponseForModel(w, w.(http.Flusher), "answer", body.Model, "answer")
+	}))
+	defer provider.Close()
+	store, err := pluginflower.Open(filepath.Join(t.TempDir(), "bindings.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	s := newSendTurnTestServiceWithActivation(t, false, func(o *Options) {
+		o.PluginFlower = store
+		o.PluginFlowerHost = &pluginFlowerTestHost{}
+		o.Config.Providers[0].BaseURL = provider.URL + "/v1"
+		o.ResolveProviderAPIKey = func(string) (string, bool, error) { return "fixture", true, nil }
+	})
+	defer s.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	meta := testSendTurnMeta()
+	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "client"}
+	b, err := store.Bind(ctx, owner, "client", "role", "fp", []byte(`{"id":"role","instructions":"`+private+`","methods":[]}`), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(method string, effect capability.Effect, args map[string]any) any {
+		t.Helper()
+		args["binding_id"] = b.ID
+		src := capability.ExecutionBinding{PluginInstanceID: owner.Installation, ActiveFingerprint: "fp", SurfaceInstanceID: "surface", BridgeChannelID: "channel", TargetMethod: "agent.conversation." + method, Effect: effect}
+		v, err := s.InvokePluginFlowerSurface(ctx, meta, capability.Invocation{Arguments: args, Execution: capability.ExecutionContext{ExecutionBinding: src}}, ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", method, err)
+		}
+		return v
+	}
+	for _, role := range []string{"host", "binding"} {
+		args := map[string]any{"key": role, "lifetime": "temporary"}
+		if role == "host" {
+			args["agent"] = role
+		}
+		source := call("open", capability.EffectWrite, args).(PluginFlowerConversation)
+		fork := call("fork", capability.EffectWrite, map[string]any{"conversation_id": source.ID, "key": role + "-branch", "request_id": "fork"}).(PluginFlowerConversation)
+		call("close", capability.EffectWrite, map[string]any{"conversation_id": source.ID})
+		items := call("threads", capability.EffectRead, map[string]any{"agent": role}).(libraryPage[libraryThread]).Items
+		if len(items) != 1 || items[0].ID != fork.ID || fork.Lifetime != "temporary" {
+			t.Fatalf("%s fork: %+v %+v", role, fork, items)
+		}
+		call("send", capability.EffectExecute, map[string]any{"conversation_id": fork.ID, "request_id": "send", "text": role + "-fork-question"})
+		for {
+			page := call("result", capability.EffectRead, map[string]any{"conversation_id": fork.ID, "request_id": "send"}).(pluginReplyPage)
+			if page.State == "completed" && page.Text != nil && *page.Text == "answer" {
+				break
+			}
+			if page.State == "failed" || page.State == "cancelled" || ctx.Err() != nil {
+				t.Fatalf("%s fork: %+v", role, page)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if hostCalls.Load() == 0 || pluginCalls.Load() == 0 {
+		t.Fatalf("provider did not receive both roles: host=%d plugin=%d", hostCalls.Load(), pluginCalls.Load())
 	}
 }
 

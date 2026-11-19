@@ -355,7 +355,7 @@ func (s *Store) updateJSON(ctx context.Context, owner Owner, id string, expected
 // Open reserves a canonical creation request before any engine creation. The
 // reservation survives restart and prevents a retry creating another thread.
 func (s *Store) Open(ctx context.Context, owner Owner, bindingID, key string) (Conversation, error) {
-	return s.reserveConversation(ctx, owner, bindingID, key, "", "", "")
+	return s.reserveConversation(ctx, owner, bindingID, key, "", "", "", "{}")
 }
 
 // FreezeCreation records launch preferences before creating a canonical thread.
@@ -395,10 +395,15 @@ func (s *Store) ReserveFork(ctx context.Context, owner Owner, bindingID, key, so
 	if err != nil || b.Owner != owner || b.ID != bindingID || c.Lifecycle != "active" {
 		return Conversation{}, ErrUnavailable
 	}
-	return s.reserveConversation(ctx, owner, bindingID, key, source, item, request)
+	// A window fork keeps the source persona, even after the source closes.
+	creation := "{}"
+	if s.bindings != nil {
+		creation = string(c.Creation)
+	}
+	return s.reserveConversation(ctx, owner, bindingID, key, source, item, request, creation)
 }
 
-func (s *Store) reserveConversation(ctx context.Context, owner Owner, bindingID, key, source, item, request string) (Conversation, error) {
+func (s *Store) reserveConversation(ctx context.Context, owner Owner, bindingID, key, source, item, request, creation string) (Conversation, error) {
 	if key == "" || len(key) > 128 {
 		return Conversation{}, ErrInvalid
 	}
@@ -433,7 +438,7 @@ func (s *Store) reserveConversation(ctx context.Context, owner Owner, bindingID,
 		return Conversation{}, err
 	}
 	now := time.Now().UnixMilli()
-	_, err = s.db.ExecContext(ctx, `INSERT INTO conversations(id,binding_id,conversation_key,request_key,source_thread_id,source_item_id,fork_request_id,revision,lifecycle,created_at,updated_at) SELECT ?,?,?,?,?,?,?,1,'active',?,? WHERE EXISTS(SELECT 1 FROM bindings WHERE id=? AND lifecycle='active') ON CONFLICT DO NOTHING`, id, bindingID, key, "plugin_flower_"+id, source, item, request, now, now, bindingID)
+	_, err = s.db.ExecContext(ctx, `INSERT INTO conversations(id,binding_id,conversation_key,request_key,source_thread_id,source_item_id,fork_request_id,creation_json,revision,lifecycle,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,1,'active',?,? WHERE EXISTS(SELECT 1 FROM bindings WHERE id=? AND lifecycle='active') ON CONFLICT DO NOTHING`, id, bindingID, key, "plugin_flower_"+id, source, item, request, creation, now, now, bindingID)
 	if err != nil {
 		return Conversation{}, err
 	}
