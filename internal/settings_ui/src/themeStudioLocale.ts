@@ -1,5 +1,18 @@
 import type { RedevenLocale } from '../../../desktop/src/shared/i18n/localeMeta';
 
+export const themeRemovalLabels = {
+  'en-US': { action: 'Remove theme', fallback: 'After removal: {name}', failed: 'Could not remove the theme.' },
+  'zh-CN': { action: '移除主题', fallback: '移除后将使用「{name}」', failed: '未能移除主题。' },
+  'zh-TW': { action: '移除佈景主題', fallback: '移除後將使用「{name}」', failed: '無法移除佈景主題。' },
+  'ja-JP': { action: 'テーマを削除', fallback: '削除後のテーマ：{name}', failed: 'テーマを削除できませんでした。' },
+  'ko-KR': { action: '테마 제거', fallback: '제거 후 사용할 테마: {name}', failed: '테마를 제거하지 못했습니다.' },
+  'de-DE': { action: 'Design entfernen', fallback: 'Design nach dem Entfernen: {name}', failed: 'Das Design konnte nicht entfernt werden.' },
+  'fr-FR': { action: 'Retirer le thème', fallback: 'Thème après le retrait : {name}', failed: 'Impossible de retirer le thème.' },
+  'es-ES': { action: 'Quitar tema', fallback: 'Tema tras la eliminación: {name}', failed: 'No se pudo quitar el tema.' },
+  'pt-BR': { action: 'Remover tema', fallback: 'Tema após a remoção: {name}', failed: 'Não foi possível remover o tema.' },
+  'ru-RU': { action: 'Удалить тему', fallback: 'Тема после удаления: {name}', failed: 'Не удалось удалить тему.' },
+} satisfies Record<RedevenLocale, { action: string; fallback: `${string}{name}${string}`; failed: string }>;
+
 const keys = ['create','edit','import','export','generate','name','colors','advanced','save','cancel','invalid','failed','background','foreground','primary','card','sidebar','border','prompt'] as const;
 const catalogs = {
   'en-US': ['New theme','Edit theme','Import theme','Export theme','Design with Flower','Theme name','Palette','Theme JSON','Save theme','Cancel','Invalid theme','Could not save theme','Background','Text','Primary','Surface','Sidebar','Border','Design a new theme and import it directly into this Redeven client.'],

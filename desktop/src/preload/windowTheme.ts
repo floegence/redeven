@@ -10,6 +10,7 @@ import {
   DESKTOP_THEME_SET_SOURCE_CHANNEL,
   DESKTOP_THEME_UPDATED_CHANNEL,
   DESKTOP_THEME_SAVE_CUSTOM_CHANNEL,
+  DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL,
   normalizeDesktopThemeSnapshot,
 } from '../shared/desktopThemeIPC';
 import {
@@ -43,6 +44,7 @@ declare global {
 }
 
 export interface DesktopThemeBridge {
+  removeCustomTheme: (id: string) => Promise<DesktopRendererThemeSnapshot>;
   saveCustomTheme: (document: unknown, existingID?: string) => Promise<DesktopRendererThemeSnapshot>;
   getSnapshot: () => DesktopRendererThemeSnapshot;
   setSource: (source: DesktopThemeSource) => Promise<DesktopRendererThemeSnapshot>;
@@ -219,6 +221,7 @@ export function bootstrapDesktopThemeBridge(): void {
   const bridge: DesktopThemeBridge = {
     getSnapshot: () => currentSnapshot,
     saveCustomTheme: (document, existingID) => requestDesktopThemeUpdate(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, document, existingID),
+    removeCustomTheme: id => requestDesktopThemeUpdate(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, id),
     setSource: (source) => setDesktopThemeSource(source),
     setShellTheme: (mode, presetName) => setDesktopShellTheme(mode, presetName),
     subscribe: (listener) => {

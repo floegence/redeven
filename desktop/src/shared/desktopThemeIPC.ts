@@ -11,6 +11,7 @@ export const DESKTOP_THEME_SET_SOURCE_CHANNEL = 'redeven-desktop:theme-set-sourc
 export const DESKTOP_THEME_SET_SHELL_THEME_CHANNEL = 'redeven-desktop:theme-set-shell-theme';
 export const DESKTOP_THEME_UPDATED_CHANNEL = 'redeven-desktop:theme-updated';
 export const DESKTOP_THEME_SAVE_CUSTOM_CHANNEL = 'redeven-desktop:theme-save-custom';
+export const DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL = 'redeven-desktop:theme-remove-custom';
 
 function compact(value: unknown): string {
   return String(value ?? '').trim();

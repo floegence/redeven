@@ -1,4 +1,6 @@
-import { containsLegacyTheme, readThemeLibrary, putCustomShellTheme } from '../../../../../../desktop/src/shared/customShellThemes';
+import { containsLegacyTheme, readThemeLibrary, putCustomShellTheme, withoutCustomTheme } from '../../../../../../desktop/src/shared/customShellThemes';
+import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
+import type { useTheme } from '@floegence/floe-webapp-core';
 import { resolveUIStorage } from './uiStorage';
 import { createClientId } from '../utils/clientId';
 import { setThemeStudioEntries } from '../../../../../settings_ui/src/themeStudio';
@@ -41,4 +43,19 @@ export async function installClientTheme(namespace: string, doc: unknown, select
   }
   const saved = saveBrowserTheme(namespace, doc, existingID);
   if (!await select(saved.mode, saved.id)) throw new Error('Selection failed');
+}
+
+export async function removeClientTheme(namespace: string, id: string, theme: Pick<ReturnType<typeof useTheme>, 'shellPresetForMode' | 'setShellPreset'>) {
+  const bridge = desktopThemeBridge();
+  if (bridge) {
+    if (!bridge.removeCustomTheme) throw new Error('Desktop theme removal unavailable');
+    await bridge.removeCustomTheme(id);
+    return;
+  }
+  const entries = withoutCustomTheme(read(namespace), id);
+  resolveUIStorage().setItem(key(namespace), JSON.stringify(entries));
+  for (const mode of ['light', 'dark'] as const) {
+    if (theme.shellPresetForMode(mode)?.name === id) theme.setShellPreset(BUILT_IN_SHELL_THEME_DEFAULTS[mode]);
+  }
+  setThemeStudioEntries(entries);
 }

@@ -51,6 +51,7 @@ describe('Welcome desktop theme adapter', () => {
     const bridge = {
       getSnapshot: vi.fn(() => snapshot()),
       saveCustomTheme: vi.fn(async () => snapshot()),
+      removeCustomTheme: vi.fn(async () => snapshot()),
       setSource: vi.fn(async () => snapshot()),
       setShellTheme: vi.fn(async () => snapshot()),
       subscribe: vi.fn(),

@@ -3,8 +3,10 @@ import { getShellThemePresetsForMode, deferAfterPaint, useFloeConfig, useTheme, 
 import { exportShellTheme, type PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
-import { themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
-import { installClientTheme } from './services/browserThemeLibrary';
+import { themeStudioEntries, themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
+import { ThemeRemovalAction } from '../../../../settings_ui/src/ThemeRemovalAction';
+import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
+import { installClientTheme, removeClientTheme } from './services/browserThemeLibrary';
 import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
 import { FlowerIcon } from '../../../../flower_ui/src/icons/FlowerIcon';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
@@ -129,7 +131,11 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   // IMPORTANT: Published Floe owns the only appearance view and keyboard mechanics.
   // This adapter preserves the preference owner and rejects hidden admission.
   return (
-    <SettingsSection title={i18n.t('shell.themePicker.title')} actions={<Show when={selection()}>{designAction(() => selection()?.current)}</Show>}>
+    <SettingsSection title={i18n.t('shell.themePicker.title')} actions={<>
+      <ThemeRemovalAction active={!!presentation() && !pending()} locale={i18n.locale()} entries={themeStudioEntries()} currentID={selectedPresetName()}
+        fallbackName={({ id, document }) => theme.shellPresetForMode(document.mode)?.name === id ? i18n.t(`shell.themePicker.presets.${BUILT_IN_SHELL_THEME_DEFAULTS[document.mode]}` as EnvAppTranslationKey) : undefined}
+        remove={id => removeClientTheme(config.config.storage.namespace, id, theme)} />
+      <Show when={selection()}>{designAction(() => selection()?.current)}</Show></>}>
     <div data-envapp-theme-menu="inline" role="region" aria-label={i18n.t('shell.themePicker.title')}>
       <ThemePicker mode={theme.theme()} modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: i18n.t(`shell.themePicker.mode.${value}` as EnvAppTranslationKey) }))}
         studio={(() => {

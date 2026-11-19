@@ -21,6 +21,8 @@ Design with Flower attaches source, schema, role guide and commands using defaul
 
 Typography remains outside portable themes. Welcome/Desktop Env share a key; browser Env uses its namespace. Empty family and 100% use defaults. Imports/exports/switches leave typography and terminal glyph/syntax preferences alone. Floe font combobox previews family, accepts custom names, applies on choice, clears with Default and discards search on Escape.
 
+Shell and terminal settings remove only installed custom themes, by ID after confirmation. Choosing a removal target does not apply it. Removing a selected shell theme restores the published default for its mode without changing the source or the other mode; a selected terminal palette returns to the terminal default. Removing any other entry leaves selections intact. Exported files are not deleted.
+
 # Boundaries
 
 Resolve public npm dependencies without sibling wiring/patches. Desktop renderer storage cannot become canonical. Theme files are bounded data, not executable CSS. Hosts admit only supported role names, color recipes and features. Product styling remains subject to theme-source checks.

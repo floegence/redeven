@@ -33,9 +33,9 @@ fi
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-selected_files="$(mktemp)"
-existing_files="$(mktemp)"
-domain_matches="$(mktemp)"
+selected_files="$(mktemp "${TMPDIR:-/tmp}/redeven-selected.XXXXXX")"
+existing_files="$(mktemp "${TMPDIR:-/tmp}/redeven-existing.XXXXXX")"
+domain_matches="$(mktemp "${TMPDIR:-/tmp}/redeven-matches.XXXXXX")"
 trap 'rm -f "$selected_files" "$existing_files" "$domain_matches"' EXIT
 
 if [ "$mode" = "--all" ]; then

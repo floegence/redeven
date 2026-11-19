@@ -588,6 +588,7 @@ import {
   DESKTOP_THEME_GET_SNAPSHOT_CHANNEL,
   DESKTOP_THEME_SET_SHELL_THEME_CHANNEL,
   DESKTOP_THEME_SAVE_CUSTOM_CHANNEL,
+  DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL,
   DESKTOP_THEME_SET_SOURCE_CHANNEL,
   desktopRendererThemeSnapshot,
 } from '../shared/desktopThemeIPC';
@@ -19634,6 +19635,7 @@ if (!app.requestSingleInstanceLock()) {
     );
   });
   ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, (_event, document, existingID) => desktopRendererThemeSnapshot(desktopThemeState().saveCustomTheme(document, existingID)));
+  ipcMain.handle(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, (_event, id) => desktopRendererThemeSnapshot(desktopThemeState().removeCustomTheme(id)));
   ipcMain.on(DESKTOP_LANGUAGE_GET_SNAPSHOT_CHANNEL, (event) => {
     event.returnValue = desktopLanguageState().getSnapshot();
   });

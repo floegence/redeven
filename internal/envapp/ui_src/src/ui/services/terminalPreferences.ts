@@ -1,4 +1,5 @@
-import { createSignal } from 'solid-js';
+import { batch, createSignal } from 'solid-js';
+import { withoutCustomTheme } from '../../../../../../desktop/src/shared/customShellThemes';
 import type { PersistApi } from '@floegence/floe-webapp-core';
 import { readTerminalTheme, type TerminalThemeDocument } from './terminalThemeDocument';
 import { createClientId } from '../utils/clientId';
@@ -81,12 +82,17 @@ function readThemeState(value: unknown): { selected: string; library: TerminalTh
 
 function storedThemes() { return readThemeState(persistRef?.load<unknown>(TERMINAL_THEME_PERSIST_KEY, DEFAULT_TERMINAL_THEME) ?? DEFAULT_TERMINAL_THEME); }
 
-function saveThemeState(selected: string, library: TerminalThemeEntry[]) {
+function saveThemeState(selected: string, library: TerminalThemeEntry[], verify = library.length > 0) {
   if (!persistRef) throw new Error('Terminal preferences unavailable');
   const value = library.length ? {version:1, selected, library} : selected;
   persistRef.save(TERMINAL_THEME_PERSIST_KEY, value);
-  if (library.length && JSON.stringify(persistRef.load(TERMINAL_THEME_PERSIST_KEY, null)) !== JSON.stringify(value)) throw new Error('Could not persist terminal theme library');
-  setCustomThemes(library); setTerminalUserTheme(selected);
+  if (verify && JSON.stringify(persistRef.load(TERMINAL_THEME_PERSIST_KEY, null)) !== JSON.stringify(value)) throw new Error('Could not persist terminal theme library');
+  batch(() => { setCustomThemes(library); setTerminalUserTheme(selected); });
+}
+
+export function removeTerminalTheme(id: string) {
+  const { library, selected } = storedThemes();
+  saveThemeState(selected === id ? DEFAULT_TERMINAL_THEME : selected, withoutCustomTheme(library, id), true);
 }
 
 export function installTerminalTheme(value: unknown, existingID?: string) {

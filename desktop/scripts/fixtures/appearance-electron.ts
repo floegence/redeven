@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DesktopThemeState } from '../../src/main/desktopThemeState';
-import { DESKTOP_THEME_SAVE_CUSTOM_CHANNEL } from '../../src/shared/desktopThemeIPC';
+import { DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL } from '../../src/shared/desktopThemeIPC';
 import { redevenShellPresets } from '../../src/shared/appearanceFields';
 import { exportShellTheme } from '@floegence/floe-webapp-core/themes';
 import { DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, DESKTOP_THEME_SET_SOURCE_CHANNEL, DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, desktopRendererThemeSnapshot } from '../../src/shared/desktopThemeIPC';
@@ -22,6 +22,7 @@ void app.whenReady().then(async () => {
   const delay = () => new Promise(resolve => setTimeout(resolve, 300));
   ipcMain.on(DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, event => { event.returnValue = desktopRendererThemeSnapshot(state.getSnapshot()); });
   ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, (_event,doc,id) => desktopRendererThemeSnapshot(state.saveCustomTheme(doc,id)));
+  ipcMain.handle(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, (_event,id) => desktopRendererThemeSnapshot(state.removeCustomTheme(id)));
   ipcMain.on(DESKTOP_WINDOW_CHROME_GET_SNAPSHOT_CHANNEL, event => { event.returnValue = resolveDesktopWindowChromeSnapshot(process.platform); });
   ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, async (_event, source) => { requests++; await delay(); return desktopRendererThemeSnapshot(state.setSource(source)); });
   ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, async (_event, mode, preset) => {
@@ -107,6 +108,8 @@ void app.whenReady().then(async () => {
       assert.equal(await read(win,'window.appearanceDraft.value'),'Keep this unsaved draft');
     }
     await writeFile(path.join(output,'custom-high-contrast.png'),(await first.webContents.capturePage()).toPNG());
+    await read(first, `window.redevenDesktopTheme.removeCustomTheme(${JSON.stringify(customID)})`);
+    for (const win of windows) await waitFor(win, `document.documentElement.dataset.floeShellTheme === 'classic-light'`);
     await writeFile(path.join(output, 'report.json'), JSON.stringify({ status: 'running', scenarioStatus: 'passed', electron: process.versions.electron, requests, metrics, checks: ['defaults', 'immediate feedback', 'duplicate clicks', 'close while pending', 'failure and retry', 'two-window synchronization', 'draft preservation', 'delayed persistence'] }, null, 2));
     state.dispose(); for (const win of windows) win.destroy(); app.exit(0);
   } catch (error) {

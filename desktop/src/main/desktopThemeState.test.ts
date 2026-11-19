@@ -52,6 +52,26 @@ function createStore(
 }
 
 describe('DesktopThemeState', () => {
+  it('removes only the requested custom ID and commits its mode fallback with the library', () => {
+    const store = createStore('system'), state = new DesktopThemeState(store, new FakeNativeTheme());
+    state.setShellTheme('dark', 'forest');
+    const document = { version: 1, base: 'mist', name: 'Twins', colors: {} };
+    const first = state.saveCustomTheme(document).activeShellTheme;
+    const second = state.saveCustomTheme(document).activeShellTheme;
+    expect(state.removeCustomTheme(first).activeShellTheme).toBe(second);
+    const before = state.getSnapshot();
+    store.setRendererItem.mockClear();
+    expect(() => state.removeCustomTheme(first)).toThrow();
+    expect(() => state.removeCustomTheme('forest')).toThrow();
+    expect(store.setRendererItem).not.toHaveBeenCalled();
+    store.setRendererItem.mockImplementationOnce(() => { throw new Error('disk unavailable'); });
+    expect(() => state.removeCustomTheme(second)).toThrow('disk unavailable');
+    expect(state.getSnapshot()).toBe(before);
+    const removed = state.removeCustomTheme(second);
+    expect(removed).toMatchObject({ source: 'system', activeShellTheme: 'classic-light', shellThemes: { dark: 'forest' } });
+    expect(removed.shellThemes.custom).toBeUndefined();
+    expect(new DesktopThemeState(store, new FakeNativeTheme()).getSnapshot()).toEqual(removed);
+  });
   it('upgrades an existing library atomically without changing its selected identity', () => {
     const store = createStore('light'), id = 'custom-91234567-1234-4123-8123-123456789abc';
     store.rendererStorage.set(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY, JSON.stringify({version:1,light:id,dark:'forest',custom:[{id,document:{version:1,base:'hc-light',name:'Legacy',colors:{}}}]}));

@@ -1,6 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 
 describe('terminalPreferences defaults', () => {
+  it('removes by ID, preserves other selections and verifies persistence even for the last palette', async () => {
+    vi.resetModules();
+    const api = await import('./terminalPreferences');
+    const store = new Map<string, unknown>();
+    const save = vi.fn((key: string, value: unknown) => { store.set(key, value); });
+    api.ensureTerminalPreferencesInitialized({ key: key => key, load: <T>(key: string, fallback: T) => (store.get(key) ?? fallback) as T, save, debouncedSave: vi.fn(), remove: vi.fn(), clearAll: vi.fn() });
+    const { terminalPresetDocument } = await import('./terminalThemeDocument');
+    const { TERMINAL_THEME_DEFINITIONS } = await import('@floegence/floeterm-terminal-web/semantic');
+    const document = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
+    const prefs = api.useTerminalPreferences();
+    api.installTerminalTheme(document); const first = prefs.userTheme();
+    api.installTerminalTheme(document); const second = prefs.userTheme();
+    api.removeTerminalTheme(first);
+    expect(prefs.userTheme()).toBe(second);
+    expect(() => api.removeTerminalTheme('system')).toThrow();
+    expect(() => api.removeTerminalTheme(first)).toThrow();
+    save.mockImplementationOnce(() => {});
+    expect(() => api.removeTerminalTheme(second)).toThrow();
+    expect(prefs.customTheme(second)).toEqual(document);
+    api.removeTerminalTheme(second);
+    expect(prefs.userTheme()).toBe(api.DEFAULT_TERMINAL_THEME);
+    expect(prefs.customThemes()).toEqual([]);
+    expect(store.get(api.TERMINAL_THEME_PERSIST_KEY)).toBe(api.DEFAULT_TERMINAL_THEME);
+  });
   it('saves the selection and palette together, preserves IDs on edit, and rejects invalid imports without writing', async () => {
     vi.resetModules();
     const store = new Map<string,unknown>();

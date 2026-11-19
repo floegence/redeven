@@ -31,6 +31,12 @@ export function readThemeLibrary(value: unknown): ThemeLibrary {
 
 export function themeEntryMode(entry: CustomShellTheme) { return entry.document.mode; }
 
+export function withoutCustomTheme<Entry extends { id: string }>(library: readonly Entry[], id: string) {
+  const remaining = library.filter(entry => entry.id !== id);
+  if (remaining.length === library.length) throw new Error('Custom theme no longer available');
+  return remaining;
+}
+
 export function putCustomShellTheme(library: ThemeLibrary, document: unknown, newID: () => string, existingID?: string) {
   const entry = { id: existingID ?? `custom-${newID()}`, document: readPortableShellTheme(document) };
   const index = library.findIndex(item => item.id === entry.id);

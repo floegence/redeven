@@ -25,6 +25,7 @@ type DesktopThemeSnapshot = Readonly<{
 
 type DesktopThemeBridge = Readonly<{
   saveCustomTheme?: (document: unknown, existingID?: string) => Promise<DesktopThemeSnapshot>;
+  removeCustomTheme?: (id: string) => Promise<DesktopThemeSnapshot>;
   getSnapshot: () => DesktopThemeSnapshot;
   setSource: (source: DesktopThemeSource) => Promise<DesktopThemeSnapshot>;
   setShellTheme: (mode: DesktopShellThemeMode, presetName: string) => Promise<DesktopThemeSnapshot>;

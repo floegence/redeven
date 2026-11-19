@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
 import { EnvAppThemePicker } from './EnvAppThemePicker';
-import { observeBrowserThemeLibrary } from './services/browserThemeLibrary';
+import { observeBrowserThemeLibrary, saveBrowserTheme } from './services/browserThemeLibrary';
 import { I18nProvider } from './i18n';
 import { writeStoredLanguagePreference } from './i18n/storage';
 import { exportShellTheme, readPortableShellTheme, resolvePortableShellTheme } from '@floegence/floe-webapp-core/themes';
@@ -17,6 +17,7 @@ import { FilePreviewContent } from './widgets/FilePreviewContent';
 import { terminalPresetDocument } from './services/terminalThemeDocument';
 import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
 import { useTerminalPreferences } from './services/terminalPreferences';
+import TerminalThemeStudio from './widgets/TerminalThemeStudio';
 
 let dispose: (() => void) | undefined;
 const namespace = 'portable-theme-acceptance';
@@ -94,13 +95,56 @@ it('installs a delivered terminal palette only after explicit confirmation of a 
   const item = {id:'palette', path:'/scratch/Tide.terminal-theme.json',name:'Tide.terminal-theme.json',type:'file' as const};
   const [truncated,setTruncated] = createSignal(true);
   const host = document.createElement('div'); document.body.append(host); writeStoredLanguagePreference('en-US');
-  dispose = render(() => <I18nProvider><FloeProvider config={{storage:{namespace}}}><FilePreviewContent item={item} descriptor={{mode:'text',textPresentation:'plain',wrapText:true}} showHeader={false} text={JSON.stringify(doc)} truncated={truncated()} /></FloeProvider></I18nProvider>, host);
+  const preferences = useTerminalPreferences();
+  dispose = render(() => <I18nProvider><FloeProvider config={{storage:{namespace}}}><section aria-label="File preview"><FilePreviewContent item={item} descriptor={{mode:'text',textPresentation:'plain',wrapText:true}} showHeader={false} text={JSON.stringify(doc)} truncated={truncated()} /></section>
+    <TerminalThemeStudio active current={doc} currentID={preferences.userTheme()} /></FloeProvider></I18nProvider>, host);
   expect(host.textContent).not.toContain('Import theme');
-  setTruncated(false); const action = page.getByRole('button',{name:'Import theme',exact:true}); await expect.element(action).toBeVisible();
+  setTruncated(false); const action = page.getByRole('region', {name:'File preview'}).getByRole('button',{name:'Import theme',exact:true}); await expect.element(action).toBeVisible();
   expect(localStorage.getItem(`${namespace}-terminal:theme`)).toBeNull();
   await action.click(); await expect.element(page.getByRole('button',{name:'Theme imported'})).toBeDisabled();
-  const preferences = useTerminalPreferences(); expect(preferences.customTheme(preferences.userTheme())).toEqual(doc);
+  expect(preferences.customTheme(preferences.userTheme())).toEqual(doc);
   expect(localStorage.getItem(`${namespace}-theme-library`)).toBeNull();
+  await page.getByRole('button', { name: 'Remove theme' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remove theme' });
+  await expect.element(dialog.getByText(doc.name, { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  expect(preferences.userTheme()).toBe('dark');
+  expect(preferences.customThemes()).toEqual([]);
+});
+
+it('removes an inactive shell theme without applying it and restores the default after removing the active theme', async () => {
+  await page.viewport(360, 800);
+  writeStoredLanguagePreference('en-US');
+  const doc = exportShellTheme(builtInShellThemePresets.find(preset => preset.name === 'mist')!);
+  const first = saveBrowserTheme(namespace, { ...doc, name: 'Coast' });
+  saveBrowserTheme(namespace, { ...doc, name: 'Glacier' });
+  const host = document.createElement('div'); document.body.appendChild(host);
+  const mount = () => {
+    const stop = observeBrowserThemeLibrary(namespace);
+    const Picker = () => {
+      const theme = useTheme();
+      return <EnvAppThemePicker onSourceChange={() => false} onShellThemeChange={(_mode, id) => { theme.setShellPreset(id); return true; }} />;
+    };
+    const unmount = render(() => <I18nProvider><FloeProvider config={{ storage: { namespace }, theme: { defaultTheme: 'light', shellPresets: builtInShellThemePresets, additionalShellPresets: themeStudioPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}><Picker /></FloeProvider></I18nProvider>, host);
+    dispose = () => { unmount(); stop(); };
+  };
+  mount();
+  const coast = page.getByRole('radio', { name: 'Coast' });
+  await coast.click(); await expect.element(coast).toHaveAttribute('aria-checked', 'true');
+  const action = page.getByRole('button', { name: 'Remove theme', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Remove theme' });
+  const confirm = dialog.getByRole('button', { name: 'Remove', exact: true });
+  await action.click(); await dialog.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  expect(JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!)).toHaveLength(2);
+  await action.click(); await dialog.getByRole('combobox').click(); await page.getByRole('option', { name: /Glacier/ }).click();
+  expect(document.documentElement.dataset.floeShellTheme).toBe(first.id);
+  await confirm.click(); await expect.element(coast).toHaveAttribute('aria-checked', 'true');
+  await action.click(); await expect.element(dialog.getByText('Coast', { exact: true })).toBeVisible();
+  await expect.element(dialog.getByText(/After removal: Classic Light/)).toBeVisible();
+  await confirm.click(); await expect.element(action).not.toBeInTheDocument();
+  window.dispatchEvent(new Event('pagehide')); dispose!(); mount();
+  expect(document.documentElement.dataset.floeShellTheme).toBe(BUILT_IN_SHELL_THEME_DEFAULTS.light);
+  expect(JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!)).toEqual([]);
 });
 it.each([360, 1080])('previews, cancels, installs, exports and restores an imported theme at %i px', async width => {
   await page.viewport(width, 820);

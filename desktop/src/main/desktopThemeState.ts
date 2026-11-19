@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { containsLegacyTheme, customShellPreset, putCustomShellTheme } from '../shared/customShellThemes';
+import { containsLegacyTheme, customShellPreset, putCustomShellTheme, withoutCustomTheme } from '../shared/customShellThemes';
 
 import {
   desktopSemanticPaletteForShellTheme,
@@ -154,6 +154,12 @@ export class DesktopThemeState {
     this.initialize();
     const { entry, entries, mode } = putCustomShellTheme(this.shellThemes.custom ?? [], document, randomUUID, existingID);
     return this.commitSelection({ ...this.shellThemes, custom: entries, [mode]: entry.id });
+  }
+
+  removeCustomTheme(id: string): DesktopThemeSnapshot {
+    this.initialize();
+    const custom = withoutCustomTheme(this.shellThemes.custom ?? [], id);
+    return this.commitSelection(normalizeDesktopShellThemeSelection({ ...this.shellThemes, custom }));
   }
 
   private commitSelection(nextSelection: DesktopShellThemeSelection): DesktopThemeSnapshot {
