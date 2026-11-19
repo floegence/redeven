@@ -131,6 +131,10 @@ export function createFlowerScrollTailController(
     const resolveTarget = (target: HTMLElement) => {
       const message = target.closest<HTMLElement>('[data-flower-message-id]');
       const rect = target.getBoundingClientRect();
+      if (target === message && message.querySelector('[data-flower-history-body-pending]') && anchor?.reading && node!.contains(anchor.title)) {
+        const previous = anchor.title.getBoundingClientRect();
+        if (previous.height > 0 && previous.bottom > bounds.top && previous.top < bounds.bottom) return anchor.title;
+      }
       // A trailing fragment above the reading band belongs to the preceding
       // message. Otherwise keep the paragraph/row the reader is looking at.
       const clippedFragment = !target.matches('tr') && rect.top < bounds.top && rect.bottom < bounds.top + 40;

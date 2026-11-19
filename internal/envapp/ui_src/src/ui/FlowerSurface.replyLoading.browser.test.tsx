@@ -97,7 +97,7 @@ it.each([{ width: 1280, slow: true }, { width: 390, slow: true }, { width: 1280,
   expect(getComputedStyle(notice.parentElement!).position).toBe('absolute');
   expect(root.querySelectorAll('.flower-history-loading-notice')).toHaveLength(1);
   expect(notice.getAttribute('role')).toBe('status');
-  expect(notice.textContent).toBe(copy.chat.history.loading);
+  expect(notice.textContent).toBe('正在加载...');
   expect(notice.querySelectorAll('.flower-thread-wave-bar')).toHaveLength(4);
   expect(getComputedStyle(notice.querySelector('.flower-thread-wave-bar')!).animationName).toBe('flower-thread-wave');
   const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };

@@ -76,6 +76,8 @@ it.each(['leading', 'middle', 'last'] as const)('hydrates an explicitly expanded
   expect(button.getAttribute('aria-expanded')).toBe('true');
   await waitFor(() => read.mock.calls.length === 1);
   expect(row.querySelector('[aria-busy="true"]')).not.toBeNull();
+  await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-loading-notice')));
+  expect(row.querySelector('[role="status"]')).toBeNull();
   expect(read.mock.calls[0][1]).toMatchObject({ item_id: 'reasoning', offset_bytes: 1024, through_bytes: text.length });
   finish.resolve();
   await waitFor(() => row.querySelector('.flower-message-plain-text')?.textContent === text);

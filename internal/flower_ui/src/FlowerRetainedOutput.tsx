@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, on, onCleanup, Show, untrack, type Component } from 'solid-js';
 import type { FlowerToolPreview, FlowerToolPreviewRequest } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
+import { HistoryReadPending } from './FlowerHistoryLoading';
 
 // One bounded page is retained. Opening Activity alone never fetches a source.
 export const FlowerRetainedOutput: Component<{
@@ -49,7 +50,7 @@ export const FlowerRetainedOutput: Component<{
     <Show when={offset() !== undefined} fallback={
       <button type="button" class="flower-activity-detail-expand" disabled={!props.active} onClick={() => { if (props.active) setOffset(0); }}>{words().savedOutput}</button>
     }>
-      <Show when={page.loading}><p role="status" class="flower-activity-detail-notice">{words().previewLoading}</p></Show>
+      <Show when={page.loading && props.active}><HistoryReadPending><p role="status" class="flower-activity-detail-notice">{words().previewLoading}</p></HistoryReadPending></Show>
       <Show when={page.error}><p role="status" class="flower-activity-detail-notice">{words().previewFailed}</p>
         <button type="button" class="flower-activity-detail-expand" disabled={!props.active || page.loading} onClick={() => { void refetch(); }}>{words().previewRetry}</button>
       </Show>

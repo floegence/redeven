@@ -3,6 +3,7 @@ import { AlertCircle, Check, ChevronDown, Clock, XCircle } from '@floegence/floe
 import type { FlowerParentEvent, FlowerParentEventPage, FlowerParentEventQuery } from './contracts/flowerSurfaceContracts';
 import type { FlowerSubagentsCopy } from './copy';
 import { SubagentAvatar } from './SubagentAvatar';
+import { HistoryReadPending } from './FlowerHistoryLoading';
 import { validateParentEventPage } from './parentEventPage';
 import { createActivityReadQueue } from './activityReadQueue';
 import { FlowerReadDeadlineError, withFlowerReadDeadline } from './requestDeadline';
@@ -680,7 +681,7 @@ export function ParentEventRow(props: Readonly<{
       <div class="flower-parent-event-report">
         <Show when={message() || open()}>
           <div ref={reportBody} id={`flower-parent-event-body-${encodeURIComponent(props.event.parent_thread_id + ':' + props.event.id)}`}
-            class="flower-parent-event-body" data-parent-event-body={props.event.id} data-expanded={open()} aria-busy={props.bodyState === 'reading'}>{message() || (props.bodyState === 'failed' ? props.copy.events.readFailed : props.loadingLabel)}</div>
+            class="flower-parent-event-body" data-parent-event-body={props.event.id} data-expanded={open()} aria-busy={props.bodyState === 'reading'}>{message() || (props.bodyState === 'failed' ? props.copy.events.readFailed : <Show when={props.visible !== false && props.bodyState === 'reading'}><HistoryReadPending>{props.loadingLabel}</HistoryReadPending></Show>)}</div>
         </Show>
         <div class="flower-parent-event-actions">
           <Show when={report()}>

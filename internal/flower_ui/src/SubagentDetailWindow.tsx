@@ -6,7 +6,7 @@ import { AlertTriangle, ChevronDown, Clock, Refresh } from '@floegence/floe-weba
 
 import type { FlowerSubagentsCopy } from './copy';
 import { SubagentAvatar } from './SubagentAvatar';
-import { FlowerThreadWave } from './FlowerThreadWave';
+import { FlowerHistoryLoading } from './FlowerHistoryLoading';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerSubagentPanelStatus } from './flowerSubagentProjection';
 
@@ -20,11 +20,11 @@ export type SubagentDetailWindowProps = Readonly<{
   statusIndicator: JSX.Element;
   agentSwitcher?: JSX.Element;
   syncNotice?: JSX.Element;
-  edgeNotice?: JSX.Element;
   progressDock?: JSX.Element;
   elapsedLabel: string;
   description: string;
   loading: boolean;
+  historyLoading?: boolean;
   preparing?: boolean;
   preparationNotice?: JSX.Element;
   error: string;
@@ -94,10 +94,8 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
           <div class="flower-chat-notices">
             {props.syncNotice}
             <Show when={props.preparationNotice}>{props.preparationNotice}</Show>
-            <Show when={!props.error && (props.loading && !props.detailAvailable || props.preparing && !props.preparationNotice)}>
-              <div class="flower-subagent-detail-loading flower-chat-notice" role="status" aria-live="polite" aria-label={props.threadLoadingLabel}>
-                <FlowerThreadWave /><span>{props.threadLoadingLabel}</span>
-              </div>
+            <Show when={!props.error && (props.historyLoading || props.loading && !props.detailAvailable || props.preparing && !props.preparationNotice)}>
+              <FlowerHistoryLoading child label={props.threadLoadingLabel} />
             </Show>
 
             <Show when={props.error && !props.detailAvailable}>
@@ -129,7 +127,6 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
             tabIndex={0}
           >
             <div class="flower-subagent-detail-timeline" inert={props.preparing}>
-              {props.edgeNotice}
               <Show
                 when={props.entries.length > 0}
                 fallback={<div class="flower-subagent-detail-empty">{props.copy.emptyDescription}</div>}

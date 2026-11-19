@@ -11,6 +11,7 @@ import { activityItem, activityTimeline, adapter, deferred, liveBootstrap, rende
 let warningSpy: ReturnType<typeof vi.spyOn>;
 let layoutErrors: string[];
 const recordLayoutError = (event: ErrorEvent) => { if (event.message.includes('ResizeObserver')) layoutErrors.push(event.message); };
+const loadingNotice = (viewport: HTMLElement) => viewport.closest('.flower-chat-main, .flower-subagent-detail-transcript-region')?.querySelector<HTMLElement>('.flower-chat-notices .flower-history-loading-notice');
 beforeEach(() => { warningSpy = vi.spyOn(console, 'warn'); layoutErrors = []; window.addEventListener('error', recordLayoutError); });
 afterEach(() => {
   const ownerWarnings = warningSpy.mock.calls.filter((args: unknown[]) => String(args[0]).includes('computations created outside'));
@@ -196,13 +197,21 @@ describe('continuous history navigation', () => {
     const hold = mounted.pauseNext();
     try {
       scroll(400, -100);
-      await waitFor(() => Boolean(viewport.querySelector('.flower-history-edge-notice')));
-      expect(document.querySelector('.flower-chat-notices .flower-history-loading-notice')).toBeNull();
+      await waitFor(() => Boolean(loadingNotice(viewport)));
+      const notice = loadingNotice(viewport)!;
+      const bounds = viewport.getBoundingClientRect();
+      const box = notice.getBoundingClientRect();
+      expect(Math.abs((box.left + box.right - bounds.left - bounds.right) / 2)).toBeLessThanOrEqual(1);
+      expect(box.top - bounds.top).toBeGreaterThanOrEqual(0);
+      expect(box.top - bounds.top).toBeLessThan(20);
+      expect(notice.querySelector('.flower-thread-wave')!.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(document.querySelectorAll('.flower-history-loading-notice')).toHaveLength(1);
+      expect(viewport.textContent).not.toContain(notice.textContent);
       const latest = document.querySelector<HTMLButtonElement>(kind === 'main' ? '.flower-chat-bottom-dock [data-flower-scroll-to-latest]' : '.flower-subagent-detail-window [data-flower-scroll-to-latest]')!;
       latest.click();
       await waitFor(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1);
     } finally { hold.resolve(); }
-    await waitFor(() => !viewport.querySelector('.flower-history-edge-notice'));
+    await waitFor(() => !loadingNotice(viewport));
     expect(calls()).toBe(initial + 1);
     expect(viewport.querySelector('[data-flower-message-id$="entry-150"]')).toBeNull();
     expect(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
@@ -429,8 +438,7 @@ describe('continuous history navigation', () => {
     requestAnimationFrame(sample);
     try {
       viewport().dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
-      await waitFor(() => Boolean(viewport().querySelector('.flower-history-edge-notice')));
-      expect(root.querySelector('.flower-chat-notices .flower-history-loading-notice')).toBeNull();
+      await waitFor(() => Boolean(loadingNotice(viewport())));
       await new Promise(resolve => setTimeout(resolve, 100));
       expect(Math.max(...samples.map(value => Math.abs(value - top)))).toBeLessThanOrEqual(1);
       held.resolve();
@@ -616,7 +624,8 @@ describe('continuous history navigation', () => {
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -900, bubbles: true }));
     viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
     await waitFor(() => preparing);
-    const loading = viewport.querySelector<HTMLElement>('.flower-history-edge-notice[role="status"]')!;
+    await waitFor(() => Boolean(loadingNotice(viewport)));
+    const loading = loadingNotice(viewport)!;
     expect(loading.querySelectorAll('.flower-thread-wave-bar')).toHaveLength(4);
     expect(getComputedStyle(loading.querySelector('.flower-thread-wave-bar')!).animationName).toBe('flower-thread-wave');
     expect(root.querySelector('[data-flower-turn-id="large"]')).toBeNull();
@@ -1102,7 +1111,7 @@ describe('continuous history navigation', () => {
         await waitFor(() => history.mock.calls.length > 1);
         await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: 40, preserveScroll: true });
         pageHeld.resolve();
-        await waitFor(() => !viewport.querySelector('.flower-history-edge-notice'));
+        await waitFor(() => !loadingNotice(viewport));
         expect(viewport.querySelector('[data-flower-message-id="old-table"]')).toBeNull();
         expect(Math.abs(header().getBoundingClientRect().top - initialTop)).toBeLessThanOrEqual(1);
         await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -80, preserveScroll: true });

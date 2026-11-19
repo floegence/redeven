@@ -3,6 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, 
 import type { createActivityFieldReader } from './activityFieldReader';
 import { readActivityRowSnapshot, readActivityValue } from './activityFieldValue';
 import { ActivityFieldText } from './ActivityFieldText';
+import { HistoryReadPending } from './FlowerHistoryLoading';
 import type { FlowerActivityField, FlowerActivityItem, FlowerActivityTargetRef } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { mapFlowerActivityItem } from './flowerLiveMapper';
@@ -245,6 +246,6 @@ export function ActivityFieldRows(props: {
       }}</For>
     </div>
     <Show when={failed()}><span role="status" title={props.inline ? props.copy.history.failed : undefined}>{props.copy.history.failed}</span></Show>
-    <Show when={loading() && !rows().length}><span role="status" title={props.inline ? props.copy.history.loading : undefined}>{props.copy.history.loading}</span></Show>
+    <Show when={loading() && !rows().length}><HistoryReadPending><span role="status" title={props.inline ? props.copy.history.loading : undefined}>{props.copy.history.loading}</span></HistoryReadPending></Show>
   </section>;
 }

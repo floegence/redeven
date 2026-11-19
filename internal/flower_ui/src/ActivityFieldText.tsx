@@ -3,6 +3,7 @@ import type { FlowerActivityField } from './contracts/flowerSurfaceContracts';
 import { activityFieldIdentity, type createActivityFieldReader } from './activityFieldReader';
 import { createActivityTextWindow, type ActivityTextChunk } from './activityTextWindow';
 import { recoverableHistoryRead } from './historyReadRecovery';
+import { HistoryReadPending } from './FlowerHistoryLoading';
 
 // The enclosing tool owns disclosure. Within a visible text field, navigation
 // is ordinary scrolling; no action downloads or replaces the entire field.
@@ -208,6 +209,6 @@ export function ActivityFieldText(props: {
       <Show when={atEnd() && props.tail}>{tail => <span data-field-live-output>{tail()}</span>}</Show>
     </div>
     <Show when={failed()}><span role="status">{props.failedLabel}</span></Show>
-    <Show when={loading() && !chunks().length}><span role="status">{props.loadingLabel}</span></Show>
+    <Show when={loading() && !chunks().length}><HistoryReadPending><span role="status">{props.loadingLabel}</span></HistoryReadPending></Show>
   </div>;
 }

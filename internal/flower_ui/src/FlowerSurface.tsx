@@ -124,6 +124,7 @@ import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { FlowerTurnError } from './FlowerTurnError';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
+import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
 import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import type { FlowerComputerStageSessionState, FlowerComputerStageSnapshot } from './FlowerComputerStage';
@@ -442,7 +443,7 @@ type ActiveSubagentDetail = Readonly<{
   childThreadID: string;
   item: FlowerSubagentPanelItem;
   generation: number;
-  requestStatus: 'idle' | 'loading';
+  requestStatus: 'idle' | 'loading' | 'history';
   connectionEpoch?: number;
   summary: FlowerSubagentSummary | null;
   error: string;
@@ -1078,6 +1079,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let historyReadingThreadID = '';
   let historyReadingInput: import('./contracts/flowerSurfaceContracts').FlowerHistoryRequest = {};
   const [historyBusy, setHistoryBusy] = createSignal(false);
+  const mainHistoryLoading = createHistoryLoadingScope(historyBusy);
   const [mainPreview, setMainPreview] = createSignal<AbortController>();
   const [childPreview, setChildPreview] = createSignal<AbortController>();
   const [historyError, setHistoryError] = createSignal('');
@@ -1215,8 +1217,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const subagentDetailSummary = () => activeSubagentDetail()?.summary ?? null;
   const subagentDetailLoading = () => {
     const active = activeSubagentDetail();
-    return active?.requestStatus === 'loading';
+    return Boolean(active && active.requestStatus !== 'idle');
   };
+  const childHistoryLoading = createHistoryLoadingScope(() => activeSubagentDetail()?.requestStatus === 'history');
   const subagentDetailError = () => {
     const active = activeSubagentDetail();
     return active?.error || (active?.requestStatus === 'idle' && !threadCache().views.has(active.childThreadID) ? copy().chat.threadSyncFailed : '');
@@ -1701,7 +1704,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const settleSubagentTailReveal = () => {
     if (!subagentTailPreparing()) return;
     if (subagentDetailError()) { cancelSubagentTailReveal(); return; }
-    if (!subagentDetailThread() || activeSubagentDetail()?.requestStatus === 'loading' || !subagentParentEventReading.initialReady()) return;
+    if (!subagentDetailThread() || subagentDetailLoading() || !subagentParentEventReading.initialReady()) return;
     if (prepareTranscriptDestination(activeSubagentID(), subagentDetailScroll, subagentPreparingBodyReads)) cancelSubagentTailReveal();
   };
   onCleanup(() => { for (const controller of subagentPreparingBodyReads.values()) controller.abort(); });
@@ -4430,6 +4433,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const historyBodyKey = (threadID: string, itemID: string) => JSON.stringify([threadID, itemID]);
+  const historyBodyState = (threadID: string, itemID: string) => {
+    historyBodyRevision();
+    return historyBodies.state(historyBodyKey(threadID, itemID));
+  };
   const loadHistoryItem = (threadID: string, itemID: string, visibleSignal?: AbortSignal, viewportScope?: FlowerScrollTailController, priority?: ActivityReadPriority) => {
     const initial = threadCache().runtimeItem(threadID, itemID);
     if (!initial || (!initial.body && !initial.activity_bodies?.length) || !props.adapter.loadHistoryItem) return;
@@ -4487,14 +4494,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return Boolean(remaining?.body || remaining?.activity_bodies?.length);
     }, priority ?? (initial.live ? 'interactive' : 'visible'));
   };
-  const historyBodyControl = (threadID: Accessor<string>, itemID: Accessor<string>, pending = false) => {
-    const state = () => { historyBodyRevision(); return historyBodies.state(historyBodyKey(threadID(), itemID())) ?? (pending ? 'loading' : undefined); };
-    return <Show when={state()}><div class="flower-history-body-control" role="status" aria-busy={state() === 'loading'}>
-      <Show when={state() === 'failed'} fallback={<span>{copy().chat.history.loading}</span>}>
+  const historyBodyControl = (threadID: Accessor<string>, itemID: Accessor<string>) => {
+    const state = () => historyBodyState(threadID(), itemID());
+    return <Show when={state()}><Show when={state() === 'failed'} fallback={<HistoryReadPending />}>
+      <div class="flower-history-body-control" role="status" aria-busy="false">
         <span>{copy().chat.history.failed}</span>
         <Button size="xs" variant="ghost" onClick={() => historyBodies.retry(historyBodyKey(threadID(), itemID()))}>{copy().chat.handlerRetry}</Button>
-      </Show>
-    </div></Show>;
+      </div>
+    </Show></Show>;
   };
   const releaseHistoryInterest = (threadID: string, revision: number, subagent = false) => {
     const observer = computerObserverID();
@@ -6602,7 +6609,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const requestEpoch = liveTransport.connectionEpoch();
     const generation = ++subagentDetailGeneration;
     if (scrollToBottom) setSubagentTailReveal(active.childThreadID);
-    const request = { ...active, generation, requestStatus: 'loading' as const, error: '' };
+    const request: typeof active = { ...active, generation, requestStatus: preserveReading ? 'history' : 'loading', error: '' };
     setActiveSubagentDetail(request);
     if (subagentTailPreparing() && subagentDetailThread()) subagentDetailScroll.flushLayout();
     const releaseRead = threadCache().beginRuntimeRead(request.childThreadID);
@@ -6703,7 +6710,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const active = untrack(activeSubagentDetail);
     const window = subagentDetailThread()?.history_window;
     const viewport = subagentDetailScroll.viewport();
-    if (!subagentReadingPending || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus === 'loading' || subagentTailPreparing()) return;
+    if (!subagentReadingPending || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus !== 'idle' || subagentTailPreparing()) return;
     subagentReadingPending = false;
     const input = subagentExplicitHistoryRead ?? historyGapRequest(viewport, subagentHistoryDirection) ?? historyReadingRequest(window,
       { top: viewport.scrollTop, height: viewport.scrollHeight, viewport: viewport.clientHeight },
@@ -6725,7 +6732,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const signal = AbortSignal.any([navigationReadController.signal, controller.signal]);
       const epoch = liveTransport.connectionEpoch();
       if (quiet) setChildPreview(controller);
-      setActiveSubagentDetail(current => current?.generation === active.generation ? { ...current, requestStatus: 'loading', error: '' } : current);
+      setActiveSubagentDetail(current => current?.generation === active.generation ? { ...current, requestStatus: 'history', error: '' } : current);
       try {
         const anchor = threadCache().runtimeItem(active.childThreadID, input.anchor_id);
         const preview = readingPreviewRequest(interest, input);
@@ -12945,6 +12952,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             expandLabel={() => copy().chat.expandThinking}
             collapseLabel={() => copy().chat.collapseThinking}
             contentBody={ContentBody}
+            bodyBusy={message().body_pending?.kind === 'text' && !message().live && !message().body_pending?.retained && historyBodyState(thread()?.thread_id ?? '', message().id) === 'loading'}
           />
         </FlowerToolSequenceNode>
       </Show>
@@ -13202,9 +13210,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   inert={pendingSequence()} aria-hidden={pendingSequence() ? 'true' : undefined}><div class="flower-history-message-content">
                   {messageContentBubble(message, contentBlock, streaming, showCopyAction, copyText, thread, media, viewportScope, setThinkingElement)}
                   <Show when={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
-                    {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id, true)}
+                    {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
                   </Show>
-                  <Show when={message().body_pending?.kind === 'text' && (message().body_pending?.retained || message().live) && (() => { historyBodyRevision(); return historyBodies.state(historyBodyKey(thread()?.thread_id ?? '', message().id)) === 'failed'; })()}>
+                  <Show when={message().body_pending?.kind === 'text' && (message().body_pending?.retained || message().live) && historyBodyState(thread()?.thread_id ?? '', message().id) === 'failed'}>
                     {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
                   </Show>
                 </div></div>;
@@ -13936,7 +13944,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       statusIndicator={subagentStatusIndicator(subagentDetailActiveStatus())}
       elapsedLabel={subagentDetailElapsedLabel()}
       description={subagentDetailMeta()}
-      loading={subagentDetailLoading() || groupCompletion().child || receiptCompletion().child}
+      loading={subagentDetailLoading()}
+      historyLoading={childHistoryLoading.visible() || groupCompletion().child || receiptCompletion().child}
       preparing={subagentTailPreparing()}
       preparationNotice={<>{groupCompletionNotice(true)}{subagentParentEventReading.recovering() ? receiptReadNotice(subagentParentEventReading) : undefined}</>}
       error={subagentDetailError()}
@@ -13975,14 +13984,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </Show></>}
 
       contextIndicator={<Show when={subagentDetailThread()?.model_context}><FlowerComposerContextIndicator placement="below-start" usage={subagentDetailThread()?.context_usage ?? {}} modelContext={subagentDetailThread()?.model_context} copy={copy()} /></Show>}
-      renderTimeline={() => <><FlowerTurnTimeline thread={subagentTimelineThread()} entries={subagentDetailTimelineEntries()} readingBreaks={historyReadingBreaks(true)} sequenceGaps={childHistoryGaps.sequences()} missingEvents={subagentParentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded, true)} onDisclosure={() => interruptDisclosureRead(true)} renderInside={entry => historyGapBefore(entry, true, true)} renderBefore={entry => <>{historyGapBefore(entry, true)}{receiptGapBefore(entry, subagentParentEventReading)}</>}
+      renderTimeline={() => <HistoryLoadingContext.Provider value={childHistoryLoading.retain}><FlowerTurnTimeline thread={subagentTimelineThread()} entries={subagentDetailTimelineEntries()} readingBreaks={historyReadingBreaks(true)} sequenceGaps={childHistoryGaps.sequences()} missingEvents={subagentParentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded, true)} onDisclosure={() => interruptDisclosureRead(true)} renderInside={entry => historyGapBefore(entry, true, true)} renderBefore={entry => <>{historyGapBefore(entry, true)}{receiptGapBefore(entry, subagentParentEventReading)}</>}
         failureNoticeVisible={runErrorNoticeVisible(subagentDetailThread())}
         renderError={(turnID, runID) => historicalRunError(subagentDetailThread()!.thread_id, turnID, runID)}
         runtimeID={props.adapter.runtime.runtime_id} scope="subagent" choices={turnDisclosureChoices}
         scroll={subagentDetailScroll} reducedMotion={reducedMotionPreferred} liveConfirmed={livePresentationConfirmed}
         receipt={subagentTimelineReceipt()} copy={copy().chat.turnProcess}
         clock={activityClockNow} visible={() => documentVisible() && surfaceEngaged() && !companionCollapsed()}
-        renderEntry={(entry, visible) => timelineEntry(entry, subagentDetailScroll, subagentDetailThread, subagentThreadMedia, visible, subagentParentEventReading)} /></>}
+        renderEntry={(entry, visible) => timelineEntry(entry, subagentDetailScroll, subagentDetailThread, subagentThreadMedia, visible, subagentParentEventReading)} /></HistoryLoadingContext.Provider>}
       bindScroll={bindSubagentDetailViewport}
       onScroll={updateSubagentHistoryScroll}
       onWheel={subagentDetailScroll.onWheel}
@@ -13995,7 +14004,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       onRetryLoad={retrySubagentDetailLoad}
       viewportLeftInset={subagentViewportLeftInset()}
       zIndex={FLOWER_SURFACE_LAYER.subagentWindow}
-      edgeNotice={historyEdgeNotice(true)}
       threadLoadingLabel={copy().chat.history.loading}
       scrollToLatestLabel={copy().chat.scrollToLatest}
       copy={subagentsCopy()}
@@ -14004,16 +14012,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   // A failed initial read owns recovery in the transcript, before detail exists.
   const selectedThreadLoadFailed = () => Boolean(selectedThreadID() && !selectedThread() && threadLoadError());
-
-  const threadLoadingState = () => (
-    <div class="flower-thread-loading flower-history-loading-notice flower-chat-notice" role="status" aria-live="polite">
-      <FlowerThreadWave />
-      <span>{copy().chat.history.loading}</span>
-    </div>
-  );
-  const historyEdgeNotice = (child = false) => <Show when={child ? childPreview() : mainPreview()}>
-    <span class="flower-history-edge-notice" data-edge={(child ? subagentHistoryDirection : historyScrollDirection) === 'after' ? 'after' : 'before'} role="status"><FlowerThreadWave />{copy().chat.history.loading}</span>
-  </Show>;
 
   const threadEmptyState = () => (
     <div class="flower-thread-empty" role="status">
@@ -15843,8 +15841,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
           <Show when={!threadLoadError() && !historyError() && !parentEventReading.recovering() && settingsReady()
             && (!props.adapter.connectLiveStream || livePresentationConfirmed())
-            && (threadLoadingFeedbackVisible() || !selectedThreadTailPreparing() && (historyBusy() && !mainPreview() || groupCompletion().main || receiptCompletion().main || !parentEventReading.initialReady()))}>
-            {threadLoadingState()}
+            && (threadLoadingFeedbackVisible() || !selectedThreadTailPreparing() && (mainHistoryLoading.visible() || groupCompletion().main || receiptCompletion().main || !parentEventReading.initialReady()))}>
+            <FlowerHistoryLoading label={copy().chat.history.loading} />
           </Show>
         </div>
         <div class="flower-transcript-region">
@@ -15877,19 +15875,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           }}
         >
           <div class="flower-transcript-stack" inert={selectedThreadTailPreparing()}>
-            {historyEdgeNotice()}
             <Show
               when={selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0}
               fallback={selectedThreadFallbackState()}
             >
-              <FlowerTurnTimeline thread={selectedTimelineThread()} entries={visibleTimelineEntries()} readingBreaks={historyReadingBreaks()} sequenceGaps={mainHistoryGaps.sequences()} missingEvents={parentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded)} onDisclosure={() => interruptDisclosureRead()} renderInside={entry => historyGapBefore(entry, false, true)} renderBefore={entry => <>{historyGapBefore(entry)}{receiptGapBefore(entry, parentEventReading)}</>}
+              <HistoryLoadingContext.Provider value={mainHistoryLoading.retain}><FlowerTurnTimeline thread={selectedTimelineThread()} entries={visibleTimelineEntries()} readingBreaks={historyReadingBreaks()} sequenceGaps={mainHistoryGaps.sequences()} missingEvents={parentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded)} onDisclosure={() => interruptDisclosureRead()} renderInside={entry => historyGapBefore(entry, false, true)} renderBefore={entry => <>{historyGapBefore(entry)}{receiptGapBefore(entry, parentEventReading)}</>}
                 failureNoticeVisible={runErrorNoticeVisible(selectedThread())}
                 renderError={(turnID, runID) => historicalRunError(selectedThreadID(), turnID, runID)}
                 runtimeID={props.adapter.runtime.runtime_id} scope="main" choices={turnDisclosureChoices}
                 scroll={transcriptScroll} reducedMotion={reducedMotionPreferred} liveConfirmed={livePresentationConfirmed}
                 receipt={selectedTimelineReceipt()} copy={copy().chat.turnProcess}
                 clock={activityClockNow} visible={() => foregroundEngagementRequested() && !companionCollapsed()}
-                renderEntry={(entry, visible) => timelineEntry(entry, transcriptScroll, selectedThread, selectedThreadMedia, visible)} />
+                renderEntry={(entry, visible) => timelineEntry(entry, transcriptScroll, selectedThread, selectedThreadMedia, visible)} /></HistoryLoadingContext.Provider>
               {threadLevelApprovalPanel()}
             </Show>
           </div>

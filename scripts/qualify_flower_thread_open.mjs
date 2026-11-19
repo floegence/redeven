@@ -134,7 +134,7 @@ try {
             return bounds && box.width > 0 && box.height > 0 && box.bottom > bounds.top && box.top < bounds.bottom
               && node.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
           };
-          const pending = main ? [...main.querySelectorAll('.flower-history-body-control,.flower-history-text-loading,[data-flower-history-gap],[data-parent-event-gap]')].filter(visible).length : 0;
+          const pending = main ? [...main.querySelectorAll('.flower-history-body-control,[data-flower-history-body-pending],[data-flower-history-gap],[data-parent-event-gap]')].filter(visible).length : 0;
           const content = main ? [...main.querySelectorAll('[data-flower-message-id],[data-parent-event]')].filter(visible) : [];
           const last = content.at(-1);
           const y = last?.getBoundingClientRect().top;
@@ -204,7 +204,7 @@ try {
         await page.waitForFunction(() => {
           const viewport = document.querySelector('.flower-chat-transcript');
           const bounds = viewport?.getBoundingClientRect();
-          return bounds && ![...viewport.querySelectorAll('.flower-history-body-control,.flower-history-text-loading,[data-flower-history-gap],[data-parent-event-gap]')].some(node => {
+          return bounds && ![...viewport.querySelectorAll('.flower-history-body-control,[data-flower-history-body-pending],[data-flower-history-gap],[data-parent-event-gap]')].some(node => {
             const box = node.getBoundingClientRect();
             return box.height > 0 && box.bottom > bounds.top && box.top < bounds.bottom;
           });

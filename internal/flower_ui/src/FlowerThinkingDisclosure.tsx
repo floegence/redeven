@@ -20,6 +20,7 @@ export type FlowerThinkingDisclosureProps = Readonly<{
   expandLabel: Accessor<string>;
   collapseLabel: Accessor<string>;
   contentBody: Component;
+  bodyBusy?: boolean;
   bindElement?: (element: HTMLDivElement | undefined) => void;
   manualExpanded?: Accessor<boolean | undefined>;
   onManualExpanded?: (expanded: boolean) => void;
@@ -155,6 +156,7 @@ export const FlowerThinkingDisclosure: Component<FlowerThinkingDisclosureProps> 
           <div
             id={contentID}
             class="flower-thinking-content"
+            aria-busy={props.bodyBusy || undefined}
             data-flower-thinking-view="expanded"
             aria-hidden={view() === 'collapsed' ? 'true' : undefined}
             inert={view() === 'collapsed'}

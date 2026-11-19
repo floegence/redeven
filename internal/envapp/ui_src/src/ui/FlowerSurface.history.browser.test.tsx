@@ -230,6 +230,8 @@ describe('bounded Flower history', () => {
     viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
     await waitFor(() => incremental.mock.calls.some(call => call[1].item_id === '0'));
     const row = root.querySelector<HTMLElement>('[data-flower-message-id="0"]')!;
+    await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-loading-notice')));
+    expect(viewport.querySelector('.flower-history-body-control[aria-busy="true"]')).toBeNull();
     expect(row.querySelector('[data-flower-history-body-pending]')).not.toBeNull();
     expect(row.textContent).toContain(prefix);
     expect(row.querySelector('.flower-history-text-loading')).toBeNull();
@@ -636,6 +638,8 @@ describe('bounded Flower history', () => {
     await new Promise(resolve => setTimeout(resolve, 150));
     const active = () => body.mock.calls.filter(call => !call[2].aborted);
     expect(active()).toHaveLength(2);
+    await waitFor(() => root.querySelectorAll('.flower-chat-notices .flower-history-loading-notice').length === 1);
+    expect(root.querySelector('.flower-chat-transcript')?.textContent).not.toContain('Loading…');
     expect(body.mock.calls.length).toBeLessThan(10);
     expect(root.querySelectorAll('[data-flower-history-body-pending]')).toHaveLength(44);
     expect(root.querySelector('.flower-history-text-loading')).toBeNull();
