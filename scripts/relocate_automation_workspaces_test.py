@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import relocate_automation_workspaces as migration
+import relocate_environment_storage as environment_migration
 
 
 class AutomationRelocationTest(unittest.TestCase):
@@ -65,6 +66,25 @@ class AutomationRelocationTest(unittest.TestCase):
         self.assertEqual(run['definition'], self.run['definition'])
         self.assertEqual(self.db.execute('SELECT body FROM publications').fetchone()[0], 'immutable publication')
         self.assertEqual(migration.relocate(self.state, True)['status'], 'complete')
+
+    def test_environment_relocation_after_runtime_upgrades_to_v8(self):
+        self.db.execute('PRAGMA user_version=8')
+        self.db.commit()
+
+        preview = environment_migration.relocate(self.state)['automation']
+        self.assertEqual(preview['status'], 'planned')
+        self.assertEqual(preview['operations'][0]['target'], str(self.target))
+        self.assertTrue(self.source.exists())
+        self.assertFalse((self.app / migration.JOURNAL).exists())
+
+        result = environment_migration.relocate(self.state, apply=True)['automation']
+        self.assertEqual(result['status'], 'complete')
+        self.assertEqual((self.target / 'outputs/report.html').read_text(), '<h1>Retained report</h1>')
+        run = json.loads(self.db.execute('SELECT body FROM runs').fetchone()[0])
+        self.assertEqual(run['directory'], str(self.target))
+        self.assertEqual(run['previous_directory'], str(self.source))
+        self.assertFalse(self.source.exists())
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0], 8)
 
     def test_live_run_blocks_unchanged(self):
         self.run['status'] = 'running'
