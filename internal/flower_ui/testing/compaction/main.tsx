@@ -11,6 +11,7 @@ import '../../src/styles/flower.css';
 
 const id = new URLSearchParams(location.search).get('thread')!;
 const readStatus = { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } };
+const liveReadState = new URLSearchParams(location.search).has('live-read-state');
 async function api(op: string, threadID = id, body?: unknown, signal?: AbortSignal) {
   const response = await fetch('/fixture?op=' + op + '&id=' + encodeURIComponent(threadID), {
     method: body ? 'POST' : 'GET', signal,
@@ -19,8 +20,8 @@ async function api(op: string, threadID = id, body?: unknown, signal?: AbortSign
   if (!response.ok) throw Object.assign(new Error(await response.text()), { status: response.status });
   const value = await response.json();
   // The product HTTP boundary adds viewer-owned read metadata after Service.
-  if (value.thread) value.thread = { ...value.thread, read_status: readStatus };
-  if (value.threads) value.threads = value.threads.map((thread: object) => ({ ...thread, read_status: readStatus }));
+  if (!liveReadState && value.thread) value.thread = { ...value.thread, read_status: readStatus };
+  if (!liveReadState && value.threads) value.threads = value.threads.map((thread: object) => ({ ...thread, read_status: readStatus }));
   return value;
 }
 const defaults = streamingFixture().adapter;
@@ -57,7 +58,7 @@ const adapter = createRuntimeFlowerSurfaceAdapter({
     forkThread: unavailable,
 
     loadSubagentDetail: (parentID, childID, input, signal) => api('subagent_detail', childID, input ? { ...input, parent: parentID } : undefined, signal),
-    markThreadRead: async () => ({ read_status: readStatus }),
+    markThreadRead: (threadID, input) => liveReadState ? api('read', threadID, input) : Promise.resolve({ read_status: readStatus }),
     patchThread: unavailable, submitApproval: unavailable,
   },
   launchTurn: unavailable, retryThread: unavailable, stopThread: new URLSearchParams(location.search).has('cpu') ? threadID => api('cancel', threadID) : unavailable, submitInput: unavailable,

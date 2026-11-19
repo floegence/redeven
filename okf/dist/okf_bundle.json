@@ -18110,15 +18110,15 @@
         "title": "Flower streaming, request-history and navigation qualification",
         "type": "Qualification Evidence"
       },
-      "body_length": 2983,
+      "body_length": 3362,
       "summary": "Qualify published Floret queue, history and rendering together with the production Service and browser/Electron. Compare canonical completeness, delivery cadence and interactive response in source-matched runs. Preserve workload differences and failed absolute budgets alongside relative gains.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Freeze source/UI/qualifier identity. Use isolated production Service/SQLite, fake providers, published dependencies with `GOWORK=off`, and no user stores or credentials. Verify all canonical/rendered content, \u003e=95% cadence/markers and cleanup of processes, subscribers and queues. Compare NDJSON/SSE separately. CPU 100% = one core; combined includes Electron. Allocations are cumulative; payload excludes framing/encryption.\n\n`TestFlowerCPUQualification` and `qualify_flower_cpu.mjs` define fixture/setup flags. Compare a 520-turn queue or 100-turn recovery at 40 Hz (10 s warmup, 60 s sampling; original comparison 120 s); qualify child and 30 s idle separately. Request-history uses 100 turns/200 requests, a 16 KiB prompt, one tool per 40 updates at 40 Hz, 10 s warmup and 120 s sampling. Amplified reuse is not normal concurrency/fork evidence. Never reduce history or cadence or add durable caches to pass.\n\nNavigation: \u003e=70% short-detail P95 reduction, warm synchronous P95 \u003c8 ms, feedback before commit. Match host/dependencies/workload/mode and retain every frame; separate backend/render/window/body/metadata costs. Real HTTP deep-scroll uses `TestServerFlowerHistoryScrollQualification` and the thread-open qualifier: 80 steps per direction, \u003e8 KiB membership, idle checks every 10 gestures, no model/tool calls and verified cleanup. Service evidence alone cannot certify HTTP limits.",
-          "char_count": 1395
+          "body": "Foreground CPU and sustained tests must use viewer-scoped Service read\nconfirmations, not a constant read-status response. Record confirmations during\nthe measured workload. A presented revision advances only that viewer's\nwatermark, never beyond the presented content. Read permission and canonical\nactivity are checked through the point summary, not a full conversation view.\n\nFreeze source/UI/qualifier identity. Use isolated production Service/SQLite, fake providers, published dependencies with `GOWORK=off`, and no user stores or credentials. Verify all canonical/rendered content, \u003e=95% cadence/markers and cleanup of processes, subscribers and queues. Compare NDJSON/SSE separately. CPU 100% = one core; combined includes Electron. Allocations are cumulative; payload excludes framing/encryption.\n\n`TestFlowerCPUQualification` and `qualify_flower_cpu.mjs` define fixture/setup flags. Compare a 520-turn queue or 100-turn recovery at 40 Hz (10 s warmup, 60 s sampling; original comparison 120 s); qualify child and 30 s idle separately. Request-history uses 100 turns/200 requests, a 16 KiB prompt, one tool per 40 updates at 40 Hz, 10 s warmup and 120 s sampling. Amplified reuse is not normal concurrency/fork evidence. Never reduce history or cadence or add durable caches to pass.\n\nNavigation: \u003e=70% short-detail P95 reduction, warm synchronous P95 \u003c8 ms, feedback before commit. Match host/dependencies/workload/mode and retain every frame; separate backend/render/window/body/metadata costs. Real HTTP deep-scroll uses `TestServerFlowerHistoryScrollQualification` and the thread-open qualifier: 80 steps per direction, \u003e8 KiB membership, idle checks every 10 gestures, no model/tool calls and verified cleanup. Service evidence alone cannot certify HTTP limits.",
+          "char_count": 1774
         },
         {
           "id": "boundaries",
@@ -25878,5 +25878,5 @@
       ]
     }
   ],
-  "source_sha256": "a281fc3ce8379999093c3ba7ce388a3a877b48dac8dee05e68da94742a503e76"
+  "source_sha256": "e359086106aca7c9b7be2c782f444d769de12073808310a8325b5b004cb817d7"
 }

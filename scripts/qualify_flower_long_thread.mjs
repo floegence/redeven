@@ -69,7 +69,7 @@ await session.run(async () => {
     assert.ok(response.ok, op + ': HTTP ' + qualificationCounter(response.status));
     if (op === 'stats') {
       const value = await response.json();
-      return { produced: qualificationCounter(value.produced) };
+      return { produced: qualificationCounter(value.produced), readConfirmations: qualificationCounter(value.read_confirmations) };
     }
     await response.body?.cancel();
   };
@@ -81,7 +81,7 @@ await session.run(async () => {
   console.log('Canonical history verified: ' + JSON.stringify(setup));
   const application = await session.launchElectron(electron, {
     executablePath: desktopRequire('electron'), args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=long-thread-gate'],
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: info.url + '/?cpu=1&long-thread=1&thread=' + configured.threads[0] },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: info.url + '/?cpu=1&long-thread=1&live-read-state&thread=' + configured.threads[0] },
   });
   const page = await application.firstWindow();
   // Native pointer motion on a shared desktop must not release the independent
@@ -158,6 +158,7 @@ await session.run(async () => {
       startedAt: start, outputs: state.outputs, commits: state.commits.length, nodes: state.nodes, presented: presentedMouseLatency(JSON.parse(raw).traceEvents), frames: distribution(state.frames.map(item => item.delta).filter(value => value > 0)),
       longTasks: distribution(state.tasks.map(item => item.duration)), queue: distribution(state.queues.map(item => item.durationMs)), updates: after.produced - before.produced,
       producedBefore: before.produced, generationSeconds: generationStarted ? (monotonicStart - generationStarted) / 1000 : 0 };
+    result.readConfirmations = after.readConfirmations - before.readConfirmations;
     samples.push(result);
     await writeFile(path.join(output, name + '-measurements.json'), JSON.stringify(state));
     await writeFile(path.join(output, 'metrics.json'), JSON.stringify(report, null, 2));
@@ -195,6 +196,7 @@ await session.run(async () => {
     await page.locator('[data-floe-floating-window-titlebar]').filter({ hasText: 'Long-thread preview' }).getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('[data-floe-floating-window-titlebar]').filter({ hasText: 'Synthetic build output' }).getByRole('button', { name: 'Close', exact: true }).click();
     report.rendered = await verifyFlowerRendered({ page, visible: canonical, ui, output: path.join(output, 'content') });
+    assert.ok(samples.some(sample => sample.name !== 'idle' && sample.readConfirmations > 0), 'active foreground samples must exercise viewer acknowledgments');
     report.acceptance = evaluateLongThread(report);
     await page.screenshot({ path: path.join(output, 'completed.png') });
     await session.closeElectron(application);

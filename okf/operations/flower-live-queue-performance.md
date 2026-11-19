@@ -11,6 +11,12 @@ Qualify published Floret queue, history and rendering together with the producti
 
 # Contract
 
+Foreground CPU and sustained tests must use viewer-scoped Service read
+confirmations, not a constant read-status response. Record confirmations during
+the measured workload. A presented revision advances only that viewer's
+watermark, never beyond the presented content. Read permission and canonical
+activity are checked through the point summary, not a full conversation view.
+
 Freeze source/UI/qualifier identity. Use isolated production Service/SQLite, fake providers, published dependencies with `GOWORK=off`, and no user stores or credentials. Verify all canonical/rendered content, >=95% cadence/markers and cleanup of processes, subscribers and queues. Compare NDJSON/SSE separately. CPU 100% = one core; combined includes Electron. Allocations are cumulative; payload excludes framing/encryption.
 
 `TestFlowerCPUQualification` and `qualify_flower_cpu.mjs` define fixture/setup flags. Compare a 520-turn queue or 100-turn recovery at 40 Hz (10 s warmup, 60 s sampling; original comparison 120 s); qualify child and 30 s idle separately. Request-history uses 100 turns/200 requests, a 16 KiB prompt, one tool per 40 updates at 40 Hz, 10 s warmup and 120 s sampling. Amplified reuse is not normal concurrency/fork evidence. Never reduce history or cadence or add durable caches to pass.

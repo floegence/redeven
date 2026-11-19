@@ -42,7 +42,7 @@ func (s *Service) MarkFlowerRead(ctx context.Context, meta *session.Meta, thread
 	if req.Snapshot == nil || req.Snapshot.ActivityRevision == nil || *req.Snapshot.ActivityRevision < 0 {
 		return FlowerMarkReadResponse{}, ErrInvalidFlowerReadSnapshot
 	}
-	thread, err := s.GetThread(ctx, meta, threadID)
+	thread, err := s.GetThreadSummary(ctx, meta, threadID)
 	if err != nil {
 		return FlowerMarkReadResponse{}, err
 	}

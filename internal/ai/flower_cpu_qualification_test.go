@@ -105,6 +105,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 	var ready atomic.Bool
 	var running atomic.Bool
 	var wireBytes atomic.Int64
+	var readConfirmations atomic.Int64
 	var generations atomic.Int64
 	var hz atomic.Int64
 	hz.Store(40)
@@ -361,6 +362,9 @@ func TestFlowerCPUQualification(t *testing.T) {
 			}
 		case "list":
 			value, e := service.ListThreads(r.Context(), meta, 200, "")
+			if e == nil {
+				e = service.decoratePluginFlowerReadOutput(r.Context(), meta, value)
+			}
 			if e != nil {
 				http.Error(w, e.Error(), 500)
 				return
@@ -376,6 +380,9 @@ func TestFlowerCPUQualification(t *testing.T) {
 				err = json.NewDecoder(r.Body).Decode(&input)
 				if err == nil {
 					value, err = service.GetFlowerThreadHistory(r.Context(), meta, id, input)
+					if err == nil {
+						err = service.decoratePluginFlowerReadOutput(r.Context(), meta, value)
+					}
 				}
 			case "history_page":
 				var input flruntime.ThreadItemPageInput
@@ -412,11 +419,31 @@ func TestFlowerCPUQualification(t *testing.T) {
 			encode(w, value)
 		case "detail":
 			value, e := service.GetFlowerThreadDetail(r.Context(), meta, r.URL.Query().Get("id"))
+			if e == nil {
+				e = service.decoratePluginFlowerReadOutput(r.Context(), meta, value)
+			}
 			if e != nil {
 				http.Error(w, e.Error(), 500)
 				return
 			}
 			encode(w, value)
+		case "read":
+			var input FlowerMarkReadRequest
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+				http.Error(w, err.Error(), 400)
+				return
+			}
+			id := r.URL.Query().Get("id")
+			out, err := service.MarkFlowerRead(r.Context(), meta, id, input)
+			if err == nil {
+				err = service.PublishFlowerViewerReadState(meta, id, out.ReadStatus)
+			}
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			readConfirmations.Add(1)
+			encode(w, out)
 		case "configure":
 			configureMu.Lock()
 			defer configureMu.Unlock()
@@ -588,7 +615,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 				threadUpdates[id] = evidence[run].index
 			}
 			evidenceMu.Unlock()
-			encode(w, map[string]any{"produced": produced.Load(), "thread_updates": threadUpdates, "wire_bytes": wireBytes.Load(), "goroutines": runtime.NumGoroutine(), "heap_bytes": memory.HeapAlloc, "alloc_bytes": memory.TotalAlloc, "subscribers": subscribers, "subscription_states": subscriptionStates, "queued_bytes": queued})
+			encode(w, map[string]any{"produced": produced.Load(), "read_confirmations": readConfirmations.Load(), "thread_updates": threadUpdates, "wire_bytes": wireBytes.Load(), "goroutines": runtime.NumGoroutine(), "heap_bytes": memory.HeapAlloc, "alloc_bytes": memory.TotalAlloc, "subscribers": subscribers, "subscription_states": subscriptionStates, "queued_bytes": queued})
 		case "grow_history":
 			configureMu.Lock()
 			defer configureMu.Unlock()

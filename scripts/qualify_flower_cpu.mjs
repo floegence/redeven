@@ -74,7 +74,7 @@ if (process.argv.includes('--build')) {
     const application = await session.launchElectron(electron, {
       executablePath: desktopRequire('electron'),
       args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=flower-cpu'],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: profile, FLOWER_PERF_URL: url + '/?cpu=1&thread=' + (childDetail ? configured.parent_thread : configured.threads[0]) },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: profile, FLOWER_PERF_URL: url + '/?cpu=1&live-read-state&thread=' + (childDetail ? configured.parent_thread : configured.threads[0]) },
     });
     const page = await application.firstWindow();
     const errors = []; page.on('pageerror', error => errors.push(String(error)));
@@ -342,6 +342,7 @@ if (process.argv.includes('--build')) {
       await writeFile(output, JSON.stringify(evidence, null, 2) + '\n');
       assert.deepEqual(interactionErrors, [], 'every native composer interaction must complete within one second');
       assert.ok(evidence.output.coverage >= .95, 'output latency must observe at least 95% of foreground text markers');
+      if (!childDetail) assert.ok(after.stats.read_confirmations > before.stats.read_confirmations, 'foreground output must exercise real viewer acknowledgments during measurement');
       if (process.argv.includes('--candidate-gates')) {
         // Absolute CPU budgets describe the 40 Hz standard workload. Stress
         // retains exact content, provider rate, responsiveness and long-task gates.

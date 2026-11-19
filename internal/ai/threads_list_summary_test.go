@@ -28,6 +28,35 @@ type countingListThreadRuntime struct {
 
 type pointReadCounterContextKey struct{}
 
+func TestMarkFlowerReadUsesSummaryAndOnlyAcknowledgesPresentedRevision(t *testing.T) {
+	svc := newSendTurnTestService(t)
+	meta := testSendTurnMeta()
+	created, err := svc.CreateThread(t.Context(), meta, "read revision", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counter := &countingListThreadRuntime{ThreadService: svc.threadRuntime, foregroundOnly: true}
+	svc.threadRuntime = counter
+	ctx := context.WithValue(t.Context(), pointReadCounterContextKey{}, true)
+	current := created.FlowerActivity.ActivityRevision
+	ack := func(revision int64) (FlowerThreadReadView, error) {
+		out, err := svc.MarkFlowerRead(ctx, meta, created.ThreadID, FlowerMarkReadRequest{Snapshot: &FlowerReadRequestSnapshot{ActivityRevision: &revision}})
+		return out.ReadStatus, err
+	}
+	for _, step := range []struct{ revision, seen int64 }{{current - 1, current - 1}, {current, current}, {current - 1, current}} {
+		out, err := ack(step.revision)
+		if err != nil || out.Snapshot.ActivityRevision != current || out.ReadState.LastSeenActivityRevision != step.seen || out.IsUnread != (current > step.seen) {
+			t.Fatalf("ack=%+v err=%v", out, err)
+		}
+	}
+	if _, err := ack(current + 1); !errors.Is(err, ErrFlowerReadSnapshotAhead) {
+		t.Fatal(err)
+	}
+	if counter.views.Load() != 0 || counter.summaries.Load() != 4 {
+		t.Fatalf("views=%d summaries=%d", counter.views.Load(), counter.summaries.Load())
+	}
+}
+
 func (runtime *countingListThreadRuntime) counts(ctx context.Context) bool {
 	return !runtime.foregroundOnly || ctx.Value(pointReadCounterContextKey{}) == true
 }
