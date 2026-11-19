@@ -38,3 +38,20 @@ func TestWorkspaceRejectsUnmigratedExternalDirectory(t *testing.T) {
 		t.Fatal("retired external run directory accepted")
 	}
 }
+
+func TestReboundWorkspacePathsResolveAsReadOnlyAliases(t *testing.T) {
+	root := t.TempDir()
+	run := Run{
+		Directory:         filepath.Join(root, "current", "run"),
+		PreviousDirectory: filepath.Join(root, "external", "run"),
+		PreviousRunRoots:  []string{filepath.Join(root, "old-managed", "run")},
+	}
+	for _, directory := range []string{run.Directory, run.PreviousDirectory, run.PreviousRunRoots[0]} {
+		if relative, ok := run.FileRelativePath(filepath.Join(directory, "outputs", "report.html")); !ok || relative != "outputs/report.html" {
+			t.Fatalf("resolve %s: got %q, %v", directory, relative, ok)
+		}
+		if _, ok := run.FileRelativePath(filepath.Join(filepath.Dir(directory), "another-run", "report.html")); ok {
+			t.Fatalf("accepted a sibling of %s", directory)
+		}
+	}
+}

@@ -2,7 +2,10 @@ import json
 import fcntl
 import os
 from pathlib import Path
+import shutil
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -85,6 +88,77 @@ class AutomationRelocationTest(unittest.TestCase):
         self.assertEqual(run['previous_directory'], str(self.source))
         self.assertFalse(self.source.exists())
         self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0], 8)
+
+    def test_rebind_moved_environment_preserves_files_history_and_journal(self):
+        migration.relocate(self.state, True)
+        journal_before = (self.app / migration.JOURNAL).read_bytes()
+        run_before = json.loads(self.db.execute('SELECT body FROM runs').fetchone()[0])
+        moved = self.root / 'moved-environment'
+        shutil.copytree(self.state, moved)
+        moved_db = sqlite3.connect(moved / 'apps/automation/workflows.sqlite')
+        self.addCleanup(moved_db.close)
+        new_target = moved / self.target.relative_to(self.state)
+        command = [sys.executable, migration.__file__, '--state-dir', str(moved),
+                   '--rebind-from-state-dir', str(self.state)]
+
+        preview = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertEqual(json.loads(preview.stdout)['operations'][0]['target'], str(new_target))
+        self.assertEqual(json.loads(moved_db.execute('SELECT body FROM runs').fetchone()[0]), run_before)
+
+        applied = subprocess.run([*command, '--apply'], capture_output=True, text=True)
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        run = json.loads(moved_db.execute('SELECT body FROM runs').fetchone()[0])
+        self.assertEqual(run['directory'], str(new_target))
+        self.assertEqual(run['previous_directory'], str(self.source))
+        self.assertEqual(run['previous_managed_directories'], [str(self.target)])
+        self.assertEqual(run['attempts'][0]['directory'], str(new_target / 'steps/task/attempt-1'))
+        self.assertEqual(run['attempts'][0]['result'], run_before['attempts'][0]['result'])
+        self.assertEqual(run['revision'], run_before['revision'] + 1)
+        self.assertEqual(run['context_revision'], run_before['context_revision'] + 1)
+        self.assertEqual((moved / 'apps/automation' / migration.JOURNAL).read_bytes(), journal_before)
+        self.assertTrue(self.target.is_dir())
+        self.assertEqual((new_target / 'outputs/report.html').read_text(), '<h1>Retained report</h1>')
+
+        repeated = subprocess.run([*command, '--apply'], capture_output=True, text=True)
+        self.assertEqual(repeated.returncode, 0, repeated.stderr)
+        self.assertEqual(json.loads(repeated.stdout)['operations'], [])
+
+    def test_rebind_rolls_back_all_runs_on_write_failure(self):
+        migration.relocate(self.state, True)
+        second = json.loads(self.db.execute('SELECT body FROM runs').fetchone()[0])
+        second.update(id='run-two', directory=str(self.target.with_name('time_run-two')), attempts=[])
+        second_target = Path(second['directory'])
+        second_target.mkdir()
+        (second_target / '.run-identity').write_text('run-two')
+        self.db.execute('INSERT INTO runs VALUES(?,?)', ('run-two', json.dumps(second)))
+        self.db.executescript('''
+            CREATE TRIGGER fail_second_rebind BEFORE UPDATE ON runs
+            WHEN new.id='run-two' BEGIN SELECT RAISE(ABORT,'interrupted rebind'); END;
+        ''')
+        expected = self.db.execute('SELECT id,body FROM runs ORDER BY id').fetchall()
+        moved = self.root / 'moved-environment'
+        shutil.copytree(self.state, moved)
+
+        with self.assertRaisesRegex(sqlite3.IntegrityError, 'interrupted rebind'):
+            migration.rebind(moved, self.state, apply=True)
+        with migration.connect(moved) as moved_db:
+            self.assertEqual(moved_db.execute('SELECT id,body FROM runs ORDER BY id').fetchall(), expected)
+
+    def test_rebind_rejects_wrong_workspace_identity_and_live_runtime(self):
+        migration.relocate(self.state, True)
+        moved = self.root / 'moved-environment'
+        shutil.copytree(self.state, moved)
+        marker = moved / self.target.relative_to(self.state) / '.run-identity'
+        marker.write_text('foreign')
+        with self.assertRaisesRegex(ValueError, 'identity'):
+            migration.rebind(moved, self.state, apply=True)
+        marker.write_text('run-one')
+        with (moved / 'agent.lock').open('w') as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(BlockingIOError):
+                migration.rebind(moved, self.state, apply=True)
+        self.assertEqual(migration.rebind(moved, self.state)['operations'][0]['source'], str(self.target))
 
     def test_live_run_blocks_unchanged(self):
         self.run['status'] = 'running'

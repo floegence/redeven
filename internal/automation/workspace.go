@@ -433,6 +433,7 @@ func (r Run) FileRelativePath(path string) (string, bool) {
 		return "", false
 	}
 	directories := []string{r.Directory, r.PreviousDirectory}
+	directories = append(directories, r.PreviousRunRoots...)
 	if real, err := filepath.EvalSymlinks(r.Directory); err == nil {
 		directories = append(directories, real)
 	}
@@ -514,8 +515,13 @@ func (s *Store) openWorkspace(r Run) (*os.Root, error) {
 }
 
 func (r Run) RelocationBrief() string {
-	if r.PreviousDirectory == "" {
+	var previous []string
+	if r.PreviousDirectory != "" {
+		previous = append(previous, r.PreviousDirectory)
+	}
+	previous = append(previous, r.PreviousRunRoots...)
+	if len(previous) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Run storage was explicitly relocated from %s to %s. Retained evidence may name the old location; resolve its run-relative files under the current directory. Never replay old absolute writes or change fixed tool arguments based on this notice.\n", r.PreviousDirectory, r.Directory)
+	return fmt.Sprintf("Run storage is now at %s. Retained evidence may name former locations (%s); resolve its run-relative files under the current directory. Never replay old absolute writes or change fixed tool arguments based on this notice.\n", r.Directory, strings.Join(previous, ", "))
 }

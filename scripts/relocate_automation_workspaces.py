@@ -20,6 +20,7 @@ from relocate_prerelease_storage import fingerprint, mkdir_durable, offline_lock
 
 JOURNAL = 'workspace-relocation.json'
 TERMINAL = {'completed', 'failed', 'partial', 'canceled', 'skipped'}
+RUN_TREE = Path('apps/automation/runs')
 
 
 def real_directory(path):
@@ -107,12 +108,8 @@ def remove_retained_source(root, inventory):
     sync_dir(root.parent)
 
 
-def planned_body(raw, target):
-    run = json.loads(raw)
+def update_run_paths(run, target):
     previous = Path(run['directory'])
-    if run.get('previous_directory'):
-        raise ValueError('run has already been relocated')
-    run['previous_directory'] = str(previous)
     run['directory'] = str(target)
     # Only structured product-owned paths change. Results/instructions are
     # evidence, including literal old paths; file readers resolve the exact alias.
@@ -125,13 +122,21 @@ def planned_body(raw, target):
             attempt['directory'] = str(target / relative)
     run['revision'] += 1
     run['context_revision'] += 1
+
+
+def planned_body(raw, target):
+    run = json.loads(raw)
+    if run.get('previous_directory'):
+        raise ValueError('run has already been relocated')
+    run['previous_directory'] = run['directory']
+    update_run_paths(run, target)
     return json.dumps(run, separators=(',', ':'), ensure_ascii=False)
 
 
 def plan(state):
     db = connect(state)
     operations = []
-    root = state / 'apps/automation/runs'
+    root = state / RUN_TREE
     try:
         for run_id, raw in db.execute('SELECT id,body FROM runs ORDER BY id'):
             run = json.loads(raw)
@@ -181,6 +186,69 @@ def owner_lock(state):
             os.close(fd)
 
 
+def rebind_plan(db, state, previous_state):
+    current_root, previous_root = state / RUN_TREE, previous_state / RUN_TREE
+    operations = []
+    targets = set()
+    for run_id, raw in db.execute('SELECT id,body FROM runs ORDER BY id'):
+        run = json.loads(raw)
+        directory = run.get('directory')
+        if not directory:
+            continue
+        source = Path(directory)
+        root = current_root if source.is_relative_to(current_root) else previous_root
+        if not source.is_relative_to(root) or '..' in source.parts:
+            raise ValueError(f'run is outside both managed roots: {run_id}')
+        relative = source.relative_to(root)
+        workflow = run['workflow_id']
+        if (len(relative.parts) != 2 or relative.parts[0] != workflow or run.get('id') != run_id
+                or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', run_id)
+                or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', workflow)):
+            raise ValueError(f'invalid managed run path: {run_id}')
+        target = current_root / relative
+        if target in targets:
+            raise ValueError(f'multiple runs claim a workspace: {target}')
+        targets.add(target)
+        if source == target:
+            continue
+        if run['status'] not in TERMINAL or any(attempt['state'] not in TERMINAL for attempt in run.get('attempts', [])):
+            raise ValueError(f'run must settle before rebinding: {run_id} ({run["status"]})')
+        digest = owned_fingerprint(target, run_id)
+        aliases = run.get('previous_managed_directories', [])
+        run['previous_managed_directories'] = list(dict.fromkeys([*aliases, str(source)]))
+        update_run_paths(run, target)
+        operations.append({'id': run_id, 'source': str(source), 'target': str(target), 'fingerprint': digest,
+                           'before': raw, 'after': json.dumps(run, separators=(',', ':'), ensure_ascii=False)})
+    return operations
+
+
+def rebind(state, previous_state, apply=False):
+    state = real_directory(state)
+    if (not previous_state.is_absolute() or '..' in previous_state.parts
+            or state.is_relative_to(previous_state) or previous_state.is_relative_to(state)):
+        raise ValueError('previous and current Environment roots must be absolute and disjoint')
+    journal = state / 'apps/automation' / JOURNAL
+    lock = owner_lock(state) if apply else contextlib.nullcontext()
+    with lock:
+        inspect_ancestors(journal)
+        if journal.exists():
+            if not journal.is_file() or journal.stat().st_nlink != 1:
+                raise ValueError('unique regular relocation journal required')
+            record = json.loads(journal.read_text())
+            if record.get('version') != 1 or record.get('status') != 'complete':
+                raise ValueError('finish the existing workspace relocation before rebinding')
+        with contextlib.closing(connect(state, write=apply)) as db, db:
+            if apply:
+                db.execute('BEGIN IMMEDIATE')
+            operations = rebind_plan(db, state, previous_state)
+            if apply:
+                for op in operations:
+                    result = db.execute('UPDATE runs SET body=? WHERE id=? AND body=?', (op['after'], op['id'], op['before']))
+                    if result.rowcount != 1:
+                        raise ValueError(f'run changed during workspace rebinding: {op["id"]}')
+        return report({'status': 'complete' if apply else 'planned', 'state': str(state), 'operations': operations})
+
+
 def validate_record(state, record):
     if record.get('version') != 1 or record.get('state') != str(state) or record.get('status') not in ('pending', 'complete'):
         raise ValueError('invalid relocation journal')
@@ -190,7 +258,7 @@ def validate_record(state, record):
         source, target = Path(op['source']), Path(op['target'])
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', op['id']) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', before['workflow_id']) or before['id'] != op['id'] or before['directory'] != str(source) or op['id'] in seen:
             raise ValueError('journal run identity mismatch')
-        if target != state / 'apps/automation/runs' / before['workflow_id'] / source.name:
+        if target != state / RUN_TREE / before['workflow_id'] / source.name:
             raise ValueError('journal target mismatch')
         if planned_body(op['before'], target) != op['after']:
             raise ValueError('journal metadata mismatch')
@@ -277,9 +345,12 @@ def report(record):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--state-dir', type=Path, required=True)
+    parser.add_argument('--rebind-from-state-dir', type=Path, help='Previous absolute Environment directory after moving an entire profile. Verify and rebind existing managed files; do not move files.')
     parser.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     try:
-        print(json.dumps(relocate(args.state_dir, args.apply), indent=2))
+        result = (rebind(args.state_dir, args.rebind_from_state_dir, args.apply) if args.rebind_from_state_dir
+                  else relocate(args.state_dir, args.apply))
+        print(json.dumps(result, indent=2))
     except (ValueError, OSError, sqlite3.Error, KeyError) as error:
         parser.exit(1, f'Automation relocation stopped: {error}\n')

@@ -504,6 +504,7 @@ type Run struct {
 	Error             string          `json:"error,omitempty"`
 	Directory         string          `json:"directory,omitempty"`
 	PreviousDirectory string          `json:"previous_directory,omitempty"`
+	PreviousRunRoots  []string        `json:"previous_managed_directories,omitempty"`
 	WorkspaceReady    bool            `json:"workspace_ready,omitempty"`
 	Execution         []Node          `json:"execution,omitempty"`
 	Input             json.RawMessage `json:"input,omitempty"`
