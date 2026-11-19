@@ -11,7 +11,6 @@ import { PluginPlatformRequestError, type PluginExecutionEventList, type PluginI
 import { EXAMPLE_PLUGIN_PACKAGE, exampleInspection } from './plugins/examplePluginPackage.test-fixture';
 import type { PluginInventoryProjection } from './plugins/pluginTypes';
 import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget';
-import { saveNavigationPlacements } from './services/navigationPlacement';
 let registerFlowerPageReader: typeof import('./flower/FlowerContextSource').registerFlowerPageReader;
 let settingsPageContext: typeof import('./pages/settings/EnvSettingsPageContext').EnvSettingsPageCtx;
 
@@ -4415,7 +4414,6 @@ describe('EnvAppShell environment entry affordances', () => {
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(projection);
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     const pinOrder = [projection.items[1].inventoryKey, projection.items[0].inventoryKey];
-    for (const environment of ['default', 'env_local']) saveNavigationPlacements(environment, { activity: { hidden: [], order: [] }, workbench: { hidden: [], order: [] } });
     const restoredPins = JSON.stringify({
       schemaVersion: 2,
       activityInventoryKeys: pinOrder,
