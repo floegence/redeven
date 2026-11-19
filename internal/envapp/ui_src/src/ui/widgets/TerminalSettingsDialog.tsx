@@ -1,4 +1,5 @@
 import { HostedSettingsPanel } from '../../../../../settings_ui/src/SettingsPanelHost';
+import { ThemeCardGallery } from '../../../../../settings_ui/src/ThemeCardGallery';
 import { StableText, Button, Checkbox, Input, NumberInput, SettingsSection, SettingsList, SettingRow } from '@floegence/floe-webapp-core/ui';
 import './terminal-settings.css';
 import { TerminalHistorySettings } from './TerminalHistorySettings';
@@ -15,6 +16,7 @@ import {
   type TerminalThemeName,
 } from '@floegence/floeterm-terminal-web';
 import {
+  removeTerminalTheme,
   type TerminalMobileInputMode,
 } from '../services/terminalPreferences';
 import { useI18n, type I18nHelpers } from '../i18n';
@@ -118,7 +120,7 @@ function MobileInputOptionCard(props: MobileInputOptionCardProps) {
   );
 }
 
-function TerminalThemePreview(props: { colors: TerminalThemeColors }) {
+function TerminalThemePreview(props: { colors: TerminalThemeColors; customID?: string }) {
   const normalAnsi = [
     props.colors.black,
     props.colors.red,
@@ -142,6 +144,7 @@ function TerminalThemePreview(props: { colors: TerminalThemeColors }) {
   return (
     <div
       class="mt-2 overflow-hidden rounded border p-2 font-mono text-[10px] leading-4 shadow-inner"
+      data-theme-preset={props.customID}
       style={{
         'background-color': props.colors.background,
         'border-color': props.colors.brightBlack,
@@ -236,7 +239,7 @@ function TerminalThemeOptionCard(props: {
             <Check class="size-4 shrink-0 text-primary" aria-hidden="true" />
           </Show>
         </span>
-        <TerminalThemePreview colors={props.colors} />
+        <TerminalThemePreview colors={props.colors} customID={props.item.custom ? props.item.id : undefined} />
       </span>
     </label>
   );
@@ -362,6 +365,8 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
             <span class="terminal-settings-choice-value">{itemLabel(selectedItem())}</span>
           </summary>
         <Show when={props.studioActive !== undefined}><TerminalThemeStudio active={!!props.studioActive && props.open} current={selectedDocument()} currentID={selectedItem().custom ? selectedItem().id : undefined} openThread={props.openDesignThread} /></Show>
+        <ThemeCardGallery active={!!props.studioActive && props.open} locale={i18n.locale()} entries={props.customThemes ?? []} remove={props.studioActive === undefined ? undefined : removeTerminalTheme}
+          fallbackName={entry => entry.id === props.userTheme ? i18n.t('terminal.settings.dark') : undefined}>
         <div
           class="grid grid-cols-1 gap-2 sm:grid-cols-2"
           role="radiogroup"
@@ -410,6 +415,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
             }}
           </For>
         </div>
+        </ThemeCardGallery>
         </details>
         <div class="sr-only" aria-live="polite">{themeAnnouncement()}</div>
         <details class="terminal-settings-choice-details" data-terminal-preview="font">

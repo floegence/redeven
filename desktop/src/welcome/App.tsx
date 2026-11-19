@@ -568,8 +568,7 @@ const FALLBACK_DESKTOP_LANGUAGE_SNAPSHOT: RedevenLanguageSnapshot = {
   system_candidates: [],
 };
 
-import { themeStudioPresets, setThemeStudioEntries, themeStudioEntries } from '../../../internal/settings_ui/src/themeStudio';
-import { ThemeRemovalAction } from '../../../internal/settings_ui/src/ThemeRemovalAction';
+import { themeStudioPresets, setThemeStudioEntries } from '../../../internal/settings_ui/src/themeStudio';
 import { redevenShellPresets } from '../shared/appearanceFields';
 
 function buildDesktopFloeConfig(i18n: DesktopI18n) {
@@ -6788,10 +6787,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         }}
         appearance={() => <div class="redeven-settings-dialog-stack">
           <DesktopLanguageSettings snapshot={languageSnapshot()} i18n={i18n()} onPreferenceChange={updateDesktopLanguagePreference} />
-          <SettingsSection title={i18n().t('shell.themePicker.title')} actions={<Show when={shellTheme?.removeCustomTheme}>{remove =>
-            <ThemeRemovalAction active={unifiedSettings.present() && unifiedSettings.target()?.section === 'appearance'} locale={i18n().locale} entries={themeStudioEntries()}
-              currentID={themeSnapshot().shellThemes[themeSnapshot().resolvedTheme]} remove={id => remove()(id)}
-              fallbackName={({ id, document }) => themeSnapshot().shellThemes[document.mode] === id ? i18n().t(`shell.themePicker.presets.${BUILT_IN_SHELL_THEME_DEFAULTS[document.mode]}` as DesktopTranslationKey) : undefined} />}</Show>}>
+          <SettingsSection title={i18n().t('shell.themePicker.title')}>
             <DesktopThemePicker active={unifiedSettings.present() && unifiedSettings.target()?.section === 'appearance'} snapshot={themeSnapshot()} i18n={i18n()} onSourceChange={updateDesktopThemeSource} onShellThemeChange={updateDesktopShellTheme} /></SettingsSection>
           <InterfaceTypographySettings locale={i18n().locale} active={unifiedSettings.present() && unifiedSettings.target()?.section === 'appearance'} />
         </div>}

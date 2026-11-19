@@ -4,12 +4,11 @@ import { Check, Download, Pencil, Plus, Terminal, Upload } from '@floegence/floe
 import type { TerminalThemeColors } from '@floegence/floeterm-terminal-web/semantic';
 import { FlowerIcon } from '../../../../../flower_ui/src/icons/FlowerIcon';
 import { themeStudioLabel } from '../../../../../settings_ui/src/themeStudioLocale';
-import { ThemeRemovalAction } from '../../../../../settings_ui/src/ThemeRemovalAction';
 import { terminalPaletteLabel } from '../../../../../settings_ui/src/terminalPaletteLocale';
 import { terminalThemeIntent } from '../flower/terminalThemeIntent';
 import { themeFilename } from '../flower/themeExchangeIntent';
 import { readTerminalTheme, terminalThemeLimit, terminalThemeRoles, terminalThemeSuffix, type TerminalThemeDocument } from '../services/terminalThemeDocument';
-import { installTerminalTheme, removeTerminalTheme, useTerminalPreferences } from '../services/terminalPreferences';
+import { installTerminalTheme } from '../services/terminalPreferences';
 import { useI18n } from '../i18n';
 import './terminal-theme-studio.css';
 
@@ -20,7 +19,6 @@ const groups = [ ['surface', terminalThemeRoles.filter(role => surfaceRoles.has(
 type Role = keyof TerminalThemeColors;
 
 export default function TerminalThemeStudio(props: {active:boolean; current:TerminalThemeDocument; currentID?:string; openThread?: (thread:string) => void}) {
-  const preferences = useTerminalPreferences();
   const i18n = useI18n(), label = (key: Parameters<typeof themeStudioLabel>[1]) => themeStudioLabel(i18n.locale(), key);
   const text = (key: string) => terminalPaletteLabel(i18n.locale(), key);
   const [draft, setDraft] = createSignal<TerminalThemeDocument>(), [editing, setEditing] = createSignal<string>(), [role, setRole] = createSignal<Role>('foreground');
@@ -73,8 +71,6 @@ export default function TerminalThemeStudio(props: {active:boolean; current:Term
       <Show when={props.currentID}><Button size="sm" variant="ghost" icon={Pencil} aria-label={label('edit')} title={label('edit')} onClick={() => open(props.current,props.currentID)} /></Show>
       <Button size="sm" variant="ghost" icon={Upload} aria-label={label('import')} title={label('import')} onClick={() => input?.click()} />
       <Button size="sm" variant="ghost" icon={Download} aria-label={label('export')} title={label('export')} onClick={exportFile} />
-      <ThemeRemovalAction active={props.active} locale={i18n.locale()} currentID={props.currentID} entries={preferences.customThemes()}
-        fallbackName={entry => entry.id === preferences.userTheme() ? i18n.t('terminal.settings.dark') : undefined} remove={removeTerminalTheme} />
       <input hidden type="file" ref={input} accept={`${terminalThemeSuffix},application/json`} onChange={event => { const field=event.currentTarget; void importFile(field.files?.[0]); field.value=''; }} />
     </div>{flower(() => props.current)}</div>
     <Show when={!draft() && error()}><p role="alert">{error()}</p></Show>

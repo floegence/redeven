@@ -17,7 +17,7 @@ import { FilePreviewContent } from './widgets/FilePreviewContent';
 import { terminalPresetDocument } from './services/terminalThemeDocument';
 import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
 import { useTerminalPreferences } from './services/terminalPreferences';
-import TerminalThemeStudio from './widgets/TerminalThemeStudio';
+import { TerminalSettingsDialog } from './widgets/TerminalSettingsDialog';
 
 let dispose: (() => void) | undefined;
 const namespace = 'portable-theme-acceptance';
@@ -97,14 +97,19 @@ it('installs a delivered terminal palette only after explicit confirmation of a 
   const host = document.createElement('div'); document.body.append(host); writeStoredLanguagePreference('en-US');
   const preferences = useTerminalPreferences();
   dispose = render(() => <I18nProvider><FloeProvider config={{storage:{namespace}}}><section aria-label="File preview"><FilePreviewContent item={item} descriptor={{mode:'text',textPresentation:'plain',wrapText:true}} showHeader={false} text={JSON.stringify(doc)} truncated={truncated()} /></section>
-    <TerminalThemeStudio active current={doc} currentID={preferences.userTheme()} /></FloeProvider></I18nProvider>, host);
+    <TerminalSettingsDialog open embedded studioActive customThemes={preferences.customThemes()} userTheme={preferences.userTheme()} fontSize={12} fontFamilyId="iosevka" mobileInputMode="system" minFontSize={10} maxFontSize={20} workIndicatorEnabled={false}
+      onOpenChange={() => {}} onThemeChange={preferences.setUserTheme} onFontSizeChange={() => {}} onFontFamilyChange={() => {}} onMobileInputModeChange={() => {}} onWorkIndicatorEnabledChange={() => {}} /></FloeProvider></I18nProvider>, host);
   expect(host.textContent).not.toContain('Import theme');
   setTruncated(false); const action = page.getByRole('region', {name:'File preview'}).getByRole('button',{name:'Import theme',exact:true}); await expect.element(action).toBeVisible();
   expect(localStorage.getItem(`${namespace}-terminal:theme`)).toBeNull();
   await action.click(); await expect.element(page.getByRole('button',{name:'Theme imported'})).toBeDisabled();
   expect(preferences.customTheme(preferences.userTheme())).toEqual(doc);
   expect(localStorage.getItem(`${namespace}-theme-library`)).toBeNull();
-  await page.getByRole('button', { name: 'Remove theme' }).click();
+  host.querySelector<HTMLDetailsElement>('[data-terminal-preview="theme"]')!.open = true;
+  const trash = page.getByRole('button', { name: `Remove theme: ${doc.name}`, exact: true });
+  await expect.element(trash).toBeVisible();
+  assertThumbnailAction(trash.element(), host.querySelector<HTMLInputElement>(`input[value="${preferences.userTheme()}"]`)!.closest('label')!);
+  await trash.click();
   const dialog = page.getByRole('dialog', { name: 'Remove theme' });
   await expect.element(dialog.getByText(doc.name, { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
@@ -112,8 +117,18 @@ it('installs a delivered terminal palette only after explicit confirmation of a 
   expect(preferences.customThemes()).toEqual([]);
 });
 
-it('removes an inactive shell theme without applying it and restores the default after removing the active theme', async () => {
-  await page.viewport(360, 800);
+function assertThumbnailAction(action: Element, card: Element) {
+  const button = action.getBoundingClientRect(), tile = card.getBoundingClientRect();
+  expect(button.width).toBeGreaterThanOrEqual(24);
+  expect(tile.right - button.right).toBeGreaterThanOrEqual(0);
+  expect(tile.right - button.right).toBeLessThan(20);
+  expect(button.top).toBeGreaterThanOrEqual(tile.top);
+  expect(button.bottom).toBeLessThan(tile.bottom);
+  expect(action.closest('label, [role=radio]')).toBeNull();
+}
+
+it.each([360, 1080])('removes only the theme under its thumbnail action at %i px', async width => {
+  await page.viewport(width, 800);
   writeStoredLanguagePreference('en-US');
   const doc = exportShellTheme(builtInShellThemePresets.find(preset => preset.name === 'mist')!);
   const first = saveBrowserTheme(namespace, { ...doc, name: 'Coast' });
@@ -131,12 +146,18 @@ it('removes an inactive shell theme without applying it and restores the default
   mount();
   const coast = page.getByRole('radio', { name: 'Coast' });
   await coast.click(); await expect.element(coast).toHaveAttribute('aria-checked', 'true');
-  const action = page.getByRole('button', { name: 'Remove theme', exact: true });
+  const action = page.getByRole('button', { name: 'Remove theme: Coast', exact: true });
+  const glacierAction = page.getByRole('button', { name: 'Remove theme: Glacier', exact: true });
+  await expect.element(glacierAction).toBeVisible();
+  expect(page.getByRole('button', { name: /^Remove theme/ }).elements()).toHaveLength(2);
+  assertThumbnailAction(action.element(), coast.element());
+  assertThumbnailAction(glacierAction.element(), page.getByRole('radio', {name: 'Glacier'}).element());
   const dialog = page.getByRole('dialog', { name: 'Remove theme' });
   const confirm = dialog.getByRole('button', { name: 'Remove', exact: true });
   await action.click(); await dialog.getByRole('button', { name: 'Cancel', exact: true }).last().click();
   expect(JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!)).toHaveLength(2);
-  await action.click(); await dialog.getByRole('combobox').click(); await page.getByRole('option', { name: /Glacier/ }).click();
+  await glacierAction.click(); await expect.element(dialog.getByText('Glacier', {exact: true})).toBeVisible();
+  expect(dialog.getByRole('combobox').elements()).toHaveLength(0);
   expect(document.documentElement.dataset.floeShellTheme).toBe(first.id);
   await confirm.click(); await expect.element(coast).toHaveAttribute('aria-checked', 'true');
   await action.click(); await expect.element(dialog.getByText('Coast', { exact: true })).toBeVisible();

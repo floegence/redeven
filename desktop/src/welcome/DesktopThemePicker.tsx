@@ -4,7 +4,9 @@ import { ThemePicker } from '@floegence/floe-webapp-core/ui';
 import type { DesktopI18n, DesktopTranslationKey } from '../shared/i18n';
 import type { DesktopThemeSource } from '../shared/desktopTheme';
 import { desktopThemeBridge } from './desktopTheme';
-import { themeStudioPresets, themeStudioSelection } from '../../../internal/settings_ui/src/themeStudio';
+import { themeStudioEntries, themeStudioPresets, themeStudioSelection } from '../../../internal/settings_ui/src/themeStudio';
+import { ThemeCardGallery } from '../../../internal/settings_ui/src/ThemeCardGallery';
+import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 import { themeStudioLabel } from '../../../internal/settings_ui/src/themeStudioLocale';
 import { ThemePreview } from '../../../internal/settings_ui/src/ThemePreview';
 
@@ -141,7 +143,10 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
 
   // IMPORTANT: Welcome and Env consume the same published appearance surface.
   // This adapter owns only native theme persistence and pending validation.
-  return <ThemePicker mode={props.snapshot.source}
+  return <ThemeCardGallery active={!!presentation() && !pending()} locale={props.i18n.locale} entries={themeStudioEntries().filter(entry => entry.document.mode === activeMode())}
+    remove={typeof window === 'undefined' ? undefined : desktopThemeBridge()?.removeCustomTheme}
+    fallbackName={({id, document}) => props.snapshot.shellThemes[document.mode] === id ? props.i18n.t(translationKey(`shell.themePicker.presets.${BUILT_IN_SHELL_THEME_DEFAULTS[document.mode]}`)) : undefined}>
+    <ThemePicker mode={props.snapshot.source}
     studio={(() => {
       const preset = presets().find(item => item.name === selectedPresetName()), bridge = typeof window === 'undefined' ? null : desktopThemeBridge();
       if (!preset || !bridge?.saveCustomTheme) return undefined;
@@ -152,6 +157,7 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
     modeLabel={props.i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()}
     presetLabel={preset => desktopThemePresetLabel(props.i18n, preset)} presetsLabel={props.i18n.t('shell.themePicker.themesLabel')}
     pending={pending()} pendingLabel={props.i18n.t('shell.themePicker.switching')} error={error()}
-    onModeChange={value => void selectSource(value as DesktopThemeSource)} onPresetChange={preset => void selectPreset(preset)} />;
+    onModeChange={value => void selectSource(value as DesktopThemeSource)} onPresetChange={preset => void selectPreset(preset)} />
+  </ThemeCardGallery>;
 
 }

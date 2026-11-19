@@ -21,7 +21,7 @@ Design with Flower attaches source, schema, role guide and commands using defaul
 
 Typography remains outside portable themes. Welcome/Desktop Env share a key; browser Env uses its namespace. Empty family and 100% use defaults. Imports/exports/switches leave typography and terminal glyph/syntax preferences alone. Floe font combobox previews family, accepts custom names, applies on choice, clears with Default and discards search on Escape.
 
-Shell and terminal settings remove only installed custom themes, by ID after confirmation. Choosing a removal target does not apply it. Removing a selected shell theme restores the published default for its mode without changing the source or the other mode; a selected terminal palette returns to the terminal default. Removing any other entry leaves selections intact. Exported files are not deleted.
+Only custom theme thumbnails have a remove button, at the upper right. The button is independent of the selection control: it confirms the clicked theme by name and removes only its ID, without applying it first. Removing a selected shell theme restores the published default for its mode without changing the source or the other mode; a selected terminal palette returns to the terminal default. Other selections and exported files are untouched.
 
 # Boundaries
 

@@ -4,7 +4,7 @@ import { exportShellTheme, type PortableShellTheme } from '@floegence/floe-webap
 import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { themeStudioEntries, themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
-import { ThemeRemovalAction } from '../../../../settings_ui/src/ThemeRemovalAction';
+import { ThemeCardGallery } from '../../../../settings_ui/src/ThemeCardGallery';
 import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 import { installClientTheme, removeClientTheme } from './services/browserThemeLibrary';
 import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
@@ -131,12 +131,11 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   // IMPORTANT: Published Floe owns the only appearance view and keyboard mechanics.
   // This adapter preserves the preference owner and rejects hidden admission.
   return (
-    <SettingsSection title={i18n.t('shell.themePicker.title')} actions={<>
-      <ThemeRemovalAction active={!!presentation() && !pending()} locale={i18n.locale()} entries={themeStudioEntries()} currentID={selectedPresetName()}
-        fallbackName={({ id, document }) => theme.shellPresetForMode(document.mode)?.name === id ? i18n.t(`shell.themePicker.presets.${BUILT_IN_SHELL_THEME_DEFAULTS[document.mode]}` as EnvAppTranslationKey) : undefined}
-        remove={id => removeClientTheme(config.config.storage.namespace, id, theme)} />
-      <Show when={selection()}>{designAction(() => selection()?.current)}</Show></>}>
+    <SettingsSection title={i18n.t('shell.themePicker.title')} actions={<Show when={selection()}>{designAction(() => selection()?.current)}</Show>}>
     <div data-envapp-theme-menu="inline" role="region" aria-label={i18n.t('shell.themePicker.title')}>
+      <ThemeCardGallery active={!!presentation() && !pending()} locale={i18n.locale()} entries={themeStudioEntries().filter(entry => entry.document.mode === activeMode())}
+        fallbackName={({ id, document }) => theme.shellPresetForMode(document.mode)?.name === id ? i18n.t(`shell.themePicker.presets.${BUILT_IN_SHELL_THEME_DEFAULTS[document.mode]}` as EnvAppTranslationKey) : undefined}
+        remove={id => removeClientTheme(config.config.storage.namespace, id, theme)}>
       <ThemePicker mode={theme.theme()} modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: i18n.t(`shell.themePicker.mode.${value}` as EnvAppTranslationKey) }))}
         studio={(() => {
           const selected = selection();
@@ -151,6 +150,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
         modeLabel={i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()} presetLabel={preset => presetLabel(i18n, preset)}
         presetsLabel={i18n.t('shell.themePicker.themesLabel')} pending={pending()} pendingLabel={i18n.t('shell.themePicker.switching')} error={error()}
         onModeChange={value => void selectSource(value as ThemeType)} onPresetChange={preset => void selectPreset(preset)} />
+      </ThemeCardGallery>
     </div>
     </SettingsSection>
   );

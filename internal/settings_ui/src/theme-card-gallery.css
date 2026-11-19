@@ -1,0 +1,17 @@
+[data-theme-card-gallery] { position: relative; min-width: 0; }
+[data-theme-card-gallery] > .redeven-theme-card-remove {
+  position: absolute;
+  top: calc(anchor(top) + 7px);
+  right: calc(anchor(right) + 7px);
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+[data-theme-card-gallery] > .redeven-theme-card-remove:is(:hover, :focus-visible) { color: var(--destructive); }
+@media (pointer: coarse) {
+  [data-theme-card-gallery] > .redeven-theme-card-remove { width: 36px; height: 36px; }
+}
