@@ -1,5 +1,4 @@
 import { FlowerTurnHeader } from './FlowerTurnHeader';
-import { observeFlowerSequenceDisclosure } from './flowerSequenceDisclosure';
 import { createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerSequenceSubscriptions, createFlowerProcessSubscriptions } from './flowerPresentationSubscriptions';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -12,16 +11,10 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import { FlowerToolSequenceContext, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
 import { createFlowerSequenceTokens, createFlowerSequenceTurns, projectFlowerToolSequences, type FlowerToolSequence, type FlowerToolSequenceProjection } from './flowerToolSequences';
-import { createFlowerActivityDisclosureMotion, type FlowerActivityDisclosurePresentation } from './activityDisclosure';
+import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import { createFlowerToolSequenceLayout } from './flowerToolSequenceLayout';
 import { projectFlowerTurnProcess, projectFlowerHistorySections, type FlowerHistorySection, type FlowerTurnProcessProjection } from './flowerTurnPresentation';
 import { createFlowerActivityTitleReveal, FlowerActivityTitleRevealContext } from './flowerActivityTitleReveal';
-
-type PendingSequenceContent = Readonly<{
-  nodeKey: string;
-  motionKey: string;
-  presentation?: Pick<FlowerActivityDisclosurePresentation, 'opacity' | 'transform'>;
-}>;
 
 type TimelineProps = Readonly<{
   thread: FlowerThreadSnapshot | null | undefined;
@@ -244,13 +237,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     return value;
   });
   const sequenceIdentity = (key: string) => JSON.stringify([props.runtimeID, props.thread?.thread_id, 'tools', key]);
-  // Runtime facts keep flowing. Only fresh prose waits for its mounted group's
-  // presentation; the existing motion completion releases it without a timer.
-  const [pendingSequenceContent, setPendingSequenceContent] = createSignal<ReadonlyMap<string, PendingSequenceContent>>(new Map());
-  const releaseMotionContent = (motionKey: string) => setPendingSequenceContent(previous => {
-    if (![...previous.values()].some(owner => owner.motionKey === motionKey)) return previous;
-    return new Map([...previous].filter(([, owner]) => owner.motionKey !== motionKey));
-  });
   const sequenceTokens = createFlowerSequenceTokens(() => props.entries);
   const sequenceTurns = createFlowerSequenceTurns(() => props.thread?.turns ?? []);
   let previousSequences: { threadID?: string; value: FlowerToolSequenceProjection } | undefined;
@@ -271,14 +257,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     }
     if (previous) untrack(() => {
       for (const group of next.groups.values()) {
-        if (previous.groups.get(group.key) === group) continue;
-        // A mounted singleton may become a settled group in the same frame as
-        // its final tool arrives. Let that row mount and claim its title reveal
-        // before the existing automatic-disclosure observer settles the group.
-        if (!previous.groups.has(group.key) && previous.headerKeys.has(group.nodeKeys[0])
-          && sequenceLayout.element(group.nodeKeys[0]) && liveArrival()) {
-          props.choices.observe(sequenceIdentity(group.key), 'manual');
-        }
+        if (previous.groups.has(group.key) || props.choices.manuallyControlled(sequenceIdentity(group.key))) continue;
         const addedKeys = new Set(group.nodeKeys.filter(key => !previous.members.has(key)));
         if (!addedKeys.size) continue;
         const inspectedNodes = [...addedKeys].flatMap(key => {
@@ -292,32 +271,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         }
       }
     });
-    if (next !== previous) untrack(() => {
-      if (previous) sequenceLayout.captureReading(next);
-      const pending = new Map(pendingSequenceContent());
-      const owners = new Set([...next.groups.values()].map(group => group.nodeKeys[0]));
-      for (const [key, owner] of pending) if (!previous || !owners.has(owner.nodeKey)) pending.delete(key);
-      if (previous && liveArrival() && !props.reducedMotion()) {
-        for (const group of next.groups.values()) {
-          const prior = previous.groups.get(group.key);
-          if (prior === group) continue;
-          const waiting = group.followingContentKeys.map(key => pending.get(key)).find(owner => owner?.nodeKey === group.nodeKeys[0]);
-          if (waiting) for (const key of group.followingContentKeys) pending.set(key, waiting);
-          else if (group.followingContentKeys.length && group.followingContentKeys[0] !== prior?.followingContentKeys[0]
-            && group.disclosure === 'automatic' && previous.headerKeys.has(group.nodeKeys[0]) && sequenceLayout.element(group.nodeKeys[0])
-            && props.choices.expanded(sequenceIdentity(group.key), prior?.disclosure ?? 'manual')
-            && !props.choices.manuallyControlled(sequenceIdentity(group.key))) {
-            const owner = { nodeKey: group.nodeKeys[0], motionKey: 'tools:' + group.nodeKeys[0] };
-            for (const key of group.followingContentKeys) pending.set(key, owner);
-            // New prose and folding share one layout owner. Suppress the
-            // independent growth animation while fold geometry is moving.
-            props.scroll.beginAutomaticFold(() => pendingSequenceContent().size > 0 || motions.size > 0);
-          }
-        }
-      }
-      setPendingSequenceContent(old => old.size === pending.size
-        && [...old].every(([key, owner]) => pending.get(key) === owner) ? old : pending);
-    });
+    if (previous && next !== previous) untrack(() => sequenceLayout.captureReading(next));
     previousSequences = { threadID: props.thread?.thread_id, value: next };
     return next;
   });
@@ -325,7 +279,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   createEffect(() => {
     const groups = processes();
     const animate = liveArrival();
-    const pending = pendingSequenceContent();
     titleReveal.revealingEntries();
     const threadID = props.thread?.thread_id;
     const execution = props.thread?.current_execution;
@@ -343,27 +296,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         // Automatic folding must not hide a title that has just arrived.
         if (group.disclosure === 'automatic' && group.processKeys.some(key => revealing.has(key))) continue;
         props.choices.observe(identity(group.turnID), group.disclosure,
-          () => inspectionProtected(group.turnID, group.processKeys, true), () => {
-            preserveReadingAnchor(group.processKeys);
-            // A terminal snapshot folds the enclosing process directly. Hand
-            // the same pending prose to that row instead of first shrinking
-            // its sequence and then abruptly deleting the remaining row.
-            const owners = new Map<string, PendingSequenceContent>();
-            if (pending.size) for (const sequence of sequences().groups.values()) {
-              const nodeKey = sequence.nodeKeys[0];
-              if (!group.processMembers.has(sequence.entryKeys[0])) continue;
-              const viewport = sequenceLayout.element(nodeKey)?.querySelector<HTMLElement>(':scope > .flower-tool-sequence-viewport');
-              // If completion interrupts an existing fold, carry its painted
-              // opacity/transform into the outer owner before settling it.
-              const style = viewport && motions.has('tools:' + nodeKey) ? getComputedStyle(viewport) : undefined;
-              owners.set(nodeKey, { nodeKey, motionKey: sequence.entryKeys[0],
-                ...(style ? { presentation: { opacity: Number(style.opacity), transform: style.transform } } : {}) });
-            }
-            if ([...pending.values()].some(owner => owners.has(owner.nodeKey))) {
-              setPendingSequenceContent(previous => new Map([...previous].map(([key, owner]) =>
-                [key, owners.get(owner.nodeKey) ?? owner])));
-            }
-          }, animate);
+          () => inspectionProtected(group.turnID, group.processKeys, true), () => preserveReadingAnchor(group.processKeys), animate);
       }
     }));
   });
@@ -380,66 +313,34 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const subscribeProcess = createFlowerProcessSubscriptions(processes);
   const subscribeContinuation = createFlowerMembershipSubscriptions(() => sequences().continuingEntries);
   const sequenceContext = {
-    processManuallyExpanded: (turnID: string) => props.choices.manuallyExpanded(identity(turnID)),
     demand: (group: FlowerToolSequence, expanded: boolean) => props.onSequenceDemand?.(group, expanded),
     ...sequenceLayout,
-    subscribeHeader: createFlowerMembershipSubscriptions(() => sequences().headerKeys),
     subscribeProcess,
     subscribe: createFlowerSequenceSubscriptions(sequences),
-    preparing: props.scroll.isPreparing,
-    motionEnabled: (group: FlowerToolSequence) => props.choices.motionEnabled(sequenceIdentity(group.key)),
-    expanded: (group: FlowerToolSequence) => props.choices.expanded(sequenceIdentity(group.key), group.disclosure),
-    manuallyExpanded: (group: FlowerToolSequence) => props.choices.manuallyExpanded(sequenceIdentity(group.key)),
+    expanded: (group: FlowerToolSequence) => props.choices.manuallyExpanded(sequenceIdentity(group.key)),
     toggle: (group: FlowerToolSequence, button: HTMLButtonElement) => {
       props.onDisclosure?.();
       if (group.entryKeys.some(key => nodes.get(key)?.contains(document.activeElement))) button.focus({ preventScroll: true });
-      layoutAnchor = button;
+      const key = sequenceIdentity(group.key);
+      const viewportTop = props.choices.manuallyExpanded(key) ? props.scroll.viewport()?.getBoundingClientRect().top : undefined;
+      const restoreSummary = viewportTop !== undefined && button.getBoundingClientRect().top < viewportTop;
       props.scroll.activateDisclosure(button);
-      props.choices.toggle(sequenceIdentity(group.key), group.disclosure);
+      props.choices.toggle(key, 'automatic');
+      props.scroll.finishDisclosure(button);
+      if (restoreSummary) props.scroll.restoreReadingAnchor(button, viewportTop);
     },
     contentID: (key: string) => `flower-tool-sequence-${encodeURIComponent(`${props.scope}:${threadID()}:${key}`)}`,
-    onLayoutFrame: (key: string, moving: boolean) => {
-      if (moving) motions.add(key);
-      props.scroll.measureAfterLayout();
-    },
-    onMotionEnd: (key: string) => {
-      finishMotion(key);
-      releaseMotionContent(key);
-    },
-    contentPending: (key: string) => pendingSequenceContent().has(key),
-    parentFolding: (group: FlowerToolSequence) => group.followingContentKeys.some(key => {
-      const owner = pendingSequenceContent().get(key);
-      return Boolean(owner && owner.motionKey !== 'tools:' + owner.nodeKey);
-    }),
     processExpanded: (turnID: string, disclosure: Parameters<typeof props.choices.expanded>[1]) => props.choices.expanded(identity(turnID), disclosure),
     copy: () => props.copy,
-    reducedMotion: props.reducedMotion,
   };
   const titleReveal = createFlowerActivityTitleReveal({
     thread: () => props.thread, entries: () => props.entries,
     liveConfirmed: () => Boolean(props.liveConfirmed?.()) && !props.scroll.isPreparing(), reducedMotion: props.reducedMotion,
     restoration: () => props.receipt?.restoration ?? 0,
-    prepareArrival: key => Math.max(sequenceLayout.prepareArrival(key), props.scroll.prepareArrival()),
+    prepareArrival: () => props.scroll.prepareArrival(),
     isVisible: key => {
-      const group = sequences().members.get(key)?.group;
-      return !group || sequenceContext.expanded(group);
-    },
-  });
-  observeFlowerSequenceDisclosure({
-    groups: () => sequences().groups, pending: pendingSequenceContent,
-    revealing: () => titleReveal.revealingEntries(), animate: liveArrival,
-    observe: (group, animate) => {
-      props.choices.observe(sequenceIdentity(group.key), group.disclosure, () => {
-        const inspectedNodes = group.nodeKeys.flatMap(key => {
-          const element = sequenceLayout.element(key);
-          return element ? [element] : [];
-        });
-        const turnID = processes().rows.get(group.entryKeys[0])?.turnID ?? '';
-        return inspectionProtected(turnID, group.entryKeys, true, inspectedNodes);
-      }, () => preserveReadingAnchor(group.entryKeys), animate);
-      if (props.choices.expanded(sequenceIdentity(group.key), group.disclosure) && !motions.has('tools:' + group.nodeKeys[0])) {
-        releaseMotionContent('tools:' + group.nodeKeys[0]);
-      }
+      const member = sequences().members.get(key);
+      return !member || member.active || sequenceContext.expanded(member.group);
     },
   });
   const row = (key: string, entry: Accessor<FlowerTimelineEntry>) => {
@@ -476,27 +377,11 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       reducedMotion: rowReducedMotion,
       closeDurationMs: 260,
       closeEasing: 'cubic-bezier(0.32, 0, 0.2, 1)',
-      closePresentation: current => {
-        const prior = [...pendingSequenceContent().values()].find(owner => owner.motionKey === key)?.presentation;
-        return prior ? { ...current, opacity: current.opacity * prior.opacity, transform: prior.transform } : current;
-      },
       onLayoutFrame: () => {
         if (motion.state() === 'opening' || motion.state() === 'closing') motions.add(key);
         props.scroll.measureAfterLayout();
       },
-      onMotionEnd: () => {
-        // Explicit reopening also retains the still-visible nested sequences;
-        // their deferred automatic default must not start another fold after
-        // prose has been released into the user's reading position.
-        if (expanded() && pendingSequenceContent().size) for (const sequence of sequences().groups.values()) {
-          if (sequence.entryKeys[0] !== key || !sequence.followingContentKeys.some(content =>
-            pendingSequenceContent().get(content)?.motionKey === key)) continue;
-          props.choices.observe(sequenceIdentity(sequence.key), 'manual');
-          props.choices.reveal(sequenceIdentity(sequence.key));
-        }
-        finishMotion(key);
-        releaseMotionContent(key);
-      },
+      onMotionEnd: () => finishMotion(key),
     });
     const toggle = (button: HTMLButtonElement) => {
       const current = group();
@@ -511,7 +396,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       props.choices.toggle(identity(current.turnID), current.disclosure);
       setRetainedRows(previous => new Set([...previous].filter(key => !current.processMembers.has(key))));
     };
-    onCleanup(() => { nodes.delete(key); motions.delete(key); releaseMotionContent(key); });
+    onCleanup(() => { nodes.delete(key); motions.delete(key); });
     // Retain inspected content while folded: reopening must preserve nested
     // disclosure choices, selections and the internal reading offset.
     const [contentMounted, setContentMounted] = createSignal(untrack(expanded));

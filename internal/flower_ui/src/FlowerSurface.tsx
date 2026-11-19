@@ -71,7 +71,7 @@ import { readPresentationValue, retainEqualValue, retainKeyedItems } from './pre
 import { WebSearchActivity } from './WebSearchActivity';
 import type { Accessor, Component, JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { For, Match, Show, Suspense, Switch, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack, useContext } from 'solid-js';
+import { For, Match, Show, Suspense, Switch, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
 import { cn, useMobileLayout, createAdaptiveSidebar, createRetainedContent } from '@floegence/floe-webapp-core';
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
@@ -119,7 +119,7 @@ import { FlowerContextCompactionDivider } from './chat/FlowerContextCompactionDi
 import { compactionDividerDetail } from './chat/flowerContextPresentation';
 import { SubagentAvatar } from './SubagentAvatar';
 import { SubagentAvatarStack } from './SubagentAvatarStack';
-import { FlowerToolSequenceContext, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
+import { FlowerToolSequenceNode } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { FlowerTurnError } from './FlowerTurnError';
@@ -13214,11 +13214,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 let shell!: HTMLDivElement;
                 const [thinkingElement, setThinkingElement] = createSignal<HTMLDivElement>();
                 const isThinking = createMemo(() => contentBlock().block_type === 'thinking');
-                const sequence = useContext(FlowerToolSequenceContext);
-                const pendingSequence = createMemo(() => !isThinking() && Boolean(sequence?.contentPending(contentBlock().key)));
-                // Only a block actually held by a fold gets transition styles;
-                // ordinary streamed/history messages stay on their existing path.
-                const sequenceArrival = createMemo(previous => previous || pendingSequence(), false);
                 // Sequence placement moves thinking out of its original shell.
                 // Observe the same displayed node across grouping and folding.
                 const readElement = () => isThinking() ? thinkingElement() : shell;
@@ -13273,8 +13268,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   const controller = readController();
                   if (controller) untrack(() => loadHistoryItem(tid, itemID, controller.signal, viewportScope, contentBlock().block_type === 'thinking' ? 'interactive' : undefined));
                 });
-                return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined} data-flower-sequence-arrival={sequenceArrival() ? '' : undefined} data-flower-sequence-pending={pendingSequence() ? '' : undefined}
-                  inert={pendingSequence()} aria-hidden={pendingSequence() ? 'true' : undefined}><div class="flower-history-message-content">
+                return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
                   {messageContentBubble(message, contentBlock, streaming, showCopyAction, copyText, thread, media, viewportScope, setThinkingElement)}
                   <Show when={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
                     {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}

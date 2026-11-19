@@ -21,23 +21,19 @@ Exact boundaries/items/events are required for counts; otherwise generic label w
 
 Draft reads and edit receipt lookups have distinct localized activity titles. Consecutive failed canvas reads with the same recorded validation cause form a separately expandable sequence; exact complete repetitions can fold while the turn is live. Different causes, unclassified errors and other tools do not join it. No matching on error text or hidden-body reads.
 
-History settles statically; only live admitted arrivals fold after placement. Outer folds skip inner placement. Runtime/thread/tool keys preserve choices through reconnect/navigation until refresh. Focus/selection/gestures/details/away-tail protect open content but never reopen closed; one observer/group.
+Sequences start collapsed. A persistent statistics button precedes the rows. Below it, the collapsed view shows only active calls (including argument previews and scoped waits) and live thinking, in canonical order. As soon as the last active row settles only the summary remains, even before prose or turn completion. Receiving prose does not wait for a sequence transition.
 
-Live fold 260 ms to 2 rem/2.75 rem coarse; summary fades last 100 ms after 140 ms. Pending prose stays mounted/inert/hidden then reveals in 160 ms. No delivery delay or wait for historical/existing/inspected/navigation/reduced-motion prose. Settle title first; outer terminal fold owns inner interrupted opacity/geometry. One prose map, single measurement; reversal preserves choice, disposal/reduced motion release. No per-tool timers or reactive frames.
-
-Closed mounts shell/summary; first open mounts bodies, later folds retain inert content, new closed items wait. Borrow first-node DOM retaining focus/selection. Only structural/status/choice changes reproject. Visible open sealed thinking uses displayed body locator in shared two-slot priority queue; unopened tools read and mount nothing.
+Explicit expansion reveals every member inline in the transcript; individual details retain their own disclosures. Runtime/thread/tool keys preserve choices across updates and navigation. Unseen inactive rows mount on first inspection; later folds retain hidden, inert details. Visible thinking uses its displayed body locator in the shared two-slot priority queue.
 
 ## Progressive completion
 
-Explicit opening alone completes boundaries. Transfer anchor/focus/detail before paint if first node changes; reopen at latest tools. Immutable pages cannot replace newer facts; mutable members join bounded tail. Fence thread/connection/navigation/document. Collapse fences publication; abort-ignoring transport retains slot until settlement. Sample finite tail once; exhausted empty ends, no progress fails, slow connected reads remain. Parent receipts reuse interval events, not hidden bodies.
+Explicit opening alone completes boundaries. Transfer anchor/focus/detail before paint if the first node changes. Immutable pages cannot replace newer facts; mutable members join the bounded tail. Fence thread/connection/navigation/document. Collapse fences publication; abort-ignoring transport retains its slot until settlement. Parent receipts reuse interval events, not hidden bodies.
 
 ## Geometry and input
 
-Align 13 px/18 px labels/icons/progress with prose and fixed gutter. Full-row target follows text with time/chevron; CSS clamps only long text. One external bracket/button (24 px/44 px coarse), folded summary button, no row connectors. Rows 2 rem/2.75 rem; cap sequence at eight rows/65% transcript and thinking at 20 rem/45% viewport; short content natural. Thin native scrollbars and keyboard.
+The same full-width keyboard-accessible summary opens and closes the group. Its tinted row emphasizes the total, separates secondary status counts and keeps the directional chevron at the trailing edge. Live and expanded detail rows align one level in, below the total. The expanded guide runs from the summary icon column to a final elbow; its 1.5 rem hit area (2.75 rem on touch) never overlaps row controls. Folding from deep in a list brings the summary back into view. Opening fades the body once and rotates the chevron without animating row geometry; reduced motion uses immediate states.
 
-Opening a tool holds its title at the same screen position. Details grow below; the inner sequence anchors the title and the outer transcript anchors the sequence, even if it only starts overflowing on expansion. Inspecting a tool pauses follow through late output. Opening the whole sequence still reveals its latest tool.
-
-Native nested scroll chains at edges; upward input pauses, actual bottom resumes. Zoom/canceled/contained stays local and editors own input. Shared controller separates native and layout changes; explicit open positions before paint, navigation waits. Collapse focuses trigger, retains thinking offset. [Motion](flower-activity-interaction.md#thinking-and-motion) owns arrivals; [turns](flower-turn-process-disclosure.md) automatic anchors. Expose visible IDs/counts, not folded gaps. Both hosts support narrow/touch/focus/reduced-motion/forced-colors.
+Use 13 px/18 px row labels and 2 rem rows (2.75 rem for coarse pointers). Expanded sequences have no height, item or nested scrolling limit. Thinking bodies remain independently bounded at 20 rem/45% viewport. Native detail scrolling chains to the transcript at its edges. Both hosts support narrow/touch/focus/reduced-motion/forced-colors.
 
 # Boundaries
 

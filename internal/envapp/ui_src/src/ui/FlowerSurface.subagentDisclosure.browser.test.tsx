@@ -213,9 +213,14 @@ describe('Subagent inline capsules', () => {
     const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), loadActivityValue, loadSubagentDetail: loadDetail,
       listThreads: vi.fn(async () => [projected]), loadThread: vi.fn(async () => ({ thread: projected, current })),
     }, { focusThreadRequest: { request_id: 'focus-batch', thread_id: parentID } });
-    runtime.style.height = '850px';
+    runtime.style.height = '480px';
+    await waitFor(() => Boolean(runtime.querySelector(".flower-tool-sequence-toggle")));
+    runtime.querySelector<HTMLButtonElement>(".flower-tool-sequence-toggle")!.click();
+    const body = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    body.dispatchEvent(new WheelEvent('wheel', { deltaY: body.scrollHeight, bubbles: true }));
+    body.scrollTop = body.scrollHeight;
+    body.dispatchEvent(new Event('scroll'));
     await waitFor(() => loadActivityValue.mock.calls.filter(call => call[1].path === '/payload/targets/0').length === 2);
-    const body = runtime.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
     body.dispatchEvent(new WheelEvent('wheel', { deltaY: -24 }));
     body.scrollTop -= 24;

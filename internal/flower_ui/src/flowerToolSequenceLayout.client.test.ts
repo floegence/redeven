@@ -12,27 +12,27 @@ afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren();
 const group = (key: string, nodeKeys = [key, key + '-child']): FlowerToolSequence => ({
   key, nodeKeys, entryKeys: nodeKeys, countsComplete: true, missingBefore: false, missingAfter: false,
   toolCount: nodeKeys.length, failedCount: 0, uncertainCount: 0, failedSubagentEventCount: 0,
-  subagentEventCount: 0, runningCount: 0, disclosure: 'automatic', followingContentKeys: [],
+  subagentEventCount: 0, runningCount: 0,
 });
 const project = (groups: FlowerToolSequence[]): FlowerToolSequenceProjection => ({
   groups: new Map(groups.map(value => [value.key, value])),
   members: new Map(groups.flatMap(value => value.nodeKeys.map((key, index) => [key,
-    { group: value, first: index === 0, last: index === value.nodeKeys.length - 1 }] as const))),
-  continuingEntries: new Set(), headerKeys: new Set(),
+    { group: value, first: index === 0, last: index === value.nodeKeys.length - 1, active: false }] as const))),
+  continuingEntries: new Set(),
 });
 const fixture = (groups: FlowerToolSequence[]) => {
   const [projection, setProjection] = createSignal(project(groups));
   const transferReadingAnchor = vi.fn();
   let dispose!: () => void;
   const layout = createRoot(stop => { dispose = stop; return createFlowerToolSequenceLayout(projection,
-    { transferReadingAnchor } as unknown as FlowerScrollTailController); });
+    { transferReadingAnchor, measureAfterLayout: vi.fn() } as unknown as FlowerScrollTailController); });
   const elements = new Map<string, FlowerToolSequenceElement>();
   const removals = new Map<string, () => void>();
   const register = (key: string) => {
     const slot = document.createElement('div'), node = document.createElement('div'), body = document.createElement('div');
     node.dataset.flowerToolRowIdentity = key;
     node.append(body); slot.append(node); document.body.append(slot);
-    const element = { slot, node, body, prepareArrival: () => 0, prepareDestination: () => true, restore: vi.fn() };
+    const element = { slot, node, body };
     elements.set(key, element); removals.set(key, layout.register(key, element));
     return element;
   };
@@ -108,7 +108,6 @@ it('transfers the reading anchor when prepend changes the first mounted row', as
     const prefix = value.register('prefix');
     await Promise.resolve();
     expect(value.transferReadingAnchor).toHaveBeenCalledExactlyOnceWith(old.body, prefix.body, 30);
-    expect(prefix.restore).toHaveBeenCalledExactlyOnceWith(undefined, 0, 41);
     expect([...prefix.body.children].map(node => (node as HTMLElement).dataset.flowerToolRowIdentity)).toEqual(['a', 'b']);
   } finally { value.dispose(); }
 });

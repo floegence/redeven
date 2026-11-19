@@ -65,13 +65,13 @@ async function mount(initial = [tool('history', 'success')], child = false, body
     root.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
-    await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-detail="open"] [data-flower-activity-item-id]')));
+    await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-detail="open"] :is([data-flower-activity-item-id], .flower-tool-sequence-toggle)')));
     surface = document.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]')!;
     const window = surface.closest<HTMLElement>('[data-floe-geometry-surface="floating-window"]')!;
     await waitFor(() => window.dataset.floatingPresence === 'open');
     await Promise.all(window.getAnimations().map(animation => animation.finished));
   }
-  await waitFor(() => Boolean(surface.querySelector(initial.length ? '[data-flower-activity-item-id]' : '.flower-turn-timeline')));
+  await waitFor(() => Boolean(surface.querySelector(initial.length ? '[data-flower-activity-item-id], .flower-tool-sequence-toggle' : '.flower-turn-timeline')));
   await waitFor(() => root.querySelector('.flower-chat-transcript')?.getAttribute('data-flower-tail-preparing') !== 'true');
   return { root: surface, parentRoot: root, loadChild, delayChildRead(items: FlowerRuntimeCurrentItem[]) {
     latest = current(items, latest.view_version + 1);
@@ -196,26 +196,23 @@ it.each([[2, false], [24, false], [2, true], [24, true]] as const)('positions co
   const viewport = root.querySelector<HTMLElement>(child ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript')!;
   const parentViewport = parentRoot.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const parentTop = parentViewport.scrollTop;
-  const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
   await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
-  const samples: { outerGap: number; innerGap: number; bottom: number; visibleBottom: number }[] = [];
+  const samples: { outerGap: number; bottom: number; visibleBottom: number }[] = [];
   const positions: number[] = [];
   const prematurePaint: number[] = [];
   let frame = 0;
   const sample = () => {
     const label = title(root, 'arrival');
     if (label) {
-      positions.push(viewport.scrollTop + sequence.scrollTop);
-      if (viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 1
-        || sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop > 1) {
+      positions.push(viewport.scrollTop);
+      if (viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 1) {
         prematurePaint.push(Number(getComputedStyle(label.closest('.flower-activity-inline-line')!).opacity));
       }
     }
     if (label && reveals(label).some(animation => Number(animation.effect?.getComputedTiming().progress) > 0)) {
       samples.push({ outerGap: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
-        innerGap: sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop,
         bottom: label.getBoundingClientRect().bottom,
-        visibleBottom: Math.min(viewport.getBoundingClientRect().bottom, sequence.getBoundingClientRect().bottom) });
+        visibleBottom: viewport.getBoundingClientRect().bottom });
     }
     frame = requestAnimationFrame(sample);
   };
@@ -226,15 +223,15 @@ it.each([[2, false], [24, false], [2, true], [24, true]] as const)('positions co
     await waitFor(() => samples.length >= 3);
     expect(new Set(positions.map(position => Math.round(position))).size, 'new tool rows should enter through a smooth upward scroll').toBeGreaterThan(2);
     expect(prematurePaint.every(opacity => opacity === 0)).toBe(true);
-    expect(samples.every(sample => sample.outerGap <= 1 && sample.innerGap <= 1 && sample.bottom <= sample.visibleBottom + 1), JSON.stringify(samples)).toBe(true);
+    expect(samples.every(sample => sample.outerGap <= 1 && sample.bottom <= sample.visibleBottom + 1), JSON.stringify(samples)).toBe(true);
     if (child) expect(parentViewport.scrollTop).toBe(parentTop);
   } finally { cancelAnimationFrame(frame); }
 });
 
-it('retargets consecutive arrivals during motion and respects manual reading in the sequence', async () => {
-  const items = Array.from({ length: 24 }, (_, index) => tool(`history-${index}`, 'success'));
+it('retargets consecutive arrivals during motion and respects manual reading in the transcript', async () => {
+  const items = Array.from({ length: 24 }, (_, index) => tool(`history-${index}`));
   const { root, push } = await mount(items);
-  const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
+  const sequence = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const initialTop = sequence.scrollTop;
   push([...items, tool('first')]);
   await waitFor(() => sequence.scrollTop > initialTop && sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop > 1);
@@ -245,8 +242,8 @@ it('retargets consecutive arrivals during motion and respects manual reading in 
   const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number }) => Promise<unknown> };
   push([...items, tool('first'), tool('second'), tool('third')]);
   await waitFor(() => Boolean(title(root, 'third')));
-  await wheel.wheelScrollRegion({ regionSelector: '.flower-tool-sequence-scroll', deltaY: -120 });
-  await waitFor(() => sequence.hasAttribute('data-flower-reading-paused'));
+  await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -120 });
+  await waitFor(() => sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop > 20);
   const readingTop = sequence.scrollTop;
   push([...items, tool('first'), tool('second'), tool('third'), tool('fourth')]);
   await waitFor(() => Boolean(title(root, 'fourth')));
@@ -254,18 +251,15 @@ it('retargets consecutive arrivals during motion and respects manual reading in 
   expect(sequence.scrollTop).toBe(readingTop);
 });
 
-it('keeps a quickly completed tool hidden until its arrival scroll has made room', async () => {
+it('hides a quickly completed tool even during its arrival', async () => {
   const items = Array.from({ length: 24 }, (_, index) => tool(`history-${index}`, 'success'));
   const { root, push } = await mount(items);
-  const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
   push([...items, tool('fast')]);
   await waitFor(() => Boolean(title(root, 'fast')));
   push([...items, tool('fast', 'success')]);
   await waitFor(() => row(root, 'fast').dataset.flowerActivityStatus === 'success');
-  expect(sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop).toBeGreaterThan(1);
-  expect(getComputedStyle(title(root, 'fast')!.closest('.flower-activity-inline-line')!).opacity).toBe('0');
-  await expect.poll(() => sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop).toBeLessThanOrEqual(1);
-  await expect.poll(() => getComputedStyle(title(root, 'fast')!.closest('.flower-activity-inline-line')!).opacity).toBe('1');
+  expect(row(root, 'fast').getBoundingClientRect().height).toBe(0);
+  expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toBe('25 tool calls');
 });
 
 it.each([false, true])('keeps web fetch titles revealing through routine current-view updates (child=%s)', async child => {
@@ -328,29 +322,19 @@ it('starts tool shimmer only after the complete title reveal', async () => {
   expect(title(root, 'running')!.hasAttribute('data-floe-progress-shimmer')).toBe(false);
 });
 
-it('reveals tools first received in the completed runtime snapshot', async () => {
+it('does not replay tools first received in the completed runtime snapshot', async () => {
   const { root, push } = await mount();
   push([tool('history', 'success'), tool('instant', 'success')], [], true);
-  await waitFor(() => Boolean(title(root, 'instant')));
-  const label = title(root, 'instant')!;
-  expect(reveals(label)).toHaveLength(1);
-  expect(label.hasAttribute('data-floe-progress-shimmer')).toBe(false);
-  await Promise.all(reveals(label).map(animation => animation.finished));
-  expect(label.textContent).toContain(titleText);
+  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent === '2 tool calls');
+  expect(title(root, 'instant')).toBeUndefined();
 });
 
-it.each([false, true])('preserves visible typing when tools and the final answer arrive together (child=%s)', async child => {
+it.each([false, true])('presents the final answer without replaying completed titles (child=%s)', async child => {
   const { root, push } = await mount(undefined, child);
   push([tool('history', 'success'), tool('last', 'success'), { id: 'final', kind: 'assistant',
     turn_id: 'turn', run_id: 'run', ordinal: 3, text: 'Completed the search.' }], [], true);
   await waitFor(() => root.textContent!.includes('Completed the search.'));
-  const label = title(root, 'last')!;
-  expect(label).toBeDefined();
-  expect(reveals(label)).toHaveLength(1);
-  expect(label.closest('[inert]')).toBeNull();
-  await Promise.all(reveals(label).map(animation => animation.finished));
-  expect(label.textContent).toContain(titleText);
-  expect(label.hasAttribute('data-floe-progress-shimmer')).toBe(false);
+  expect(title(root, 'last')).toBeUndefined();
   await waitFor(() => Boolean(root.querySelector('.flower-turn-summary-button')));
   await expect.poll(() => root.querySelector('.flower-turn-summary-button')?.getAttribute('aria-expanded')).toBe('false');
 });
@@ -371,6 +355,7 @@ it('allows manual folding during typing while deferring automatic completion fol
   push([tool('history', 'success'), tool('last')]);
   await waitFor(() => Boolean(title(root, 'last')));
   const label = title(root, 'last')!;
+  root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
   const animation = reveals(label)[0];
   expect(animation).toBeDefined();
   animation.pause();
@@ -401,7 +386,7 @@ it('shows new rows immediately at the tail when reduced motion is already enable
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
   const items = Array.from({ length: 24 }, (_, index) => tool(`history-${index}`, 'success'));
   const { root, push } = await mount(items);
-  const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
+  const sequence = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
   push([...items, tool('static')]);
   await waitFor(() => Boolean(title(root, 'static')));
   await expect.poll(() => sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop).toBeLessThanOrEqual(1);
@@ -443,6 +428,7 @@ it('reveals fresh titles concurrently within 360ms while keeping full text, geom
   });
   push(items.map(item => tool(item.id, 'success')));
   await waitFor(() => row(root, 'new-7').dataset.flowerActivityStatus === 'success');
+  root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
   const button = row(root, 'new-7').querySelector<HTMLButtonElement>('button')!;
   button.click();
   expect(button.getAttribute('aria-expanded')).toBe('true');
@@ -487,14 +473,14 @@ it('reveals a new thinking label and presents failures immediately', async () =>
   const { root, push } = await mount();
   push([tool('history', 'success'), { id: 'thinking', kind: 'thinking', text: 'Consider the results.',
     live: true, turn_id: 'turn', run_id: 'run', ordinal: 2 }, tool('failed', 'error')]);
-  await waitFor(() => Boolean(title(root, 'failed')));
+  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent?.includes('1 failed') === true);
   const thinking = root.querySelector<HTMLElement>('.flower-thinking-toggle .flower-activity-inline-title')!;
   expect(reveals(thinking)).toHaveLength(1);
   expect(thinking.hasAttribute('data-floe-progress-shimmer')).toBe(false);
   const animation = reveals(thinking)[0];
   animation.finish();
   await expect.poll(() => thinking.getAttribute('data-floe-progress-shimmer')).toBe('text');
-  expect(row(root, 'failed').dataset.flowerActivityStatus).toBe('error');
+  expect(row(root, 'failed')).toBeNull();
 });
 
 it('types the first thinking label in an otherwise empty active conversation before shimmering', async () => {
@@ -510,8 +496,10 @@ it('types the first thinking label in an otherwise empty active conversation bef
 });
 
 it('reveals every fast result in a burst without eviction or queued delays', async () => {
-  const { root, push } = await mount();
-  push([tool('history', 'success'), ...Array.from({ length: 40 }, (_, i) => tool(`burst-${i}`, 'success'))]);
+  const initial = [tool('history', 'success'), tool('previous', 'success')];
+  const { root, push } = await mount(initial);
+  root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
+  push([...initial, ...Array.from({ length: 40 }, (_, i) => tool(`burst-${i}`, 'success'))]);
   await waitFor(() => Boolean(title(root, 'burst-39')));
   const labels = Array.from({ length: 40 }, (_, i) => title(root, `burst-${i}`)!);
   expect(labels.every(label => label.textContent!.includes(titleText))).toBe(true);
@@ -587,9 +575,8 @@ it('keeps newly received hidden rows static when their sequence is reopened', as
   push([tool('history', 'success'), tool('fresh')]);
   await waitFor(() => Boolean(title(root, 'fresh')));
   const group = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
-  group.click();
-  await waitFor(() => root.querySelector('.flower-tool-sequence-viewport')?.getAttribute('data-state') === 'closed');
-  push([tool('history', 'success'), tool('fresh'), tool('hidden')]);
+  expect(group.getAttribute('aria-expanded')).toBe('false');
+  push([tool('history', 'success'), tool('fresh'), tool('hidden', 'success')]);
   await waitFor(() => group.getAttribute('aria-controls')?.split(' ').length === 3);
   expect(title(root, 'hidden')).toBeUndefined();
   group.click();
@@ -642,7 +629,7 @@ it.each([
   await waitFor(() => Boolean(title(root, 'was-running')) && root.querySelector('.flower-chat-transcript')?.getAttribute('data-flower-tail-preparing') !== 'true');
   if (manual) {
     const toggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
-    toggle.click(); toggle.click();
+    toggle.click();
     await waitFor(() => root.querySelector('.flower-tool-sequence-node')?.getAttribute('data-state') === 'open');
   }
   root.querySelector<HTMLButtonElement>('[data-thread-id="peer"] button')!.click();

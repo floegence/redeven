@@ -805,10 +805,10 @@ describe('continuous history navigation', () => {
     const range = document.createRange(); range.selectNodeContents(selected);
     document.getSelection()!.removeAllRanges(); document.getSelection()!.addRange(range);
     const selectedText = document.getSelection()!.toString();
-    const inner = group.closest('.flower-tool-sequence-node')!.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    inner.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, bubbles: true }));
+    inspected!.scrollIntoView({ block: "center" });
+    viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const inspectedTop = inspected!.getBoundingClientRect().top;
-    const innerTop = inner.getBoundingClientRect().top;
     expect(root.querySelector('.flower-history-gap-button')).toBeNull();
     await waitFor(() => Boolean(root.querySelector('.flower-history-loading-notice')));
     expect(root.querySelectorAll('.flower-history-loading-notice')).toHaveLength(1);
@@ -831,9 +831,7 @@ describe('continuous history navigation', () => {
     cancelAnimationFrame(sampleFrame);
     expect(Math.max(...visualOffsets)).toBeLessThanOrEqual(1);
     await waitFor(() => !root.querySelector('.flower-history-loading-notice'));
-    const currentInner = group.closest('.flower-tool-sequence-node')!.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
     expect(Math.abs(inspected!.getBoundingClientRect().top - inspectedTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(currentInner.getBoundingClientRect().top - innerTop)).toBeLessThanOrEqual(1);
     expect(pages.mock.calls.length).toBeLessThanOrEqual(18);
     expect(new Set(pages.mock.calls.map(([, input]) => input.direction + ':' + input.anchor_id)).size).toBe(pages.mock.calls.length);
     expect(document.activeElement).toBe(focused);

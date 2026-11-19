@@ -73,26 +73,43 @@ const group = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>
   ?? row(root, id).closest<HTMLElement>('.flower-tool-sequence-node')!;
 const toggle = (root: HTMLElement, id: string) => group(root, id).querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
 const collapsed = (root: HTMLElement, id: string) => group(root, id).querySelector('.flower-tool-sequence-viewport')!.getAttribute('aria-hidden') === 'true';
-function expectSharedRailBetweenNodes(previousNode: HTMLElement, nextNode: HTMLElement) {
-  const owner = previousNode.closest<HTMLElement>('[data-flower-sequence-start="true"]')!;
-  expect(nextNode.closest('[data-flower-sequence-start="true"]')).toBe(owner);
-  const rail = owner.querySelector<HTMLElement>('.flower-tool-sequence-rail')!;
-  const bounds = rail.getBoundingClientRect();
-  const body = owner.querySelector('.flower-tool-sequence-scroll')!.getBoundingClientRect();
-  expect(bounds.right).toBeLessThanOrEqual(body.left);
-  expect(bounds.top).toBe(body.top);
-  expect(bounds.bottom).toBe(body.bottom);
-  expect(getComputedStyle(rail, '::before').borderLeftWidth).toBe('1px');
-  for (const node of [previousNode, nextNode]) {
-    expect(getComputedStyle(node.querySelector('.flower-tool-sequence-content')!, '::after').content).toBe('none');
-  }
-}
-function expectSharedRailBetween(root: HTMLElement, previousID: string, nextID: string) {
-  expectSharedRailBetweenNodes(group(root, previousID), group(root, nextID));
+const openGroup = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')?.click();
+async function readToEnd(root: HTMLElement) {
+  const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  await (commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number }) => Promise<unknown> })
+    .wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: viewport.scrollHeight });
+  await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
 }
 afterEach(async () => { await media.emulateTouchInput(false); document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
 describe('consecutive tools in the shared Flower surface', () => {
+  it('shows only active rows until opened, then shows the whole list under its summary', async () => {
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    const done = Array.from({ length: 20 }, (_, index) => tool(`done-${index}`));
+    const thought = item('thought', 'thinking', 'Thinking about the results');
+    const { root, push } = await mount([...done, tool('one', 'running'), tool('two', 'running'), { ...thought, live: true }]);
+    const header = toggle(root, 'done-0');
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    const visibleTools = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')]
+      .filter(element => element.getBoundingClientRect().height > 0).map(element => element.dataset.flowerActivityItemId);
+    expect(visibleTools()).toEqual(['one', 'two']);
+    expect(root.querySelector('.flower-thinking-toggle')?.getBoundingClientRect().height).toBeGreaterThan(0);
+    push([...done, tool('one'), tool('two', 'error'), thought]);
+    await waitFor(() => header.textContent?.includes('1 failed') === true);
+    expect(visibleTools()).toEqual([]);
+    expect(root.querySelector('.flower-thinking-toggle')?.getBoundingClientRect().height ?? 0).toBe(0);
+    expect(header.textContent).toBe('22 tool calls1 failed');
+    await userEvent.click(header);
+    await waitFor(() => visibleTools().length === 22);
+    const summary = header.querySelector('.flower-tool-sequence-summary')!;
+    expect(getComputedStyle(summary).opacity).toBe('1');
+    expect(summary.getBoundingClientRect().bottom).toBeLessThanOrEqual(row(root, 'done-0').getBoundingClientRect().top + 1);
+    const body = group(root, 'done-0').querySelector<HTMLElement>('.flower-tool-sequence-body')!;
+    expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight + 1);
+    expect(row(root, 'two').getBoundingClientRect().bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom + 1);
+    await userEvent.click(header);
+    expect(visibleTools()).toEqual([]);
+  });
   it('folds repeated canvas read failures and discloses individual calls beside the edit receipt', async () => {
     await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
     const canvas = (id: string, receipt = false) => {
@@ -144,7 +161,6 @@ describe('consecutive tools in the shared Flower surface', () => {
       expect(button.getAttribute('aria-label')).not.toMatch(/thinking|思考/i);
     };
     assertSummary();
-    await userEvent.click(button);
     await waitFor(() => group(root, 'summary-first').dataset.state === 'closed');
     for (const width of [1280, 390]) {
       await page.viewport(width, 900);
@@ -156,6 +172,11 @@ describe('consecutive tools in the shared Flower surface', () => {
     }
     await userEvent.click(button);
     await waitFor(() => group(root, 'summary-first').dataset.state === 'open');
+    if (locale === 'zh-CN' && import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
+      await page.viewport(1280, 900);
+      await Promise.all(group(root, 'summary-first').getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+      await page.screenshot({ element: root.querySelector<HTMLElement>('.flower-chat-transcript')!, path: '__screenshots__/flower-sequence-open-zh.png' });
+    }
     const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
     thinking.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
     await waitFor(() => thinking.querySelector('.flower-thinking-content')?.textContent?.includes('Keep the reasoning available.') === true);
@@ -243,331 +264,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: '__screenshots__/flower-browser-clean-' + locale + '.png' });
   });
 
-  it.each([false, true])('crossfades into the shared summary without a cut (touch=%s)', async touch => {
-    await media.emulateTouchInput(touch);
-    const calls = Array.from({ length: 24 }, (_, i) => tool('handoff-' + i));
-    const { root, push } = await mount(calls);
-    const node = group(root, 'handoff-0');
-    const viewport = node.querySelector<HTMLElement>('.flower-tool-sequence-viewport')!;
-    const label = node.querySelector<HTMLElement>('.flower-tool-sequence-summary')!;
-    push([...calls, { ...item('handoff-prose', 'assistant', 'A gentle handoff.'), live: true }]);
-    await waitFor(() => node.dataset.state === 'closing');
-    const animation = viewport.getAnimations().find(value =>
-      (value.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))!;
-    animation.pause();
-    try {
-      const frames = (animation.effect as KeyframeEffect).getKeyframes();
-      expect(Number.parseFloat(String(frames.at(-1)!.height))).toBe(touch ? 44 : 32);
-      const duration = Number(animation.effect!.getTiming().duration);
-      const samples: { progress: number; opacity: number; clipped: boolean; height: number }[] = [];
-      for (const progress of [0, 0.5, 0.75, 0.95]) {
-        for (const active of node.getAnimations({ subtree: true })) {
-          active.pause();
-          active.currentTime = Number(active.effect!.getComputedTiming().endTime) * progress;
-        }
-        animation.currentTime = duration * progress;
-        await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-        const style = getComputedStyle(label);
-        if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: '__screenshots__/flower-handoff-' + String(touch) + '-' + progress + '.png' });
-        samples.push({ progress, opacity: Number(style.opacity),
-          clipped: style.clipPath !== 'none' || label.getBoundingClientRect().width <= 1,
-          height: node.getBoundingClientRect().height });
-      }
-      expect(samples[0].opacity).toBe(0);
-      expect(samples.some(sample => !sample.clipped && sample.opacity > 0.05 && sample.opacity < 0.95), JSON.stringify(samples)).toBe(true);
-      expect(samples.at(-1)!.opacity).toBeGreaterThan(0.95);
-      expect(samples.every(sample => sample.height >= (touch ? 44 : 32))).toBe(true);
-    } finally { for (const active of node.getAnimations({ subtree: true })) active.play(); }
-    await waitFor(() => node.dataset.state === 'closed');
-  });
-
-  it.each([false, true])('finishes one automatic fold before revealing prose (terminal=%s)', async terminal => {
-    const calls = Array.from({ length: 24 }, (_, i) => tool('ordered-' + i));
-    const { root, push } = await mount(calls);
-    const node = group(root, 'ordered-0');
-    const viewport = terminal ? node.closest('.flower-turn-row')!.querySelector<HTMLElement>(':scope > .flower-turn-row-viewport')!
-      : node.querySelector<HTMLElement>('.flower-tool-sequence-viewport')!;
-    const before = viewport.getBoundingClientRect().height;
-    const prose = { ...item('ordered-prose', 'assistant', 'A result that must not jump.'), live: !terminal };
-    const samples: { state: string | undefined; height: number; visible: boolean; top?: number; opacity: number; animations: number }[] = [];
-    push([...calls, prose], [], terminal);
-    for (let frame = 0; frame < 36; frame++) {
-      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      const text = root.querySelector<HTMLElement>('[data-flower-message-id="ordered-prose"] .flower-message-bubble');
-      samples.push({ state: viewport.dataset.state, height: viewport.getBoundingClientRect().height,
-        visible: Boolean(text?.checkVisibility({ visibilityProperty: true })),
-        top: text?.getBoundingClientRect().top,
-        opacity: text ? Number(getComputedStyle(text.closest('.flower-history-message')!).opacity) : 0,
-        animations: viewport.getAnimations({ subtree: true }).filter(animation =>
-          (animation.effect as KeyframeEffect).getKeyframes().some(keyframe => 'height' in keyframe)).length });
-    }
-    expect(samples.some(sample => sample.state === 'closing' && sample.height > 0 && sample.height < before), JSON.stringify(samples)).toBe(true);
-    expect(samples.filter(sample => sample.state !== 'closed').every(sample => !sample.visible), JSON.stringify(samples)).toBe(true);
-    expect(Math.max(...samples.map(sample => sample.animations))).toBe(1);
-    expect(samples.at(-1)).toMatchObject({ state: 'closed', visible: true, opacity: 1 });
-    expect(samples.some(sample => sample.visible && sample.opacity > 0 && sample.opacity < 1), JSON.stringify(samples)).toBe(true);
-    const lastMoving = samples.map(sample => sample.state).lastIndexOf('closing');
-    expect(Math.abs(samples[lastMoving].top! - samples[lastMoving + 1].top!), JSON.stringify(samples)).toBeLessThanOrEqual(2);
-    const visibleTops = samples.filter(sample => sample.visible).map(sample => sample.top!);
-    expect(Math.max(...visibleTops) - Math.min(...visibleTops), JSON.stringify(samples)).toBeLessThanOrEqual(1);
-  });
-
-  it('continues smoothly when completion arrives midway through a sequence fold', async () => {
-    const calls = Array.from({ length: 24 }, (_, i) => tool('midway-' + i));
-    const { root, push } = await mount(calls);
-    const node = group(root, 'midway-0');
-    const outer = node.closest('.flower-turn-row')!.querySelector<HTMLElement>(':scope > .flower-turn-row-viewport')!;
-    const prose = { ...item('midway-prose', 'assistant', 'Still arriving.'), live: true };
-    push([...calls, prose]);
-    await waitFor(() => node.dataset.state === 'closing');
-    const animation = node.querySelector('.flower-tool-sequence-viewport')!.getAnimations()[0];
-    animation.pause(); animation.currentTime = 130;
-    await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-    const before = outer.getBoundingClientRect().height;
-    const innerOpacity = Number(getComputedStyle(node.querySelector('.flower-tool-sequence-viewport')!).opacity);
-    push([...calls, { ...prose, live: false }], [], true);
-    await waitFor(() => outer.dataset.state === 'closing');
-    const first = (outer.getAnimations()[0].effect as KeyframeEffect).getKeyframes()[0];
-    expect(Number.parseFloat(String(first.height))).toBeLessThanOrEqual(before + 1);
-    expect(Number(getComputedStyle(outer).opacity) * Number(getComputedStyle(node.querySelector('.flower-tool-sequence-viewport')!).opacity)).toBeLessThanOrEqual(innerOpacity + 0.02);
-    await waitFor(() => outer.dataset.state === 'closed');
-  });
-
-  it.each([false, true])('keeps terminal content coherent during the outer fold (reverse=%s)', async reverse => {
-    const calls = Array.from({ length: 24 }, (_, i) => tool('outer-' + i));
-    const { root, push } = await mount(calls);
-    const node = group(root, 'outer-0');
-    const viewport = node.closest('.flower-turn-row')!.querySelector<HTMLElement>(':scope > .flower-turn-row-viewport')!;
-    push([...calls, item('outer-prose', 'assistant', 'The final result.')], [], true);
-    await waitFor(() => viewport.dataset.state === 'closing');
-    const animation = viewport.getAnimations()[0];
-    animation.pause();
-    try {
-      expect(node.dataset.state).toBe('open');
-      expect(node.querySelector<HTMLElement>('.flower-tool-sequence-viewport')!.getBoundingClientRect().height).toBeCloseTo(256, 3);
-      expect(node.getAnimations({ subtree: true }).filter(active =>
-        (active.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))).toHaveLength(0);
-      const bubble = root.querySelector<HTMLElement>('[data-flower-message-id="outer-prose"] .flower-message-bubble')!;
-      expect(bubble.checkVisibility({ visibilityProperty: true })).toBe(false);
-      if (reverse) {
-        root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!.click();
-        await waitFor(() => viewport.dataset.state === 'opening');
-        expect(bubble.checkVisibility({ visibilityProperty: true })).toBe(false);
-      }
-    } finally { if (!reverse) animation.play(); }
-    await waitFor(() => viewport.dataset.state === (reverse ? 'open' : 'closed'));
-    const bubble = root.querySelector<HTMLElement>('[data-flower-message-id="outer-prose"] .flower-message-bubble')!;
-    expect(bubble.checkVisibility({ visibilityProperty: true })).toBe(true);
-    if (reverse) {
-      const top = bubble.getBoundingClientRect().top;
-      for (let frame = 0; frame < 20; frame++) {
-        await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-        expect(Math.abs(bubble.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
-      }
-      expect(node.dataset.state).toBe('open');
-    }
-  });
-
-  it.each([[false, false], [true, false], [false, true], [true, true]])('holds every following prose block until folding settles (later arrival=%s, terminal=%s)', async (later, terminal) => {
-    const calls = [tool('burst-a'), tool('burst-b')];
-    const { root, push } = await mount(calls);
-    const first = { ...item('burst-first', 'assistant', 'First paragraph.'), live: !terminal };
-    const second = { ...item('burst-second', 'assistant', 'Second paragraph.'), live: !terminal };
-    push([...calls, first, ...(later ? [] : [second])], [], terminal);
-    const sequence = group(root, 'burst-a');
-    const node = terminal ? sequence.closest('.flower-turn-row')!.querySelector<HTMLElement>(':scope > .flower-turn-row-viewport')! : sequence;
-    await waitFor(() => node.dataset.state === 'closing');
-    const animation = node.getAnimations({ subtree: true }).find(value =>
-      (value.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))!;
-    animation.pause();
-    try {
-      if (later) push([...calls, first, second], [], terminal);
-      await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="burst-second"] .flower-message-bubble')));
-      expect(node.getAnimations({ subtree: true }).find(value =>
-        (value.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))).toBe(animation);
-      for (const id of ['burst-first', 'burst-second']) {
-        expect(root.querySelector<HTMLElement>('[data-flower-message-id="' + id + '"] .flower-message-bubble')!
-          .checkVisibility({ visibilityProperty: true }), id).toBe(false);
-      }
-    } finally { animation.play(); }
-    await waitFor(() => node.dataset.state === 'closed');
-    for (const id of ['burst-first', 'burst-second']) {
-      expect(root.querySelector<HTMLElement>('[data-flower-message-id="' + id + '"] .flower-message-bubble')!
-        .checkVisibility({ visibilityProperty: true }), id).toBe(true);
-    }
-  });
-
-  it('keeps fresh prose hidden when a user reverses an automatic fold', async () => {
-    const calls = [tool('reverse-a'), tool('reverse-b')];
-    const { root, push } = await mount(calls);
-    push([...calls, { ...item('reverse-prose', 'assistant', 'Reveal after the interaction settles.'), live: true }]);
-    const node = group(root, 'reverse-a');
-    await waitFor(() => node.dataset.state === 'closing');
-    toggle(root, 'reverse-a').click();
-    expect(node.dataset.state).toBe('opening');
-    const bubble = root.querySelector<HTMLElement>('[data-flower-message-id="reverse-prose"] .flower-message-bubble')!;
-    expect(bubble.checkVisibility({ visibilityProperty: true })).toBe(false);
-    await waitFor(() => node.dataset.state === 'open');
-    expect(bubble.checkVisibility({ visibilityProperty: true })).toBe(true);
-  });
-
-  it.each([false, true])('settles pending prose when reduced motion changes during a fold (terminal=%s)', async terminal => {
-    const calls = [tool('reduce-a'), tool('reduce-b')];
-    const { root, push } = await mount(calls);
-    push([...calls, { ...item('reduce-prose', 'assistant', 'Visible when motion is disabled.'), live: !terminal }], [], terminal);
-    const sequence = group(root, 'reduce-a');
-    const node = terminal ? sequence.closest('.flower-turn-row')!.querySelector<HTMLElement>(':scope > .flower-turn-row-viewport')! : sequence;
-    await waitFor(() => node.dataset.state === 'closing');
-    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
-    await waitFor(() => node.dataset.state === 'closed');
-    expect(root.querySelector<HTMLElement>('[data-flower-message-id="reduce-prose"] .flower-message-bubble')!
-      .checkVisibility({ visibilityProperty: true })).toBe(true);
-    expect(node.getAnimations({ subtree: true })).toHaveLength(0);
-  });
-
-  it.each([false, true])('keeps one stationary folding rail during repeated upward scrolling (touch=%s)', async touch => {
-    await media.emulateTouchInput(touch);
-    const { root } = await mount(Array.from({ length: 24 }, (_, i) => tool('clipped-' + i)));
-    const body = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    const rail = root.querySelector<HTMLElement>('.flower-tool-sequence-rail')!;
-    const initial = rail.getBoundingClientRect();
-    const rowHeight = touch ? 44 : 32;
-    body.dispatchEvent(new WheelEvent('wheel', { deltaY: -6 }));
-    for (let offset = rowHeight * 10 - 6; offset >= 0; offset -= rowHeight) {
-      body.scrollTop = offset;
-      body.dispatchEvent(new Event('scroll'));
-      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      expect(rail.getBoundingClientRect().toJSON()).toEqual(initial.toJSON());
-      expect(root.querySelectorAll('.flower-tool-sequence-rail')).toHaveLength(1);
-      expect(body.querySelector('[data-flower-connector-clipped]')).toBeNull();
-      expectSharedRailBetween(root, 'clipped-0', 'clipped-1');
-    }
-    if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: '__screenshots__/flower-sequence-clipped.png' });
-  });
-
-  it.each(['reduce', 'no-preference'] as const)('retains new prose while folding and respects %s motion', async reducedMotion => {
-    await media.emulateMediaPreferences({ reducedMotion });
-    const calls = [tool('growing-a'), tool('growing-b')];
-    const { root, push } = await mount(calls);
-    const prose = { ...item('growing-prose', 'assistant', 'First words.'), live: true };
-    push([...calls, prose]);
-    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="growing-prose"] .flower-message-bubble')));
-    const bubble = root.querySelector<HTMLElement>('[data-flower-message-id="growing-prose"] .flower-message-bubble')!;
-    push([...calls, { ...prose, text: 'First words. The newest streamed words remain intact.' }]);
-    await waitFor(() => group(root, 'growing-a').dataset.state === 'closed');
-    await waitFor(() => bubble.textContent!.includes('newest streamed words'));
-    expect(bubble.checkVisibility({ visibilityProperty: true })).toBe(true);
-    expect(bubble).toBe(root.querySelector('[data-flower-message-id="growing-prose"] .flower-message-bubble'));
-  });
-
-  it.each(['manual', 'reading', 'details'] as const)('does not hold prose when %s inspection keeps the sequence open', async protection => {
-    const calls = Array.from({ length: 24 }, (_, i) => tool('protected-' + i));
-    const { root, push } = await mount(calls);
-    if (protection === 'manual') {
-      toggle(root, 'protected-0').click();
-      await waitFor(() => group(root, 'protected-0').dataset.state === 'closed');
-      toggle(root, 'protected-0').click();
-      await waitFor(() => group(root, 'protected-0').dataset.state === 'open');
-    } else if (protection === 'details') {
-      row(root, 'protected-23').querySelector<HTMLButtonElement>('button')!.click();
-    } else {
-      const body = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-      body.dispatchEvent(new WheelEvent('wheel', { deltaY: -120 }));
-      body.scrollTop -= 120; body.dispatchEvent(new Event('scroll'));
-    }
-    push([...calls, { ...item('protected-prose', 'assistant', 'Visible without waiting.'), live: true }]);
-    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="protected-prose"] .flower-message-bubble')));
-    expect(root.querySelector<HTMLElement>('[data-flower-message-id="protected-prose"] .flower-message-bubble')!.checkVisibility({ visibilityProperty: true })).toBe(true);
-    expect(group(root, 'protected-0').dataset.state).toBe('open');
-  });
-
-  it('needs no hit testing or rail attribute writes while scrolling a large group', async () => {
-    const { root } = await mount(Array.from({ length: 300 }, (_, i) => tool('bounded-' + i)));
-    const body = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    const rail = root.querySelector<HTMLElement>('.flower-tool-sequence-rail')!;
-    const changed: MutationRecord[] = [];
-    const observer = new MutationObserver(records => changed.push(...records));
-    observer.observe(rail, { subtree: true, attributes: true, childList: true });
-    const hit = vi.spyOn(document, 'elementFromPoint');
-    try {
-      for (let i = 0; i < 60; i++) { body.scrollTop = 320 + i; body.dispatchEvent(new Event('scroll')); }
-      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      expect(hit).not.toHaveBeenCalled();
-      expect(changed).toHaveLength(0);
-    } finally { observer.disconnect(); hit.mockRestore(); }
-  });
-
-  it('releases pending prose when navigation disposes the folding sequence', async () => {
-    const calls = [tool('leave-a'), tool('leave-b')];
-    const { root, push } = await mount(calls);
-    push([...calls, { ...item('leave-prose', 'assistant', 'Retained after navigation.'), live: true }]);
-    await waitFor(() => group(root, 'leave-a').dataset.state === 'closing');
-    root.querySelector<HTMLButtonElement>('[data-thread-id="peer"] button')!.click();
-    await waitFor(() => !root.querySelector('[data-flower-message-id="leave-prose"]'));
-    root.querySelector<HTMLButtonElement>('[data-thread-id="sequences"] button')!.click();
-    await waitFor(() => root.querySelector<HTMLElement>('[data-flower-message-id="leave-prose"] .flower-message-bubble')?.checkVisibility({ visibilityProperty: true }) === true);
-    expect(group(root, 'leave-a').dataset.state).toBe('closed');
-  });
-  it.each([{ width: 1280, touch: false }, { width: 360, touch: false }, { width: 360, touch: true }])('shares the first activity row without blank space or movement at $width pixels, touch=$touch', async ({ width, touch }) => {
-    await media.emulateTouchInput(touch);
-    const prose = item('alignment-prose', 'assistant', 'Keep the conversation on one left edge.');
-    const { root, push } = await mount([prose, tool('reserve-first')]);
-    await page.viewport(width, 900);
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    expect(matchMedia('(pointer: coarse)').matches).toBe(touch);
-    const first = row(root, 'reserve-first').querySelector<HTMLElement>('.flower-activity-inline-button')!;
-    const top = first.getBoundingClientRect().top;
-    const left = first.getBoundingClientRect().left;
-    expect(Math.abs(top - group(root, 'reserve-first').getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-    const height = first.getBoundingClientRect().height;
-    const widthBefore = first.getBoundingClientRect().width;
-    const icon = first.querySelector<HTMLElement>('.flower-activity-inline-icon')!;
-    const toolIcon = icon.querySelector('svg')!;
-    expect(toolIcon).not.toBeNull();
-    const toolGlyph = toolIcon.innerHTML;
-    const proseLeft = root.querySelector('[data-flower-message-id="alignment-prose"] .flower-message-bubble')!.getBoundingClientRect().left;
-    expect(Math.abs(icon.getBoundingClientRect().left - proseLeft)).toBeLessThanOrEqual(1);
-    expect(Math.abs(root.querySelector('.flower-model-status-indicator')!.getBoundingClientRect().left - proseLeft)).toBeLessThanOrEqual(1);
-    expect(height).toBe(touch ? 44 : 32);
-    push([prose, tool('reserve-first'), tool('reserve-second', 'running', 'web_search', 'web_search')]);
-    await waitFor(() => Boolean(toggle(root, 'reserve-first')));
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    expect(Math.abs(first.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
-    expect(first.getBoundingClientRect().height).toBe(height);
-    expect(first.getBoundingClientRect().left).toBe(left);
-    expect(first.getBoundingClientRect().width).toBe(widthBefore);
-    expect(toggle(root, 'reserve-first').getBoundingClientRect().height).toBe(group(root, 'reserve-first').querySelector('.flower-tool-sequence-scroll')!.getBoundingClientRect().height);
-    const control = toggle(root, 'reserve-first');
-    const bounds = control.getBoundingClientRect();
-    expect(Math.abs(bounds.top - top)).toBeLessThanOrEqual(1);
-    expect(bounds.right).toBe(first.getBoundingClientRect().left);
-    expect(bounds.left).toBeGreaterThanOrEqual(root.querySelector('.flower-chat-transcript')!.getBoundingClientRect().left);
-    expect(bounds.width).toBeGreaterThanOrEqual(touch ? 44 : 24);
-    expect(control.getAttribute('aria-label')).toContain('2 tool calls');
-    expect(first.querySelector('.flower-activity-inline-icon svg')).toBe(toolIcon);
-    expect(toolIcon.innerHTML).toBe(toolGlyph);
-    expect(row(root, 'reserve-second').querySelector('.flower-activity-inline-icon svg')).not.toBeNull();
-    const rail = control.querySelector<HTMLElement>('.flower-tool-sequence-rail')!;
-    const railLeft = rail.getBoundingClientRect().left;
-    const titleLeft = first.querySelector('.flower-activity-inline-title')!.getBoundingClientRect().left;
-    expect(control.querySelector('.flower-tool-sequence-action')).toBeNull();
-    expectSharedRailBetween(root, 'reserve-first', 'reserve-second');
-    await userEvent.click(control);
-    await waitFor(() => group(root, 'reserve-first').dataset.state === 'closed');
-    expect(Math.abs(control.querySelector('.flower-tool-sequence-icon')!.getBoundingClientRect().left - proseLeft)).toBeLessThanOrEqual(1);
-    expect(Math.abs(control.querySelector('.flower-tool-sequence-label')!.getBoundingClientRect().left - titleLeft)).toBeLessThanOrEqual(1);
-    expect(rail.getBoundingClientRect().left).toBe(railLeft);
-    expect(control.getAttribute('aria-label')).toContain('Expand');
-    if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: '__screenshots__/flower-sequence-aligned-folded-' + width + '-' + touch + '.png' });
-    await userEvent.click(control);
-    await waitFor(() => group(root, 'reserve-first').dataset.state === 'open');
-    expect(rail.getBoundingClientRect().left).toBe(railLeft);
-    expect(first.querySelector('.flower-activity-inline-icon svg')).toBe(toolIcon);
-    expect(first.getBoundingClientRect().width).toBe(widthBefore);
-    expect(icon.getBoundingClientRect().left).toBe(proseLeft);
-    if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: `__screenshots__/flower-sequence-first-row-${width}-${touch}.png` });
-  });
-
   it.each([{ width: 1280, touch: false }, { width: 360, touch: false }, { width: 360, touch: true }])('keeps individual detail controls beside the content tail at $width pixels, touch=$touch', async ({ width, touch }) => {
     await media.emulateTouchInput(touch);
     const shortSource = tool('inline-short');
@@ -610,13 +306,15 @@ describe('consecutive tools in the shared Flower surface', () => {
     expectAdjacent(button);
     push([short, thought, long, tool('inline-running', 'running')]);
     await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
-    expect(Math.abs(chevronCenter() - before)).toBeLessThanOrEqual(0.1);
+    openGroup(root);
+    const groupedCenter = chevronCenter();
+    expect(groupedCenter - before).toBeCloseTo(touch ? 44 : 32, 0);
     for (const target of root.querySelectorAll<HTMLElement>('.flower-activity-inline-button')) {
       if (target.querySelector('.flower-activity-inline-chevron, .flower-thinking-toggle-icon')) expectAdjacent(target);
     }
     await userEvent.click(button);
     await waitFor(() => button.getAttribute('aria-expanded') === 'true');
-    expect(Math.abs(chevronCenter() - before)).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(chevronCenter() - groupedCenter)).toBeLessThanOrEqual(0.1);
     expect(toggle(root, short.id).getAttribute('aria-expanded')).toBe('true');
     if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -647,118 +345,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     } finally { widthRead.mockRestore(); }
   });
 
-  it('shares the leading thinking row before and after the first tool arrives', async () => {
-    const thought = { ...item('reserved-thinking', 'thinking', 'Reviewing the evidence.'), live: true };
-    const prose = item('thinking-alignment-prose', 'assistant', 'Review the tool results.');
-    const { root, push } = await mount([prose, thought]);
-    const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
-    const title = thinking.querySelector<HTMLElement>('.flower-thinking-toggle')!;
-    const expectThinkingTypography = () => {
-      for (const text of title.querySelectorAll('.flower-activity-inline-title, .flower-activity-inline-duration')) {
-        expect(getComputedStyle(text).fontSize).toBe('13px');
-        expect(getComputedStyle(text).lineHeight).toBe('18px');
-      }
-    };
-    expectThinkingTypography();
-    const header = thinking.closest('.flower-tool-sequence-node')!.querySelector('.flower-tool-sequence-header');
-    expect(header).not.toBeNull();
-    const top = title.getBoundingClientRect().top;
-    const left = title.getBoundingClientRect().left;
-    const proseLeft = root.querySelector('[data-flower-message-id="thinking-alignment-prose"] .flower-message-bubble')!.getBoundingClientRect().left;
-    const icon = title.querySelector('.flower-activity-inline-icon')!;
-    expect(icon.getBoundingClientRect().left).toBe(proseLeft);
-    expect(Math.abs(top - thinking.closest('.flower-tool-sequence-node')!.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-    push([prose, thought, tool('thinking-first', 'running')]);
-    await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    expect(thinking.closest('.flower-tool-sequence-node')!.querySelector('.flower-tool-sequence-header')).toBe(header);
-    expectThinkingTypography();
-    expect(Math.abs(title.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
-    expect(title.getBoundingClientRect().left).toBe(left);
-    expect(icon.getBoundingClientRect().left).toBe(proseLeft);
-    expect(root.querySelector('.flower-tool-sequence-toggle')!.getBoundingClientRect().right).toBe(title.getBoundingClientRect().left);
-  });
-
-  it.each(['reduce', 'no-preference'] as const)('keeps the first-row group and detail controls independent with %s motion', async reducedMotion => {
-    await media.emulateMediaPreferences({ reducedMotion });
-    const { root, push } = await mount([tool('shared-first'), tool('shared-second')]);
-    const node = group(root, 'shared-first');
-    const first = row(root, 'shared-first');
-    const control = toggle(root, 'shared-first');
-    const details = first.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!;
-    const label = control.querySelector<HTMLElement>('.flower-tool-sequence-summary')!;
-    const top = control.getBoundingClientRect().top;
-    expect(getComputedStyle(label).opacity).toBe('0');
-    await userEvent.click(details);
-    await waitFor(() => details.getAttribute('aria-expanded') === 'true');
-    expect(control.getAttribute('aria-expanded')).toBe('true');
-    await waitFor(() => first.dataset.state === 'open');
-    expectSharedRailBetween(root, 'shared-first', 'shared-second');
-    await userEvent.click(control);
-    if (node.dataset.state === 'closing') {
-      expect(control.getBoundingClientRect().width).toBe(node.getBoundingClientRect().width);
-    }
-    await waitFor(() => node.dataset.state === 'closed');
-    expect(Math.abs(control.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
-    expect(node.getBoundingClientRect().height).toBe(32);
-    expect(control.getBoundingClientRect().width).toBe(node.getBoundingClientRect().width);
-    expect(getComputedStyle(label).opacity).toBe('1');
-    expect(document.activeElement).toBe(control);
-    push([tool('shared-first'), tool('shared-second'), tool('shared-third', 'running')]);
-    await waitFor(() => control.textContent?.includes('3 tool calls') === true);
-    expect(node.dataset.state).toBe('closed');
-    await userEvent.click(control);
-    await waitFor(() => node.dataset.state === 'open');
-    expect(row(root, 'shared-first')).toBe(first);
-    expect(details.getAttribute('aria-expanded')).toBe('true');
-    expect(control.getBoundingClientRect().width).toBeLessThan(node.getBoundingClientRect().width);
-    expect(control.getBoundingClientRect().right).toBe(details.getBoundingClientRect().left);
-  });
-
-  it.each([
-    { reducedMotion: 'reduce', terminal: true, width: 1280 },
-    { reducedMotion: 'no-preference', terminal: true, width: 1280 },
-    { reducedMotion: 'no-preference', terminal: false, width: 1280 },
-    { reducedMotion: 'reduce', terminal: true, width: 390 },
-    { reducedMotion: 'no-preference', terminal: true, width: 390 },
-    { reducedMotion: 'no-preference', terminal: false, width: 390 },
-  ] as const)('keeps the answer at the real tail through folding: %o', async ({ reducedMotion, terminal, width }) => {
-    await media.emulateMediaPreferences({ reducedMotion });
-    const prefix = item('stationary-prefix', 'assistant', 'Earlier visible content. '.repeat(160));
-    const calls = Array.from({ length: 24 }, (_, i) => tool('stationary-' + i));
-    const output = item('stationary-output', 'assistant', 'Final result.');
-    const { root, push } = await mount([prefix, ...calls]);
-    await page.viewport(width, 900);
-    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    const initialOffset = viewport.scrollTop;
-    expect(initialOffset).toBeGreaterThan(100);
-    const samples: { gap: number; space: number; top: number; bottom: number; visible: boolean }[] = [];
-    push([prefix, ...calls, { ...output, live: !terminal }], [], terminal);
-    let answer: HTMLElement | undefined;
-    for (let frame = 0; frame < 36; frame++) {
-      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      const text = root.querySelector<HTMLElement>('[data-flower-message-id="stationary-output"]');
-      if (!text) continue;
-      if (answer) expect(text).toBe(answer); else answer = text;
-      const bounds = viewport.getBoundingClientRect();
-      const rect = text.getBoundingClientRect();
-      samples.push({ gap: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
-        space: parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0,
-        top: rect.top - bounds.top, bottom: rect.bottom - bounds.top,
-        visible: text.checkVisibility({ visibilityProperty: true }) });
-    }
-    expect(samples.length).toBeGreaterThan(0);
-    expect(samples.every(sample => Math.abs(sample.gap) <= 1 && sample.space === 0), JSON.stringify(samples)).toBe(true);
-    const visible = samples.filter(sample => sample.visible);
-    expect(visible.length).toBeGreaterThan(0);
-    expect(visible.every(sample => sample.top >= 0 && sample.bottom <= viewport.clientHeight + 1), JSON.stringify(samples)).toBe(true);
-    expect(Math.max(...visible.map(sample => sample.top)) - Math.min(...visible.map(sample => sample.top)), JSON.stringify(samples)).toBeLessThanOrEqual(1);
-    expect(root.querySelector('[data-flower-scroll-to-latest]')).toBeNull();
-    expect(viewport.scrollTop).toBeLessThan(initialOffset);
-  });
-
-  it.each(['zh-CN', 'zh-TW', 'en-US', 'de-DE', 'ja-JP', 'ko-KR', 'fr-FR', 'es-ES', 'pt-BR', 'ru-RU'] as const)('keeps localized summary and left rail accessible at desktop and narrow widths in %s', async locale => {
+  it.each(['zh-CN', 'zh-TW', 'en-US', 'de-DE', 'ja-JP', 'ko-KR', 'fr-FR', 'es-ES', 'pt-BR', 'ru-RU'] as const)('keeps localized summary and summary button accessible at desktop and narrow widths in %s', async locale => {
     const i18n = createTestI18nHelpers(locale);
     const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
       tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
@@ -766,8 +353,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     const button = toggle(root, 'a');
     const summary = button.querySelector<HTMLElement>('.flower-tool-sequence-summary')!;
     expect(button.querySelector('.flower-tool-sequence-action')).toBeNull();
-    expect(button.getAttribute('aria-label')).toContain(copy.chat.turnProcess.collapseTools);
-    await userEvent.click(button);
     await waitFor(() => group(root, 'a').dataset.state === 'closed');
     expect(button.getAttribute('aria-label')).toContain(copy.chat.turnProcess.expandTools);
     expect(summary.scrollWidth).toBeLessThanOrEqual(summary.clientWidth + 1);
@@ -776,15 +361,14 @@ describe('consecutive tools in the shared Flower surface', () => {
     await page.viewport(320, 850);
     expect(summary.querySelector('.flower-tool-sequence-label')!.textContent).toBe(copy.chat.turnProcess.continuousTools);
     expect(button.getAttribute('aria-label')).toContain(copy.chat.turnProcess.continuousTools);
-    expect(button.getBoundingClientRect().right).toBe(row(root, 'a').getBoundingClientRect().left);
+    expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(row(root, 'a').getBoundingClientRect().top + 1);
     if (locale === 'zh-CN') expect(summary.querySelector('.flower-tool-sequence-label')!.textContent).toBe('连续工具调用');
   });
   it('shows only the generic label for an incomplete live group, including accessible text', async () => {
     const { root, push } = await mount([tool('a'), tool('b', 'running')], [], [], true);
     const button = toggle(root, 'a');
     expect(button.querySelector('.flower-tool-sequence-label')!.textContent).toBe('Consecutive tool calls');
-    expect(button.getAttribute('aria-label')).toBe('Collapse tool calls: Consecutive tool calls');
-    button.click();
+    expect(button.getAttribute('aria-label')).toBe('Expand tool calls: Consecutive tool calls');
     push([tool('a'), tool('b'), tool('c', 'running')]);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(button.querySelector('.flower-tool-sequence-label')!.textContent).toBe('Consecutive tool calls');
@@ -804,7 +388,6 @@ describe('consecutive tools in the shared Flower surface', () => {
       chips: [{ kind: 'effect_outcome', label: 'result', value: 'uncertain', tone: 'warning' }] } } };
     const { root, push } = await mount([tool('before'), tool('uncertain', 'running')]);
     const header = toggle(root, 'before');
-    header.click();
     await waitFor(() => collapsed(root, 'before'));
     push([tool('before'), uncertain, tool('after')]);
     await waitFor(() => header.textContent?.includes('3 tool calls') === true);
@@ -817,114 +400,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     await waitFor(() => group(root, 'before').getAttribute('data-state') === 'open');
     expect(row(root, 'uncertain').textContent).toContain('Result unconfirmed');
   });
-  it('keeps following after layout and programmatic scrolling without reading input', async () => {
-    const calls = Array.from({ length: 36 }, (_, index) => tool(`layout-${index}`));
-    const { root, push } = await mount(calls);
-    const body = group(root, 'layout-0').querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    await expect.poll(() => body.scrollHeight - body.clientHeight - body.scrollTop).toBeLessThanOrEqual(1);
-    // Native anchoring, restored details and focus can change the offset without
-    // a wheel, key, touch or scrollbar gesture. They must not pause following.
-    body.scrollTop -= 64;
-    body.dispatchEvent(new Event('scroll'));
-    expect(body.hasAttribute('data-flower-reading-paused')).toBe(false);
-    push([...calls, tool('layout-new', 'running')]);
-    await waitFor(() => Boolean(row(root, 'layout-new')));
-    await expect.poll(() => body.scrollHeight - body.clientHeight - body.scrollTop).toBeLessThanOrEqual(1);
-    const image = document.createElement('img');
-    image.alt = 'Delayed tool screenshot';
-    row(root, 'layout-30').append(image);
-    image.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260"><rect width="400" height="260" fill="gray"/></svg>');
-    await image.decode();
-    await expect.poll(() => body.scrollHeight - body.clientHeight - body.scrollTop).toBeLessThanOrEqual(1);
-    expect(body.hasAttribute('data-flower-reading-paused')).toBe(false);
-  });
-
-  it('fits eight compact tool rows in the expanded desktop viewport', async () => {
-    const { root } = await mount(Array.from({ length: 30 }, (_, index) => tool(`compact-${index}`)));
-    const body = group(root, 'compact-0').querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    await expect.poll(() => body.scrollHeight - body.clientHeight - body.scrollTop).toBeLessThanOrEqual(1);
-    const bounds = body.getBoundingClientRect();
-    const rows = [...body.querySelectorAll<HTMLElement>('.flower-activity-inline-button')];
-    expect(rows.every(row => Math.abs(row.getBoundingClientRect().height - 32) <= 1)).toBe(true);
-    expect(rows.filter(row => { const rect = row.getBoundingClientRect(); return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1; })).toHaveLength(8);
-    if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: '__screenshots__/flower-tool-sequence-eight-rows.png' });
-  });
-
-  it('keeps a manually folded active group closed while showing its latest activity', async () => {
-    const { root, push } = await mount([tool('summary-a'), tool('summary-b', 'running')]);
-    toggle(root, 'summary-a').click();
-    await waitFor(() => collapsed(root, 'summary-a'));
-    push([tool('summary-a'), tool('summary-b'), tool('summary-c', 'running')]);
-    await waitFor(() => toggle(root, 'summary-a').textContent?.includes('3 tool calls') === true);
-    expect(toggle(root, 'summary-a').textContent).toContain('Execute summary-c');
-    expect(toggle(root, 'summary-a').getAttribute('aria-label')).toContain('Execute summary-c');
-    expect(collapsed(root, 'summary-a')).toBe(true);
-    root.querySelector<HTMLButtonElement>('[data-thread-id=peer] button')!.click();
-    await waitFor(() => !root.querySelector('.flower-tool-sequence-toggle'));
-    root.querySelector<HTMLButtonElement>('[data-thread-id=sequences] button')!.click();
-    await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
-    expect(collapsed(root, 'summary-a')).toBe(true);
-    expect(toggle(root, 'summary-a').textContent).toContain('Execute summary-c');
-  });
-
-  it.each(['reduce', 'no-preference'] as const)('reveals both tails together after switching back with restored details and %s motion', async reducedMotion => {
-    await media.emulateMediaPreferences({ reducedMotion });
-    const calls = Array.from({ length: 48 }, (_, index) => tool(`return-${index}`));
-    const { root, push } = await mount(calls);
-    row(root, 'return-45').querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
-    await waitFor(() => row(root, 'return-45').querySelector('.flower-activity-inline-details')?.getAttribute('data-state') === 'open');
-    root.querySelector<HTMLButtonElement>('[data-thread-id=peer] button')!.click();
-    await waitFor(() => !root.querySelector('.flower-tool-sequence-toggle'));
-    push([...calls, tool('return-48', 'running')]);
-    root.querySelector<HTMLButtonElement>('[data-thread-id=sequences] button')!.click();
-    const samples: { outer: number; inner: number; animated: number; visible: boolean }[] = [];
-    for (let frame = 0; frame < 35; frame++) {
-      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-      const tail = row(root, 'return-48');
-      if (!tail || transcript.dataset.flowerTailPreparing === 'true') continue;
-      const body = tail.closest<HTMLElement>('.flower-tool-sequence-scroll')!;
-      const bounds = body.getBoundingClientRect(), rect = tail.getBoundingClientRect();
-      samples.push({ outer: transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop,
-        inner: body.scrollHeight - body.clientHeight - body.scrollTop,
-        animated: body.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running'
-          && (animation.effect as KeyframeEffect).getKeyframes().some(keyframe => 'height' in keyframe)).length,
-        visible: rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1 });
-    }
-    expect(samples.length).toBeGreaterThan(0);
-    expect(samples.every(sample => sample.outer <= 1 && sample.inner <= 1 && sample.visible && sample.animated === 0), JSON.stringify(samples)).toBe(true);
-    expect(row(root, 'return-45').querySelector('.flower-activity-inline-button')?.getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it('folds completed tools when output starts without flickering between consecutive calls', async () => {
-    const initial = [tool('auto-a'), tool('auto-b', 'running')];
-    const { root, push } = await mount(initial);
-    const header = toggle(root, 'auto-a');
-    expect(header.getAttribute('aria-expanded')).toBe('true');
-    push([tool('auto-a'), tool('auto-b')]);
-    await waitFor(() => !root.querySelector('.flower-tool-sequence-running'));
-    expect(header.getAttribute('aria-expanded')).toBe('true');
-    push([tool('auto-a'), tool('auto-b'), tool('auto-c', 'running')]);
-    await waitFor(() => Boolean(row(root, 'auto-c')));
-    expect(header.getAttribute('aria-expanded')).toBe('true');
-    const prose = item('auto-output', 'assistant', 'Here is the result.');
-    const calls = [tool('auto-a'), tool('auto-b'), tool('auto-c')];
-    push([...calls, { ...prose, live: true }]);
-    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="auto-output"]')));
-    await waitFor(() => header.getAttribute('aria-expanded') === 'false');
-    push([...calls, prose]);
-    await waitFor(() => header.getAttribute('aria-expanded') === 'false');
-    expect(header.textContent).toContain('3 tool calls');
-    header.click();
-    await waitFor(() => group(root, 'auto-a').dataset.state === 'open');
-    push([...calls, prose, tool('auto-next')]);
-    await waitFor(() => Boolean(row(root, 'auto-next')));
-    expect(header.getAttribute('aria-expanded')).toBe('true');
-    header.click();
-    push([...calls, prose, tool('auto-next'), tool('auto-last')]);
-    await waitFor(() => Boolean(toggle(root, 'auto-next')));
-    expect(header.getAttribute('aria-expanded')).toBe('false');
-  });
   it.each([[4, 'mouse'], [24, 'mouse'], [24, 'keyboard']] as const)('keeps the selected tool in place across detail expansion and live output (%i rows, %s)', async (count, input) => {
     const calls = Array.from({ length: count }, (_, index) => tool('inspect-' + index));
     const selected = calls[count - 2];
@@ -934,10 +409,11 @@ describe('consecutive tools in the shared Flower surface', () => {
     calls[count - 2] = withOutput('Line of output.\n'.repeat(80));
     const intro = item('intro', 'assistant', 'Context.\n\n'.repeat(50));
     const { root, push } = await mount([intro, ...calls]);
+    openGroup(root);
     const selector = `[data-flower-activity-item-id="${selected.id}"] .flower-activity-inline-button`;
     const button = root.querySelector<HTMLButtonElement>(selector)!;
-    const body = button.closest<HTMLElement>('.flower-tool-sequence-scroll')!;
-    await expect.poll(() => body.scrollHeight - body.clientHeight - body.scrollTop).toBeLessThanOrEqual(1);
+    await readToEnd(root);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const click = (commands as unknown as { clickVisibleControl: (selector: string, input: 'mouse') => Promise<void> }).clickVisibleControl;
     const top = button.getBoundingClientRect().top;
     const offsets: number[] = [];
@@ -959,32 +435,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     } finally { cancelAnimationFrame(frame); }
   });
 
-  it('opens a long sequence at the latest call on every painted frame', async () => {
-    await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
-    const calls = Array.from({ length: 126 }, (_, index) => tool(`entry-${index}`));
-    const { root } = await mount([...calls, item('later-text', 'assistant'), tool('next-a'), tool('next-b')]);
-    const header = toggle(root, 'entry-0');
-    const body = group(root, 'entry-0').querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    const inspectOpen = async () => {
-      const samples: number[] = [];
-      header.click();
-      for (let frame = 0; frame < 36; frame++) {
-        await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-        const panel = body.parentElement!;
-        if (panel.getBoundingClientRect().height > 1 && Number(getComputedStyle(panel).opacity) > 0.01) {
-          samples.push(body.scrollHeight - body.clientHeight - body.scrollTop);
-        }
-      }
-      expect(samples.length).toBeGreaterThan(0);
-      expect(Math.max(...samples), JSON.stringify(samples)).toBeLessThanOrEqual(1);
-    };
-    await inspectOpen();
-    body.scrollTop = 40; body.dispatchEvent(new Event('scroll'));
-    header.click();
-    await waitFor(() => group(root, 'entry-0').dataset.state === 'closed');
-    await inspectOpen();
-  });
-
   it('defers unopened historical tool details until expansion and retains inspected content', async () => {
     const history = Array.from({ length: 300 }, (_, index) => tool(`deferred-${index}`));
     const tail = [item('progress', 'assistant'), tool('active-a'), tool('active-b', 'running')];
@@ -994,7 +444,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(collapsed(root, 'deferred-0')).toBe(true);
     expect(root.querySelector('[data-flower-activity-item-id="deferred-0"]')).toBeNull();
     expect(root.querySelector('[data-flower-activity-item-id="deferred-299"]')).toBeNull();
-    expect(root.querySelectorAll('[data-flower-activity-item-id]')).toHaveLength(2);
+    expect(root.querySelectorAll('[data-flower-activity-item-id]')).toHaveLength(1);
     push([...history, tool('deferred-300'), ...tail]);
     await waitFor(() => header.textContent?.includes('301 tool calls') === true);
     expect(row(root, 'deferred-300')).toBeNull();
@@ -1002,7 +452,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     await waitFor(() => group(root, 'deferred-0').dataset.state === 'open');
     const inspected = row(root, 'deferred-299');
     expect(inspected).not.toBeNull();
-    expect(root.querySelectorAll('[data-flower-activity-item-id]')).toHaveLength(303);
+    expect(root.querySelectorAll('[data-flower-activity-item-id]')).toHaveLength(302);
     expect(row(root, 'deferred-300')).not.toBeNull();
     header.click();
     await waitFor(() => group(root, 'deferred-0').dataset.state === 'closed');
@@ -1018,10 +468,11 @@ describe('consecutive tools in the shared Flower surface', () => {
     const history = item('scroll-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60));
     const initial = [history, tool('scroll-first'), tool('scroll-last', status)];
     const { root, push } = await mount(initial);
+    openGroup(root);
     await page.viewport(width, 900);
     const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
+    const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-body')!;
+    await readToEnd(root);
     const trigger = row(root, 'scroll-last').querySelector<HTMLButtonElement>('button')!;
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     if (detailsOpen) {
@@ -1067,6 +518,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const initial = [item('thinking-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
       item('long-thinking', 'thinking', 'Reasoning line.\n'.repeat(100)), ...(grouped ? [tool('after-thinking', 'running')] : [])];
     const { root, push } = await mount(initial);
+    if (grouped) openGroup(root);
     root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
     const content = root.querySelector<HTMLElement>('.flower-thinking-content')!;
     const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
@@ -1092,19 +544,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     await innerEnd;
     expect(transcript.scrollTop).toBe(outerTop);
     content.scrollTop = 0;
-    const sequence = content.closest<HTMLElement>('.flower-tool-sequence-scroll');
-    expect(Boolean(sequence)).toBe(grouped);
-    if (sequence) {
-      // Start within one input step of the edge, independent of viewport capacity.
-      sequence.scrollTop = Math.min(80, sequence.scrollHeight - sequence.clientHeight);
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      expect(sequence.scrollTop).toBeGreaterThan(0);
-      const sequenceEnd = new Promise<void>(resolve => sequence.addEventListener('scrollend', () => resolve(), { once: true }));
-      await input(-1, true);
-      await expect.poll(() => sequence.scrollTop).toBe(0);
-      await sequenceEnd;
-      expect(transcript.scrollTop).toBe(outerTop);
-    }
     const end = new Promise<void>(resolve => transcript.addEventListener('scrollend', () => resolve(), { once: true }));
     await input(-1, true);
     await expect.poll(() => transcript.scrollTop).toBeLessThan(outerTop - 10);
@@ -1115,7 +554,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     expect(transcript.scrollTop).toBe(readingTop);
     content.scrollTop = content.scrollHeight;
-    if (sequence) sequence.scrollTop = sequence.scrollHeight;
     await input(1);
     await expect.poll(() => transcript.scrollTop).toBeGreaterThan(readingTop + 10);
   });
@@ -1130,23 +568,22 @@ describe('consecutive tools in the shared Flower surface', () => {
     const result = { ...template, activity: { ...template.activity!, presentation: { label: 'Inspect output', renderer, payload } } };
     const initial = [item('preview-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)), result, tool('after-preview', 'running')];
     const { root, push } = await mount(initial);
+    openGroup(root);
     row(root, 'preview').querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
     await waitFor(() => row(root, 'preview').querySelector('.flower-activity-inline-details')?.getAttribute('data-state') === 'open');
     const content = root.querySelector<HTMLElement>(selector)!;
     const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
     expect(content.scrollHeight).toBeGreaterThan(content.clientHeight * 2);
     root.querySelector<HTMLButtonElement>('[data-flower-scroll-to-latest]')?.click();
     await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
     const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; targetSelector: string; deltaY: number; preserveScroll?: boolean }) => Promise<{ before: number; after: number }> };
-    sequence.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
-    content.scrollTop = 100; sequence.scrollTop = 0; sequence.dispatchEvent(new Event('scroll'));
+    content.scrollTop = 100;
     let outerTop = transcript.scrollTop;
     transcript.addEventListener('wheel', () => { outerTop = transcript.scrollTop; }, { once: true });
     await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -60, targetSelector: selector });
     await expect.poll(() => content.scrollTop).toBeLessThan(80);
     expect(transcript.scrollTop).toBe(outerTop);
-    content.scrollTop = 0; sequence.scrollTop = 0;
+    content.scrollTop = 0;
     let edgeTop = transcript.scrollTop;
     transcript.addEventListener('wheel', () => { edgeTop = transcript.scrollTop; }, { once: true });
     await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: selector, deltaY: -120, preserveScroll: true });
@@ -1158,163 +595,23 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(transcript.scrollTop).toBe(readingTop);
   });
 
-  it('hands native keyboard scrolling from a sequence edge to the transcript', async () => {
-    const initial = [item('key-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
-      ...Array.from({ length: 30 }, (_, index) => tool(`key-${index}`))];
-    const { root, push } = await mount(initial);
-    const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
-    await expect.poll(() => sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop).toBeLessThanOrEqual(1);
-    sequence.scrollTop = 0;
-    sequence.focus({ preventScroll: true });
-    const before = transcript.scrollTop;
-    const scrollEnd = new Promise<void>(resolve => {
-      // Initial tail positioning may still have a queued scrollend. Wait for
-      // the keyboard movement to finish before recording the reading position.
-      const onEnd = (event: Event) => {
-        if (event.target !== transcript || transcript.scrollTop >= before - 10) return;
-        transcript.removeEventListener('scrollend', onEnd);
-        resolve();
-      };
-      transcript.addEventListener('scrollend', onEnd);
-    });
-    await userEvent.keyboard('{ArrowUp}');
-    await expect.poll(() => transcript.scrollTop).toBeLessThan(before - 10);
-    await scrollEnd;
-    const readingTop = transcript.scrollTop;
-    push([...initial, item('key-growth', 'assistant', 'Keyboard reading update.\n\n'.repeat(10))]);
-    await waitFor(() => root.textContent?.includes('Keyboard reading update.') === true);
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    expect(transcript.scrollTop).toBe(readingTop);
-  });
-
-  it('chains wheel input at both tool sequence edges and retains internal scrolling between them', async () => {
-    const initial = [item('edge-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
-      ...Array.from({ length: 30 }, (_, index) => tool(`edge-${index}`, index === 29 ? 'running' : 'success'))];
-    const { root, push } = await mount(initial);
-    const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    const sequence = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
-    await expect.poll(() => sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop).toBeLessThanOrEqual(1);
-    const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; targetSelector: string; deltaY: number }) => Promise<{ before: number; after: number }> };
-    const outerTop = transcript.scrollTop;
-    const internal = await wheel.wheelScrollRegion({ regionSelector: '.flower-tool-sequence-scroll', targetSelector: '[data-flower-activity-item-id="edge-29"] button', deltaY: -120 });
-    await expect.poll(() => sequence.scrollTop).toBeLessThan(internal.before - 50);
-    expect(transcript.scrollTop).toBe(outerTop);
-    sequence.scrollTop = 0;
-    sequence.dispatchEvent(new Event('scroll'));
-    const upward = await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '[data-flower-activity-item-id="edge-0"] button', deltaY: -120 });
-    await expect.poll(() => transcript.scrollTop).toBeLessThan(upward.before - 50);
-    const readingTop = transcript.scrollTop;
-    push([...initial.slice(0, -1), tool('edge-29'), tool('edge-30', 'running')]);
-    await waitFor(() => Boolean(row(root, 'edge-30')));
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    expect(transcript.scrollTop).toBe(readingTop);
-    sequence.scrollTop = sequence.scrollHeight;
-    sequence.dispatchEvent(new Event('scroll'));
-    await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', targetSelector: '[data-flower-activity-item-id="edge-30"] button', deltaY: 600 });
-    await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
-    push([...initial.slice(0, -1), tool('edge-29'), tool('edge-30'), item('edge-growth', 'assistant', 'Following output.\n\n'.repeat(10))]);
-    await waitFor(() => root.textContent?.includes('Following output.') === true);
-    await expect.poll(() => transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop).toBeLessThanOrEqual(1);
-  });
-
-  it.each([
-    ['success', 'reduce'], ['success', 'no-preference'],
-    ['running', 'reduce'], ['running', 'no-preference'],
-  ] as const)('reopens a collapsed %s sequence at latest with %s motion', async (status, reducedMotion) => {
-    await media.emulateMediaPreferences({ reducedMotion });
-    const initial = Array.from({ length: 40 }, (_, index) => tool(`latest-${index}`, index === 39 ? status : 'success'));
-    const later = status === 'success' ? [item('later-prose', 'assistant'), tool('later-first'), tool('later-last')] : [];
-    const { root, push } = await mount([...initial, ...later]);
-    const header = toggle(root, 'latest-0');
-    const viewport = group(root, 'latest-0').querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    if (status === 'running') header.click();
-    await waitFor(() => group(root, 'latest-0').dataset.state === 'closed');
-    header.click();
-    await waitFor(() => group(root, 'latest-0').dataset.state === 'open');
-    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight * 2);
-    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
-
-    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
-    viewport.scrollTop = 40;
-    viewport.dispatchEvent(new Event('scroll'));
-    expect(viewport.hasAttribute('data-flower-reading-paused')).toBe(true);
-    header.click();
-    await waitFor(() => group(root, 'latest-0').dataset.state === 'closed');
-    const updated = [...initial.slice(0, -1), tool('latest-39'), tool('latest-40', status)];
-    push([...updated, ...later]);
-    await waitFor(() => Boolean(group(root, 'latest-40')));
-    expect(row(root, 'latest-40')).toBeNull();
-    header.click();
-    await waitFor(() => group(root, 'latest-0').dataset.state === 'open');
-    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
-    expect(viewport.hasAttribute('data-flower-reading-paused')).toBe(false);
-    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
-    viewport.scrollTop = 40;
-    viewport.dispatchEvent(new Event('scroll'));
-    if (status === 'running') {
-      push([...updated.slice(0, -1), tool('latest-40'), tool('latest-41', 'running')]);
-      await waitFor(() => Boolean(row(root, 'latest-41')));
-      await expect.poll(() => viewport.scrollTop).toBe(40);
-    }
-  });
-
   it.each([
     { touch: false, count: 2 }, { touch: false, count: 8 }, { touch: false, count: 9 },
     { touch: true, count: 2 }, { touch: true, count: 8 }, { touch: true, count: 9 },
-  ])('shows at most eight rows without stretching short sequences (touch=$touch, count=$count)', async ({ touch, count }) => {
+  ])('shows all rows without stretching short sequences (touch=$touch, count=$count)', async ({ touch, count }) => {
     await media.emulateTouchInput(touch);
     const { root } = await mount(Array.from({ length: count }, (_, index) => tool(`limit-${index}`)));
-    const viewport = group(root, 'limit-0').querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
+    openGroup(root);
+    const viewport = group(root, 'limit-0').querySelector<HTMLElement>('.flower-tool-sequence-body')!;
     const rowHeight = row(root, 'limit-0').querySelector('.flower-activity-inline-button')!.getBoundingClientRect().height;
     expect(rowHeight).toBe(touch ? 44 : 32);
-    expect(viewport.clientHeight).toBe(Math.min(count, 8) * rowHeight);
+    expect(viewport.clientHeight).toBe(count * rowHeight);
     await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
     const bounds = viewport.getBoundingClientRect();
     const visible = Array.from({ length: count }, (_, index) => row(root, `limit-${index}`).getBoundingClientRect())
       .filter(rect => rect.bottom > bounds.top + 1 && rect.top < bounds.bottom - 1);
-    expect(visible).toHaveLength(Math.min(count, 8));
-    expect(viewport.scrollHeight > viewport.clientHeight).toBe(count > 8);
-  });
-
-  it('bounds a long expanded sequence and scrolls its complete contents below the reachable header', async () => {
-    const { root } = await mount(Array.from({ length: 98 }, (_, index) => tool(`bounded-${index}`)));
-    const header = toggle(root, 'bounded-0');
-    const viewport = group(root, 'bounded-0').querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    expect(viewport).not.toBeNull();
-    expect(viewport.clientHeight).toBeGreaterThan(100);
-    expect(viewport.clientHeight).toBe(256);
-    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight * 2);
-    expect(viewport.contains(row(root, 'bounded-97'))).toBe(true);
-    expect(viewport.contains(header)).toBe(false);
-    const top = header.getBoundingClientRect().top;
-    const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-    const transcriptTop = transcript.scrollTop;
-    const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; deltaY: number }) => Promise<{ before: number; after: number }> };
-    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
-    const result = await wheel.wheelScrollRegion({ regionSelector: '.flower-tool-sequence-scroll', deltaY: -300 });
-    expect(result.after).toBeLessThan(result.before);
-    expect(transcript.scrollTop).toBe(transcriptTop);
-    expect(header.getBoundingClientRect().top).toBe(top);
-    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
-    viewport.scrollTop = viewport.scrollHeight;
-    viewport.dispatchEvent(new Event('scroll'));
-    const savedTop = viewport.scrollTop;
-    expect(row(root, 'bounded-97').getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1);
-    header.click();
-    await waitFor(() => collapsed(root, 'bounded-97'));
-    header.click();
-    await waitFor(() => group(root, 'bounded-97').dataset.state === 'open');
-    await expect.poll(() => viewport.scrollTop).toBe(savedTop);
-    expect(viewport.clientHeight).toBe(256);
-    await page.screenshot({ element: root, path: '__screenshots__/flower-bounded-tools.png' });
-    await page.viewport(390, 600);
-    root.style.height = '520px';
-    await expect.poll(() => viewport.clientHeight).toBeLessThanOrEqual(transcript.clientHeight * 0.65 + 1);
-    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
-    await page.screenshot({ element: root, path: '__screenshots__/flower-bounded-tools-narrow.png' });
+    expect(visible).toHaveLength(count);
+    expect(viewport.scrollHeight > viewport.clientHeight).toBe(false);
   });
 
   it('bounds long thinking independently and preserves the reading position while content streams', async () => {
@@ -1342,28 +639,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     push([initial[0], { ...initial[1], text: `${longThought}\nLatest reasoning.\nMore reasoning.` }]);
     await waitFor(() => content.textContent?.includes('Latest reasoning.') === true);
     await expect.poll(() => content.scrollHeight - content.clientHeight - content.scrollTop).toBeLessThanOrEqual(1);
-  });
-
-  it('follows new active tool rows only while the list stays at its tail', async () => {
-    const initial = Array.from({ length: 30 }, (_, index) => tool(`live-${index}`));
-    const { root, push } = await mount([...initial, tool('live-30', 'running')]);
-    const viewport = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
-    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
-    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
-    viewport.scrollTop = 40;
-    viewport.dispatchEvent(new Event('scroll'));
-    const header = toggle(root, 'live-0');
-    push([...initial, tool('live-30'), tool('live-31', 'running')]);
-    await waitFor(() => Boolean(row(root, 'live-31')));
-    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-    expect(viewport.scrollTop).toBe(40);
-    expect(toggle(root, 'live-0')).toBe(header);
-    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
-    viewport.scrollTop = viewport.scrollHeight;
-    viewport.dispatchEvent(new Event('scroll'));
-    push([...initial, tool('live-30'), tool('live-31'), tool('live-32', 'running')]);
-    await waitFor(() => Boolean(row(root, 'live-32')));
-    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
   });
 
   it.each([false, true])('preserves selected thinking and focused controls when grouping grows (standard DOM moves: %s)', async standardMoves => {
@@ -1404,6 +679,7 @@ describe('consecutive tools in the shared Flower surface', () => {
       tool('goal', 'success', 'goal', 'structured'),
       item('after-goal', 'thinking'),
     ]);
+    openGroup(root);
     const sequenceToggle = toggle(root, 'search');
     const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
     const sequenceKey = group(root, 'search').dataset.flowerSequence;
@@ -1432,6 +708,7 @@ describe('consecutive tools in the shared Flower surface', () => {
       tool('subagent-b', 'success', 'subagents', 'subagent_operation'),
       item('trailing-thought', 'thinking'),
     ]);
+    openGroup(root);
     const ids = ['leading-thought', 'subagent-a', 'middle-thought', 'subagent-b', 'trailing-thought'];
     const nodes = [...root.querySelectorAll<HTMLElement>('.flower-tool-sequence-node[data-flower-sequence]')];
     expect(nodes).toHaveLength(ids.length);
@@ -1440,7 +717,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(nodes.map(node => node.dataset.flowerSequence)).toEqual(Array(5).fill(nodes[0].dataset.flowerSequence));
     expect(nodes.map(node => node.dataset.flowerSequenceStart)).toEqual(['true', 'false', 'false', 'false', 'false']);
     expect(nodes.map(node => node.dataset.flowerSequenceEnd)).toEqual(['false', 'false', 'false', 'false', 'true']);
-    for (let index = 0; index < nodes.length - 1; index += 1) expectSharedRailBetweenNodes(nodes[index]!, nodes[index + 1]!);
     for (let index = 1; index < nodes.length; index += 1) {
       const previous = nodes[index - 1]!.querySelector('.flower-tool-sequence-content')!;
       expect(Math.abs(nodes[index]!.getBoundingClientRect().top - previous.getBoundingClientRect().bottom)).toBeLessThan(1);
@@ -1463,13 +739,13 @@ describe('consecutive tools in the shared Flower surface', () => {
     });
     const events = [event('report', 'report', 5), event('completed', 'completed', 6), event('failed', 'failed', 7)];
     const { root } = await mount(items, [], events);
+    openGroup(root);
     const sequenceNodes = [...root.querySelectorAll<HTMLElement>('.flower-tool-sequence-node[data-flower-sequence]')];
     const reportNode = root.querySelector<HTMLElement>('[data-parent-event="report"]')!.closest<HTMLElement>('.flower-tool-sequence-node')!;
     const completeNode = root.querySelector<HTMLElement>('[data-parent-event="completed"]')!.closest<HTMLElement>('.flower-tool-sequence-node')!;
     expect(sequenceNodes).toHaveLength(7);
     expect(reportNode.dataset.flowerSequence).toBe(group(root, 'spawn').dataset.flowerSequence);
     expect(completeNode.dataset.flowerSequence).toBe(group(root, 'spawn').dataset.flowerSequence);
-    for (let index = 0; index < sequenceNodes.length - 1; index += 1) expectSharedRailBetweenNodes(sequenceNodes[index]!, sequenceNodes[index + 1]!);
     const sequenceToggle = sequenceNodes[0]!.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
     expect(sequenceToggle.textContent).toContain('3 subtask updates');
     expect(sequenceToggle.textContent).toContain('1 failed subtask update');
@@ -1502,11 +778,11 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(firstToggle.textContent).not.toMatch(/thinking segment/i);
     expect(collapsed(root, 'a')).toBe(true);
     expect(collapsed(root, 'b')).toBe(true);
-    expect(collapsed(root, 'failure')).toBe(false);
+    expect(collapsed(root, 'failure')).toBe(true);
     expect(toggle(root, 'failure').textContent).toContain('3 tool calls');
     expect(toggle(root, 'failure').textContent).toContain('1 failed');
     expect(toggle(root, 'failure').textContent).toContain('1 running');
-    expect(row(root, 'failure').closest('[inert]')).toBeNull();
+    expect(row(root, 'failure')).toBeNull();
     expect(root.querySelector('[data-flower-message-id="progress"]')?.closest('[inert]')).toBeNull();
     expect(root.querySelectorAll('.flower-thinking-disclosure')).toHaveLength(0);
     firstToggle.click();
@@ -1517,7 +793,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(collapsed(root, 'b')).toBe(false);
     expect(row(root, 'a').getBoundingClientRect().height).toBe(32);
     expect(Math.abs(row(root, 'b').getBoundingClientRect().top - thoughts[1].getBoundingClientRect().bottom)).toBeLessThan(1);
-    expectSharedRailBetween(root, 'a', 'b');
     expect(getComputedStyle(row(root, 'a').querySelector('.flower-activity-inline-title')!).fontSize).toBe('13px');
     expect(getComputedStyle(row(root, 'a').querySelector('.flower-activity-inline-title')!).lineHeight).toBe('18px');
     await page.screenshot({ element: root, path: '__screenshots__/flower-tools-mixed.png' });
@@ -1555,6 +830,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const { root, push } = await mount(initial);
     const button = toggle(root, 'a');
     const groupKey = group(root, 'a').dataset.flowerSequence;
+    openGroup(root);
     const runningRows = [row(root, 'c'), row(root, 'd')];
     const runningTops = runningRows.map(entry => entry.getBoundingClientRect().top);
     expect(button.textContent).toContain('4 tool calls');
@@ -1567,8 +843,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(Math.abs(completedLine.height - runningLine.height)).toBeLessThan(1);
     expect(getComputedStyle(row(root, 'b').querySelector('.flower-activity-inline-icon')!).width).toBe('16px');
     expect(getComputedStyle(row(root, 'c').querySelector('.flower-activity-inline-icon')!).width).toBe('16px');
-    expectSharedRailBetween(root, 'b', 'c');
-    expectSharedRailBetween(root, 'c', 'd');
     await page.screenshot({ element: root, path: '__screenshots__/flower-tools-running-connector.png' });
     for (const id of ['b', 'live-empty-1', 'c', 'live-empty-2']) {
       expect(root.querySelector(`[data-flower-row-message-id="${id}"]`)?.closest('.flower-turn-row')
@@ -1583,12 +857,11 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(Math.abs(row(root, 'c').getBoundingClientRect().top - runningTops[0])).toBeLessThan(1);
     expect(Math.abs(row(root, 'd').getBoundingClientRect().top - runningTops[1])).toBeLessThan(1);
     expect(Math.abs(row(root, 'c').getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
-    expectSharedRailBetween(root, 'b', 'c');
-    expectSharedRailBetween(root, 'c', 'd');
   });
 
   it('keeps the argument-generation preview row compact and connected as it becomes a running tool', async () => {
     const { root, push } = await mount([tool('a'), tool('b')], [preview('c')]);
+    openGroup(root);
     const pendingRow = root.querySelector<HTMLElement>('[data-flower-tool-call-id="c"]')!;
     const pendingNode = pendingRow.closest<HTMLElement>('.flower-tool-sequence-node')!;
     const groupKey = pendingNode.dataset.flowerSequence;
@@ -1599,19 +872,18 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(getComputedStyle(summary).lineHeight).toBe('18px');
     expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toContain('3 tool calls');
     expect(Math.abs(pendingRow.getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
-    expectSharedRailBetweenNodes(group(root, 'b'), pendingNode);
 
     push([tool('a'), tool('b'), tool('c', 'running')]);
     await waitFor(() => Boolean(row(root, 'c')));
     expect(group(root, 'c').dataset.flowerSequence).toBe(groupKey);
     expect(Math.abs(row(root, 'c').getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
-    expectSharedRailBetween(root, 'b', 'c');
   });
 
   it.each(['reduce', 'no-preference'] as const)('retains manual group and tool detail state through updates and navigation with %s motion', async reducedMotion => {
     await media.emulateMediaPreferences({ reducedMotion });
     const initial = [tool('a'), tool('b')];
     const { root, push } = await mount(initial);
+    openGroup(root);
     const original = row(root, 'a');
     const button = original.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!;
     button.click();
@@ -1635,21 +907,59 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(row(root, 'a').querySelector('.flower-activity-inline-button')?.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('bounds each left folding rail to its own group before intervening prose', async () => {
+  it.each(['mouse', 'touch'] as const)('collapses only its own group from the full-height left rail using %s input', async input => {
+    await media.emulateTouchInput(input === 'touch');
     const { root } = await mount([tool('scope-a'), tool('scope-b'), item('scope-prose', 'assistant', 'Between separate groups.'), tool('scope-c'), tool('scope-d')]);
     const first = toggle(root, 'scope-a');
     const second = toggle(root, 'scope-c');
+    expect(root.querySelector('.flower-tool-sequence-rail')).toBeNull();
     await userEvent.click(first);
     await waitFor(() => group(root, 'scope-a').dataset.state === 'open');
+    await userEvent.click(row(root, 'scope-b').querySelector<HTMLButtonElement>('.flower-activity-inline-button')!);
+    await waitFor(() => row(root, 'scope-b').dataset.state === 'open');
+    const rail = first.querySelector<HTMLElement>('.flower-tool-sequence-rail')!;
+    const bounds = rail.getBoundingClientRect();
+    const last = row(root, 'scope-b').getBoundingClientRect();
+    expect(bounds.width).toBeGreaterThanOrEqual(input === 'touch' ? 44 : 24);
+    expect(bounds.right).toBeLessThanOrEqual(last.left + 1);
+    expect(bounds.top).toBeCloseTo(first.getBoundingClientRect().bottom, 0);
+    const icon = first.querySelector('.flower-tool-sequence-icon')!.getBoundingClientRect();
+    expect(bounds.left + bounds.width / 2).toBeCloseTo(icon.left + icon.width / 2, 0);
+    expect(last.left).toBeCloseTo(first.querySelector('.flower-tool-sequence-label')!.getBoundingClientRect().left, 0);
+    expect(bounds.bottom).toBeGreaterThanOrEqual(last.bottom - 1);
+    expect(getComputedStyle(rail, '::before').borderInlineStartStyle).toBe('solid');
+    for (const y of [bounds.top + 8, (bounds.top + bounds.bottom) / 2, last.bottom - 8]) {
+      expect(document.elementFromPoint(bounds.left + bounds.width / 2, y)).toBe(rail);
+    }
     const prose = root.querySelector('[data-flower-message-id="scope-prose"] .flower-message-bubble')!.getBoundingClientRect();
-    expect(first.getBoundingClientRect().bottom).toBeLessThan(prose.top);
+    expect(bounds.bottom).toBeLessThanOrEqual(prose.top);
     expect(second.getBoundingClientRect().top).toBeGreaterThan(prose.bottom);
-    expectSharedRailBetween(root, 'scope-a', 'scope-b');
-    expectSharedRailBetween(root, 'scope-c', 'scope-d');
-    await userEvent.click(first);
+    await (commands as unknown as { clickVisibleControl: (selector: string, input: 'mouse' | 'touch') => Promise<void> }).clickVisibleControl('.flower-tool-sequence-rail', input);
     await waitFor(() => group(root, 'scope-a').dataset.state === 'closed');
-    expect(second.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('.flower-tool-sequence-rail')).toBeNull();
+    expect(second.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(first);
+  });
+
+  it('returns to the summary when folding a long group from below its header', async () => {
+    const calls = Array.from({ length: 64 }, (_, index) => tool(`long-rail-${index}`));
+    const { root } = await mount([item('intro', 'assistant', 'Introduction.\n\n'.repeat(40)), ...calls, item('after', 'assistant', 'Afterward.\n\n'.repeat(40))]);
+    const button = toggle(root, calls[0].id);
+    await userEvent.click(button);
+    button.blur();
+    const viewport = root.querySelector('.flower-chat-transcript')!.getBoundingClientRect();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    row(root, calls[32].id).scrollIntoView({ block: 'center' });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await expect.poll(() => button.getBoundingClientRect().bottom).toBeLessThan(viewport.top);
+    const rail = button.querySelector('.flower-tool-sequence-rail')!;
+    const bounds = rail.getBoundingClientRect();
+    expect(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)).toBe(rail);
+    await (commands as unknown as { clickVisibleControl: (selector: string, input: 'mouse') => Promise<void> }).clickVisibleControl('.flower-tool-sequence-rail', 'mouse');
+    await waitFor(() => button.getAttribute('aria-expanded') === 'false');
+    await expect.poll(() => button.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.top - 1);
+    expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.bottom);
+    expect(document.activeElement).toBe(button);
   });
 
   it('supports native keyboard folding and forced colors without losing focus', async () => {
@@ -1658,14 +968,15 @@ describe('consecutive tools in the shared Flower surface', () => {
     const button = toggle(root, 'a');
     button.focus();
     await userEvent.keyboard('{Enter}');
-    expect(collapsed(root, 'a')).toBe(true);
+    expect(collapsed(root, 'a')).toBe(false);
     expect(document.activeElement).toBe(button);
     expect(getComputedStyle(button).outlineStyle).toBe('solid');
+    expect(getComputedStyle(button.closest('.flower-tool-sequence-node')!.querySelector('.flower-tool-sequence-body')!).animationName).toBe('none');
     const controlled = button.getAttribute('aria-controls')!.split(' ');
     expect(controlled).toHaveLength(2);
-    expect(controlled.every(id => document.getElementById(id)?.hasAttribute('inert'))).toBe(true);
+    expect(controlled.every(id => document.getElementById(id)?.hasAttribute('inert'))).toBe(false);
     await userEvent.keyboard(' ');
-    expect(collapsed(root, 'a')).toBe(false);
+    expect(collapsed(root, 'a')).toBe(true);
   });
 
   it('reveals a waiting call and restores focus when a two-call group dissolves', async () => {
@@ -1680,6 +991,7 @@ describe('consecutive tools in the shared Flower surface', () => {
   it('respects a manually closed group when more consecutive tools arrive', async () => {
     const initial = [tool('a'), tool('b')];
     const { root, push } = await mount(initial);
+    openGroup(root);
     toggle(root, 'a').focus();
     toggle(root, 'a').click();
     push([...initial, tool('c')]);
@@ -1692,6 +1004,7 @@ describe('consecutive tools in the shared Flower surface', () => {
   it.each(['selection', 'focus', 'gesture', 'manual detail'] as const)('protects %s while an existing sequence becomes older', async protection => {
     const initial = [tool('a'), item('thinking', 'thinking'), tool('b')];
     const { root, push } = await mount(initial);
+    openGroup(root);
     const node = row(root, 'a');
     if (protection === 'selection') {
       const range = document.createRange(); range.selectNodeContents(node.querySelector('.flower-activity-inline-title')!);
@@ -1712,6 +1025,7 @@ describe('consecutive tools in the shared Flower surface', () => {
   it('keeps a selected trailing thought expanded when its sequence becomes older', async () => {
     const initial = [tool('a'), item('trailing', 'thinking', 'Keep this selected thought.')];
     const { root, push } = await mount(initial);
+    openGroup(root);
     const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
     thinking.querySelector<HTMLButtonElement>('button')!.click();
     await waitFor(() => thinking.querySelector('.flower-thinking-viewport')?.getAttribute('data-state') === 'open'
@@ -1757,6 +1071,7 @@ describe('consecutive tools in the shared Flower surface', () => {
       for (const [key, value] of Object.entries(preset.semanticTokens ?? {})) if (value) html.style.setProperty(key, value);
       const { root } = await mount([tool('a'), tool('b', 'running')]);
       await page.viewport(390, 844);
+    openGroup(root);
       const quiet = row(root, 'a').querySelector<HTMLElement>('.flower-activity-inline-button')!;
       const running = row(root, 'b').querySelector<HTMLElement>('.flower-activity-inline-button')!;
       const reference = document.createElement('span'); reference.style.color = 'var(--foreground)'; root.append(reference);

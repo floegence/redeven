@@ -44,43 +44,46 @@ const parentEvent = (id: string, kind: FlowerParentEvent['kind'] = 'completed'):
 });
 
 describe('consecutive tool presentation', () => {
+  it('updates the visible members even when replacing one active call leaves all counts unchanged', () => {
+    const first = projectFlowerToolSequences([tool('first', { status: 'running' }), tool('second')]);
+    const next = projectFlowerToolSequences([tool('first'), tool('second', { status: 'running' })], undefined, [], first);
+    expect([...next.groups.values()]).toEqual([...first.groups.values()]);
+    expect([...first.members.values()].map(member => member.active)).toEqual([true, false]);
+    expect([...next.members.values()].map(member => member.active)).toEqual([false, true]);
+  });
   it('isolates confirmed repeated read failures without folding unrelated attempts or unknown gaps', () => {
     const failed = (id: string, cause: string) => tool(id, { tool_name: 'automation_read_definition', status: 'error', chips: [{ kind: 'read_validation', label: 'cause', value: cause }] });
     const calls = [failed('outline', 'unexpected_id'), text('thinking', true), failed('full', 'unexpected_id')];
     const project = (entries: Message[]) => [...projectFlowerToolSequences(entries).groups.values()];
-    expect(project(calls)).toMatchObject([{ failedCount: 2, disclosure: 'automatic' }]);
-    expect(project([...calls, failed('receipt', 'not_found'), text('more', true)])).toMatchObject([{ failedCount: 2 }, { failedCount: 1, disclosure: 'manual' }]);
+    expect(project(calls)).toMatchObject([{ failedCount: 2 }]);
+    expect(project([...calls, failed('receipt', 'not_found'), text('more', true)])).toMatchObject([{ failedCount: 2 }, { failedCount: 1 }]);
     expect(projectFlowerToolSequences(calls, undefined, [], undefined, new Set(['full'])).groups.size).toBe(1);
     expect(project([tool('start'), ...calls, tool('success'), text('next', true)])).toMatchObject([{ failedCount: 2 }, { failedCount: 0 }]);
   });
   it('reuses unchanged sequence summaries while a long active turn adds groups', () => {
-    let labels = 0;
     const entries: Message[] = [];
     const tokens = new Map<Message, NonNullable<Parameters<typeof projectFlowerToolSequences>[6]> extends ReadonlyMap<Message, infer T> ? T : never>();
     const append = (index: number) => {
       const thinking = text('thinking-' + index, true), call = tool('call-' + index), prose = text('prose-' + index);
       entries.push(thinking, call, prose);
       tokens.set(thinking, [{ key: thinking.key, entryKey: thinking.key, scope: 'scope', turnID: 'turn', kind: 'thinking', active: false, failed: false }]);
-      tokens.set(call, [{ key: call.key, entryKey: call.key, scope: 'scope', turnID: 'turn', kind: 'tool', active: false, failed: false,
-        get label() { labels++; return call.key; } }]);
-      tokens.set(prose, [{ outputScope: 'scope', contentKey: prose.key }]);
+      tokens.set(call, [{ key: call.key, entryKey: call.key, scope: "scope", kind: "tool", active: false, failed: false }]);
+      tokens.set(prose, [null]);
     };
     for (let index = 0; index < 600; index++) append(index);
     const before = projectFlowerToolSequences(entries, 'thread', [], undefined, undefined, undefined, tokens);
     expect(before.groups.size).toBe(600);
-    labels = 0; append(600);
+    append(600);
     const slices = vi.spyOn(entries, 'slice');
     const after = projectFlowerToolSequences(entries, 'thread', [], before, undefined, undefined, tokens);
-    expect(labels).toBe(1);
     expect(slices).toHaveBeenCalledTimes(1);
     slices.mockRestore();
     expect(after.groups.size).toBe(601);
     for (const [key, group] of before.groups) expect(after.groups.get(key)).toBe(group);
-    expect(after.groups.get('thinking-600')?.latestToolLabel).toBe('call-600');
     const changed = entries[1];
-    tokens.set(changed, [{ key: changed.key, entryKey: changed.key, scope: 'scope', turnID: 'turn', kind: 'tool', active: false, failed: true, label: 'Failed call' }]);
+    tokens.set(changed, [{ key: changed.key, entryKey: changed.key, scope: 'scope', turnID: 'turn', kind: 'tool', active: false, failed: true }]);
     const failed = projectFlowerToolSequences(entries, 'thread', [], after, undefined, undefined, tokens);
-    expect(failed.groups.get('thinking-0')).toMatchObject({ latestToolLabel: 'Failed call', failedCount: 1 });
+    expect(failed.groups.get('thinking-0')).toMatchObject({ failedCount: 1 });
     expect(failed.groups.get('thinking-1')).toBe(after.groups.get('thinking-1'));
   });
 
@@ -107,15 +110,10 @@ describe('consecutive tool presentation', () => {
   });
   it('reserves candidate controls before grouping and preserves projection identity', () => {
     const first = projectFlowerToolSequences([tool('a')]);
-    expect([...first.headerKeys]).toEqual([JSON.stringify(['thread', 'run', 'turn', 'a'])]);
     expect(first.groups.size).toBe(0);
     const next = projectFlowerToolSequences([tool('a'), tool('b')], undefined, [], first);
-    expect(next.headerKeys).toEqual(first.headerKeys);
     expect(next.groups.size).toBe(1);
     expect(projectFlowerToolSequences([tool('a'), tool('b')], undefined, [], next)).toBe(next);
-    const separate = projectFlowerToolSequences([text('thought', true), text('boundary'), tool('later')]);
-    expect([...separate.headerKeys]).toEqual(['thought', JSON.stringify(['thread', 'run', 'turn', 'later'])]);
-    expect([...projectFlowerToolSequences([text('thought', true), tool('later')]).headerKeys]).toEqual(['thought']);
   });
   it('reports counts only when the loaded sequence has both boundaries', () => {
     const entries = [tool('a'), tool('b')];
@@ -160,19 +158,6 @@ describe('consecutive tool presentation', () => {
       missingEvents: [{ after: -Infinity, before: 10 }, { after: 70, before: Infinity }] });
     expect([...complete.groups.values()].map(group => group.countsComplete)).toEqual([true, true]);
   });
-  it('waits through empty tool gaps and folds when following prose starts', () => {
-    const calls = [tool('a'), tool('b')];
-    const policy = (entries: FlowerTimelineEntry[], turns: FlowerRuntimeTurn[] = []) =>
-      [...projectFlowerToolSequences(entries, 'thread', turns).groups.values()][0].disclosure;
-    expect(policy(calls)).toBe('manual');
-    expect(policy([...calls, emptyLiveText('next')])).toBe('manual');
-    expect(policy([...calls, { ...text('next'), message: { ...text('next').message, live: true, status: 'streaming' } }])).toBe('automatic');
-    expect(policy([tool('a', { status: 'running' }), tool('b'), text('next')])).toBe('manual');
-    expect(policy([...calls, text('next')])).toBe('automatic');
-    for (const outcome of ['completed', 'failed', 'cancelled', 'interrupted'] as const) {
-      expect(policy(calls, [runtimeTurn({ outcome, ended_at: '2026-10-21T10:01:00Z' })])).toBe('automatic');
-    }
-  });
   it('does not join tool sequences across an unloaded reading interval', () => {
     const entries = [tool('a'), tool('b'), tool('c'), tool('d')];
     const value = projectFlowerToolSequences(entries, 'thread', [], undefined, new Set(['c']));
@@ -184,7 +169,6 @@ describe('consecutive tool presentation', () => {
     const entries = [tool('a'), tool('b'), paragraphs, text('third'), tool('c'), tool('d'), text('fourth'),
       { ...text('other-run'), message: { ...text('other-run').message, run_id: 'other-run' } }, text('after-boundary')];
     const first = projectFlowerToolSequences(entries, 'thread');
-    expect([...first.groups.values()].map(group => group.followingContentKeys)).toEqual([['first', 'second', 'third'], ['fourth']]);
     const updated = entries.map(entry => entry !== paragraphs ? entry : { ...paragraphs,
       blocks: paragraphs.blocks.map(block => block.type === 'content' ? { ...block, content: 'More streamed text.' } : block) });
     expect(projectFlowerToolSequences(updated, 'thread', [], first)).toBe(first);
@@ -278,7 +262,7 @@ describe('consecutive tool presentation', () => {
   });
   it('folds older settled sequences while retaining the latest and active calls', () => {
     const result = projectFlowerToolSequences([tool('a'), tool('b'), text('progress'), tool('c'), tool('d', { status: 'running' }), text('update'), tool('e'), tool('f')]);
-    expect([...result.groups.values()].map(group => group.disclosure)).toEqual(['automatic', 'manual', 'manual']);
+    expect([...result.groups.values()].map(group => group.runningCount)).toEqual([0, 1, 0]);
     expect([...result.groups.values()][1].runningCount).toBe(1);
   });
   it('groups failed and successful tool calls and reports failures without treating them as active', () => {
@@ -352,7 +336,6 @@ describe('consecutive tool presentation', () => {
     expect(result.groups.size).toBe(1);
     expect(group).toMatchObject({ toolCount: 2, subagentEventCount: 3, failedSubagentEventCount: 1 });
     expect(group.entryKeys).toEqual(entries.map(entry => entry.key));
-    expect(group.disclosure).toBe('manual');
     expect(result.members.get('parent-event:report')?.group).toBe(group);
     expect(result.members.get('parent-event:completed')?.group).toBe(group);
     expect(result.continuingEntries).toEqual(new Set(entries.slice(0, -1).map(entry => entry.key)));
@@ -366,7 +349,7 @@ describe('consecutive tool presentation', () => {
       tool('older-tool'), parentEvent('older-event'), tool('separating-tool'),
       text('prose'), tool('newer-tool'), parentEvent('newer-event'),
     ], 'thread', [runtimeTurn()]);
-    expect([...result.groups.values()].map(group => group.disclosure)).toEqual(['automatic', 'manual']);
+    expect([...result.groups.values()].map(group => group.subagentEventCount)).toEqual([1, 1]);
   });
   it('requires exact parent-thread and turn-to-run authority for SubAgent event continuity', () => {
     const event = parentEvent('completed');
@@ -422,8 +405,8 @@ describe('consecutive tool presentation', () => {
     const result = projectFlowerToolSequences([
       tool('before-one'), tool('before-two'), answer, tool('after-one'), tool('after-two'),
     ], 'thread', [runtimeTurn({ outcome: 'interrupted', ended_at: '2026-10-21T10:01:00Z' })]);
-    expect([...result.groups.values()].map(group => [group.toolCount, group.disclosure])).toEqual([
-      [2, 'automatic'], [2, 'automatic'],
+    expect([...result.groups.values()].map(group => [group.toolCount, group.runningCount])).toEqual([
+      [2, 0], [2, 0],
     ]);
   });
   it('keeps continuation-run tool groups folded after a resolved interaction', () => {
@@ -435,12 +418,12 @@ describe('consecutive tool presentation', () => {
       scopedTool('before-one', 'run-a'), scopedTool('before-two', 'run-a'), answer,
       scopedTool('after-one', 'run-b'), scopedTool('after-two', 'run-b'),
     ], 'thread', [runtimeTurn({ run_id: 'run-b', outcome: 'interrupted', ended_at: '2026-10-21T10:01:00Z' })]);
-    expect([...result.groups.values()].map(group => [group.toolCount, group.disclosure])).toEqual([
-      [2, 'automatic'], [2, 'automatic'],
+    expect([...result.groups.values()].map(group => [group.toolCount, group.runningCount])).toEqual([
+      [2, 0], [2, 0],
     ]);
   });
   it('ages an earlier group when the newest segment contains just one tool', () => {
-    expect([...projectFlowerToolSequences([tool('a'), tool('b'), text('progress'), tool('c')]).groups.values()][0].disclosure).toBe('automatic');
+    expect([...projectFlowerToolSequences([tool('a'), tool('b'), text('progress'), tool('c')]).groups.values()][0].runningCount).toBe(0);
   });
   it('rejects activity whose execution scope differs from its containing message', () => {
     const other = tool('other');

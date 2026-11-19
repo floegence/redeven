@@ -98,7 +98,7 @@ it('keeps long unopened tool sequences and collapsed thinking free of body reads
   await frames(12);
   expect(read).not.toHaveBeenCalled(); expect(itemRead).not.toHaveBeenCalled();
   await openGroup();
-  const scroll = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
+  const scroll = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
   scroll.scrollTop = 0; scroll.dispatchEvent(new Event('scroll')); await frames();
   scroll.scrollTop = scroll.scrollHeight; scroll.dispatchEvent(new Event('scroll')); await frames();
   expect(read).not.toHaveBeenCalled(); expect(itemRead).not.toHaveBeenCalled();
@@ -134,12 +134,13 @@ it('cancels a moved thinking read on fold, resumes once, and releases its observ
   expect(unobserve.mock.calls.filter(([element]) => element === row)).toHaveLength(observed);
 });
 
-it('waits for an expanded thinking segment to enter its nested sequence viewport', async () => {
+it('waits for an expanded thinking segment to enter its transcript viewport', async () => {
   const { root, disclosure, openGroup, read, itemRead } = await mount([tool('first'), thinking('reasoning'),
     ...Array.from({ length: 35 }, (_, index) => tool('later-' + index))]);
   await openGroup();
   const row = disclosure('reasoning');
-  const scroll = root.querySelector<HTMLElement>('.flower-tool-sequence-scroll')!;
+  const scroll = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  scroll.scrollTop = scroll.scrollHeight; scroll.dispatchEvent(new Event("scroll")); await frames();
   expect(scroll.scrollTop).toBeGreaterThan(0);
   row.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
   await frames(15);

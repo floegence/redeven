@@ -78,15 +78,16 @@ it('classifies retained rows once and follows live, body, preview and replacemen
     setLive('text', ''); setEntries([prose]);
     expect(tokens().get(prose)!).toEqual([{ gap: true }]);
     setLive('text', 'Now visible');
-    expect(tokens().get(prose)![0]).toMatchObject({ contentKey: 'tail' });
+    expect(tokens().get(prose)![0]).toBeNull();
     const [preview, setPreview] = createStore({ call: { thread_id: 'thread', turn_id: 'turn', run_id: 'run', logical_request_id: 'request',
       attempt_id: 'attempt', attempt_epoch: 1, call_id: 'call', name: 'write', arguments_complete: false, preview: { display_name: 'First label' } } });
     const tool: Message = { ...tail, key: 'tool', blocks: [{ type: 'tool_preview', key: 'tool', block_index: 0,
       block: { type: 'tool-call-preview', get call() { return preview.call; } } }] };
     setEntries([tool]);
-    expect(tokens().get(tool)![0]).toMatchObject({ label: 'First label' });
+    const grouped = projectFlowerToolSequences([tail, tool], 'thread');
+    expect(tokens().get(tool)![0]).toMatchObject({ active: true });
     setPreview('call', { ...preview.call, preview: { display_name: 'Updated label' } });
-    expect(tokens().get(tool)![0]).toMatchObject({ label: 'Updated label' });
+    expect(projectFlowerToolSequences([tail, tool], 'thread', [], grouped)).toBe(grouped);
     for (const source of [[...history, tail], [prose], [tool], []]) {
       setEntries(source);
       expect(projectFlowerToolSequences(source, 'thread', [], undefined, undefined, undefined, tokens()))

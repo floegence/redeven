@@ -6,9 +6,6 @@ export type FlowerToolSequenceElement = Readonly<{
   node: HTMLDivElement;
   slot: HTMLDivElement;
   body: HTMLDivElement;
-  prepareArrival: () => number;
-  prepareDestination: () => boolean;
-  restore: (anchor: HTMLElement | undefined, top: number, offset: number) => void;
 }>;
 
 // Rendering remains with each canonical row's Solid owner. Only placement is
@@ -31,7 +28,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
     else parent.insertBefore(node, before);
     if (focus && document.activeElement !== focus) focus.focus({ preventScroll: true });
   };
-  const reading = new Map<string, { body: HTMLElement; bodyTop: number; anchor?: HTMLElement; top: number; offset: number }>();
+  const reading = new Map<string, { body: HTMLElement; bodyTop: number; anchor?: HTMLElement; top: number }>();
   const captureReading = (current: FlowerToolSequenceProjection) => {
     for (const [key, value] of owners) {
       const next = current.groups.get(key);
@@ -44,7 +41,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
       const visible = document.elementFromPoint(Math.max(0, bounds.left + bounds.width / 2), Math.max(0, bounds.top + Math.min(12, bounds.height / 2)))
         ?.closest<HTMLElement>('[data-flower-activity-item-id], [data-flower-message-id]');
       const anchor = focus ?? (visible && owner.body.contains(visible) ? visible : undefined);
-      reading.set(key, { body: owner.body, bodyTop: bounds.top, anchor, top: anchor?.getBoundingClientRect().top ?? 0, offset: owner.body.scrollTop });
+      reading.set(key, { body: owner.body, bodyTop: bounds.top, anchor, top: anchor?.getBoundingClientRect().top ?? 0 });
     }
   };
   const place = () => {
@@ -106,7 +103,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
       const first = owners.get(key)?.element;
       if (!first) continue;
       outerScroll.transferReadingAnchor(saved.body, first.body, saved.bodyTop);
-      first.restore(saved.anchor, saved.top, saved.offset);
+      if (saved.anchor?.isConnected) outerScroll.restoreReadingAnchor(saved.anchor, saved.top);
       reading.delete(key);
     }
     const selectionChanged = ranges.length && selection && (selection.rangeCount !== ranges.length || ranges.some((saved, index) => {
@@ -123,6 +120,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
         selection.addRange(range);
       });
     }
+    outerScroll.measureAfterLayout();
   };
   createEffect(() => {
     projection();
@@ -132,16 +130,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
   onCleanup(() => { disposed = true; elements.clear(); owners.clear(); reading.clear(); registrations.clear(); placed = undefined; });
   return {
     captureReading,
-    prepareDestination: () => {
-      if (scheduled) return false;
-      const latest = [...untrack(projection).groups.values()].at(-1);
-      if (!latest || latest.disclosure !== 'manual') return true;
-      return elements.get(latest.nodeKeys[0])?.prepareDestination() ?? false;
-    },
-    prepareArrival: (key: string) => {
-      const member = untrack(projection).members.get(key);
-      return member ? elements.get(member.group.nodeKeys[0])?.prepareArrival() ?? 0 : 0;
-    },
+    prepareDestination: () => !scheduled,
     element: (key: string) => elements.get(key)?.node,
     register: (key: string, element: FlowerToolSequenceElement) => {
       elements.set(key, element);
