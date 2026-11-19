@@ -795,9 +795,9 @@ vi.mock('@floegence/floe-webapp-core/layout', () => ({
             Return From Settings
           </button>
         </div>
-        <div data-testid="shell-sidebar" data-floe-shell-slot="sidebar" class={props.slotClassNames?.sidebar}>
+        <Show when={props.sidebarMode !== 'hidden'}><div data-testid="shell-sidebar" data-floe-shell-slot="sidebar" class={props.slotClassNames?.sidebar}>
           {props.sidebarContent?.(env?.activeSurface?.() ?? sidebarActiveTabValue)}
-        </div>
+        </div></Show>
         <div data-floe-shell-slot="content-area">
           <main data-floe-shell-slot="main">{props.children}</main>
         </div>
@@ -4439,10 +4439,11 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
-  it('places Service Canvas before the Plugin Panel in Activity and keeps the standard sidebar', async () => {
+  it('places Service Canvas before the Plugin Panel in Activity without a shell sidebar', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    window.localStorage.setItem('redeven.navigation-placement:env_local', JSON.stringify({ version: 1, activity: { hidden: [] } }));
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -4457,7 +4458,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
       (host.querySelector('[data-activity-id="tessiven"]') as HTMLButtonElement).click();
       await flushUntil(() => host.querySelector('[data-testid="activity-main"]')?.getAttribute('data-active-id') === 'tessiven');
-      expect(host.querySelector('[data-testid="shell-sidebar"]')).toBeTruthy();
+      expect(host.querySelector('[data-testid="shell-sidebar"]')).toBeNull();
       expect(registeredComponentsState.components.some((component) => component.id === 'tessiven')).toBe(true);
       expect(sidebarActiveTabValue).toBe('tessiven');
     } finally {

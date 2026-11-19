@@ -1126,10 +1126,6 @@ vi.mock('./services/uiStorage', async (importOriginal) => ({
     uiStorageItems.set(key, value);
   }),
 }));
-vi.mock('./envSidebarVisibilityMotion', () => ({
-  resolveEnvSidebarVisibilityMotion: () => 'animated',
-  shouldEnvTabOpenSidebar: () => false,
-}));
 // Load the product graph after the mock state referenced by its imports exists.
 const { FileBrowserWorkspace } = await import('./widgets/FileBrowserWorkspace');
 RealEnvFlowerLauncher = (await vi.importActual<typeof import('./widgets/FlowerTurnLauncherWindow')>('./widgets/FlowerTurnLauncherWindow')).FlowerTurnLauncherWindow;

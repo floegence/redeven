@@ -26,6 +26,7 @@
     "test:canvas-runtime": "node scripts/checkCanvasRuntime.mjs",
     "test:document-reload": "node scripts/checkDocumentReload.mjs",
     "test:startup-continuity": "node scripts/checkStartupContinuity.mjs",
+    "test:activity-plugin-layout": "node scripts/checkActivityPluginLayout.mjs",
     "test:terminal-history-carrier": "node scripts/checkTerminalHistoryCarrier.mjs",
     "test:terminal-font-carrier": "node scripts/checkTerminalFontCarrier.mjs",
     "test:terminal-font-electron": "node scripts/checkTerminalFontElectron.mjs",

@@ -726,10 +726,6 @@ vi.mock('./services/uiStorage', async original => ({
     uiStorageItems.set(key, value);
   }),
 }));
-vi.mock('./envSidebarVisibilityMotion', () => ({
-  resolveEnvSidebarVisibilityMotion: () => 'animated',
-  shouldEnvTabOpenSidebar: () => false,
-}));
 async function flushAsync(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();

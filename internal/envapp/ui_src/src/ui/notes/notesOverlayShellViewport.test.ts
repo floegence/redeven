@@ -2,13 +2,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  NOTES_OVERLAY_SHELL_SLOT_SELECTORS,
-  resolveNotesOverlayViewportHosts,
-} from './notesOverlayShellViewport';
+import { resolveNotesOverlayViewportHosts } from './notesOverlayShellViewport';
 
 describe('notesOverlayShellViewport', () => {
-  it('resolves sidebar and main shell slots in stable order', () => {
+  it('uses the containing main viewport, not a page-owned sidebar', () => {
     const shell = document.createElement('div');
     shell.setAttribute('data-floe-shell', '');
 
@@ -20,12 +17,13 @@ describe('notesOverlayShellViewport', () => {
     main.setAttribute('data-floe-shell-slot', 'main');
     const anchor = document.createElement('div');
 
+    anchor.appendChild(sidebar);
     main.appendChild(anchor);
     contentArea.appendChild(main);
-    shell.append(sidebar, contentArea);
+    shell.append(contentArea);
     document.body.appendChild(shell);
 
-    expect(resolveNotesOverlayViewportHosts(anchor)).toEqual([sidebar, main]);
+    expect(resolveNotesOverlayViewportHosts(anchor)).toEqual([main]);
   });
 
   it('falls back to the anchor element when shell slots are unavailable', () => {
@@ -35,9 +33,4 @@ describe('notesOverlayShellViewport', () => {
     expect(resolveNotesOverlayViewportHosts(anchor)).toEqual([anchor]);
   });
 
-  it('keeps the stable public selectors pinned to shared shell slot names', () => {
-    expect(NOTES_OVERLAY_SHELL_SLOT_SELECTORS.shell).toBe('[data-floe-shell]');
-    expect(NOTES_OVERLAY_SHELL_SLOT_SELECTORS.sidebar).toBe('[data-floe-shell-slot="sidebar"]');
-    expect(NOTES_OVERLAY_SHELL_SLOT_SELECTORS.main).toBe('[data-floe-shell-slot="main"]');
-  });
 });

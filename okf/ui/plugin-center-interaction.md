@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Redeven owns retained Plugin Center navigation, search, selection and authoring;
 
 ## Management and navigation
 
-The Activity rail and mobile tabs select Plugins while Center, creation history or authoring is in the foreground. The workspace keeps its own page for return. Opening the launcher alone does not select Plugins, and a canceled departure does not change selection.
+The Activity rail and mobile tabs select Plugins while Center, creation history or authoring is in the foreground. The workspace keeps its own page for return. Activity pages own their sidebars; the Floe Shell has no sidebar of its own. The desktop content edge stays aligned with the rail on every frame when leaving a plugin page. Opening the launcher alone does not select Plugins, and a canceled departure does not change selection.
 
 Center is a lazy retained Applications page using shell chrome, not another Activity item/modal/drawer. One retained shell viewport owns the workspace breadcrumb above Center, creation history, authoring, loading and failure content. Its borderless arrow/Activity-or-Workbench root always returns directly to the current workspace; linked ancestors expose Center and history, followed by the current section. Below 768px the middle ancestors use a published Dropdown while the workspace exit and current section stay visible, with 44px targets. Hiding/covering the page or changing its destination dismisses that menu. History places refresh/create beside its list tools; authoring retains its project identity/save/preview toolbar without a second back arrow. Center does not repeat the shell heading or return row.
 
@@ -40,6 +40,8 @@ Details discovers retained data read-only even when enabled; date/instance suffi
 Management grants no execution. Global placement covers Settings/confirmations, not ordinary widget menus.
 
 # Evidence
+
+`pnpm test:activity-plugin-layout` in the Env App UI checks the built shell in Chromium, sampling the content edge during rail navigation from authoring, history and Center to ordinary Activity pages.
 
 `EnvAppShell.flowerCompanion.browser.test.tsx` reproduces the missing history/authoring workspace exit and verifies persistent navigation identity, readiness, direct ancestors, single history entries, save/cancel, mode re-selection and current-mode focus. `PluginWorkspaceNavigation.browser.test.tsx` covers all ten locales, 320–1280px geometry, compact ancestors, keyboard/focus, accessibility and history composition. `PluginCenterWorkbench.browser.test.tsx` checks the published canvas across repeated returns, retaining viewport, window geometry and edited content over consecutive frames; marketplace fixtures cover toolbar geometry and nested input ownership.
 

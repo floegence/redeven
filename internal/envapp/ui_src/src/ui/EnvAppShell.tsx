@@ -201,7 +201,6 @@ import { openHtmlPreviewLink } from '../../../../flower_ui/src/chat/markdown/flo
 import { createClientId } from './utils/clientId';
 import { ENV_APP_FLOATING_LAYER } from './utils/envAppLayers';
 import { reloadCurrentPage } from './utils/windowNavigation';
-import { resolveEnvSidebarVisibilityMotion, shouldEnvTabOpenSidebar } from './envSidebarVisibilityMotion';
 import { createUIPresentationEventRecorder } from './services/uiPresentationTransactions';
 import {
   createEnvAppConnectionRuntime,
@@ -2071,15 +2070,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [pluginCreationOpen, setPluginCreationOpen] = createSignal(Boolean(initialPluginDraft));
   const pluginPageOpen = () => pluginCenterOpen() || pluginCreationOpen();
   const pluginActivityForeground = () => viewMode() === 'activity' && pluginPageOpen();
-  createRenderEffect((initial: boolean) => {
+  createRenderEffect(() => {
     const nextTab = pluginActivityForeground() ? 'plugins' : workspaceActivityTab();
-    const currentTab = untrack(layout.sidebarActiveTab);
-    if (currentTab !== nextTab) layout.setSidebarActiveTab(nextTab, {
-      openSidebar: !initial && shouldEnvTabOpenSidebar(nextTab),
-      visibilityMotion: resolveEnvSidebarVisibilityMotion({ currentTab, nextTab, isMobile: layout.isMobile() }),
-    });
-    return false;
-  }, true);
+    if (untrack(layout.sidebarActiveTab) !== nextTab) layout.setSidebarActiveTab(nextTab, { openSidebar: false });
+  });
   const [pluginPagesVisited, setPluginPagesVisited] = createSignal(pluginPageOpen());
   createEffect(() => { if (pluginPageOpen()) setPluginPagesVisited(true); });
   const workbenchPluginFocusBlocked = () => settingsSession.present() || pluginPageOpen();
@@ -4204,7 +4198,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   onMount(() => {
-    layout.setSidebarCollapsed(true);
     void (async () => {
       await restartRestore;
       if (restartRestoreFailed()) return;
@@ -4260,7 +4253,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
       if (restartWorkspace) {
         setViewMode(restartWorkspace.viewMode);
-        layout.setSidebarActiveTab(restartWorkspace.activityID);
+        layout.setSidebarActiveTab(restartWorkspace.activityID, { openSidebar: false });
       }
 
       if (accessLocked() || reconnectController.snapshot().state === 'paused') {
@@ -5646,19 +5639,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       }}
       activitySelectionMode="ui-first"
       onActivitySelectionEvent={handleActivitySelectionEvent}
-      sidebarMode={pluginActivityForeground() ? 'hidden' : 'auto'}
-      sidebarMinContentWidth={480}
-      slotClassNames={{
-        sidebar: layout.sidebarVisibilityMotion() === 'instant' ? 'transition-none' : undefined,
-      }}
-      resolveSidebarVisibilityMotion={({ currentActiveId, nextActiveId, isMobile }) => (
-        resolveEnvSidebarVisibilityMotion({
-          currentTab: currentActiveId,
-          nextTab: nextActiveId,
-          isMobile,
-        })
-      )}
-      sidebarContent={() => <></>}
+      sidebarMode="hidden"
       logo={<ShellLogo />}
       activityItems={activityItems().map(withFlowerNavigationContext)}
       onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
