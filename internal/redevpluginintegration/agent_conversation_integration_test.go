@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -382,7 +383,9 @@ func (f *installedConversationFixture) call(method string, params map[string]any
 
 func TestInstalledPluginFlowerTemporaryWindowEndsOnSurfaceDisposal(t *testing.T) {
 	const move, reply = "private-test-move-F7-9eed", "private-test-reply-D4-5e43"
+	var providerCalls atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		providerCalls.Add(1)
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprintf(w, `data: {"type":"response.completed","response":{"id":"answer","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":%q}]}]}}`+"\n\n", reply)
 	}))
@@ -425,6 +428,28 @@ func TestInstalledPluginFlowerTemporaryWindowEndsOnSurfaceDisposal(t *testing.T)
 	}
 	if !seen {
 		t.Fatal("no temporary reply on the installed bridge")
+	}
+	callsBeforeRead := providerCalls.Load()
+	for _, tc := range []struct {
+		conversation  any
+		request, want string
+	}{{first, "one-move", `{"state":"completed","text":"` + reply + `"}`}, {durable, "one-move", `{"state":"unknown"}`}, {first, "absent", `{"state":"unknown"}`}} {
+		for deadline := time.Now().Add(15 * time.Second); ; {
+			page, err := f.call("agent.conversation.client.read", map[string]any{"binding_id": b["binding_id"], "conversation_id": tc.conversation, "protocol": ai.PluginFlowerClientProtocol, "operation": "conversation.reply", "input_json": fmt.Sprintf(`{"request_id":%q}`, tc.request)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if page["output_json"] == tc.want {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("reply: %v, want %s", page, tc.want)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if callsBeforeRead == 0 || providerCalls.Load() != callsBeforeRead {
+		t.Fatal("reading original, missing or unrelated replies dispatched model work")
 	}
 	if _, err := f.call("agent.conversation.observe", args); err == nil {
 		t.Fatal("durable event queue admitted a temporary conversation")

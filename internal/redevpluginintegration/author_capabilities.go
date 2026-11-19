@@ -11,7 +11,7 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/version"
 )
 
-const authorFlowerGuide = `temporary.reply is one-shot. Use isAgentConversationBusinessError; inspect preview.latest_rejection for the failed method.`
+const authorFlowerGuide = `temporary.reply is one-shot. Events may preview text. Declare agent.conversation.client.read. Call new AgentConversationClient(bridge).clientRead({binding_id,conversation_id,protocol:agent.binding.client_protocol,operation:"conversation.reply",input_json:JSON.stringify({request_id,cursor})}). Parse output_json; append completed text until no next_cursor. Never resend to read. Errors: isAgentConversationBusinessError, preview.latest_rejection.`
 
 // Product notes complement the released reference, not its SDK/permission rules.
 const pluginAuthorHostGuide = `Redeven supports scoped Flower conversations and its official embedded view in installed plugins and author previews when the capability adapter is configured. Inspect the current preview to confirm its actual registration and method declarations. The author's chat model and full-access mode do not grant plugin authority.

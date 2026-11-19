@@ -271,6 +271,10 @@ func TestAuthorDeclaredRoleUpgradeKeepsConsentPreferencesAndHistory(t *testing.T
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	page, err := p.call("agent.conversation.client.read", map[string]any{"binding_id": id, "conversation_id": c["conversation_id"], "protocol": ai.PluginFlowerClientProtocol, "operation": "conversation.reply", "input_json": `{"request_id":"opening"}`})
+	if err != nil || page["output_json"] != `{"state":"completed","text":"Saved move H8"}` {
+		t.Fatalf("saved reply: %v %v", page, err)
+	}
 	w, err := author.store.Get(ctx, owner, d.WorkspaceID)
 	if err != nil {
 		t.Fatal(err)

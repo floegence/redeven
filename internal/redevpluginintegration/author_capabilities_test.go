@@ -108,7 +108,7 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 					t.Fatal("guide and catalog differ", ref)
 				}
 				if ref.ID == "agent-conversation" {
-					if notes, ok := result["flower"].(string); !ok || !strings.Contains(notes, "temporary.reply") || !strings.Contains(notes, "isAgentConversationBusinessError") {
+					if notes, ok := result["flower"].(string); !ok || !strings.Contains(notes, "temporary.reply") || !strings.Contains(notes, "isAgentConversationBusinessError") || !strings.Contains(notes, "conversation.reply") || !strings.Contains(notes, "next_cursor") {
 						t.Fatal("missing host-specific lifetime and error guidance")
 					}
 					if guide.Binding == nil || guide.Binding.Contract != bindings[0].Contract {

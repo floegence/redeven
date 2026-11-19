@@ -158,11 +158,12 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 	"computer.environment": pluginComputerRead(func(s *Service, ctx context.Context, m *session.Meta, _ string, _ pluginEmpty) (ComputerEnvironment, error) {
 		return s.ComputerEnvironment(ctx, m)
 	}),
-	"conversation.open": pluginOperation("write", openPluginClientConversation),
-	"temporary.reply":   pluginOperation("execute", temporaryReply),
-	"mcp.connections":   pluginOperation("read", pluginMCPConnections),
-	"mcp.content":       pluginOperation("execute", pluginMCPContent),
-	"mcp.call":          pluginOperation("execute", pluginMCPCall),
+	"conversation.open":  pluginOperation("write", openPluginClientConversation),
+	"conversation.reply": pluginOperation("read", readPluginConversationReply),
+	"temporary.reply":    pluginOperation("execute", temporaryReply),
+	"mcp.connections":    pluginOperation("read", pluginMCPConnections),
+	"mcp.content":        pluginOperation("execute", pluginMCPContent),
+	"mcp.call":           pluginOperation("execute", pluginMCPCall),
 	"outbox.list": pluginOperation("read", func(ctx context.Context, c pluginClientScope, _ pluginEmpty) ([]pluginflower.OutboxRecord, error) {
 		return c.service.pluginFlower.Outbox(ctx, c.owner, c.bindingID)
 	}),

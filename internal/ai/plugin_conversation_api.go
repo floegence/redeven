@@ -129,6 +129,12 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 		return nil, err
 	}
 	if strings.HasPrefix(method, "agent.conversation.client.") && method != "agent.conversation.client.observe" {
+		if text("operation") == "conversation.reply" {
+			if text("conversation_id") == "" {
+				return nil, pluginflower.ErrInvalid
+			}
+			ctx = context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: bindingID, ConversationID: text("conversation_id")})
+		}
 		if method == "agent.conversation.client.execute" && text("operation") == "mcp.inspect" {
 			// A private host context, installed only by the trusted settings path,
 			// is required in addition to the platform-issued execution authority.
@@ -333,31 +339,36 @@ func (s *Service) pluginFlowerConversationView(ctx context.Context, meta *sessio
 	return out, nil
 }
 func (s *Service) pluginFlowerReceipt(ctx context.Context, c pluginflower.Conversation, requestID string) (PluginFlowerReceipt, error) {
+	out, _, err := s.pluginFlowerRequestView(ctx, c, requestID)
+	return out, err
+}
+
+func (s *Service) pluginFlowerRequestView(ctx context.Context, c pluginflower.Conversation, requestID string) (PluginFlowerReceipt, *flruntime.ThreadView, error) {
 	out := PluginFlowerReceipt{RequestID: requestID, ConversationID: c.ID, State: "unknown"}
 	if err := s.requirePluginThreadScope(ctx, c.ThreadID); err != nil {
-		return out, err
+		return out, nil, err
 	}
 	reader, ok := s.threadRuntime.(flruntime.ThreadSendReader)
 	if !ok {
-		return out, errors.New("canonical send lookup is unavailable")
+		return out, nil, errors.New("canonical send lookup is unavailable")
 	}
 	key := pluginFlowerRequestKey(c.BindingID, c.ID, "send", requestID)
 	_, found, err := reader.LookupSend(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(c.ThreadID), RequestKey: flruntime.RequestKey(key)})
 	if err != nil || !found {
-		return out, err
+		return out, nil, err
 	}
 	out.State = "accepted"
 	authority, err := s.threadsDB.GetExecutionAuthority(ctx, key)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	if authority == nil {
-		return out, nil
+		return out, nil, nil
 	}
 	out.TurnID = authority.TurnID
 	current, err := s.threadRuntime.View(ctx, identity.ThreadID(c.ThreadID))
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	for _, turn := range current.Turns {
 		if turn.TurnID.String() == out.TurnID && turn.Outcome != nil {
@@ -369,11 +380,11 @@ func (s *Service) pluginFlowerReceipt(ctx context.Context, c pluginflower.Conver
 			case flruntime.TurnOutcomeCancelled:
 				out.State = "cancelled"
 			}
-			return out, nil
+			return out, &current, nil
 		}
 	}
 	if out.TurnID == "" || current.TurnID.String() != out.TurnID {
-		return out, nil
+		return out, &current, nil
 	}
 	switch current.Activity {
 	case flruntime.ThreadActivityIdle:
@@ -396,7 +407,7 @@ func (s *Service) pluginFlowerReceipt(ctx context.Context, c pluginflower.Conver
 			}
 		}
 	}
-	return out, nil
+	return out, &current, nil
 }
 func (s *Service) updatePluginFlowerConversation(ctx context.Context, meta *session.Meta, owner pluginflower.Owner, bindingID string, c pluginflower.Conversation, revision int64, args map[string]any) (PluginFlowerConversation, error) {
 	unlock, err := s.pluginFlower.Lock(ctx, owner, bindingID)

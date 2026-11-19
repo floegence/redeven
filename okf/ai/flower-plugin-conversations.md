@@ -9,6 +9,8 @@ reviewed_at: "2026-11-17"
 
 Published `agent.conversation` embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK, Source, permissions and resources; Floret owns history and execution. Saved and temporary sessions share authorization but have different retention.
 
+For either lifetime, `client.read` operation `conversation.reply` reads one original send by request ID within the supplied conversation. Only completed results carry ordered final assistant text. Pages do not execute the model. Observations may contain previews; they are not evidence of a complete answer.
+
 # Contract
 
 ## Public integration
