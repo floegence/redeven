@@ -36,6 +36,7 @@ function current(version: number, settled = false): FlowerRuntimeCurrentView {
     operation('declined', 'spawn', undefined, { status: 'declined', started_at_unix_ms: undefined, ended_at_unix_ms: now }),
     operation('missing-start', 'spawn', undefined, { started_at_unix_ms: undefined, ended_at_unix_ms: now }),
     operation('missing-end', 'wait', undefined),
+    operation('parallel-wait', 'wait', settled ? 3000 : undefined, { status: settled ? 'success' : 'running' }),
     operation('active-wait', 'wait', undefined, { status: settled ? 'success' : 'running', started_at_unix_ms: now - 2000, ...(settled ? { ended_at_unix_ms: now + 60_000 } : {}) }),
   ];
   return {
@@ -85,7 +86,7 @@ describe('Flower management operation execution timing', () => {
       runtime.style.height = '900px';
       await waitFor(() => Boolean(runtime.querySelector(`[data-thread-id="${parentID}"] button`)));
       (runtime.querySelector(`[data-thread-id="${parentID}"] button`) as HTMLButtonElement).click();
-      await waitFor(() => Boolean(runtime.querySelector('[data-flower-activity-item-id="active-wait"]')));
+      await waitFor(() => Boolean(runtime.querySelector('.flower-tool-sequence-toggle')));
       for (const button of runtime.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')) button.click();
       await waitFor(() => Boolean(runtime.querySelector('[data-flower-activity-item-id="spawn-first"]')));
       return runtime;

@@ -7,6 +7,7 @@ import type { createFlowerProcessSubscriptions } from './flowerPresentationSubsc
 import type { FlowerTurnDisclosurePolicy } from './flowerTurnPresentation';
 
 export const FlowerToolSequenceContext = createContext<Readonly<{
+  standaloneActive: (key: string) => Accessor<boolean | undefined>;
   subscribeProcess: ReturnType<typeof createFlowerProcessSubscriptions>;
   subscribe: (key: string) => Accessor<FlowerToolSequenceMember | undefined>;
   demand: (group: FlowerToolSequence, expanded: boolean) => void;
@@ -17,6 +18,9 @@ export const FlowerToolSequenceContext = createContext<Readonly<{
   processExpanded: (turnID: string, disclosure: FlowerTurnDisclosurePolicy) => boolean;
   register: (key: string, element: FlowerToolSequenceElement) => () => void;
 }>>();
+
+const StaticToolRow = createContext<Accessor<boolean>>(() => false);
+export const useStaticFlowerToolRow = () => useContext(StaticToolRow);
 
 function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: boolean }>) {
   const context = useContext(FlowerToolSequenceContext)!;
@@ -60,6 +64,9 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; childr
   const member = createMemo(() => subscription()?.());
   const parent = createMemo(() => { const key = member()?.group.entryKeys[0]; return key ? context?.subscribeProcess(key) : undefined; });
   const expanded = createMemo(() => !member() || context!.expanded(member()!.group));
+  const standalone = createMemo(() => context?.standaloneActive(props.nodeKey));
+  const singleActive = createMemo(() => !expanded() && member()?.group.singleActiveTool === true);
+  const staticTool = () => singleActive() && member()?.active === true || Boolean(standalone()?.());
   const visible = createMemo(() => expanded() || member()?.active === true);
   const [mounted, setMounted] = createSignal(untrack(visible));
   let slot!: HTMLDivElement, node!: HTMLDivElement, body!: HTMLDivElement;
@@ -78,10 +85,10 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; childr
       classList={{ 'flower-activity-inline': Boolean(member()) }} data-flower-sequence={member()?.group.key}
       data-flower-sequence-start={member() && String(member()!.first)} data-flower-sequence-end={member() && String(member()!.last)}
       data-state={expanded() ? 'open' : 'closed'}>
-      <Show when={member()?.first}><SequenceHeader group={member()!.group} expanded={expanded()} /></Show>
+      <Show when={member()?.first && !singleActive()}><SequenceHeader group={member()!.group} expanded={expanded()} /></Show>
       <div class="flower-tool-sequence-body" ref={body}>
         <div id={context?.contentID(props.nodeKey)} class="flower-tool-sequence-viewport" hidden={!visible()} inert={!visible()} aria-hidden={!visible() ? 'true' : undefined}>
-          <div class="flower-tool-sequence-content"><Show when={mounted()}>{props.children}</Show></div>
+          <div class="flower-tool-sequence-content"><Show when={mounted()}><StaticToolRow.Provider value={staticTool}>{props.children}</StaticToolRow.Provider></Show></div>
         </div>
       </div>
     </div>

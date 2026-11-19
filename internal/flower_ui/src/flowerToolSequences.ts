@@ -50,12 +50,14 @@ export type FlowerToolSequence = Readonly<{
   failedSubagentEventCount: number;
   subagentEventCount: number;
   runningCount: number;
+  singleActiveTool: boolean;
 }>;
 export type FlowerToolSequenceMember = Readonly<{ group: FlowerToolSequence; first: boolean; last: boolean; active: boolean }>;
 export type FlowerToolSequenceProjection = Readonly<{
   groups: ReadonlyMap<string, FlowerToolSequence>;
   members: ReadonlyMap<string, FlowerToolSequenceMember>;
   continuingEntries: ReadonlySet<string>;
+  standaloneActiveTools: ReadonlySet<string>;
 }>;
 
 type SequenceTurn = Pick<FlowerRuntimeTurn, 'turn_id' | 'run_id' | 'outcome' | 'ended_at'>;
@@ -170,6 +172,8 @@ export function projectFlowerToolSequences(
   // entry rebuilds thousands of Solid dependency edges on every new row.
   const tokensFor = messageTokens ? (entry: MessageEntry) => messageTokens.get(entry)! : messageSequenceTokens;
   const turnsByID = uniqueTurnsByID(readPresentationValue(turns));
+  const settledTurns = new Set([...turnsByID.values()].filter(turn => turn.outcome && turn.ended_at).map(turn => turn.turn_id));
+  const standaloneActiveTools = new Set<string>();
   const entryPositions = new Map(entries.map((entry, index) => [entry.key, index]));
   const parentEventNode = (entry: Extract<FlowerTimelineEntry, { type: 'parent_event' }>): SequenceNode | null => {
     const { event } = entry;
@@ -190,6 +194,8 @@ export function projectFlowerToolSequences(
   const flush = (endComplete: boolean) => {
     if (pending.length >= 2 && hasAction) {
       runs.push({ nodes: pending, countsComplete: startComplete && endComplete && !pendingGap, missingBefore: !startComplete, missingAfter: !endComplete, gap: pendingGap });
+    } else if (pending.length === 1 && pending[0].kind === 'tool' && pending[0].active && !settledTurns.has(pending[0].turnID ?? '')) {
+      standaloneActiveTools.add(pending[0].key);
     }
     pending = [];
     hasAction = false;
@@ -241,8 +247,6 @@ export function projectFlowerToolSequences(
   const groups = new Map<string, FlowerToolSequence>();
   const members = new Map<string, FlowerToolSequenceMember>();
   const continuingEntries = new Set<string>();
-  const settledTurns = new Set([...turnsByID.values()].filter((turn) => turn.outcome && turn.ended_at)
-    .map((turn) => turn.turn_id));
   const publish = (group: FlowerToolSequence, nodes: readonly SequenceNode[], settled: boolean) => {
     groups.set(group.key, group);
     for (let index = 0; index < group.entryKeys.length - 1; index++) continuingEntries.add(group.entryKeys[index]);
@@ -284,6 +288,7 @@ export function projectFlowerToolSequences(
     }
     const sourceEntries = entries.slice(firstEntry, lastEntry + 1);
     const tools = nodes.filter(node => node.kind === 'tool');
+    const active = settled ? [] : nodes.filter(node => node.active);
     const subagentEvents = nodes.filter(node => node.kind === 'subagent_event');
     const entryKeys = sourceEntries.map(entry => entry.key);
     const messageEntries = sourceEntries.filter((entry): entry is MessageEntry => entry.type === 'message');
@@ -303,7 +308,8 @@ export function projectFlowerToolSequences(
       uncertainCount: tools.filter(node => node.uncertain).length,
       failedSubagentEventCount: subagentEvents.filter(node => node.failed).length,
       subagentEventCount: subagentEvents.length,
-      runningCount: settled ? 0 : tools.filter(node => node.active).length,
+      runningCount: active.filter(node => node.kind === 'tool').length,
+      singleActiveTool: countsComplete && !missingEvents && active.length === 1 && active[0].kind === 'tool',
     };
     if (prior && (Object.keys(group) as (keyof FlowerToolSequence)[]).every(key => {
       const value = group[key], old = prior[key];
@@ -318,9 +324,10 @@ export function projectFlowerToolSequences(
   if (previous && groups.size === previous.groups.size && members.size === previous.members.size
     && [...groups].every(([key, group], index) => previousKeys[index] === key && previous.groups.get(key) === group)
     && [...members].every(([key, member]) => previous.members.get(key) === member)
+    && standaloneActiveTools.size === previous.standaloneActiveTools.size && [...standaloneActiveTools].every(key => previous.standaloneActiveTools.has(key))
     && continuingEntries.size === previous.continuingEntries.size
     && [...continuingEntries].every(key => previous.continuingEntries.has(key))) return previous;
-  return { groups, members, continuingEntries };
+  return { groups, members, continuingEntries, standaloneActiveTools };
 }
 
 // Each mounted entry classifies only its own mutable boundaries. Rebuilding the

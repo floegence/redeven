@@ -83,6 +83,39 @@ async function readToEnd(root: HTMLElement) {
 afterEach(async () => { await media.emulateTouchInput(false); document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
 describe('consecutive tools in the shared Flower surface', () => {
+  it('keeps a standalone running tool static and makes its settled output inspectable', async () => {
+    const { root, push } = await mount([tool('standalone', 'running')]);
+    const active = row(root, 'standalone');
+    expect(active.querySelector('.flower-activity-inline-button-static')).not.toBeNull();
+    expect(root.querySelector('.flower-tool-sequence-toggle, .flower-activity-inline-chevron')).toBeNull();
+    push([tool('standalone')]);
+    await waitFor(() => Boolean(active.querySelector('button[aria-expanded="false"]')));
+    expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
+  });
+
+  it('promotes the only active tool to a static top row until all calls settle', async () => {
+    const first = tool('first', 'error'), second = tool('second', 'running'), last = tool('last', 'running');
+    const { root, push } = await mount([first, second, last]);
+    const groupNode = group(root, first.id);
+    expect(toggle(root, first.id).getAttribute('aria-expanded')).toBe('false');
+    push([first, tool(second.id), last]);
+    await waitFor(() => !groupNode.querySelector('.flower-tool-sequence-toggle'));
+    const active = row(root, last.id);
+    expect(active.getBoundingClientRect().top).toBeCloseTo(groupNode.getBoundingClientRect().top, 0);
+    expect(active.getBoundingClientRect().left).toBeCloseTo(groupNode.getBoundingClientRect().left, 0);
+    expect(active.querySelector('.flower-activity-inline-chevron, [aria-expanded], [data-flower-disclosure-trigger]')).toBeNull();
+    await userEvent.click(active.querySelector('.flower-activity-inline-title')!);
+    expect(active.dataset.state).toBe('closed');
+    push([first, tool(second.id), tool(last.id)]);
+    await waitFor(() => Boolean(toggle(root, first.id)));
+    expect(toggle(root, first.id).textContent).toContain('3 tool calls');
+    expect(toggle(root, first.id).textContent).toContain('1 failed');
+    expect(active.getBoundingClientRect().height).toBe(0);
+    await userEvent.click(toggle(root, first.id));
+    expect(row(root, last.id)).toBe(active);
+    expect(active.querySelector('.flower-activity-inline-button')?.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('shows only active rows until opened, then shows the whole list under its summary', async () => {
     await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
     const done = Array.from({ length: 20 }, (_, index) => tool(`done-${index}`));
@@ -304,7 +337,7 @@ describe('consecutive tools in the shared Flower surface', () => {
       expect(target.scrollWidth).toBeLessThanOrEqual(target.clientWidth + 1);
     };
     expectAdjacent(button);
-    push([short, thought, long, tool('inline-running', 'running')]);
+    push([short, thought, long, tool('inline-running', 'running'), tool('parallel', 'running')]);
     await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
     openGroup(root);
     const groupedCenter = chevronCenter();
@@ -338,7 +371,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     const widthRead = vi.spyOn(viewport, 'offsetWidth', 'get');
     try {
       push([prose, tool('resize-tool'), tool('resize-second', 'running')]);
-      await waitFor(() => Boolean(toggle(root, 'resize-tool')));
+      await waitFor(() => Boolean(row(root, 'resize-second')));
+      expect(toggle(root, 'resize-tool')).toBeNull();
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       expect(progress.getBoundingClientRect().left).toBe(left);
       expect(widthRead).not.toHaveBeenCalled();
@@ -376,19 +410,19 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });
   it('shows full group statistics inside a partial history window without waiting for turn completion', async () => {
-    const { root } = await mount([item('before', 'assistant'), tool('a'), tool('b', 'running')], [], [], true);
+    const { root } = await mount([item('before', 'assistant'), tool('a', 'running'), tool('b', 'running')], [], [], true);
     const button = toggle(root, 'a');
     expect(button.textContent).toContain('2 tool calls');
-    expect(button.textContent).toContain('1 running');
+    expect(button.textContent).toContain('2 running');
     expect(button.textContent).not.toContain('Consecutive tool calls');
   });
   it('keeps returned uncertainty grouped and visible while preserving manual disclosure', async () => {
     const failed = tool('uncertain', 'error', 'computer_exec', 'structured');
     const uncertain = { ...failed, activity: { ...failed.activity!, presentation: { ...failed.activity!.presentation as Record<string, unknown>,
       chips: [{ kind: 'effect_outcome', label: 'result', value: 'uncertain', tone: 'warning' }] } } };
-    const { root, push } = await mount([tool('before'), tool('uncertain', 'running')]);
+    const { root, push } = await mount([tool('before', 'running'), tool('uncertain', 'running')]);
     const header = toggle(root, 'before');
-    await waitFor(() => collapsed(root, 'before'));
+    expect(header.getAttribute('aria-expanded')).toBe('false');
     push([tool('before'), uncertain, tool('after')]);
     await waitFor(() => header.textContent?.includes('3 tool calls') === true);
     expect(root.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(1);
@@ -466,7 +500,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     ['success', true, 1280], ['running', false, 390],
   ] as const)('scrolls over short %s tool rows with details open=%s at width %i', async (status, detailsOpen, width) => {
     const history = item('scroll-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60));
-    const initial = [history, tool('scroll-first'), tool('scroll-last', status)];
+    const initial = [history, tool('scroll-first', status), tool('scroll-last', status)];
     const { root, push } = await mount(initial);
     openGroup(root);
     await page.viewport(width, 900);
@@ -516,7 +550,7 @@ describe('consecutive tools in the shared Flower surface', () => {
 
   it.each([['wheel', false], ['keyboard', false], ['wheel', true], ['keyboard', true]] as const)('hands long thinking edge input to the transcript with %s (grouped: %s)', async (source, grouped) => {
     const initial = [item('thinking-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)),
-      item('long-thinking', 'thinking', 'Reasoning line.\n'.repeat(100)), ...(grouped ? [tool('after-thinking', 'running')] : [])];
+      item('long-thinking', 'thinking', 'Reasoning line.\n'.repeat(100)), ...(grouped ? [tool('after-thinking')] : [])];
     const { root, push } = await mount(initial);
     if (grouped) openGroup(root);
     root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
@@ -566,7 +600,7 @@ describe('consecutive tools in the shared Flower surface', () => {
   ] as const)('hands %s preview edges through a sequence to the transcript', async (renderer, toolName, selector, payload) => {
     const template = tool('preview', 'success', toolName, renderer);
     const result = { ...template, activity: { ...template.activity!, presentation: { label: 'Inspect output', renderer, payload } } };
-    const initial = [item('preview-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)), result, tool('after-preview', 'running')];
+    const initial = [item('preview-history', 'assistant', 'Earlier conversation paragraph.\n\n'.repeat(60)), result, tool('after-preview')];
     const { root, push } = await mount(initial);
     openGroup(root);
     row(root, 'preview').querySelector<HTMLButtonElement>('.flower-activity-inline-button')!.click();
@@ -779,9 +813,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(collapsed(root, 'a')).toBe(true);
     expect(collapsed(root, 'b')).toBe(true);
     expect(collapsed(root, 'failure')).toBe(true);
-    expect(toggle(root, 'failure').textContent).toContain('3 tool calls');
-    expect(toggle(root, 'failure').textContent).toContain('1 failed');
-    expect(toggle(root, 'failure').textContent).toContain('1 running');
+    expect(toggle(root, 'failure')).toBeNull();
+    expect(row(root, 'd').querySelector('.flower-activity-inline-button-static')).not.toBeNull();
     expect(row(root, 'failure')).toBeNull();
     expect(root.querySelector('[data-flower-message-id="progress"]')?.closest('[inert]')).toBeNull();
     expect(root.querySelectorAll('.flower-thinking-disclosure')).toHaveLength(0);
@@ -860,7 +893,7 @@ describe('consecutive tools in the shared Flower surface', () => {
   });
 
   it('keeps the argument-generation preview row compact and connected as it becomes a running tool', async () => {
-    const { root, push } = await mount([tool('a'), tool('b')], [preview('c')]);
+    const { root, push } = await mount([tool('a'), tool('b', 'running')], [preview('c')]);
     openGroup(root);
     const pendingRow = root.querySelector<HTMLElement>('[data-flower-tool-call-id="c"]')!;
     const pendingNode = pendingRow.closest<HTMLElement>('.flower-tool-sequence-node')!;
@@ -980,7 +1013,7 @@ describe('consecutive tools in the shared Flower surface', () => {
   });
 
   it('reveals a waiting call and restores focus when a two-call group dissolves', async () => {
-    const { root, push } = await mount([tool('a'), tool('b', 'running')]);
+    const { root, push } = await mount([tool('a'), tool('b')]);
     const button = toggle(root, 'a'); button.focus(); button.click();
     push([tool('a'), { ...tool('b'), activity: { ...tool('b').activity!, status: 'waiting' } }]);
     await waitFor(() => !root.querySelector('.flower-tool-sequence-toggle'));
@@ -1069,9 +1102,9 @@ describe('consecutive tools in the shared Flower surface', () => {
       html.classList.toggle('light', preset.mode === 'light');
       html.dataset.floeShellTheme = theme;
       for (const [key, value] of Object.entries(preset.semanticTokens ?? {})) if (value) html.style.setProperty(key, value);
-      const { root } = await mount([tool('a'), tool('b', 'running')]);
+      const { root } = await mount([tool('a'), tool('parallel', 'running'), tool('b', 'running')]);
       await page.viewport(390, 844);
-    openGroup(root);
+      openGroup(root);
       const quiet = row(root, 'a').querySelector<HTMLElement>('.flower-activity-inline-button')!;
       const running = row(root, 'b').querySelector<HTMLElement>('.flower-activity-inline-button')!;
       const reference = document.createElement('span'); reference.style.color = 'var(--foreground)'; root.append(reference);

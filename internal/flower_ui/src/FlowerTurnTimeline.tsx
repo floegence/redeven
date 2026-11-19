@@ -313,6 +313,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const subscribeProcess = createFlowerProcessSubscriptions(processes);
   const subscribeContinuation = createFlowerMembershipSubscriptions(() => sequences().continuingEntries);
   const sequenceContext = {
+    standaloneActive: createFlowerMembershipSubscriptions(() => sequences().standaloneActiveTools),
     demand: (group: FlowerToolSequence, expanded: boolean) => props.onSequenceDemand?.(group, expanded),
     ...sequenceLayout,
     subscribeProcess,

@@ -197,6 +197,7 @@ it.each([[2, false], [24, false], [2, true], [24, true]] as const)('positions co
   const parentViewport = parentRoot.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const parentTop = parentViewport.scrollTop;
   await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
+  const initialTop = viewport.scrollTop;
   const samples: { outerGap: number; bottom: number; visibleBottom: number }[] = [];
   const positions: number[] = [];
   const prematurePaint: number[] = [];
@@ -209,7 +210,7 @@ it.each([[2, false], [24, false], [2, true], [24, true]] as const)('positions co
         prematurePaint.push(Number(getComputedStyle(label.closest('.flower-activity-inline-line')!).opacity));
       }
     }
-    if (label && reveals(label).some(animation => Number(animation.effect?.getComputedTiming().progress) > 0)) {
+    if (label?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
       samples.push({ outerGap: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
         bottom: label.getBoundingClientRect().bottom,
         visibleBottom: viewport.getBoundingClientRect().bottom });
@@ -221,7 +222,7 @@ it.each([[2, false], [24, false], [2, true], [24, true]] as const)('positions co
     push([...items, tool('arrival')]);
     await waitFor(() => Boolean(title(root, 'arrival')));
     await waitFor(() => samples.length >= 3);
-    expect(new Set(positions.map(position => Math.round(position))).size, 'new tool rows should enter through a smooth upward scroll').toBeGreaterThan(2);
+    expect(positions.every(position => Math.abs(position - initialTop) <= 1), 'a sole active row replaces its summary without scrolling').toBe(true);
     expect(prematurePaint.every(opacity => opacity === 0)).toBe(true);
     expect(samples.every(sample => sample.outerGap <= 1 && sample.bottom <= sample.visibleBottom + 1), JSON.stringify(samples)).toBe(true);
     if (child) expect(parentViewport.scrollTop).toBe(parentTop);
@@ -352,7 +353,7 @@ it('finishes the first tool title even when an empty conversation completes in o
 
 it('allows manual folding during typing while deferring automatic completion folding', async () => {
   const { root, push } = await mount();
-  push([tool('history', 'success'), tool('last')]);
+  push([tool('history'), tool('last')]);
   await waitFor(() => Boolean(title(root, 'last')));
   const label = title(root, 'last')!;
   root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
@@ -441,7 +442,7 @@ it('reveals fresh titles concurrently within 360ms while keeping full text, geom
 
 it('does not replay history, disclosure remounts or a conversation switch', async () => {
   const { root, push } = await mount();
-  push([tool('history', 'success'), tool('fresh')]);
+  push([tool('history'), tool('fresh')]);
   await waitFor(() => Boolean(title(root, 'fresh')));
   const animation = reveals(title(root, 'fresh')!)[0];
   expect(animation).toBeDefined();
@@ -572,11 +573,11 @@ it('finishes a thinking title even when thinking stops before its reveal', async
 
 it('keeps newly received hidden rows static when their sequence is reopened', async () => {
   const { root, push } = await mount();
-  push([tool('history', 'success'), tool('fresh')]);
+  push([tool('history'), tool('fresh')]);
   await waitFor(() => Boolean(title(root, 'fresh')));
   const group = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
   expect(group.getAttribute('aria-expanded')).toBe('false');
-  push([tool('history', 'success'), tool('fresh'), tool('hidden', 'success')]);
+  push([tool('history'), tool('fresh'), tool('hidden', 'success')]);
   await waitFor(() => group.getAttribute('aria-controls')?.split(' ').length === 3);
   expect(title(root, 'hidden')).toBeUndefined();
   group.click();
@@ -588,7 +589,7 @@ it.each([
   [false, false, false, false], [true, false, false, false], [true, true, false, false], [true, false, true, false], [true, false, false, true],
 ] as const)('settles warm-entry work before exposure (observer=%s, manual=%s, completed=%s, narrow=%s)', async (observer, manual, completed, narrow) => {
   await page.viewport(1280, 900);
-  let latest = current([tool('before', 'success'), tool('was-running')]);
+  let latest = current([tool('before', manual ? 'running' : 'success'), tool('was-running')]);
   if (observer) latest = { ...latest, window: { leaf_id: 'baseline-one', first_item_id: 'before', last_item_id: 'was-running', has_before: false, has_after: false } };
   const seed = applyFlowerRuntimeCurrentView(thread({ thread_id: 'typing', title: 'Long-running thread', messages: [] }), latest);
   const peer = thread({ thread_id: 'peer', title: 'Another conversation' });

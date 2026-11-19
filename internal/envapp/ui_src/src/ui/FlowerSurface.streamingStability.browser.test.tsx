@@ -438,9 +438,12 @@ describe('Flower complete interaction subtree stability', () => {
       { renderer: 'web_fetch', tool_name: 'web_fetch', payload: { url: 'https://example.com/guide', format: 'markdown', content_preview: '# Stable document\n\nVisible excerpt' } },
     ];
     const extraItems = extraDetails.map(({ tool_name, status, ...presentation }, index) => ({ id: `extra-${index}`, turn_id: source.turn_id!, run_id: source.run_id!, ordinal: source.items!.length + index + 1, kind: 'tool' as const, activity: { item_id: `extra-${index}`, tool_id: `extra-${index}`, tool_name, kind: 'tool', status: status ?? 'success', severity: 'quiet', needs_attention: false, requires_approval: false, presentation: { label: `Extra detail ${index}`, ...presentation } } }));
-    const current = { ...source, items: [...source.items!.slice(0, -1), ...extraItems, source.items!.at(-1)!] };
+    const parallel = source.items!.filter(item => item.id === 'tool-0' || item.id === 'tool-2');
+    const current = { ...source, items: [...source.items!.slice(0, -1).filter(item => !parallel.includes(item)), ...parallel, ...extraItems, source.items!.at(-1)!]
+      .map((item, index) => ({ ...item, ordinal: index + 1 })) };
 
-    fixture.replace({ ...current, items: current.items?.map((item) => item.id !== 'tool-0' ? item : { ...item, activity: { ...item.activity, status: 'running', presentation: { ...item.activity?.presentation as object, payload: { operation: 'exec', command: 'git status', process_id: 'fixture-process', output: 'Stable terminal output', first_seq: 1, last_seq: 1 } } } }) });
+    fixture.replace({ ...current, items: current.items.map(item => item.id === 'tool-2' ? { ...item, activity: { ...item.activity, status: 'running' } }
+      : item.id !== 'tool-0' ? item : { ...item, activity: { ...item.activity, status: 'running', presentation: { ...item.activity?.presentation as object, payload: { operation: 'exec', command: 'git status', process_id: 'fixture-process', output: 'Stable terminal output', first_seq: 1, last_seq: 1 } } } }) });
     const runtime = await mountFixture(fixture);
     for (const button of runtime.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')) button.click();
     await waitFor(() => runtime.querySelectorAll('[data-flower-activity-item-id]').length === 11);

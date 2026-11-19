@@ -119,7 +119,7 @@ import { FlowerContextCompactionDivider } from './chat/FlowerContextCompactionDi
 import { compactionDividerDetail } from './chat/flowerContextPresentation';
 import { SubagentAvatar } from './SubagentAvatar';
 import { SubagentAvatarStack } from './SubagentAvatarStack';
-import { FlowerToolSequenceNode } from './FlowerToolSequenceNode';
+import { FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { FlowerTurnError } from './FlowerTurnError';
@@ -12467,6 +12467,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     media: ReturnType<typeof createThreadMedia>,
   ) => {
     const disclosureKey = createMemo(() => activityItemKey(messageID(), timeline(), item()));
+    const staticTool = useStaticFlowerToolRow();
     const [visible, setVisible] = createSignal(false);
     let activityNode!: HTMLDivElement;
     // Template refs run before adoption into the live document. Chromium can
@@ -12555,8 +12556,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const action = typeof rawAction === 'string' ? rawAction : '';
       return subagentOperation() && (action === 'status' || action === 'inspect') ? subagentsCopy().activity.hints[action] : undefined;
     };
-    const expandable = createMemo(() => item().body_pending || !compactReports() && !subagentOperation() && ((presentation().suppressEmptyDisclosure
-      || item().renderer === 'web_search' && !historicalToolName(item().tool_name ?? '').startsWith('okf_')) ? hasDetails() : item().kind === 'tool' || hasDetails()));
+    const expandable = createMemo(() => !staticTool() && (item().body_pending || !compactReports() && !subagentOperation() && ((presentation().suppressEmptyDisclosure
+      || item().renderer === 'web_search' && !historicalToolName(item().tool_name ?? '').startsWith('okf_')) ? hasDetails() : item().kind === 'tool' || hasDetails())));
     const open = () => expandable() && disclosureControl.open();
     createEffect(() => {
       void liveSyncState().connectionEpoch;

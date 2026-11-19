@@ -12963,7 +12963,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-surface-companion .flower-chat-transcript,
 .flower-surface-companion:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock,
 .flower-subagent-detail-timeline { padding-inline-start: max(2rem, calc(var(--flower-sequence-rail-width) + 0.5rem)); }
-.flower-tool-sequence-node[data-flower-sequence-start='true'] > .flower-tool-sequence-body { margin-inline-start: var(--flower-sequence-indent); }
+.flower-tool-sequence-header + .flower-tool-sequence-body { margin-inline-start: var(--flower-sequence-indent); }
 .flower-tool-sequence-toggle {
   display: block; box-sizing: border-box; width: 100%; min-height: var(--flower-sequence-row-height, 2rem);
   padding: 0; border: 0; border-radius: 0.3125rem; background: color-mix(in srgb, var(--foreground) 4%, transparent);
