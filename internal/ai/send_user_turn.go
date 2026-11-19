@@ -12,6 +12,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -269,7 +270,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		return finish(SendUserTurnResponse{}, err)
 	}
 	defer unlockSettings()
-	modelID, err := freezeExistingThreadModel(req.Model, settings.ModelID)
+	modelID, err := s.freezeSendSelection(ctx, meta, &req, settings)
 	if err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
@@ -398,6 +399,39 @@ func freezeExistingThreadModel(requestedModel string, persistedModel string) (st
 	return persistedModel, nil
 }
 
+// Native clients use Model as an assertion about the displayed thread. A typed
+// plugin send instead chooses a model for this request and freezes its effort.
+func (s *Service) freezeSendSelection(ctx context.Context, meta *session.Meta, req *SendUserTurnRequest, settings *threadstore.ThreadSettings) (string, error) {
+	a, _ := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
+	if a.Selection == nil {
+		return freezeExistingThreadModel(req.Model, settings.ModelID)
+	}
+	model := settings.ModelID
+	if a.Selection.Model != "" {
+		model = a.Selection.Model
+	}
+	capability, modelDefault, ok, err := s.threadReasoningDefaults(ctx, meta, model)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", errors.New("selected model is unavailable")
+	}
+	var threadDefault config.AIReasoningSelection
+	if model == settings.ModelID {
+		threadDefault, err = parseStoredReasoningSelection(settings.ReasoningSelectionJSON)
+		if err != nil {
+			return "", err
+		}
+	}
+	reasoning, err := resolveEffectiveReasoning(capability, req.Options.ReasoningSelection, threadDefault, modelDefault)
+	if err != nil {
+		return "", reasoningSelectionError(model, err)
+	}
+	req.Options.ReasoningSelection = reasoning.Effective
+	return model, nil
+}
+
 // Receipt identity comes from this request's canonical marker, never the active
 // execution of another queued request. Presentation is read independently.
 func sendUserTurnReceipt(requestID string, ack flruntime.ThreadCommandAck) SendUserTurnResponse {
@@ -490,9 +524,7 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 			return SendUserTurnResponse{}, false, readErr
 		}
 		if authority != nil {
-			var frozen struct {
-				SubmissionMode string `json:",omitempty"`
-			}
+			var frozen frozenExecutionConfig
 			if authority.ExecutionConfigJSON != "" {
 				if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {
 					return SendUserTurnResponse{}, false, err
@@ -500,6 +532,12 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 			}
 			if frozen.SubmissionMode != req.SubmissionMode {
 				return SendUserTurnResponse{}, true, ErrTurnIdempotencyConflict
+			}
+			if frozen.Plugin != nil && frozen.Plugin.Selection != nil {
+				a, ok := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
+				if !ok || a.BindingID != frozen.Plugin.BindingID || a.Selection == nil || *a.Selection != *frozen.Plugin.Selection {
+					return SendUserTurnResponse{}, true, ErrTurnIdempotencyConflict
+				}
 			}
 		}
 	}
@@ -649,7 +687,7 @@ func (s *Service) SubmitRequestUserInputResponse(ctx context.Context, meta *sess
 		if authority == nil {
 			return SubmitRequestUserInputResponseResponse{}, errors.New("input continuation execution authority is unavailable")
 		}
-		if err := s.persistExecutionAuthority(ctx, meta, threadID, "continue-input:"+interactionID, inputInteraction.TurnID.String(), authority.PermissionType); err != nil {
+		if err := s.persistExecutionAuthorityRecord(ctx, authority, "continue-input:"+interactionID, inputInteraction.TurnID.String()); err != nil {
 			return SubmitRequestUserInputResponseResponse{}, err
 		}
 	}

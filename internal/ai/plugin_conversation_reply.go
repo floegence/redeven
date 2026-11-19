@@ -11,6 +11,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redeven/internal/session"
 )
 
 type pluginReplyInput struct {
@@ -34,16 +35,14 @@ func readPluginConversationReply(ctx context.Context, client pluginClientScope, 
 	if err != nil {
 		return empty, err
 	}
-	r, v, err := client.service.pluginFlowerRequestView(ctx, c, input.RequestID)
+	return client.service.originalPluginSendResult(ctx, client.meta, c, input)
+}
+
+func (s *Service) originalPluginSendResult(ctx context.Context, meta *session.Meta, c pluginflower.Conversation, input pluginReplyInput) (pluginReplyPage, error) {
+	var empty pluginReplyPage
+	r, v, err := s.pluginFlowerRequestView(ctx, c, input.RequestID)
 	if err != nil {
 		return empty, err
-	}
-	if v != nil {
-		for _, t := range v.Turns {
-			if t.TurnID.String() == r.TurnID && t.Outcome != nil && *t.Outcome == flruntime.TurnOutcomeInterrupted {
-				r.State = "interrupted"
-			}
-		}
 	}
 	if r.State != "completed" {
 		if input.Cursor != "" {
@@ -55,7 +54,7 @@ func readPluginConversationReply(ctx context.Context, client pluginClientScope, 
 				if turn.TurnID.String() != r.TurnID || !turn.HasFailure {
 					continue
 				}
-				diagnostic, err := client.service.GetFlowerTurnError(ctx, client.meta, c.ThreadID, flruntime.ThreadTurnFailureInput{TurnID: turn.TurnID, RunID: turn.RunID})
+				diagnostic, err := s.GetFlowerTurnError(ctx, meta, c.ThreadID, flruntime.ThreadTurnFailureInput{TurnID: turn.TurnID, RunID: turn.RunID})
 				if err != nil {
 					return empty, err
 				}

@@ -6,10 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redevplugin/v3/pkg/agentconversation"
@@ -42,7 +44,7 @@ type PluginFlowerReceipt struct {
 
 // InvokePluginFlower accepts the exact Invocation received by the platform
 // adapter. This method is never exposed as an HTTP body or an RPC DTO.
-func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, inv capability.Invocation) (any, error) {
+func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, inv capability.Invocation) (result any, resultErr error) {
 	if s.pluginFlower == nil || meta == nil || !meta.CanRead {
 		return nil, pluginflower.ErrUnavailable
 	}
@@ -124,9 +126,42 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 		return s.pluginFlowerBindingView(b)
 	}
 	bindingID := text("binding_id")
+	nativeContext := ctx
 	ctx, err := s.pluginInvocationContext(ctx, meta, owner, bindingID, source)
 	if err != nil {
 		return nil, err
+	}
+	if strings.HasPrefix(method, "agent.conversation.library.") {
+		switch method {
+		case "agent.conversation.library.create", "agent.conversation.library.rename", "agent.conversation.library.delete":
+			return s.managePluginLibrary(nativeContext, meta, owner, bindingID, text("thread_id"), text("title"), text("request_id"), source)
+		case "agent.conversation.library.send", "agent.conversation.library.cancel_send", "agent.conversation.library.result":
+			thread := text("thread_id")
+			if thread == "" || source.Target.Fields["thread_id"] != thread || !slices.Contains(source.Permissions.Granted, "agent.conversation.library.read") {
+				return nil, pluginflower.ErrUnavailable
+			}
+			if method != "agent.conversation.library.result" && (source.Effect != capability.EffectExecute || !slices.Contains(source.Permissions.Granted, "agent.conversation.library.send")) {
+				return nil, pluginflower.ErrUnavailable
+			}
+			if _, err := s.pluginLibraryScope(ctx, meta, owner, libraryReadInput{Binding: bindingID, Thread: thread}); err != nil {
+				return nil, err
+			}
+			ctx = context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: bindingID, SharedThread: thread})
+			c := pluginflower.Conversation{ID: thread, ThreadID: thread, BindingID: bindingID}
+			switch method {
+			case "agent.conversation.library.send":
+				return s.sendPluginConversation(ctx, meta, c, text("request_id"), text("text"), text("model_id"), text("effort"))
+			case "agent.conversation.library.cancel_send":
+				return pluginEmpty{}, s.cancelOriginalPluginSend(ctx, meta, c, text("request_id"))
+			default:
+				result, err := s.originalPluginSendResult(ctx, meta, c, pluginReplyInput{RequestID: text("request_id"), Cursor: text("cursor")})
+				if err != nil {
+					return nil, err
+				}
+				return result, s.validatePluginFlowerResult(ctx, meta, owner, bindingID, source)
+			}
+		}
+		return s.readPluginLibrary(ctx, meta, owner, source, inv.Arguments)
 	}
 	if strings.HasPrefix(method, "agent.conversation.client.") && method != "agent.conversation.client.observe" {
 		if text("operation") == "conversation.reply" {
@@ -155,11 +190,37 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 		return map[string]any{"output_json": string(raw)}, nil
 	}
 	switch method {
+	case "agent.conversation.pick":
+		return s.consumePluginSelection(ctx, meta, owner, bindingID, text("request_id"), text("access"), source)
+	case "agent.conversation.threads", "agent.conversation.locate":
+		return s.pluginThreadCatalog(ctx, meta, bindingID, owner, source, inv.Arguments)
+	case "agent.conversation.models":
+		description, err := describePluginBinding(ctx, pluginClientScope{service: s, meta: meta, bindingID: bindingID, owner: owner}, pluginEmpty{})
+		if err != nil {
+			return nil, err
+		}
+		type choice struct {
+			ID      string   `json:"id"`
+			Label   string   `json:"label"`
+			Efforts []string `json:"efforts"`
+		}
+		choices := make([]choice, 0, len(description.Models.Models))
+		for _, m := range description.Models.Models {
+			choices = append(choices, choice{ID: m.ID, Label: m.Label, Efforts: append([]string{}, m.ReasoningCapability.SupportedLevels...)})
+		}
+		return map[string]any{"current": description.Models.CurrentModel, "models": choices}, s.validatePluginFlowerResult(ctx, meta, owner, bindingID, source)
 	case "agent.conversation.open":
 		if text("lifetime") == "temporary" && s.temporaryParent == nil {
 			return nil, ErrPluginConversationClosed
 		}
-		c, _, err := s.OpenPluginConversation(ctx, meta, owner, bindingID, text("key"), text("title"))
+		var prefs *pluginConversationPreferences
+		if text("agent") != "" {
+			if text("agent") != "host" || text("lifetime") != "temporary" || s.temporaryParent == nil {
+				return nil, pluginflower.ErrInvalid
+			}
+			prefs = &pluginConversationPreferences{HostAgent: true}
+		}
+		c, _, err := s.openPluginConversation(ctx, meta, owner, bindingID, text("key"), text("title"), prefs)
 		if err != nil {
 			return nil, err
 		}
@@ -205,6 +266,39 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 		return pluginEmpty{}, s.DeletePluginAgent(ctx, meta, owner, bindingID, revision("revision"))
 	}
 	c, err := s.pluginFlower.Conversation(ctx, owner, bindingID, text("conversation_id"))
+	var selected pluginflower.SelectedThread
+	if strings.HasPrefix(text("conversation_id"), "pfs_") {
+		write := method == "agent.conversation.send" || method == "agent.conversation.cancel_send"
+		switch method {
+		case "agent.conversation.get", "agent.conversation.history", "agent.conversation.body", "agent.conversation.window", "agent.conversation.attachment", "agent.conversation.result", "agent.conversation.receipt", "agent.conversation.send", "agent.conversation.cancel_send":
+		default:
+			return nil, pluginflower.ErrUnavailable
+		}
+		var b pluginflower.Binding
+		b, selected, err = s.selectedThread(ctx, meta, owner, bindingID, text("conversation_id"), write)
+		if err != nil {
+			return nil, err
+		}
+		if source.Effect == capability.EffectRead {
+			defer func() {
+				if resultErr != nil {
+					return
+				}
+				_, _, resultErr = s.selectedThread(ctx, meta, owner, bindingID, selected.ID, false)
+				if resultErr == nil {
+					resultErr = s.validatePluginFlowerResult(ctx, meta, owner, bindingID, source)
+				}
+				if resultErr != nil {
+					result = nil
+				}
+			}()
+		}
+		if method == "agent.conversation.get" {
+			return s.selectedThreadView(ctx, meta, b, selected)
+		}
+		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: bindingID, SharedThread: selected.Thread})
+		c = pluginflower.Conversation{ID: selected.ID, ThreadID: selected.Thread, BindingID: bindingID, Lifecycle: "active", Key: selected.ID, Revision: b.Revision}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -214,6 +308,35 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 			return nil, pluginflower.ErrInvalid
 		}
 		return pluginEmpty{}, s.DeletePluginConversation(ctx, meta, owner, bindingID, c.ID, c.Revision)
+	case "agent.conversation.history", "agent.conversation.body", "agent.conversation.window", "agent.conversation.attachment":
+		in := libraryReadInput{Binding: bindingID, Thread: c.ThreadID, Cursor: text("cursor"), Ref: text("ref"), Limit: int(revision("limit")), After: text("after")}
+		if in.Limit < 0 || in.Limit > 100 {
+			return nil, pluginflower.ErrInvalid
+		}
+		scope, err := s.flowerHistoryScope(ctx, meta, c.ThreadID)
+		if err != nil {
+			return nil, err
+		}
+		// Bind pagination to the exact grant. Reauthorizing the same thread must not revive its old cursor.
+		scope.Authority = pluginFlowerRequestKey(bindingID, c.ID, "public-history", scope.Authority)
+		var out any
+		switch method {
+		case "agent.conversation.attachment":
+			out, err = s.pluginAttachment(ctx, meta, scope, in, int(revision("index")), source)
+		case "agent.conversation.history":
+			out, err = s.pluginPublicMessages(ctx, scope, in)
+		case "agent.conversation.body":
+			out, err = s.pluginPublicBody(ctx, scope, in)
+		default:
+			out, err = s.pluginPublicWindow(ctx, scope, in)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if err = s.requirePluginThreadScope(ctx, c.ThreadID); err != nil {
+			return nil, err
+		}
+		return out, s.validatePluginFlowerResult(ctx, meta, owner, bindingID, source)
 	case "agent.conversation.events.read":
 		if s.temporaryParent == nil {
 			return nil, pluginflower.ErrInvalid
@@ -232,14 +355,17 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 	case "agent.conversation.delete":
 		return pluginEmpty{}, s.DeletePluginConversation(ctx, meta, owner, bindingID, c.ID, revision("revision"))
 	case "agent.conversation.send":
-		key := pluginFlowerRequestKey(bindingID, c.ID, "send", text("request_id"))
-		out, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: c.ThreadID, ClientRequestID: key, Model: text("model_id"), Input: RunInput{Text: text("text")}, StorageGeneration: s.StorageGeneration()})
+		return s.sendPluginConversation(ctx, meta, c, text("request_id"), text("text"), text("model_id"), text("effort"))
+	case "agent.conversation.receipt":
+		return s.pluginFlowerReceipt(ctx, c, text("request_id"))
+	case "agent.conversation.result":
+		page, err := s.originalPluginSendResult(ctx, meta, c, pluginReplyInput{RequestID: text("request_id"), Cursor: text("cursor")})
 		if err != nil {
 			return nil, err
 		}
-		return PluginFlowerReceipt{RequestID: text("request_id"), ConversationID: c.ID, State: "accepted", TurnID: out.TurnID}, nil
-	case "agent.conversation.receipt":
-		return s.pluginFlowerReceipt(ctx, c, text("request_id"))
+		return page, s.validatePluginFlowerResult(ctx, meta, owner, bindingID, source)
+	case "agent.conversation.cancel_send":
+		return pluginEmpty{}, s.cancelOriginalPluginSend(ctx, meta, c, text("request_id"))
 	case "agent.conversation.stop":
 		if err := s.requirePluginThreadWritable(ctx, c.ThreadID); err != nil {
 			return nil, err
@@ -281,6 +407,59 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 func pluginFlowerRequestKey(binding, conversation, operation, request string) string {
 	digest := sha256.Sum256([]byte(binding + "\x00" + conversation + "\x00" + operation + "\x00" + request))
 	return "plugin-" + hex.EncodeToString(digest[:])
+}
+
+func (s *Service) sendPluginConversation(ctx context.Context, meta *session.Meta, c pluginflower.Conversation, request, text, model, effort string) (PluginFlowerReceipt, error) {
+	a := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
+	a.Selection = &pluginSendSelection{Model: model, Effort: effort}
+	ctx = context.WithValue(ctx, pluginFlowerInvocationKey{}, a)
+	key := pluginFlowerRequestKey(c.BindingID, c.ID, "send", request)
+	out, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: c.ThreadID, ClientRequestID: key, Model: model, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevel(effort)}}, Input: RunInput{Text: text}, StorageGeneration: s.StorageGeneration()})
+	if err != nil {
+		return PluginFlowerReceipt{}, err
+	}
+	return PluginFlowerReceipt{RequestID: request, ConversationID: c.ID, State: "accepted", TurnID: out.TurnID}, nil
+}
+
+func (s *Service) cancelOriginalPluginSend(ctx context.Context, meta *session.Meta, c pluginflower.Conversation, request string) error {
+	if err := requireRWX(meta); err != nil {
+		return err
+	}
+	if err := s.requirePluginThreadWritable(ctx, c.ThreadID); err != nil {
+		return err
+	}
+	r, view, err := s.pluginFlowerRequestView(ctx, c, request)
+	if err != nil {
+		return err
+	}
+	if r.State == "unknown" {
+		return pluginflower.ErrUnavailable
+	}
+	if r.State == "cancelled" || r.State == "completed" || r.State == "failed" || r.State == "interrupted" {
+		return nil
+	}
+	if view == nil {
+		return pluginflower.ErrConflict
+	}
+	key := pluginFlowerRequestKey(c.BindingID, c.ID, "send", request)
+	if queued, ok := queuedInputFor(*view, key); ok {
+		_, err := s.TakeBackQueuedInput(ctx, meta, c.ThreadID, queued.ID, queuedInputFingerprint(queued.Input))
+		return err
+	}
+	for _, turn := range view.Turns {
+		if r.TurnID == "" || turn.TurnID.String() != r.TurnID {
+			continue
+		}
+		if turn.Outcome != nil {
+			return nil
+		}
+		if view.TurnID != turn.TurnID || view.RunID != turn.RunID || turn.RunID == "" {
+			return pluginflower.ErrConflict
+		}
+		_, err = s.threadRuntime.Cancel(ctx, flruntime.CancelInput{ThreadID: view.ThreadID, ExpectedTurnID: turn.TurnID, ExpectedRunID: turn.RunID, RequestKey: flruntime.RequestKey(pluginFlowerRequestKey(c.BindingID, c.ID, "cancel_send", request)), Mode: flruntime.CancelModeGraceful, IncludeDescendants: true})
+		return err
+	}
+	return pluginflower.ErrConflict
 }
 func (s *Service) pluginFlowerBindingView(b pluginflower.Binding) (PluginFlowerBinding, error) {
 	p, err := pluginflower.DecodeProfile(b.Profile)

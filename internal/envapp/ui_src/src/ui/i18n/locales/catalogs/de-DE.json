@@ -7175,6 +7175,26 @@
         "flowerExecute": {
           "label": "Flower ausführen",
           "description": "Sendet Anfragen über die Flower-Unterhaltungen dieses Plugins mit dem konfigurierten Modell."
+        },
+        "flowerLibraryRead": {
+          "label": "Flower-Verlauf dieser Umgebung lesen",
+          "description": "Titel und Nachrichten bestehender und künftiger Flower-Unterhaltungen lesen. Private Unterhaltungen anderer Plugins sind ausgeschlossen."
+        },
+        "flowerLibrarySend": {
+          "label": "Flower-Unterhaltungen fortsetzen",
+          "description": "Nachrichten in vorhandenen Flower-Unterhaltungen dieser Umgebung senden."
+        },
+        "flowerLibraryCreate": {
+          "label": "Flower-Unterhaltungen erstellen",
+          "description": "Unterhaltungen in deinem Flower-Verlauf beginnen."
+        },
+        "flowerLibraryManage": {
+          "label": "Flower-Unterhaltungen verwalten",
+          "description": "Unterhaltungen in dieser Umgebung umbenennen oder löschen."
+        },
+        "flowerAttachmentRead": {
+          "label": "Anhänge lesen",
+          "description": "Originaldateien aus Unterhaltungen lesen, auf die dieses Plugin zugreifen darf."
         }
       },
       "external": {
@@ -7933,7 +7953,12 @@
       "insertContext": "Zur Nachricht hinzufügen",
       "contentLimit": "Dieser Inhalt ist zu groß für eine Nachricht. Wählen Sie eine kleinere Ressource.",
       "manageConnections": "Verbindungen verwalten",
-      "backToSelection": "Zurück zur Auswahl"
+      "backToSelection": "Zurück zur Auswahl",
+      "pickTitle": "Flower-Unterhaltung auswählen",
+      "pickRead": "Ausgewählte Unterhaltung lesen",
+      "pickContinue": "Ausgewählte Unterhaltung lesen und fortsetzen",
+      "sharedThreads": "Freigegebene Unterhaltungen",
+      "revokeAccess": "Zugriff entziehen"
     }
   },
   "hostApplications": {

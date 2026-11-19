@@ -1493,6 +1493,11 @@ export const enUS = defineDictionary({
       permissionNotGranted: 'Not granted',
       permission: {
         flowerRead: {"label": "Read Flower conversations", "description": "Read this plugin’s Flower conversations and configuration."},
+        flowerLibrarySend: {"label":"Continue Flower conversations","description":"Send messages to existing Flower conversations in this environment."},
+        flowerLibraryCreate: {"label":"Create Flower conversations","description":"Start conversations in your Flower history."},
+        flowerLibraryManage: {"label":"Manage Flower conversations","description":"Rename or delete conversations in this environment."},
+        flowerAttachmentRead: {"label":"Read conversation attachments","description":"Read original files attached to conversations this plugin can access."},
+        flowerLibraryRead: {"label": "Read Flower history in this environment", "description": "Read titles and messages in existing and future Flower conversations. Other plugins’ private conversations are excluded."},
         flowerManage: {"label": "Manage Flower conversations", "description": "Create, configure, change or delete this plugin’s Flower conversations."},
         flowerExecute: {"label": "Run Flower", "description": "Send requests through this plugin’s Flower conversations using the configured model."},
         read: {
@@ -1713,6 +1718,11 @@ export const enUS = defineDictionary({
       },
     },
     pluginFlower: {
+      pickTitle: "Choose a Flower conversation",
+      pickRead: "Read the selected conversation",
+      pickContinue: "Read and continue the selected conversation",
+      sharedThreads: "Shared conversations",
+      revokeAccess: "Revoke access",
       conversationEnded: 'This conversation has ended.',
       reviewUnavailable: 'Could not confirm the settings. Reopen the panel to check the current values.',
       mcpContent: "MCP resources and prompts",

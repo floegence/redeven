@@ -7175,6 +7175,26 @@
         "flowerExecute": {
           "label": "Exécuter Flower",
           "description": "Envoyer des requêtes dans les conversations Flower de ce plugin avec le modèle configuré."
+        },
+        "flowerLibraryRead": {
+          "label": "Lire l’historique Flower de cet environnement",
+          "description": "Lire les titres et les messages des conversations Flower existantes et futures. Les conversations privées des autres extensions sont exclues."
+        },
+        "flowerLibrarySend": {
+          "label": "Poursuivre des conversations Flower",
+          "description": "Envoyer des messages dans les conversations existantes de cet environnement."
+        },
+        "flowerLibraryCreate": {
+          "label": "Créer des conversations Flower",
+          "description": "Démarrer des conversations dans votre historique Flower."
+        },
+        "flowerLibraryManage": {
+          "label": "Gérer les conversations Flower",
+          "description": "Renommer ou supprimer des conversations dans cet environnement."
+        },
+        "flowerAttachmentRead": {
+          "label": "Lire les pièces jointes",
+          "description": "Lire les fichiers originaux joints aux conversations accessibles à cette extension."
         }
       },
       "external": {
@@ -7933,7 +7953,12 @@
       "insertContext": "Ajouter au message",
       "contentLimit": "Ce contenu est trop volumineux pour être ajouté à un message. Sélectionnez une ressource plus petite.",
       "manageConnections": "Gérer les connexions",
-      "backToSelection": "Revenir à la sélection"
+      "backToSelection": "Revenir à la sélection",
+      "pickTitle": "Choisir une conversation Flower",
+      "pickRead": "Lire la conversation sélectionnée",
+      "pickContinue": "Lire et poursuivre la conversation sélectionnée",
+      "sharedThreads": "Conversations partagées",
+      "revokeAccess": "Révoquer l’accès"
     }
   },
   "hostApplications": {

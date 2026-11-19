@@ -196,6 +196,29 @@ func TestTemporaryConversationWindowIsolationAndRetirement(t *testing.T) {
 		return snapshot.ID
 	}
 	first := open(a, "a")
+	hostThread, e := call(a, "a", "open", map[string]any{"key": "temporary-host", "agent": "host", "lifetime": "temporary", "title": "Session notes"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	hostID := hostThread.(PluginFlowerConversation).ID
+	if _, e := call(a, "a", "open", map[string]any{"key": "temporary-host", "lifetime": "temporary"}); !errors.Is(e, pluginflower.ErrConflict) {
+		t.Fatalf("same creation key changed roles: %v", e)
+	}
+	catalog, e := call(a, "a", "threads", map[string]any{"agent": "host"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	items := catalog.(libraryPage[libraryThread]).Items
+	if len(items) != 1 || items[0].ID != hostID {
+		t.Fatalf("window host conversations = %+v", items)
+	}
+	foreign, e := call(other, "b", "threads", map[string]any{"agent": "host"})
+	if e != nil || len(foreign.(libraryPage[libraryThread]).Items) != 0 {
+		t.Fatalf("foreign window catalog = %v, %v", foreign, e)
+	}
+	if _, e = call(other, "b", "locate", map[string]any{"id": hostID}); !errors.Is(e, ErrPluginConversationClosed) {
+		t.Fatalf("foreign temporary locator: %v", e)
+	}
 	sibling, e := call(a, "a", "open", map[string]any{"key": "other-board", "lifetime": "temporary"})
 	if e != nil {
 		t.Fatal(e)

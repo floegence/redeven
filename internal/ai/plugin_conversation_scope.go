@@ -16,6 +16,7 @@ import (
 // This context is constructed only after the capability adapter has resolved
 // its platform-issued installation identity. It is not a session DTO field.
 type pluginConversationScope struct {
+	SharedThread   string // set only after authorization of one ordinary root
 	Owner          pluginflower.Owner
 	BindingID      string
 	ConversationID string
@@ -194,6 +195,12 @@ func (s *Service) requirePluginThreadScope(ctx context.Context, threadID string)
 	ctx = ctxOrBackground(ctx)
 	scope, scoped := pluginScope(ctx)
 	b, c, err := s.pluginThreadOwner(ctxOrBackground(ctx), threadID)
+	if scoped && scope.SharedThread != "" {
+		if scope.SharedThread == threadID && errors.Is(err, pluginflower.ErrUnavailable) {
+			return nil
+		}
+		return pluginflower.ErrUnavailable
+	}
 	if errors.Is(err, pluginflower.ErrUnavailable) {
 		if scoped {
 			return pluginflower.ErrUnavailable
@@ -393,6 +400,7 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 			return c, nil, err
 		}
 		initial := pluginConversationPreferences{ModelID: grants.ModelID, PermissionType: grants.PermissionType}
+		initial.HostAgent = preferences != nil && preferences.HostAgent
 		defaults, err := s.pluginFlower.ConversationPreferences(ctx, owner, bindingID)
 		if err != nil {
 			return c, nil, err
@@ -440,7 +448,7 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 		if err = decodePluginFlowerJSON(c.Creation, &frozen); err != nil {
 			return c, nil, err
 		}
-		if preferences != nil && !preferences.matches(frozen) {
+		if initial.HostAgent != frozen.HostAgent || preferences != nil && !preferences.matches(frozen) {
 			return c, nil, pluginflower.ErrConflict
 		}
 		if c.ThreadID == "" && !pluginPermissionWithin(frozen.PermissionType, grants.PermissionType) {

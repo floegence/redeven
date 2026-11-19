@@ -265,11 +265,15 @@ func (s *Service) GetFlowerHistoryPage(ctx context.Context, meta *session.Meta, 
 	if err != nil {
 		return flruntime.ThreadItemPage{}, err
 	}
+	input.ThreadID = identity.ThreadID(threadID)
+	return s.readFlowerHistoryPage(ctx, scope, input)
+}
+
+func (s *Service) readFlowerHistoryPage(ctx context.Context, scope threadquery.Scope, input flruntime.ThreadItemPageInput) (flruntime.ThreadItemPage, error) {
 	reader, ok := s.threadRuntime.(flruntime.ThreadItemPageReader)
 	if !ok {
 		return flruntime.ThreadItemPage{}, errors.New("published Floret item page contract is unavailable")
 	}
-	input.ThreadID = identity.ThreadID(threadID)
 	// Keep summaries source-backed. Target/body hydration belongs to each
 	// disclosed item; enumerating turn tools here would repeat work per page.
 	return reader.ItemPage(ctx, scope, input)

@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 
@@ -21,6 +22,7 @@ type PluginFlowerConfigurationScope struct {
 }
 
 type PluginFlowerConfiguration struct {
+	SharedThreads        []sharedThreadReview                 `json:"shared_threads,omitempty"`
 	Preferences          pluginflower.ConversationPreferences `json:"conversation_preferences"`
 	CanManageConnections bool                                 `json:"can_manage_connections"`
 	Revision             int64                                `json:"revision"`
@@ -133,6 +135,20 @@ func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *sessio
 	if err != nil {
 		return out, err
 	}
+	for _, grant := range out.Grants.SelectedThreads {
+		if grant.Namespace != meta.NamespacePublicID || grant.Fingerprint != binding.Fingerprint || s.temporaryParent != nil {
+			continue
+		}
+		view, err := s.selectedThreadView(ctx, meta, binding, grant)
+		if errors.Is(err, pluginflower.ErrUnavailable) {
+			continue
+		}
+		if err != nil {
+			return out, err
+		}
+		out.SharedThreads = append(out.SharedThreads, sharedThreadReview{grant.ID, view.Title, grant.Access})
+	}
+	out.Grants.SelectedThreads = nil
 	if scope.ConversationID != "" {
 		conversation, err := s.pluginFlower.Conversation(ctx, binding.Owner, binding.ID, scope.ConversationID)
 		if err != nil {

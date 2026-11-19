@@ -110,11 +110,19 @@ func (a MCPAccess) AllowsResource(uri string) bool {
 }
 
 type Grants struct {
-	HostTools      []string       `json:"host_tools,omitempty"`
-	MCP            []MCPSelection `json:"mcp,omitempty"`
-	Skills         []string       `json:"skills,omitempty"`
-	ModelID        string         `json:"model_id,omitempty"`
-	PermissionType string         `json:"permission_type,omitempty"`
+	SelectedThreads []SelectedThread `json:"selected_threads,omitempty"`
+	HostTools       []string         `json:"host_tools,omitempty"`
+	MCP             []MCPSelection   `json:"mcp,omitempty"`
+	Skills          []string         `json:"skills,omitempty"`
+	ModelID         string           `json:"model_id,omitempty"`
+	PermissionType  string           `json:"permission_type,omitempty"`
+}
+type SelectedThread struct {
+	ID          string `json:"id"`
+	Thread      string `json:"thread"`
+	Namespace   string `json:"namespace"`
+	Fingerprint string `json:"fingerprint"`
+	Access      string `json:"access"`
 }
 
 func DecodeProfile(raw json.RawMessage) (Profile, error) {
@@ -192,6 +200,16 @@ func DecodeGrants(raw json.RawMessage, p Profile) (Grants, error) {
 	}
 	if len(g.HostTools) > 128 || len(g.MCP) > 32 || len(g.Skills) > 128 || len(g.ModelID) > 512 {
 		return g, ErrInvalid
+	}
+	if len(g.SelectedThreads) > 128 {
+		return g, ErrInvalid
+	}
+	ids := map[string]bool{}
+	for _, sel := range g.SelectedThreads {
+		if !strings.HasPrefix(sel.ID, "pfs_") || len(sel.ID) > 128 || ids[sel.ID] || sel.Thread == "" || sel.Namespace == "" || sel.Fingerprint == "" || (sel.Access != "read" && sel.Access != "continue") {
+			return g, ErrInvalid
+		}
+		ids[sel.ID] = true
 	}
 	if g.PermissionType != "" && g.PermissionType != "readonly" && g.PermissionType != "approval_required" && g.PermissionType != "full_access" {
 		return g, ErrInvalid
@@ -277,6 +295,7 @@ func ExecutionGrantsDigest(raw json.RawMessage) string {
 	}
 	delete(fields, "model_id")
 	delete(fields, "permission_type")
+	delete(fields, "selected_threads") // each shared execution revalidates its exact resource grant
 	canonical, err := json.Marshal(fields)
 	if err != nil {
 		return Digest(raw)

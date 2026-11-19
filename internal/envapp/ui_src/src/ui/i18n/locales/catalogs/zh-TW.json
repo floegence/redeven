@@ -7175,6 +7175,26 @@
         "flowerExecute": {
           "label": "執行 Flower",
           "description": "透過此外掛程式的 Flower 對話，使用已設定的模型傳送請求。"
+        },
+        "flowerLibraryRead": {
+          "label": "讀取此環境的 Flower 歷史紀錄",
+          "description": "讀取此環境中現有及日後新增的一般 Flower 對話標題與訊息，不含其他外掛程式的私人對話。"
+        },
+        "flowerLibrarySend": {
+          "label": "繼續 Flower 對話",
+          "description": "在目前環境既有的 Flower 對話中傳送訊息。"
+        },
+        "flowerLibraryCreate": {
+          "label": "建立 Flower 對話",
+          "description": "在你的 Flower 歷程記錄中建立對話。"
+        },
+        "flowerLibraryManage": {
+          "label": "管理 Flower 對話",
+          "description": "重新命名或刪除目前環境中的對話。"
+        },
+        "flowerAttachmentRead": {
+          "label": "讀取對話附件",
+          "description": "讀取此外掛程式可存取之對話所附的原始檔案。"
         }
       },
       "external": {
@@ -7929,7 +7949,12 @@
       "insertContext": "加入訊息",
       "contentLimit": "內容過大，無法加入訊息。請選擇較小的資源。",
       "manageConnections": "管理連線",
-      "backToSelection": "返回選擇"
+      "backToSelection": "返回選擇",
+      "pickTitle": "選擇 Flower 對話",
+      "pickRead": "僅讀取所選對話",
+      "pickContinue": "讀取並繼續所選對話",
+      "sharedThreads": "已分享的對話",
+      "revokeAccess": "撤銷存取權"
     }
   },
   "hostApplications": {

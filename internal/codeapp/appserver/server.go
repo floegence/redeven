@@ -4582,6 +4582,13 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"web_search_provider_api_key_set": set}})
 		return
 
+	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/selection":
+		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		g.handlePluginFlowerSelection(w, r, aiSvc, meta)
+		return
 	case r.URL.Path == "/_redeven_proxy/api/plugins/flower/configuration":
 		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 		if !ok || !g.requireAIService(w, aiSvc) {

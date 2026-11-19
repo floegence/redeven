@@ -7175,6 +7175,26 @@
         "flowerExecute": {
           "label": "运行 Flower",
           "description": "通过此插件的 Flower 对话，使用已配置的模型发送请求。"
+        },
+        "flowerLibraryRead": {
+          "label": "读取当前环境的 Flower 历史",
+          "description": "读取此环境中已有及今后新建的普通 Flower 对话标题和消息，不包括其他插件的私有对话。"
+        },
+        "flowerLibrarySend": {
+          "label": "继续 Flower 对话",
+          "description": "在当前环境已有的 Flower 对话中发送消息。"
+        },
+        "flowerLibraryCreate": {
+          "label": "创建 Flower 对话",
+          "description": "在你的 Flower 历史记录中新建对话。"
+        },
+        "flowerLibraryManage": {
+          "label": "管理 Flower 对话",
+          "description": "重命名或删除当前环境中的对话。"
+        },
+        "flowerAttachmentRead": {
+          "label": "读取对话附件",
+          "description": "读取此插件有权访问的对话所附的原始文件。"
         }
       },
       "external": {
@@ -7929,7 +7949,12 @@
       "insertContext": "添加到消息",
       "contentLimit": "内容过大，无法添加到消息。请选择较小的资源。",
       "manageConnections": "管理连接",
-      "backToSelection": "返回选择"
+      "backToSelection": "返回选择",
+      "pickTitle": "选择 Flower 对话",
+      "pickRead": "只读选中的对话",
+      "pickContinue": "读取并继续选中的对话",
+      "sharedThreads": "已共享的对话",
+      "revokeAccess": "撤销访问"
     }
   },
   "hostApplications": {

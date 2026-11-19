@@ -123,8 +123,15 @@ func (s *Service) closeTemporaryWindows() {
 func (s *Service) InvokePluginFlowerSurface(ctx context.Context, meta *session.Meta, inv capability.Invocation, life context.Context) (any, error) {
 	text := func(key string) string { v, _ := inv.Arguments[key].(string); return v }
 	source := inv.Execution.ExecutionBinding
+	if source.TargetMethod == "agent.conversation.threads" && life != nil {
+		return s.surfaceThreadCatalog(ctx, meta, inv, life)
+	}
 	create := source.TargetMethod == "agent.conversation.open" && text("lifetime") == "temporary"
-	if !create && !strings.HasPrefix(text("conversation_id"), "pft_") {
+	id := text("conversation_id")
+	if source.TargetMethod == "agent.conversation.locate" {
+		id = text("id")
+	}
+	if !create && !strings.HasPrefix(id, "pft_") {
 		return s.InvokePluginFlower(ctx, meta, inv)
 	}
 	if meta == nil || !meta.CanRead || s.pluginFlower == nil {
@@ -145,7 +152,7 @@ func (s *Service) InvokePluginFlowerSurface(ctx context.Context, meta *session.M
 	stop := context.AfterFunc(w.service.lifecycleCtx, cancel)
 	defer func() { stop(); cancel() }()
 	if !create {
-		c, e := w.service.pluginFlower.Conversation(call, owner, binding, text("conversation_id"))
+		c, e := w.service.pluginFlower.Conversation(call, owner, binding, id)
 		if errors.Is(e, pluginflower.ErrUnavailable) || e == nil && c.Lifecycle == "deleted" {
 			if source.TargetMethod == "agent.conversation.close" {
 				return pluginEmpty{}, nil
@@ -166,7 +173,7 @@ func (s *Service) InvokePluginFlowerSurface(ctx context.Context, meta *session.M
 		if life.Err() != nil {
 			return nil, ErrPluginConversationClosed
 		}
-		if c, e := w.service.pluginFlower.Conversation(ctx, owner, binding, text("conversation_id")); e == nil && (c.Lifecycle == "deleted" || c.Lifecycle == "deleting") {
+		if c, e := w.service.pluginFlower.Conversation(ctx, owner, binding, id); e == nil && (c.Lifecycle == "deleted" || c.Lifecycle == "deleting") {
 			return nil, ErrPluginConversationClosed
 		} else if e != nil {
 			return nil, e

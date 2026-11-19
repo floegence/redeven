@@ -2,13 +2,75 @@ package ai
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redevplugin/v3/pkg/capability"
 )
+
+func TestPluginOriginalSendCancellationLeavesOtherQueueItemsAlone(t *testing.T) {
+	store, err := pluginflower.Open(filepath.Join(t.TempDir(), "plugin.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	svc := newSendTurnTestServiceWithActivation(t, true, func(o *Options) { o.PluginFlower = store })
+	svc.SetPluginFlowerHost(&pluginFlowerTestHost{})
+	meta := testSendTurnMeta()
+	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "test-plugin"}
+	b, err := store.Bind(t.Context(), owner, "helper", "helper", "fp", []byte(`{"id":"helper","instructions":"Assist the user.","methods":[]}`), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _, err := svc.OpenPluginConversation(t.Context(), meta, owner, b.ID, "main", "Main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pending []flruntime.ImportedPendingInput
+	for _, name := range []string{"first", "second"} {
+		pending = append(pending, flruntime.ImportedPendingInput{RequestKey: flruntime.RequestKey(pluginFlowerRequestKey(b.ID, c.ID, "send", name)), Input: flruntime.UserInput{Text: name}})
+	}
+	if _, err := svc.threadRuntime.ImportPendingInputs(t.Context(), flruntime.ImportPendingInputsInput{ThreadID: identity.ThreadID(c.ThreadID), Items: pending}); err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, id string) (any, error) {
+		effect := capability.EffectRead
+		if method == "cancel_send" {
+			effect = capability.EffectExecute
+		}
+		args := map[string]any{"binding_id": b.ID, "conversation_id": c.ID, "request_id": id}
+		src := capability.ExecutionBinding{Effect: effect, TargetMethod: "agent.conversation." + method, PluginInstanceID: owner.Installation, ActiveFingerprint: "fp", Target: capability.TargetDescriptor{Kind: "agent.conversation", Fields: args}}
+		return svc.InvokePluginFlower(t.Context(), meta, capability.Invocation{Execution: capability.ExecutionContext{ExecutionBinding: src}, Arguments: args})
+	}
+	want := func(id, state string) {
+		t.Helper()
+		v, err := call("result", id)
+		if err != nil || v.(pluginReplyPage).State != state {
+			t.Fatalf("result(%s)=%+v, %v; want %s", id, v, err, state)
+		}
+	}
+	want("missing", "unknown")
+	want("first", "accepted")
+	for range 2 {
+		if _, err := call("cancel_send", "first"); err != nil {
+			t.Fatal(err)
+		}
+		want("first", "cancelled")
+		want("second", "accepted")
+	}
+	if _, err := call("cancel_send", "missing"); !errors.Is(err, pluginflower.ErrUnavailable) {
+		t.Fatalf("cancel unknown: %v", err)
+	}
+	view, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(c.ThreadID))
+	if err != nil || len(view.Queue) != 1 || view.Queue[0].Input.Text != "second" || len(view.Turns) != 0 {
+		t.Fatalf("unexpected queue or execution after cancellation: %+v, %v", view.Queue, err)
+	}
+}
 
 func TestPluginReplyReadsOnlyOrderedFinalItemsForOriginalRequest(t *testing.T) {
 	result := PluginFlowerReceipt{ConversationID: "conversation", RequestID: "first", TurnID: "turn"}

@@ -42,11 +42,13 @@ type PluginFlowerMethod struct {
 	Tool   ToolDef
 }
 type pluginFlowerAuthority struct {
+	Selection     *pluginSendSelection `json:",omitempty"`
 	BindingID     string
 	ProfileDigest string
 	GrantsDigest  string
 	Source        capability.ExecutionBinding
 }
+type pluginSendSelection struct{ Model, Effort string }
 type pluginFlowerInvocationKey struct{}
 type pluginMCPAuthorityKey struct{}
 type frozenExecutionConfig struct {
@@ -56,6 +58,7 @@ type frozenExecutionConfig struct {
 	Plugin         *pluginFlowerAuthority `json:",omitempty"`
 }
 type pluginFlowerRun struct {
+	hostAgent       bool
 	nativeMCP       []mcpServerRecord
 	scope           pluginConversationScope
 	authority       pluginFlowerAuthority
@@ -98,22 +101,26 @@ func (s *Service) pluginInvocationContext(ctx context.Context, meta *session.Met
 
 func (s *Service) preparePluginFlowerRun(ctx context.Context, meta *session.Meta, threadID, requestKey string) (*pluginFlowerRun, error) {
 	b, c, err := s.pluginThreadOwner(ctx, threadID)
-	if errors.Is(err, pluginflower.ErrUnavailable) {
-		return nil, nil
-	}
-	if err != nil {
+	ordinary := errors.Is(err, pluginflower.ErrUnavailable)
+	if err != nil && !ordinary {
 		return nil, err
 	}
-	if b.Owner.User != meta.UserPublicID || b.Owner.Environment != meta.EndpointID || b.Lifecycle != "active" || c.Lifecycle != "active" {
+	if !ordinary && (b.Owner.User != meta.UserPublicID || b.Owner.Environment != meta.EndpointID || b.Lifecycle != "active" || c.Lifecycle != "active") {
 		return nil, pluginflower.ErrUnavailable
 	}
 	a, ok := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
 	if !ok {
+		if ordinary && s.pluginFlower == nil {
+			return nil, nil
+		}
 		authority, err := s.threadsDB.GetExecutionAuthority(ctx, requestKey)
 		if err != nil {
 			return nil, err
 		}
-		if authority == nil {
+		if authority == nil || authority.ExecutionConfigJSON == "" {
+			if ordinary {
+				return nil, nil
+			}
 			return nil, pluginflower.ErrUnavailable
 		}
 		var frozen frozenExecutionConfig
@@ -121,9 +128,40 @@ func (s *Service) preparePluginFlowerRun(ctx context.Context, meta *session.Meta
 			return nil, err
 		}
 		if frozen.Plugin == nil {
+			if ordinary {
+				return nil, nil
+			}
 			return nil, pluginflower.ErrUnavailable
 		}
 		a = *frozen.Plugin
+		if authority.ThreadID != threadID || authority.UserPublicID != meta.UserPublicID || authority.EndpointID != meta.EndpointID || authority.NamespacePublicID != meta.NamespacePublicID {
+			return nil, pluginflower.ErrUnavailable
+		}
+	}
+	if ordinary {
+		selectedID, _ := a.Source.Target.Fields["conversation_id"].(string)
+		selected := a.Source.TargetMethod == "agent.conversation.send" && strings.HasPrefix(selectedID, "pfs_") && slices.Contains(a.Source.Permissions.Granted, "agent.conversation.execute")
+		library := a.Source.TargetMethod == "agent.conversation.library.send" && a.Source.Target.Fields["thread_id"] == threadID && slices.Contains(a.Source.Permissions.Granted, "agent.conversation.library.send") && slices.Contains(a.Source.Permissions.Granted, "agent.conversation.library.read")
+		if a.Source.Effect != capability.EffectExecute || (!selected && !library) {
+			return nil, pluginflower.ErrUnavailable
+		}
+		owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: a.Source.PluginInstanceID}
+		validate := func(ctx context.Context) error {
+			if selected {
+				_, g, e := s.selectedThread(ctx, meta, owner, a.BindingID, selectedID, true)
+				if e != nil || g.Thread != threadID {
+					return pluginflower.ErrUnavailable
+				}
+			}
+			if _, err := s.pluginLibraryScope(ctx, meta, owner, libraryReadInput{Binding: a.BindingID, Thread: threadID}); err != nil {
+				return err
+			}
+			return s.validatePluginFlowerResult(context.WithValue(ctx, pluginFlowerInvocationKey{}, a), meta, owner, a.BindingID, a.Source)
+		}
+		if err := validate(ctx); err != nil {
+			return nil, err
+		}
+		return &pluginFlowerRun{authority: a, scope: pluginConversationScope{Owner: owner, BindingID: a.BindingID, SharedThread: threadID}, authorize: validate}, nil
 	}
 	if a.BindingID != b.ID || a.Source.Effect != capability.EffectExecute {
 		return nil, pluginflower.ErrUnavailable
@@ -146,6 +184,15 @@ func (s *Service) preparePluginFlowerRun(ctx context.Context, meta *session.Meta
 	}
 	if err := validate(ctx); err != nil {
 		return nil, err
+	}
+	if s.temporaryParent != nil && c.SourceThreadID == "" {
+		var created pluginConversationPreferences
+		if err := decodePluginFlowerJSON(c.Creation, &created); err != nil {
+			return nil, err
+		}
+		if created.HostAgent {
+			return &pluginFlowerRun{hostAgent: true, authority: a, scope: pluginConversationScope{Owner: b.Owner, BindingID: b.ID, ConversationID: c.ID}, authorize: validate}, nil
+		}
 	}
 	p, err := pluginflower.DecodeProfile(b.Profile)
 	if err != nil {
@@ -229,6 +276,9 @@ func (p *pluginFlowerRun) allowsTool(def ToolDef) bool {
 	if p == nil {
 		return true
 	}
+	if p.hostAgent || p.scope.SharedThread != "" {
+		return false
+	} // no native tools are delegated by a conversation send
 	if def.Name == pluginMCPResourcesTool && len(p.mcpResourceTool()) > 0 {
 		return true
 	}
@@ -247,7 +297,7 @@ func (p *pluginFlowerRun) allowsTool(def ToolDef) bool {
 	return slices.Contains(p.grants.HostTools, def.Name)
 }
 func (p *pluginFlowerRun) prompt() string {
-	if p == nil {
+	if p == nil || p.hostAgent || p.scope.SharedThread != "" {
 		return ""
 	}
 	var out strings.Builder

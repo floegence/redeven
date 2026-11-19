@@ -226,45 +226,7 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 	}) (pluginEmpty, error) {
 		return pluginEmpty{}, c.service.pluginFlower.PruneDraftFiles(ctx, c.owner, c.bindingID, in.ScopeID, in.Keep)
 	}),
-	"binding.describe": pluginOperation("read", func(ctx context.Context, c pluginClientScope, _ pluginEmpty) (pluginBindingDescription, error) {
-		binding, err := c.service.pluginFlower.Get(ctx, c.owner, c.bindingID)
-		if err != nil {
-			return pluginBindingDescription{}, err
-		}
-		profile, err := pluginflower.DecodeProfile(binding.Profile)
-		if err != nil {
-			return pluginBindingDescription{}, err
-		}
-		grants, err := pluginflower.DecodeGrants(binding.Grants, profile)
-		if err != nil {
-			return pluginBindingDescription{}, err
-		}
-		models, err := c.service.ListModelsForSession(ctx, c.meta)
-		if err != nil {
-			return pluginBindingDescription{}, err
-		}
-		preferences, err := c.service.pluginFlower.ConversationPreferences(ctx, c.owner, c.bindingID)
-		if err != nil {
-			return pluginBindingDescription{}, err
-		}
-		if grants.ModelID != "" {
-			models.CurrentModel = grants.ModelID
-		}
-		defaultModel := models.CurrentModel
-		if preferences.ModelID != "" {
-			models.CurrentModel = preferences.ModelID
-		}
-		permission := grants.PermissionType
-		if permission == "" {
-			permission = "approval_required"
-		}
-		computerEnabled := c.service.computerUseEnabled()
-		hostTools := grants.HostTools
-		if !computerEnabled {
-			hostTools = slices.DeleteFunc(slices.Clone(hostTools), isComputerUseToolName)
-		}
-		return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, DefaultModelID: defaultModel, HostTools: hostTools, ComputerUseEnabled: computerEnabled, PermissionType: permission, StorageGeneration: c.service.StorageGeneration(), Preferences: preferences}, nil
-	}),
+	"binding.describe": pluginOperation("read", describePluginBinding),
 	"conversation.resolve": pluginOperation("read", func(ctx context.Context, c pluginClientScope, in pluginIDInput) (pluginConversationIdentity, error) {
 		conversation, err := c.service.pluginFlower.Conversation(ctx, c.owner, c.bindingID, in.ID)
 		if err != nil {
@@ -629,4 +591,44 @@ func decodePluginFlowerJSON(raw []byte, out any) error {
 		return pluginflower.ErrInvalid
 	}
 	return nil
+}
+
+func describePluginBinding(ctx context.Context, c pluginClientScope, _ pluginEmpty) (pluginBindingDescription, error) {
+	binding, err := c.service.pluginFlower.Get(ctx, c.owner, c.bindingID)
+	if err != nil {
+		return pluginBindingDescription{}, err
+	}
+	profile, err := pluginflower.DecodeProfile(binding.Profile)
+	if err != nil {
+		return pluginBindingDescription{}, err
+	}
+	grants, err := pluginflower.DecodeGrants(binding.Grants, profile)
+	if err != nil {
+		return pluginBindingDescription{}, err
+	}
+	models, err := c.service.ListModelsForSession(ctx, c.meta)
+	if err != nil {
+		return pluginBindingDescription{}, err
+	}
+	preferences, err := c.service.pluginFlower.ConversationPreferences(ctx, c.owner, c.bindingID)
+	if err != nil {
+		return pluginBindingDescription{}, err
+	}
+	if grants.ModelID != "" {
+		models.CurrentModel = grants.ModelID
+	}
+	defaultModel := models.CurrentModel
+	if preferences.ModelID != "" {
+		models.CurrentModel = preferences.ModelID
+	}
+	permission := grants.PermissionType
+	if permission == "" {
+		permission = "approval_required"
+	}
+	computerEnabled := c.service.computerUseEnabled()
+	hostTools := grants.HostTools
+	if !computerEnabled {
+		hostTools = slices.DeleteFunc(slices.Clone(hostTools), isComputerUseToolName)
+	}
+	return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, DefaultModelID: defaultModel, HostTools: hostTools, ComputerUseEnabled: computerEnabled, PermissionType: permission, StorageGeneration: c.service.StorageGeneration(), Preferences: preferences}, nil
 }

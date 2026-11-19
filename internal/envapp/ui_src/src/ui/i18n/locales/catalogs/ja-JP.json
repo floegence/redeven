@@ -7175,6 +7175,26 @@
         "flowerExecute": {
           "label": "Flower を実行",
           "description": "設定済みのモデルを使い、このプラグインの Flower の会話からリクエストを送信します。"
+        },
+        "flowerLibraryRead": {
+          "label": "この環境の Flower 履歴を読む",
+          "description": "この環境にある既存および今後作成される Flower の会話のタイトルとメッセージを読み取ります。他のプラグインの非公開の会話は含まれません。"
+        },
+        "flowerLibrarySend": {
+          "label": "Flower の会話を続ける",
+          "description": "この環境にある既存の Flower の会話にメッセージを送信します。"
+        },
+        "flowerLibraryCreate": {
+          "label": "Flower の会話を作成",
+          "description": "Flower の履歴に新しい会話を作成します。"
+        },
+        "flowerLibraryManage": {
+          "label": "Flower の会話を管理",
+          "description": "この環境の会話の名前を変更または削除します。"
+        },
+        "flowerAttachmentRead": {
+          "label": "添付ファイルを読み取る",
+          "description": "このプラグインがアクセスできる会話の添付ファイルの原本を読み取ります。"
         }
       },
       "external": {
@@ -7929,7 +7949,12 @@
       "insertContext": "メッセージに追加",
       "contentLimit": "このコンテンツは大きすぎるため、メッセージに追加できません。小さいリソースを選択してください。",
       "manageConnections": "接続を管理",
-      "backToSelection": "選択に戻る"
+      "backToSelection": "選択に戻る",
+      "pickTitle": "Flower の会話を選択",
+      "pickRead": "選択した会話を読み取る",
+      "pickContinue": "選択した会話を読み取り、続ける",
+      "sharedThreads": "共有した会話",
+      "revokeAccess": "アクセスを取り消す"
     }
   },
   "hostApplications": {

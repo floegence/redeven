@@ -11,6 +11,41 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+func (g *Server) handlePluginFlowerSelection(w http.ResponseWriter, r *http.Request, service *ai.Service, meta *session.Meta) {
+	var result any
+	var err error
+	switch r.Method {
+	case http.MethodGet:
+		q := r.URL.Query()
+		result, err = service.PluginSelectionCandidates(r.Context(), meta, ai.PluginFlowerConfigurationScope{Installation: q.Get("installation"), BindingID: q.Get("binding_id")}, q.Get("query"), q.Get("cursor"))
+	case http.MethodPut, http.MethodDelete:
+		var review ai.PluginSelectionReview
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+		d.DisallowUnknownFields()
+		if d.Decode(&review) != nil || d.Decode(&struct{}{}) != io.EOF {
+			writeJSON(w, 400, apiResp{Error: "invalid selection"})
+			return
+		}
+		err = service.ReviewPluginSelection(r.Context(), meta, review, r.Method == http.MethodDelete)
+		result = map[string]bool{"reviewed": err == nil}
+	default:
+		writeJSON(w, 405, apiResp{Error: "method not allowed"})
+		return
+	}
+	if err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, pluginflower.ErrUnavailable) {
+			status = http.StatusNotFound
+		}
+		if errors.Is(err, pluginflower.ErrConflict) {
+			status = http.StatusConflict
+		}
+		writeJSON(w, status, apiResp{Error: err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: result})
+}
+
 func (g *Server) handlePluginFlowerComputer(w http.ResponseWriter, r *http.Request, service *ai.Service, meta *session.Meta) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, 405, apiResp{OK: false, Error: "method not allowed"})

@@ -113,6 +113,9 @@ func (r *run) dispatchFloretEffect(ctx context.Context, req flruntime.EffectAuth
 }
 
 func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.EffectAuthorizationRequest, dispatch func(context.Context, flruntime.EffectAuthorizationProof) error) error {
+	if r != nil && r.pluginFlower != nil && (r.pluginFlower.hostAgent || r.pluginFlower.scope.SharedThread != "") {
+		return errors.New("shared conversation access does not grant tool execution")
+	}
 	if r == nil || dispatch == nil {
 		return errors.New("floret effect authorization is unavailable")
 	}

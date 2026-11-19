@@ -12,9 +12,11 @@ import (
 // Watches carry only a source deadline and an exact canonical turn selector.
 // They never own execution state, renew authority or poll historical threads.
 type pluginExecutionWatch struct {
-	turn   identity.TurnID
-	source string
-	stop   context.CancelFunc
+	sharedInstallation string
+	validate           func(context.Context) error
+	turn               identity.TurnID
+	source             string
+	stop               context.CancelFunc
 }
 
 func (s *Service) bindPluginExecutionExpiry(r *run) error {
@@ -25,6 +27,10 @@ func (s *Service) bindPluginExecutionExpiry(r *run) error {
 	threadID := r.threadID
 	ctx, cancel := context.WithCancel(s.lifecycleCtx)
 	watch := &pluginExecutionWatch{turn: identity.TurnID(r.turnID), source: r.pluginFlower.authority.Source.InvocationID, stop: cancel}
+	if r.pluginFlower.scope.SharedThread != "" {
+		watch.sharedInstallation = r.pluginFlower.scope.Owner.Installation
+		watch.validate = r.pluginFlower.authorize
+	}
 	s.mu.Lock()
 	if s.serviceClosing {
 		s.mu.Unlock()

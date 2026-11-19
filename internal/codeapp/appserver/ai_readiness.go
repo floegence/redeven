@@ -121,6 +121,7 @@ func routeUsesAIService(r *http.Request) bool {
 	path := strings.TrimSpace(r.URL.Path)
 	switch path {
 	case "/_redeven_proxy/api/plugins/flower/configuration",
+		"/_redeven_proxy/api/plugins/flower/selection",
 		"/_redeven_proxy/api/plugins/flower/computer",
 		"/_redeven_proxy/api/plugins/flower/approval":
 		return true

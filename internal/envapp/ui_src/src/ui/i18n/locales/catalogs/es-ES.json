@@ -7175,6 +7175,26 @@
         "flowerExecute": {
           "label": "Ejecutar Flower",
           "description": "Enviar solicitudes mediante las conversaciones de Flower de este plugin con el modelo configurado."
+        },
+        "flowerLibraryRead": {
+          "label": "Leer el historial de Flower de este entorno",
+          "description": "Leer los títulos y mensajes de las conversaciones actuales y futuras de Flower. Se excluyen las conversaciones privadas de otros complementos."
+        },
+        "flowerLibrarySend": {
+          "label": "Continuar conversaciones de Flower",
+          "description": "Enviar mensajes en conversaciones existentes de este entorno."
+        },
+        "flowerLibraryCreate": {
+          "label": "Crear conversaciones de Flower",
+          "description": "Iniciar conversaciones en tu historial de Flower."
+        },
+        "flowerLibraryManage": {
+          "label": "Gestionar conversaciones de Flower",
+          "description": "Cambiar el nombre de conversaciones de este entorno o eliminarlas."
+        },
+        "flowerAttachmentRead": {
+          "label": "Leer archivos adjuntos",
+          "description": "Leer los archivos originales de las conversaciones a las que puede acceder este complemento."
         }
       },
       "external": {
@@ -7933,7 +7953,12 @@
       "insertContext": "Añadir al mensaje",
       "contentLimit": "Este contenido es demasiado grande para añadirlo a un mensaje. Selecciona un recurso más pequeño.",
       "manageConnections": "Gestionar conexiones",
-      "backToSelection": "Volver a la selección"
+      "backToSelection": "Volver a la selección",
+      "pickTitle": "Elegir una conversación de Flower",
+      "pickRead": "Leer la conversación seleccionada",
+      "pickContinue": "Leer y continuar la conversación seleccionada",
+      "sharedThreads": "Conversaciones compartidas",
+      "revokeAccess": "Revocar acceso"
     }
   },
   "hostApplications": {

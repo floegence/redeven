@@ -310,7 +310,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 		{Key: "repository_rules", Title: "Repository rule sources", Text: strings.Join(renderPromptRepoRuleLines(workspace.RepoRules, nil), "\n")},
 		{Key: "skills", Title: "Available skills", Text: skills},
 	}}
-	if r.pluginFlower != nil {
+	if r.pluginFlower != nil && r.pluginFlower.contextSnapshot != nil {
 		section, err := r.pluginFlower.contextSnapshot(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("%w: plugin context: %v", flruntime.ErrModelContextUnavailable, err)

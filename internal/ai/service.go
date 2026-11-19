@@ -137,7 +137,8 @@ type Service struct {
 	temporaryMu            sync.Mutex
 	temporaryWindows       map[temporaryWindowKey]*temporaryWindow
 	pluginFlowerHost       PluginFlowerHost
-	pluginExecutionWatches map[string]*pluginExecutionWatch // guarded by mu
+	pluginSelections       map[selectionReviewKey]preparedSelection // guarded by mu
+	pluginExecutionWatches map[string]*pluginExecutionWatch         // guarded by mu
 	pluginApprovalsMu      sync.Mutex
 	pluginApprovals        map[pluginApprovalKey]*pluginApprovalEvidence
 	pluginApprovalReviews  map[string]*pluginApprovalReview
@@ -1715,6 +1716,12 @@ func (s *Service) buildThreadEffectAgent(ctx context.Context, effect *threadEffe
 		ctx = context.Background()
 	}
 	r := effect.builder
+	if r.pluginFlower != nil && r.pluginFlower.authority.Selection != nil {
+		// Admission already froze both options; a queued turn must not adopt
+		// another model's reasoning defaults when it eventually starts.
+		effect.threadModelID = effect.req.Model
+		effect.threadReasoningSelectionJSON = ""
+	}
 	resolvedModel, err := s.resolveRunModel(ctx, effect.cfg, effect.req.Model, effect.threadModelID, r)
 	if err != nil {
 		return nil, err

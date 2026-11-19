@@ -53,6 +53,7 @@ func init() {
 }
 
 type pluginConversationPreferences struct {
+	HostAgent          bool                        `json:"host_agent,omitempty"`
 	ModelID            string                      `json:"model_id,omitempty"`
 	PermissionType     string                      `json:"permission_type,omitempty"`
 	WorkingDir         *string                     `json:"working_dir,omitempty"`
@@ -77,6 +78,9 @@ type pluginConversationOpenInput struct {
 }
 
 func openPluginClientConversation(ctx context.Context, c pluginClientScope, in pluginConversationOpenInput) (pluginConversationIdentity, error) {
+	if in.Preferences.HostAgent {
+		return pluginConversationIdentity{}, pluginflower.ErrInvalid
+	}
 	conversation, _, err := c.service.openPluginConversation(ctx, c.meta, c.owner, c.bindingID, in.Key, in.Title, &in.Preferences)
 	return pluginConversationIdentity{ConversationID: conversation.ID, ThreadID: conversation.ThreadID, Revision: conversation.Revision}, err
 }

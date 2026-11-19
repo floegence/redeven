@@ -13,6 +13,7 @@ type Selection = {
   access: { tool_digests?: Record<string, string>; resource_uris?: string[]; resource_templates?: { uri: string; parameters?: Record<string, string[]> }[]; prompt_names?: string[] };
 };
 type Configuration = {
+  shared_threads?: { id: string; title: string; access: string }[];
   conversation_preferences?: { model_id?: string; revision: number };
   can_manage_connections: boolean;
   revision: number;
@@ -104,6 +105,17 @@ export function PluginFlowerConfigurationDialog(props: {
     finally { setSaving(false); }
   };
   const toggle = (values: string[], value: string, selected: boolean) => selected ? [...new Set([...values, value])] : values.filter(item => item !== value);
+  const revoke = async (id: string) => {
+    if (saving()) return;
+    setSaving(true); setError('');
+    try {
+      await fetchSessionJSON('/_redeven_proxy/api/plugins/flower/selection', { method: 'DELETE', body: JSON.stringify({...scope, grant_id: id}), signal: abort.signal });
+    } catch (cause) { if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); }
+    try {
+      if (!abort.signal.aborted) updateConfig(await fetchSessionJSON<Configuration>(`${endpoint}?${new URLSearchParams(scope)}`, {method: 'GET', signal: abort.signal}));
+    } catch (cause) { if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { setSaving(false); }
+  };
   return <><Dialog open={!managing()} onOpenChange={open => { if (!open) cancel(); }} title={i18n.t('uiCopy.pluginFlower.title')}
     class="w-[min(42rem,calc(100%-1rem))] max-w-[42rem] bg-background"
     footer={<div class="flex justify-end gap-2">
@@ -121,7 +133,7 @@ export function PluginFlowerConfigurationDialog(props: {
           { value: 'readonly', label: i18n.t('flowerSurface.settings.permissionReadonlyLabel') },
           { value: 'approval_required', label: i18n.t('flowerSurface.settings.permissionApprovalRequiredLabel') },
           { value: 'full_access', label: i18n.t('flowerSurface.settings.permissionFullAccessLabel') },
-        ]} /></Show>
+        ]} /><Show when={current().shared_threads?.length}><p class="pt-3 text-sm font-medium">{i18n.t('uiCopy.pluginFlower.sharedThreads')}</p><For each={current().shared_threads}>{grant => <div class="flex items-center justify-between gap-3 border-b py-2"><div class="min-w-0"><p class="break-words text-sm">{grant.title || i18n.t('storage.untitledThread')}</p><p class="text-xs text-muted-foreground">{i18n.t(grant.access === 'continue' ? 'uiCopy.pluginFlower.pickContinue' : 'uiCopy.pluginFlower.pickRead')}</p></div><button class="shrink-0 text-sm text-destructive" type="button" onClick={() => void revoke(grant.id)}>{i18n.t('uiCopy.pluginFlower.revokeAccess')}</button></div>}</For></Show></Show>
         <Show when={area === 'tools' || area === 'computer'}><For each={current().profile.host_tools ?? []}>{name => <Choice label={name} selected={tools().includes(name)} onChange={selected => setTools(values => toggle(values, name, selected))} />}</For></Show>
         <Show when={area === 'computer' && current().conversation}>{conversation => <Suspense><PluginFlowerComputerManager scope={scope} threadID={conversation().thread_id} fullAccess={conversation().permission_type==='full_access'} title={current().profile.title || props.entry.owner.displayName || props.entry.owner.pluginID} signal={abort.signal} proposal={computerProposal} onContinue={save} /></Suspense>}</Show>
         <Show when={area === 'skills'}><For each={current().skills}>{skill => <Choice label={skill.name} description={skill.description} selected={skills().includes(skill.name)} onChange={selected => setSkills(values => toggle(values, skill.name, selected))} />}</For></Show>

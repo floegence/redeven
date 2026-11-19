@@ -3,11 +3,12 @@ import type {
   PluginConfirmationHandler,
   PluginConfirmationIntent,
 } from '@floegence/redevplugin-ui';
-import { Show, Suspense, lazy, createEffect, createSignal, onCleanup, type Accessor, type JSX } from 'solid-js';
+import { Match, Show, Suspense, Switch, lazy, createEffect, createSignal, onCleanup, type Accessor, type JSX } from 'solid-js';
 
 const PluginConfirmationDialogEntry = lazy(() => import('./PluginConfirmationDialog').then(module => ({ default: module.PluginConfirmationDialogEntry })));
 const PluginFlowerConfigurationDialog = lazy(() => import('./PluginFlowerConfiguration').then(module => ({ default: module.PluginFlowerConfigurationDialog })));
 const PluginFlowerApprovalDialog = lazy(() => import('./PluginFlowerApproval').then(module => ({ default: module.PluginFlowerApprovalDialog })));
+const PluginFlowerSelection = lazy(() => import('./PluginFlowerSelection'));
 
 const CONFIRMATION_ENTRY_REARM_DELAY_MS = 750;
 
@@ -145,14 +146,14 @@ export function PluginConfirmationDialog(props: {
 
   return (
     <Show keyed when={props.queue.active()}>
-      {(entry) => (
-        <Suspense><Show when={entry.intent.method === 'agent.conversation.configure'} fallback={<Show when={entry.intent.method === 'agent.conversation.approve'} fallback={<PluginConfirmationDialogEntry
-          queue={props.queue}
-          entry={entry}
-          onPresented={() => setPresentedEntryID(entry.id)}
-          approvalArmed={() => presentedEntryID() === entry.id && blockedApprovalEntryID() !== entry.id}
-        />}><PluginFlowerApprovalDialog queue={props.queue} entry={entry} onPresented={() => setPresentedEntryID(entry.id)} approvalArmed={() => presentedEntryID() === entry.id && blockedApprovalEntryID() !== entry.id} /></Show>}><PluginFlowerConfigurationDialog queue={props.queue} entry={entry} onPresented={() => setPresentedEntryID(entry.id)} approvalArmed={() => presentedEntryID() === entry.id && blockedApprovalEntryID() !== entry.id} /></Show></Suspense>
-      )}
+      {(entry) => {
+        const dialog = { entry, queue: props.queue, onPresented: () => setPresentedEntryID(entry.id), approvalArmed: () => presentedEntryID() === entry.id && blockedApprovalEntryID() !== entry.id };
+        return <Suspense><Switch fallback={<PluginConfirmationDialogEntry {...dialog} />}>
+          <Match when={entry.intent.method === 'agent.conversation.configure'}><PluginFlowerConfigurationDialog {...dialog} /></Match>
+          <Match when={entry.intent.method === 'agent.conversation.approve'}><PluginFlowerApprovalDialog {...dialog} /></Match>
+          <Match when={entry.intent.method === 'agent.conversation.pick'}><PluginFlowerSelection {...dialog} /></Match>
+        </Switch></Suspense>;
+      }}
     </Show>
   );
 }

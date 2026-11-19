@@ -19,6 +19,22 @@ func (s *Service) RevalidatePluginFlowerExecutions(ctx context.Context, installa
 		return nil
 	}
 	s.revalidatePluginUploads(ctx, installation)
+	s.mu.Lock()
+	shared := make(map[string]*pluginExecutionWatch)
+	for thread, w := range s.pluginExecutionWatches {
+		if w.validate != nil && (installation == "" || w.sharedInstallation == installation) {
+			shared[thread] = w
+		}
+	}
+	s.mu.Unlock()
+	for thread, watch := range shared {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if watch.validate(ctx) != nil {
+			s.expirePluginExecution(ctx, thread, watch)
+		}
+	}
 	var failures []error
 	s.temporaryMu.Lock()
 	var windows []*temporaryWindow

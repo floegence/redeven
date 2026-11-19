@@ -432,7 +432,7 @@ func mapConversationError(err error) error {
 	if outcome, explicit := mutation.Explicit(err); explicit && outcome != mutation.OutcomeNotCommitted {
 		return &mutation.Error{Outcome: outcome, Err: conversationError("CONVERSATION_OUTCOME_UNKNOWN")}
 	}
-	if errors.Is(err, pluginflower.ErrConflict) || errors.Is(err, ai.ErrThreadBusy) {
+	if errors.Is(err, pluginflower.ErrConflict) || errors.Is(err, ai.ErrThreadBusy) || errors.Is(err, ai.ErrTurnIdempotencyConflict) {
 		return conversationError("CONVERSATION_CONFLICT")
 	}
 	if errors.Is(err, ai.ErrPluginFlowerProtocol) {

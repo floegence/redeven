@@ -7296,6 +7296,26 @@
         "flowerExecute": {
           "label": "Запускать Flower",
           "description": "Отправлять запросы через диалоги Flower этого плагина с настроенной моделью."
+        },
+        "flowerLibraryRead": {
+          "label": "Чтение истории Flower в этой среде",
+          "description": "Чтение заголовков и сообщений существующих и будущих диалогов Flower. Личные диалоги других плагинов недоступны."
+        },
+        "flowerLibrarySend": {
+          "label": "Продолжать беседы Flower",
+          "description": "Отправлять сообщения в существующие беседы этой среды."
+        },
+        "flowerLibraryCreate": {
+          "label": "Создавать беседы Flower",
+          "description": "Начинать новые беседы в вашей истории Flower."
+        },
+        "flowerLibraryManage": {
+          "label": "Управлять беседами Flower",
+          "description": "Переименовывать или удалять беседы в этой среде."
+        },
+        "flowerAttachmentRead": {
+          "label": "Читать вложения",
+          "description": "Читать исходные файлы, прикреплённые к доступным плагину беседам."
         }
       },
       "external": {
@@ -8066,7 +8086,12 @@
       "insertContext": "Добавить в сообщение",
       "contentLimit": "Этот материал слишком велик для сообщения. Выберите ресурс меньшего размера.",
       "manageConnections": "Управление подключениями",
-      "backToSelection": "Вернуться к выбору"
+      "backToSelection": "Вернуться к выбору",
+      "pickTitle": "Выберите беседу Flower",
+      "pickRead": "Читать выбранную беседу",
+      "pickContinue": "Читать и продолжать выбранную беседу",
+      "sharedThreads": "Беседы с предоставленным доступом",
+      "revokeAccess": "Отозвать доступ"
     }
   },
   "hostApplications": {

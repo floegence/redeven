@@ -19,7 +19,11 @@ Floret's canonical send lookup distinguishes a queued input, removal, redirectio
 
 The author guide overview preserves the published SDK examples. Its `next_section` points to the method declarations, permissions and confirmation requirements of Redeven's registered contract, not the latest upstream contract.
 
-Register 1.3 and exact earlier pins. `client.openAgent(id)` reads verified `agents.json` without starting work; optional `object_key` and profile ID may explicitly adopt a binding with preferences/history. Recheck instance under write lock; retired grants never cross versions. Revision-checked `bindAgent` remains dynamic. `conversations.open({ key, lifetime: "temporary" })` scopes multi-turn history to the window; omit lifetime for saved. Both allow custom UI or `agent.mount`.
+Register 1.4 and exact earlier pins. `createFlowerClient` from `@floegence/redevplugin-ui/agent-conversation` opens a packaged role under its installation binding. `threads.list/open/create/pick` return authorized resources; `history`, `watch`, `body`, `attachment`, `send`, `findSend` and per-send `result/cancel` use the same thread handle across origins. Supply a stable request ID before sending when recovery matters. Per-send model and effort overrides do not alter defaults. `client.openAgent(id)` reads verified `agents.json` without starting work; revision-checked `bindAgent` remains dynamic. The embedded view remains optional.
+
+An explicit object key and profile ID can adopt an existing binding with its preferences and history. Recheck the instance under the write lock; retired grants never cross versions. `conversations.open({ key, lifetime: "temporary" })` scopes multi-turn history to the window; omit lifetime for saved conversations. Both support a custom UI or `agent.mount`.
+
+The host picker owns candidate titles, search, paging and review. Closing it returns `null`. The host prepares the user's exact selection, then the platform-confirmed dispatch consumes it once. Read and continue grants bind the package fingerprint, installation, binding, namespace and ordinary root. Revoking and selecting again produces a new handle. Broad library read covers existing and future ordinary conversations in that environment; send, create, manage and original attachment bytes have independent grants. Lists scope membership before matching or paging. Window-local conversations appear first. Recheck grants on every page and before returning delayed content. Public windows omit private tool and provider data. Reading never starts a provider turn.
 
 Temporary conversations bind a live surface, installation and Agent. Ordinary Flower runs on a memory Floret Host and memory product stores with disposable workspace and live authorization. Bounded reads carry updates; platform subscriptions contain no chat. Detach view or stop turn without deleting conversation; explicit close invalidates exact ID. Surface retirement releases it; another window cannot adopt it. External effects survive. For text-only `temporary.reply`, released synchronous `agent.conversation.client.execute` uses optional view-held prior exchanges and request-local `storage.Memory()`, shutting down before return. No product thread/scratch/history/tools/replay/durable fallback. Model/binding prefs are separate. [Host guide](../../internal/redevpluginintegration/author_capabilities.go) specifies limits for preview and installed calls.
 
@@ -45,7 +49,7 @@ Freeze/recheck Source, profile and grants before model/effect/delayed disclosure
 
 # Boundaries
 
-An authored preview and an installed instance do not share authority. A scoped binding, temporary lifetime or trusted review never grants access to ordinary Flower history or other installations.
+An authored preview and an installed instance do not share authority. A role binding or temporary lifetime alone does not grant access to ordinary Flower history. Shared turns use the native persona and the initiating plugin's current authorization, without borrowing native tool approvals. Revoking a grant must not stop a different client's turn. No plugin grant opens another installation's private conversation.
 
 # Evidence
 
