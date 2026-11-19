@@ -10,7 +10,61 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/session"
 )
+
+func TestFlowerLiveNamespaceFiltersBaselineAndLaterSummaries(t *testing.T) {
+	svc := newSendTurnTestServiceWithActivation(t, true)
+	first := testSendTurnMeta()
+	second := *first
+	second.NamespacePublicID += "-second"
+	metas := []*session.Meta{first, &second}
+	var ids [2]string
+	var subscriptions [2]*FlowerLiveStreamSubscription
+	for i, meta := range metas {
+		thread, err := svc.CreateThread(t.Context(), meta, fmt.Sprintf("namespace %d", i), "", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[i] = thread.ThreadID
+	}
+	for i, meta := range metas {
+		sub, err := svc.SubscribeFlowerLiveStream(t.Context(), meta, FlowerLiveStreamRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		subscriptions[i] = sub
+		defer sub.Close()
+		found := false
+		for !found {
+			frame := flowerBackpressureEnvelope(t, sub)
+			for _, summary := range frame.Summaries {
+				if summary.ThreadID != ids[i] {
+					t.Fatalf("namespace %d received a foreign baseline", i)
+				}
+				found = true
+			}
+		}
+	}
+	for i, id := range ids {
+		svc.publishFlowerLiveSummary(first.EndpointID, ThreadView{ThreadID: id, Title: fmt.Sprintf("renamed %d", i)})
+	}
+	for i, sub := range subscriptions {
+		for {
+			frame := flowerBackpressureEnvelope(t, sub)
+			if len(frame.Summaries) == 0 {
+				continue
+			}
+			if len(frame.Summaries) != 1 || frame.Summaries[0].ThreadID != ids[i] {
+				t.Fatalf("namespace %d received a foreign update", i)
+			}
+			if frame.Summaries[0].Title == fmt.Sprintf("renamed %d", i) {
+				break
+			}
+		}
+	}
+}
 
 func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testing.T) {
 	// Drive this queue explicitly; startup facts are a separate asynchronous owner.
@@ -21,7 +75,7 @@ func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testin
 			t.Fatal(err)
 		}
 	}
-	ids, err := svc.threadsDB.ListRootThreadIDs(t.Context(), meta.EndpointID, flowerLiveEnvelopeByteLimit)
+	ids, err := svc.threadsDB.ListRootThreadIDs(t.Context(), meta.EndpointID, meta.NamespacePublicID, flowerLiveEnvelopeByteLimit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +111,9 @@ func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testin
 		t.Fatal(err)
 	}
 	svc.broadcastFlowerRuntimeUpdate(meta.EndpointID, "", flruntime.ThreadUpdate{ThreadID: identity.ThreadID(ids[0]), BaseVersion: 1, ViewVersion: 2, Facts: flruntime.ThreadRuntimeFacts{Activity: flruntime.ThreadActivityIdle}})
+	if err := svc.threadsDB.CreateThreadSettings(t.Context(), threadstore.ThreadSettings{ThreadID: "concurrent-root", EndpointID: meta.EndpointID, NamespacePublicID: meta.NamespacePublicID, PermissionType: "readonly"}); err != nil {
+		t.Fatal(err)
+	}
 	svc.publishFlowerLiveSummary(meta.EndpointID, ThreadView{ThreadID: "concurrent-root", Title: "concurrent"})
 	seen := map[string]bool{}
 	for _, summary := range first.Summaries {

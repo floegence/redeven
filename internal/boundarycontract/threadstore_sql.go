@@ -783,7 +783,7 @@ func reviewedDynamicThreadstoreQuery(query ThreadstoreQueryContract) string {
 	reviews := map[string]string{
 		"threadstore.056535db2815e7bf": "reviewed shared sqliteutil pragma execution; threadstore supplies only the three package-constant PRAGMA statements in threadstoreSchemaSpec",
 		"threadstore.06a04faca957c1fb": "reviewed fixed-table ai_uploads UPDATE; dynamic fragment is a validated placeholder list only",
-		"threadstore.06b73535a1ce4063": "reviewed ai_thread_settings keyset page; optional predicate is assembled from a validated opaque cursor",
+		"threadstore.af134c278d3b3eeb": "reviewed root settings page; namespace and keyset predicates use fixed SQL and bound parameters; cursor anchors are checked against the same scope",
 		"threadstore.18f0a98e6b38e014": "reviewed ai_thread_settings exact read; format argument is the package-constant reviewed column projection",
 		"threadstore.392dee5f83c0ae32": "reviewed shared schema introspection; identifier is strictly quoted and supplied by the sqliteutil schema verifier",
 		"threadstore.1b83da901a7b729b": "reviewed fixed-table ai_uploads UPDATE; dynamic fragment is a validated placeholder list only",
@@ -835,7 +835,7 @@ func applyReviewedDynamicInventory(query *ThreadstoreQueryContract) {
 		write  []string
 	}
 	inventories := map[string]inventory{
-		"threadstore.06b73535a1ce4063": {[]string{"ai_thread_settings"}, []string{"endpoint_id", "parent_thread_id", "pin_rank", "settings_created_at_unix_ms", "thread_id"}, []string{"endpoint_id", "model_id", "namespace_public_id", "parent_thread_id", "permission_type", "pin_rank", "pinned_at_unix_ms", "reasoning_selection_json", "settings_created_at_unix_ms", "settings_updated_at_unix_ms", "thread_id", "working_dir"}, nil},
+		"threadstore.af134c278d3b3eeb": {[]string{"ai_thread_settings"}, []string{"endpoint_id", "namespace_public_id", "parent_thread_id", "pin_rank", "settings_created_at_unix_ms", "thread_id"}, []string{"endpoint_id", "model_id", "namespace_public_id", "parent_thread_id", "permission_type", "pin_rank", "pinned_at_unix_ms", "reasoning_selection_json", "settings_created_at_unix_ms", "settings_updated_at_unix_ms", "thread_id", "working_dir"}, nil},
 		"threadstore.2c98775a07b4d6a1": {[]string{"ai_thread_settings"}, []string{"endpoint_id", "thread_id"}, []string{"endpoint_id", "model_id", "namespace_public_id", "parent_thread_id", "permission_type", "pin_rank", "pinned_at_unix_ms", "reasoning_selection_json", "settings_created_at_unix_ms", "settings_updated_at_unix_ms", "thread_id", "working_dir"}, nil},
 		"threadstore.d0f67f8765bb2a81": {[]string{"ai_uploads"}, []string{"endpoint_id", "upload_id"}, []string{"endpoint_id", "upload_id"}, []string{"delete_after_unix_ms", "state"}},
 		"threadstore.d8b5ab2c0ba41c63": {[]string{"ai_upload_refs", "ai_uploads"}, []string{"endpoint_id", "upload_id"}, []string{"endpoint_id", "upload_id"}, nil},

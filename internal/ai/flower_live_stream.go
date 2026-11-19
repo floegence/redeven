@@ -412,7 +412,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	s.mu.Unlock()
 
 	if s.threadsDB != nil {
-		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID)
+		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID, meta.NamespacePublicID)
 		if err == nil && s.pluginCreation != nil {
 			managed, lookupErr := s.pluginCreation.Store.ManagedThreadIDs(observerContext, endpointID, ids)
 			err = lookupErr
@@ -493,7 +493,7 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 			if err != nil {
 				return err
 			}
-			if item != nil && item.ParentThreadID == "" {
+			if item != nil && item.ParentThreadID == "" && item.NamespacePublicID == subscriber.namespacePublicID {
 				settings = append(settings, *item)
 			}
 		}

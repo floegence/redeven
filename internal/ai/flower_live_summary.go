@@ -42,7 +42,7 @@ func (s *Service) publishCanonicalThreadSummary(ctx context.Context, endpointID,
 	if audience, valid := s.pluginEventAudience(threadID); !valid {
 		return nil
 	} else if audience.BindingID != "" {
-		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, audience)
+		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, audience.pluginConversationScope)
 	}
 	ordinary, err := s.visibleThreadSettings(ctx, []threadstore.ThreadSettings{*settings})
 	if err != nil {

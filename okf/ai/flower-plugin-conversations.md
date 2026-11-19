@@ -3,13 +3,15 @@ type: Architecture Contract
 title: Flower conversations embedded in user plugins
 tags: [flower, plugins, capabilities, isolation]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
 Published `agent.conversation` embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK, Source, permissions and resources; Floret owns history and execution. Saved and temporary sessions share authorization but have different retention.
 
 For either lifetime, `client.read` operation `conversation.reply` reads one original send by request ID within the supplied conversation. Only completed results carry ordered final assistant text. Pages do not execute the model. Observations may contain previews; they are not evidence of a complete answer.
+
+Floret's canonical send lookup distinguishes a queued input, removal, redirection to another command and admission to its own turn. A removed input settles as cancelled. A redirected input has no independent answer; the reply is interrupted. Later work on the same thread cannot supply either result. The older receipt vocabulary projects interruption as failure.
 
 # Contract
 
@@ -26,6 +28,8 @@ Use `binding.describe`/`preferences.patch` for local picker. `agent.reviewConfig
 ## Isolation and lifetime
 
 `pluginflower` owns immutable membership, drafts/outbox and lifecycle receipts, not messages. Bind before visibility. Ordinary list/search/direct/history/event/file/computer/orphan paths exclude plugin roots and descendants. Guessed IDs confer no access.
+
+Ordinary root listings filter the authenticated endpoint and namespace before pagination and validate the cursor anchor in that scope. The live sidebar applies the same namespace to its initial inventory and subsequent summaries and updates. Installation bindings further narrow this audience.
 
 Each `authoring.Environment` registers the same capability and official view with its own Host, grants, instance and session validation. Adapter routes native methods/approval/MCP to current preview, never installed fallback. In-memory registration retires with Host and rebuilds on reopen. No preview automation authority. Preview receipt binds instance plus local audit ID; installed identities unchanged. Draft deletion requires owner RWX, uses preview-only `DeleteData` then closes/removes workspace. Formal uninstall requires admin. Canonical cleanup follows actual audit, resuming without reinstall or installed effects.
 

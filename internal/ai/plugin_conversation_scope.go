@@ -80,20 +80,34 @@ func (s *Service) pluginPinScopeFilter(ctx context.Context) threadstore.PinScope
 
 // Routing resolves ownership once before taking the subscriber lock. A failed
 // ownership lookup drops the event; it must never become a public event.
-func (s *Service) pluginEventAudience(threadID string) (pluginConversationScope, bool) {
-	b, c, err := s.pluginThreadOwner(context.Background(), threadID)
-	if errors.Is(err, pluginflower.ErrUnavailable) {
-		return pluginConversationScope{}, true
-	}
-	if err != nil || b.Lifecycle == "deleted" || c.Lifecycle == "deleted" {
-		return pluginConversationScope{}, false
-	}
-	return pluginConversationScope{Owner: b.Owner, BindingID: b.ID, ConversationID: c.ID}, true
+type flowerEventAudience struct {
+	pluginConversationScope
+	namespace string
 }
 
-func (subscriber *flowerLiveSubscriber) acceptsPluginAudience(audience pluginConversationScope) bool {
+func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, bool) {
+	var audience flowerEventAudience
+	if s.threadsDB != nil {
+		_, _, namespace, err := s.flowerRuntimeRoute(context.Background(), threadID)
+		if err != nil || namespace == "" {
+			return audience, false
+		}
+		audience.namespace = namespace
+	}
+	b, c, err := s.pluginThreadOwner(context.Background(), threadID)
+	if errors.Is(err, pluginflower.ErrUnavailable) {
+		return audience, true
+	}
+	if err != nil || b.Lifecycle == "deleted" || c.Lifecycle == "deleted" {
+		return audience, false
+	}
+	audience.pluginConversationScope = pluginConversationScope{Owner: b.Owner, BindingID: b.ID, ConversationID: c.ID}
+	return audience, true
+}
+
+func (subscriber *flowerLiveSubscriber) acceptsPluginAudience(audience flowerEventAudience) bool {
 	scope, _ := pluginScope(subscriber.observerContext)
-	return scope.BindingID == audience.BindingID && scope.Owner == audience.Owner &&
+	return subscriber.namespacePublicID == audience.namespace && scope.BindingID == audience.BindingID && scope.Owner == audience.Owner &&
 		(scope.ConversationID == "" || scope.ConversationID == audience.ConversationID) &&
 		(scope.BindingID == "" || scope.Owner.User == subscriber.userPublicID && scope.Owner.Environment == subscriber.endpointID)
 }
@@ -116,7 +130,7 @@ func (s *Service) visibleThreadSettings(ctx context.Context, list []threadstore.
 	return out, nil
 }
 
-func (s *Service) flowerLiveBaselineThreadIDs(ctx context.Context, endpointID string) ([]string, error) {
+func (s *Service) flowerLiveBaselineThreadIDs(ctx context.Context, endpointID, namespace string) ([]string, error) {
 	if scope, scoped := pluginScope(ctx); scoped {
 		conversations, err := s.pluginFlower.Conversations(ctx, scope.Owner, scope.BindingID)
 		if err != nil {
@@ -130,7 +144,7 @@ func (s *Service) flowerLiveBaselineThreadIDs(ctx context.Context, endpointID st
 		}
 		return ids, nil
 	}
-	ids, err := s.threadsDB.ListRootThreadIDs(ctx, endpointID, flowerLiveEnvelopeByteLimit)
+	ids, err := s.threadsDB.ListRootThreadIDs(ctx, endpointID, namespace, flowerLiveEnvelopeByteLimit)
 	if err != nil || s.pluginFlower == nil {
 		return ids, err
 	}

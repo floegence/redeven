@@ -150,6 +150,33 @@ func (runtime *countingListThreadRuntime) View(ctx context.Context, threadID ide
 	return runtime.ThreadService.View(ctx, threadID)
 }
 
+func TestFlowerThreadListRequiresNamespaceBeforePagination(t *testing.T) {
+	svc := newSendTurnTestService(t)
+	meta := testSendTurnMeta()
+	foreign := *meta
+	foreign.NamespacePublicID += "-other"
+	own, err := svc.CreateThread(t.Context(), meta, "visible", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := svc.CreateThread(t.Context(), &foreign, "private", "", "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	foreignPage, err := svc.ListThreads(t.Context(), &foreign, 1, "")
+	if err != nil || foreignPage.NextCursor == "" {
+		t.Fatalf("missing second foreign page: %v", err)
+	}
+	page, err := svc.ListThreads(t.Context(), meta, 1, "")
+	if err != nil || len(page.Threads) != 1 || page.Threads[0].ThreadID != own.ThreadID || page.NextCursor != "" {
+		t.Fatalf("namespace boundary lost: %+v %v", page, err)
+	}
+	if _, err := svc.ListThreads(t.Context(), meta, 1, foreignPage.NextCursor); err == nil {
+		t.Fatal("accepted a different namespace's position")
+	}
+}
+
 func TestListThreadsUsesSummaryWithoutLoadingThreadViews(t *testing.T) {
 	svc := newSendTurnTestService(t)
 	meta := testSendTurnMeta()

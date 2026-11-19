@@ -258,6 +258,19 @@ func (s *Store) ReadableThreadIDs(ctx context.Context, endpointID, namespacePubl
 }
 
 func (s *Store) ListThreadSettings(ctx context.Context, endpointID string, limit int, cursor ThreadsCursor) ([]ThreadSettings, string, error) {
+	return s.listRootSettings(ctx, endpointID, "", limit, cursor)
+}
+
+// ListReadableRootSettings limits both returned rows and cursor anchors to the authenticated namespace.
+func (s *Store) ListReadableRootSettings(ctx context.Context, endpointID, namespace string, limit int, cursor ThreadsCursor) ([]ThreadSettings, string, error) {
+	namespace = strings.TrimSpace(namespace)
+	if namespace == "" {
+		return nil, "", errors.New("missing thread namespace")
+	}
+	return s.listRootSettings(ctx, endpointID, namespace, limit, cursor)
+}
+
+func (s *Store) listRootSettings(ctx context.Context, endpointID, namespace string, limit int, cursor ThreadsCursor) ([]ThreadSettings, string, error) {
 	if s == nil || s.db == nil {
 		return nil, "", errors.New("store not initialized")
 	}
@@ -282,6 +295,10 @@ SELECT
 FROM ai_thread_settings
 WHERE endpoint_id = ? AND parent_thread_id = ''
 `, threadSelectColumnsSQL)
+	if namespace != "" {
+		q += " AND namespace_public_id = ?"
+		args = append(args, namespace)
+	}
 	if cursor.SettingsCreatedAtUnixMs > 0 && strings.TrimSpace(cursor.ThreadID) != "" {
 		// Keep existing cursor encodings readable. Resolve the current product
 		// position instead of interpreting the old pin timestamp as a rank.
@@ -289,7 +306,7 @@ WHERE endpoint_id = ? AND parent_thread_id = ''
 		if err != nil {
 			return nil, "", err
 		}
-		if anchor == nil || anchor.ParentThreadID != "" {
+		if anchor == nil || anchor.ParentThreadID != "" || namespace != "" && anchor.NamespacePublicID != namespace {
 			return nil, "", errors.New("conversation cursor expired; refresh the conversation list")
 		}
 		q += `
@@ -339,11 +356,11 @@ LIMIT ?
 
 // ListRootThreadIDs freezes only product membership and navigation order.
 // Canonical summaries are read separately in bounded pages by the observer.
-func (s *Store) ListRootThreadIDs(ctx context.Context, endpointID string, maxBytes int) ([]string, error) {
-	if s == nil || s.db == nil || ctx == nil || strings.TrimSpace(endpointID) == "" || maxBytes < 1 {
+func (s *Store) ListRootThreadIDs(ctx context.Context, endpointID, namespace string, maxBytes int) ([]string, error) {
+	if s == nil || s.db == nil || ctx == nil || strings.TrimSpace(endpointID) == "" || strings.TrimSpace(namespace) == "" || maxBytes < 1 {
 		return nil, errors.New("invalid root identity inventory request")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE endpoint_id = ? AND parent_thread_id = '' ORDER BY pin_rank DESC, settings_created_at_unix_ms DESC, thread_id ASC`, endpointID)
+	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND parent_thread_id = '' ORDER BY pin_rank DESC, settings_created_at_unix_ms DESC, thread_id ASC`, endpointID, namespace)
 	if err != nil {
 		return nil, err
 	}

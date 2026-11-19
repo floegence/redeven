@@ -606,7 +606,7 @@ func (s *Service) ListThreads(ctx context.Context, meta *session.Meta, limit int
 	// older ordinary conversations or consume their pagination capacity.
 	visible := make([]threadstore.ThreadSettings, 0, limit+1)
 	for len(visible) <= limit {
-		list, next, err := db.ListThreadSettings(ctx, endpointID, 200, c)
+		list, next, err := db.ListReadableRootSettings(ctx, endpointID, meta.NamespacePublicID, 200, c)
 		if err != nil {
 			return nil, err
 		}

@@ -340,6 +340,10 @@ func (s *Service) pluginFlowerConversationView(ctx context.Context, meta *sessio
 }
 func (s *Service) pluginFlowerReceipt(ctx context.Context, c pluginflower.Conversation, requestID string) (PluginFlowerReceipt, error) {
 	out, _, err := s.pluginFlowerRequestView(ctx, c, requestID)
+	// The published receipt contract predates the interrupted terminal outcome.
+	if out.State == "interrupted" {
+		out.State = "failed"
+	}
 	return out, err
 }
 
@@ -348,24 +352,30 @@ func (s *Service) pluginFlowerRequestView(ctx context.Context, c pluginflower.Co
 	if err := s.requirePluginThreadScope(ctx, c.ThreadID); err != nil {
 		return out, nil, err
 	}
-	reader, ok := s.threadRuntime.(flruntime.ThreadSendReader)
+	reader, ok := s.threadRuntime.(flruntime.ThreadSendStateReader)
 	if !ok {
 		return out, nil, errors.New("canonical send lookup is unavailable")
 	}
 	key := pluginFlowerRequestKey(c.BindingID, c.ID, "send", requestID)
-	_, found, err := reader.LookupSend(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(c.ThreadID), RequestKey: flruntime.RequestKey(key)})
+	disposition, found, err := reader.LookupSendState(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(c.ThreadID), RequestKey: flruntime.RequestKey(key)})
 	if err != nil || !found {
 		return out, nil, err
 	}
-	out.State = "accepted"
-	authority, err := s.threadsDB.GetExecutionAuthority(ctx, key)
-	if err != nil {
-		return out, nil, err
-	}
-	if authority == nil {
+	switch disposition.State {
+	case flruntime.SendRemoved:
+		out.State = "cancelled"
 		return out, nil, nil
+	case flruntime.SendRedirected:
+		// Another command consumed the input; this send has no independent result.
+		out.State = "interrupted"
+		return out, nil, nil
+	case flruntime.SendQueued:
+		out.State = "accepted"
+	case flruntime.SendStarted:
+		out.TurnID = disposition.TurnID.String()
+	default:
+		return out, nil, pluginflower.ErrUnavailable
 	}
-	out.TurnID = authority.TurnID
 	current, err := s.threadRuntime.View(ctx, identity.ThreadID(c.ThreadID))
 	if err != nil {
 		return out, nil, err
@@ -379,6 +389,8 @@ func (s *Service) pluginFlowerRequestView(ctx context.Context, c pluginflower.Co
 				out.State = "failed"
 			case flruntime.TurnOutcomeCancelled:
 				out.State = "cancelled"
+			case flruntime.TurnOutcomeInterrupted:
+				out.State = "interrupted"
 			}
 			return out, &current, nil
 		}
@@ -388,16 +400,7 @@ func (s *Service) pluginFlowerRequestView(ctx context.Context, c pluginflower.Co
 	}
 	switch current.Activity {
 	case flruntime.ThreadActivityIdle:
-		if current.LastOutcome != nil {
-			switch *current.LastOutcome {
-			case flruntime.TurnOutcomeCompleted:
-				out.State = "completed"
-			case flruntime.TurnOutcomeFailed:
-				out.State = "failed"
-			case flruntime.TurnOutcomeCancelled:
-				out.State = "cancelled"
-			}
-		}
+		// Only the terminal marker of this turn is evidence of its outcome.
 	default:
 		out.State = "running"
 		for _, interaction := range current.Interactions {

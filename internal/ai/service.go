@@ -214,7 +214,7 @@ type Service struct {
 	flowerThreadSummaryPublisher    *flowerThreadSummaryPublisher
 	flowerRuntimeEndpointByThread   map[string]string
 	flowerRuntimeParentByThread     map[string]string
-	flowerRuntimeRouteKnown         map[string]bool
+	flowerRuntimeNamespaceByThread  map[string]string
 	flowerSubagentBoundaryByThread  map[string]string
 
 	toolMedia  toolMediaStore
@@ -546,7 +546,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		flowerLiveSubscribers:           make(map[uint64]*flowerLiveSubscriber),
 		flowerRuntimeEndpointByThread:   make(map[string]string),
 		flowerRuntimeParentByThread:     make(map[string]string),
-		flowerRuntimeRouteKnown:         make(map[string]bool),
+		flowerRuntimeNamespaceByThread:  make(map[string]string),
 		flowerSubagentBoundaryByThread:  make(map[string]string),
 		toolMedia:                       newToolMediaStore(storagecontract.LocationPath(opts.StateDir, "flower_media")),
 		uploadsDir:                      uploadsDir,

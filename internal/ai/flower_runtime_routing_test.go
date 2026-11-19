@@ -71,7 +71,7 @@ func TestResolveFlowerRuntimeRouteLoadsPersistedParentIdentity(t *testing.T) {
 	}
 	service := &Service{
 		threadsDB: store, flowerRuntimeEndpointByThread: make(map[string]string),
-		flowerRuntimeParentByThread: make(map[string]string), flowerRuntimeRouteKnown: make(map[string]bool),
+		flowerRuntimeParentByThread: make(map[string]string),
 	}
 	endpointID, parentThreadID, err := service.resolveFlowerRuntimeRoute(context.Background(), "thread-child-route")
 	if err != nil || endpointID != "env-route" || parentThreadID != "thread-parent-route" {
