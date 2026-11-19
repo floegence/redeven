@@ -91,6 +91,8 @@ import { AutomationRevisionReview } from "./AutomationRevisionReview";
 import { automationSurfaceMessages } from "./automationSurfaceMessages";
 import { starterDefinition, type Starter } from "./templates";
 import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
+import { canvasCopy, modelIssueCopy } from './automationCanvasMessages';
+import { normalizeFlowerReasoningLevel } from '../../../../../flower_ui/src/reasoning';
 import { AutomationControlEditor } from "./AutomationControlEditor";
 import { AutomationModelSettings, type AutomationModel } from './AutomationModelSettings';
 import { AutomationRunInput } from "./AutomationRunInput";
@@ -118,7 +120,7 @@ import { automationCreationMessages } from "./automationCreationMessages";
 import { automationStudioMessages } from './automationStudioMessages';
 const WorkflowExtensions = lazy(() => import('./AutomationWorkflowExtensions'));
 
-type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string };
+type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string; value?: string };
 
 export type AutomationWorkspaceProps = {
   canManageExtensions?: boolean;
@@ -157,7 +159,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const setFlows = (items: Workflow[]) => setLibrary("items", reconcile(items, { key: "id" }));
   const [flow, setFlow] = createSignal<Workflow>(),
     [draft, setDraft] = createSignal<Definition>();
-  type StarterSession = { kind: string; request_id: string; definition?: Definition };
+  type StarterSession = { kind: string; request_id: string; definition?: Definition; explicitModel?: boolean };
   type RetainedStarter = { session: StarterSession; definition: Definition };
   const [starterSession, setStarterSession] = createSignal<StarterSession>();
   const [editorID, setEditorID] = createSignal("");
@@ -202,6 +204,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     [libraryError, setLibraryError] = createSignal(""),
     [libraryRefresh, setLibraryRefresh] = createSignal(0);
   const [options, setOptions] = createSignal<{
+    default_model_id?: string;
     models: AutomationModel[];
     tools?: AuthorizationTool[];
   }>({ models: [] });
@@ -384,7 +387,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [exportDirectory, setExportDirectory] = createSignal('');
   const [publicationReady, setPublicationReady] = createSignal(false);
   const [authorizationExpired, setAuthorizationExpired] = createSignal(false);
-  function openGrant() { grantSequence++; setExportDirectory(''); setPublicationReady(false); setPanel("grant"); }
+  function openGrant() { grantSequence++; setIssues([]); setExportDirectory(''); setPublicationReady(false); setPanel("grant"); }
   function closeGrant() { grantSequence++; setPanel(""); }
   const [runInputOpen, setRunInputOpen] = createSignal(false);
   const [archiveTarget, setArchiveTarget] = createSignal<Workflow>();
@@ -656,7 +659,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     if (!current || !value) return;
     const starter = starterSession();
     if (starter) {
-      if (dirty() || starter.definition) writeUIStorageJSON(starterKey(starter.kind), { session: starter, definition: value });
+      if (dirty() || starter.definition || starter.explicitModel) writeUIStorageJSON(starterKey(starter.kind), { session: starter, definition: value });
     } else if (dirty()) writeUIStorageJSON(cacheKey(current.id), { revision: baseRevision(), definition: value, base: draftBase() });
   });
   function edit(change: (d: Definition) => void) {
@@ -901,7 +904,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     await refreshList(signal);
   }
   async function create(starter: Starter = "blank", prompt?: string) {
-    const definition = starterDefinition(t, options().models[0]?.id ?? "");
+    const definition = starterDefinition(t, options().default_model_id ?? "");
     const retained = starter === 'blank' ? readUIStorageJSON<RetainedStarter | null>(starterKey('blank'), null) : null;
     const requestID = crypto.randomUUID();
     const session = retained?.session ?? { kind: starter === 'blank' ? starter : `${starter}:${requestID}`, request_id: requestID };
@@ -1129,10 +1132,28 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setSchedule(value);
   }
   const issuePath = (issue: ValidationIssue) => issue.node_path?.length ? issue.node_path : issue.node_id ? [issue.node_id] : [];
+  const levelLabel = (value?: string) => {
+    const level = normalizeFlowerReasoningLevel(value || 'default');
+    return level ? i18n.t(`flowerSurface.reasoningControl.${level}`) : value;
+  };
+  function issueNode(definition: Definition, issue: ValidationIssue) {
+    let target: FlowNode | undefined, nodes = definition.nodes;
+    for (const id of issuePath(issue)) { target = nodes.find(node => node.id === id); nodes = target?.steps ?? []; }
+    return target;
+  }
+  function inheritIssue(issue: ValidationIssue) {
+    edit(definition => {
+      const node = issueNode(definition, issue);
+      if (node && node.reasoning_level === issue.value) delete node.reasoning_level;
+    });
+    setIssues(current => current.filter(item => item !== issue));
+  }
   function issueLabel(issue: ValidationIssue) {
     const path = issuePath(issue);
     let nodes = draft()?.nodes ?? [], title = t("workflow");
     for (const id of path) { const target = nodes.find(node => node.id === id); if (!target) break; title = target.title; nodes = target.steps ?? []; }
+    if (issue.field === 'reasoning_level') return `${title} · ${i18n.t('flowerSurface.reasoningControl.label')}: ${levelLabel(issue.value)} · ${modelIssueCopy[i18n.locale()].unsupported}`;
+    if (issue.code === 'background_model_unavailable') return `${title} · ${modelIssueCopy[i18n.locale()].select}`;
     const fields: Record<string, string> = { working_directory: "directory", max_concurrent: "concurrency", timeout_seconds: "timeout", output_schema: "outputFormat", depends_on: "dependencies", nodes: "canvas" };
     return `${title} · ${t(fields[issue.field] ?? issue.field)}`;
   }
@@ -1273,7 +1294,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setFlowerMounted(true);
     setFlowerOpen(true);
   }
-  const prepareTurnRoute = createMemo(() => { const owner = editorID(); return () => prepareDesignerTurn(owner); });
+  const prepareTurnRoute = createMemo(() => { const owner = editorID(); return (_requestID: string, modelID?: string) => prepareDesignerTurn(owner, modelID); });
   const designerAccepted = createMemo(() => {
     const owner = editorID();
     return (receipt: { thread_id: string }) => {
@@ -1283,10 +1304,15 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       void syncCurrent().catch(fail);
     };
   });
-  async function prepareDesignerTurn(owner: string) {
+  async function prepareDesignerTurn(owner: string, modelID?: string) {
     if (editorID() !== owner || disposed || !ready() || !canEdit()) throw new Error(t("loadError"));
     setBusy(true);
     try {
+      const starter = starterSession();
+      if (starter && !starter.definition && !starter.explicitModel && modelID) {
+        const model = options().models.some(item => item.id === modelID) ? modelID : '';
+        setDraft(current => current && { ...current, model });
+      }
       let current = starterSession() || dirty() || pendingEdit() ? await save() : flow();
       if (dirty()) current = await save();
       if (!current || disposed || !ready() || !canEdit() || flow()?.id !== current.id) throw new Error(t("loadError"));
@@ -2295,6 +2321,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 <AutomationWorkflowSettings definition={draft()!} models={options().models}
                   canWrite={props.canWrite} pluginLocked={!!flow()?.plugin} t={t}
                   onEdit={edit}
+                  onModelSelected={() => setStarterSession(current => current && { ...current, explicitModel: true })}
                   onFlower={() => { setInspector(""); void action(design); }} />
                 <Show when={!flow()?.plugin}><Button size="sm" variant="outline" disabled={!ready() || busy() || (!!starterSession() && !canEdit())} onClick={() => void action(async () => {
                   const owner = starterSession() ? await save() : flow();
@@ -2423,7 +2450,12 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     <p class="automation-panel-intro">{authorizationCopy().publishHelp}</p>
                     <Show when={issues().length}><section class="automation-publication-issues" aria-label={t("validation") }>
                       <div class="automation-publication-issues-heading"><CircleAlert size={16}/><p>{t("validation")}</p></div>
-                      <For each={issues()}>{issue => <Button variant="ghost" size="sm" onClick={() => locateIssue(issue)}><span>{issueLabel(issue)}</span><ArrowRight size={14}/></Button>}</For>
+                      <For each={issues()}>{issue => <>
+                        <Button variant="ghost" size="sm" onClick={() => locateIssue(issue)}><span>{issueLabel(issue)}</span><ArrowRight size={14}/></Button>
+                        <Show when={issue.code === 'unsupported_override' && !!issue.value && issueNode(draft()!, issue)?.reasoning_level === issue.value}>
+                          <Button variant="outline" size="sm" onClick={() => inheritIssue(issue)}>{canvasCopy[i18n.locale()].inherit} · {levelLabel(draft()?.reasoning_level)}</Button>
+                        </Show>
+                      </>}</For>
                     </section></Show>
                     <Show when={flow()?.plugin}>
                       <p>

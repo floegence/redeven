@@ -18,6 +18,7 @@ import (
 	fltools "github.com/floegence/floret/v7/tools"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -113,6 +114,9 @@ func TestAutomationDesignerReportsIncompleteDraftAtModelBoundary(t *testing.T) {
 	r := newRun(runOptions{AgentHomeDir: d.WorkingDirectory, SessionMeta: meta, ThreadID: "designer"})
 	r.host.automation = store
 	r.host.authorityThreadID = "designer"
+	r.host.automationModelValidator = func(context.Context, *session.Meta) (automation.ModelValidator, error) {
+		return func(automation.Definition) []automation.ValidationIssue { return nil }, nil
+	}
 	read := func(name string, args map[string]any, incomplete bool) map[string]any {
 		t.Helper()
 		value, err := r.execAutomationTool(t.Context(), meta, name, args)
@@ -433,6 +437,29 @@ func TestAutomationOptionsUseCanonicalToolPermissionMetadata(t *testing.T) {
 		if strings.HasPrefix(tool.Name, "automation_") || strings.HasPrefix(tool.Name, "tessiven_") || strings.HasPrefix(tool.Name, "plugin_author_") || tool.Name == "subagent_manage" || tool.Name == "user_ask" {
 			t.Fatal("work-owned tool leaked", tool.Name)
 		}
+	}
+}
+
+func TestAutomationOptionsPreferFlowerConversationModel(t *testing.T) {
+	opts := encodingIntegrationOptions(t, "http://127.0.0.1:9", &encodingComputerExecutor{})
+	opts.Config.Providers[0].Models = append(opts.Config.Providers[0].Models, config.AIProviderModel{ModelName: "gpt-5"})
+	svc, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := testSendTurnMeta()
+	options, err := svc.AutomationOptions(t.Context(), meta)
+	if err != nil || options.DefaultModelID != opts.Config.CurrentModelID {
+		t.Fatal(options.DefaultModelID, err)
+	}
+	selected := "openai/gpt-5"
+	if _, err := svc.PatchConversationPreferences(t.Context(), meta, ConversationPreferencePatch{ExpectedRevision: new(int64), ModelID: &selected}); err != nil {
+		t.Fatal(err)
+	}
+	options, err = svc.AutomationOptions(t.Context(), meta)
+	if err != nil || options.DefaultModelID != selected {
+		t.Fatal(options.DefaultModelID, err)
 	}
 }
 

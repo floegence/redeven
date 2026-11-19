@@ -9,15 +9,16 @@ import (
 )
 
 type DefinitionReadRequest struct {
-	RequestID string     `json:"request_id,omitempty"`
-	Offset    int        `json:"offset,omitempty"`
-	Limit     int        `json:"limit,omitempty"`
-	Revision  int64      `json:"revision,omitempty"`
-	View      string     `json:"view,omitempty"`
-	Target    EditTarget `json:"target,omitempty"`
-	Path      string     `json:"path,omitempty"`
-	StartLine int        `json:"start_line,omitempty"`
-	LineCount int        `json:"line_count,omitempty"`
+	ValidateModels ModelValidator `json:"-"`
+	RequestID      string         `json:"request_id,omitempty"`
+	Offset         int            `json:"offset,omitempty"`
+	Limit          int            `json:"limit,omitempty"`
+	Revision       int64          `json:"revision,omitempty"`
+	View           string         `json:"view,omitempty"`
+	Target         EditTarget     `json:"target,omitempty"`
+	Path           string         `json:"path,omitempty"`
+	StartLine      int            `json:"start_line,omitempty"`
+	LineCount      int            `json:"line_count,omitempty"`
 }
 
 type definitionArgumentError struct {
@@ -49,7 +50,7 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 		return nil, ErrConflict
 	}
 	w.Definition.WorkingDirectory = "" // Retired configuration is never designer context.
-	result := map[string]any{"workflow_id": w.ID, "revision": w.Revision, "format": w.Definition.Format, "validation": w.Definition.Validate()}
+	result := map[string]any{"workflow_id": w.ID, "revision": w.Revision, "format": w.Definition.Format}
 	if req.View == "changes" {
 		if req.RequestID == "" {
 			return nil, definitionArgumentError{ErrInvalid, "automation.read.missing_receipt_id", "request_id", `For view="changes", supply the request_id returned by the edit whose changes you want to inspect.`}
@@ -110,6 +111,7 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 		}
 		end := min(req.Offset+limit, len(receipt.Changes))
 		result["request_id"] = receipt.RequestID
+		result["validation"] = receipt.Validation
 		result["revision"] = receipt.Revision
 		result["base_revision"] = receipt.BaseRevision
 		result["changes"] = receipt.Changes[req.Offset:end]
@@ -123,6 +125,11 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 	if (req.Offset != 0 || req.Limit != 0) && req.View != "" && req.View != "outline" && req.View != "field" {
 		return nil, ErrInvalid
 	}
+	issues := w.Definition.Validate()
+	if req.ValidateModels != nil {
+		issues = append(issues, req.ValidateModels(w.Definition)...)
+	}
+	result["validation"] = issues
 	switch req.View {
 	case "", "outline":
 		if req.Target.Member != nil || req.Path != "" || req.StartLine != 0 || req.LineCount != 0 {

@@ -210,6 +210,10 @@ func (x AutomationExecutor) Tool(context.Context, automation.Owner, automation.R
 	return nil, automation.ErrInvalid
 }
 func (s *Service) PrepareAutomationDesigner(ctx context.Context, meta *session.Meta, id string) (*ThreadView, error) {
+	return s.prepareAutomationDesigner(ctx, meta, id, "")
+}
+
+func (s *Service) prepareAutomationDesigner(ctx context.Context, meta *session.Meta, id, model string) (*ThreadView, error) {
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
@@ -229,7 +233,10 @@ func (s *Service) PrepareAutomationDesigner(ctx context.Context, meta *session.M
 	} else if !errors.Is(err, automation.ErrNotFound) {
 		return nil, err
 	}
-	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: w.Definition.Model, PermissionType: string(FlowerPermissionApprovalRequired)})
+	if model == "" {
+		model = w.Definition.Model
+	}
+	return s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{automationWork: &automation.ThreadBinding{WorkflowID: id}, ClientRequestID: id + "_designer", Title: w.Definition.Title, ModelID: model, PermissionType: string(FlowerPermissionApprovalRequired)})
 }
 
 // SendAutomationDesignerTurn binds a submitted pending composer to this workflow's
@@ -247,11 +254,15 @@ func (s *Service) SendAutomationDesignerTurn(ctx context.Context, meta *session.
 	if req.ThreadID != "" || req.PluginDraftID != "" {
 		return SendUserTurnResponse{}, automation.ErrInvalid
 	}
+	designerModel := req.Model
 	if req.Create != nil {
 		if req.ClientRequestID != "" || req.Create.TessivenCanvasID != "" {
 			return SendUserTurnResponse{}, automation.ErrInvalid
 		}
 		req.ClientRequestID = req.Create.ClientRequestID
+		if designerModel == "" {
+			designerModel = req.Create.ModelID
+		}
 		req.Create = nil
 	}
 	if !validClientRequestID(strings.TrimSpace(req.ClientRequestID)) {
@@ -260,7 +271,7 @@ func (s *Service) SendAutomationDesignerTurn(ctx context.Context, meta *session.
 	if strings.TrimSpace(req.Input.Text) == "" && len(req.Input.Attachments) == 0 && req.Input.ContextAction == nil {
 		return SendUserTurnResponse{}, automation.ErrInvalid
 	}
-	thread, err := s.PrepareAutomationDesigner(ctx, meta, id)
+	thread, err := s.prepareAutomationDesigner(ctx, meta, id, designerModel)
 	if err != nil {
 		return SendUserTurnResponse{}, err
 	}
@@ -368,8 +379,9 @@ func (s *Service) requireInteractiveThreadAuthority(ctx context.Context, endpoin
 
 // AutomationOptions exposes only models that do not need an interactive bearer.
 type AutomationOptions struct {
-	Tools  []AutomationToolOption `json:"tools"`
-	Models []Model                `json:"models"`
+	DefaultModelID string                 `json:"default_model_id,omitempty"`
+	Tools          []AutomationToolOption `json:"tools"`
+	Models         []Model                `json:"models"`
 }
 
 type AutomationToolOption struct {
@@ -397,25 +409,102 @@ func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (Au
 			out.Tools = append(out.Tools, AutomationToolOption{Name: name, Schema: definition.InputSchema, Capabilities: definition.Capabilities})
 		}
 	}
-	models, err := s.ListModelsForSession(ctx, meta)
-	if errors.Is(err, ErrNotConfigured) {
-		return out, nil
+	available, current, err := s.backgroundModels(ctx, meta)
+	out.Models = available
+	if err != nil || len(out.Models) == 0 {
+		return out, err
 	}
+	prefs, err := s.GetConversationPreferences(ctx, meta)
 	if err != nil {
 		return out, err
 	}
-	for _, m := range models.Models {
-		if !strings.HasPrefix(m.ID, "platform/") && !isDesktopModelSourceModelID(m.ID) {
-			out.Models = append(out.Models, m)
-		}
+	if prefs.ModelID != "" {
+		current = prefs.ModelID
+	}
+	if slices.ContainsFunc(out.Models, func(model Model) bool { return model.ID == current }) {
+		out.DefaultModelID = current
 	}
 	return out, nil
 }
-func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *session.Meta, d automation.Definition, allowed []string, extensionTools ...AutomationToolOption) error {
-	hasAgent := false
-	for _, n := range d.AllNodes() {
-		hasAgent = hasAgent || n.Kind == "agent" || n.Kind == "task" || (n.Kind == "parallel" && d.Format != automation.FlowFormat)
+
+func (s *Service) backgroundModels(ctx context.Context, meta *session.Meta) ([]Model, string, error) {
+	models, err := s.ListModelsForSession(ctx, meta)
+	if errors.Is(err, ErrNotConfigured) {
+		return []Model{}, "", nil
 	}
+	if err != nil {
+		return nil, "", err
+	}
+	available := []Model{}
+	for _, m := range models.Models {
+		if !strings.HasPrefix(m.ID, "platform/") && !isDesktopModelSourceModelID(m.ID) {
+			available = append(available, m)
+		}
+	}
+	return available, models.CurrentModel, nil
+}
+
+func (s *Service) automationModelValidator(ctx context.Context, meta *session.Meta) (automation.ModelValidator, error) {
+	models, _, err := s.backgroundModels(ctx, meta)
+	if err != nil {
+		return nil, err
+	}
+	return func(d automation.Definition) []automation.ValidationIssue {
+		if !slices.ContainsFunc(d.AllNodes(), func(n automation.Node) bool {
+			return n.Kind == "task" || n.Kind == "agent" || (n.Kind == "parallel" && d.Format != automation.FlowFormat)
+		}) {
+			return nil
+		}
+		var issues []automation.ValidationIssue
+		check := func(n automation.Node, path []string) {
+			model, level := d.ExecutionSettings(n)
+			idx := slices.IndexFunc(models, func(m Model) bool { return m.ID == model })
+			issue := automation.ValidationIssue{NodeID: n.ID, NodePath: path}
+			if idx < 0 {
+				if len(path) > 0 && n.Model == "" {
+					return
+				}
+				issue.Field, issue.Code, issue.Value = "model", "background_model_unavailable", model
+			} else {
+				capability := models[idx].ReasoningCapability
+				if _, err := config.CanonicalAIReasoningSelection(capability, config.AIReasoningSelection{Level: config.AIReasoningLevel(level)}); err == nil {
+					return
+				}
+				issue.Field, issue.Code, issue.Value = "reasoning_level", "unsupported_reasoning", level
+				if n.ReasoningLevel != "" {
+					if _, err := config.CanonicalAIReasoningSelection(capability, config.AIReasoningSelection{Level: config.AIReasoningLevel(d.ReasoningLevel)}); err == nil {
+						issue.Code = "unsupported_override"
+					}
+				}
+				issue.Supported = capability.SupportedLevels
+			}
+			issues = append(issues, issue)
+		}
+		check(automation.Node{}, nil)
+		var visit func([]automation.Node, []string)
+		visit = func(nodes []automation.Node, parent []string) {
+			for _, node := range nodes {
+				path := append(slices.Clone(parent), node.ID)
+				if node.Model != "" || node.ReasoningLevel != "" {
+					check(node, path)
+				}
+				visit(node.Steps, path)
+			}
+		}
+		visit(d.Nodes, nil)
+		return issues
+	}, nil
+}
+
+func (s *Service) AutomationModelIssues(ctx context.Context, meta *session.Meta, d automation.Definition) ([]automation.ValidationIssue, error) {
+	validate, err := s.automationModelValidator(ctx, meta)
+	if err != nil {
+		return nil, err
+	}
+	return validate(d), nil
+}
+
+func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *session.Meta, d automation.Definition, allowed []string, extensionTools ...AutomationToolOption) error {
 	for _, node := range d.AllNodes() {
 		if d.Format == automation.FlowFormat && node.Tool != "" {
 			if !slices.Contains(allowed, node.Tool) {
@@ -463,22 +552,13 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 			}
 		}
 	}
-	if !hasAgent {
-		return nil
-	}
-	options, err := s.AutomationOptions(ctx, meta)
+	issues, err := s.AutomationModelIssues(ctx, meta, d)
 	if err != nil {
 		return err
 	}
-	for _, n := range append([]automation.Node{{}}, d.AllNodes()...) {
-		model, level := d.ExecutionSettings(n)
-		i := slices.IndexFunc(options.Models, func(m Model) bool { return m.ID == model })
-		if i < 0 {
-			return fmt.Errorf("%w: model %q unavailable for background work", automation.ErrInvalid, model)
-		}
-		if _, e := config.CanonicalAIReasoningSelection(options.Models[i].ReasoningCapability, config.AIReasoningSelection{Level: config.AIReasoningLevel(level)}); e != nil {
-			return fmt.Errorf("%w: %s: %v", automation.ErrInvalid, model, e)
-		}
+	if len(issues) != 0 {
+		issue := issues[0]
+		return fmt.Errorf("%w: %s/%s: %s (%q)", automation.ErrInvalid, strings.Join(issue.NodePath, "/"), issue.Field, issue.Code, issue.Value)
 	}
 	return nil
 }

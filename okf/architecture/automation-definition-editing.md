@@ -11,7 +11,11 @@ Automation keeps its format-2 JSON definition. Flower and canvas edits target fi
 
 # Contract
 
-Canvas attachments use root `/attachments` members by ID; task `/attachment_ids` members use their string value. Change these collections by identity, and remove links in the same batch when removing a file. Model and reasoning are ordinary draft fields, resolved against the model catalog at publication.
+Canvas attachments use root `/attachments` members by ID; task `/attachment_ids` members use their string value. Change these collections by identity, and remove links in the same batch when removing a file.
+
+A new draft starts with Flower’s conversation model (otherwise its current directory model). On first designer submission the resolved composer model wins unless the workflow model was explicitly selected or the create intent already frozen. Interactive-only models never become background grants; leave the workflow model unset for explicit selection. Existing bindings do not follow later composer changes.
+
+Tasks inherit workflow reasoning unless explicitly overridden. Designer draft reads, designer edit receipts, publish preflight and publication check effective selections against the background model catalog. An unsupported override identifies the stable task path and level; the publish dialog offers inheritance only when that task’s model supports it. Choosing inheritance edits just that override; publishing still requires explicit confirmation.
 
 ## Identity and operations
 

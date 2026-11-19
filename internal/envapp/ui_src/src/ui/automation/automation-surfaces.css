@@ -113,5 +113,5 @@
 .automation-publication-issues-heading svg { flex: 0 0 auto; margin-top: 2px; }
 .automation-publication-issues-heading p { margin: 0 0 10px; font-size: 12px; line-height: 1.6; }
 .automation-publication-issues button { width: 100%; height: auto; min-height: 36px; justify-content: space-between; gap: 12px; text-align: left; white-space: normal; font-size: 12px; }
-.automation-publication-issues button span { overflow-wrap: anywhere; }
+.automation-publication-issues button span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .automation-publication-issues button svg { flex-shrink: 0; }

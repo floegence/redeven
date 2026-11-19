@@ -55,7 +55,7 @@ const state = vi.hoisted(() => ({
   createError: false,
   flowerSurface: undefined as AutomationFlowerSurfaceProps | undefined,
   creates: [] as { request_id: string; definition: Definition }[],
-  issues: [] as { node_id?: string; node_path?: string[]; field: string; code: string }[],
+  issues: [] as { node_id?: string; node_path?: string[]; field: string; code: string; value?: string }[],
   run: undefined as Run | undefined,
   runHistory: [] as Run[],
   runMutationWait: undefined as Promise<void> | undefined,
@@ -111,6 +111,7 @@ vi.mock("../services/sessionHTTP", () => ({
     if (path.endsWith('/extensions/agent-plugins')) return { items: [], operations: [], sources: [], revision: 1 };
     if (path.endsWith("/options"))
       return {
+        default_model_id: "provider/research",
         models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model", reasoning_capability:{kind:'effort',supported_levels:['low','high']} }],
         default_directory: "/work",
         tools: ["web_search_pages", "web_fetch", "file_read", "file_write", "terminal_exec"].map(name => ({ name, schema: { type: "object" }, capabilities: [name.startsWith("web_") ? "readonly_network" : name === "file_read" ? "readonly_local" : name === "terminal_exec" ? "shell" : "mutation"] })),
@@ -2054,6 +2055,27 @@ it("prepares concurrent first submissions once and refuses an abandoned starter 
   expect(state.creates).toHaveLength(1);
 });
 
+it.each([['provider/model','provider/model'], ['interactive/only',''], [undefined,'provider/research']])('binds a fresh workflow to the current Flower model %s', async (model, expected) => {
+  await mount(1200, true, false);
+  await page.getByRole('button', {name:'Close',exact:true}).first().click();
+  await page.getByRole('button', {name:/Blank workflow/}).click();
+  await state.flowerSurface!.prepareTurnRoute('first', model);
+  expect(state.creates[0].definition.model).toBe(expected);
+  await state.flowerSurface!.prepareTurnRoute('next', 'provider/research');
+  expect(state.saved?.model).toBe(expected);
+});
+
+it('preserves an explicit workflow model when Flower first submits the draft', async () => {
+  await mount(1200, true, false);
+  await page.getByRole('button', {name:'Close',exact:true}).first().click();
+  await page.getByRole('button', {name:/Blank workflow/}).click();
+  await page.getByRole('button',{name:'Workflow settings',exact:true}).click();
+  await page.getByRole('button',{name:'Model',exact:true}).click();
+  await page.getByText('Test model',{exact:true}).last().click();
+  await state.flowerSurface!.prepareTurnRoute('first','provider/research');
+  expect(state.creates[0].definition.model).toBe('provider/model');
+});
+
 it("persists and publishes a starter only through explicit publication, then runs separately", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
@@ -3097,6 +3119,27 @@ it("routes publication issues to the precise nested node without moving the canv
   expect(canvas.getBoundingClientRect().top).toBe(top);
   expect(state.runRequest).toBeUndefined();
   await expect.element(page.getByRole("button", { name: "Run now", exact: true })).toBeEnabled();
+});
+
+it('publishes with workflow high after removing only the unsupported task override', async () => {
+  state.saved = { ...starterDefinition('news', key => automationText('en-US', key), 'provider/research', '/work'), title:'Morning research', reasoning_level:'high', nodes:[
+    {id:'group',title:'Review',kind:'parallel',concurrency:2,steps:[{id:'finish',kind:'task',title:'Finalize delivery',instruction:'Prepare manifest',reasoning_level:'medium'}]},
+    {id:'finish',kind:'task',title:'Draft',instruction:'Gather sources',reasoning_level:'low'},
+  ]};
+  await mount(1200, true, false);
+  state.issues = [{node_path:['group','finish'],field:'reasoning_level',code:'unsupported_override',value:'medium'}];
+  const publish = page.getByRole('button',{name:'Publish version',exact:true});
+  await publish.click(); await publish.last().click();
+  await expect.element(page.getByRole('button',{name:'Finalize delivery · Reasoning: Med · Not supported by this model'})).toBeVisible();
+  expect(state.publishBody).toBeUndefined();
+  await page.getByRole('button',{name:'Workflow default · High',exact:true}).click();
+  state.issues = [];
+  await publish.last().click();
+  await expect.poll(() => state.publishedVersion).toBe(1);
+  expect(state.saved.reasoning_level).toBe('high');
+  expect(state.saved.nodes[0].steps![0].reasoning_level).toBeUndefined();
+  expect(state.saved.nodes[1].reasoning_level).toBe('low');
+  expect(state.runRequest).toBeUndefined();
 });
 
 it.each([[1440,"light"],[1440,"dark"],[390,"light"],[390,"dark"]] as const)("keeps the next action clear and stable at %s in %s", async (width,theme) => {

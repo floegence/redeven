@@ -2576,9 +2576,10 @@ it('submits plugin draft turns over the authenticated environment carrier', asyn
   releaseTestTransport?.();
   releaseTestTransport = await bindTestSessionHTTP(carrier);
   fetchMock.mockRejectedValue(new Error('Plugin authoring must not use the synthetic Local UI session'));
+  const prepare = vi.fn(async () => route);
   const adapter = createEnvLocalFlowerSurfaceAdapter({
     envPublicID: 'env_local', envLabel: 'Environment', rpc: { ai: {} } as never,
-    prepareTurnRoute: async () => route,
+    prepareTurnRoute: prepare,
   });
   for (const thread_id of [undefined, 'author-thread']) {
     await expect(adapter.launchTurn({ client_request_id: 'author-' + (thread_id ?? 'new'),
@@ -2586,6 +2587,7 @@ it('submits plugin draft turns over the authenticated environment carrier', asyn
     })).resolves.toMatchObject({ thread_id: 'author-thread' });
   }
   expect(carrier).toHaveBeenCalledTimes(2);
+  expect(prepare).toHaveBeenCalledWith('author-new', 'default/agent');
   expect(carrier.mock.calls.every(([url]) => url === route)).toBe(true);
   expect(fetchMock).not.toHaveBeenCalled();
 });

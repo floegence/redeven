@@ -14,6 +14,7 @@ export type AutomationWorkflowSettingsProps = {
   pluginLocked?: boolean;
   t: (key: string) => string;
   onEdit: (update: (draft: Definition) => void) => void;
+  onModelSelected?: () => void;
   onFlower?: () => void;
 };
 
@@ -52,7 +53,10 @@ export function AutomationWorkflowSettings(props: AutomationWorkflowSettingsProp
       </label>
 
       <div class="automation-settings-properties">
-        <AutomationModelSettings definition={props.definition} models={props.models} label={props.t('model')} disabled={!props.canWrite} onChange={patch => props.onEdit(d => Object.assign(d, patch))}/>
+        <AutomationModelSettings definition={props.definition} models={props.models} label={props.t('model')} disabled={!props.canWrite} onChange={patch => {
+          if ('model' in patch) props.onModelSelected?.();
+          props.onEdit(d => Object.assign(d, patch));
+        }}/>
 
       </div>
 

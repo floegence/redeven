@@ -45,6 +45,9 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 			writeEncodingIntegrationCall(w, "automation_read_definition", "outline", `{}`)
 		case 4:
 			messages, _ := json.Marshal(body["input"])
+			if !strings.Contains(string(messages), "unsupported_override") {
+				t.Error("draft read did not identify the invalid task reasoning override")
+			}
 			if !strings.Contains(string(messages), "node_outline") || !strings.Contains(string(messages), `\"revision\":1`) {
 				t.Error("corrected outline did not expose the unchanged draft revision and nodes")
 			}
@@ -71,6 +74,8 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 	meta := testSendTurnMeta()
 	owner, _ := automation.OwnerFromSession(meta)
 	d := automation.Definition{Format: 2, Title: "Precise editing", Goal: "Retain evidence", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 2, TimeoutSeconds: 300, Nodes: []automation.Node{{ID: "block", Title: "Inspect targets", Kind: "parallel", Concurrency: 2, Steps: []automation.Node{{ID: "work", Title: "Observe", Kind: "task", Instruction: "Inspect the last 24 hours. Keep original sources.", Parameters: json.RawMessage(`{"unchanged":9007199254740993}`)}}}}}
+	d.ReasoningLevel = "default"
+	d.Nodes[0].Steps[0].ReasoningLevel = "unsupported"
 	flow, err := store.Create(t.Context(), owner, "create", d)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +125,9 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 		t.Fatal("receipt missing at model boundary")
 	}
 	retained, err := store.EditReceipt(t.Context(), owner, flow.ID, "precise")
+	if !strings.Contains(string(rawJSONForAutomationTest(retained.Validation)), `"code":"unsupported_override"`) {
+		t.Error("edit receipt lost the outstanding task reasoning issue")
+	}
 	if err != nil || len(retained.Changes) != 2 || got.Definition.Nodes[0].Concurrency != 5 {
 		t.Fatal(retained, err)
 	}

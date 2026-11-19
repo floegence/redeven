@@ -54,6 +54,12 @@ func (r *run) execAutomationTool(ctx context.Context, meta *session.Meta, name s
 		if err := decodeAutomationArgs(args, &req); err != nil {
 			return nil, err
 		}
+		if req.View != "changes" {
+			req.ValidateModels, err = r.host.automationModelValidator(ctx, meta)
+			if err != nil {
+				return nil, err
+			}
+		}
 		result, err := r.host.automation.ReadDefinition(ctx, o, w.ID, req)
 		if err == nil && req.View != "changes" {
 			r.automationDraftRevision.Store(result["revision"].(int64))
@@ -65,6 +71,10 @@ func (r *run) execAutomationTool(ctx context.Context, meta *session.Meta, name s
 		}
 		var req automation.EditRequest
 		if err := decodeAutomationEditArgs(args, &req); err != nil {
+			return nil, err
+		}
+		req.ValidateModels, err = r.host.automationModelValidator(ctx, meta)
+		if err != nil {
 			return nil, err
 		}
 		receipt, err := r.host.automation.EditAsDesigner(ctx, o, w.ID, req, r.automationDraftRevision.Load())

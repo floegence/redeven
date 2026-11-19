@@ -9,7 +9,7 @@ import "./automation-flower.css";
 
 export type AutomationFlowerSurfaceProps = {
   embeddedConversation: FlowerEmbeddedConversation;
-  prepareTurnRoute: (requestID: string) => Promise<string>;
+  prepareTurnRoute: (requestID: string, modelID?: string) => Promise<string>;
   engaged: boolean;
   transcriptVisible: boolean;
 };
@@ -29,7 +29,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
   initialComposer: boolean;
   locale: RedevenLocale;
   t: (key: string) => string;
-  prepareTurnRoute: (requestID: string) => Promise<string>;
+  prepareTurnRoute: (requestID: string, modelID?: string) => Promise<string>;
   onChanged: NonNullable<FlowerEmbeddedConversation["onAccepted"]>;
   onDraftPresence?: (present: boolean) => void;
   changeSummary?: JSX.Element;

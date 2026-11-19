@@ -362,6 +362,63 @@ func (routeControlExecutor) Tool(context.Context, automation.Owner, automation.R
 	return nil, automation.ErrInvalid
 }
 
+func TestAutomationPublishWithInheritedDeepSeekReasoning(t *testing.T) {
+	state := t.TempDir()
+	store, err := automation.Open(filepath.Join(state, "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	model, ok := config.AIModelCatalogEntry("deepseek", "deepseek-flash")
+	if !ok {
+		t.Fatal("missing DeepSeek Flash model")
+	}
+	svc, err := ai.NewService(ai.Options{StateDir: state, AgentHomeDir: state, Automation: store, Config: &config.AIConfig{CurrentModelID: "ds/deepseek-flash", Providers: []config.AIProvider{{ID: "ds", Type: "deepseek", Models: []config.AIProviderModel{model}}}}, ResolveProviderAPIKey: func(string) (string, bool, error) { return "fixture", true, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := session.Meta{EndpointID: "env", UserPublicID: "owner", NamespacePublicID: "namespace", FloeApp: "app", CanRead: true, CanWrite: true, CanExecute: true}
+	owner, _ := automation.OwnerFromSession(&meta)
+	definition := automation.Definition{Format: 2, Title: "Delivery", Goal: "Prepare manifest", Model: "ds/deepseek-flash", ReasoningLevel: "high", MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "finish", Kind: "task", Title: "Finalize delivery", Instruction: "Prepare manifest", ReasoningLevel: "medium"}}}
+	flow, err := store.Create(t.Context(), owner, "draft", definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{automation: store, aiProvider: newStaticAIServiceProvider(svc), resolveSessionMeta: func(id string) (*session.Meta, bool) { value := meta; value.ChannelID = id; return &value, true }}
+	call := func(path string, body any, status int) []byte {
+		t.Helper()
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := httptest.NewRequest(http.MethodPost, automationAPI+"/workflows/"+flow.ID+"/"+path, strings.NewReader(string(raw)))
+		request.Header.Set("Origin", envOriginWithChannel("designer"))
+		response := httptest.NewRecorder()
+		if !server.handleAutomationAPI(response, request) || response.Code != status {
+			t.Fatalf("%s: %d %s", path, response.Code, response.Body.String())
+		}
+		return response.Body.Bytes()
+	}
+	var issues struct{ Data []automation.ValidationIssue }
+	if err := json.Unmarshal(call("validate", map[string]any{"definition": definition}, 200), &issues); err != nil || len(issues.Data) != 1 {
+		t.Fatal(issues, err)
+	}
+	issue := issues.Data[0]
+	if strings.Join(issue.NodePath, "/") != "finish" || issue.Code != "unsupported_override" || issue.Value != "medium" {
+		t.Fatal(issue)
+	}
+	grant := map[string]any{"revision": flow.Revision, "tools": []string{}, "expires_at": time.Now().Add(time.Hour)}
+	call("publish", grant, 400)
+	call("edit", map[string]any{"request_id": "inherit", "expected_revision": flow.Revision, "operations": []any{map[string]any{"op": "remove", "target": map[string]any{"node_path": []string{"finish"}}, "path": "/reasoning_level"}}}, 200)
+	definition.Nodes[0].ReasoningLevel = ""
+	if err := json.Unmarshal(call("validate", map[string]any{"definition": definition}, 200), &issues); err != nil || len(issues.Data) != 0 {
+		t.Fatal(issues, err)
+	}
+	grant["revision"] = flow.Revision + 1
+	call("publish", grant, 200)
+}
+
 func TestAutomationDesignerTurnRoutePreservesOwnerAndAdmission(t *testing.T) {
 	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
 	if err != nil {

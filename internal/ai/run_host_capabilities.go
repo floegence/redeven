@@ -16,25 +16,26 @@ import (
 // exact root-thread runtime. It intentionally contains no Service, Floret
 // bootstrap, lifecycle coordinator, or capability binder.
 type runHostCapabilities struct {
-	automation           *automation.Store
-	automationAuthorize  func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
-	openAIConnections    *openAIResponsesPool
-	deepSeekImageFiles   *deepSeekImageFileOwners
-	webProvider          func(string) (config.AIProvider, bool)
-	queryThreads         func(context.Context, *session.Meta, string, map[string]any) (any, error)
-	pluginCreation       *plugincreation.Service
-	tessiven             *tessiven.Service
-	tessivenCanvasID     string
-	tessivenResources    *tessiven.ResourceBackend
-	authorityThreadID    string
-	requestThreadSummary func()
-	resolveRunModel      func(context.Context, *config.AIConfig, string, string, *run) (resolvedRunModel, error)
-	openLiveAttachment   func(context.Context, UploadOwner, string) (openedCanonicalAttachment, error)
-	readImageAttachment  func(context.Context, *session.Meta, string) (canonicalImageSnapshot, error)
-	saveToolMedia        func(context.Context, TargetToolAttachment, []byte) error
-	readToolMedia        func(context.Context, string) ([]byte, error)
-	terminal             runTerminalHost
-	computerStore        ComputerTargetBindingStore
+	automation               *automation.Store
+	automationModelValidator func(context.Context, *session.Meta) (automation.ModelValidator, error)
+	automationAuthorize      func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	openAIConnections        *openAIResponsesPool
+	deepSeekImageFiles       *deepSeekImageFileOwners
+	webProvider              func(string) (config.AIProvider, bool)
+	queryThreads             func(context.Context, *session.Meta, string, map[string]any) (any, error)
+	pluginCreation           *plugincreation.Service
+	tessiven                 *tessiven.Service
+	tessivenCanvasID         string
+	tessivenResources        *tessiven.ResourceBackend
+	authorityThreadID        string
+	requestThreadSummary     func()
+	resolveRunModel          func(context.Context, *config.AIConfig, string, string, *run) (resolvedRunModel, error)
+	openLiveAttachment       func(context.Context, UploadOwner, string) (openedCanonicalAttachment, error)
+	readImageAttachment      func(context.Context, *session.Meta, string) (canonicalImageSnapshot, error)
+	saveToolMedia            func(context.Context, TargetToolAttachment, []byte) error
+	readToolMedia            func(context.Context, string) ([]byte, error)
+	terminal                 runTerminalHost
+	computerStore            ComputerTargetBindingStore
 }
 
 func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (runHostCapabilities, error) {
@@ -104,9 +105,10 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 	return runHostCapabilities{
 		computerStore: computerStore,
 		automation:    s.automation, automationAuthorize: s.automationAuthorize,
-		tessivenCanvasID:   canvasID,
-		openAIConnections:  s.openAIConnectionPool(),
-		deepSeekImageFiles: s.deepSeekFiles(),
+		automationModelValidator: s.automationModelValidator,
+		tessivenCanvasID:         canvasID,
+		openAIConnections:        s.openAIConnectionPool(),
+		deepSeekImageFiles:       s.deepSeekFiles(),
 		webProvider: func(id string) (config.AIProvider, bool) {
 			s.mu.Lock()
 			defer s.mu.Unlock()

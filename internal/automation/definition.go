@@ -123,11 +123,15 @@ type Condition struct {
 }
 
 type ValidationIssue struct {
-	NodePath []string `json:"node_path,omitempty"`
-	NodeID   string   `json:"node_id,omitempty"`
-	Field    string   `json:"field"`
-	Code     string   `json:"code"`
+	NodePath  []string `json:"node_path,omitempty"`
+	NodeID    string   `json:"node_id,omitempty"`
+	Field     string   `json:"field"`
+	Code      string   `json:"code"`
+	Value     string   `json:"value,omitempty"`
+	Supported []string `json:"supported_levels,omitempty"`
 }
+
+type ModelValidator func(Definition) []ValidationIssue
 
 func (d Definition) Validate() []ValidationIssue {
 	if d.Format != 0 {

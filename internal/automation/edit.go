@@ -49,6 +49,7 @@ type EditOperation struct {
 	Destination *EditDestination `json:"destination,omitempty"`
 }
 type EditRequest struct {
+	ValidateModels   ModelValidator `json:"-"`
 	designerRevision *int64
 	restoreVersion   int64
 	undoOf           string
@@ -647,6 +648,9 @@ func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, i
 	changes := DiffDefinitions(w.Definition, definition)
 	changes = describeMoves(changes, req.Operations, w.Definition, definition)
 	receipt := EditReceipt{RestoredVersion: req.restoreVersion, UndoOf: req.undoOf, RequestID: req.RequestID, WorkflowID: id, BaseRevision: w.Revision, Revision: w.Revision, Changed: len(changes) > 0, Summary: req.Summary, Changes: changes, Validation: definition.Validate(), CreatedAt: time.Now().UTC()}
+	if req.ValidateModels != nil {
+		receipt.Validation = append(receipt.Validation, req.ValidateModels(definition)...)
+	}
 	if receipt.Changed {
 		w.Definition = definition.withNodeArray()
 		w.Revision++

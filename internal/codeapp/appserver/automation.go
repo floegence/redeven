@@ -360,7 +360,24 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				if e = decodePluginDraftJSON(r, &req); e != nil {
 					writeAutomation(w, nil, automation.ErrInvalid)
 				} else {
-					writeAutomation(w, req.Definition.Validate(), nil)
+					issues := req.Definition.Validate()
+					if g.aiProvider != nil {
+						svc, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+						if release != nil {
+							defer release()
+						}
+						if err != nil {
+							writeAutomation(w, nil, err)
+							return true
+						}
+						modelIssues, err := svc.AutomationModelIssues(ctx, meta, req.Definition)
+						if err != nil {
+							writeAutomation(w, nil, err)
+							return true
+						}
+						issues = append(issues, modelIssues...)
+					}
+					writeAutomation(w, issues, nil)
 				}
 				return true
 			case "publish":

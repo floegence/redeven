@@ -59,7 +59,7 @@ export type EnvAIPageProps = Readonly<{
   readOnly?: boolean;
   fileNavigation?: Parameters<typeof createEnvLocalFlowerSurfaceAdapter>[0]['fileNavigation'];
   embeddedConversation?: FlowerEmbeddedConversation;
-  prepareTurnRoute?: (requestID: string) => Promise<string>;
+  prepareTurnRoute?: (requestID: string, modelID?: string) => Promise<string>;
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
   presentation?: 'full' | 'companion';
   engaged?: boolean;

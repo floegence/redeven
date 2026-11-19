@@ -93,7 +93,7 @@ import {
   normalizeFlowerAttachmentStagingScope,
 } from '../../../../../flower_host_ui/src/flowerAttachmentStaging';
 type EnvLocalFlowerSurfaceAdapterOptions = Readonly<{
-  prepareTurnRoute?: (requestID: string) => Promise<string>;
+  prepareTurnRoute?: (requestID: string, modelID?: string) => Promise<string>;
   envPublicID: string;
   downloadManager?: DownloadManager;
   signal?: AbortSignal;
@@ -933,7 +933,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         reasoningSelection: serializeFlowerReasoningSelection(input.reasoning_selection),
       });
       let response: FlowerTurnHTTPResponse;
-      const route = options.prepareTurnRoute ? await options.prepareTurnRoute(clientRequestID) : undefined;
+      const route = options.prepareTurnRoute ? await options.prepareTurnRoute(clientRequestID, turnModelID) : undefined;
       try {
         response = await fetchFlowerJSON<FlowerTurnHTTPResponse>(
           route ?? (existingThreadID
