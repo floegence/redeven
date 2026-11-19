@@ -1,9 +1,13 @@
 package ai
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +27,14 @@ func seedQualificationColdStore(t *testing.T, state string, target int64) int64 
 	}
 	if _, err := os.Lstat(path); !os.IsNotExist(err) {
 		t.Fatal("cold history must start with a fresh database")
+	}
+	source, digest := os.Getenv("REDEVEN_CPU_SYNTHETIC_STORE_COPY"), os.Getenv("REDEVEN_CPU_SYNTHETIC_STORE_SHA256")
+	if source != "" || digest != "" {
+		size, err := copyQualificationColdStore(source, path, digest, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return size
 	}
 	var size int64
 	batchSize := 8
@@ -86,4 +98,64 @@ func seedQualificationColdStore(t *testing.T, state string, target int64) int64 
 		t.Logf("verified cold threads=%d closed SQLite bytes=%d", (batch+1)*batchSize, size)
 	}
 	return size
+}
+
+func copyQualificationColdStore(source, destination, digest string, target int64) (int64, error) {
+	expected, err := hex.DecodeString(digest)
+	if source == "" || err != nil || len(expected) != sha256.Size {
+		return 0, fmt.Errorf("a closed synthetic SQLite fixture and its SHA-256 are required together")
+	}
+	for _, suffix := range []string{"-wal", "-journal"} {
+		if _, err := os.Lstat(source + suffix); !os.IsNotExist(err) {
+			return 0, fmt.Errorf("cold fixture requires a closed, checkpointed database")
+		}
+	}
+	info, err := os.Lstat(source)
+	if err != nil || !info.Mode().IsRegular() || info.Size() < target {
+		return 0, fmt.Errorf("cold fixture must be a regular file of at least the target size")
+	}
+	if err := copyTargetThreadFile(source, destination); err != nil {
+		return 0, err
+	}
+	got, err := targetThreadFileSHA256(destination)
+	if err != nil {
+		return 0, err
+	}
+	if !bytes.Equal(got[:], expected) {
+		return 0, fmt.Errorf("cold fixture checksum mismatch")
+	}
+	return info.Size(), nil
+}
+
+func TestColdQualificationCopyRequiresFrozenSource(t *testing.T) {
+	for _, reason := range []string{"valid", "checksum", "size", "wal", "journal", "existing"} {
+		t.Run(reason, func(t *testing.T) {
+			dir := t.TempDir()
+			source, destination := filepath.Join(dir, "source"), filepath.Join(dir, "copy")
+			body := []byte("fixture")
+			if err := os.WriteFile(source, body, 0600); err != nil {
+				t.Fatal(err)
+			}
+			digest := fmt.Sprintf("%x", sha256.Sum256(body))
+			target := int64(len(body))
+			switch reason {
+			case "checksum":
+				digest = strings.Repeat("0", 64)
+			case "size":
+				target++
+			case "wal", "journal", "existing":
+				blocked := source + "-" + reason
+				if reason == "existing" {
+					blocked = destination
+				}
+				if err := os.WriteFile(blocked, nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			size, err := copyQualificationColdStore(source, destination, digest, target)
+			if (err == nil) != (reason == "valid") || err == nil && size != target {
+				t.Fatalf("size=%d err=%v", size, err)
+			}
+		})
+	}
 }

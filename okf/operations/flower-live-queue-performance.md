@@ -25,6 +25,8 @@ To qualify media retention against a large store, set `REDEVEN_CPU_MEDIA_PRESSUR
 
 Navigation: >=70% short-detail P95 reduction, warm synchronous P95 <8 ms, feedback before commit. Match host/dependencies/workload/mode and retain every frame; separate backend/render/window/body/metadata costs. Real HTTP deep-scroll uses `TestServerFlowerHistoryScrollQualification` and the thread-open qualifier: 80 steps per direction, >8 KiB membership, idle checks every 10 gestures, no model/tool calls and verified cleanup. Service evidence alone cannot certify HTTP limits.
 
+For matched retention samples, freeze a closed synthetic fixture database and its SHA-256. Supply `REDEVEN_CPU_SYNTHETIC_STORE_COPY` and `REDEVEN_CPU_SYNTHETIC_STORE_SHA256` with the cold size target. Each fresh destination verifies its private copy before opening it, then creates an independent foreground seed. Never point this fixture at user data. Do not compare early and late intervals of one growing tool loop to attribute a difference to maintenance.
+
 # Boundaries
 
 [Long-thread gate](flower-long-thread-gate.md) owns current fixed acceptance; older520/100-turn/multithread/soak workloads remain distinct. [Live delivery](../ui/flower-live-timeline.md), [streaming](../ui/flower-streaming-stability.md) and [storage](../ai/flower-storage-ownership-and-migrations.md) remain normative. Loopback timing proves no encrypted/model/network or arbitrary-content latency bound.
