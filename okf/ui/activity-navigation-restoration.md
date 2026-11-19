@@ -3,7 +3,7 @@ type: UI Contract
 title: Activity navigation restoration
 tags: [ui, desktop, navigation, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ Activity and Workbench each own an independent hidden list and mixed-entry order
 
 Floe owns thresholded pointer sorting, native trigger identity, keyboard ordering, insertion previews and interruptible neighbor/placement motion. Activity uses Alt+Shift+Up/Down; Dock uses Alt+Shift+Left/Right. Sorting does not navigate, filter or create. A Dock drag released on the bar commits order; a drag released on the canvas preserves existing creation semantics. Escape, pointer cancellation and invalid drops do not commit. Dragged entries track the pointer directly; neighbor motion changes only when the insertion slot changes. The Activity viewport uses its available height and preserves the last presented scroll position when unpinning clamps its scroll offset. Repeated unpins must not create transient scrollbars, reverse travel or fade retained icons. Reduced motion preserves direct manipulation without decorative travel. Mode and composition tools remain independent of the Workbench work-mode layout.
 
+Desktop Activity presents the saved mixed order on its first visible frame. The local Desktop target supplies its scope synchronously; without a known target the shell reserves the rail width while identifying the environment. Neither path waits for the plugin directory to paint the workspace. Access checks and plugin discovery update existing buttons in place: a saved pin reserves a position, not permission to launch or display cached plugin details. Locked or failed discovery must not move adjacent buttons or erase pins. Explicit user reordering still uses Floe's normal motion.
+
 More opens on click, Enter/Space or the orientation's arrow key. Rows open through the normal destination/creation-leave or Dock focus/create path. Workbench More rows also expose Floe's public canvas drag gesture. Crossing the threshold dismisses the menu while the stable Dock retains pointer capture; dropping creates at the canvas point without changing pins. Escape or an invalid drop restores the menu and source-row focus. Blur or visibility loss cancels without reopening. Pin controls use the rounded diagonal Flower artwork. A retiring row becomes inert immediately, collapses through shared Floe presence, and yields focus to its next visible neighbor. Pinning the final row dismisses More and focuses the new bar entry. Unpinning never closes the current built-in page, alters navigation history or deletes an existing canvas window. Unpinned current Activity destinations highlight More and mark its stable trigger with `aria-current`.
 
 Escape restores the disclosure; outside pointer/focus, blur, visibility loss, Settings, recovery and leaving the placement dismiss the panel. More and the plugin launcher remain mutually exclusive. Arrow keys/Home/End navigate rows; Tab reaches each pin and may leave the nonmodal panel. Floe anchored placement and presence own viewport clipping and transitions. Mobile navigation remains independent of desktop customization.
@@ -35,6 +37,7 @@ A late restoration cannot replace explicit user navigation. Transient directory 
 # Evidence
 
 - `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts` - Source.
+- `redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs` - Built Chromium first-frame order, per-frame positions, keyboard focus and isolated access/directory states; optional interleaved cold and reload timing against a baseline dist.
 - `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Legacy migration, environment/placement isolation, normalization and retained ordering.
 - `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Real shell launcher/pin/focus behavior, retained selection, remount persistence and creation leave review; compact light/dark panel geometry.
 - `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Shared rail icon selection and theme readability.

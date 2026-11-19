@@ -29,7 +29,7 @@ import { PageAssetRecoveryNotice, PageLoadError } from './reconnect/PageAssetRec
 import { createEnvAppAssetRecovery } from './reconnect/createEnvAppAssetRecovery';
 import { redevenSegmentedItemClass } from './utils/redevenSurfaceRoles';
 import { writeTextToClipboard } from './utils/clipboard';
-import { ErrorBoundary, For, Show, Suspense, batch, createEffect, createMemo, createRenderEffect, createResource, createSignal, lazy, onCleanup, onMount, untrack, type Accessor, type Resource, type Setter } from 'solid-js';
+import { ErrorBoundary, For, Show, Suspense, batch, createEffect, createMemo, createRenderEffect, createResource, createSignal, lazy, on, onCleanup, onMount, untrack, type Accessor, type Resource, type Setter } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { createUIFirstSelection, deferAfterPaint, type FloeComponent, type UIFirstSelectionEvent, useCommand, useLayout, useNotification, useTheme } from '@floegence/floe-webapp-core';
 import { ActivityAppsMain, FloeRegistryContributions, FloeRegistryRuntime } from '@floegence/floe-webapp-core/app';
@@ -810,6 +810,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     `${import.meta.env.BASE_URL}${theme.resolvedTheme() === 'dark' ? 'logo-dark.svg' : 'logo.svg'}`,
   );
   const [localRuntime, setLocalRuntime] = createSignal<LocalRuntimeInfo | null>(null);
+  const [runtimeIdentified, setRuntimeIdentified] = createSignal(false);
   const isLocalMode = createMemo(() => localRuntime() !== null);
   createEffect(() => {
     if (localRuntime()?.web_entry !== 'center-v1') return;
@@ -1340,34 +1341,41 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [activityMoreOpen, setActivityMoreOpen] = createSignal(false);
   const [activityMoreTrigger, setActivityMoreTrigger] = createSignal<HTMLButtonElement | null>(null);
   const bindActivityMoreTrigger = (trigger: HTMLButtonElement | null) => setActivityMoreTrigger(trigger);
-  const placementEnvironment = () => String(envId() ?? 'default');
+  const desktopLocalRail = desktopSessionContext?.session_source === 'local_runtime' && desktopSessionContext.target_route === 'local_host';
+  const placementEnvironment = createMemo(() => runtimeIdentified() ? envId() || 'default'
+    : desktopLocalRail ? desktopSessionContext.env_public_id || 'env_local' : null);
   const [navigationPlacements, setNavigationPlacements] = createSignal<NavigationPlacements>(loadNavigationPlacements(placementEnvironment()));
   const [builtinPinMenu, setBuiltinPinMenu] = createSignal<{ page: ActivityBuiltin; request: BarItemContextMenuRequest } | null>(null);
   const activityButtonRefs = new Map<string, HTMLButtonElement>();
-  createEffect(() => setNavigationPlacements(loadNavigationPlacements(placementEnvironment())));
+  createRenderEffect(on(placementEnvironment, scope => setNavigationPlacements(loadNavigationPlacements(scope)), { defer: true }));
   const updatePlacement = (placement: NavigationPlacement, update: (current: NavigationPlacements[NavigationPlacement]) => NavigationPlacements[NavigationPlacement]) => {
+    const scope = placementEnvironment();
+    if (scope === null) return;
     const next = { ...navigationPlacements(), [placement]: update(navigationPlacements()[placement]) };
     setNavigationPlacements(next);
-    saveNavigationPlacements(placementEnvironment(), next);
+    saveNavigationPlacements(scope, next);
   };
   const setBuiltinPinned = (page: string, pinned: boolean) => updatePlacement('activity', current => setBarPinned(current, page, pinned));
   const builtinEntries = createMemo<readonly NavigationMoreEntry[]>(() => [
-    ...(canUseFlower() ? [{ id: 'ai', label: i18n.t('shell.nav.flower'), icon: ActivityBarFlowerIcon }] : []),
+    ...(!layout.isMobile() || canUseFlower() ? [{ id: 'ai', label: i18n.t('shell.nav.flower'), icon: ActivityBarFlowerIcon }] : []),
     { id: 'files', label: i18n.t('shell.nav.fileBrowser'), icon: ActivityBarFolderIcon },
     { id: 'terminal', label: i18n.t('shell.nav.terminal'), icon: ActivityBarTerminalIcon },
     { id: 'monitor', label: i18n.t('shell.nav.monitoring'), icon: ActivityBarMonitorIcon },
     { id: 'codespaces', label: i18n.t('shell.nav.codespaces'), icon: ActivityBarCodespacesIcon },
     { id: 'ports', label: i18n.t('shell.nav.webServices'), icon: ActivityBarPortsIcon },
     { id: 'applications', label: i18n.t('hostApplications.title'), icon: ActivityBarHostApplicationsIcon },
-    ...(isLocalMode() ? [{ id: 'tessiven', label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
+    ...(isLocalMode() || (!layout.isMobile() && desktopLocalRail) ? [{ id: 'tessiven', label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
     { id: 'containers', label: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon },
     { id: 'automation', label: i18n.t('automation.title'), icon: ActivityBarAutomationIcon },
   ]);
-  const moreEntries = createMemo(() => builtinEntries().filter(entry => navigationPlacements().activity.hidden.includes(entry.id)));
+  const hiddenBuiltinEntries = createMemo(() => builtinEntries().filter(entry => navigationPlacements().activity.hidden.includes(entry.id)));
+  const moreEntries = createMemo(() => hiddenBuiltinEntries().filter(entry =>
+    (entry.id !== 'ai' || canUseFlower()) && (entry.id !== ENV_TESSIVEN_ACTIVITY_ID || isLocalMode())));
   const moreActiveID = () => !pluginPageOpen() && moreEntries().find(entry => entry.id === workspaceActivityTab())?.id;
   createEffect(() => {
     const trigger = activityMoreTrigger();
     if (!trigger) return;
+    trigger.disabled = !moreEntries().length;
     // More is a stable disclosure, not another page. Mark its current contained
     // destination without changing the identity of any navigation controls.
     if (moreActiveID()) trigger.setAttribute('aria-current', 'page');
@@ -1443,20 +1451,22 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   onCleanup(() => pluginEntryBindings.forEach(binding => binding.dispose()));
   const [externalDockDragController, setExternalDockDragController] = createSignal<WorkbenchExternalDockDragController | null>(null);
-  const pluginDockPinsKey = createMemo(() => pluginDockPinsStorageKey(String(envId() ?? 'default')));
-  const [pluginPlacementPins, setPluginPlacementPins] = createSignal<PluginPlacementPins>({
-    activityInventoryKeys: [],
-    workbenchInventoryKeys: [],
+  const pluginDockPinsKey = createMemo(() => {
+    const scope = placementEnvironment();
+    return scope === null ? null : pluginDockPinsStorageKey(scope);
   });
+  const [pluginPlacementPins, setPluginPlacementPins] = createSignal<PluginPlacementPins>(loadPluginPlacementPins(pluginDockPinsKey()));
   const [pluginPinMenu, setPluginPinMenu] = createSignal<Readonly<{
     placement: PluginPinPlacement;
     inventoryKey: string;
     request: BarItemContextMenuRequest;
   }> | null>(null);
-  createEffect(() => setPluginPlacementPins(loadPluginPlacementPins(pluginDockPinsKey())));
+  createRenderEffect(on(pluginDockPinsKey, key => setPluginPlacementPins(loadPluginPlacementPins(key)), { defer: true }));
   const persistPluginPlacementPins = (pins: PluginPlacementPins) => {
+    const key = pluginDockPinsKey();
+    if (key === null) return;
     setPluginPlacementPins(pins);
-    savePluginPlacementPins(pluginDockPinsKey(), pins);
+    savePluginPlacementPins(key, pins);
   };
   const setPluginPin = async (
     placement: PluginPinPlacement,
@@ -4226,9 +4236,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         } catch {
           // ignore
         }
-        setEnvId(effectiveEnvID);
+        batch(() => { setEnvId(effectiveEnvID); setRuntimeIdentified(true); });
       } else {
         setLocalRuntime(null);
+        batch(() => { setEnvId(getEnvPublicIDFromSession()); setRuntimeIdentified(true); });
         setLocalAccessStatus(null);
         setLocalAccessChecked(false);
         setLocalAccessChannelReady(false);
@@ -4241,7 +4252,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         setRemoteAccessStatus(remoteStatus);
         setRemoteAccessChecked(true);
         setRemoteAccessChannelReady(!remoteStatus.password_required);
-        setEnvId(getEnvPublicIDFromSession());
       }
 
       const preferredDesktopViewMode = desktopViewMode();
@@ -4821,6 +4831,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
 
   const activityItems = (): ActivityBarItem[] => {
+    if (!layout.isMobile() && placementEnvironment() === null) return [];
     const items: ActivityBarItem[] = [];
     const pluginPanelItem: ActivityBarItem = {
       id: 'plugins',
@@ -4834,16 +4845,20 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onClick: () => openPlugins(),
     };
 
-    if (canUseFlower()) {
+    if (!layout.isMobile() || canUseFlower()) {
       items.push({
         id: 'ai',
         icon: ActivityBarFlowerIcon,
         label: i18n.t('shell.nav.flower'),
         collapseBehavior: 'preserve',
-        buttonRef: (trigger) => { mobileFlowerTrigger = trigger; },
+        buttonRef: (trigger) => {
+          mobileFlowerTrigger = trigger;
+          if (trigger) createRenderEffect(() => { trigger.disabled = !canUseFlower(); });
+        },
         ariaExpanded: () => layout.isMobile() && mobileFlowerThreadsOpen(),
         ariaHasPopup: layout.isMobile() ? 'dialog' : undefined,
         onClick: () => {
+          if (!canUseFlower()) return;
           if (layout.isMobile()) mobileFlowerTrigger?.focus({ preventScroll: true });
           const nextOpen = workspaceActivityTab() !== 'ai' || !mobileFlowerThreadsOpen();
           activateActivitySurface('ai');
@@ -4888,18 +4903,19 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       { id: 'applications', icon: ActivityBarHostApplicationsIcon, label: i18n.t('hostApplications.title'), collapseBehavior: 'preserve' },
       { id: 'containers', icon: ActivityBarContainersIcon, label: i18n.t('shell.nav.containers'), collapseBehavior: 'preserve' },
     );
-    if (isLocalMode()) {
+    if (isLocalMode() || (!layout.isMobile() && desktopLocalRail)) {
       items.push({
         id: ENV_TESSIVEN_ACTIVITY_ID,
         icon: ActivityBarTessivenIcon,
         label: i18n.t('shell.tessivenLabel'),
         collapseBehavior: 'preserve',
-        onClick: () => openTessiven(),
+        buttonRef: button => { if (button) createRenderEffect(() => { button.disabled = !isLocalMode(); }); },
+        onClick: () => { if (isLocalMode()) openTessiven(); },
       });
     }
     items.push({id:'automation',icon:ActivityBarAutomationIcon,label:i18n.t('automation.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('automation')});
     items.push(pluginPanelItem);
-    if (!layout.isMobile() && moreEntries().length) items.push({
+    if (!layout.isMobile() && hiddenBuiltinEntries().length) items.push({
       id: 'activity-more', reorderable: false,
       icon: iconProps => <ActivityBarMoreIcon {...iconProps} active={iconProps.active || Boolean(moreActiveID())} />,
       label: i18n.t('shell.mobileTools.more'),
@@ -4908,19 +4924,27 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onClick: () => { updatePluginPanel({ open: false }); setActivityMoreOpen(open => !open); },
     });
     if (!layout.isMobile()) {
-      for (const tile of pinnedActivityPluginTiles()) {
+      const launchable = new Map(pinnedActivityPluginTiles().map(tile => [tile.item.inventoryKey, tile]));
+      for (const inventoryKey of pluginPlacementPins().activityInventoryKeys) {
+        const tile = !accessGateVisible() ? launchable.get(inventoryKey) : undefined;
         items.push({
-          id: pluginActivityComponentID(tile.item.inventoryKey),
-          icon: (iconProps) => <PluginIcon item={tile.item} size="dock" class={iconProps.class} />,
-          label: tile.item.displayName,
+          id: pluginActivityComponentID(inventoryKey),
+          icon: tile ? (iconProps) => <PluginIcon item={tile.item} size="dock" class={iconProps.class} /> : ActivityBarPluginsIcon,
+          label: tile?.item.displayName ?? i18n.t(pluginInventoryError() || pluginInventoryProjection() ? 'uiCopy.plugin.continuity.unavailable' : 'uiCopy.plugin.continuity.loading'),
           collapseBehavior: 'preserve',
-          onClick: () => void openPinnedActivityPlugin(tile.item.inventoryKey)
-            .catch(reportPluginNavigationFailure),
-          onContextMenu: (request) => setPluginPinMenu({
-            placement: 'activity',
-            inventoryKey: tile.item.inventoryKey,
-            request,
-          }),
+          buttonRef: button => { if (button) createRenderEffect(() => {
+            button.disabled = accessGateVisible() || !canOpenPluginSurfaces() || !pluginInventoryProjection();
+          }); },
+          onClick: () => {
+            if (accessGateVisible() || !canOpenPluginSurfaces() || !pluginInventoryProjection()) return;
+            if (tile) void openPinnedActivityPlugin(inventoryKey).catch(reportPluginNavigationFailure);
+            else notify.error(i18n.t('uiCopy.plugin.continuity.unavailable'));
+          },
+          onContextMenu: request => {
+            if (!accessGateVisible() && canOpenPluginSurfaces() && pluginInventoryProjection()) {
+              setPluginPinMenu({ placement: 'activity', inventoryKey, request });
+            }
+          },
         });
       }
     }
@@ -5638,6 +5662,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         children: panelContents,
       }}
       activitySelectionMode="ui-first"
+      slotClassNames={{ contentArea: !layout.isMobile() && placementEnvironment() === null ? 'ml-10 md:ml-12' : undefined,
+        activityBar: '[&_button:disabled]:opacity-40 [&_button:disabled]:cursor-default' }}
       onActivitySelectionEvent={handleActivitySelectionEvent}
       sidebarMode="hidden"
       logo={<ShellLogo />}

@@ -431,12 +431,12 @@ function builtPluginInstalledPlugin() {
   };
 }
 
-async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = false, gitReady = false, visualWorkspace = false, fileContinuity = false, tls = null, flowersecPeerFactory = startFlowersecSmokePeer, assetDirectory = distDir, handleRequest, renewPeerOnConnect = false } = {}) {
+async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = false, pluginInitiallyInstalled = false, gitReady = false, visualWorkspace = false, fileContinuity = false, tls = null, flowersecPeerFactory = startFlowersecSmokePeer, assetDirectory = distDir, handleRequest, renewPeerOnConnect = false } = {}) {
   if (accessReady && (!tls?.certificate || !tls?.privateKey)) {
     throw new Error('connected built Env App dist server requires an explicit TLS identity');
   }
   let baseURL = '';
-  let installedPlugin = null;
+  let installedPlugin = pluginInitiallyInstalled ? builtPluginInstalledPlugin() : null;
   let inspectedPlugin = false;
   let installOperation = null;
   let directArtifact = null;

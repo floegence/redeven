@@ -4417,7 +4417,7 @@ describe('EnvAppShell environment entry affordances', () => {
         `redeven.plugin.activity:${encodeURIComponent(inventoryKey)}`
       ));
       await flushUntil(() => activityItemsState.items.some((item) => item.id === 'ai')
-        && activityItemsState.items.some((item) => item.id === 'tessiven')
+        && activityItemsState.items.some((item) => item.id === (isMobile ? 'tessiven' : 'activity-more'))
         && (isMobile || activityItemsState.items.some((item) => item.id === pinnedIDs[1])), 60);
 
       expect(activityItemsState.items.map((item) => item.id)).toEqual([
@@ -4425,14 +4425,13 @@ describe('EnvAppShell environment entry affordances', () => {
         'files',
         'terminal',
         'monitor',
-        'codespaces',
+        ...(isMobile ? ['codespaces'] : []),
         'ports',
         'applications',
-        'containers',
-        'tessiven',
+        ...(isMobile ? ['containers', 'tessiven'] : []),
         'automation',
         'plugins',
-        ...(isMobile ? [] : pinnedIDs),
+        ...(isMobile ? [] : [...pinnedIDs, 'activity-more']),
       ]);
     } finally {
       dispose();

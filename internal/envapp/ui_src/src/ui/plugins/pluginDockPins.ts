@@ -52,7 +52,8 @@ export function pluginDockPinsStorageKey(environmentID: string): string {
   return `${PLUGIN_PLACEMENT_PINS_KEY_PREFIX}:${scope || 'default'}`;
 }
 
-export function loadPluginPlacementPins(key: string): PluginPlacementPins {
+export function loadPluginPlacementPins(key: string | null): PluginPlacementPins {
+  if (key === null) return EMPTY_PLUGIN_PLACEMENT_PINS;
   const persisted = readRendererScopedUIStorageJSON<Partial<
     PersistedPluginPlacementPinsV1 | PersistedPluginPlacementPinsV2
   > | null>(key, null);

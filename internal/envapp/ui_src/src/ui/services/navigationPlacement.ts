@@ -34,7 +34,8 @@ const normalizeBar = (value: unknown): BarPlacement => {
 };
 export const navigationPlacementStorageKey = (environmentID: string) =>
   `redeven.navigation-placement:${environmentID.trim() || 'default'}`;
-export function loadNavigationPlacements(environmentID: string): NavigationPlacements {
+export function loadNavigationPlacements(environmentID: string | null): NavigationPlacements {
+  if (environmentID === null) return { activity: { hidden: defaultActivityHidden, order: [] }, workbench: { hidden: [], order: [] } };
   const saved = readRendererScopedUIStorageJSON<{
     version?: unknown;
     activity?: unknown;
