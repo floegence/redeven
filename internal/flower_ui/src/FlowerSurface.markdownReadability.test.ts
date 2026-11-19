@@ -67,8 +67,8 @@ describe('Flower markdown readability', () => {
     expect(dividerRule).toContain('margin: 2em 0 1.25em');
     expect(dividerRule).toContain('var(--flower-chat-surface-border) 58%');
     expect(headingRule).toContain('margin: 1.5em 0 0.6em');
-    expect(inlineCodeRule).toContain('background: var(--inline-code-background)');
-    expect(inlineCodeRule).toContain('color: var(--inline-code-foreground)');
+    expect(inlineCodeRule).toContain('background: var(--theme-part-flower-inline-code-fill, var(--inline-code-background))');
+    expect(inlineCodeRule).toContain('color: var(--theme-part-flower-inline-code-ink, var(--inline-code-foreground))');
     expect(inlineCodeRule).toContain('border: 0');
     expect(inlineCodeRule).toContain('overflow-wrap: anywhere');
     expect(inlineCodeRule).toContain('box-decoration-break: clone');

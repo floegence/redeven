@@ -17,7 +17,7 @@ const modelControl = (surface: HTMLElement) => surface.querySelector<HTMLButtonE
 let fixtureID = 0;
 function fixture() {
   let preferences: FlowerConversationPreferences = { revision: 1, model_id: modelA, working_dir: '/project-a', reasoning_by_model: { [modelA]: { level: 'high' }, [modelB]: { level: 'off' } } };
-  const old = thread({ model_id: modelB, working_dir: '/project-b', reasoning_selection: { level: 'off' }, reasoning_capability: capability });
+  const old = thread({ model_id: modelB, working_dir: '/project-b', project_dir: '/project-b', reasoning_selection: { level: 'off' }, reasoning_capability: capability });
   const settings = () => {
     const value = settingsSnapshot();
     return { ...value, conversation_preferences: preferences, model_profile: { ...value.model_profile!, providers: value.model_profile!.providers.map(provider => ({ ...provider, models: [
@@ -235,8 +235,14 @@ describe('Flower personal new-conversation preferences', () => {
     expect(restored.querySelector('.flower-working-directory-select')?.getAttribute('aria-label')).toContain('/project-a');
     newChat(restored);
     await waitFor(() => reasoningControl(restored)?.textContent?.includes('Off') === true);
-    expect(f.drafts.read('__new_thread__').value.model_id).toBe(modelB);
+    expect(modelControl(restored)?.textContent).toContain('gpt-5.2-pro');
     expect(restored.querySelector('.flower-working-directory-select')?.getAttribute('aria-label')).toContain('/project-c');
+    await userEvent.fill(restored.querySelector<HTMLTextAreaElement>('textarea')!, 'Start with the new defaults');
+    const submit = restored.querySelector<HTMLButtonElement>('.flower-composer-submit')!;
+    await waitFor(() => !submit.disabled);
+    submit.click();
+    await waitFor(() => f.base.launchTurn.mock.calls.length === 1);
+    expect(f.base.launchTurn.mock.calls[0][0]).toMatchObject({ model_id: modelB, working_dir: '/project-c' });
   });
 
   it('preserves unavailable inherited reasoning in the frozen admission request instead of silently dropping it', async () => {

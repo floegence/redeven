@@ -661,8 +661,7 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(document.body.textContent).toContain('Live child content.');
     expect(document.body.textContent).not.toContain('Invalid child content.');
 
-    await waitFor(() => runtime.querySelector('[data-flower-sync-state="failed"]') !== null);
-    runtime.querySelector<HTMLButtonElement>('.flower-workspace-sync button')!.click();
+    await waitFor(() => runtime.querySelector('[data-flower-sync-state="reconnecting"]') !== null);
     stream.push({ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [parent, peer] });
     await waitFor(() => loadSubagentDetail.mock.calls.length === 2);
     await waitFor(() => document.body.textContent?.includes('Reconnected final child result.') === true);
@@ -2024,7 +2023,7 @@ describe('Flower final thread cache and workspace transport', () => {
       expect(runtime.querySelector('[data-flower-bottom-mode="approval"]')).toBeNull();
       expect(runtime.querySelector('.flower-thread-sync-error')).toBeNull();
     } else {
-      await waitFor(() => runtime.querySelector('[data-flower-sync-state="failed"]') !== null);
+      await waitFor(() => runtime.querySelector('[data-flower-sync-state="reconnecting"]') !== null);
       expect(runtime.querySelector('[data-flower-bottom-mode="approval"]')).toBeNull();
       expect(runtime.textContent).toContain('Run the deployment');
       expect(loadThread).toHaveBeenCalledTimes(1);
@@ -2032,9 +2031,8 @@ describe('Flower final thread cache and workspace transport', () => {
         schema_version: 3, kind: 'thread.batch', thread_id: threadID,
         current: runtimeCurrentView(running, 3),
       });
-      expect(runtime.querySelector('[data-flower-sync-state="failed"]')).not.toBeNull();
+      expect(runtime.querySelector('[data-flower-sync-state="reconnecting"]')).not.toBeNull();
       expect(runtime.querySelector('.flower-model-status-indicator')).toBeNull();
-      runtime.querySelector<HTMLButtonElement>('.flower-workspace-sync button')!.click();
       stream.push({ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [running] });
       await waitFor(() => runtime.querySelector('.flower-workspace-sync[data-restored="true"]') !== null);
       await waitFor(() => loadThread.mock.calls.length === 2);

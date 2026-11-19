@@ -56,7 +56,7 @@ function stream(initial: FlowerRuntimeCurrentView, summaries: () => FlowerLiveSt
     push(value: FlowerRuntimeCurrentView) {
       latest = value; envelope({ schema_version: 3, kind: 'thread.batch', thread_id: value.thread_id, current: value });
     },
-    fail() { envelope(Object.assign(new Error('private diagnostic'), { code: 'envelope_encoding_failed' })); },
+    fail() { envelope(Object.assign(new Error('private diagnostic'), { code: 'flower_live_version_error' })); },
   };
 }
 const disclosure = (root: ParentNode, id = 'thinking') => root.querySelector<HTMLElement>(`[data-flower-thinking-id="${id}:block:0"]`)!;

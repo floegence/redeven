@@ -4513,6 +4513,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const historyBodyControl = (threadID: Accessor<string>, itemID: Accessor<string>) => {
     const state = () => historyBodyState(threadID(), itemID());
+    const correctFailureLayout = () => {
+      if (surfaceDisposed) return;
+      const scroll = threadID() === selectedThreadID() ? transcriptScroll : threadID() === activeSubagentID() ? subagentDetailScroll : undefined;
+      if (!scroll) return;
+      if (scroll.followingLatest()) scroll.scrollToBottom({ smooth: false });
+      else scroll.flushLayout(false);
+    };
+    createEffect(on(() => state() === 'failed', () => queueMicrotask(correctFailureLayout), { defer: true }));
     return <Show when={state()}><Show when={state() === 'failed'} fallback={<HistoryReadPending />}>
       <div class="flower-history-body-control" role="status" aria-busy="false">
         <span>{copy().chat.history.failed}</span>
@@ -5798,7 +5806,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         error,
         current.view_version,
       );
-      if (source !== 'live_current' && threadID === selectedThreadID()) {
+      if (threadID === selectedThreadID()) {
         setThreadLoadError(threadDetailUserError(error));
       }
       if (source === 'live_current') throw error;

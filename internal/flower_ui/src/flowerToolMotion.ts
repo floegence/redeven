@@ -73,6 +73,7 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
   automation_contribute: writingPencilMotion,
   automation_submit_result: { icon: 'message-square-text', cycle: 2300, tracks: [] },
   plugin_author_get_status: { icon: 'file-text', cycle: 2400, tracks: [] },
+  plugin_author_read_guide: { icon: 'file-text', cycle: 2400, tracks: [] },
   plugin_author_initialize: writingPencilMotion,
   plugin_author_rename: writingPencilMotion,
   plugin_author_build: { icon: 'square-terminal', cycle: 2400, tracks: [] },

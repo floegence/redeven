@@ -4,6 +4,7 @@ import './flower-feature.css';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { installedFeatures } from '../../../../../desktop/src/shared/appearanceFields';
 import { commands, page, userEvent } from 'vitest/browser';
 import { FlowerAnswerActions } from '../../../../flower_ui/src/FlowerAnswerActions';
 import { FlowerMarkdownBlock } from '../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
@@ -20,6 +21,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   document.documentElement.removeAttribute('style');
   document.documentElement.removeAttribute('data-floe-shell-theme');
+  document.documentElement.removeAttribute('data-floe-theme-features');
   document.documentElement.removeAttribute('data-floe-surface-style');
   document.documentElement.classList.remove('light', 'dark');
   window.getSelection()?.removeAllRanges();
@@ -30,6 +32,7 @@ function applyTheme(preset: typeof builtInShellThemePresets[number], material = 
   root.classList.toggle('dark', preset.mode === 'dark');
   root.classList.toggle('light', preset.mode === 'light');
   root.dataset.floeShellTheme = preset.name;
+  root.dataset.floeThemeFeatures = installedFeatures(preset.name).join(' ');
   root.dataset.floeSurfaceStyle = material;
 }
 

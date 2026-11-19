@@ -178,14 +178,12 @@ it('disables the old decision when a malformed current view enters recovery', as
   s.type('draft remains available for recovery');
   const current = runtimeCurrentView(s.waiting, 2);
   s.emit({ ...current, interactions: [...current.interactions!, { ...current.interactions![0], id: 'ambiguous-input' }] });
-  await waitFor(() => !!s.runtime.querySelector('[data-flower-sync-state="failed"]'));
-  expect(s.runtime.querySelector('.flower-thread-sync-error')).not.toBeNull();
+  await waitFor(() => !!s.runtime.querySelector('[data-flower-sync-state="reconnecting"]'));
+  expect(s.runtime.querySelector<HTMLButtonElement>('.flower-composer-continue')?.disabled).toBe(true);
   s.submit();
   expect(s.submitInput).not.toHaveBeenCalled();
   expect(s.input().value).toBe('draft remains available for recovery');
-  const resync = s.runtime.querySelector<HTMLButtonElement>('[data-flower-sync-state="failed"] button')!;
   s.stream.push({ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [s.waiting, s.other] });
-  resync.click();
   await waitFor(() => !s.runtime.querySelector<HTMLButtonElement>('.flower-composer-continue')!.disabled);
   expect(s.runtime.querySelector('.flower-thread-sync-error')).toBeNull();
   expect(s.input().value).toBe('draft remains available for recovery');

@@ -3,7 +3,7 @@ import './flower-feature.css';
 
 import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { adapter, flush, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, renderSurfaceWithAdapterProps, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
 
 // Unicode paths are intentional: truncation must preserve the exact dispatch target.
@@ -20,7 +20,8 @@ async function fixture(width: number, dark = false, projected = false, presentat
   const openFiles = vi.fn(async () => undefined);
   const surface = renderSurfaceWithAdapterProps({
     ...adapter(), getWorkingDirectoryPathContext: async () => pathContext,
-    listThreads: async () => [thread({ working_dir: directory })],
+    loadSettings: async () => ({ ...settingsSnapshot(), conversation_preferences: { revision: 1, working_dir: directory, reasoning_by_model: {} } }),
+    listThreads: async () => [thread({ working_dir: directory, project_dir: directory })],
     listWorkingDirectoryEntries: vi.fn(async () => []), openWorkingDirectoryInFileBrowser: openFiles,
   }, { layout: true, mobileQuery: REDEVEN_BROWSER_MOBILE_QUERY, presentation, companionOpen: true });
   surface.style.cssText = `width:${width}px;height:850px;position:relative;`;
@@ -149,8 +150,7 @@ describe('Flower working directory presentation', () => {
     expect(document.activeElement).toBe(document.querySelector('input[aria-label="Directory path"]'));
     const cancel = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.trim() === 'Cancel')!;
     await userEvent.click(cancel);
-    await flush();
-    expect(document.querySelector('input[aria-label="Directory path"]')).toBeNull();
+    await expect.poll(() => document.querySelector('input[aria-label="Directory path"]')).toBeNull();
     expect(surface.querySelector('.flower-working-directory-select')?.getAttribute('aria-label')).toContain(directory);
     expect(document.activeElement).toBe(select);
   });

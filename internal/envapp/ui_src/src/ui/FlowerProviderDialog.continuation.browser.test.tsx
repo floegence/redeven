@@ -25,6 +25,7 @@ async function setup(surface: 'desktop' | 'env') {
   host = document.createElement('div'); host.className = 'flower-surface'; document.body.append(host);
 }
 const checkbox = () => page.getByRole('checkbox', { name: copy.responsesContinuation, exact: true });
+const toggleContinuation = () => userEvent.click(checkbox().element().closest('label')!);
 
 for (const surface of ['desktop', 'env'] as const) {
   it(`clears continuation across authentication and provider changes and discards cancelled edits (${surface})`, async () => {
@@ -37,13 +38,13 @@ for (const surface of ['desktop', 'env'] as const) {
       keyConfigured webSearchKeyConfigured={false} onOpenChange={setOpen} onConfirm={confirm} /></FloeProvider>, host);
     await expect.element(checkbox()).not.toBeChecked();
     expect(checkbox().element().getAttribute('aria-description')).toBe(copy.responsesContinuationDescription);
-    await userEvent.click(page.getByText(copy.responsesContinuation, { exact: true }));
+    await toggleContinuation();
     await expect.element(checkbox()).toBeChecked();
     await userEvent.click(page.getByRole('button', { name: copy.chatGPT.account, exact: true }));
     await expect.element(checkbox()).not.toBeInTheDocument();
     await userEvent.click(page.getByRole('button', { name: copy.apiKey, exact: true }));
     await expect.element(checkbox()).not.toBeChecked();
-    await userEvent.click(page.getByText(copy.responsesContinuation, { exact: true }));
+    await toggleContinuation();
     await userEvent.click(document.querySelector<HTMLButtonElement>('[aria-controls=flower-provider-type-anthropic]')!);
     await expect.element(checkbox()).not.toBeInTheDocument();
     await userEvent.click(page.getByRole('button', { name: copy.saveProvider, exact: true }));
@@ -52,7 +53,7 @@ for (const surface of ['desktop', 'env'] as const) {
     await expect.element(checkbox()).not.toBeInTheDocument();
     await userEvent.click(page.getByRole('button', { name: copy.apiKey, exact: true }));
     await expect.element(checkbox()).not.toBeChecked();
-    await userEvent.click(page.getByText(copy.responsesContinuation, { exact: true }));
+    await toggleContinuation();
     await userEvent.click(page.getByRole('button', { name: copy.discard, exact: true }));
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     setOpen(true);
@@ -82,20 +83,20 @@ for (const surface of ['desktop', 'env'] as const) {
       onSaveDefaultPermission={async () => snapshot()} onSaveModelProfile={save} /></FloeProvider>, host);
     const edit = () => page.getByRole('button', { name: DEFAULT_FLOWER_SURFACE_COPY.settings.editProvider, exact: true });
     await userEvent.click(edit());
-    await userEvent.click(page.getByText(copy.responsesContinuation, { exact: true }));
+    await toggleContinuation();
     await userEvent.click(page.getByRole('button', { name: copy.saveProvider, exact: true }));
     await expect.element(page.getByText('Could not save the connection.', { exact: true })).toBeVisible();
     await expect.element(checkbox()).toBeChecked();
     expect(save.mock.calls[0][0].model_profile.providers[0].responses_continuation).toBe(true);
-    await userEvent.click(page.getByText(copy.responsesContinuation, { exact: true }));
-    await userEvent.click(page.getByText(copy.responsesContinuation, { exact: true }));
+    await toggleContinuation();
+    await toggleContinuation();
     fail = false;
     await userEvent.click(page.getByRole('button', { name: copy.saveProvider, exact: true }));
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     await userEvent.click(edit());
     await expect.element(checkbox()).toBeChecked();
     fail = true;
-    await userEvent.click(page.getByText(copy.responsesContinuation, { exact: true }));
+    await toggleContinuation();
     await userEvent.click(page.getByRole('button', { name: copy.saveProvider, exact: true }));
     await expect.element(page.getByText('Could not save the connection.', { exact: true })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: copy.discard, exact: true }));

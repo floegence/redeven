@@ -2687,7 +2687,12 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       // The first workspace navigation loads the real module before the mock
       // wrapper can render; use the same bound as the retained-shell test.
       await expect.poll(() => document.querySelector('[data-plugin-creation-navigation-fixture]'), { timeout: 15000 }).not.toBeNull();
-      await expect(pluginCreationNavigationFixture.open('installed-1')).rejects.toThrow('Plugin surface failed');
+      if (state === 'missing') {
+        await pluginCreationNavigationFixture.open('installed-1');
+        await expect.poll(() => document.querySelector('[data-installed-plugin-review="unavailable"]')).not.toBeNull();
+      } else {
+        await expect(pluginCreationNavigationFixture.open('installed-1')).rejects.toThrow('Plugin surface failed');
+      }
       expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('draft-1');
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).not.toBeNull();
     } finally {

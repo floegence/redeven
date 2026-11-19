@@ -86,16 +86,16 @@ describe('Flower directory menus in projected surfaces', () => {
     disposers.push(render(() => (
       <FlowerThreadList items={[thread]} query="" onQueryChange={() => undefined} onRefresh={() => undefined}
         onSelect={() => undefined} onMenuAction={action}
-        directoryActions={{ terminal: { enabled: false, reason: 'Execution permission required' } }}
+        directoryActions={{ browse: { enabled: false, reason: 'Read permission required' } }}
       />
     ), host));
     const trigger = host.querySelector<HTMLButtonElement>('.flower-thread-card-menu-button')!;
     await userEvent.click(trigger);
     await frames();
-    const terminal = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((item) => item.textContent?.includes('Open terminal'))!;
-    terminal.focus();
-    expect(terminal.getAttribute('aria-disabled')).toBe('true');
-    expect(document.getElementById(terminal.getAttribute('aria-describedby')!)?.textContent).toBe('Execution permission required');
+    const folder = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((item) => item.textContent?.includes('Open folder'))!;
+    folder.focus();
+    expect(folder.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(folder.getAttribute('aria-describedby')!)?.textContent).toBe('Read permission required');
     await userEvent.keyboard('{Enter}');
     expect(action).not.toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
