@@ -56,7 +56,11 @@ func (s *Service) StopThread(ctx context.Context, meta *session.Meta, threadID s
 		}
 	}
 	requestKey := flruntime.RequestKey(requestID)
-	_, err = typed.Cancel(ctx, flruntime.CancelInput{ThreadID: identity.ThreadID(threadID), ExpectedTurnID: identity.TurnID(request.ExpectedTurnID), ExpectedRunID: identity.RunID(request.ExpectedRunID), RequestKey: requestKey, Mode: flruntime.CancelModeGraceful, IncludeDescendants: true})
+	commands, ok := typed.(flruntime.ThreadCommandService)
+	if !ok {
+		return StopThreadResponse{}, errors.New("published Floret command acknowledgment is unavailable")
+	}
+	_, err = commands.CancelAck(ctx, flruntime.CancelInput{ThreadID: identity.ThreadID(threadID), ExpectedTurnID: identity.TurnID(request.ExpectedTurnID), ExpectedRunID: identity.RunID(request.ExpectedRunID), RequestKey: requestKey, Mode: flruntime.CancelModeGraceful, IncludeDescendants: true})
 	if err != nil && !errors.Is(err, flruntime.ErrThreadNotFound) && !errors.Is(err, flruntime.ErrThreadDeleted) {
 		return StopThreadResponse{}, err
 	}

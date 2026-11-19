@@ -95,6 +95,14 @@ func TestFlowerCPUQualification(t *testing.T) {
 		}
 		toolEvery = value
 	}
+	var coldHistoryBytes int64
+	if raw := os.Getenv("REDEVEN_CPU_COLD_STORE_MIB"); raw != "" {
+		mib, err := strconv.Atoi(raw)
+		if err != nil || mib < 1 || mib > 10*1024 {
+			t.Fatal("cold store target must be 1..10240 MiB")
+		}
+		coldHistoryBytes = seedQualificationColdStore(t, state, int64(mib)<<20)
+	}
 	configValue := &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Type: "openai", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}}
 	service, err := NewServiceContext(t.Context(), Options{StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", Config: configValue, DeferExecution: true, Logger: slog.New(slog.NewTextHandler(os.Stderr, nil))})
 	if err != nil {
@@ -400,6 +408,9 @@ func TestFlowerCPUQualification(t *testing.T) {
 			encode(w, len(files))
 		case "setup":
 			value := map[string]any{"threads": ids, "pid": os.Getpid(), "state": state, "ready": ready.Load(), "generation": generations.Load(), "history_turns": historyTurns, "history_messages": 2 * historyTurns, "history_completed_activities": 2 * historyTurns, "history_verified": true, "retained_seed_scope": retainSeedScope, "system_prompt_bytes": len(systemPrompt), "tool_every": toolEvery}
+			if coldHistoryBytes != 0 {
+				value["cold_store_bytes"] = coldHistoryBytes
+			}
 			if !exportEvidence(w, "setup.json", value) {
 				return
 			}

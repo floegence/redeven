@@ -3,7 +3,7 @@ type: Qualification Evidence
 title: Flower streaming, request-history and navigation qualification
 tags: [flower, performance, streaming, qualification]
 lifecycle: active_evidence
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -20,6 +20,8 @@ activity are checked through the point summary, not a full conversation view.
 Freeze source/UI/qualifier identity. Use isolated production Service/SQLite, fake providers, published dependencies with `GOWORK=off`, and no user stores or credentials. Verify all canonical/rendered content, >=95% cadence/markers and cleanup of processes, subscribers and queues. Compare NDJSON/SSE separately. CPU 100% = one core; combined includes Electron. Allocations are cumulative; payload excludes framing/encryption.
 
 `TestFlowerCPUQualification` and `qualify_flower_cpu.mjs` define fixture/setup flags. Compare a 520-turn queue or 100-turn recovery at 40 Hz (10 s warmup, 60 s sampling; original comparison 120 s); qualify child and 30 s idle separately. Request-history uses 100 turns/200 requests, a 16 KiB prompt, one tool per 40 updates at 40 Hz, 10 s warmup and 120 s sampling. Amplified reuse is not normal concurrency/fork evidence. Never reduce history or cadence or add durable caches to pass.
+
+To qualify media retention against a large store, set `REDEVEN_CPU_MEDIA_PRESSURE=1` and `REDEVEN_CPU_COLD_STORE_MIB=8910` on the explicit CPU fixture. The [cold-history writer](../../internal/ai/flower_cpu_cold_store_test.go) opens a fresh database through published Floret, verifies each synthetic answer (0.5–4 MiB) against its thread view, and measures the closed SQLite file before the Service opens it. `setup.cold_store_bytes` excludes WAL, media and the separate 100-turn foreground seed. Compare generation with and without a sweep; record CPU windows, cadence, read receipts, canonical output, candidates retained during generation and time to drain after settlement. Store size is not bytes read. This workload represents unrelated large bodies, not a replica of an incident database or a visible renderer.
 
 Navigation: >=70% short-detail P95 reduction, warm synchronous P95 <8 ms, feedback before commit. Match host/dependencies/workload/mode and retain every frame; separate backend/render/window/body/metadata costs. Real HTTP deep-scroll uses `TestServerFlowerHistoryScrollQualification` and the thread-open qualifier: 80 steps per direction, >8 KiB membership, idle checks every 10 gestures, no model/tool calls and verified cleanup. Service evidence alone cannot certify HTTP limits.
 

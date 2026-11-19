@@ -3,7 +3,7 @@ type: Storage Contract
 title: Flower storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Use the exact published Floret pin in `go.mod` with `GOWORK=off`. v7.112.0 owns 
 
 Publish each verified dependency closure atomically before retiring sources. v2–v5 reserve historical IDs through resumable scan before creation; segmented stores admit immediately. Use public preparation/status/media, never decode upstream records. Published v7.87.0 avoids hidden Activity preparation on startup and retains metadata, batches explicit locator writes, skips same-value upserts and bounds its in-memory manifest cache. First disclosure may prepare complete selected activity, not field-granular cold reads.
 
-Stop freezes exact displayed `turn_id`, `run_id` and `client_request_id` through both hosts/HTTP/RPC. Retry unknown Stop after resync with same target/key; replacement is never stopped. Stale returns conflict; only legacy omissions of all optional targets allowed. ACK is not settlement. Floret owns cancel/shutdown/context settlement and projects terminal facts plus partial output into next context; no host history/process inference. Stop preserves queue; [Send now](../ui/flower-turn-launcher.md#submission) is separately owned. Read-state failure cannot block Runtime construction or create a synthetic record.
+Stop freezes exact displayed `turn_id`, `run_id` and `client_request_id` through both hosts/HTTP/RPC. Retry unknown Stop after resync with same target/key; replacement is never stopped. Stale returns conflict; only legacy omissions of all optional targets allowed. Interactive Stop uses Floret's `CancelAck` without requesting a full conversation view. Its acknowledgment is not settlement. Floret owns cancel/shutdown/context settlement and projects terminal facts plus partial output into next context; no host history/process inference. Stop preserves queue; [Send now](../ui/flower-turn-launcher.md#submission) is separately owned. Read-state failure cannot block Runtime construction or create a synthetic record.
 
 [Agent Plugins](flower-agent-plugins.md) own separate product schema-1 registry/snapshots/installations and SecretsStore schema-4 references, never history.
 
