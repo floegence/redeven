@@ -11,19 +11,9 @@ Redeven owns PTYs and bounded output; Floret v7 owns canonical tool calls, inter
 
 # Contract
 
-Cleanup waits for owned processes to be reaped. PTYs use Floret execution/effect
-identities. `terminal_exec` defaults to a 5-second initial wait (omitted/zero
-`yield_ms`); positive waits cap at 30 seconds. Yield returns a live process ID,
-not termination. Commands have a disclosed 30-minute lifetime. Terminate/Service
-shutdown stop owned processes; cancellation during initial exec wait stops the
-command, while later read cancellation preserves it.
+PTYs bind Floret execution/effect identity. `terminal_exec` defaults to 5 seconds for omitted/zero `yield_ms`, with positive waits capped at 30 seconds. Yield returns a live ID, not termination. Commands disclose a 30-minute lifetime. Terminate, initial-wait cancel and Service shutdown stop/reap owned processes; later read cancellation preserves them.
 
-A successful tool invocation does not establish process completion. Result details
-use the existing process facts to distinguish still running, exited and unconfirmed
-completion; `status`/`exit_code` retain their meanings. Completion also does not
-establish that the model has read all output. Read remaining pages when the task
-needs them; sufficient inline evidence needs no extra read. Output limits remain
-context-protection backstops, with existing budgets and retained-source ownership.
+Invocation success does not prove exit, and exit does not prove all output was read. Project running/exited/unconfirmed facts through existing `status`/`exit_code`; read more only when needed. Keep bounded context and retained output separate.
 
 Simple text/rule reads and discovery use shared [file tools](tool-permission-runtime.md#file-inspection).
 Shell remains available for pipelines/specialized formats; browser previews use
@@ -64,24 +54,11 @@ chunks seal independently; preview truncation/watermarks describe only shown byt
 Completion omits invocation-owned command/cwd. Persistence failures log bounded
 identities immediately and remain shutdown errors, never trigger replay.
 
-Terminal settlement is passive for every outcome, including success, failure,
-termination and the runtime limit. Flower calls `CompleteHostWork` with
-`Notify: false`: update the original tool and retain output without opening a
-new turn or calling the provider. Unobserved completion facts enter the next
-ordinary provider preparation; an explicit terminal observation suppresses a
-duplicate notice. A model that needs completion must observe the existing
-process within its task. An ended turn is not permission to resume it when
-background work ends. Previously stored continuation turns remain readable.
+All terminal outcomes settle passively via `CompleteHostWork` with `Notify: false`. Update the original tool and retained output without a turn/provider call. Later ordinary preparation includes unobserved completion once; explicit observation suppresses it. Observe the existing process when completion matters. Historical continuation turns remain readable.
 
 # Boundaries
 
-Published Floret v7.112.0 binds streaming output atomically before PTY dispatch.
-Redeven repairs split/invalid UTF-8 and appends each at-most-4,000-byte chunk
-before bounded live-cache eviction. Append/read I/O does not hold the process
-state lock; uncertain append failure stops capture without resend. PTY drain
-precedes master close. Floret owns retained/observed bytes, SHA-256, sealed state,
-completeness and quota/failure reason; none establishes command success. Hashes
-describe repaired UTF-8, not raw PTY bytes.
+Published Floret binds output atomically before dispatch. Repair UTF-8 and append chunks up to 4,000 bytes before cache eviction, without holding process state during I/O. Stop capture on uncertain append, never resend. Drain before master close. Floret owns byte counts, repaired-byte SHA-256, seal/completeness and quota/failure; none proves command success.
 
 Model pages contain at most 8,000 bytes; UI process pages at most 256,000 bytes,
 always whole contiguous append sequences. Initial/completion overviews show both

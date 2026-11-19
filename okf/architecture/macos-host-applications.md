@@ -12,30 +12,32 @@ Runtime opens installed macOS bundles as its user and binds capture/input to act
 # Contract
 
 ## Discovery and input
-AppKit discovers standard locations, running bundle paths and explicit absolute .app paths. Canonical path owns identity; localized metadata/system icons present it. Trusted Desktop Local opens natively; remote selected-window capture uses host-application protocol 2, separate from Computer Use. Verify bundle/process and reuse single-instance windows. Local focus or waiting for pre-frame composition grants no remote authority.
+
+AppKit discovers standard, running and explicit absolute `.app` paths. Canonical path identifies app; localized metadata/system icon present it. Trusted Local opens natively; remote selected-window capture uses host-application protocol 2, separate from Computer Use. Verify bundle/process and reuse single-instance windows. Local focus/pre-frame waits grant no remote authority.
 
 ## Helper
-One lazy Manager-owned signed Redeven Desktop Access.app serves catalog/app/desktop channels; development uses its distinct Dev identity. Bare executable only relays stdio. Published FloeNativeDesktop launches the exact app through Launch Services before privacy APIs. Authenticated private sockets separate media/control; native capture/input remain upstream. Bounded per-channel queues (128 response messages) isolate credit, authorization and input. Empty inventory leaves helper idle until Runtime closes, preserving capture identity. Helper failure ends sharing, never apps; explicit later open may recover. Shutdown preserves unsaved applications.
+
+One lazy signed Manager-owned Redeven Desktop Access.app (distinct Dev identity) serves catalog/app/desktop. Bare executable relays stdio; FloeNativeDesktop launches exact app via Launch Services before privacy APIs. Authenticated private media/control sockets and 128-message per-channel queues isolate credit/authorization/input. Empty inventory leaves helper idle until Runtime closes. Helper failure ends sharing, never apps; explicit open may recover. Native work stays upstream.
 
 ## Management
-Setup explains screen recording for window display and accessibility for control. Existing grants are reused; local launch needs neither. Request permission, open fixed Settings and reveal actual helper are separate explicit actions; a pending prompt never auto-opens Settings. permission_app_name comes from the running helper. Show one current permission, persistent screen→input steps, exact name and one action that becomes Settings after request; view-only omits input.
 
-Visible setup/opening, return from explicit permission flow or Check again uses check_permissions to renew only idle native ownership and reread both grants. Admission lock spans idle inspection/shutdown; existing channels preserve owner. Concurrent probes defer renewal until next idle admission without losing request. Active sharing restarts only via confirmed recovery. Polling/hidden setup stays passive. Permission operations invalidate catalog snapshots and refresh app/desktop status; identity grants no capabilities. Missing Settings entries offer Finder/add guidance.
+Explain screen recording vs accessibility; local launch needs neither. Request, fixed Settings and reveal helper are separate explicit actions. No automatic Settings from pending prompt. Show running `permission_app_name`, screen→input steps and one action, then Settings; omit input for view-only. Missing entry offers Finder/add guidance.
 
-Applying permissions confirms sharing will end, restarts only helper and probes the new process. Runtime, feature intent and user apps survive; old input channels never regain authority or replay. Settings navigation does not grant/revoke. Pause/removal follows [feature intent](host-applications.md#feature-access), not OS revocation.
+Visible setup/open, permission return and Check again call `check_permissions`; lock idle inspection/shutdown and renew only idle helper. Existing channels retain owner, concurrent probes defer without losing request; polling/hidden stays passive. Refresh both grants/catalogs/status; identity alone grants nothing. Applying permissions confirms share interruption and restarts only helper; probe fresh process. Keep Runtime/apps/feature intent; fence old input without replay. Settings navigation does not grant/revoke. [Pause](host-applications.md#feature-access) concerns feature intent.
 
-Running applications includes externally launched regular and windowless processes. Requests bind bundle plus opaque path/PID/launch-time generation. Graceful quit cannot force-kill/retarget; acceptance is not exit evidence. Stale/unavailable retains sharing and errors. Failed viewer admission never rolls back sessions from stale catalogs.
+Running inventory includes external regular/windowless apps. Bind bundle and opaque path/PID/launch generation. Graceful quit never force-kills or retargets; ACK doesn't prove exit. Stale/unavailable preserves errors/sharing, failed viewer cannot roll back stale session records.
 
 ## Windows
-Registry distinguishes present/unknown/confirmed-empty AX inventories. Live processes wait indefinitely for first window; client release ends lease normally. Only confirmed destruction starts last-window grace. Surface replacement does not destroy AX lifetime: renew input generation and fence retired callbacks. Missing pixels cannot turn confirmed process exit into launch failure.
 
-Exact terminals: application_exited is bound process exit, windows_closed is last shared window closure, sharing_stopped is detachment. Runtime shutdown releases capture/route/input without quitting; new Runtime rediscovers apps but needs explicit sharing. [Lifecycle acceptance](../operations/host-application-validation.md#contract) separates evidence from compatibility limits.
+Separate present/unknown/confirmed-empty AX inventories. Live process waits for first window until release. Confirmed destruction starts last-window grace; surface replacement renews input generation without implying AX destruction. Missing pixels do not rewrite process exit. Terminals: application_exited, windows_closed, sharing_stopped. Runtime shutdown releases capture/routing/input without quit; next Runtime requires explicit sharing. [Acceptance](../operations/host-application-validation.md#contract) scopes evidence.
 
 ## Menus
-Only explicit inspection reads bound AX menus. Structurally remove Apple/system/cross-app branches before handles, independent of titles/language. Keep literal app name as first group; no replacement menu. Empty/filtered/truncated containers are not leaves. Handles bind app/capture-or-wait generation and verified ancestry; only enabled current leaves execute. Removed/relocated/excluded/disabled/nonleaf/stale targets fail without pressing or disrupting capture. AX cannot describe every effect; local launch leaves OS menus untouched.
+
+Read AX menu explicitly. Remove Apple/system/cross-app branches structurally before issuing handles; first group literal app name. Empty/filtered/truncated containers aren't leaves. Verify exact app/capture-or-wait generation, ancestry and enabled current leaf. Invalid targets don't press/disrupt capture. AX cannot predict effects; native menus stay untouched.
 
 ## Picture
-Capture uses min(viewer DPR,native density,longest-edge limit); settings never resize apps or change permission/process/input identity. Software browser H.264 may decode VideoToolbox output. Encoder failure uses declared JPEG; decoder failure explicitly renegotiates image transport. Unchanged resize retains credit; acknowledge only decoded current-generation frames. Runtime/browser log connection-to-first-frame and first-decoded duration separately. FPS settings are ceilings, not achieved rates; capture/encoding/decode/network still constrain delivery. Capture failure preserves session recovery policy.
+
+Capture limited by viewer DPR/native density/longest edge, no app resize or authority change. VideoToolbox H.264 can software-decode; encoder failure declared JPEG, decode failure explicit image renegotiation. Same resize preserves credit; ACK only decoded current generation. Log connection-to-frame and decode timing separately. FPS is ceiling; failure follows session recovery.
 
 # Boundaries
 

@@ -7,7 +7,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Qualify published ReDevPlugin against Redeven authority, placement and runtime lifetime using isolated profiles/exact artifacts. Copied contracts, implicit grants and stale projections fail.
+Qualify published ReDevPlugin against Redeven authority, placement and runtime lifetime using isolated profiles and exact artifacts. Assert first presentation before delayed reads settle; copied contracts, implicit grants, stale projections and cross-profile effects fail.
 
 # Contract
 

@@ -21,17 +21,17 @@ Capture exact visible authorized text (terminal current screen),never hidden res
 
 ## Global Ask Flower
 
-Floe resolves nearest declared context/keyboard owner; unavailable cannot borrow active page. Nav exposes itself,blank shell only region,rows/details visible facts and parent identity. Workbench/widget/title/dialog portals retain owner; exclude stale selection/hidden terminal buffers and retain specialized routes. Palette/Mod+Shift+J uses valid source or none,no header icon. Repeat focuses draft; retarget preserves text/model/manual files,replaces automatic refs/cancels capture. Sending/unknown locks target. Shared local/global action IDs,new editable target gets fresh request. Opening creates nothing,Send creates task.
+Floe resolves nearest declared context/keyboard owner, never borrows active page on failure. Nav exposes itself, blank shell region, visible rows/details their facts and parent; portals retain owner. Exclude hidden buffers/stale selection and keep specialized routes. Palette/Mod+Shift+J uses valid or empty source, no header icon. Repeat focuses; retarget keeps text/model/manual files, replaces auto refs and cancels capture. Pending/unknown Send locks target; new editable target gets new key. Open creates nothing.
 
-FlowerContextSource/pageContext shares bounded preview/send text and frozen binding. Resource changes invalidate screenshots,geometry alone does not. Unknown retry retains command/staging,answers never auto-capture. Desktop children forward credential-free title/URL without shell IPC; external apps excluded,opaque embeds host facts only. Automation/Tessiven local and portal fallback Ask stays scoped,no general-launcher substitution. Preserve text/focus; wait for pending selection/submission,normal admission cleans refs. Workflow replaces one removable snapshot; canvas retains version/object refs. Opening neither saves nor sends.
+`FlowerContextSource` shares bounded preview/send text and frozen binding. Resource change fences screenshots; geometry alone does not. Retry retains command/staging; answers never auto-capture. Desktop children send credential-free title/URL, not shell IPC; external apps excluded and opaque embeds expose host facts only. Automation/Tessiven local/portal Ask remains scoped; workflow replaces one removable snapshot, canvas retains version/object. Wait for pending selection/submission; normal admission clears refs, opening never saves/sends.
 
 ### Web Service identity
 
-Managed snapshot uses managed_web_service/runtime_ref/owner=managed_service/exact resourceId and allowlisted deployment/status/cwd/port. Workspace is not inferred source/install cwd. Manual port_forward stays distinct; no same-name substitution. Explain provided facts or inspect exact binding,no effect authority.
+Managed snapshot: `managed_web_service`, `runtime_ref`, `owner=managed_service`, exact `resourceId` and allowlisted deployment/status/cwd/port. Workspace is not source/install cwd. Manual `port_forward` stays distinct; no name substitution or authority.
 
 ### Explicit screenshots
 
-Only camera adds removable images. Error/cancel/retarget preserves draft and fences late capture. Desktop validates exact WebContents/region/privacy/PNG before+after. Browser requires matching picker+Region Capture,drains pre-crop frames,accepts fresh crop at required rate; missing capability unavailable. Release frames/tracks; hide but retain/focus prompt during capture,restore before encoding. Pixels imply neither DOM rights nor complete redaction.
+Only camera adds images. Error/cancel/retarget preserves draft and fences capture. Desktop validates WebContents/region/privacy/PNG before and after. Browser requires exact picker and Region Capture, drains pre-crop frames and checks fresh crop rate; missing capability unavailable. Release frames/tracks; retain hidden prompt, restore before encoding. Pixels confer no DOM rights or redaction guarantee.
 
 ## Reference previews and thread references
 

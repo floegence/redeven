@@ -13,9 +13,9 @@ Floe Native Apps prepares managed Wayland/Xwayland; Desktop may transfer verifie
 
 Optional system Xpra is an explicitly selected X11 path, never a fallback from combined-backend failure. Administrators own privileged installation/policy; [preparation](../architecture/host-applications.md#preparation) owns the default managed stack.
 
-Arch uses official x86_64 repositories/full upgrades; optional test app: sudo pacman -S --needed xterm. Enterprise Linux 9 targets x86_64: upstream repository files https://raw.githubusercontent.com/Xpra-org/xpra/master/packaging/repos/rockylinux/xpra.repo and https://raw.githubusercontent.com/Xpra-org/xpra/master/packaging/repos/almalinux/xpra.repo; install xterm separately. Alpine 3.23 needs matching official main/community. A dynamic GNU Runtime may report not-found despite existing bytes; [runtime dependencies](../architecture/runtime-transport-dependencies.md#transport-composition) owns static/resolver/library rules.
+Use official x86_64 Arch repositories/full upgrades, [upstream Xpra repositories](https://github.com/Xpra-org/xpra/tree/master/packaging/repos) on x86_64 Enterprise Linux 9, and matching Alpine 3.23 main/community. Install `xterm` as the optional test app. A dynamic GNU Runtime can report not-found despite existing bytes; see [runtime dependencies](../architecture/runtime-transport-dependencies.md#transport-composition).
 
-Prefer signed xpra-html5 v20/v21; new majors need adapter verification. Check as Redeven's account/PATH, then actual app input/reconnect/app-initiated closure. macOS 13+ uses packaged native helper, never Linux commands. Incomplete historical command headings are removed; package names alone prove no readiness.
+Prefer signed xpra-html5 v20/v21; verify new majors with the adapter, Redeven's account/PATH and actual input/reconnect/app-initiated closure. macOS 13+ uses its packaged helper.
 
 # Boundaries
 

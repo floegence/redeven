@@ -7,7 +7,7 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Redeven mounts one published ReDevPlugin Host/HTTP namespace/client/scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; remove authentication only after exact acknowledgement.
+Redeven mounts one published ReDevPlugin Host, HTTP namespace, client and scope at an explicit root. Unproven identity fails closed. Session close uses the released durable four-hash drain; Redeven removes authentication only after exact acknowledgement for that session.
 
 # Contract
 

@@ -23,8 +23,8 @@ Personal definitions remain independent of source libraries and existing instanc
 
 # Evidence
 
-Acceptance: `TestPersonalCopyNativeLifecycle` independently exercises Host/Container/Compose review, copy, edit, reload, preflight, install, stop/edit/start, health, Chromium open/reload/reopen and uninstall with task-owned resources. Set `REDEVEN_TEMPLATE_MARKET_NATIVE_TEST=1`, `REDEVEN_TEMPLATE_MARKET_IMAGE_DIGEST` to a verified BusyBox 1.36.1 digest and optionally `REDEVEN_PERSONAL_TEMPLATE_EVIDENCE` to an existing output directory. For all real official applications, add `REDEVEN_OFFICIAL_TEMPLATE_PERSONAL=1` to the [official native qualification](managed-web-service-templates.md#evidence); copied desktop runtimes still require painted desktop evidence.
+`TestPersonalCopyNativeLifecycle` exercises copy through uninstall for Host/Container/Compose, including Chromium reopen. Set `REDEVEN_TEMPLATE_MARKET_NATIVE_TEST=1`, verified BusyBox 1.36.1 `REDEVEN_TEMPLATE_MARKET_IMAGE_DIGEST` and optional `REDEVEN_PERSONAL_TEMPLATE_EVIDENCE`. Add `REDEVEN_OFFICIAL_TEMPLATE_PERSONAL=1` to [official qualification](managed-web-service-templates.md#evidence) for real applications; Desktop needs painted evidence.
 
-- `redeven:internal/managedwebservice/template_personal_copy_test.go` - personal ownership, pinned files, copy chains, isolation, replay and reserved runtime boundaries.
-- `redeven:internal/portforward/registry/template_bases_test.go` - migration and atomic personal-reference persistence.
-- `redeven:internal/envapp/ui_src/src/ui/pages/EnvPortForwardsPage.browser.test.tsx` - responsive source review, naming, editing, saving and reopening for all three deployments.
+- `redeven:internal/managedwebservice/template_personal_copy_test.go` - Ownership, pins, replay and isolation.
+- `redeven:internal/portforward/registry/template_bases_test.go` - Migration and atomic refs.
+- `redeven:internal/envapp/ui_src/src/ui/pages/EnvPortForwardsPage.browser.test.tsx` - Responsive review/edit/reopen.

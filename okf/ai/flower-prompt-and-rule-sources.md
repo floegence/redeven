@@ -11,10 +11,7 @@ Every Flower run profile shares one host English base prompt defining assistant 
 
 # Contract
 
-`internal/ai/prompt_builder.go` is the sole source of the base system prompt.
-Replies stay focused on the user's request; internal setup details are explained
-only when needed for the task. This applies across tasks without special greeting
-or identity-answer templates.
+`internal/ai/prompt_builder.go` owns the base prompt. Focus replies on the request; explain setup only when needed. No greeting/identity templates or separate social/creative prompt.
 
 The base describes [inline HTML preview](../ui/flower-inline-media.md) support and
 absolute-path Markdown link syntax, including angle brackets for spaces and
@@ -38,76 +35,24 @@ Project content beyond the automatic byte budget is marked for explicit `file_re
 
 [Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.
 
-There is no separate social or creative prompt path.
+Managed context supplies cwd/project/scratch/shell/roots/permissions, without device comparisons or endpoint IDs. Terminal describes local execution; configured targets belong to the [environment skill](redeven-env-operations.md). Cards carry target identity/facts, not automatic activation or instructions. Standard skill reads load guidance; canonical references retain targets across follow-ups.
 
-Managed context supplies local working facts: cwd, explicit project, scratch
-storage, shell, accessible roots and permissions. It does not compare the runtime
-with the user's viewing device or inject a runtime endpoint identifier. The
-terminal description defines local execution; configured-environment operations
-belong to the discoverable [environment skill](redeven-env-operations.md).
-Environment cards carry selected-target identity and observations. They do not
-automatically activate or append the skill body. The standard skill reader owns
-instruction loading, and canonical references retain the target across follow-ups.
+Conclusion requires observed content. Read further only when incomplete output matters; sufficient evidence needs no extra read. Distinguish fact, inference and advice. No prescribed workflow or output form.
 
-Deterministic tests check the shared base across all 18 permission, profile and
-allowlist combinations and bound it to 2,000 bytes. A Service integration test
-checks the final provider request, available file tools, runtime lifecycle facts
-and a text answer in the user-visible thread without generated files.
-HTML qualification accepts both explicit preview fences and complete documents
-in plain HTML fences, matching the existing renderer; source fragments remain code.
-
-Synthetic receipts never execute proposed tools; the Service lane runs inside disposable state. Skipped paid runs are not new model qualification, and historical scores do not establish quality for this prompt.
-The configured-provider lane copies configuration and credentials into private
-temporary files before loading storage readers, so automatic migrations cannot
-modify the source profile. Source bytes must remain unchanged after qualification.
-
-The opt-in `TestE2E_FlowerOutputChoice` lane uses the configured DeepSeek profile
-and isolated synthetic workspaces. It records complete turns, provider requests,
-tool results and files for repeated supplied-data, source-research, open-ended,
-HTML and Markdown requests, including a file follow-up. Explicit deliverables
-check contents, task-list availability and actionable links. Other output forms
-require trace review; file counts alone are not a quality verdict. Set
-`REDEVEN_FLOWER_OUTPUT_CHOICE_E2E=1`, the existing prompt provider/source-state and
-fresh report-directory variables, and `REDEVEN_FLOWER_PROMPT_REPEATS` (1–5).
-
-Conclusions rely on content actually read;
-running results, completion notices and truncated previews require further reads
-only when needed for the task. Observations, inferences and unverified advice stay
-distinct. Sufficient evidence needs no extra read. This adds no prescribed
-workflow or output form and remains within the existing 2,000-byte budget.
-
-Default discovery still has three computer entry points. Definitions allow loops,
-conditions and multiple pages within the existing budget. Selection/help responses
-own exact signatures, snapshot shape, document-bound refs, automatic image output,
-backend-specific coordinates and download handoff. Historical primitive consumers
-retain executable contracts under current permissions.
+Default computer discovery still has three entry points with bounded loops/conditions/multipage operations. Selection/help owns signatures, snapshot, document refs, image output, backend coordinates and download handoff. Historical primitives remain executable under current authority.
 
 # Boundaries
 
-Redeven owns Flower's product identity, output guidance and tool adaptation. Published Floret owns canonical interaction, approval, cancellation, context validation, Goal and recovery. These prompt rules add no upstream API, tool schema, storage migration, rule loader or parallel lifecycle.
+Redeven owns product identity, output guidance and adapters. Floret owns interactions, approval, cancellation, context validation, Goal and recovery. No new schema, migration or lifecycle. [Storage ownership](../architecture/storage-ownership.md) defines managed placement and offline relocation; `.agents/skills` is an explicit external scope.
 
 # Evidence
 
 - redeven:internal/ai/prompt_builder.go
-
 - redeven:internal/ai/prompt_builder_tool_routing_test.go
 - redeven:internal/ai/output_surface_integration_test.go
 - redeven:internal/ai/output_choice_qualification_test.go
 - redeven:internal/ai/flower_environment_context_integration_test.go
 - redeven:internal/ai/environment_context_qualification_test.go
-- [Evidence qualification](../../internal/ai/tool_evidence_qualification_test.go)
-  checks running results, body-free completion notices, omitted previews and
-  sufficient inline evidence. The configured-provider lane tests next-step
-  behavior; [Service acceptance](../../internal/ai/tool_evidence_integration_test.go)
-  verifies real dispatch and output retrieval separately.
+- [Evidence decisions](../../internal/ai/tool_evidence_qualification_test.go) and [real dispatch](../../internal/ai/tool_evidence_integration_test.go) distinguish inline evidence, omitted output and retained completion.
 
-Managed skill placement and offline relocation follow [storage ownership](../architecture/storage-ownership.md); shared `.agents/skills` remains an explicit external scope.
-
-`TestE2E_FlowerEnvironmentContext` is an opt-in Service qualification using the
-configured DeepSeek model with high reasoning and fresh conversations. It records
-three identity answers, a greeting, an actual scratch-file read, selected-target
-inspection, a follow-up and an unavailable replacement target. A synthetic CLI
-returns target facts without executing target commands or connecting to machines.
-Set `REDEVEN_FLOWER_ENVIRONMENT_E2E=1` with the existing source-state, provider and
-fresh report-directory variables. Review recorded answers as well as automated
-checks; this lane does not qualify a real remote connection.
+Tests cap the base at 2,000 bytes across permission/profile/allowlist combinations and inspect provider text without files. HTML accepts explicit fences or complete documents, not fragments. Opt-in `TestE2E_FlowerOutputChoice` copies config/secrets, verifies unchanged originals and checks requested artifacts/content/links with provider/turn/tool/file evidence, not counts alone. `TestE2E_FlowerEnvironmentContext` checks real scratch and same-target follow-up with synthetic CLI, not remote connection. Git (`282f5170020f`) retains run options and counts; skipped runs and synthetic receipts do not certify execution.

@@ -12,72 +12,34 @@ Floret owns canonical Agent formats; Redeven owns product facts and uploads. Unk
 # Contract
 
 ## Storage owners
-Redeven consumes the exact published Floret version in go.mod with `GOWORK=off`.
 
-Floret v7.112.0 owns segmented tool sources, incremental hashes, offset indexes,
-reference counts and quotas (64 MiB/source, 1 GiB/backend logical text). Quota
-failure preserves the committed prefix and reports incompleteness, never evicts
-unrelated bodies. References have no implicit TTL; compaction/folding is not
-deletion. Fork keeps a shared immutable watermark; last-owner deletion reclaims
-chunks/quota. New archives use segmented sources; old inline artifacts/snapshots
-retain their readers. Output schema 38→39/logical 13→14 belong upstream; released
-schema 38 and its exact logical-13 fingerprint stay unchanged. Redeven adds no
-body database, lifecycle ledger, full-text index or upstream-record migration.
+Use the exact published Floret pin in `go.mod` with `GOWORK=off`. v7.112.0 owns segmented sources, hashes/indexes/references and quotas (64 MiB/source, 1 GiB/backend logical text). Quota failure retains committed prefix with incomplete status, never evicts unrelated bodies. No implicit TTL; folding/compaction is not deletion. Fork shares an immutable watermark; last-owner deletion reclaims. Retain old inline readers. Floret owns 38→39/logical 13→14 and preserves released schema-38/logical-13 fingerprint; Redeven adds no body DB, index, lifecycle ledger or upstream migration.
 
-Each validated dependency closure publishes atomically; retained sources retire only after complete verification. The oldest v2-v5 snapshots reserve historical identities through a resumable scan before new-thread admission. Segmented stores admit new threads immediately. Redeven uses public status, thread preparation and per-thread media contracts and never decodes upstream records.
+Publish each verified dependency closure atomically before retiring sources. v2–v5 reserve historical IDs through resumable scan before creation; segmented stores admit immediately. Use public preparation/status/media, never decode upstream records. Published v7.87.0 avoids hidden Activity preparation on startup and retains metadata, batches explicit locator writes, skips same-value upserts and bounds its in-memory manifest cache. First disclosure may prepare complete selected activity, not field-granular cold reads.
 
-Published Floret v7.87.0 removes hidden Activity field preparation from ordinary startup, retains summary metadata on large activity admission, batches explicit locator writes and skips same-value SQLite upserts. Its recent manifest cache is bounded, memory-only and owned upstream. No new host indexes, full-text indexes or duplicate conversation storage are introduced. First disclosure may still prepare the selected complete activity once; this is not a claim of field-granular cold preparation.
+Stop freezes exact displayed `turn_id`, `run_id` and `client_request_id` through both hosts/HTTP/RPC. Retry unknown Stop after resync with same target/key; replacement is never stopped. Stale returns conflict; only legacy omissions of all optional targets allowed. ACK is not settlement. Floret owns cancel/shutdown/context settlement and projects terminal facts plus partial output into next context; no host history/process inference. Stop preserves queue; [Send now](../ui/flower-turn-launcher.md#submission) is separately owned. Read-state failure cannot block Runtime construction or create a synthetic record.
 
-Cancellation, shutdown and execution-context settlement resolve canonical control records through Floret. The host keeps the original Stop request and does not read or reconstruct upstream conversation bodies to settle it.
-
-Flower freezes the displayed `turn_id` and `run_id` with one `client_request_id`
-at Stop click time. Desktop, Env App, HTTP and RPC pass these fields unchanged
-to published Floret cancellation preconditions. An unconfirmed retry first
-resynchronizes and retains the same target and key; if execution changed, it
-resolves that old action without stopping the replacement. A fresh subsequent
-click may target the new execution. Server-side stale targets return conflict.
-Legacy internal callers may omit the complete optional target; partial targets
-are rejected. Stop response remains acknowledgement-only; canonical views own
-settlement. Existing stop presentation and copy are unchanged.
-
-Floret projects canonical interrupted/cancelled terminal facts into subsequent
-model context alongside retained partial output. The host adds no transcript
-message or process-state claim. Restart, Fork, Retry, compaction and rendered
-cache revision remain upstream-owned. Ordinary Stop preserves queued inputs;
-Send now retains the explicit upstream stop-and-promote transition.
-
-
-A read-state failure cannot become a core Runtime constructor failure or a synthetic read record.
-
-Redeven also owns the [Agent Plugins registry](flower-agent-plugins.md), snapshots and installation data. Its schema-1 SQLite store is separate from canonical conversation history; credential references resolve through SecretsStore schema 4. Neither owner decodes Floret records.
+[Agent Plugins](flower-agent-plugins.md) own separate product schema-1 registry/snapshots/installations and SecretsStore schema-4 references, never history.
 
 ## Thread directories
 
-Product schema 14→15 removes the obsolete execution-directory mode. [Working files](flower-task-files.md) owns one-time directory preparation before live admission. Every execution uses thread-owned scratch; project selections and execution configuration remain intact. This is Redeven filesystem policy, with no Floret schema or upstream API change.
+Product 14→15 removes retired directory mode without changing projects/execution options. [Working files](flower-task-files.md) owns scratch preparation before admission; no Floret change.
 
 ## Execution configuration
-Product schema 11 to 12 adds bounded execution configuration to the existing
-admission authority. It retains original provider/model and RunOptions for
-continuations; it is not a second lifecycle table. Historical rows remain valid
-with no inferred configuration. Floret owns host-work facts, final output,
-notice admission, unknown recovery and continuation identity.
+
+Product 11→12 adds bounded provider/model/RunOptions to admission authority for continuation, not lifecycle. Historical rows remain valid without invented config. Floret owns host-work/results/notices and unknown recovery.
 
 ## Readonly checks and owner transactions
-`sqliteutil` owns WAL-aware readonly preflight, integrity checks and complete SQLite snapshots for product and read-state owners. Inspection never creates missing data or runs a migration.
 
-Owner transactions migrate without full startup snapshots. The [recovery contract](flower-backup-and-recovery.md) governs completion of admitted replacements and retirement of obsolete automatic backups.
+`sqliteutil` owns WAL-aware read-only preflight, integrity and complete product/read-state snapshots; no creation/migration on inspection. Owners migrate transactionally without full startup snapshots. [Recovery](flower-backup-and-recovery.md) handles admitted replacements and retired backups.
 
 ## Frozen historical queue conversion
-The migration-only `pendinginputlegacy` package owns the complete interpretation of historical queue bytes: session identity, options, context shapes, default values, resource metadata and normalization limits.
 
-The v4-to-v5 product transaction imports canonical pending inputs through Floret's public idempotent import API, records necessary product authority and removes retired source tables before commit. Owner versions and canonical records remain the progress authority; no build-driven snapshot journal is created.
+Migration-only `pendinginputlegacy` decodes historical session/options/context/defaults/resources and limits. Product 4→5 uses public idempotent pending-input import, records product authority and drops old tables in the transaction. Progress uses owner versions/canonical records, not a build journal.
 
 ## Resource and authorization retention
-Product upload references retain resources for every canonical thread that contains them, including ordinary forks, nested forks and restored inputs.
 
-After activation, product recovery pages settings, retains each thread's complete descriptors and promotes eligible admitted input. Failures retain the cleanup gate while independent threads recover. Tool-media collection keeps its complete global inventory, write gate and idle constraint.
-
-Bounded keyset maintenance and compaction stop and drain with their owning generation.
+Retain upload claims for all canonical refs including nested Fork and restored input. After activation, page settings with complete descriptors and promote eligible admitted input. Failures keep cleanup gated while other threads recover. Media collection keeps global inventory/write gate/idle requirement. Bounded keyset maintenance and compaction drain with generation.
 
 # Boundaries
 

@@ -17,16 +17,14 @@ Native resource services own endpoint-bound execution, admission and reconciliat
 - [Console](#console) projects established targets/capabilities. Direct engine reachability proves resource readiness; host-service management state cannot replace that probe.
 
 ## Console
-- Persist only resource view/key per `redeven.containers` instance. Preserve target identity even for same-name resources. Existing actions reuse their source; creation uses the sole compatible engine or asks Docker/Podman within its dialog.
-- One compact header owns refresh/Operations; Workbench suppresses duplicate title. [Operation observation](containers-operation-observation.md#operation-ownership) owns progress/errors.
-- Compose input is 1–8 ordered absolute YAML paths, optional absolute env-file and at most 16 profiles, represented as arrays. No retired directory-only or lazy-picker alternate path.
-- One `ContainerRunDraft`/serializer feeds existing preflight/hash/operation admission. Never persist environment values/host paths in UI state. Retain draft through preflight/confirmation; clear only on success or explicit close.
-- Use sortable desktop tables, fewer columns in narrow Workbench and mobile cards/full-screen details. Missing/stopped/unreachable/denied engines show detection state rather than stale inventory.
-- Desktop inventory separates search/actions from a quiet counted filter group; column settings use a distinct icon. Narrow surfaces keep one touch-sized toolbar and resource cards. Managed rows name the Web Service destination, empty filters offer a clear action, and result counts reflect the current query. Published primitives own menu/dialog position, focus and presence.
-- Mount details by endpoint-bound resource key, not inventory object identity. Same-resource refresh retains the detail shell, confirmed overview, log input/focus, scroll and ongoing log/stats subscriptions. Refresh details once after inventory settlement; retain confirmed detail on transient failure with visible retry feedback, but clear it on authorization failure or owner change.
-- Row keyboard navigation handles only the row itself; nested actions own their keys. Enter/Space opens details and focuses Back; returning restores the visible source row/card and list scroll. Clearing a search restores input focus.
-- Match skeleton and content geometry. Animate only bounded interaction feedback and initial detail identity; never fade/rebuild the inventory during refresh. Respect reduced motion and keep focus indicators visible.
-- The log toolbar stays at content height; its viewer receives the remaining detail-body height, with the existing bounded gap and responsive wrapping. Sparse or empty logs must not stretch the toolbar.
+
+Persist only view/key per `redeven.containers` instance. Existing actions bind exact source despite duplicate names; creation uses sole compatible engine or asks Docker/Podman. One refresh/Operations header; Workbench no duplicate title. [Operations](containers-operation-observation.md#operation-ownership) owns progress/errors.
+
+Compose accepts 1–8 ordered absolute YAML paths, optional absolute env file and up to 16 profiles as arrays; no retired directory-only route. `ContainerRunDraft`/serializer feeds preflight/hash/admission. Never persist env/host paths in UI state; retain draft through review until success or explicit close.
+
+Sort desktop tables, reduce narrow columns, use mobile cards/full-screen detail. Show engine diagnosis instead of stale inventory. Separate actions/search and counted filters, distinct columns control; compact touch toolbar. Managed rows link Web Service, empty filters can clear. Floe owns menus/dialog/focus. Match skeleton geometry; animate only direct feedback/new details, respecting reduced motion.
+
+Key details by endpoint resource, not result object. Same-owner refresh retains confirmed detail, log input/focus/scroll and subscriptions, then rereads once. Transient failure offers Retry; auth/owner change clears. Enter/Space on row focuses Back, nested actions own keys; return restores source and scroll. Clear search restores focus. Keep log toolbar at content height and viewer fills remaining space, even empty.
 
 ## Volume observations
 References include stopped containers; sizes report occupied bytes, never capacity. Failed size reads retain inventory with unavailable metrics. Same-owner refresh retains confirmed size values and sort order while the next measurement is pending, with busy cells; completed measurements replace them, and owner changes clear them.

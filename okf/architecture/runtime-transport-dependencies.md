@@ -19,9 +19,11 @@ Env App adapts published artifact sources to exact origin/environment across HTT
 
 Redeven coordinates its SSH bridge owner with the published acquisition source: wait for Desktop readiness before requesting local credentials and bound the product fetch/body to 15 seconds. Flowersec remains the only protocol retry authority. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Existing published `SessionError` codes supply terminal-disconnect classification without interpreting message text or changing upstream wire contracts.
 
+Flower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.
+
 # Boundaries
 
-Upstream owns acquisition/retry/framing/connection replacement; product selects profile/maps authorization. No prose classifiers,fallback URLs,second controller,TLS/private provenance bypass or background session renewal. Published interfaces must stay aligned for multiplexing,liveness,bounded RPC,admission,terminal Presentation/history/controller ownership. Diagnostics/session counts never reject creation,close PTY or pause sessions. Desktop bridge observations are not a second transport.
+Upstream owns acquisition/retry/framing/replacement; product chooses profile and maps authorization. No prose classifiers, fallback URL, second controller, provenance bypass or background renewal. Session diagnostics never admit/reject work, close PTY or pause a session. Desktop bridge observation is not another transport.
 
 # Evidence
 
@@ -31,8 +33,4 @@ Upstream owns acquisition/retry/framing/connection replacement; product selects 
 
 ## Env App recovery
 
-Flower HTTP, including attachment uploads, uses the bound session fetch on ordinary Env pages and custom turn routes. Uploads display indeterminate progress until confirmed completion; they retain stable idempotency identity, byte limits and cancellation. Published Flowersec `ProxyRequestInit.sessionBound` and host-only Go `ProxyServerOptions.SessionBoundRequests` remove elapsed/header/SSE-idle deadlines for the Env proxy. They preserve stream/body limits, admission caps, explicit cancellation and authoritative session termination. Generic port/app proxies retain finite defaults. No request metadata grants the server policy. Desktop local HTTP and live writes follow request ownership; cancellation interrupts a blocked write. The published Floe SSE parser preserves the per-request flag. Shared Shell model configuration, directory and readiness use the same session; their owners cancel on invalidation/pause/disposal. No scope or wire extension is required.
-
-Run `REDEVEN_FLOWER_SESSION_ACCEPTANCE=1 go test ./internal/runtimeproxy -run '^TestFlowerSessionBoundBrowserE2E$' -count=1 -v -timeout=6m` for explicit carrier acceptance. The real published Go/browser tunnel and product session binding must retain one socket and one command through 130 seconds of delayed headers/body and SSE silence, then release cancelled/terminated requests and reject oversized bodies.
-
-[Real encrypted-tunnel acceptance](../../internal/runtimeproxy/flower_session_browser_test.go) combines the published Go server, browser client, Floe parser and product session binding with 55-second header stalls, 75-second response stalls, stalled SSE, cancellation and byte-limit checks. It requires one connection and one command admission. [Floret runtime](../ai/floret-thread-runtime.md) owns historical repair.
+[Real encrypted-tunnel acceptance](../../internal/runtimeproxy/flower_session_browser_test.go): `REDEVEN_FLOWER_SESSION_ACCEPTANCE=1 go test ./internal/runtimeproxy -run '^TestFlowerSessionBoundBrowserE2E$' -count=1 -v -timeout=6m`. Published Go/browser tunnel, Floe parser and product binding keep one socket/command through 55 s header and 75 s response stalls and SSE silence. Verify cancellation/termination release and oversized body rejection.

@@ -13,13 +13,13 @@ Development bundles bind source/dependencies/tools/target/settings and intact ou
 
 ## Source and tooling
 
-scripts/dev_desktop.sh freezes HEAD/tracked/nonignored inputs (authored OKF/builders/embeds),rejects drift,verifies outputs; generated OKF/ignored assets are outputs. --rebuild forces; REDEVEN_AGENT_FORCE_INSTALL=1 installs3JS packages once. Manifests/locks choose managers,Rust pin from redevplugin_build_toolchain.json. Capture tool identity first,install only cache miss; invalid pins identify config. Resolve physical aliases; package-local links allowed,sibling/external sources forbidden. Node CLI uses main-module identity.
+`scripts/dev_desktop.sh` freezes HEAD/tracked/nonignored inputs and verifies outputs, rejecting drift. Authored OKF/builders/embeds are inputs; generated OKF/ignored assets are outputs. `--rebuild` forces; `REDEVEN_AGENT_FORCE_INSTALL=1` installs three JS packages once. Manifests/locks and `redevplugin_build_toolchain.json` pin tools. Identify tools before cache lookup and name invalid config. Resolve physical aliases and disallow sibling/external links. Node CLI uses main-module identity.
 
-macOS infers static HTTP(S) proxy only absent explicit variables (even empty/lowercase) and opt-out; retain NO_PROXY/add loopback,explicit PAC/SOCKS policy. Preserve TLS/credentials/checksums; remove inferred proxy only before launch. Official Node transport/408/429/500/502/503/504 retries3times with1/2s backoff; permanent/cert stop. Preserve CONNECT/origin/URL/byte diagnostics,only owned partial resume,fresh checksum/cache verification,remove bad bytes. Cargo reuse restages exact locked public crates/regenerates proof; offline complete cache allowed,no corrupt/compiler fallback. Source change rebuilds whole product.
+Infer macOS static HTTP(S) proxy only without explicit variables (including empty/lowercase) or opt-out. Keep NO_PROXY/loopback and explicit PAC/SOCKS policy; remove only inferred values before launch. Preserve TLS/credentials/checksums. Official Node retries transient transport/408/429/500/502/503/504 at 1/2s, not permanent/cert failures. Retain CONNECT/origin/URL/byte diagnostics, resume owned partials only, verify checksums and remove corrupt bytes. Cargo restages locked public crates/proof, offline only with complete cache; no fallback.
 
 ## Bundle
 
-Ship Runtime/plugin runtime/standalone Computer Node/released SDK/UI; Chromium install explicit. PureJS/inlineCSS main,build-only frontends; native/updater unchanged. Allow main/4preloads/licenses/workers/fonts/Wasm,exclude tests/maps/demos/extraASAR,limit80MiB including unpacked; report Runtime/Electron separately. Preserve Computer release layout/licenses/binary/manifest. Mac verifies pre-signature/unsigned Mach-O,normalizes only signature-dependent LINKEDIT,derives signed record before seal,rejects drift;Linux manifest unchanged. Relocated offline helper qualification needs no source/global Node. Audit components/archive/cache,distinguish compressed/installed size.
+Ship Runtime/plugin runtime/standalone Computer Node/released SDK/UI; Chromium install is explicit. Main is JS/inline CSS; frontends are build-only. Allow main/four preloads/licenses/workers/fonts/Wasm, exclude tests/maps/demos/extra ASAR. Cap at 80 MiB including unpacked; report Runtime/Electron separately and distinguish compressed/installed size. Preserve Computer distribution layout. macOS verifies unsigned/pre-signature Mach-O, normalizes only signature-dependent LINKEDIT and records signed bytes before sealing; Linux manifest unchanged. Offline helper qualification needs no source/global Node.
 
 ## Build and lifecycle
 
@@ -41,4 +41,4 @@ Prune only selected-profile generated packages,never active builders/grants/unre
 
 # Evidence
 
-dev_desktop.sh/cache tests and November4/8 ARM64 alias/rebuild/reuse/LaunchServices/seal/relocation qualification passed owned cleanup and retained Gateway/runtime. Original external-volume consent and signal failures remain in Git;internal checkout used no TCC change,invalid identity failed before staging. No grant reset.
+Dev/cache tests and Nov 4/8 arm64 qualification covered alias, rebuild/reuse, sealing, relocation and owned cleanup with retained Gateway/Runtime. Git retains original external-volume consent/signal failures; internal checkout needed no TCC change and invalid identity failed before staging. No grant reset.

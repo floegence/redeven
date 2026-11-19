@@ -22,17 +22,12 @@ Consume Floe's icons subpath: 24-unit rounded rails,1.5-unit strokes,13% idle fa
 Flower's five petals meet beneath the yellow center. Navigation follows host size/state with outlined idle and filled selected petals/seams; geometry stays stable, brand/Workbench artwork unchanged. Detail masks reveal actual theme surface; forced colors use system ink. Verify live selection/disclosure/mobile editor retention and seam/icon contrast, not static SVG alone.
 
 ## Composer and layers
-Expanded composer uses Floe field fill/edge as one stable writing boundary. Focus transfers among editor/toolbar/menu/thread never recolor it; internal controls retain keyboard feedback. Published Plus attachment is leftmost. Permission trigger is compact text/mode icon, no border/background/shadow even hover/open; keyboard focus underlines text.
 
-Dedicated pages retain top editing inset and equal8px side/bottom upload/send insets. Control size sets radius; send circle stays concentric including1px border. Chat/approval/input share frame; touch targets>=44px. Companions retain panel radius/height/editor identity.
+Use one stable Floe composer fill/edge regardless of internal focus. Plus attachment leads; permission is unframed text/mode icon with focus underline. Dedicated pages keep equal 8 px side/bottom insets, concentric Send and shared chat/approval/input frame; coarse targets at least 44 px. Companions keep radius/height/editor identity.
 
-Model/permission/reasoning/More/reference/command/Goal/context/conversation layers use published material/presence. Exiting panels immediately become inert/accessibility-hidden; visual exit can reverse on reopening. Context menus keep first-frame appearance. Hover context retains content/scroll/expansion while hidden.
+Published popover/presence owns all composer layers; exits inert immediately and reversible. Preserve hover context content/scroll while hidden. Slash rows use wrapped localized descriptions; one `/compact` requests unfinished Goal continuation via pointer/keyboard.
 
-Slash commands use compact Floe menu rows with visible localized descriptions that wrap on narrow surfaces. One `/compact` entry requests Goal continuation when an unfinished Goal exists; pointer and keyboard selection share the same action.
-
-Model/permission lifetimes are surface-owned across toolbar/More placement. Published anchored layers constrain/measure before first paint and resolve opening side before motion; above-composer menus travel from/back to edge, flipping travel/origin together. Reduced motion suppresses travel; no product popup-motion override. Eye/ShieldCheck/Unlock consistently identify modes, including measurement copy. Moving open controls into More retains editor/focus; reactive More updates the existing anchor before focus restoration.
-
-Background catalog availability retains configured unavailable models, disabled for admission, without setup replacement or loss of draft/search/focus. Hidden Activity pages retain transcript gutter/toolbar allocation; apply saved rail width before visible layout and never resize composer from a zero-width hidden measurement.
+Model/permission controls retain owner across toolbar/More. Floe clamps and chooses side before paint, flips travel/origin together and honors reduced motion. Eye/ShieldCheck/Unlock map to modes. Moving open controls preserves focus and anchor. Unavailable models stay visible but disabled; no replacement setup or lost draft/search. Hidden Activity retains transcript/toolbar allocation; restore rail width before layout, never size from hidden zero width.
 
 # Boundaries
 

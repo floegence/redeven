@@ -12,41 +12,30 @@ Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, interme
 # Contract
 
 ## Facts and eligibility
-[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completion from user turns. Retain its answer/identity/timing through paging/observation. Diagnostics expose safe field/reason only. Unknown prose stays visible.
 
-Headers show total elapsed including waits; terminal descriptions retain work/wait durations, <=two nonzero units and subsecond copy. Thinking-only work has its own disclosure, not whole-turn toggle. Interleaved answers default open. Settled questions/answers fold with process rows, preserving choices and viewport-contained decoration without rails/gaps. Counts require complete membership/events/boundaries; otherwise omit. [Sequences](flower-tool-sequences.md) fold independently on each side.
+[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions; retain answer, identity and timing through reads. Unknown prose stays visible. Total elapsed includes waiting; terminal tooltip gives work/wait with at most two nonzero units. Thinking-only work has its own toggle; interleaved answers default open. Settled input/answers fold with process; keep choices and viewport-contained decoration. Count only complete membership/events/boundaries; [sequences](flower-tool-sequences.md) fold independently.
 
-Historical failed/interrupted turns retain an inline details control after the
-outcome label. It defaults closed and opens a keyboard-accessible dialog with
-the localized summary, literal technical details and copy action. Opening or
-closing it does not change timeline geometry. Diagnostics remain available
-after continuation, navigation and restart. Current failure actions remain on
-the current error card only; historical errors do not retry another turn. Turn metadata contains only failure availability; diagnostics load on explicit
-opening with freshly authorized exact execution identity. Hosts
-project Floret-owned failures through the same authorized presentation as the
-current error and never persist a second error history.
+Historical failure/interruption exposes closed accessible details after outcome. Open reads exact authorized execution, showing localized summary and copyable literal diagnostics without geometry change. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors, current retry stays on current card.
 
 ## Ownership
-Canonical admission shows a noninteractive header for preparing/running/retrying/finalizing/waiting before provider output. Politely announce status, never ticks. Exact terminal outcome/end permits toggle and one automatic process/intermediate fold, including latest failed/canceled/interrupted turns; final/trailing partial output stays.
 
-Focus/selection/gestures/details/open thinking/away-tail reading permanently protect inspected work from automatic folding. Capture an unaffected anchor at fold start. Explicit choices survive paging/reconnect/regrouping; newly classified inspected rows remain until explicit toggle without opening siblings. Only disclosure/navigation reopens. Retained folded bodies are inert with offsets/choices intact. Main/embedded/child views share rendering, never scroll owners.
+Admission displays noninteractive preparing/running/retrying/finalizing/waiting header before output. Announce status, not ticks. Exact terminal end/outcome enables toggle and one automatic process/intermediate fold, including failure/cancel/interruption; preserve final/trailing output. Focus/selection/gesture/details/open thinking/away-tail inspection permanently protects automatic fold. Capture unaffected anchor. Explicit choices persist through paging/reconnect/regrouping; only disclosure/navigation reopens. Retain inert folded content/offsets. Hosts share rendering, not scroll owners.
 
 ## Placement and motion
-Place header after loaded request or before first loaded response independently of membership; retain both during arrival. Engine owns cross-run intermediate supersession; Goals are turn-owned, finals run-scoped. Confirmed prefix facts survive; overlapping windows replace classification. Partial presentation never fetches history. Prepending request moves header but preserves focus/choice.
 
-One-line status/time/detail slots retain geometry, tabular digits and narrow overflow. Followed folds align actual bottom before paint without stale offsets/synthetic tail/competing motion; long-to-short ends at zero with final visible. Finals remain mounted during260ms fold; reduced motion is immediate. Paused/manual reading keeps anchors/insertion room excluded from Latest distance. User input cancels follow; settlement cannot reclaim it.
+Place after loaded request or before first response regardless of membership; prepend moves the same header with focus/choice. Engine owns cross-run supersession; Goals are turn-owned, finals run-owned. Preserve confirmed prefix and replace overlapping classification without history reads. Order by canonical Path, not timestamps.
 
-Fresh visible labels fade0.68→1/180ms, later labels0.88→1/160ms. Keep full label readable without clipping/blank/overlap/character queue. Fast completion joins current transition; one JSX text owner and at most one opacity animation survive wrapper→button. Accessibility/control/geometry update immediately; ticks never replay motion. History/restoration/reconnect/urgent/reduced-motion states are immediate. Hide/interaction settles motion.
+Fixed one-line status/time/details with tabular digits. Followed 260 ms folds keep finals mounted and align real bottom before paint, no stale/synthetic offset; paused/manual folds preserve anchor/temporary room outside Latest distance. User input cancels follow. Outer fold adopts interrupted nested geometry/opacity and owns prose release; reversal preserves preferences.
 
-Terminal outer folds own pending prose release/nested geometry, adopting interrupted inner painted opacity/transform. Manual reversal preserves preferences. Canonical Path, never timestamps, orders dialogue/receipts; retain final segments/redaction.
+Fresh label fades 0.68→1 in 180 ms, later 0.88→1 in 160 ms. One readable JSX node/opacity animation through wrapper/button; fast completion joins it. No clipping/blank/overlap; controls/geometry immediate. Ticks never replay. History/reconnect/restoration/urgent/reduced motion immediate; hide/input settles.
 
 ## Elapsed time
-Current server samples establish monotonic browser anchors across waits/continuations. Without a sample show status only; wall/queue clocks grant no timing. New samples reanchor after sleep/reconnect without moving live time backward; canonical terminal time wins. Store only in bounded detail cache, not summaries/wire/storage/events.
 
-Only visible active headers subscribe to existing one-second clock. Hidden/offscreen/disconnected/terminal headers unsubscribe. Ticks change time only, never projection/counts/folds/network. Reconnect waits for transport confirmation, without extra polling.
+Server samples anchor monotonic elapsed through waits/continuations and reanchor after sleep/reconnect; without sample status only. Terminal time wins. Cache bounded detail only. One existing 1 s clock for visible active headers, unsubscribed hidden/offscreen/disconnected/terminal. No projection/network/fold work on ticks; reconnect waits for confirmation.
 
 ## Outcome
-Use13px/20px labels and decorative16px Floe warning/circled-stop/circled-alert, quiet color and wrapped-first-row alignment. Keep localized accessibility; do not duplicate outcome in diagnostics/recovery.
+
+Use 13 px/20 px labels, decorative 16 px Floe status glyphs and quiet color with first-line alignment. Localize accessibility; no duplicate outcome in diagnostics/recovery.
 
 # Boundaries
 

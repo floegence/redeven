@@ -27,13 +27,13 @@ Use current product/system proxy and OS DNS/VPN. Singleflight,bounded backoff/ji
 
 ## Adoption statistics
 
-Existing Worker/D1 serves optional GET/POST /v1/adoptions, separate from immutable catalog. Count first successful installation/deployment per environment/stable item, not downloads/people. Popular=30-day new environments,total=since displayed coverage. Unknown stays unknown; no backfill/fabricated zero. Self-reports are not fraud-proof and state reset may recount. Preview/download/failure/cancel/update/reinstall/personal copies/local-author packages do not inflate or gain provenance.
+Optional Worker/D1 GET/POST `/v1/adoptions` is separate from catalog. Count first successful install/deploy per Environment/item, not people/downloads; popular = 30 days, total since displayed coverage. Unknown is not zero/backfill. Self-reported, reset can recount. Exclude preview/download/failed/canceled/update/reinstall/personal/local-author.
 
-Runtime lazily opens product outbox so analytics failure cannot block startup/install. Persistent random secret derives item-scoped HMAC IDs. Receipt contains only event ID/kind/stable item/time, never user/environment/host/path/token/cross-item ID. Retain accepted/excluded rows for dedupe. Immutable bounded retry/deadline/backoff survives restart. Discovery404 defers without starvation; only structured pre-coverage excludes history. Market validates published IDs, deduplicates exact replay/rejects changed reuse,rate-limits with short-lived salted buckets without raw addresses.
+Lazy product outbox avoids startup/install dependency. Persistent secret derives item-scoped HMAC; send only event ID, kind, stable item and time, no identity/path/token/cross-item linkage. Retain accepted/excluded for dedupe, bounded immutable retries across restart. Discovery 404 defers, only structured pre-coverage excludes. Worker verifies public IDs, dedupes exact replay, rejects changed reuse, rate-limits short-lived salted buckets without raw addresses.
 
-Plugin collector uses published3.25.2 ListPluginAudits: committed failure-free external install,verified GitHub provenance,journal completion time. Advance bounded-page cursor only after durable recording; restart dedupes rereads. Never inspect SQL or affect install outcome. Audit retention limits coverage after prolonged failure: no exactly-once census. Templates retain transactional success independently of uninstall; reporters do not depend on UI visibility.
+Published 3.25.2 `ListPluginAudits` reads successful committed external installs with verified GitHub provenance and completion time. Advance cursor after durable record; don't inspect SQL/change install. Audit retention limits coverage. Templates keep transactional success after uninstall. No dependency on UI visibility.
 
-Optional failure retains last-good statistics. Inventory compares statistics independently of catalog generation. Sort popular/total/updated/name across provenance; explicit filters remain. Passive numbers preserve row order; explicit sort/filter/refresh or environment change rebuilds ranking. Fixed metadata geometry/tooltips expose sample/coverage/recent count/meaning without loading rows.
+Keep last-good optional stats, separate from catalog generation. Popular/total/updated/name across sources; passive updates retain order, explicit sort/filter/refresh/Environment rerank. Fixed metadata explains coverage/recent count without loading rows.
 
 # Boundaries
 

@@ -12,45 +12,35 @@ Redeven authorizes catalog, instances and independent shares; published native l
 # Contract
 
 ## Catalog
-Catalog and session listing require read permission. Ownership comes from authorized session metadata, never a request-provided user ID.
 
-Terminal sharing records remain bounded to forty-eight per Runtime lifetime.
-
-A separate Force quit confirmation explicitly warns that unsaved work is lost; it never follows cancellation automatically.
-
-Application inventory loading uses matching horizontal skeleton cards and respects reduced motion.
+Read permission for inventory/sessions, owner from authorized metadata. Bound terminal shares to 48 per Runtime. Force quit requires distinct unsaved-work confirmation, never after cancellation automatically. Match loading cards to geometry and honor reduced motion.
 
 ## Feature access
-Persisted `host_access.applications` and `host_access.desktop` independently record `unconfigured`, `enabled`, or `paused`. First catalog/status read initializes missing legacy states from passive capability/session evidence; later grants cannot change intent. Startup restores both gates.
 
-Pause fences new streamed launches and releases only that feature's viewers, retaining preferences. Apps, components, shared OS grants, application inventory and the other feature survive. Legacy `unconfigured` remains supported by both APIs; the desktop API also clears display/approval-reuse preferences. Neither feature exposes reset/removal in the UI. Local launch stays independent.
+Persist separate `host_access.applications`/`host_access.desktop` intent (`unconfigured`, `enabled`, `paused`). First legacy read initializes from passive capabilities/sessions; later grants don't change intent. Startup restores both. Pause fences launches, releases only its viewers and keeps settings/app/components/OS grants/other feature. Legacy unconfigured APIs remain; desktop also clears display/approval reuse. No reset/removal UI. Local launch independent.
 
-When both features are unconfigured, goal choices precede authorization; browsing remains available. Setup explains capability purpose and one next action. macOS settings/restart paths are explicit and preserve selected-app intent. Confirmed helper restart ends shares, retains access intent/apps, and requires reconnection. Explicit completion enables access and returns to the list; only selected-app intent opens an app. Background preparation cannot undo disabled access; dismissal withdraws opening, not grants.
+Both unconfigured: goal first, browsing available. Setup explains purpose and next action. Explicit macOS permission/helper restart retains selected app and intent, ends shares, requires reconnect. Explicit completion enables and returns to list, launching only selected intent. Dismissal withdraws opening, not grants; background cannot enable paused access.
 
-An icon-only application-header gear has a localized name/tooltip and opens independent feature states with one setup/resume action each. Before readiness, only explicit setup exposes missing permissions/components; hide picture tuning. Optional collapsed application-picture settings belong to enabled Applications, never Desktop. Persistent desktop authorization requires enabled/ready Desktop. Shared permission maintenance is collapsed while either feature is usable. Collapse, pause, readiness loss or category exit retires portals/mutation authority, preserving drafts; return never reopens tuning or replays writes. Returning from macOS Settings refreshes permissions and both feature summaries. [Launcher interaction](remote-desktop-launcher.md) owns setup/connection presentation.
+Icon gear opens separate states/actions. Missing prerequisites appear in explicit setup; tuning only in enabled Applications. Persistent sharing requires enabled/ready Desktop. Collapse shared maintenance while either usable. Collapse/pause/readiness/exit retires portals and writes, not drafts; no reopen/replay. Returning from macOS Settings refreshes both. [Launcher](remote-desktop-launcher.md) owns presentation.
 
 ## Platforms
 ### Immutable launch plan
-GIO resolves the authorized desktop entry. A sandbox launcher requiring metadata fails clearly when metadata is absent; a custom wrapper is not proof that the underlying package is supported.
 
-The [preparation owner](#preparation) selects complete components.
+GIO resolves authorized entry; missing sandbox metadata fails, wrapper isn't package evidence. [Preparation](#preparation) selects complete components.
 
 ### Private graphics and host services
-Each instance owns unique private display/socket, authorization, runtime and bus resources.
 
-It never exposes the whole desktop bus or arbitrary process management.
-
-Support claims require real package and desktop evidence, as recorded in the [validation owner](../operations/host-application-validation.md#evidence).
+Each launch owns private display/socket/auth/runtime/bus; no entire desktop bus or arbitrary process management. Require real package/desktop [validation](../operations/host-application-validation.md#evidence).
 
 ### macOS initialization
-The [native macOS contract](macos-host-applications.md) owns local launch, remote single-window capture, input, and graceful lifecycle. macOS 13 or newer uses the packaged `redeven-computer-host` helper.
 
-A Mac without a graphical login cannot create a private headless AppKit session. Native AppKit applications do not become X11 applications by installing XQuartz, and Xpra desktop shadowing is not this implementation.
+[Native macOS](macos-host-applications.md) owns launch/window/input/lifecycle. macOS 13+ uses packaged `redeven-computer-host` and graphical login: no private headless AppKit, XQuartz conversion or Xpra shadow.
 
 ## Preparation
-- `go.mod` owns exact dependency/toolchain versions. Never combine partial managed/system installations. [Applications](#catalog) owns environment restoration, private displays and dependencies.
-- Status, explicit transfer-plan inspection and observation require Read. Upstream serializes writers with a private-root lease and owns scoped cancellation/idempotent chunks. [Desktop cache](../desktop/host-application-component-cache.md) owns cross-device reuse, seven-day/2GB policy and separate progress.
-- Shell owns preparation admission, Desktop acquisition, upload and observation; views own selected-app opening intent. Page disposal only withdraws automatic opening. Explicit Cancel alone requests host cancellation; environment retirement fences results and stops transport. Lost events reconcile status while work is active. Preparation names the selected app. Session refresh cannot reuse stale unavailable state or suppress its one pending opening. [macOS](macos-host-applications.md) owns helper/local launch/explicit capture-input permission and requires graphical login.
+
+Exact `go.mod` pins; no partial managed/system mix. [Applications](#catalog) owns environment restoration. Read for status/transfer plan/observation. Upstream owns private-root writer lease, cancellation and idempotent chunks. [Desktop cache](../desktop/host-application-component-cache.md) owns seven-day/2GB reuse/progress.
+
+Shell owns prep/acquisition/upload/observation; view owns selected-app intent. Disposal withdraws auto-open only. Explicit Cancel requests host cancel; Environment retirement fences/closes transport. Lost events reconcile while active. Name selected app, don't reuse stale unavailable facts or suppress pending open. [macOS](macos-host-applications.md) owns helper/consent.
 
 # Boundaries
 

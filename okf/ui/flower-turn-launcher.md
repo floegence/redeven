@@ -13,47 +13,25 @@ The immutable transport outbox captures text/resources before asynchronous stora
 
 ## Submission
 
-Queue **Send now** atomically consumes exact canonical input through `SteerQueued`,
-guiding the active task without Stop or a replacement turn; idle starts normally.
-The host preserves queued execution configuration for idle admission, uses
-`LookupSteer` for consumed-command replay, and releases original preparation after
-confirmed consumption.
+Enter/Send uses `SteerAck`: idle starts; active guides the same execution at the steering boundary. Cmd+Enter (macOS)/Ctrl+Enter queues `SendAck`; Shift+Enter adds newline; IME never submits. Localize both modes. Frozen `submission_mode` crosses both adapters and defaults to queued for legacy callers. Structured answers, approvals, slash and inline edits are separate. Queue Send now uses `SteerQueued` on the exact item, preserving its idle configuration; release preparation only on confirmed consumption. `LookupSteer` reconciles consumed commands through cancellation/restart. Published Floret v7.116.0 withdraws pending authorization but preserves dispatched tools, Stop, restrictions and deadlines. `tools.YieldSignal` releases terminal waits while their process owner continues.
 
-Published Floret v7.116.0 withdraws pending authorization on steering, preserves
-already dispatched tools through confirmed settlement, and retains Stop, host
-restrictions and deadlines. Terminal execution/read waits use `tools.YieldSignal`
-to return progress promptly; existing terminal ownership retains running work.
-
-Enter/Send uses SteerAck: idle starts,active applies guidance at steering boundary retaining task/execution. Cmd+Enter(macOS)/Ctrl+Enter queues SendAck; Shift+Enter newline,IME never submits. Localized placeholder explains both. Structured answers/approvals/slash/inline edits retain separate contracts. Frozen submission_mode crosses both host adapters/authority; omitted means queued for old/noncomposer callers,retry cannot change it. LookupSteer recovers canonical input after application/cancel/restart; live items confirm same outbox before/after receipt. Steering appears transcript,queued busy work in dock,no host lifecycle mirror.
-
-Core rejects missing/duplicate/invalid/conflicting IDs; only legacy RPC may fill missing. Goals share outbox. Empty-thread Send binds staged resources to authorized root. Unknown effect outcome is terminal with explanation/no replay. Context drift maps floret_context_prefix_drift with localized restoration/explicit Retry after canonical confirmation,saved results retained; Floret owns history/host-work,no product repair/replay.
+Reject missing/duplicate/invalid/conflicting IDs (only legacy RPC fills missing). Goals share outbox. Stage resources for the authorized root before empty-thread admission. Unknown effect outcomes cannot replay. Localize `floret_context_prefix_drift` with restoration and explicit Retry after canonical confirmation; retain results. Floret owns repair/history/work, not another product lifecycle.
 
 ### Immediate send feedback
 
-Active-thread guidance can be captured repeatedly before preparation or HTTP
-settles. One ordered outbox sends frozen requests; live confirmation releases the
-next request before a late receipt. Ordinary/steering admission shares a stable
-render identity, preserving the message DOM. Steering status uses existing user
-metadata; applied messages carry no extra delivery label.
+Capture text/references/attachments before storage or HTTP and immediately render the pending row. One ordered outbox supports overlapping requests; each freezes identity/payload and consumes only its draft. Live confirmation releases the next request and overrides late receipt/error. Preserve one row/section identity through live/receipt/history, with staged preview and reserved image geometry. Applied steering needs no extra label; queued work belongs in dock.
 
-Queue Send now uses this same outbox and normal transcript row immediately. Its
-canonical dock row stays hidden while transport remains. Bind transport identity to both thread and queue item;
-retain display references/attachments; never dispatch promotion through new-message
-launch. Accepted messages remain until canonical echo; unknown delivery retries
-the exact command. Dismissing a failed local copy reveals any canonical queue
-item that remains. Send now uses the same latest-reading transition as Send.
+Send now uses this same transcript/outbox, bound to thread and queue item. Hide its dock duplicate while pending; preserve references/attachments. Never promote via new-message launch. Dismissing a failed local row reveals any remaining canonical item. Rejection/uncertainty retains captured input and per-row recovery (explicit queue in dock); 5xx is not rejection or new-ID authority. Retry exact command; copy/restore/remove never sends. Localize unavailable workspace without paths. Canonical authority is prepared once; full model history gates execution, not paint.
 
-Capture text/ref/attachments before IndexedDB/HTTP,immediately render pending row and consume only captured draft. New edits persist. Request-key row/section survives receipt/live/history ordering; reserve image geometry/use staged authorized preview. Failed/unknown freezes command;5xx is not rejection/new-key authority. Send/Latest shares bounded-tail transition superseding history/anchor/item interests; reuse current interest and existing viewport owner. Running status alone cannot reclaim reading; immediate completion reveals output. Pre-admission read cannot satisfy confirmation. Live-first wins late receipt/error; later navigation/native reading/selection supersedes delayed preparation/follow. New drafts/overlapping identities persist,read recovery never resubmits.
-
-Composer failures stay under original row with durable recovery,no duplicate dock; explicit queued submissions retain dock failures; Send now recovery stays in its transcript row. Localize unavailable workspace without private paths. Retry same identity,copy/restore/remove never submit. Agent preparation binds persisted authority,no second write/lifecycle; full model history is execution prerequisite,not paint prerequisite.
+Send/Latest installs bounded tail interest, superseding stale history/body/anchor requests without a second viewport owner. Pre-admission reads cannot confirm commands. Running alone cannot resume follow; completion appears immediately. Later reading/navigation wins over late preparation. Read recovery never resends.
 
 ### Restored data and preserved inputs
 
-Capture storage generation immediately even paused. Rejected input remains copyable/restorable; execution requires explicit new Send,never old approval/effect resume.
+Capture storage generation even when paused. Rejected input stays copyable/restorable. Explicit new Send never resumes an old effect or approval.
 
 ### Context preview presentation
 
-New contextual invocation focuses existing editor/insertion and raises retained draft above source. Mobile files use product-modal,Ask/inspector successive higher bands below command menu; no permanent desktop layer escalation. One FlowerContextPreviewWindow uses shared preview/text for launcher/draft/canonical snapshots. Launcher owns IO/order/URL,Flower validity. Related markers preserve input; Escape closes preview before companion.
+Focus existing insertion and raise draft above source; mobile files use modal band, Ask/inspector higher below command menu. `FlowerContextPreviewWindow` shares preview for launcher/draft/canonical snapshots. Launcher owns I/O/order/URL; Flower owns validity. Markers preserve input; Escape closes preview first.
 
 ## Input recall
 

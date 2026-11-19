@@ -12,7 +12,7 @@ Published six-frame Linux delivery retains all three paired RustDesk outcomes, s
 # Contract
 
 ## Measured outcomes
-Retain every complete pair, immutable candidate/fixture identity, source/response count, missing presentation and exclusion reason. Retry only a named fixture repair or discriminating hypothesis, changing one variable. CPU is percent of one core; whole-tree resources and incremental Viewer costs remain distinct, never silently replaced by baseline subtraction.
+Keep all complete pairs, source/fixture identity, input/presentation counts and exclusions. Retry only a named repair or hypothesis, varying one factor. CPU is percent of one core; report whole-tree and incremental Viewer costs separately.
 
 | Motion pair/product | Host CPU % | Host RSS P95 MiB | Client CPU % | Client RSS/footprint P95 MiB | LAN send Mbps |
 | --- | --- | --- | --- | --- | --- |
@@ -23,10 +23,10 @@ Retain every complete pair, immutable candidate/fixture identity, source/respons
 | 3 RustDesk | 255.61 | 515.49 | 42.40 | 290.31/514.64 | 4.371 |
 | 3 Redeven | 130.33 | 494.18 | 30.26 | 1206.30/1433.51 | 4.908 |
 
-Adopt published v0.22.48 optional negotiated six-frame Linux delivery; retain legacy/macOS four-frame behavior and unsupported Windows physical capture. Before retrying the first-round tail, correlate capture/encode, accepted write, encrypted transport, decode and confirmed paint with bounded clock uncertainty. Outbound stalls alone cannot isolate SSH/kernel/network/client scheduling; unchanged runs are not diagnosis.
+Published v0.22.48 negotiates six frames on Linux, keeps four for legacy/macOS and does not add Windows physical capture. Explain tails with clock-bounded capture, encode, write, transport, decode and paint evidence. Outbound stalls alone cannot identify the cause.
 
 ## Published preparation
-Read C01 crossover, C02 receipt rejection, C03/C04 window comparison and P03/P04 timing history before C05. Bound motion samplers at 300 seconds and use two 50-click batches to avoid the C04 timeout. Rebuild fixtures with new process identities; never join pre/post-reboot intervals or reuse stale credentials/geometry. Restore verified SHA-checked published native service after diagnostics; exclude credentials.
+Bound motion samplers at 300 s and use two 50-click batches (C04 timeout). Reboot resets fixture identity; do not reuse stale credentials/geometry or pool pre/post-reboot intervals. Restore the SHA-verified published service after diagnostics.
 
 ## Experiment decisions
 C01 is historical counterevidence. C02 receipt batching has no production benefit; C03 exhausted-window timer is rejected. C04 supports optional Linux six-frame throughput, not parity, recovery or causality. Git retains older procedures; C05 owns current outcomes.
@@ -36,14 +36,12 @@ Official baseline: RustDesk `1.5.0`, source `fada664df7a294d1d1a9ca3e7cd36370691
 
 # Boundaries
 
-Results apply only to recorded hardware/path/workload/published versions/fixture and valid intervals. Missing source input invalidates ordinal latency association; missing presentation with complete source input is an adverse result. Later favorable rounds erase neither earlier failures nor uncertainty about cause. Cross-time measurements do not prove causality.
-
-Release/compatibility gates qualify only named contracts, not LAN performance. A reboot creates a distinct fixture identity. Unsupported physical platforms inherit no Linux qualification; hardware decode/photon latency remain unclaimed. Performance never waives security, authorization, input, ordering or recovery.
+Missing source input invalidates ordinal latency association; missing presentation after complete input is adverse. Cross-time evidence does not prove causality. Release/compatibility passes certify no LAN, other-platform, hardware-decode or photon latency claim. Performance never waives security, authorization, input, ordering or recovery.
 
 # Evidence
 
-Native v0.22.48's three rounds averaged 46.21 FPS versus RustDesk 32.54, but pooled P95 was worse (310.60 versus 207.59 ms) with nine versus three >250-ms gaps. Round-three 53.04-FPS improvement never replaces the adverse first round. Full parity, historical repeatability and stability remain unaccepted.
+Three rounds: v0.22.48 averaged 46.21 FPS versus RustDesk 32.54, with worse pooled P95 (310.60 vs. 207.59 ms) and nine vs. three >250 ms gaps. Round three reached 53.04 FPS; round one remains adverse. No parity, repeatability or stability claim.
 
-The same post-reboot host used physical 1920x1280/60-Hz scene v8 and ordinary ~1020x680 content windows. Retain/exclude the first operator-interrupted motion attempt, without invalidating complete trials. Proxy/SumDB and release 38721381321 verify published v0.22.48; initial capability-refresh assertion failure remains.
+Same post-reboot physical 1920x1280/60 Hz scene v8, ~1020x680 content windows. Exclude but retain the operator-interrupted motion attempt and initial capability-refresh failure. Proxy/SumDB and release 38721381321 verify v0.22.48.
 
-Consumer 20bc99cb46938f3349555e9a91b5e66b1497bb0d used the published dependency without overlay. Evidence root: redeven-lan-performance-20261014/published-c05-20261015. B/published-v48-paired contains input-audit-and-pooled.json, audit-c05.py, resources-three-rounds.json, resources-final.log, quality-summary.json, screenshot analyses and release-attempt1. B/window-c04/input-audit.json is separate diagnostic evidence. Git history retains hashes and per-round tables.
+Consumer `20bc99cb46938f3349555e9a91b5e66b1497bb0d` used published dependencies. Private evidence: `redeven-lan-performance-20261014/published-c05-20261015`, with C05 under `B/published-v48-paired` and separate C04 under `B/window-c04`. Git retains the artifact index and per-round tables.

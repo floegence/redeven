@@ -17,61 +17,31 @@ Only authenticated active creation conversations discover/activate `redeven-plug
 
 Author guidance must work with only the managed plugin project, published SDK, versioned tool guides and observed workspace reports. Describe capability choices by their technical requirements, never by a particular application's domain or workflow. Diagnose build stages and exact-preview observations before proposing a fix; unknown host behavior stays unknown. A source checkout is optional when investigating the host implementation.
 
-Released tooling owns doctor, generation/typecheck/build/business-test/package pipeline, watching, persistent roots/candidates, fresh sessions, connections review and runtime preparation. Consume actual reports; never duplicate validators/watchers/supervisors. Doctor/package evidence proves neither browser nor WASM/business behavior. Qualify requested journeys and state evidence limits. Build while current frame/drafts remain. Center follows successful artifacts with historical selection; standalone CLI keeps manual Apply. Apply/reload creates a fresh frame and requires saved state. Roots survive restart; reset is explicitly destructive, connections retain review/grants/revocation.
+Released tooling owns doctor, build/test/package, watching, persistent roots/candidates, fresh sessions, connection review and runtime preparation. Consume its reports rather than duplicating validators or supervisors. Qualify requested browser/WASM/business behavior separately. Build retains current drafts/frame; standalone CLI keeps manual Apply. Roots survive restart, reset is destructive, and connections retain review/grants/revocation.
 
-Each draft owns one canonical conversation and opaque platform workspace. All owned threads, including deleting/deleted records, stay out of ordinary paginated/live inventories regardless of title/directory/backend availability; pagination crosses hidden pages. Empty reconnect baselines preserve embedded selection/composer/live data. References to ordinary threads never adopt/delete them. Use ordinary Send/resources/approval/streaming; no fallback creation prompt. `/plugin` navigates before model configuration and cannot become a turn when unavailable. Initial reference attaches only to first new-thread submission and clears on acceptance.
+One canonical [conversation](flower-plugin-conversations.md) and opaque workspace per draft. Exclude owned/deleting/deleted threads from ordinary pages and live inventory; advance past hidden pages. Empty reconnect baselines preserve embedded state. Ordinary thread references never adopt/delete; initial reference attaches only to first new-thread submission and clears on acceptance. Use ordinary Send/resources/approval/streaming; no fallback prompt. `/plugin` navigates before model configuration and never becomes a turn.
 
 Authenticated runs resolve `plugin.author` into shared `work_binding` ModelContextSnapshot; Floret chronologically compares/adopts it. Unchanged guidance adds no reference, ordinary threads omit it, and history persists. Turns/input/approval/compaction/Goal continuations use authenticated environment HTTP, never synthetic Local UI authority. Freeze exact canonical create command before thread creation, bind owner/user/environment before root settings; reused IDs cannot adopt unrelated work. Reopen/delete reconciles interrupted settings admission under the same request without replaying a turn.
 
-Each authoring thread has its own [working directory](flower-task-files.md); platform source is a separate explicit project target. Only platform-resolved managed source joins filesystem scope; retain task-file isolation and ordinary effect approval. Exclude other projects/platform state/task directories. Admitted source work survives disconnect under original user/environment/current policy, without reviving expired sessions. Explicit Retry binds current channel authority and preserves options/failed record. Build/capture may finish offline; install readiness is session-bound and re-reviewed on reconnect. Status/initialize/rename/build/capture require owned thread. Initialize persists concise localized title unless user supplied one; rename binds revision/owner/thread. Source/build names confer no installed authority. Long-log truncation preserves structured status; legacy names project without writes.
+Keep each thread's [working directory](flower-task-files.md) separate from the explicit platform-resolved source target. Exclude other projects/platform state/task directories; ordinary effect approval applies. Admitted builds/capture may finish after disconnect under original user/environment and current policy, without reviving expired sessions. Explicit Retry uses current authority and preserves options/failed record. Re-review session-bound install readiness after reconnect. Status/initialize/rename/build/capture require the owned thread; names confer no installed authority.
 
 ## Capability references and preview facts
 
-`plugin_author_get_status` includes the released documentation catalog and an
-exact `author_preview` inspection. `plugin_author_read_guide` accepts a catalog
-ID only, requires the owned creation thread and read permission, and returns the
-imported platform version, upstream reference, contract-derived declarations and
-Redeven product notes. Documentation is capability context, never a user request
-or authorization. Generic SDK/contract knowledge stays upstream; product notes
-explain trusted configuration and settings placement.
+`plugin_author_get_status` returns released guide catalog and exact `author_preview`. `plugin_author_read_guide` requires owned thread/read permission, accepts only catalog ID, returns imported version/reference, declarations and Redeven notes for trusted settings. Generic SDK guidance remains upstream. Docs are context, not requests or grants.
 
-The released inspection reports the applied artifact, generation, instance,
-package hash, authorization revisions and observation time. Bindings do not
-declare methods or grant permissions. Contract methods absent from the manifest
-report `method_not_declared`; existing declarations may report missing grants,
-policy denial or unavailable adapters. Failed/disconnected reads are explicitly
-`unavailable`; `not_applied` means no current preview, not a grant diagnosis.
-Optional binding/method filters report match counts without substituting targets.
-Long model results preserve exact identity and complete blockers for visible
-methods, explicit partial-inventory counts and retained full output.
-
-Inspection creates no conversation, invokes no model and changes no grants.
-The latest observed method rejection includes the applied package's method, reason,
-time and contract-validated business error code, never prompt or reply content.
-This historical observation is independent of current admission and permission review.
-Use [preview capability checks](../ui/plugin-creation-interaction.md) for current
-admission facts, then exercise the actual requested application flow. Neither
-these facts nor `ready_for_install` proves business completion. Configuration uses
-the published `agent.configure` request and trusted Redeven review/save; its
-availability response does not imply that configuration is unsupported.
+Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding alone declares or grants nothing. Separate `method_not_declared`, missing grant, denial, unavailable adapter, `unavailable` read and `not_applied`. Filters report exact matches, never substitute; partial output keeps identity, complete visible blockers, counts and retained full result. Historical method rejection includes method/reason/time/validated error code, not prompt/reply, and cannot decide current admission. Use [preview checks](../ui/plugin-creation-interaction.md) then exercise the real flow; neither inspection nor `ready_for_install` proves completion. Configuration uses released `agent.configure` and trusted review/save even when availability reports a blocker. No inspection effect.
 
 ## Candidate and installation lifecycle
 
 Changed release bytes require higher source SemVer with stable identity; same-version preview iteration is allowed. Build/capture use released Host inspection against formal installation, retaining `ready_for_install`/structured `installation_check` even with truncated logs. Rejected packages require repair. Readiness cannot install/grant/change frames. Build is an ordinary Floret effect; stages distinguish passed/failed/interrupted/not-run. Packaging proves no business/browser correctness.
 
-Guidance requests a small useful runnable version and early validated build, not guaranteed latency/scheduling. Center auto-applies while following latest; exact historical selection persists across reopen without source rewrite. Unrelated demos, untouched templates or unlabeled fabricated data are not progress. Simple changes need no milestone build; preview never replaces completion/acceptance. [Build visibility](../ui/plugin-build-visibility.md) is an unshipped proposal.
+Request a small useful runnable version and early validated build, not guaranteed latency. Untouched templates, unrelated demos and unlabeled fabricated data are not progress. Simple changes need no milestone; preview never replaces acceptance. [Build visibility](../ui/plugin-build-visibility.md) remains unshipped.
 
 Deletion durably freezes admission, reconciles pending create, cancels/deletes owned thread, then closes/removes workspace; interrupted cleanup resumes stage. Unknown formal install outcomes reconcile before removal; installed instances remain. Legacy direct deletion follows the same review.
 
 ## Visual revision
 
-Canvas comments group one or more numbered regions under each description and submit explicit schema-3 region arrays, alongside the annotated PNG and original. The compact published Floe PromptCard avoids selected bounds and opens with focused text; iframe stays mounted/visible. Optional attachment inspection adjusts points/rectangles, returning focus on close. Context-menu points map through validated viewport/clipped capture to original pixels. Toolbar/replacement/upload captures mark the whole frame, never reuse a stale point. The image is historical position evidence, not scene tracking across animation. Floe owns placement/focus/coordinate conversion/edit/export; zoom/scroll/scale/resize preserve original pixels and badge movement never moves anchors.
-
-Capture uses Desktop bridge or browser permission. Desktop binds owned main frame and exact same-origin shell URL throughout capture, permitting product query/hash including plugin_draft. Reject foreign documents/origins, child callers, changed ownership/navigation and privacy markers. Failure stays in compact card with retry/upload, preserving text/prior attachment; never open an empty editor. Restored originals lacking annotation remain inspectable but cannot send until export is prepared.
-
-Draft cache and bounded restart handoff retain original bytes/dimensions/SHA-256, artifact/version/generation, capture time/source, annotation/text. Verify hashes/decoded dimensions before restore; corruption cannot overwrite drafts. Retake preserves text and marks whole replacement; canceled/failed/source-changed capture retains prior draft. Historical image stays with captured build. Send requires text/prepared annotation, independently stages original+annotated PNG, then admits one immutable outbox request. Unknown receipts reuse command/attachment IDs; failed uploads send no partial text. Ordinary composer stays independent; active runs queue without stopping Flower.
-
-History displays annotated image/reference/text once, with expandable original; compaction cannot duplicate cards. Model sees the same annotated attachment through ordinary model-specific image preparation, plus original/bounded metadata. Observation is untrusted, not permission/live selector; check current source/status and changed versions. Installation is separate; package repair uses no synthetic workspace references.
+[Visual comments](../ui/plugin-visual-comments.md) owns capture, restore and review; the [host boundary](../architecture/redevplugin-boundary.md#frozen-visual-comments) owns trusted selection and coordinates. Admit original, annotated PNG and text together in the immutable comment outbox, independent of composer. Unknown receipts reuse command/attachment IDs; upload failure sends no partial text. Ordinary image preparation presents matching annotation, original and bounded metadata as historical evidence, never current selectors or authority. Installation remains separate; repair uses no synthetic workspace reference.
 
 ## Delivery
 
@@ -85,12 +55,6 @@ No direct registry writes, minted tokens, product-route asset exposure, inspecti
 
 # Evidence
 
-`author_capabilities_test.go` exercises released contracts against binding-only
-and declared-but-ungranted previews, exact UI/model identity, isolation and
-disconnection without provider work. AI final-encoding tests retain declarations,
-partial-inventory markers and full output. Author browser acceptance starts with
-no preview grants and uses the real permission editor before trusted model
-selection and a deterministic provider/native-method roundtrip. This qualifies
-the supplied platform path, not arbitrary generated application quality.
+`author_capabilities_test.go` and final-encoding tests distinguish binding-only and declared-but-ungranted previews and preserve exact identity, partial markers and full output. Author browser acceptance verifies zero-grant review and deterministic native execution, not arbitrary package behavior.
 
-`system_skills/redeven-plugin-authoring/SKILL.md` and AI authoring/scope/thread/budget tests cover dedicated guidance/authority. `author_icon_qualification_test.go` checks artifact/package contracts, not conversion aesthetics. PluginFlowerAdmission uses fixtures; PluginCanvasWorkflow captures real animated WebGL and verifies pixels/annotations/export/frame retention/recovery. `desktop/scripts/check-plugin-comment-capture.mjs` exercises production preload/IPC/compositor after query navigation, excluding comment chrome. `plugin_comment_image_integration_test.go` checks native images, immutable outbox admission and restart bytes. These do not qualify an arbitrary generated plugin's business logic.
+`system_skills/redeven-plugin-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `PluginFlowerAdmission` uses fixtures; `PluginCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.

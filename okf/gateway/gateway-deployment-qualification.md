@@ -7,17 +7,17 @@ reviewed_at: "2026-11-03"
 ---
 # Summary
 
-Independent Gateway qualification uses production handlers/host placements, real authentication and multilingual management. Only exercised admission/revocation paths are qualified. Retain source-specific failures and cleanup; screenshots, process effects, exact-main gates and installer/release acceptance remain different evidence.
+Independent Gateway qualification uses production handlers, real authentication and host placements. Isolated tests cover admission, revocation, recovery and Cloud egress over the selected route. Retain failures and cleanup; product, installer and release evidence are distinct.
 
 # Contract
 
-`check_gateway_access_browser.sh`: production Gateway/Runtime without Runtime inbound TCP/Cloud credentials; Electron pairing/scoped HTTPS,password/MFA/recovery,files/terminal/editor save,cookies/forwarding,inner-cert rejection. Editor proof needs actual focus/text/Runtime bytes. REDEVEN_PLUGIN_WEB_QUALIFICATION=1 adds seven published Web private-resource/isolation/lifetime cases.
+`check_gateway_access_browser.sh` qualifies Electron pairing, scoped TLS, factors/recovery, forwarding and real file/terminal/editor effects without Runtime inbound TCP or Cloud credentials. Editor proof includes focus, input and saved bytes. `REDEVEN_PLUGIN_WEB_QUALIFICATION=1` adds seven published isolation/lifetime cases.
 
-`check_center.sh --browser`: Chromium/Firefox/WebKit unified listener,admin setup/pairing,owner Runtime,terminal/files/Git/editor/services/origin/scoped revoke. Recovery waits for visible sign-in before counting delivery. `check_gateway_cloud_isolation.sh`: owned Docker networks block Cloud IPs/routes/DNS; Gateway alone admits inner HTTPS/Flowersec. Private fixture targets remain explicit and product destination checks intact. Presentation covers ten locales at390/430/768/1280px,issuance/drafts/revoke/keyboard/active scroll; reject wrong-purpose/expired trust,public management and old read-only state.
+`check_center.sh --browser` qualifies three browser engines, pairing, Env actions, origin checks and scoped revoke; wait for visible sign-in before counting recovery. `check_gateway_cloud_isolation.sh` blocks direct Cloud IP/routes/DNS in owned Docker networks, proving Gateway-only inner HTTPS/Flowersec without relaxing product destination checks. Management covers ten locales, 390/430/768/1280 px, keyboard, drafts, issue/revoke and active scroll. Reject expired/wrong-purpose trust, public management and retired read-only state.
 
 # Evidence
 
-November2–3 published Flowersec5.11.1 isolated fixtures passed source-bound Go/race/build/client/browser/native flows. Original environment geometry failed; repair passed90 multilingual empty/single/multiple/touch/large-text cases and Electron. Four local/SSH/container placements covered pairing/self-revoke/fresh keys,identity-preserving trust migration,no revoked-key resurrection,maintenance/reinstall,archive/port/network/restart/cleanup. Initial Keychain development-identity block remains; isolated credentials qualify only setup. Egress survived reverse-channel loss but stopped on attachment removal; Cloud/destination errors stayed distinct. Uncertain revoke survived refresh without replay; ten DNS reconnects followed SDK callback drainage. Three browser engines covered response loss,independent Runtimes,save and scoped revoke.
+November 2–3, published Flowersec 5.11.1: four local/SSH/container placements passed pairing, revocation, trust migration, maintenance/reinstall and cleanup. Geometry initially failed; the repair passed 90 multilingual cases and Electron. Isolated credentials qualify setup, not the blocked development Keychain identity. Egress survived reverse loss but not attachment removal; Cloud/destination errors stayed distinct. Uncertain revoke survived refresh without replay; ten DNS reconnects drained SDK callbacks. Three browser engines exercised response loss and exact revoke.
 
 Sources: localui gateway_member_browser/center_browser tests, check-gateway-management-ui/setup-electron, gateway-access-electron fixture, GatewayClientsPanel and gatewayegress tests. Git preserves original counts/failures.
 

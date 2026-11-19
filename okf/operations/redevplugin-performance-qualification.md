@@ -11,7 +11,7 @@ Published ReDevPlugin3.15.0 improved measured warm execution; Redeven defers uno
 
 # Contract
 
-[Host boundary](../architecture/redevplugin-boundary.md) and [recovery](../architecture/redevplugin-surface-recovery.md) own authority/lifecycle. Consume coordinated Go/npm/Rust without overlays; Rust1.98.0/Wasmtime50 and exact hardened executable-memory exception are required. First open captures context/revision; close-before-open prevents delayed admission. Hide never cancels accepted work/replays uncertainty/reuses revoked authority. Deferral is not frame reuse/concurrency cap. Resident upload Blobs preclude bounded-memory claims; resource reads remain <=2MiB chunks.
+[Host boundary](../architecture/redevplugin-boundary.md) and [recovery](../architecture/redevplugin-surface-recovery.md) own admission and lifecycle. Use coordinated Go/npm/Rust without overlays, Rust 1.98.0/Wasmtime 50 and the exact executable-memory exception. Deferral is neither frame reuse nor a concurrency cap. Resident upload Blobs preclude bounded-memory claims even with <=2 MiB resource reads.
 
 # Evidence
 
@@ -28,9 +28,9 @@ November3 macOSARM64/Node26.7.0/Go1.27.3; baseline2433435341c55aa34013de78c1ab02
 | Install/grant/prewarm |78.49→186.86ms|
 | 64KV batch / six-statement transaction |225.5→4.55ms /48.15→8.15ms;values/rollback retained|
 
-Cold paired guests used identical3.14echo bytes/fresh process/state/warm OS cache. Upstream ten-round C4/C8 P95 7.721/15.530→4.165/7.662ms,throughput765/735→1751/1662rps; immutable release evidence retains implementation/qualification hashes. Independent30-minute browser/Worker endurance passed cleanup/expected rejects, but differing Worker baseline invalidates paired memory claims. Exact1/32MiB resource reads and Linux private HTTP/WS/TCP/UDP checks passed within their scopes. Native Desktop signed Worker execution is not full I/O.
+Cold pairs used identical 3.14 echo bytes, fresh process/state and warm OS cache. Ten-round C4/C8 P95: 7.721/15.530 to 4.165/7.662 ms; throughput: 765/735 to 1751/1662 rps. Thirty-minute cleanup passed but the changed Worker baseline invalidates paired memory claims. Exact 1/32 MiB reads and Linux private protocol checks passed; signed native Worker execution is not full I/O.
 
-Original Monokai contrast4.3187 failed4.5; later released repair measured4.6178hover and passed theme/browser suites. TCP revoke originally returned unknown after closure;3.15.1 then failed fuel/deadline interaction. Test-only3.15.2 correction retained original0.1CPU failure and passed ten corrected runs/186Linux tests/13stages,64revoke ACK P95 1ms versus500ms. Downstream/public native requalification remained pending. CI41724816794/release41724964932 attempt2 retain npm404. Task01a1a274-ecbc-7370-8ebf-e111bf8adee9 and Git retain raw reports/source-specific timings.
+Monokai initially failed 4.5 (4.3187); released fix passed at 4.6178 hover. TCP revoke returned unknown after closure; 3.15.1 then failed fuel/deadline. Test-only 3.15.2 retained the original 0.1 CPU failure and passed ten corrected runs, 186 Linux tests and 13 stages (64 revoke ACKs: P95 1 ms vs. 500 ms). Downstream/public native requalification remains pending for that record. CI 41724816794/release 41724964932 attempt 2 retain npm 404. Git and task `01a1a274-ecbc-7370-8ebf-e111bf8adee9` retain full reports.
 
 # Boundaries
 

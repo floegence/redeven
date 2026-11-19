@@ -16,32 +16,23 @@ One target-bound coordinator admits managed Local, WSL, SSH and container lifecy
 Keys combine host authority, exact container engine/id and normalized Runtime root. Native Local keys use the actual canonical state directory, resolving symlinks without equating parent and child. [Scoped Runtime operations](../ai/tessiven-runtime-operations.md#runtime-operations) recheck source/target authority before this coordinator admits a handoff.
 
 ### Execution
-- Start reuses one verified healthy Runtime. Stop succeeds on empty inventory and verifies termination.
-- Restart stops the observed Runtime, starts the installed binary and verifies readiness.
-- Update prepares/verifies its package before modification, starts even a previously stopped Runtime and verifies it.
-- Refresh observes directly without mutation. Reinstall follows [its recovery contract](desktop-reinstall-operations.md).
 
-Desktop exit/update retires WSL Bridges without stopping WSL Runtime.
+Start reuses verified healthy Runtime; Stop succeeds if absent and verifies termination. Restart stops observed process, starts installed binary and verifies readiness. Update verifies package first, then starts even a stopped Runtime. Refresh observes only; [reinstall](desktop-reinstall-operations.md) owns recovery. Desktop exit/update retires WSL bridges without stopping Runtime.
 
-Native Local Runtime stdout/stderr use private per-launch directories under the selected Environment diagnostics/desktop-runtime root. Their file descriptors survive the initiating Desktop process; startup-report files use a separate temporary directory. Startup cleanup removes handshake files but retains diagnostic logs. Log reads observe the diagnostic directory, never the handshake directory.
+Native Local logs survive Desktop under private per-launch `diagnostics/desktop-runtime`; startup reports use separate temporary handshakes. Cleanup removes only handshakes; log reads use diagnostics.
 
 ### Actions
-Direct targets retain lifecycle and Provider Connect/Disconnect actions in every diagnosis. Conflicting actions stay visible but disabled, naming the active operation. Access-only targets offer Open/Connect/refresh-access without lifecycle or management fallback.
+
+Direct targets retain lifecycle and Provider actions in every diagnosis. Disable conflicts with the active operation named. Access-only offers Open/Connect/refresh without management fallback.
 
 ## Readiness
 ### Direct readiness
-Native Local Environment is available on macOS/Linux; Windows uses registered WSL Environments. A newly published listener without final status remains pending within the startup deadline. Desktop update warns that Desktop and Local Runtime restart and interrupt Local sessions; Later changes nothing.
 
-WSL, SSH and container observations use the saved channel. Unknown/failed health offers Refresh with its real diagnostic. Pending refresh retains prior diagnosis/startup age but withdraws live Presence; completion replaces it. Main retains credential-free `observed_runtime_control_status` until probe failure or management-configuration change. Gateway failure affects only that route.
-
-A completed probe preserves missing-control diagnostics even when it publishes no Presence. Unknown or unauthenticated status must not become an observed stopped Runtime. Missing diagnostics may guide recovery but never grant live management capability; only current Presence can do so.
-
-Direct lifecycle actions remain available in every diagnosis. Failed nested recovery names the actual operation and retains structured diagnostics; raw stderr appears only in technical details.
+Native Local: macOS/Linux; Windows uses registered WSL. Listener without final status remains pending until deadline. Desktop update warns of Local Runtime/session interruption; Later does nothing. Observe WSL/SSH/container only via saved channel. A pending refresh retains diagnosis/age but withdraws live Presence. Main keeps credential-free `observed_runtime_control_status` until probe failure/config change. Unknown, unauthenticated or missing control never proves stopped or grants action; only current compatible Presence does. Refresh shows real failure, nested recovery names its operation, stderr stays disclosed. Gateway failure is route-local.
 
 ### Access and Flower
-[Verified access routes](desktop-environment-access.md) owns association/defaults. Gateway directory presence, membership and application probing are distinct; failure never changes routes or starts Runtime recovery.
 
-[Runtime Flower access](../../desktop/src/shared/runtimeFlowerAccess.ts) checks actual protocol/epoch for commands, subscriptions, frames and attachments. Desktop restart does not prove Runtime changed. Welcome admits Flower only with compatible openable Runtime and AI `ready`/`degraded`; transitional states show preparation with a return action, while missing/blocked/unavailable facts cannot admit requests.
+[Verified access](desktop-environment-access.md) owns association/defaults. Directory presence, membership and application probe are distinct; no automatic route change/recovery. [Flower access](../../desktop/src/shared/runtimeFlowerAccess.ts) checks protocol/epoch for commands, subscriptions, frames and attachments, not Desktop restart. Welcome needs openable compatible Runtime and AI ready/degraded; transitional preparation offers return, otherwise no admission.
 
 ## Bridge boundary
 - [Process lifecycle](#process-lifecycle) owns coordination and exact-target actions; [readiness](#readiness) owns compatible admission.

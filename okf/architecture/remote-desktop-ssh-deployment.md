@@ -26,11 +26,7 @@ Use published dependency contracts and focused deployment/transport/API/locale t
 
 # Evidence
 
-- desktop/src/main/remoteDesktopDeployment.ts: credential challenge, published manager protocol, proof and cleanup.
-- desktop/src/shared/remoteDesktopDeployment.ts and internal/envapp/ui_src/src/ui/pages/RemoteDesktopPanel.tsx: validated progress events and localized preparation stages.
-
-- desktop/src/main/remoteDesktopDeployment.test.ts: separate password identities, interruption consent, proof rejection and cancellation.
-- desktop/src/main/remoteDesktopTransferCache.ts and desktop/tests/remoteDesktopTransferCache.linux.test.mjs: bounded batch inspection, verified independent copies, corruption repair, safe paths and concurrent atomic publication.
-- On 2026-11-05, an isolated Node 26 Bookworm Linux container running as UID 1000 checked four cached fixtures totaling 268,436,480 bytes in 1,796 / 1,672 / 1,808 ms, including independent staging copies and SHA-256 verification. All four entries matched; no upload was required. This measures local host inspection, not SSH latency, complete connection time or the udesk26 host.
-
-- desktop/src/main/sshTransportManager.ts: explicit PTY and sensitive stream options.
+- `desktop/src/main/remoteDesktopDeployment.ts` and `remoteDesktopDeployment.test.ts`: credentials, consent, proof, cleanup and cancellation.
+- `desktop/src/shared/remoteDesktopDeployment.ts` and `internal/envapp/ui_src/src/ui/pages/RemoteDesktopPanel.tsx`: progress contract/presentation.
+- `desktop/src/main/remoteDesktopTransferCache.ts` and `desktop/tests/remoteDesktopTransferCache.linux.test.mjs`: verified staging, corruption and atomicity. Nov 5 isolated Node 26 Linux verified four cached fixtures (256 MiB) in 1.67–1.80 s without upload; not SSH or actual-host timing. Git retains runs.
+- `desktop/src/main/sshTransportManager.ts`: explicit PTY and sensitive streams.

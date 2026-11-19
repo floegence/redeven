@@ -13,31 +13,27 @@ Official Go SDK sessions carry stdio/Streamable HTTP MCP. Floret owns invocation
 
 ## Configuration and identity
 
-`<stateDir>/ai/mcp.json` schema 5 stores nonsecret configuration with monotonic global/server revisions. Legacy 1/2 credentials migrate to SecretsStore before config references are published. Persistence failure leaves the catalog unchanged; unsupported input fails unchanged. Limits: 32 servers, 128 tools/server, 32 KiB/schema, 4 MiB configuration. Package/native projections cannot be edited as standalone connections.
+`<stateDir>/ai/mcp.json` schema 5 keeps nonsecret config and monotonic catalog/server revisions. Schema 1/2 credentials migrate to SecretsStore before references publish. Failed/unsupported input leaves config unchanged. Limits: 32 servers, 128 tools each, 32 KiB/schema, 4 MiB config. Package/native projections are read-only here.
 
-Creation generates random mcp_ IDs independently of names/addresses; duplicate IDs conflict. Edits require exact ID/revision; missing IDs cannot become creates. Default names prefer initialize title/name over hostname/executable, trim to 120 UTF-8 bytes without controls/split characters. Explicit/edit names persist; Check never renames. Disabled connections do no server I/O; explicit Save may prepare their managed workspace. Failed discovery/persistence saves no connection identity and retains any prepared working files. Retry is explicit.
-
-Save/Check read initialize icons. Unchanged disabled edits retain icons; connection changes clear discovery. Rejected icons use the shared UI generated identity.
+Create random `mcp_` ID independent of address/name; duplicates conflict. Edit exact ID/revision, never create on miss. Default names prefer initialize title/name then host/executable, bounded to 120 UTF-8 bytes without control/split characters. Check never renames. Disabled has no server I/O; Save may prepare workspace, not publish identity after failure. Save/Check inspect icons, unchanged disabled edits keep them, changed connection clears discovery; rejected icon uses generated identity.
 
 ## Working directory
 
-All ordinary stdio launches (Save, Check, tools, Resources and Prompts) use the same manager resolver. New connections default to `<StateDir>/ai/mcp/servers/<MCPID>/work`; an explicit absolute external directory freezes its canonical path on selection and is reauthorized through the current filesystem scope on every launch. A replacement alias cannot silently retarget a saved directory. Managed ancestors must be real directories and `.mcp-owner` must match the exact ID. Save or one-time configuration migration initializes a newly selected managed directory; execution, restart and Check never recreate missing ready storage. Disconnect/delete retains files.
+Ordinary stdio uses one resolver for Save/Check/invocation/content. Default `<StateDir>/ai/mcp/servers/<MCPID>/work`; explicit absolute path freezes canonical target and reauthorizes each launch, never retargets through replacement alias. Managed real ancestors and `.mcp-owner` must match. Save or one-time migration prepares; Check/execute/restart cannot repair missing ready workspace. Deletion/disconnect retain files.
 
-Schema 1–4 upgrades once to schema 5. An ordinary stdio connection without a recorded workspace receives its own managed directory before publishing the upgraded configuration. Preserve credentials, enablement, revisions and discovery; explicit workspace selections remain unchanged. No historical launch directory is inferred or scanned, and no external files move. A current record missing its workspace is invalid; Runtime has no unresolved-workspace compatibility state. Current startup never recreates a lost directory. Package MCP keeps its manifest-resolved cwd and native connectors remain upstream-owned. HTTP has no cwd.
-
-The settings editor shows managed/explicit selection, retained actual path and localized recovery errors; toggles preserve the workspace. This is launch placement, not shell confinement.
+Migrate schema 1–4 once, preparing a private workspace for ordinary stdio without one before publishing. Preserve explicit paths/credentials/revisions/enablement/discovery, no inference or moves. Missing current workspace invalid. Package uses manifest cwd, native upstream, HTTP none. Settings shows managed/explicit and actual path, localizes recovery and retains selection on toggles. Placement is not confinement.
 
 ## Credentials and content
 
-Public views expose field names/status only. Immutable credential references hold manual headers/environment or OAuth tokens. Trusted parent management handles local system-browser OAuth with PKCE, exact state, loopback callback, bounded attempts and CAS refresh; remote-browser OAuth onboarding is not advertised. Credential replacement/clear invalidates discovery. Secrets never enter plugin/model payloads, logs or audit.
+Public field names/status only. Immutable secret refs hold manual headers/env or OAuth. Trusted local-browser flow uses PKCE, exact state, loopback, bounded attempts and CAS refresh; no remote onboarding. Replacement/clear invalidates discovery. No secret model/plugin/log/audit exposure.
 
-Tools, Resources, resource templates and Prompts use authenticated SDK sessions. Selection binds exact connection/revision and reviewed tool schema, URI/template parameters or prompt name. Content becomes official draft/reference/attachment data; reading a prompt never sends a turn. Captured insertions stay with the original draft and are single-use. Product capability discovery does not equate server claims with support: progress, catalog notifications, resource subscriptions, elicitation and sampling remain unavailable until end-to-end implementation.
+Authenticated SDK Tools/Resources/templates/Prompts bind exact connection/revision and reviewed schema, URI/params or prompt. Content inserts into original draft once, without Send. Server claims do not imply progress, notifications, subscriptions, elicitation or sampling support.
 
 ## Execution
 
-Enabled/discovered tools join the dynamic surface before permission filtering. Invocation identity binds configuration/schema; changed or disabled records cannot run under old names. Checked status is not a reachability or authorization promise. MCP tools are conservatively mutating/open-world regardless of annotations. Canonical invocation proof is required; a direct scoped plugin call additionally needs reviewed full_access. Exact-ID/slot dependencies never match display names. Native MCP uses upstream process/connector resources, independently granted and revoked, with minimal environment and host-resolved credentials.
+Enabled discovered tools join dynamic surface before filters. Bind config/schema, not names; checked status proves neither reachability nor authority. Treat as mutating regardless of annotations; canonical proof required and scoped direct plugin additionally needs reviewed `full_access`. Dependencies use exact ID/slot. Native resources have separate upstream grants/revoke, minimal env and host credential resolution.
 
-Typed images/embedded blobs become immutable media before text limits, with ordered index/dimensions/locator placeholders. Text/JSON/links never trigger downloads. Limits: 10 MiB/32 megapixels per image, 64 images/32 MiB per result, 48 MiB HTTP SSE and published 16 MiB stdio frames. Follow [media policy](computer-use-media.md). Post-call retention failure records confirmed completion/unavailable output, preserving retained attachments even after cancellation; never replay.
+Retain validated images/blobs before text limits with ordered dimensions/locators; text/JSON/links never download. Limits: 10 MiB/32 MP per image, 64 images/32 MiB result, 48 MiB SSE, 16 MiB stdio. See [media policy](computer-use-media.md). Retention failure records confirmed completion/unavailable output, keeps admitted attachments after cancellation and never replays.
 
 # Boundaries
 

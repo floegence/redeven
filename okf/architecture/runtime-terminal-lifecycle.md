@@ -11,9 +11,7 @@ Floeterm owns PTY/Ghostty VT, geometry/controller epoch, input encoding, history
 
 # Contract
 
-The runtime wraps `termgo.NewManager` so one terminal-go `SessionActor` owns each PTY, native Ghostty VT, canonical geometry, controller epoch, input encoding, semantic history, clear/reset, and atomic Presentation.
-
-Overflow fixtures may exceed the 8 MiB ring-buffer cap; they must recover the retained tail, preserve the stable renderer geometry after focus, and accept subsequent PTY input.
+Runtime wraps `termgo.NewManager` with one `SessionActor` per PTY. Beyond the 8 MiB ring cap, fixtures must recover retained tail, preserve focused geometry and accept subsequent input.
 
 ## Terminal startup and warmup
 Env App hydrates one terminal session catalog after protocol connection, environment readiness, and process permission. The catalog owns canonical session metadata, notification convergence, connection epoch, permission clearing, stale-on-disconnect state, and bounded early latest values.
@@ -21,12 +19,10 @@ Env App hydrates one terminal session catalog after protocol connection, environ
 Diagnostics retain aggregate phase and field-presence facts only and never record session identifiers, paths, remote identity, commands, or terminal content.
 
 ## Attachment recovery presentation
-The product adapter classifies explicit protocol disconnect/cancellation and published session closed/going-away/liveness/timeout errors as recoverable attachment exits. The existing bounded attachment retry preserves the terminal view and PTY identity without replaying input. Product interaction queues capture the current attachment epoch; pending input and late failures from a replaced attachment cannot affect the recovered session. Session-not-found closes the corresponding view; unclassified, rejected-stream, permission and protocol failures stay blocking and cancel pending retries. Floeterm remains the live attachment, geometry and controller owner.
+Bounded attachment retry handles explicit disconnect/cancel and published closed/going-away/liveness/timeout without replacing view/PTY or replaying input. Epochs fence stale input and errors. Not-found closes the exact view; unclassified, rejected-stream, permission and protocol errors block and cancel retry. Floeterm owns live attachment and controller.
 
 ## Native history budgets
-Runtime persists `terminal_history_retention` with nullable `max_lines`/`max_bytes` safe nonnegative integers and applies those defaults before terminal readiness. Published terminal-go owns validation, native limit application, pruning, snapshot invalidation and atomic Presentation. Defaults affect only subsequently created sessions; existing sessions are never silently reconfigured.
-
-Session application reuses shell/container permission and ownership checks, is principal-bound, does not transfer controller ownership, and rejects stale attachments. Limits preserve process, live screen, geometry and content epoch, while invalidating historical snapshots through the upstream history epoch. No local implementation of terminal retention or RPC retry is introduced.
+Persist `terminal_history_retention` defaults before readiness: nullable `max_lines`/`max_bytes` safe nonnegative integers, only for new sessions. Explicit application uses existing shell/container authority, binds principal and rejects stale attachments without transferring control. Terminal-go validates/applies limits and prunes history, invalidating snapshots through the history epoch while preserving process/screen/geometry/content epoch. No local retention or RPC retry.
 
 Production initializes shell integration through published Floeterm directory injection at StateDir/cache/terminal/shell-init. Terminal state and group/view records remain under apps/terminal; no production initialization path derives from launcher cwd or the OS-wide cache.
 

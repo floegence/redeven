@@ -12,35 +12,17 @@ Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floet
 
 # Contract
 
-Floe Select sizes option popups to their content, bounded by the trigger width and viewport. Floe SegmentedControl owns the moving selected face, perceptible travel, production-safe CSS time units, interrupted reversal, stationary contrasting ink and one shared native/painted label slot for compact icon-only presentation. Host container queries own the breakpoint; products do not target decorative ink internals. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.
+Published Floe Select sizes by content within trigger/viewport bounds. SegmentedControl owns motion, reversible selected face, stationary contrast and one native/painted label slot; host supplies local breakpoint. Do not target decorative ink. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.
 
 ## Mechanism
 
-CodeSpace, Web Service and service-template catalog modules own their styles.
-Vite loads feature styles with their lazy page chunks. Resource presentation
-components import their shared header stylesheet; the root stylesheet does not
-duplicate these imports. Every document retains the enforced 122 KiB gzip
-initial CSS budget, including Desktop development builds.
+CodeSpace, Web Service and templates load feature CSS with Vite lazy chunks. Shared headers import their own sheet; no duplicate root import. Enforce 122 KiB gzip initial CSS in every document, including Desktop dev.
 
-Floe owns strict target-based context-source capture, retained reading selection, compact contributed menu icons and composable PromptCard toolbar actions. Secondary-pointer menus, including Monaco Shadow DOM actions, preserve prompt drafts. Monaco reads its model selection before contributing contextual actions. Redeven supplies semantic readers and screenshot authorization. Boot forwards the declared response-header allowlist; Redeven declares its attachment staging capability header without changing protocol validation.
+Floe owns exact-source context capture, selection, menu icons and PromptCard actions. Secondary pointer/Monaco Shadow DOM actions retain drafts and read model selection. Redeven owns semantic readers/screenshot authorization and declares upload staging response header; boot forwards allowed headers without relaxing protocol.
 
-Floe owns logical-edge anchored-panel alignment and surface clamping. Dropdown collision checks use the full layout size projected through the containing surface, independent of the menu's entry scale; viewport and scaled Workbench menus stay bounded through motion. Flower opts into start alignment for a stable model picker.
+Floe owns anchored logical edges and clamping based on full projected layout, not entry scale. Flower model picker aligns start. Public Activity/Dock button refs, keyed sorting, overflow-to-canvas thresholds/interruption and placement motion are upstream; Redeven owns pins/preferences and binds click/hover/keyboard without DOM inspection.
 
-Activity items and Workbench Dock actions expose their mounted button reference through Floe. Floe also owns keyed bar identity, pointer/keyboard sorting, interruptible placement motion and the Dock customization catalog/overflow contract, including thresholded overflow-to-canvas gestures with interruption reasons; Redeven owns localized pin policy and persisted layout preferences. Redeven binds plugin hover/keyboard preview to that public lifecycle and owns click navigation; it never discovers triggers through Dock DOM internals.
-
-Floe owns loading icons, intrinsic localized label space, persistent feedback and resolved inline-media viewports; see [layout stability](../ui/page-loading-continuity.md#asynchronous-layout).
-
-Floe owns progress-shimmer paint scheduling during drag and resize. Hosts consume
-its published CSS and shared interaction marker; they do not copy its animation
-implementation or suppress model output to keep input responsive.
-
-Core supplies Host Applications' remote pointer/input controllers with render-independent bounded motion and explicit local text composition.
-
-The published image-annotation entry owns immutable image coordinates, keyboard/region editing, zoom/pan and identical PNG overlays. Redeven owns preview capture, draft identity and comment submission.
-
-Core CodeEditor observes option changes across asynchronous initialization without replacing the editor or model. Redeven supplies a definite host height and explicit permission-derived read-only admission for embedded lifecycle scripts.
-
-[Flower citations](../ui/flower-citations.md#inline-code-references) owns citation presentation and browser acceptance.
+Floe owns feedback geometry, loading/media viewports ([stability](../ui/page-loading-continuity.md#asynchronous-layout)) and shimmer scheduling during drag/resize. Use released CSS/interaction marker without suppressing output. Core remote input batches bounded motion/text composition. Published image annotation owns immutable coordinates/edit/zoom and identical PNG overlays; product captures and submits drafts. Core CodeEditor updates options across init without replacing model; host supplies definite height and live permission-derived read-only. [Citations](../ui/flower-citations.md#inline-code-references) owns presentation/acceptance.
 
 # Boundaries
 

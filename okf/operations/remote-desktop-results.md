@@ -16,7 +16,7 @@ Published office,reconnect,physical-lock and capture-format runs have separate s
 
 # Evidence
 
-Native0.22.6–7 Mac/X11 office/recovery passed alongside low FPS,slow input,KEYFRAME_REQUIRED/reconnect failures;Wayland loss required fresh Portal,acoustics/udesk24 performance unqualified.0.22.10/Floe0.81.6 improved paired X11 tails but initial NVENC SPS failed;no photons/parity.0.22.32–34 physical udesk26/Orange lock/Unicode/generation passed,receipt/cursor/DRM regressions/tails remained;unpaired cursor cannot claim70% gain. Orange AFBC repair retained strict format/grant rules;5Hz lock contribution unmeasured. October11 actual Desktop/Env ten socket recoveries passed;wrong password stayed locked,black-lock intervals/real IME/complete Orange/parity unqualified.0.22.37 release/Viewer passed but missing MPP blocked setup;idle/SSH failures/tails remained. October17 consumer7230cf1ae40316efed23c6ff572d03656aded6cc,native0.23.3/Swift0.22.27 qualified named pixels/input;Portal repair0.23.4 followed unpublished failed candidates,excluding audio/latency/hotplug/first TCC.
+Native 0.22.6–7 passed Mac/X11 office/recovery but retained low FPS, input and keyframe/reconnect failures; live Wayland needed fresh Portal. 0.22.10/Floe 0.81.6 improved X11 tails after an NVENC SPS failure. 0.22.32–34 passed named udesk26/Orange lock and input cases, not receipt/cursor/DRM tails or cursor gain; AFBC kept strict grants. October 11: ten Desktop/Env reconnects; wrong password stayed locked, black-lock/IME/Orange incomplete. 0.22.37: MPP setup block and idle/SSH failures. October 17 (`7230cf1ae`, native 0.23.3/Swift 0.22.27) proved named pixels/input only. Portal 0.23.4 followed failed candidates; no audio, latency, hotplug or first TCC claim.
 
 # Boundaries
 

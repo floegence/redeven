@@ -16,12 +16,7 @@ Observations include `semantic_schema_version: 2`, `document_id`, `roots`, `node
 
 References still require document revision and fresh DOM/AX identity validation.
 
-`children_truncated` marks exported nodes with omitted descendants, including Runtime byte pruning. It is not evidence of empty rows or virtualization. Agents can read a row or table subtree through `root_ref`; completeness claims require checking the returned truncation facts.
-
-Single-node reads use the same bounded observation path on browser, macOS and
-Linux. child_refs only links returned nodes; an omitted child is not an empty
-subtree. Native child-list read failures stop observation rather than becoming
-empty arrays.
+`children_truncated` marks omitted descendants, including byte pruning, not emptiness or virtualization. Use `root_ref` for row/table subtrees and check truncation before claiming completeness. Single-node reads share adapter bounds; `child_refs` links only returned nodes. Native child-list failure stops observation, never becomes an empty array.
 
 Name, description and string value have a 2,000 Unicode code-point budget.
 name_truncated, description_truncated and value_truncated are true only when
@@ -30,19 +25,11 @@ omitted nodes. Runtime validates these flags and preserves them in compact,
 detailed and single-node output; model-facing selection, snapshot and node use canonical role while preserving platform_role. A detailed read does not remove field limits.
 Browser query items also carry name_truncated when needed.
 
-References compare the full native name through a bounded SHA-256 digest, never
-the displayed prefix. Changed names receive different tokens so a fresh observation
-cannot rebind an old reference. Browser collection cursors include complete-name digests
-for every match, including items outside the current page. The existing reference
-table and cursor owner remain authoritative; no additional lifecycle or replay
-state exists. A failed or malformed DOM/AX identity read is observation-unavailable,
-not proof of a stale reference. Preserve the observed token and sanitized protocol
-method/code, reject input before dispatch, and require successful validation on a
-later explicit call. Only confirmed identity changes invalidate the token. Semantic selectors match full names, including on native adapters.
+Selectors use full names on every adapter. References compare full-name SHA-256, never displayed prefixes; changed names cannot rebind tokens. Collection cursors digest every match, including other pages. Keep one table/cursor owner. Failed/malformed DOM/AX identity reads preserve token and sanitized method/code, reject input before dispatch and require explicit fresh validation. Only confirmed changes invalidate tokens.
 
 Both directions of every parent/child edge must agree. An observation describes the bounded returned tree, not an exhaustive view of every application node.
 
-Browser document_id describes the page sample revision across reads. Each source-backed node/query item exposes frame_id and frame_document_id for its actual frame lifetime. A table result carries that provenance once at its root; its rows and cells belong to the same frame. An unrelated iframe replacement may advance document_id without changing a main-frame ref or frame_document_id. Ref validation remains owned by the existing frame/document records. Text-tree frame_document_id inherits like frame_id; frame_document_absent explicitly clears inheritance.
+Browser `document_id` is page-wide; source nodes/query items expose actual `frame_id` and `frame_document_id`, once at the root for tables. Unrelated iframe replacement may advance the page revision without changing main-frame refs. Existing frame/document records validate refs. Text trees inherit frame IDs unless `frame_document_absent` clears document inheritance.
 
 ## Roles, states and relationships
 One Runtime alias inventory owns normalization and canonical selector expansion.

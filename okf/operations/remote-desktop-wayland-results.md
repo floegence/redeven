@@ -16,7 +16,7 @@ Live GNOME,installed native and synthetic PipeWire qualify different paths. Reta
 
 # Evidence
 
-GNOME46/udesk24/native0.22.7 office/recovery passed,but1080/1440p~27/23FPS/raw32 failed55FPS/repetition/motion;DMA-BUF failed without fallback. MemFd layout repair passed deterministic bounds/cleanup,then fresh Portal consent timeout left live/release unqualified.0.22.12 synthetic damage/cursor proved nonblocking replies/post-gap recovery;HOST_CONSENT_TIMEOUT blocked live timing.0.22.14 pools36tests/synthetic1440p60~47–48→59.90FPS,release37320233514 passed architecture/format checks,not live GNOME/input. Private task-evidence directories retain remote-desktop-20261001,wayland-buffer-layout-20261005,desktop-cursor-ownership-20261005.
+GNOME 46/udesk24/native 0.22.7 passed office/recovery, not 55 FPS/repetition/motion (1080/1440p ~27/23 FPS; raw 32). DMA-BUF failed without fallback. MemFd bounds/cleanup passed but fresh Portal timed out. 0.22.12 synthetic damage/cursor passed nonblocking/post-gap recovery; `HOST_CONSENT_TIMEOUT` blocked live timing. 0.22.14 passed 36 tests, synthetic 1440p60 (~47–48 to 59.90 FPS) and release 37320233514 checks, not live GNOME/input. Git retains private artifact locations.
 
 # Boundaries
 

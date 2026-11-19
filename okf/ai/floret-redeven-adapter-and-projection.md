@@ -15,61 +15,20 @@ Redeven authorizes ownership/resources and maps typed Floret views, updates, fai
 [Goals](flower-goals.md) use the optional public controller; ordinary executable items retain strict identity.
 
 ## Observation
-Floret supplies ThreadFactsSource, ThreadWindowSource and canonical body readers. v7.87.4 includes bounded text, lazy fields, startup reuse and single-mutation title summaries from <=16 KiB canonical prefix, without detail/index writes. Blank-module adoption verifies released historical continuation/restart. Floret alone owns cadence, versions, buffers, Activity reduction and reads.
 
-Recheck endpoint/user/namespace each read. Client locators grant no authority. Only Floret synthesizes historical zero-byte Activity defaults on explicit expansion.
+Floret provides ThreadFactsSource, ThreadWindowSource and canonical body readers. v7.87.4 owns bounded/lazy text, startup reuse and single-mutation titles from at most 16 KiB canonical prefix without detail/index writes. Blank-module adoption checks historical reopen/continuation. v7.106.2 retires old-interest resident/deferred detail while preserving ordered semantics and explicit baselines; no host compensating diffs/reads/subscription or persistence. Historical zero-byte Activity defaults come from Floret only on expansion.
 
-Published Floret v7.106.2 retires old-interest resident and deferred detail
-consistently, preserving ordered semantic components and accepted explicit
-baselines. The adapter consumes this owner contract without compensating diffs,
-extra subscriptions, canonical reads or observer persistence.
-
-Workspace facts preserve equal sidebar cache identity. Each observer has two cancellable slots: conversation and child. Off-window Computer assistance uses server-only canonical evidence, excluded from bounded response. [Live delivery](../ui/flower-live-timeline.md) and [qualification](../operations/flower-live-queue-performance.md#contract) own details. No schema/migration change.
+Reauthorize endpoint/user/namespace; locators grant nothing. Equal sidebar facts retain cache identity. Two cancellable slots per observer: conversation and child. Off-window Computer assistance uses server-only evidence. [Live delivery](../ui/flower-live-timeline.md) and [qualification](../operations/flower-live-queue-performance.md#contract) own budgets and transport; no schema change.
 
 ## Model result and UI
-Published Floret v7.113.0 retains large model tool results in a structured
-`result` with separate `status` and `retained_output` metadata. The original
-JSON types and complete content remain intact; the archive reference never
-authorizes execution or retry. Provider-boundary tests assert this envelope
-and the unchanged underlying result through Retry and restart.
 
-Published Floret v7.112.0 owns full-output plans, head/tail projection and retained
-sources. Flower captures privacy-processed results before display-only pruning,
-including patch mutations, then budgets generic valid JSON envelopes to 8,000
-UTF-8 bytes with both ends and an explicit omitted-middle marker. Structured
-status/error/outcome stay outside preview text. JSON escaping counts toward the
-budget. Specialized file pagination, Computer/media, complete child reports and
-plugin identity/readiness retain their typed boundaries. Never slice encoded
-JSON a second time. Content loss does not invite replay or confirmation.
+Floret v7.113.0 retains structured `result` with independent `status` and `retained_output`, preserving original types/full bytes through Retry/restart. v7.112.0 owns full-output/head-tail sources. Capture privacy-processed content before UI pruning; generic valid JSON fits 8,000 UTF-8 bytes including escaping and omitted-middle marker. Keep typed status/outcome outside preview and specialized file, Computer/media, child/plugin contracts. Never slice encoded JSON or replay because of content loss.
 
-[Final encoder](../../internal/ai/tool_result_encoding.go) applies execution facts/content policy/JSON, then Text plus independent Decoder.UseNumber structured snapshot. Activity separately projects valid source; truncation cannot alter model content. Floret's uncertain-effect warning sits outside payload budget, preserving complete diagnostics through provider/restart/retry.
+[Final encoder](../../internal/ai/tool_result_encoding.go) applies execution facts/privacy/JSON, then Text plus `Decoder.UseNumber` snapshot. Activity projects separately. Floret uncertainty warning is outside payload budget. Encoding loss emits factual unavailable/error metadata separate from owner error, invocation, completed_actions, needs_observation and target. Preserve confirmed prefix/uncertain remainder; malformed metadata cannot reclassify. Empty prefix is not no effects; completion is not success. Model decides allowed observation; no retry/confirmation solely for encoding. Unsafe encoding failure is infrastructure failure. Canonical questions retain answer/cancel across restart.
 
-Optional encoding loss emits factual error and continues provider loop, never soliciting human confirmation merely for possible mutation. Preserve result_unavailable/result_error_code separately from original owner error, invocation ID, completed_actions, needs_observation and target, including confirmed prefix/uncertain remainder. Malformed metadata cannot replace classification. Empty prefix proves no absence of effects; invocation completion is not task success. Model chooses authorized observation/work; never replay tools. Actual interactions/cancellation/dispatch/uncertainty retain authority; failure to encode safe result is infrastructure failure. Persisted questions keep canonical answer/cancel after restart, without host migration/auto-answer.
+Floret v7.108.2 supplies `user_ask` through `runtime.CoreControlDefinitions()`; no alternate schema or model-only `open_subagent`. Omit `reason_code`, `required_from_user`, `choices_exhaustive`, constant choice `kind`. Require evidence array (may be empty); Computer help binds actual same-turn call/target. Keep IDs, secret/custom answers and hints. Floret owns released definitions/arguments/pending normalization, including historical select; absence stays absent. UI derives discriminator. Current write/select_or_write always supports custom text; ordinary InputRequired remains separate. `request_key` is browser-send idempotency, not invocation identity.
 
-Published Floret v7.108.2 owns the model-visible `user_ask` schema and field guidance. Flower
-capability definitions consume `runtime.CoreControlDefinitions()` with the selected
-public built-in names;
-there is no alternate product schema or model-only `open_subagent` choice field.
-Guidance for input modes, evidence and Goal operations belongs upstream. Final
-HTTP request tests cover control guidance, interaction continuation and provider
-adapters; local definition tests alone cannot prove what the model receives.
-
-The compact model contract omits `reason_code`, `required_from_user`,
-`choices_exhaustive` and constant choice `kind`. Evidence references remain
-required (an empty array is valid); Computer assistance resolves an actual
-same-Turn tool call and target, never a guessed latest failure. Stable question
-and choice IDs, secret input, custom answers and display hints remain available.
-Released v7 arguments, frozen definitions and pending presentations remain owned
-and validated by Floret; absent metadata stays absent, without host defaults or
-history rewrites. The browser derives its own choice-rendering discriminator.
-
-Final HTTP definition budgets cover OpenAI strict and DeepSeek non-strict forms
-across six capability surfaces. Published-runtime fixtures, structured-input and
-browser regressions cover compact presentation, selected/custom answers, draft
-continuity and secret input. Computer takeover tests cover restart and return
-without replaying the blocked action.
-
-request_key remains send idempotency for transient browser outbox, not invocation identity. user_ask supports write and select_or_write; fixed choices always include custom text even without write_label. Floret normalizes historical select; ordinary InputRequired is separate. No product compatibility path.
+Final HTTP fixtures check OpenAI strict and DeepSeek non-strict controls across six surfaces, guidance/continuation and compact/secret answers. Local schemas alone prove no provider payload. Computer takeover restart/return tests forbid replay.
 
 # Boundaries
 

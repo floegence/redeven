@@ -12,24 +12,18 @@ One target-bound settings session owns connection/access drafts and immediate op
 # Contract
 
 ## Settings session
-- Each opening owns committed connection baseline/draft and lazy access baseline/draft. Health refresh preserves running summary, connection nodes, expanded listeners, address filters, selection, scroll and QR panels; never reload access/certificate/security configuration.
-- Save invalidates older reads. Late failure from a closed opening becomes a notification, never an error in the next editor. Access opens current-connection/browser/sign-in/HTTPS tasks; recovery-pending protection must be restored before changing it.
+
+Each opening owns connection baseline/draft and lazy access baseline/draft. Health refresh retains running facts, nodes, listeners, filters/selection/scroll and QR, never reloads access/security config. Save fences old reads; late closed-session failures notify without affecting new editor. Access groups current connection/browser/sign-in/HTTPS; restore recovery-pending protection first.
 
 ## Presentation
-- Welcome shares the Env settings category-header structure, continuous surface, compact appearance picker and language row. Category selection has no left rail or empty group heading; Flower feedback stays beside Models. Backdrop/Escape/X close through the existing session. Native target binding and connection drafts remain unchanged.
-- Embed the canonical connection/access editor in the global [Settings host](../ui/runtime-settings.md#host-and-destinations); its standalone fallback retains the 50rem by 44.375rem cap. Global host dimensions are independent of category content. Tabs/loading/disclosures cannot recenter it or move actions. Use one Current connection card with aligned, selectable, wrapping text/diagnostics/paths/addresses.
-- Browser scope, sign-in and certificate tasks share rows, meaningful icons and published outline controls with borders/hover/focus. Preserve specialized QR/recovery-code geometry. Removal drafts cannot look committed; review never shows passwords. Separate footer feedback/actions. Floe owns focus trapping, nested Escape, restoration, variants and forced colors.
-- SSH destination fills the adjacent control column in creation/settings. Loading/cached-host failure uses its trailing inset, preserving width/draft/focus; idle indicators take no external column or input clicks.
-- Environment inventory uses one published rounded SettingsList with divided full-row actions, platform identity and chevrons. Text, numeric and authentication selectors share both edges and height; switches keep intrinsic size. Authentication uses the published lifetime-gated select to fit long translations. Narrow editors stack without remounting drafts.
-- Access steps place equal flexible connectors after non-final labels; narrow layouts stack aligned badges without horizontal connectors. Floe owns modal presence and 200ms tab underline; retained exit never blanks the panel.
+
+Welcome shares Env's compact continuous settings, theme/language and adjacent model feedback. No left rail/empty heading. Backdrop/Escape/X use current session. Embed canonical editor in [global host](../ui/runtime-settings.md#host-and-destinations); standalone caps 50 rem × 44.375 rem. Tabs/loading/disclosure never recenter. One Current connection card with aligned wrapping selectable facts.
+
+Browser/sign-in/certificate rows share published outline controls, not QR/recovery-code geometry. Removal draft isn't committed; never show passwords. Separate footer actions/feedback. Floe owns focus/Escape and forced colors. SSH destination fills column, loading/failure uses trailing inset without moving or intercepting input. Inventory uses divided full-row SettingsList with platform/chevron. Align field edges/heights, intrinsic switches and lifetime-gated auth select. Narrow stacks without remount. Access steps use flexible connectors, omitted when stacked; tab underline 200 ms and retained exit.
 
 ## Connection facts
-Observations preserve host/container namespaces; failures prove no exit. Explicit Stop clears addresses. Presentation never chooses transport.
 
-- Name the selected Environment before addresses. Never substitute SSH aliases for URL hosts or rely on WSL localhost forwarding. Address count cannot resize settings/move the footer.
-- Internal browser access aligns label with one expandable scope/count summary, stacking narrowly. Avoid duplicate scope paragraphs/disclosure labels. Preserve expansion on refresh and show total/filtered counts; environment-only addresses have no browser/copy/share actions.
-- Gateway cards retain explicit URL/local/SSH/container transport without Runtime lifecycle authority. Display, clipboard and QR exclude tokens/private loopback credentials.
-- Public addresses are independent of private management. Saved bind/protocol/port/password/certificate changes apply next start; drafts cannot synthesize current URLs. Failed writes preserve password verifier and report failure.
+Preserve namespaces; failure proves no exit, explicit Stop clears addresses. Name Environment before URLs; no SSH alias/WSL localhost guesses. Address counts cannot resize host. Browser disclosure shows scope/filtered and total counts, preserves expansion, excludes copy/share/access for environment-only routes. Gateway display/clipboard/QR omit secrets; routes confer no lifecycle authority. Public access is separate. Bind/protocol/port/password/cert changes apply at next start; draft does not invent URL; failure preserves verifier.
 
 # Boundaries
 
