@@ -77,6 +77,16 @@ func (s *Service) pluginThreadCatalog(ctx context.Context, meta *session.Meta, b
 			return nil, err
 		}
 		for _, c := range own {
+			if c.ThreadID == "" || c.Lifecycle != "active" {
+				continue
+			}
+			settings, err := s.threadsDB.GetThreadSettings(ctx, owner.Environment, c.ThreadID)
+			if err != nil {
+				return nil, err
+			}
+			if settings == nil || settings.NamespacePublicID != meta.NamespacePublicID {
+				continue
+			}
 			if s.temporaryParent != nil && in.Agent != "" {
 				var prefs pluginConversationPreferences
 				if err := decodePluginFlowerJSON(c.Creation, &prefs); err != nil {
@@ -86,9 +96,7 @@ func (s *Service) pluginThreadCatalog(ctx context.Context, meta *session.Meta, b
 					continue
 				}
 			}
-			if c.ThreadID != "" && c.Lifecycle == "active" {
-				add(c.ThreadID, c.ID, "binding")
-			}
+			add(c.ThreadID, c.ID, "binding")
 		}
 	}
 	if s.temporaryParent == nil && in.Agent != "binding" {

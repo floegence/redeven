@@ -108,4 +108,16 @@ func TestPluginSelectedHistoryRequiresCurrentExactGrant(t *testing.T) {
 	if _, err = call("history", map[string]any{"conversation_id": replacement.ID}, capability.EffectRead); err != nil {
 		t.Fatal(err)
 	}
+	other := *meta
+	other.NamespacePublicID += "-other"
+	foreign, _, err := s.OpenPluginConversation(ctx, &other, owner, b.ID, "foreign", "Private in another namespace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := call("locate", map[string]any{"id": foreign.ID}, capability.EffectRead); !errors.Is(err, pluginflower.ErrUnavailable) {
+		t.Fatalf("located cross-namespace private conversation: %v", err)
+	}
+	if rows := list(); len(rows) != 1 || rows[0].ID != replacement.ID {
+		t.Fatalf("foreign namespace appeared in library: %+v", rows)
+	}
 }

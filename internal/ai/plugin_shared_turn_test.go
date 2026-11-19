@@ -101,6 +101,11 @@ func TestNativeAndPluginShareHistoryButNotExecutionAuthority(t *testing.T) {
 			if p.Text == nil || *p.Text != "public reply" {
 				t.Fatalf("reply: %+v", p)
 			}
+			alias := pluginflower.Conversation{BindingID: b.ID, ID: "pfs_selection", ThreadID: ordinary.ThreadID}
+			same, e := s.originalPluginSendResult(ctx, alias, pluginReplyInput{RequestID: "once"})
+			if e != nil || same.Text == nil || *same.Text != *p.Text {
+				t.Fatalf("one thread acquired a second send identity: %+v %v", same, e)
+			}
 			break
 		}
 		if p.State == "failed" || ctx.Err() != nil {

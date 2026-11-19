@@ -409,11 +409,19 @@ func pluginFlowerRequestKey(binding, conversation, operation, request string) st
 	return "plugin-" + hex.EncodeToString(digest[:])
 }
 
+func pluginConversationCommandKey(c pluginflower.Conversation, operation, request string) string {
+	id := c.ID
+	if strings.HasPrefix(id, "pfs_") {
+		id = c.ThreadID
+	} // A selection is a grant, not a second conversation.
+	return pluginFlowerRequestKey(c.BindingID, id, operation, request)
+}
+
 func (s *Service) sendPluginConversation(ctx context.Context, meta *session.Meta, c pluginflower.Conversation, request, text, model, effort string) (PluginFlowerReceipt, error) {
 	a := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
 	a.Selection = &pluginSendSelection{Model: model, Effort: effort}
 	ctx = context.WithValue(ctx, pluginFlowerInvocationKey{}, a)
-	key := pluginFlowerRequestKey(c.BindingID, c.ID, "send", request)
+	key := pluginConversationCommandKey(c, "send", request)
 	out, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: c.ThreadID, ClientRequestID: key, Model: model, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevel(effort)}}, Input: RunInput{Text: text}, StorageGeneration: s.StorageGeneration()})
 	if err != nil {
 		return PluginFlowerReceipt{}, err
@@ -441,7 +449,7 @@ func (s *Service) cancelOriginalPluginSend(ctx context.Context, meta *session.Me
 	if view == nil {
 		return pluginflower.ErrConflict
 	}
-	key := pluginFlowerRequestKey(c.BindingID, c.ID, "send", request)
+	key := pluginConversationCommandKey(c, "send", request)
 	if queued, ok := queuedInputFor(*view, key); ok {
 		_, err := s.TakeBackQueuedInput(ctx, meta, c.ThreadID, queued.ID, queuedInputFingerprint(queued.Input))
 		return err
@@ -456,7 +464,7 @@ func (s *Service) cancelOriginalPluginSend(ctx context.Context, meta *session.Me
 		if view.TurnID != turn.TurnID || view.RunID != turn.RunID || turn.RunID == "" {
 			return pluginflower.ErrConflict
 		}
-		_, err = s.threadRuntime.Cancel(ctx, flruntime.CancelInput{ThreadID: view.ThreadID, ExpectedTurnID: turn.TurnID, ExpectedRunID: turn.RunID, RequestKey: flruntime.RequestKey(pluginFlowerRequestKey(c.BindingID, c.ID, "cancel_send", request)), Mode: flruntime.CancelModeGraceful, IncludeDescendants: true})
+		_, err = s.threadRuntime.Cancel(ctx, flruntime.CancelInput{ThreadID: view.ThreadID, ExpectedTurnID: turn.TurnID, ExpectedRunID: turn.RunID, RequestKey: flruntime.RequestKey(pluginConversationCommandKey(c, "cancel_send", request)), Mode: flruntime.CancelModeGraceful, IncludeDescendants: true})
 		return err
 	}
 	return pluginflower.ErrConflict
@@ -535,7 +543,7 @@ func (s *Service) pluginFlowerRequestView(ctx context.Context, c pluginflower.Co
 	if !ok {
 		return out, nil, errors.New("canonical send lookup is unavailable")
 	}
-	key := pluginFlowerRequestKey(c.BindingID, c.ID, "send", requestID)
+	key := pluginConversationCommandKey(c, "send", requestID)
 	disposition, found, err := reader.LookupSendState(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(c.ThreadID), RequestKey: flruntime.RequestKey(key)})
 	if err != nil || !found {
 		return out, nil, err
