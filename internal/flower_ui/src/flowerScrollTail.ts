@@ -48,7 +48,7 @@ export type FlowerScrollTailControllerOptions = Readonly<{
   requestAnimationFrame: (callback: FrameRequestCallback) => number;
   cancelAnimationFrame: (handle: number) => void;
   onUserInteraction?: () => void;
-  onScrollIntent?: (direction: 'before' | 'after') => void;
+  onScrollIntent?: (direction: 'before' | 'after', pixels?: number) => void;
   onLayout?: () => void;
   onViewportResize?: (viewport: HTMLDivElement) => void;
 }>;
@@ -599,7 +599,7 @@ export function createFlowerScrollTailController(
       input.moved ||= moved;
       if (moved) {
         direction = delta < 0 ? 'before' : 'after';
-        options.onScrollIntent?.(direction);
+        options.onScrollIntent?.(direction, delta);
         const current = gesture();
         if (current) current.scrolled = true;
         if (delta < 0) stopFollowing();

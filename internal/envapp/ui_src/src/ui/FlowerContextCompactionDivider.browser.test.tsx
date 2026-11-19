@@ -14,6 +14,10 @@ import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import type { EnvAppTranslationKey } from './i18n';
 
 let dispose: (() => void) | undefined;
+async function expectTooltipDismissed() {
+  expect(document.querySelector('[role="tooltip"]:not([inert])')).toBeNull();
+  await expect.poll(() => document.querySelector('[role="tooltip"]')).toBeNull();
+}
 afterEach(() => { dispose?.(); dispose = undefined; document.body.replaceChildren(); document.documentElement.classList.remove('dark', 'light'); });
 
 it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and dismissible on a narrow screen in %s', async locale => {
@@ -48,12 +52,12 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   expect(getComputedStyle(tooltip).whiteSpace).toBe('pre-wrap');
   trigger.focus();
   await userEvent.keyboard('{Escape}');
-  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  await expectTooltipDismissed();
   expect(document.activeElement).toBe(trigger);
   await userEvent.click(trigger);
   expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
   host.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
-  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  await expectTooltipDismissed();
   if (locale === 'zh-CN') {
     trigger.focus(); trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await page.screenshot({ element: host, path: '__screenshots__/flower-compaction-concise-estimate.png' });
@@ -103,11 +107,11 @@ it('uses the local floating layer inside a transformed Workbench and stays dismi
   window.dispatchEvent(new Event('resize'));
   await expect.poll(() => tooltip.getBoundingClientRect().left).toBeLessThan(before);
   await userEvent.keyboard('{Tab}');
-  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  await expectTooltipDismissed();
   expect(document.activeElement?.textContent).toBe('After compaction');
   trigger.focus();
   await userEvent.keyboard('{Escape}');
-  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  await expectTooltipDismissed();
   expect(document.activeElement).toBe(trigger);
 });
 
@@ -187,7 +191,7 @@ it.each(['light', 'dark'])('keeps a long error readable below a top-edge trigger
   window.getSelection()?.removeAllRanges();
   await page.screenshot({ element: host, path: '__screenshots__/flower-compaction-error-' + theme + '.png' });
   await userEvent.keyboard('{Escape}');
-  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  await expectTooltipDismissed();
   await userEvent.hover(trigger);
   expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
   await userEvent.unhover(trigger);
@@ -247,7 +251,7 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('explains byte capacity without cl
   expect(tooltip.getBoundingClientRect().right).toBeLessThanOrEqual(360);
   expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(640);
   await userEvent.keyboard('{Escape}');
-  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  await expectTooltipDismissed();
 });
 
 it.each(['en-US', 'zh-CN', 'de-DE'] as const)('explains image capacity without clipping on a narrow screen in %s', async locale => {
@@ -276,5 +280,5 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('explains image capacity without c
   expect(tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(640);
   if (locale === 'zh-CN') await page.screenshot({ element: host, path: '__screenshots__/flower-image-capacity-recovery.png' });
   await userEvent.keyboard('{Escape}');
-  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  await expectTooltipDismissed();
 });

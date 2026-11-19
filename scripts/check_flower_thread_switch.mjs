@@ -53,13 +53,56 @@ await session.run(async () => {
  const require = createRequire(path.join(root, 'internal/envapp/ui_src/package.json'));
  const desktop = createRequire(path.join(root, 'desktop/package.json'));
  const { _electron: electron } = require('playwright');
+ const electronLaunch = performance.now();
  const application = await session.launchElectron(electron, { executablePath: desktop('electron'), args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=long-thread-gate'],
   env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: info.url + '/?cpu=1&edit-reads=1&thread=' } });
  const page = await application.firstWindow();
  const ids = argument('threads')?.split(',') ?? [info.thread, info.control];
  assert.ok(ids.length >= 2 && ids.every(Boolean));
+ await page.locator('[data-thread-id=' + JSON.stringify(ids[0]) + '] .flower-thread-card-select-button').waitFor({ state: 'visible' });
+ const electronToSidebarMs = performance.now() - electronLaunch;
  const report = { source, sourceDirty, upstream: execFileSync('go', ['list', '-m', '-f', '{{.Version}}', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }).trim(), manifest, ...await collectThreadSwitch(page, ids) };
  report.acceptance = evaluateThreadSwitch(report);
+ report.electronToSidebarMs = electronToSidebarMs;
+ if (!external) {
+   assert.ok(Number.isFinite(report.samples[0].firstReplyMs), 'Cold synthetic long thread must present an actual visible reply');
+   await page.locator('[data-thread-id=' + JSON.stringify(ids[0]) + '] .flower-thread-card-select-button').click();
+   const viewport = page.locator('.flower-chat-transcript');
+   await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('[data-flower-message-role="assistant"]'), ids[0]);
+   let reads = 0;
+   await page.route(url => url.pathname === '/fixture' && url.searchParams.get('op') === 'history', async route => {
+     reads++;
+     await new Promise(resolve => setTimeout(resolve, 150));
+     await route.continue();
+   });
+   await viewport.evaluate(element => {
+     const audit = window.readingAudit = { active: true, frames: 0, blank: 0, loading: 0, ids: new Set() };
+     const sample = () => {
+       if (!audit.active) return;
+       const bounds = element.getBoundingClientRect();
+       const rows = [...element.querySelectorAll('[data-flower-message-id]')].filter(row => {
+         const box = row.getBoundingClientRect();
+         return box.height > 0 && box.top < bounds.bottom && box.bottom > bounds.top && row.checkVisibility({ visibilityProperty: true });
+       });
+       audit.frames++; if (!rows.length) audit.blank++;
+       for (const row of rows) audit.ids.add(row.dataset.flowerMessageId);
+       if (element.closest('main')?.querySelector('.flower-history-loading-notice')?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) audit.loading++;
+       requestAnimationFrame(sample);
+     };
+     sample();
+   });
+   const box = await viewport.boundingBox();
+   await page.mouse.move(box.x + 16, box.y + box.height / 2);
+   for (let step = 0; step < 30; step++) await page.mouse.wheel(0, -180);
+   await page.waitForFunction(() => window.readingAudit.ids.size >= 8);
+   const beforeReturn = reads;
+   await page.locator('[data-flower-scroll-to-latest]').click();
+   await page.waitForFunction(() => { const viewport = document.querySelector('.flower-chat-transcript'); return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2; });
+   await page.waitForTimeout(300);
+   report.fling = await page.evaluate(() => { const audit = window.readingAudit; audit.active = false; return { frames: audit.frames, blankFrames: audit.blank, loadingFrames: audit.loading, distinct: audit.ids.size }; });
+   Object.assign(report.fling, { reads: beforeReturn, returnReads: reads - beforeReturn });
+   assert.ok(beforeReturn > 0 && !report.fling.blankFrames && !report.fling.returnReads, JSON.stringify(report.fling));
+ }
  await writeFile(output, JSON.stringify(report, null, 2));
  console.log(JSON.stringify({ evidence: output, ...report.acceptance }));
  assert.equal(report.acceptance.passed, true, report.acceptance.failures.join(', '));

@@ -21,11 +21,11 @@ const fullBody = (id: string): FlowerRuntimeCurrentItem => {
   return { ...item, text: 'Preview\n\n' + 'Complete historical paragraph.\n\n'.repeat(40) };
 };
 
-async function fixture(options: { delayedDetail?: boolean; delayedBodies?: boolean; failBody?: boolean; empty?: boolean; failDetail?: boolean; settled?: boolean; fullText?: boolean; count?: number; activeTail?: boolean; startFromPeer?: boolean } = {}) {
+async function fixture(options: { delayedDetail?: boolean; delayedBodies?: boolean; failBody?: boolean; empty?: boolean; failDetail?: boolean; settled?: boolean; fullText?: boolean; completeTail?: boolean; count?: number; activeTail?: boolean; startFromPeer?: boolean } = {}) {
   await page.viewport(1280, 900);
   const target = thread({ thread_id: 'target', title: 'Target', messages: [] });
   const peer = thread({ thread_id: 'peer', title: 'Peer', messages: [{ id: 'peer-message', turn_id: 'peer-turn', role: 'assistant', content: 'Peer content', status: 'complete', created_at_ms: 1 }] });
-  const items = options.empty ? [] : options.fullText ? pendingItems.slice(-(options.count ?? 2)).map(item => fullBody(item.id)) : pendingItems;
+  const items = options.empty ? [] : options.fullText ? pendingItems.slice(-(options.count ?? 2)).map(item => fullBody(item.id)) : options.completeTail ? [...pendingItems.slice(0, -1), { ...pendingItems.at(-1)!, body: undefined, text: 'Verified latest reply' }] : pendingItems;
   const current: FlowerRuntimeCurrentView = { thread_id: 'target', view_version: 1, activity: 'idle', last_outcome: 'completed',
     ...(options.activeTail ? { activity: 'active' as const, turn_id: items.at(-1)!.turn_id, run_id: items.at(-1)!.run_id, run_progress: { phase: 'streaming' as const } } : {}),
     items, turns: options.settled ? items.map(item => ({
@@ -72,6 +72,18 @@ async function fixture(options: { delayedDetail?: boolean; delayedBodies?: boole
 }
 
 describe('Flower destination presentation', () => {
+  it('presents the verified latest reply while an earlier visible body is still in flight', async () => {
+    const { root, loadHistoryItem, bodies } = await fixture({ completeTail: true, delayedBodies: true });
+    try {
+      await waitFor(() => loadHistoryItem.mock.calls.length > 0);
+      await afterPaint();
+      const latest = root.querySelector<HTMLElement>('[data-flower-message-id="body-23"]')!;
+      expect(latest.textContent).toContain('Verified latest reply');
+      expect(latest.checkVisibility({ visibilityProperty: true })).toBe(true);
+      expect(bottomDistance(root)).toBeLessThanOrEqual(1);
+      expect(root.querySelector('.flower-thread-loading')).toBeNull();
+    } finally { for (const [id, body] of bodies) body.resolve(fullBody(id)); }
+  });
   it('reveals hydrated navigation with final geometry and no remaining height animation', async () => {
     const { root, bodies, loadHistoryItem } = await fixture({ delayedBodies: true, startFromPeer: true });
     await waitFor(() => loadHistoryItem.mock.calls.length === 2);

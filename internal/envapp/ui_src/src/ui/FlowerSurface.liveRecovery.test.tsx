@@ -18,7 +18,7 @@ import {
   waitFor,
 } from './FlowerSurface.navigation.testHarness';
 
-const syncFailure = 'Live updates stopped because data could not be read or applied. Displayed state may be outdated.';
+const syncFailure = 'Flower live updates require a matching app and runtime version.';
 const stopUnconfirmed = 'Stop status is unconfirmed. Resync before trying again.';
 
 function noticeMessage(notice: Element | null): string {
@@ -79,10 +79,9 @@ describe('parent event synchronization boundaries', () => {
     await waitFor(() => surface.textContent?.includes('Plan deploy') ?? false);
     const message = surface.querySelector('[data-flower-message-id]');
     broken.resolve();
-    await waitFor(() => Boolean(surface.querySelector('[data-flower-sync-state="failed"]')));
+    await waitFor(() => Boolean(surface.querySelector('[data-flower-sync-state="reconnecting"]')));
     expect(surface.querySelector('[data-flower-message-id]')).toBe(message);
     expect(surface.textContent).not.toContain(stopUnconfirmed);
-    (surface.querySelector('.flower-workspace-sync button') as HTMLButtonElement).click();
     await waitFor(() => connections === 2 && recoveredNotice(surface));
     expect(surface.textContent).toContain('Plan deploy');
     expect(launchTurn).not.toHaveBeenCalled();
@@ -119,8 +118,8 @@ describe('parent event synchronization boundaries', () => {
   });
 });
 
-function encodingFailure(): Error & { code: string } {
-  return Object.assign(new Error('internal encoding diagnostic'), { code: 'envelope_encoding_failed' });
+function protocolFailure(): Error & { code: string } {
+  return Object.assign(new Error('internal protocol diagnostic'), { code: 'flower_live_version_error' });
 }
 
 async function waitForAbort(input: FlowerLiveStreamConnectInput): Promise<void> {
@@ -140,7 +139,7 @@ function failedStream(summaries: readonly FlowerThreadSnapshot[]) {
     yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries };
     if (attempts.length === 1) {
       await firstFailure.promise;
-      throw encodingFailure();
+      throw protocolFailure();
     }
     await waitForAbort(input);
   });
@@ -195,7 +194,7 @@ describe('Flower workspace synchronization recovery', () => {
     await waitFor(() => Boolean(surface.querySelector('[data-flower-sync-state="failed"]')));
     const lane = surface.querySelector('.flower-workspace-sync')!;
     expect(lane.getAttribute('role')).toBe('alert');
-    expect(noticeMessage(lane)).toContain('Displayed state may be outdated');
+    expect(noticeMessage(lane)).toContain(syncFailure);
     expect(lane.querySelector('[data-flower-progress-kind]')).toBeNull();
     expect(lane.querySelector('[data-floe-progress-shimmer]')).toBeNull();
     const retry = lane.querySelector<HTMLButtonElement>('button')!;
@@ -307,7 +306,7 @@ describe('Flower workspace synchronization recovery', () => {
     expect(noticeMessage(surface.querySelector('.flower-workspace-sync'))).toContain(syncFailure);
     expect(surface.querySelector('.flower-sync-retry')?.textContent).toBe('Resync');
     expect(surface.querySelector('.flower-sync-retry')?.getAttribute('aria-disabled')).toBe('false');
-    expect(surface.textContent).not.toContain('internal encoding diagnostic');
+    expect(surface.textContent).not.toContain('internal protocol diagnostic');
 
     for (const selected of [first, second]) {
       await waitFor(() => Boolean(surface.querySelector(`[data-thread-id="${selected.thread_id}"] button`)));
@@ -466,7 +465,7 @@ describe('Flower workspace synchronization recovery', () => {
         yield { schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id,
           subagent_current: childCurrent('Previous server child version fifty', 50) };
         await failure.promise;
-        throw encodingFailure();
+        throw protocolFailure();
       }
       await waitForAbort(input);
     });

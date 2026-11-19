@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { historyFoldedNavigation, historyReadingKey, historyReadingRequest, HISTORY_READING_ITEMS, HISTORY_READING_BYTES, HISTORY_PAGE_ITEMS, historyReadingSelection, historyReadingGaps, historyGapRequest, historyReadingItemBytes } from './historyReadingWindow';
+import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, HISTORY_READING_ITEMS, HISTORY_READING_BYTES, HISTORY_PAGE_ITEMS, historyReadingSelection, historyReadingGaps, historyGapRequest, historyReadingItemBytes } from './historyReadingWindow';
 
 describe('continuous reading interest', () => {
   const window = { first_item_id: 'first', last_item_id: 'last', has_before: true, has_after: true };
+  it('advances one bounded read during movement, not after stopping or reversing', () => {
+    const ahead = createHistoryReadAhead();
+    const geometry = { top: 1400, height: 5500, viewport: 650 };
+    ahead.move('before', undefined, 0);
+    ahead.move('before', -160, 16);
+    ahead.received(350);
+    expect(ahead.margin(650, 17)).toBe(HISTORY_EDGE_MARGIN_PX + 650);
+    expect(historyReadingRequest(window, geometry, false, 'before', undefined, ahead.margin(650, 18)))
+      .toEqual({ anchor_id: 'first', direction: 'before', limit: HISTORY_PAGE_ITEMS });
+    expect(ahead.margin(650, 200)).toBe(HISTORY_EDGE_MARGIN_PX);
+    ahead.move('after', 160, 201);
+    expect(ahead.margin(650, 201)).toBe(HISTORY_EDGE_MARGIN_PX);
+  });
   it('prefetches only adjacent membership without moving the visible interest', () => {
     expect(historyReadingRequest(window, { top: 600, height: 6000, viewport: 700 }, false, 'before'))
       .toEqual({ anchor_id: 'first', direction: 'before', limit: HISTORY_PAGE_ITEMS });

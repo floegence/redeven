@@ -5,6 +5,25 @@ export const HISTORY_READING_ITEMS = 150;
 export const HISTORY_READING_BYTES = 448 * 1024;
 export const HISTORY_PAGE_ITEMS = 40;
 export const HISTORY_EDGE_MARGIN_PX = 960;
+export function createHistoryReadAhead() {
+  let lastMove = -Infinity, speed = 0, duration = 150;
+  let lastDirection: 'before' | 'after' | undefined;
+  return {
+    move(direction: 'before' | 'after', pixels: number | undefined, now: number) {
+      const interval = now - lastMove;
+      if (direction !== lastDirection || interval > 120) { speed = 0; lastMove = now; }
+      else if (pixels !== undefined && interval > 0) {
+        speed = Math.abs(pixels) / Math.max(8, interval);
+        lastMove = now;
+      }
+      lastDirection = direction;
+    },
+    received(ms: number) { duration = Math.min(500, Math.max(16, ms)); },
+    margin(viewport: number, now: number) {
+      return HISTORY_EDGE_MARGIN_PX + (now - lastMove <= 120 ? Math.min(viewport, speed * duration) : 0);
+    },
+  };
+}
 const itemSizes = new WeakMap<FlowerRuntimeCurrentItem, number>();
 const encoder = new TextEncoder();
 export function historyReadingItemBytes(item: FlowerRuntimeCurrentItem): number {
@@ -24,15 +43,15 @@ export function historyReadingItemBytes(item: FlowerRuntimeCurrentItem): number 
 // Edge reads acquire an adjacent page without changing the installed interest.
 // The accepted selection then contains the retained interval and that page.
 export function historyReadingRequest(window: FlowerHistoryWindow | undefined, geometry: Readonly<{ top: number; height: number; viewport: number }>,
-  following: boolean, direction: 'before' | 'after' | undefined, accepted?: FlowerHistoryRequest): FlowerHistoryRequest | undefined {
+  following: boolean, direction: 'before' | 'after' | undefined, accepted?: FlowerHistoryRequest, margin = HISTORY_EDGE_MARGIN_PX): FlowerHistoryRequest | undefined {
   if (!window || geometry.viewport <= 0) return;
   // Reversing at a short latest tail cannot move the viewport. It cancels
   // older demand without reinstalling a tail interest or reclaiming follow.
   if (direction === 'after' && !window.has_after && geometry.height <= geometry.viewport) return;
   if (!window.has_after && (accepted?.anchor_id || accepted?.item_ids?.length) && direction === 'after'
     && geometry.height - geometry.top - geometry.viewport <= 2) return { direction: 'before', limit: HISTORY_READING_ITEMS };
-  const before = window.has_before && geometry.top < HISTORY_EDGE_MARGIN_PX;
-  const after = window.has_after && geometry.height - geometry.top - geometry.viewport < HISTORY_EDGE_MARGIN_PX;
+  const before = window.has_before && geometry.top < margin;
+  const after = window.has_after && geometry.height - geometry.top - geometry.viewport < margin;
   // The latest baseline is filled before initial reveal. Opening a short tail
   // must not trigger a history traversal merely because both edges intersect.
   if (following && !window.has_after) return;

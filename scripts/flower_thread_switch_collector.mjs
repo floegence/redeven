@@ -11,15 +11,22 @@ export async function collectThreadSwitch(page, ids) {
       const click = event => {
         if (event.target.closest('[data-thread-id]')?.getAttribute('data-thread-id') !== id) return;
         document.removeEventListener('click', click, true);
-        const start = performance.now(); let frames = 0;
+        const start = performance.now(); let frames = 0, firstReply;
         const sample = () => {
           const main = document.querySelector('[data-flower-selected-thread-id]');
           const editor = main?.querySelector('.flower-composer textarea');
           const correct = main?.getAttribute('data-flower-selected-thread-id') === id && !main.getAttribute('data-flower-pending-thread-id')
             && main.getAttribute('data-flower-selected-thread-loading') === 'false' && !main.querySelector('[data-flower-tail-preparing=true]')
             && !main.querySelector('.flower-thread-load-error,.flower-thread-sync-error') && editor && !editor.disabled && editor.getBoundingClientRect().height > 0;
+          if (firstReply === undefined && main?.getAttribute('data-flower-selected-thread-id') === id && !main.querySelector('[data-flower-tail-preparing=true]')) {
+            const viewport = main.querySelector('.flower-chat-transcript')?.getBoundingClientRect();
+            if (viewport && [...main.querySelectorAll('[data-flower-message-role="assistant"]')].some(row => {
+              const rect = row.getBoundingClientRect();
+              return row.textContent.trim() && rect.height > 0 && rect.top < viewport.bottom && rect.bottom > viewport.top && row.checkVisibility({ visibilityProperty: true });
+            })) firstReply = performance.now() - start;
+          }
           frames = correct ? frames + 1 : 0;
-          if (frames >= 3) window.switchSample = { ms: performance.now() - start, trusted: event.isTrusted, correct: true };
+          if (frames >= 3) window.switchSample = { ms: performance.now() - start, firstReplyMs: firstReply, trusted: event.isTrusted, correct: true };
           else requestAnimationFrame(sample);
         }; requestAnimationFrame(sample);
       }; document.addEventListener('click', click, true);
