@@ -353,12 +353,14 @@ it('loads saved thread tool details only on expansion and keeps the preview comp
   const query = surface.querySelector('[data-flower-activity-item-id="query"]')!;
   const trigger = query.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
   trigger.click();
-  await waitFor(() => query.textContent!.includes('Loading details'));
+  await waitFor(() => Boolean(surface.querySelector('.flower-history-loading-notice')));
+  expect(query.textContent).not.toContain('Loading details');
   expect(calls).toEqual([{ thread_id: 'saved-query', turn_id: 'saved-turn', run_id: 'saved-run', tool_call_id: 'saved-call' }]);
   resolveQuery({ tool_name: 'thread_query', inputs: [{ title: 'query', content: 'release', format: 'text' }, { title: 'object', content: 'messages', format: 'text' }], total: 18, has_more: true,
     rows: Array.from({ length: 8 }, (_, index) => ({ title: `Release ${index + 1}`, content: 'Ready for review.\nValidation has passed.\nThe full saved snippet remains behind the preview.', format: 'text' as const })),
   });
   await waitFor(() => query.textContent!.includes('Matches: 18'));
+  await waitFor(() => !surface.querySelector('.flower-history-loading-notice'));
   expect(query.textContent).toContain('Thread Query: Find recent release discussions');
   expect(query.querySelector('dt')?.textContent).toBe('Search terms');
   expect(query.querySelector('dd')?.textContent).toBe('release');

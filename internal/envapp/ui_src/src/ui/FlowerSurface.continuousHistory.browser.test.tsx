@@ -197,6 +197,10 @@ describe('continuous history navigation', () => {
     const hold = mounted.pauseNext();
     try {
       scroll(400, -100);
+      await waitFor(() => calls() === initial + 1);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(loadingNotice(viewport)).toBeNull();
+      scroll(0, -400);
       await waitFor(() => Boolean(loadingNotice(viewport)));
       const notice = loadingNotice(viewport)!;
       const bounds = viewport.getBoundingClientRect();

@@ -222,6 +222,7 @@ describe('Flower personal new-conversation preferences', () => {
 
   it('freezes inherited defaults while editing and uses the latest preference only for a true new chat', async () => {
     const f = fixture();
+    const launch = vi.spyOn(f.base, 'launchTurn');
     const surface = renderSurfaceWithDraftCoordinator(f.base, f.drafts);
     await waitFor(() => reasoningControl(surface)?.textContent?.includes('High') === true);
     await userEvent.fill(surface.querySelector<HTMLTextAreaElement>('textarea')!, 'Keep editing A');
@@ -241,8 +242,8 @@ describe('Flower personal new-conversation preferences', () => {
     const submit = restored.querySelector<HTMLButtonElement>('.flower-composer-submit')!;
     await waitFor(() => !submit.disabled);
     submit.click();
-    await waitFor(() => f.base.launchTurn.mock.calls.length === 1);
-    expect(f.base.launchTurn.mock.calls[0][0]).toMatchObject({ model_id: modelB, working_dir: '/project-c' });
+    await waitFor(() => launch.mock.calls.length === 1);
+    expect(launch.mock.calls[0][0]).toMatchObject({ model_id: modelB, working_dir: '/project-c' });
   });
 
   it('preserves unavailable inherited reasoning in the frozen admission request instead of silently dropping it', async () => {

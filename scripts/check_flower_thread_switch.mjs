@@ -64,19 +64,23 @@ await session.run(async () => {
  const report = { source, sourceDirty, upstream: execFileSync('go', ['list', '-m', '-f', '{{.Version}}', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }).trim(), manifest, ...await collectThreadSwitch(page, ids) };
  report.acceptance = evaluateThreadSwitch(report);
  report.electronToSidebarMs = electronToSidebarMs;
- if (!external) {
+ if (!external || info.synthetic === true) {
    assert.ok(Number.isFinite(report.samples[0].firstReplyMs), 'Cold synthetic long thread must present an actual visible reply');
    await page.locator('[data-thread-id=' + JSON.stringify(ids[0]) + '] .flower-thread-card-select-button').click();
    const viewport = page.locator('.flower-chat-transcript');
    await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('[data-flower-message-role="assistant"]'), ids[0]);
-   let reads = 0;
+   const requests = [], transfers = [];
    await page.route(url => url.pathname === '/fixture' && url.searchParams.get('op') === 'history', async route => {
-     reads++;
+     requests.push(route.request());
      await new Promise(resolve => setTimeout(resolve, 150));
      await route.continue();
    });
+   page.on('requestfinished', request => { if (requests.includes(request)) transfers.push(request.sizes()); });
    await viewport.evaluate(element => {
      const audit = window.readingAudit = { active: true, frames: 0, blank: 0, loading: 0, ids: new Set() };
+     document.addEventListener('click', event => {
+       if (event.isTrusted && event.target.closest('[data-flower-scroll-to-latest]')) audit.returnAt = performance.timeOrigin + event.timeStamp;
+     }, { capture: true, once: true });
      const sample = () => {
        if (!audit.active) return;
        const bounds = element.getBoundingClientRect();
@@ -95,15 +99,16 @@ await session.run(async () => {
    await page.mouse.move(box.x + 16, box.y + box.height / 2);
    for (let step = 0; step < 30; step++) await page.mouse.wheel(0, -180);
    await page.waitForFunction(() => window.readingAudit.ids.size >= 8);
-   const beforeReturn = reads;
    await page.locator('[data-flower-scroll-to-latest]').click();
    await page.waitForFunction(() => { const viewport = document.querySelector('.flower-chat-transcript'); return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2; });
    await page.waitForTimeout(300);
-   report.fling = await page.evaluate(() => { const audit = window.readingAudit; audit.active = false; return { frames: audit.frames, blankFrames: audit.blank, loadingFrames: audit.loading, distinct: audit.ids.size }; });
-   Object.assign(report.fling, { reads: beforeReturn, returnReads: reads - beforeReturn });
-   assert.ok(beforeReturn > 0 && !report.fling.blankFrames && !report.fling.returnReads, JSON.stringify(report.fling));
+   report.fling = await page.evaluate(() => { const audit = window.readingAudit; audit.active = false; return { frames: audit.frames, blankFrames: audit.blank, loadingFrames: audit.loading, distinct: audit.ids.size, returnAt: audit.returnAt }; });
+   const sizes = await Promise.all(transfers);
+   Object.assign(report.fling, { reads: requests.length, returnReads: requests.filter(request => request.timing().startTime >= report.fling.returnAt).length,
+     completedReads: sizes.length, requestBodyBytes: sizes.reduce((sum, value) => sum + value.requestBodySize, 0), responseBodyBytes: sizes.reduce((sum, value) => sum + value.responseBodySize, 0) });
  }
  await writeFile(output, JSON.stringify(report, null, 2));
+ if (report.fling) assert.ok(Number.isFinite(report.fling.returnAt) && report.fling.completedReads > 0 && report.fling.reads > 0 && !report.fling.blankFrames && !report.fling.loadingFrames && !report.fling.returnReads, JSON.stringify(report.fling));
  console.log(JSON.stringify({ evidence: output, ...report.acceptance }));
  assert.equal(report.acceptance.passed, true, report.acceptance.failures.join(', '));
 });

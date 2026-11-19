@@ -1080,9 +1080,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let historyReadingThreadID = '';
   let historyReadingInput: import('./contracts/flowerSurfaceContracts').FlowerHistoryRequest = {};
   const [historyBusy, setHistoryBusy] = createSignal(false);
-  const mainHistoryLoading = createHistoryLoadingScope(historyBusy);
   const [mainPreview, setMainPreview] = createSignal<AbortController>();
   const [childPreview, setChildPreview] = createSignal<AbortController>();
+  const mainHistoryLoading = createHistoryLoadingScope(historyBusy, () => mainPreview() ? { viewport: transcriptScroll.viewport(), after: historyScrollDirection === 'after' } : undefined);
   const [historyError, setHistoryError] = createSignal('');
   const [historyBodyRevision, setHistoryBodyRevision] = createSignal(0);
   const activityReads = createActivityReadQueue();
@@ -1220,7 +1220,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const active = activeSubagentDetail();
     return Boolean(active && active.requestStatus !== 'idle');
   };
-  const childHistoryLoading = createHistoryLoadingScope(() => activeSubagentDetail()?.requestStatus === 'history');
+  const childHistoryLoading = createHistoryLoadingScope(() => activeSubagentDetail()?.requestStatus === 'history', () => childPreview() ? { viewport: subagentDetailScroll.viewport(), after: subagentHistoryDirection === 'after' } : undefined);
   const subagentDetailError = () => {
     const active = activeSubagentDetail();
     return active?.error || (active?.requestStatus === 'idle' && !threadCache().views.has(active.childThreadID) ? copy().chat.threadSyncFailed : '');

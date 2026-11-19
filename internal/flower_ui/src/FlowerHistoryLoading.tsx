@@ -1,14 +1,28 @@
-import { createContext, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import { createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { FlowerThreadWave } from './FlowerThreadWave';
 
-export function createHistoryLoadingScope(readingPage: () => boolean) {
+export function createHistoryLoadingScope(readingPage: () => boolean, preview: () => { viewport?: HTMLElement | null; after: boolean } | undefined) {
   const [count, setCount] = createSignal(0);
-  const pending = createMemo(() => readingPage() || count() > 0);
   const [visible, setVisible] = createSignal(false);
   createEffect(() => {
-    if (!pending()) { setVisible(false); return; }
-    const timer = setTimeout(() => setVisible(true), 150);
-    onCleanup(() => clearTimeout(timer));
+    const background = count() === 0 && readingPage() ? preview() : undefined;
+    setVisible(false);
+    if (!count() && !readingPage()) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const evaluate = () => {
+      clearTimeout(timer);
+      if (background) {
+        const { viewport, after } = background;
+        if (!viewport || (after ? viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop : viewport.scrollTop) > 2) {
+          setVisible(false);
+          return;
+        }
+      }
+      timer = setTimeout(() => setVisible(true), background ? 350 : 150);
+    };
+    evaluate();
+    background?.viewport?.addEventListener('scroll', evaluate, { passive: true });
+    onCleanup(() => { clearTimeout(timer); background?.viewport?.removeEventListener('scroll', evaluate); });
   });
   return { visible, retain: () => {
     setCount(value => value + 1);
