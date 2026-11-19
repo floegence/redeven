@@ -28,6 +28,7 @@ type flowerHistoryNoFullView struct {
 	flruntime.ThreadBodyManifestReader
 	flruntime.ThreadLiveBodyReader
 	flruntime.ThreadItemRangeReader
+	flruntime.ThreadItemPageReader
 	allowFullView *atomic.Bool
 }
 
@@ -218,6 +219,14 @@ func assertFlowerHistoryTurnMembership(t *testing.T, page *FlowerThreadDetail) {
 }
 
 func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
+	qualifyFlowerHistory(t, false)
+}
+
+func TestFlowerOpeningServesCompletedDialogueOnBothTransports(t *testing.T) {
+	qualifyFlowerHistory(t, true)
+}
+
+func qualifyFlowerHistory(t *testing.T, opening bool) {
 	svc := newSendTurnTestServiceWithActivation(t, true)
 	runtime := svc.threadRuntime
 	var allowFullView atomic.Bool
@@ -230,6 +239,7 @@ func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 		ThreadBodyReader: runtime.(flruntime.ThreadBodyReader), ThreadBodyManifestReader: runtime.(flruntime.ThreadBodyManifestReader),
 		ThreadLiveBodyReader: runtime.(flruntime.ThreadLiveBodyReader), allowFullView: &allowFullView,
 		ThreadItemRangeReader: runtime.(flruntime.ThreadItemRangeReader),
+		ThreadItemPageReader:  runtime.(flruntime.ThreadItemPageReader),
 	}
 	if err := svc.Activate(t.Context()); err != nil {
 		t.Fatal(err)
@@ -244,6 +254,10 @@ func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 	output := strings.Repeat("Unicode 中文🌸 tool output.\n", 1800)
 	answer := strings.Repeat("Final answer 中文🌸.\n", 4000)
 	thought := strings.Repeat("Reasoning segment 中文🌸.\n", 1000)
+	toolCount := 180
+	if opening {
+		toolCount, output, answer, thought = 65, "Done", "The change is ready.", "Verified."
+	}
 	tool := tools.Define[struct{}](tools.Definition{Name: "inspect_history", ReadOnly: true, InputSchema: tools.StrictObject(map[string]any{}, nil), Permission: tools.PermissionSpec{Mode: tools.PermissionAllow}}, nil, nil,
 		func(context.Context, tools.Invocation[struct{}]) (tools.Result, error) {
 			return tools.Result{Text: "Inspection completed.", Activity: &tools.ActivityPresentation{Label: "Inspect history", Renderer: tools.ActivityRendererStructured, Payload: tools.StructuredActivityPayload{Rows: []tools.StructuredActivityRow{
@@ -257,7 +271,7 @@ func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 		events := make(chan flprovider.Event, 3)
 		count++
 		if count == 1 {
-			calls := make([]flprovider.ToolCall, 180)
+			calls := make([]flprovider.ToolCall, toolCount)
 			for i := range calls {
 				calls[i] = flprovider.ToolCall{ID: fmt.Sprintf("history-%03d", i), Name: "inspect_history", Args: "{}"}
 			}
@@ -313,6 +327,59 @@ func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 		canonicalItems[item.ID] = value
 	}
 	allowFullView.Store(false)
+	if opening {
+		stream, err := svc.SubscribeFlowerLiveStream(t.Context(), meta, FlowerLiveStreamRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stream.Close()
+		nextFlowerLiveStreamFrame(t, stream)
+		started := time.Now()
+		detail, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{ObserverID: stream.subscriber.observerID, ReadingRevision: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if time.Since(started) < 50*time.Millisecond && detail.Window.OpeningPage == nil {
+			t.Fatal("first response omitted the completed dialogue without exhausting the opening budget")
+		}
+		scope, err := svc.flowerHistoryScope(t.Context(), meta, thread.ThreadID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		verified := *detail.Window
+		verified.OpeningPage, verified.SkippedRange, verified.SequenceGaps = nil, nil, nil
+		svc.readFlowerOpeningPage(t.Context(), scope, detail.Current, &verified)
+		prefix := verified.OpeningPage
+		if prefix == nil || verified.SkippedRange == nil || prefix.LeafID != detail.Window.LeafID || len(prefix.Items) != 2 || prefix.Items[0].ID != full.Current.Items[0].ID || prefix.Items[0].Text != "Inspect history" || prefix.Items[1].ID != verified.SkippedRange.FirstItemID || len(detail.Current.Items) == 0 || detail.Current.Items[len(detail.Current.Items)-1].Text != answer {
+			t.Fatal("canonical page did not preserve the question, folded range and final reply")
+		}
+		if detail.Window.OpeningPage != nil && !reflect.DeepEqual(detail.Window.OpeningPage, prefix) {
+			t.Fatal("first response includes a different opening page")
+		}
+		t.Logf("first response includes verified context: %t", detail.Window.OpeningPage != nil)
+		expected, err := json.Marshal(detail.Window)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for {
+			frame := nextFlowerLiveStreamFrame(t, stream)
+			var envelope struct {
+				Revision uint64          `json:"reading_revision"`
+				Window   json.RawMessage `json:"window"`
+			}
+			if err := json.Unmarshal(frame.Data, &envelope); err != nil {
+				t.Fatal(err)
+			}
+			if envelope.Revision == 0 {
+				continue
+			}
+			if envelope.Revision != 1 || string(envelope.Window) != string(expected) {
+				t.Fatal("live baseline and HTTP opening window differ")
+			}
+			break
+		}
+		return
+	}
 	// The product adapter consumes the published canonical range API, including
 	// source identity, retained islands and the exact final-answer boundary.
 	var toolsInOrder []string

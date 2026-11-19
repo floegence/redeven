@@ -318,7 +318,7 @@ import { threadNeedsFileActivityTargets } from './fileActivityTargets';
 import { mapFlowerActivityItem, mapFlowerGoal } from './flowerLiveMapper';
 import { createFlowerScrollTailController, type FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerHistoryRequest } from './contracts/flowerSurfaceContracts';
-import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, HISTORY_PAGE_ITEMS, historyFoldedNavigation, historyReadingKey, historyReadingRequest, historyReadingSelection, historyReadingGaps, measureHistoryReadingHeights, historyGapRequest, historyReadingItemBytes, type HistoryReadingGap } from './historyReadingWindow';
+import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, historyReadingSelection, historyReadingGaps, measureHistoryReadingHeights, historyGapRequest, historyReadingItemBytes, type HistoryReadingGap } from './historyReadingWindow';
 import { recoverHistoryRequest, recoverableHistoryRead } from './historyReadRecovery';
 import { createReadingObservationRecovery } from './readingObservationRecovery';
 import { basenameFromAbsolutePath, normalizeAbsolutePath } from './filePicker/path';
@@ -1082,9 +1082,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [historyBusy, setHistoryBusy] = createSignal(false);
   const [mainPreview, setMainPreview] = createSignal<AbortController>();
   const [childPreview, setChildPreview] = createSignal<AbortController>();
-  const [mainOpeningRead, setMainOpeningRead] = createSignal(false);
-  const [childOpeningRead, setChildOpeningRead] = createSignal(false);
-  const mainHistoryLoading = createHistoryLoadingScope(() => historyBusy() && !mainOpeningRead(), () => mainPreview() ? { viewport: transcriptScroll.viewport(), after: historyScrollDirection === 'after' } : undefined);
+  const mainHistoryLoading = createHistoryLoadingScope(historyBusy, () => mainPreview() ? { viewport: transcriptScroll.viewport(), after: historyScrollDirection === 'after' } : undefined);
   const [historyError, setHistoryError] = createSignal('');
   const [historyBodyRevision, setHistoryBodyRevision] = createSignal(0);
   const activityReads = createActivityReadQueue();
@@ -1222,7 +1220,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const active = activeSubagentDetail();
     return Boolean(active && active.requestStatus !== 'idle');
   };
-  const childHistoryLoading = createHistoryLoadingScope(() => activeSubagentDetail()?.requestStatus === 'history' && !childOpeningRead(), () => childPreview() ? { viewport: subagentDetailScroll.viewport(), after: subagentHistoryDirection === 'after' } : undefined);
+  const childHistoryLoading = createHistoryLoadingScope(() => activeSubagentDetail()?.requestStatus === 'history', () => childPreview() ? { viewport: subagentDetailScroll.viewport(), after: subagentHistoryDirection === 'after' } : undefined);
   const subagentDetailError = () => {
     const active = activeSubagentDetail();
     return active?.error || (active?.requestStatus === 'idle' && !threadCache().views.has(active.childThreadID) ? copy().chat.threadSyncFailed : '');
@@ -1578,7 +1576,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     cancelAnimationFrame: cancelTranscriptAnimationFrame,
   });
   const resetSubagentDetailScroll = (retainViewport = false) => {
-    subagentDetailScroll.viewport()?.removeAttribute('data-flower-opening-context');
     cancelSubagentTailReveal();
     const viewport = retainViewport ? subagentDetailScroll.viewport() : undefined;
     subagentDetailScroll.dispose();
@@ -1643,7 +1640,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     releasePreparingBodyReads();
     setSelectedThreadTailReveal(null);
     scheduleThreadSelectionContentPresented(threadID);
-    prepareOpeningContext(threadID, false);
   };
   // Root and child first reveal use the same destination/body checks. The
   // existing scroll owner positions hidden content before it becomes interactive.
@@ -1722,7 +1718,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!subagentDetailThread() || subagentDetailLoading() || !subagentParentEventReading.initialReady()) return;
     if (prepareTranscriptDestination(activeSubagentID(), subagentDetailScroll, subagentPreparingBodyReads)) {
       cancelSubagentTailReveal();
-      prepareOpeningContext(activeSubagentID(), true);
     }
   };
   onCleanup(() => { for (const controller of subagentPreparingBodyReads.values()) controller.abort(); });
@@ -1731,7 +1726,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const beginSelectedThreadTailReveal = (threadID: string, sequence: number, baselineReady = true) => {
     releasePreparingBodyReads();
-    transcriptScroll.viewport()?.removeAttribute('data-flower-opening-context');
     setSelectedThreadTailReveal({ threadID, sequence, baselineReady });
   };
   const acceptSelectedThreadBaseline = (threadID: string) => {
@@ -4224,6 +4218,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       settingsState,
     } = result;
     if (runtimeState === 'accepted') {
+      const page = current?.window?.opening_page;
+      const edge = current?.items?.[0];
+      const anchor = edge && result.cache.runtimeItem(threadID, edge.id);
+      if (page && anchor && page.leaf_id === current?.window?.leaf_id && page.thread_id === threadID
+        && page.leaf_id === result.cache.views.get(threadID)?.thread.history_window?.leaf_id) {
+        result.cache.acceptHistoryPage(threadID, page, anchor);
+      }
       recordTimelineReceipt(threadID, liveReceipt);
       commitReadingGaps?.(result.cache);
     }
@@ -4605,7 +4606,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let historyScrollDirection: 'before' | 'after' | undefined;
   const mainReadAhead = createHistoryReadAhead();
   const requestHistoryReading = (direction: 'before' | 'after', pixels?: number) => {
-    setMainOpeningRead(false);
     mainReadAhead.move(direction, pixels, performance.now());
     const viewport = transcriptScroll.viewport();
     if (direction !== historyScrollDirection) mainPreview()?.abort();
@@ -4672,35 +4672,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const hasReadingTail = (window: FlowerHistoryWindow, input: FlowerHistoryRequest) => Boolean(window.leaf_id && !window.has_after && !input.anchor_id && !input.item_ids);
   const readingPreviewRequest = (interest: FlowerHistoryRequest, input: FlowerHistoryRequest) => interest.skip_folded
     ? { ...interest, retain_item_ids: [input.anchor_id!] } : input;
-  const filledOpeningLeaf = new WeakMap<object, string>();
-  const prepareOpeningContext = (tid: string, child: boolean) => {
-    const scroll = child ? subagentDetailScroll : transcriptScroll;
-    const viewport = scroll.viewport();
-    const cache = threadCache(), doc = cache.runtimeDocument(tid), window = cache.views.get(tid)?.thread.history_window;
-    const edge = window?.first_item_id, leaf = window?.leaf_id;
-    if (!props.adapter.loadHistory || !doc || !edge || !leaf || !readPresentationVisible() || !hasReadingTail(window, child ? subagentReadingInput : historyReadingInput)
-      || !viewport || !scroll.followingLatest() || viewport.scrollTop > 1) return;
-    const filled = filledOpeningLeaf.get(doc) === leaf;
-    if (!window.has_before && !filled) return;
-    const content = viewport.firstElementChild;
-    if (!content) return;
-    viewport.dataset.flowerOpeningContext = tid;
-    if (filled) return;
-    const navigation = navigationReadController.signal, interruption = scroll.userInterruptionRevision();
-    requestTranscriptAnimationFrame(() => requestTranscriptAnimationFrame(() => {
-      const current = threadCache().views.get(tid)?.thread.history_window;
-      if (surfaceDisposed || navigation.aborted || !readPresentationVisible() || viewport !== scroll.viewport()
-        || (child ? activeSubagentID() : selectedThreadID()) !== tid || !scroll.followingLatest() || scroll.userInterruptionRevision() !== interruption || viewport.clientHeight <= 0
-        || viewport.clientHeight - content.getBoundingClientRect().height < 80 || filledOpeningLeaf.get(doc) === leaf
-        || (child ? subagentReadingPending || activeSubagentDetail()?.requestStatus !== 'idle' : historyReadingPending || historyBusy() || activeSubagentID())
-        || threadCache().runtimeDocument(tid) !== doc || current?.first_item_id !== edge || current.leaf_id !== leaf) return;
-      const input: FlowerHistoryRequest = { anchor_id: edge, direction: 'before', limit: HISTORY_PAGE_ITEMS };
-      if (child) void continueSubagentHistoryReading(input); else void continueHistoryReading(input);
-    }));
-  };
   const retainReadingPage = (tid: string, anchor: FlowerRuntimeCurrentItem | undefined, current: FlowerRuntimeCurrentView,
     window: FlowerHistoryWindow | undefined, adjuncts: Pick<FlowerThreadSnapshot, 'timeline_decorations' | 'context_compactions'>,
-    scroll: FlowerScrollTailController, opening = false) => {
+    scroll: FlowerScrollTailController) => {
     const cache = threadCache();
     const items = current.items ?? [];
     const leaf = window?.leaf_id;
@@ -4718,37 +4692,32 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return true;
     });
     if (accepted) {
-      const doc = opening && cache.runtimeDocument(tid);
-      if (doc) filledOpeningLeaf.set(doc, leaf);
       scroll.flushLayout();
-      if (opening && scroll.followingLatest()) scroll.scrollToBottom();
       requestTranscriptAnimationFrame(() => { if (position?.isConnected) scroll.finishDisclosure(position); });
     }
     return accepted;
   };
-  const continueHistoryReading = async (opening?: FlowerHistoryRequest) => {
+  const continueHistoryReading = async () => {
     const tid = selectedThreadID();
     const window = selectedThread()?.history_window;
     const viewport = transcriptScroll.viewport();
-    if ((!opening && !historyReadingPending) || !tid || !window || !viewport || !props.adapter.loadHistory || historyBusy() || selectedThreadTailPreparing()) return;
+    if (!historyReadingPending || !tid || !window || !viewport || !props.adapter.loadHistory || historyBusy() || selectedThreadTailPreparing()) return;
     // Consume one coalesced demand; a folded-only page does not satisfy it.
     historyReadingPending = false;
-    const input = opening ?? explicitHistoryRead ?? historyGapRequest(viewport, historyScrollDirection) ?? historyReadingRequest(window,
+    const input = explicitHistoryRead ?? historyGapRequest(viewport, historyScrollDirection) ?? historyReadingRequest(window,
       { top: viewport.scrollTop, height: viewport.scrollHeight, viewport: viewport.clientHeight },
       transcriptScroll.followingLatest(), historyScrollDirection, historyReadingInput, mainReadAhead.margin(viewport.clientHeight, performance.now()));
     explicitHistoryRead = undefined;
     if (!input) return;
     const protectedIDs = protectedHistoryItems(transcriptScroll);
     const key = historyReadingKey(tid, window, input, protectedIDs);
-    if (!opening && historyEdgeKey === key) return;
-    if (!opening) historyEdgeKey = key;
-    const readable = opening ? undefined : readableHistoryItems(viewport);
+    if (historyEdgeKey === key) return;
+    historyEdgeKey = key;
+    const readable = readableHistoryItems(viewport);
     historyEdgeRecoverable = false;
     const signal = navigationReadController.signal;
     const epoch = liveTransport.connectionEpoch();
     let release: (() => void) | undefined;
-    if (opening) historyScrollDirection = 'before';
-    setMainOpeningRead(Boolean(opening));
     setHistoryBusy(true); setHistoryError('');
     try {
       let interest = foldedReading(tid, viewport, input, protectedIDs);
@@ -4762,18 +4731,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const preview = readingPreviewRequest(interest, input);
         const started = performance.now();
         const read = (readSignal: AbortSignal) => readHistory(tid, preview, readSignal, false);
-        const page = await (opening ? read(pending) : recoverHistoryRequest(read, copy().chat.syncTimeout, pending))
+        const page = await recoverHistoryRequest(read, copy().chat.syncTimeout, pending)
           .catch(error => { if (!controller.signal.aborted) throw error; })
           .finally(() => { if (mainPreview() === controller) setMainPreview(undefined); });
         if (!page || controller.signal.aborted) return;
         signal.throwIfAborted();
         if (tid !== selectedThreadID() || epoch !== liveTransport.connectionEpoch()) return;
         mainReadAhead.received(performance.now() - started);
-        if (quiet && retainReadingPage(tid, anchor, page.current, page.current.window, page.thread, transcriptScroll, Boolean(opening))) {
+        if (quiet && retainReadingPage(tid, anchor, page.current, page.current.window, page.thread, transcriptScroll)) {
           if (readable && historyEdgeKey === key && foldedHistoryDemandPending(viewport, window, selectedThread()?.history_window, input.direction, readable, Boolean(interest.skip_folded))) historyReadingPending = true;
           return;
         }
-        if (opening) return;
         if (!interest.skip_folded) {
           const ids = readingSelection(tid, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', transcriptScroll);
           if (!ids) return;
@@ -4825,14 +4793,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
       });
     } catch (error) {
-      if (!opening && !signal.aborted && tid === selectedThreadID()) {
+      if (!signal.aborted && tid === selectedThreadID()) {
         historyEdgeRecoverable = recoverableHistoryRead(error);
         setHistoryError(copy().chat.history.failed);
         if ((error as { code?: string })?.code === 'flower_live_sync_error') liveTransport.fail(error, epoch);
       }
     } finally {
       release?.();
-      if (signal === navigationReadController.signal && tid === selectedThreadID()) { setHistoryBusy(false); setMainOpeningRead(false); scheduleHistoryReading(); }
+      if (signal === navigationReadController.signal && tid === selectedThreadID()) { setHistoryBusy(false); scheduleHistoryReading(); }
     }
   };
   const [groupCompletion, setGroupCompletion] = createSignal({ main: false, child: false, mainFailed: false, childFailed: false });
@@ -5009,7 +4977,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     explicitHistoryRead = undefined;
     historyScrollDirection = undefined;
     setHistoryBusy(false);
-    setMainOpeningRead(false);
     setHistoryError('');
     beginThreadDetailDisplayCycle(threadID);
   };
@@ -6762,7 +6729,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let subagentHistoryDirection: 'before' | 'after' | undefined;
   const childReadAhead = createHistoryReadAhead();
   const requestSubagentHistoryReading = (direction: 'before' | 'after', pixels?: number) => {
-    setChildOpeningRead(false);
     childReadAhead.move(direction, pixels, performance.now());
     const viewport = subagentDetailScroll.viewport();
     if (direction !== subagentHistoryDirection) childPreview()?.abort();
@@ -6782,27 +6748,25 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
   };
   onCleanup(() => cancelTranscriptAnimationFrame(subagentHistoryFrame));
-  const continueSubagentHistoryReading = async (opening?: FlowerHistoryRequest) => {
+  const continueSubagentHistoryReading = async () => {
     const active = untrack(activeSubagentDetail);
     const window = subagentDetailThread()?.history_window;
     const viewport = subagentDetailScroll.viewport();
-    if ((!opening && !subagentReadingPending) || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus !== 'idle' || subagentTailPreparing()) return;
+    if (!subagentReadingPending || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus !== 'idle' || subagentTailPreparing()) return;
     subagentReadingPending = false;
-    const input = opening ?? subagentExplicitHistoryRead ?? historyGapRequest(viewport, subagentHistoryDirection) ?? historyReadingRequest(window,
+    const input = subagentExplicitHistoryRead ?? historyGapRequest(viewport, subagentHistoryDirection) ?? historyReadingRequest(window,
       { top: viewport.scrollTop, height: viewport.scrollHeight, viewport: viewport.clientHeight },
       subagentDetailScroll.followingLatest(), subagentHistoryDirection, subagentReadingInput, childReadAhead.margin(viewport.clientHeight, performance.now()));
     subagentExplicitHistoryRead = undefined;
     if (!input) return;
     const protectedIDs = protectedHistoryItems(subagentDetailScroll);
     const key = historyReadingKey(active.childThreadID, window, input, protectedIDs);
-    if (!opening && key === subagentHistoryEdgeKey) return;
-    if (!opening) subagentHistoryEdgeKey = key;
-    const readable = opening ? undefined : readableHistoryItems(viewport);
+    if (key === subagentHistoryEdgeKey) return;
+    subagentHistoryEdgeKey = key;
+    const readable = readableHistoryItems(viewport);
     subagentEdgeRecoverable = false;
     let interest = foldedReading(active.childThreadID, viewport, input, protectedIDs);
     const quiet = hasReadingTail(window, subagentReadingInput);
-    if (opening) subagentHistoryDirection = 'before';
-    setChildOpeningRead(Boolean(opening));
     if (input.anchor_id && (quiet || !interest.skip_folded)) {
       subagentDetailReadController?.abort();
       const controller = new AbortController();
@@ -6816,30 +6780,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const preview = readingPreviewRequest(interest, input);
         const started = performance.now();
         const read = (readSignal: AbortSignal) => props.adapter.loadSubagentDetail(active.parentThreadID, active.childThreadID, preview, readSignal);
-        const page = await (opening ? read(signal) : recoverHistoryRequest(read, copy().chat.syncTimeout, signal));
+        const page = await recoverHistoryRequest(read, copy().chat.syncTimeout, signal);
         signal.throwIfAborted();
         if (untrack(activeSubagentDetail)?.generation !== active.generation || epoch !== liveTransport.connectionEpoch()) return;
         if (page.current.thread_id !== active.childThreadID || page.summary.parent_thread_id !== active.parentThreadID) throw new Error('Subagent page identity differs.');
         childReadAhead.received(performance.now() - started);
-        if (quiet && retainReadingPage(active.childThreadID, anchor, page.current, page.window ?? page.current.window, page, subagentDetailScroll, Boolean(opening))) {
+        if (quiet && retainReadingPage(active.childThreadID, anchor, page.current, page.window ?? page.current.window, page, subagentDetailScroll)) {
           if (readable && subagentHistoryEdgeKey === key && foldedHistoryDemandPending(viewport, window, subagentDetailThread()?.history_window, input.direction, readable, Boolean(interest.skip_folded))) subagentReadingPending = true;
           scheduleSubagentHistoryReading();
           return;
         }
-        if (opening) return;
         if (!interest.skip_folded) {
           const ids = readingSelection(active.childThreadID, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', subagentDetailScroll);
           if (!ids) return;
           interest = { item_ids: ids };
         }
       } catch (error) {
-        if (!opening && !signal.aborted && untrack(activeSubagentDetail)?.generation === active.generation) {
+        if (!signal.aborted && untrack(activeSubagentDetail)?.generation === active.generation) {
           subagentEdgeRecoverable = recoverableHistoryRead(error);
           setActiveSubagentDetail(current => current?.generation === active.generation ? { ...current, error: copy().chat.history.failed } : current);
         }
         return;
       } finally {
-        if (childPreview() === controller) { setChildPreview(undefined); setChildOpeningRead(false); }
+        if (childPreview() === controller) setChildPreview(undefined);
         setActiveSubagentDetail(current => current?.generation === active.generation ? { ...current, requestStatus: 'idle' } : current);
         if (subagentReadingPending) scheduleSubagentHistoryReading();
       }

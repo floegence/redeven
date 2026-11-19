@@ -3591,10 +3591,6 @@
   margin: 0 auto;
 }
 
-.flower-chat-transcript[data-flower-opening-context],
-.flower-subagent-detail-transcript[data-flower-opening-context] { display: flex; flex-direction: column; }
-[data-flower-opening-context] > :is(.flower-transcript-stack, .flower-subagent-detail-timeline) { flex: none; min-height: 0; margin-block-start: auto; }
-
 /* Paused reading may retain trailing room during history insertion. Automatic
    folding follows real content instead of extending the scrollable range. */
 .flower-chat-transcript::after,

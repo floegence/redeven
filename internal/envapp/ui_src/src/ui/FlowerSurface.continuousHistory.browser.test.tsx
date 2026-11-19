@@ -189,24 +189,29 @@ async function mountChild(count = 330, _varied = false, sealed = false) {
 }
 
 describe('continuous history navigation', () => {
-  it.each(['fill', 'phone', 'wheel', 'switch', 'full', 'complete', 'failure'])('opens before one bounded reading-context preview (%s)', async mode => {
-    await page.viewport(mode === 'phone' ? 390 : 1280, mode === 'phone' ? 844 : 900);
+  it.each(['fill', 'reported', 'phone', 'switch', 'full', 'complete', 'unavailable'])('opens with stable readable context in the first response (%s)', async mode => {
+    await page.viewport(mode === 'phone' ? 390 : 1536, mode === 'phone' ? 844 : 1000);
     const seed = thread({ thread_id: 'opening-context', messages: [] });
     const peer = thread({ thread_id: 'other-context', messages: [{ id: 'peer-reply', role: 'assistant', turn_id: 'peer-turn', content: 'Other conversation.', created_at_ms: 1, status: 'complete' }] });
-    const held = deferred<void>();
     const items: FlowerRuntimeCurrentItem[] = [{ id: 'question', kind: 'user', text: 'What changed?', ordinal: 1 },
       ...Array.from({ length: mode === 'complete' ? 3 : 300 }, (_, index): FlowerRuntimeCurrentItem => ({ id: `action-${index}`, kind: 'tool', ordinal: index + 2,
         activity: { item_id: `action-${index}`, kind: 'tool', tool_name: 'terminal_exec', status: 'success', needs_attention: false, requires_approval: false, severity: 'quiet' } })),
     ];
-    items.push({ id: 'conclusion', kind: 'assistant', text: mode === 'full' ? 'A long paragraph.\n\n'.repeat(80) : 'The change is ready.', ordinal: items.length + 1 });
+    const answer = mode === 'full' ? 'A long paragraph.\n\n'.repeat(80) : mode === 'reported'
+      ? 'The change is ready.\n\n- Published the upstream fix.\n- Integrated the change locally.\n- Verified the large output.\n- Confirmed the history survived restart.\n- Removed the merged worktree.\n\nNo remote changes were made.' : 'The change is ready.';
+    items.push({ id: 'conclusion', kind: 'assistant', text: answer, ordinal: items.length + 1 });
     for (const item of items) Object.assign(item, { turn_id: 'work', run_id: 'work', canonical_ordinal: item.ordinal });
-    let previewSignal: AbortSignal | undefined;
-    const history = vi.fn(async (id: string, request: FlowerHistoryRequest, signal?: AbortSignal) => {
+    const history = vi.fn(async (id: string, request: FlowerHistoryRequest) => {
       if (id === peer.thread_id) return liveBootstrap(peer);
-      if (request.anchor_id) { const first = !previewSignal; previewSignal = signal; await held.promise; if (mode === 'failure' && first) throw new Error('Unavailable'); }
       const selected = request.anchor_id ? selectPage(items, request) : items.slice(-50);
+      const prefix = items.slice(0, 2);
+      const skip = pageBounds(items, [...prefix, ...selected], { anchor_id: selected[0].id, skip_folded: 'turn' });
+      const opening = mode !== 'unavailable' && mode !== 'complete' && !request.anchor_id ? {
+        skipped_range: skip.skipped_range, sequence_gaps: skip.sequence_gaps,
+        opening_page: { thread_id: id, leaf_id: 'folded-leaf', ...pageBounds(items, prefix), items: prefix },
+      } : {};
       const current: FlowerRuntimeCurrentView = { thread_id: id, view_version: 1, activity: 'idle', items: selected,
-        window: { ...pageBounds(items, selected, request), leaf_id: 'folded-leaf' }, turns: [{ turn_id: 'work', run_id: 'work', started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T01:00:00Z', outcome: 'completed', elapsed_ms: 3600000, waiting_ms: 0, work_duration_ms: 3600000, final_item_ids: selected.filter(item => item.id === 'conclusion').map(item => item.id), final_boundary_complete: true }] };
+        window: { ...pageBounds(items, selected, request), leaf_id: 'folded-leaf', ...opening }, turns: [{ turn_id: 'work', run_id: 'work', started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T01:21:00Z', outcome: 'completed', elapsed_ms: 4860000, waiting_ms: 0, work_duration_ms: 4860000, final_item_ids: selected.filter(item => item.id === 'conclusion').map(item => item.id), final_boundary_complete: true }] };
       return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
     });
     const root = renderSurfaceWithAdapterProps({ ...adapter(true), loadHistory: history, listThreads: async () => [seed, peer],
@@ -215,63 +220,67 @@ describe('continuous history navigation', () => {
         await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
       },
     }, { focusThreadRequest: { request_id: 'opening', thread_id: seed.thread_id } });
-    root.style.height = '780px';
+    root.style.height = mode === 'phone' ? '780px' : '920px';
     const row = (id: string) => root.querySelector<HTMLElement>(`[data-flower-message-id="${id}"]`);
     const previews = () => history.mock.calls.filter(([, input]) => input.anchor_id);
-    let frame = 0;
+    let frame = 0, openingFrame = 0;
+    const insets: number[] = [];
+    const sampleOpening = () => {
+      const view = root.querySelector<HTMLElement>('.flower-chat-transcript'), reply = row('conclusion');
+      if (view && reply && view.dataset.flowerTailPreparing !== 'true' && getComputedStyle(reply).visibility === 'visible') {
+        const first = mode === 'unavailable' ? view.querySelector('.flower-turn-summary-button') : row('question');
+        insets.push(first && first.getBoundingClientRect().height > 0 ? first.getBoundingClientRect().top - view.getBoundingClientRect().top - parseFloat(getComputedStyle(view).paddingTop) : Infinity);
+      }
+      openingFrame = requestAnimationFrame(sampleOpening);
+    };
+    openingFrame = requestAnimationFrame(sampleOpening);
     try {
       await waitFor(() => Boolean(row('conclusion')) && root.querySelector<HTMLElement>('.flower-chat-transcript')?.dataset.flowerTailPreparing !== 'true');
       const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-      if (mode === 'full' || mode === 'complete') {
-        await new Promise(resolve => setTimeout(resolve, 350)); expect(previews()).toHaveLength(0); return;
-      }
-      await waitFor(() => Boolean(previewSignal));
       const editor = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
       expect(editor.disabled).toBe(false);
-      if (mode === 'fill') await userEvent.fill(editor, 'Keep this draft');
       const reply = row('conclusion')!, top = reply.getBoundingClientRect().top;
-      expect(viewport.getBoundingClientRect().bottom - reply.getBoundingClientRect().bottom).toBeLessThan(80);
-      expect(previews()[0][1]).toMatchObject({ direction: 'before', skip_folded: 'turn' });
-      expect(previews()[0][1].observer_id).toBeUndefined();
-      expect(previews()[0][1].limit).toBeLessThanOrEqual(40);
+      const process = viewport.querySelector<HTMLElement>('.flower-turn-summary-button')!;
+      if (mode === 'full') {
+        expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+        expect(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight).toBeLessThanOrEqual(1);
+      } else {
+        const first = mode === 'unavailable' ? process : row('question')!;
+        const box = first.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
+        expect(box.height).toBeGreaterThan(0);
+        expect(box.top).toBeGreaterThanOrEqual(bounds.top);
+        expect(box.top - bounds.top).toBeLessThanOrEqual(parseFloat(getComputedStyle(viewport).paddingTop) + 2);
+        expect(process.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+        expect(reply.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+        expect(process.getAttribute('aria-expanded')).toBe('false');
+      }
       const offsets: number[] = [];
       const sample = () => { offsets.push(Math.abs(reply.getBoundingClientRect().top - top)); frame = requestAnimationFrame(sample); }; sample();
-      if (mode === 'switch') {
-        root.querySelector<HTMLButtonElement>('[data-thread-id="other-context"] .flower-thread-card-select-button')!.click();
-        await waitFor(() => Boolean(row('peer-reply'))); expect(previewSignal!.aborted).toBe(true);
-      }
-      if (mode === 'wheel') viewport.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -40 }));
+      if (mode === 'fill') await userEvent.fill(editor, 'Keep this draft');
       await new Promise(resolve => setTimeout(resolve, 400));
-      if (mode !== 'wheel') expect(loadingNotice(viewport)).toBeNull();
-      held.resolve();
-      if (mode !== 'switch' && mode !== 'failure') await waitFor(() => Boolean(row('question')));
-      await new Promise(resolve => setTimeout(resolve, 200));
-      expect(previews()).toHaveLength(1);
-      if (mode === 'switch') {
-        expect(row('question')).toBeNull();
-        root.querySelector<HTMLButtonElement>('[data-thread-id="opening-context"] .flower-thread-card-select-button')!.click();
-        await waitFor(() => Boolean(row('question')));
-        expect(previews()).toHaveLength(2);
-        return;
-      }
+      expect(loadingNotice(viewport)).toBeNull();
+      expect(history).toHaveBeenCalledOnce();
       expect(root.querySelector('.flower-history-navigation[role="alert"]')).toBeNull();
       expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
-      if (mode === 'failure') {
+      cancelAnimationFrame(openingFrame);
+      expect(insets.length).toBeGreaterThan(1);
+      if (mode !== 'full') expect(Math.max(...insets)).toBeLessThanOrEqual(2);
+      if (mode === 'reported' || mode === 'phone') await page.screenshot({ element: root, path: `__screenshots__/flower-readable-opening-${mode}.png` });
+      if (mode === 'unavailable') {
         viewport.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -40 }));
         await waitFor(() => Boolean(row('question')));
-        expect(previews()).toHaveLength(2);
+        expect(previews()).toHaveLength(1);
+        expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
       }
-      if (mode === 'fill') {
-        expect(editor.value).toBe('Keep this draft');
-        expect(row('question')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
-        expect(root.querySelector('.flower-turn-summary-button')?.getAttribute('aria-expanded')).toBe('false');
+      if (mode === 'fill') expect(editor.value).toBe('Keep this draft');
+      if (mode === 'switch') {
         root.querySelector<HTMLButtonElement>('[data-thread-id="other-context"] .flower-thread-card-select-button')!.click();
         await waitFor(() => Boolean(row('peer-reply')));
         root.querySelector<HTMLButtonElement>('[data-thread-id="opening-context"] .flower-thread-card-select-button')!.click();
         await waitFor(() => Boolean(row('question')));
-        expect(previews()).toHaveLength(1);
+        expect(previews()).toHaveLength(0);
       }
-    } finally { cancelAnimationFrame(frame); held.resolve(); }
+    } finally { cancelAnimationFrame(frame); cancelAnimationFrame(openingFrame); }
   });
 
   it.each(['main', 'child'])('cancels a slow %s preview on Latest without reloading or installing it', async kind => {
@@ -1006,10 +1015,12 @@ describe('continuous history navigation', () => {
     const viewport = surface.querySelector<HTMLDivElement>('.flower-chat-transcript, .flower-subagent-detail-transcript')!;
     await waitFor(() => surface.querySelector('.flower-turn-summary-button')?.getAttribute('aria-expanded') === 'false');
     if (opening) {
-      await waitFor(() => Boolean(viewport.querySelector('[data-flower-message-id="earliest-user"]')));
-      expect(history.mock.calls).toHaveLength(2);
-      expect(history.mock.calls[1][1]).toMatchObject({ skip_folded: 'turn', direction: 'before' });
-      expect(history.mock.calls[1][1].observer_id).toBeUndefined();
+      const inset = () => surface.querySelector('.flower-turn-summary-button')!.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      const top = inset();
+      expect(top).toBeLessThan(48);
+      await new Promise(resolve => setTimeout(resolve, 350));
+      expect(Math.abs(inset() - top)).toBeLessThanOrEqual(1);
+      expect(history.mock.calls).toHaveLength(1);
       expect(pageReads).not.toHaveBeenCalled();
       return;
     }

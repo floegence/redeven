@@ -288,6 +288,13 @@ function mapHistoryWindow(raw: unknown): NonNullable<FlowerRuntimeCurrentView['w
       last = gap.last;
     }
   }
+  const prefix = value.opening_page;
+  if (prefix && (!skipped || !value.has_before || value.has_after || prefix.leaf_id !== value.leaf_id || !prefix.has_after
+    || !Array.isArray(prefix.items) || ![2, 4].includes(prefix.items.length) || prefix.first_item_id !== prefix.items[0]?.id
+    || prefix.last_item_id !== skipped.first_item_id || prefix.items.at(-1)?.id !== skipped.first_item_id
+    || prefix.items.at(-2)?.kind !== 'user' || prefix.items.at(-2)?.ordinal !== skipped.first_ordinal - 1)) {
+    throw new Error('Flower contract error: invalid opening history page.');
+  }
   return value;
 }
 

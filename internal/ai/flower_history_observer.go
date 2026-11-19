@@ -26,6 +26,7 @@ type flowerHistoryInterest struct {
 }
 
 type flowerHistoryPending struct {
+	opening  bool
 	revision uint64
 	result   chan flowerHistoryReadResult
 }
@@ -55,8 +56,13 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 	if request.SkipFolded != "" && request.SkipFolded != "turn" && request.SkipFolded != "tools" {
 		return flruntime.ThreadView{}, nil, threadquery.ErrInvalidQuery
 	}
+	opening := request.AnchorID == "" && request.Direction == "" && request.Limit == 0 && request.ItemIDs == nil && len(request.RetainItemIDs) == 0
 	if request.ObserverID == "" {
-		return readFlowerHistory(ctx, s.threadRuntime, scope, input)
+		current, window, err := readFlowerHistory(ctx, s.threadRuntime, scope, input)
+		if err == nil && opening {
+			s.addFlowerOpeningPage(ctx, scope, current, window)
+		}
+		return current, window, err
 	}
 	s.mu.Lock()
 	var subscriber *flowerLiveSubscriber
@@ -113,7 +119,7 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 		s.mu.Unlock()
 		s.observeFlowerHistoryInterest(observerCtx, meta, subscriber, interest, sub, input.ThreadID.String(), request.ParentThreadID)
 	}
-	pending := &flowerHistoryPending{revision: request.ReadingRevision, result: make(chan flowerHistoryReadResult, 1)}
+	pending := &flowerHistoryPending{opening: opening, revision: request.ReadingRevision, result: make(chan flowerHistoryReadResult, 1)}
 	s.mu.Lock()
 	if subscriber.closed || interest.subscription != sub || request.ReadingRevision <= max(interest.revision, interest.requested) {
 		s.mu.Unlock()
@@ -220,6 +226,9 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 				}
 			}
 			if correlated && pending != nil && pending.revision == revision {
+				if pending.opening {
+					s.addFlowerOpeningPage(observerCtx, scope, baseline, bounds)
+				}
 				s.mu.Lock()
 				if !subscriber.closed && interest.subscription == sub && interest.pending == pending {
 					select {

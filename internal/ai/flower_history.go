@@ -20,32 +20,38 @@ import (
 // Explicit pagination and protected selections retain their requested bounds.
 const flowerInitialHistoryItems = 50
 
+func flowerFoldedRange(mode string) *flruntime.ThreadWindowRange {
+	if mode == "" {
+		return nil
+	}
+	predicate := &flruntime.ThreadWindowRange{SettledActivities: true, Kinds: []flruntime.ThreadItemKind{flruntime.ThreadItemTool, flruntime.ThreadItemThinking}, Exclude: flruntime.ThreadItemRangeUncertainEffect | flruntime.ThreadItemRangeErrorPayload | flruntime.ThreadItemRangeErrorWithoutFailure | flruntime.ThreadItemRangeUnknownActivity | flruntime.ThreadItemRangeDeclined | flruntime.ThreadItemRangeCanceled | flruntime.ThreadItemRangeApproval | flruntime.ThreadItemRangeInputRequired}
+	if mode == "turn" {
+		predicate.Kinds = append(predicate.Kinds, flruntime.ThreadItemAssistant)
+		predicate.IntermediateAssistant = true
+	}
+	return predicate
+}
+
 func flowerHistoryWindowInput(threadID identity.ThreadID, input FlowerHistoryRequest) flruntime.ThreadWindowInput {
 	limit := input.Limit
 	if limit == 0 && input.ItemIDs == nil {
 		limit = flowerInitialHistoryItems
 	}
-	var skip *flruntime.ThreadWindowRange
-	if input.SkipFolded != "" {
-		skip = &flruntime.ThreadWindowRange{SettledActivities: true, Kinds: []flruntime.ThreadItemKind{flruntime.ThreadItemTool, flruntime.ThreadItemThinking}, Exclude: flruntime.ThreadItemRangeUncertainEffect | flruntime.ThreadItemRangeErrorPayload | flruntime.ThreadItemRangeErrorWithoutFailure | flruntime.ThreadItemRangeUnknownActivity | flruntime.ThreadItemRangeDeclined | flruntime.ThreadItemRangeCanceled | flruntime.ThreadItemRangeApproval | flruntime.ThreadItemRangeInputRequired}
-		if input.SkipFolded == "turn" {
-			skip.Kinds = append(skip.Kinds, flruntime.ThreadItemAssistant)
-			skip.IntermediateAssistant = true
-		}
-	}
-	return flruntime.ThreadWindowInput{SkipRange: skip, RetainItemIDs: input.RetainItemIDs, ThreadID: threadID, AnchorID: input.AnchorID, AnchorOffset: input.AnchorOffset, Direction: input.Direction, Limit: limit, ItemIDs: input.ItemIDs, IncludeSummary: true, ActivityFields: true, PreviewBytes: 1024}
+	return flruntime.ThreadWindowInput{SkipRange: flowerFoldedRange(input.SkipFolded), RetainItemIDs: input.RetainItemIDs, ThreadID: threadID, AnchorID: input.AnchorID, AnchorOffset: input.AnchorOffset, Direction: input.Direction, Limit: limit, ItemIDs: input.ItemIDs, IncludeSummary: true, ActivityFields: true, PreviewBytes: 1024}
 }
 
 // FlowerHistoryWindow is disposable reading state, never a journal cursor.
 type FlowerHistoryWindow struct {
-	SequenceGaps []FlowerHistorySequenceGap `json:"sequence_gaps,omitempty"`
-	SkippedRange *flruntime.ThreadItemRange `json:"skipped_range,omitempty"`
-	LeafID       string                     `json:"leaf_id,omitempty"`
-	Summary      *flruntime.ThreadSummary   `json:"-"`
-	FirstItemID  string                     `json:"first_item_id,omitempty"`
-	LastItemID   string                     `json:"last_item_id,omitempty"`
-	HasBefore    bool                       `json:"has_before"`
-	HasAfter     bool                       `json:"has_after"`
+	precedingCompaction uint64
+	OpeningPage         *flowerOpeningPage         `json:"opening_page,omitempty"`
+	SequenceGaps        []FlowerHistorySequenceGap `json:"sequence_gaps,omitempty"`
+	SkippedRange        *flruntime.ThreadItemRange `json:"skipped_range,omitempty"`
+	LeafID              string                     `json:"leaf_id,omitempty"`
+	Summary             *flruntime.ThreadSummary   `json:"-"`
+	FirstItemID         string                     `json:"first_item_id,omitempty"`
+	LastItemID          string                     `json:"last_item_id,omitempty"`
+	HasBefore           bool                       `json:"has_before"`
+	HasAfter            bool                       `json:"has_after"`
 }
 
 // Endpoints bind disposable continuity evidence to the accepted reading path.
@@ -196,7 +202,15 @@ func flowerHistoryCurrent(update flruntime.ThreadUpdate) (flruntime.ThreadView, 
 	if update.RestoredInputs != nil {
 		current.RestoredInputs = update.RestoredInputs.Value
 	}
-	return current, &FlowerHistoryWindow{SkippedRange: w.SkippedRange, LeafID: w.LeafID, Summary: w.Summary, FirstItemID: w.FirstItemID, LastItemID: w.LastItemID, HasBefore: w.HasBefore, HasAfter: w.HasAfter}
+	window := &FlowerHistoryWindow{SkippedRange: w.SkippedRange, LeafID: w.LeafID, Summary: w.Summary, FirstItemID: w.FirstItemID, LastItemID: w.LastItemID, HasBefore: w.HasBefore, HasAfter: w.HasAfter}
+	if update.Context != nil && update.Context.Value != nil && window.HasBefore && !window.HasAfter && len(w.Items) > 0 {
+		for _, compaction := range update.Context.Value.Compactions {
+			if compaction.CanonicalOrdinal < w.Items[0].CanonicalOrdinal {
+				window.precedingCompaction = max(window.precedingCompaction, compaction.CanonicalOrdinal)
+			}
+		}
+	}
+	return current, window
 }
 
 func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta, threadID string, input FlowerHistoryRequest) (*FlowerThreadDetail, error) {
