@@ -5438,6 +5438,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const token = deferredThreadSelectionToken;
     cancelSelectionCommit = scheduleThreadSelectionCommit({
       document,
+      replacingTranscript: Boolean(selectedThread() && selectedThreadID() !== tid),
       requestFrame: requestTranscriptAnimationFrame,
       cancelFrame: cancelTranscriptAnimationFrame,
       presented: () => {

@@ -3,6 +3,7 @@ export function scheduleThreadSelectionCommit(options: Readonly<{
   document: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
   requestFrame: (callback: FrameRequestCallback) => number;
   cancelFrame: (id: number) => void;
+  replacingTranscript?: boolean;
   presented: () => void;
   commit: () => void;
 }>): () => void {
@@ -25,9 +26,14 @@ export function scheduleThreadSelectionCommit(options: Readonly<{
   const schedule = () => {
     clear();
     if (options.document.visibilityState === 'hidden') timer = setTimeout(commit, 0);
-    // The second callback runs after the first feedback rendering opportunity.
-    // Commit in a task so expensive transcript work cannot consume that paint.
-    else frame = options.requestFrame(() => { frame = options.requestFrame(afterFrame); });
+    else {
+      let remaining = options.replacingTranscript ? 4 : 2;
+      const advance = () => {
+        if (--remaining === 0) afterFrame();
+        else frame = options.requestFrame(advance);
+      };
+      frame = options.requestFrame(advance);
+    }
   };
   const visibility = () => { if (active) schedule(); };
   options.document.addEventListener('visibilitychange', visibility);
