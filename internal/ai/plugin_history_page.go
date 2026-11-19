@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
+	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	"github.com/floegence/redeven/internal/pluginflower"
@@ -100,6 +101,15 @@ func (s *Service) pluginPublicMessages(ctx context.Context, scope threadquery.Sc
 func publicFlowerMessages(items []flruntime.ThreadItem) []libraryMessage {
 	out := make([]libraryMessage, 0, len(items))
 	for _, item := range items {
+		if item.Kind == flruntime.ThreadItemTool && item.Activity != nil {
+			// A tool row is a status indicator. Its presentation, text and
+			// attachments can contain private inputs and results.
+			switch status := item.Activity.Status; status {
+			case observation.ActivityStatusPending, observation.ActivityStatusRunning, observation.ActivityStatusWaiting, observation.ActivityStatusSuccess, observation.ActivityStatusError, observation.ActivityStatusDeclined, observation.ActivityStatusCanceled, observation.ActivityStatusUnknown:
+				out = append(out, libraryMessage{ID: item.ID, Order: item.Ordinal, Role: "tool", TurnID: item.TurnID, ToolStatus: string(status), Live: item.Live})
+			}
+			continue
+		}
 		if item.Kind != flruntime.ThreadItemUser && item.Kind != flruntime.ThreadItemAssistant {
 			continue
 		}

@@ -454,6 +454,14 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 		if c.ThreadID == "" && !pluginPermissionWithin(frozen.PermissionType, grants.PermissionType) {
 			return c, nil, pluginflower.ErrUnavailable
 		}
+	} else if s.temporaryParent != nil {
+		var inherited pluginConversationPreferences
+		if err := decodePluginFlowerJSON(c.Creation, &inherited); err != nil {
+			return c, nil, err
+		}
+		if inherited.HostAgent != (preferences != nil && preferences.HostAgent) {
+			return c, nil, pluginflower.ErrConflict
+		}
 	}
 	if c.ThreadID != "" {
 		detail, err := s.GetFlowerThreadDetail(ctx, meta, c.ThreadID)

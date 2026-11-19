@@ -34,6 +34,7 @@ type libraryMessage struct {
 	ID          string                    `json:"id"`
 	Order       uint64                    `json:"order"`
 	Role        string                    `json:"role"`
+	ToolStatus  string                    `json:"tool_status,omitempty"`
 	TurnID      identity.TurnID           `json:"turn_id,omitempty"`
 	Preview     string                    `json:"preview"`
 	Live        bool                      `json:"live,omitempty"`

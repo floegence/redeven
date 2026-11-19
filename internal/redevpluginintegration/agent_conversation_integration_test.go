@@ -189,6 +189,7 @@ type installedConversationFixture struct {
 
 type installedConversationOptions struct {
 	uiSource       []string
+	agents         string // optional standalone agents.json for a public SDK consumer
 	manifest       func(map[string]any)
 	configure      func(*Options)
 	grants         []string
@@ -290,7 +291,11 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 		t.Fatal(err)
 	}
 	if len(uiSource) > 0 {
-		if err := os.CopyFS(directory, os.DirFS("testdata/flower-browser")); err != nil {
+		roleFiles := fixture.agents
+		if roleFiles == "" {
+			roleFiles = "testdata/flower-browser"
+		}
+		if err := os.CopyFS(directory, os.DirFS(roleFiles)); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.CopyFS(filepath.Join(directory, "ui"), os.DirFS(uiSource[0])); err != nil {
@@ -654,6 +659,27 @@ func qualifyConversationNativeMethod(t *testing.T, preview bool) {
 	}
 	if list, err := f.service.ListThreads(ctx, f.meta, 50, ""); err != nil || len(list.Threads) != 0 {
 		t.Fatalf("ordinary Flower history leaked: %+v %v", list, err)
+	}
+	publicHistory, err := f.call("agent.conversation.history", map[string]any{"binding_id": bindingID, "conversation_id": conversationID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	toolRows := 0
+	for _, raw := range publicHistory["items"].([]any) {
+		row := raw.(map[string]any)
+		if row["role"] != "tool" {
+			continue
+		}
+		toolRows++
+		if row["tool_status"] != "success" || row["preview"] != "" {
+			t.Fatalf("public tool status: %+v", row)
+		}
+		if _, err := f.call("agent.conversation.body", map[string]any{"binding_id": bindingID, "conversation_id": conversationID, "ref": row["id"]}); err == nil {
+			t.Fatal("tool status granted access to private content")
+		}
+	}
+	if toolRows == 0 {
+		t.Fatal("public history omitted the completed tool")
 	}
 	owner := pluginflower.Owner{User: f.meta.UserPublicID, Environment: f.meta.EndpointID, Installation: f.installed}
 	c, err := f.store.Conversation(ctx, owner, bindingID, conversationID)

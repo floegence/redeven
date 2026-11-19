@@ -207,11 +207,14 @@ func TestTemporaryForkPreservesPersonaAfterSourceCloses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := func(method string, effect capability.Effect, args map[string]any) any {
-		t.Helper()
+	invoke := func(method string, effect capability.Effect, args map[string]any) (any, error) {
 		args["binding_id"] = b.ID
 		src := capability.ExecutionBinding{PluginInstanceID: owner.Installation, ActiveFingerprint: "fp", SurfaceInstanceID: "surface", BridgeChannelID: "channel", TargetMethod: "agent.conversation." + method, Effect: effect}
-		v, err := s.InvokePluginFlowerSurface(ctx, meta, capability.Invocation{Arguments: args, Execution: capability.ExecutionContext{ExecutionBinding: src}}, ctx)
+		return s.InvokePluginFlowerSurface(ctx, meta, capability.Invocation{Arguments: args, Execution: capability.ExecutionContext{ExecutionBinding: src}}, ctx)
+	}
+	call := func(method string, effect capability.Effect, args map[string]any) any {
+		t.Helper()
+		v, err := invoke(method, effect, args)
 		if err != nil {
 			t.Fatalf("%s: %v", method, err)
 		}
@@ -225,6 +228,18 @@ func TestTemporaryForkPreservesPersonaAfterSourceCloses(t *testing.T) {
 		source := call("open", capability.EffectWrite, args).(PluginFlowerConversation)
 		fork := call("fork", capability.EffectWrite, map[string]any{"conversation_id": source.ID, "key": role + "-branch", "request_id": "fork"}).(PluginFlowerConversation)
 		call("close", capability.EffectWrite, map[string]any{"conversation_id": source.ID})
+		args["key"] = role + "-branch"
+		if reopened := call("open", capability.EffectWrite, args).(PluginFlowerConversation); reopened.ID != fork.ID {
+			t.Fatal("fork creation key changed identity")
+		}
+		if role == "host" {
+			delete(args, "agent")
+		} else {
+			args["agent"] = "host"
+		}
+		if _, err := invoke("open", capability.EffectWrite, args); !errors.Is(err, pluginflower.ErrConflict) {
+			t.Fatalf("reopened fork with different persona: %v", err)
+		}
 		items := call("threads", capability.EffectRead, map[string]any{"agent": role}).(libraryPage[libraryThread]).Items
 		if len(items) != 1 || items[0].ID != fork.ID || fork.Lifetime != "temporary" {
 			t.Fatalf("%s fork: %+v %+v", role, fork, items)

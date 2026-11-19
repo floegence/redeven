@@ -1,0 +1,9 @@
+[
+  {
+    "id": "assistant",
+    "object_key": "third-party",
+    "title": "Business assistant",
+    "instructions": "Summarize the supplied request.",
+    "methods": []
+  }
+]

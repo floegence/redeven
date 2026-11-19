@@ -16,13 +16,17 @@ import (
 )
 
 func buildPluginFlowerBrowser(t *testing.T, ctx context.Context, directory string) string {
+	return buildFlowerConsumer(t, ctx, directory, "--build-plugin")
+}
+
+func buildFlowerConsumer(t *testing.T, ctx context.Context, directory, buildMode string) string {
 	t.Helper()
 	repo, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, task := range [][]string{
-		{"scripts/check_plugin_flower_browser.mjs", "--build-plugin", filepath.Join(directory, "plugin-ui")},
+		{"scripts/check_plugin_flower_browser.mjs", buildMode, filepath.Join(directory, "plugin-ui")},
 		{"scripts/check_plugin_author_browser.mjs", "--build", filepath.Join(directory, "host-ui")},
 	} {
 		command := exec.CommandContext(ctx, "node", task...)
@@ -37,6 +41,10 @@ func buildPluginFlowerBrowser(t *testing.T, ctx context.Context, directory strin
 // The loopback authenticated transport is a fixture; the actual installed Host,
 // dedicated-origin sandbox, public SDK and official Flower view are unchanged.
 func qualifyPluginFlowerBrowser(t *testing.T, ctx context.Context, f *installedConversationFixture, directory, report string) {
+	runInstalledFlowerConsumer(t, ctx, f, directory, "--run", report)
+}
+
+func runInstalledFlowerConsumer(t *testing.T, ctx context.Context, f *installedConversationFixture, directory, mode, report string) {
 	t.Helper()
 	records, err := f.integration.host.ListPlugins(f.ctx)
 	if err != nil {
@@ -133,7 +141,7 @@ func qualifyPluginFlowerBrowser(t *testing.T, ctx context.Context, f *installedC
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(ctx, "node", "scripts/check_plugin_flower_browser.mjs", "--run", parent, report)
+	command := exec.CommandContext(ctx, "node", "scripts/check_plugin_flower_browser.mjs", mode, parent, report)
 	command.Dir = repo
 	if out, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("installed Flower browser: %v\n%s", err, out)

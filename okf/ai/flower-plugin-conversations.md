@@ -19,6 +19,10 @@ Floret's canonical send lookup distinguishes a queued input, removal, redirectio
 
 The author guide overview preserves the published SDK examples. Its `next_section` lists methods in Redeven's registered contract. Read one listed `method` for its complete declaration, permissions and confirmation requirement within the model result budget.
 
+Render a `role: "tool"` row from `tool_status` in both `history()` and `watch()`. Its ID and order are stable; its preview is empty. Never treat a tool row as a downloadable result or assistant reply. A temporary fork keeps its source agent after the source closes. Opening its creation key with a different persona returns a conflict.
+
+A paginated read that returns `CONVERSATION_CONFLICT` with a cursor should restart at the first page and replace the old list. An unavailable conversation requires fresh access. Neither condition is a reason to replay a send.
+
 Register 1.4 and exact earlier pins. `createFlowerClient` from `@floegence/redevplugin-ui/agent-conversation` opens a packaged role under its installation binding. `threads.list/open/create/pick` return authorized resources; `history`, `watch`, `body`, `attachment`, `send`, `findSend` and per-send `result/cancel` use the same thread handle across origins. Supply a stable request ID before sending when recovery matters. Per-send model and effort overrides do not alter defaults. `client.openAgent(id)` reads verified `agents.json` without starting work; revision-checked `bindAgent` remains dynamic. The embedded view remains optional.
 
 An explicit object key and profile ID can adopt an existing binding with its preferences and history. Recheck the instance under the write lock; retired grants never cross versions. `conversations.open({ key, lifetime: "temporary" })` scopes multi-turn history to the window; omit lifetime for saved conversations. Both support a custom UI or `agent.mount`.
@@ -52,6 +56,8 @@ Freeze/recheck Source, profile and grants before model/effect/delayed disclosure
 An authored preview and an installed instance do not share authority. A role binding or temporary lifetime alone does not grant access to ordinary Flower history. Shared turns use the native persona and the initiating plugin's current authorization, without borrowing native tool approvals. Revoking a grant must not stop a different client's turn. No plugin grant opens another installation's private conversation.
 
 # Evidence
+
+`REDEVEN_PLUGIN_UNIFIED_FLOWER_BROWSER=1` enables `TestInstalledUnifiedFlowerConsumers` with the published SDK and a deterministic provider. The independent plugin renders a native thread, recovers its original send, and obtains a private business result. The host compares the displayed item with native history. `TestInstalledPluginFlowerLibraryHonorsActualGrantsAndTrustedPick` checks selected and whole-library authorization through installed bridge routes.
 
 [Author preview regressions](../../internal/redevpluginintegration/author_flower_test.go) cover isolation, revocation, reopen and deletion. `REDEVEN_AUTHOR_FLOWER_BROWSER=1` runs `TestAuthorFlowerBrowser` with published Host/SDK, zero initial grants, exact-instance review, model-panel dismissal before/after bridge timeout, verified save, native method/approval, reload and 390 px layout. Uses a deterministic provider and no user state; report via `REDEVEN_AUTHOR_FLOWER_REPORT_DIR`.
 

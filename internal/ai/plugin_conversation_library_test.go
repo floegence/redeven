@@ -1,16 +1,32 @@
 package ai
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/floegence/floret/v7/identity"
+	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 )
+
+func TestPublicWindowExposesToolStatusWithoutPayload(t *testing.T) {
+	rows := publicFlowerMessages([]flruntime.ThreadItem{
+		{ID: "hidden", Kind: flruntime.ThreadItemThinking, Text: "private reasoning"},
+		{ID: "call", Ordinal: 2, TurnID: "turn", Kind: flruntime.ThreadItemTool, Text: "private raw output", Activity: &observation.ActivityItem{Status: observation.ActivityStatusWaiting, ToolName: "private method", Metadata: map[string]string{"arguments": "private parameters"}}},
+	})
+	if len(rows) != 1 || rows[0].ID != "call" || rows[0].Order != 2 || rows[0].Role != "tool" || rows[0].ToolStatus != "waiting" {
+		t.Fatalf("unexpected projection: %+v", rows)
+	}
+	raw, err := json.Marshal(rows)
+	if err != nil || strings.Contains(string(raw), "private") {
+		t.Fatalf("non-public field in output: %s (%v)", raw, err)
+	}
+}
 
 func TestPluginLibraryReadsOnlyGrantedOrdinaryMessages(t *testing.T) {
 	store, err := pluginflower.Open(filepath.Join(t.TempDir(), "plugin.sqlite"))
