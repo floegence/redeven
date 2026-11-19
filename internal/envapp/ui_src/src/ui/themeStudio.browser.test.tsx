@@ -3,7 +3,7 @@ import { BUILT_IN_SHELL_THEME_DEFAULTS, builtInShellThemePresets, FloeProvider, 
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
 import { EnvAppThemePicker } from './EnvAppThemePicker';
 import { observeBrowserThemeLibrary } from './services/browserThemeLibrary';
@@ -14,6 +14,9 @@ import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { InterfaceTypographyProvider } from '../../../../settings_ui/src/interfaceTypography';
 import { InterfaceTypographySettings } from '../../../../settings_ui/src/InterfaceTypographySettings';
 import { FilePreviewContent } from './widgets/FilePreviewContent';
+import { terminalPresetDocument } from './services/terminalThemeDocument';
+import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
+import { useTerminalPreferences } from './services/terminalPreferences';
 
 let dispose: (() => void) | undefined;
 const namespace = 'portable-theme-acceptance';
@@ -65,11 +68,20 @@ it('imports only on confirmation and keeps interface text preferences across ins
   };
   writeStoredLanguagePreference('en-US'); mount();
   const font = page.getByRole('combobox', {name:'Font family'}), size = page.getByRole('spinbutton', {name:'Text size'});
-  await font.fill('Georgia'); await size.fill('125'); size.element().blur();
+  await font.click();
+  await expect.element(page.getByRole('listbox')).toBeVisible();
+  await page.getByRole('listbox').screenshot({path:'../../.vitest-attachments/interface-font-menu.png'});
+  expect(host.querySelector('datalist')).toBeNull();
+  await font.fill('Avenir Next'); await userEvent.keyboard('{ArrowDown}{Enter}');
+  expect(getComputedStyle(document.body).fontFamily).toContain('Avenir Next');
+  await font.click(); await font.fill('Not applied'); await userEvent.keyboard('{Escape}');
+  expect(getComputedStyle(document.body).fontFamily).toContain('Avenir Next');
+  await font.fill('Georgia'); await page.getByRole('option', {name:'Georgia', exact:true}).click();
+  await size.fill('125'); size.element().blur();
   const expectTypography = () => { expect(getComputedStyle(document.body).fontFamily).toContain('Georgia'); expect(getComputedStyle(document.documentElement).fontSize).toBe('20px'); };
   expectTypography();
   const install = page.getByRole('button', {name:'Import theme', exact:true});
-  await install.click(); await expect.element(page.getByRole('alert')).toHaveTextContent('Invalid theme');
+  await install.click(); await expect.element(page.getByRole('alert').filter({hasText:'Invalid theme'})).toBeVisible();
   expect(localStorage.getItem(`${namespace}-theme-library`)).toBeNull();
   setText(JSON.stringify(draft)); await install.click(); await expect.element(page.getByRole('button', {name:'Theme imported'})).toBeDisabled();
   const library = JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!);
@@ -77,6 +89,19 @@ it('imports only on confirmation and keeps interface text preferences across ins
   dispose!(); mount(); expectTypography(); await expect.element(size).toHaveValue(125);
 });
 
+it('installs a delivered terminal palette only after explicit confirmation of a complete file', async () => {
+  const doc = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
+  const item = {id:'palette', path:'/scratch/Tide.terminal-theme.json',name:'Tide.terminal-theme.json',type:'file' as const};
+  const [truncated,setTruncated] = createSignal(true);
+  const host = document.createElement('div'); document.body.append(host); writeStoredLanguagePreference('en-US');
+  dispose = render(() => <I18nProvider><FloeProvider config={{storage:{namespace}}}><FilePreviewContent item={item} descriptor={{mode:'text',textPresentation:'plain',wrapText:true}} showHeader={false} text={JSON.stringify(doc)} truncated={truncated()} /></FloeProvider></I18nProvider>, host);
+  expect(host.textContent).not.toContain('Import theme');
+  setTruncated(false); const action = page.getByRole('button',{name:'Import theme',exact:true}); await expect.element(action).toBeVisible();
+  expect(localStorage.getItem(`${namespace}-terminal:theme`)).toBeNull();
+  await action.click(); await expect.element(page.getByRole('button',{name:'Theme imported'})).toBeDisabled();
+  const preferences = useTerminalPreferences(); expect(preferences.customTheme(preferences.userTheme())).toEqual(doc);
+  expect(localStorage.getItem(`${namespace}-theme-library`)).toBeNull();
+});
 it.each([360, 1080])('previews, cancels, installs, exports and restores an imported theme at %i px', async width => {
   await page.viewport(width, 820);
   vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });

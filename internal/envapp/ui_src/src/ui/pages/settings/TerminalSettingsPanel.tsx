@@ -16,6 +16,8 @@ import { useTerminalPreferences, ensureTerminalPreferencesInitialized, TERMINAL_
 import { normalizeTerminalFontSize, normalizeTerminalFontFamilyId } from '../../services/terminalGeometry';
 import { connectWorkbenchLayoutEventStream, getWorkbenchLayoutSnapshot, putWorkbenchWidgetState } from '../../services/workbenchLayoutApi';
 import { createEnvResourceCollection } from '../../services/envResourceCache';
+import { getThemeColors } from '@floegence/floeterm-terminal-web/semantic';
+import { resolveSystemTerminalThemeColors } from '../../services/systemTerminalTheme';
 
 function reconcileTerminalSettingsSnapshot(previous: RuntimeWorkbenchLayoutSnapshot | undefined, next: RuntimeWorkbenchLayoutSnapshot): RuntimeWorkbenchLayoutSnapshot {
   if (!previous) return next;
@@ -35,7 +37,7 @@ function reconcileTerminalSettingsSnapshot(previous: RuntimeWorkbenchLayoutSnaps
   return { ...next, widget_states };
 }
 
-export function TerminalSettingsPanel(props: { resource?: string }) {
+export function TerminalSettingsPanel(props: { resource?: string; openDesignThread?: (thread:string) => void }) {
   const i18n = useI18n(), env = useEnvContext(), ctx = useEnvSettingsPage();
   const host = useSettingsPanelHost();
   const catalog = useTerminalSessionCatalog();
@@ -144,11 +146,13 @@ export function TerminalSettingsPanel(props: { resource?: string }) {
     const shared = () => geometry()?.kind === 'terminal' ? geometry() as Extract<NonNullable<ReturnType<typeof geometry>>, { kind: 'terminal' }> : null;
     return <fieldset disabled={busy() || !canEdit()} class="min-w-0">
       <TerminalSettingsDialog embedded open retentionCanManage={canEdit() && ctx.canAdmin()} retentionTransport={transport()} retentionAuthority={controller()?.controllers().get(sessionID() ?? '')} retentionSessionId={sessionID()}
+        studioActive={canEdit() && !busy()} customThemes={preferences.customThemes?.()} openDesignThread={props.openDesignThread}
+        systemColors={resolveSystemTerminalThemeColors(getThemeColors(theme.resolvedTheme()), theme.shellPresetForMode?.(theme.resolvedTheme())?.tokens?.[theme.resolvedTheme()])}
         userTheme={preferences.userTheme()} fontSize={selected?.kind === 'widget' ? normalizeTerminalFontSize(shared()?.font_size) : preferences.fontSize()}
         fontFamilyId={selected?.kind === 'widget' ? normalizeTerminalFontFamilyId(shared()?.font_family_id) : preferences.fontFamilyId()} fontScope={selected?.kind === 'widget' ? 'shared-workbench' : 'local'}
         mobileInputMode={preferences.mobileInputMode()} systemAppearance={theme.resolvedTheme()} followInput={preferences.followInput()} onFollowInputChange={value => { if (canEdit()) preferences.setFollowInput(value); }}
         workIndicatorEnabled={preferences.workIndicatorEnabled()} minFontSize={TERMINAL_MIN_FONT_SIZE} maxFontSize={TERMINAL_MAX_FONT_SIZE} onOpenChange={() => {}}
-        onThemeChange={value => { if (!canEdit()) return false; preferences.setUserTheme(value); return true; }}
+        onThemeChange={value => canEdit() && preferences.setUserTheme(value)}
         onFontSizeChange={value => { if (!canEdit()) return; if (selected?.kind === 'widget') void updateFont(entry.resource, selected.id, { font_size: normalizeTerminalFontSize(value) }); else preferences.setFontSize(value); }}
         onFontFamilyChange={value => { if (!canEdit()) return; if (selected?.kind === 'widget') void updateFont(entry.resource, selected.id, { font_family_id: normalizeTerminalFontFamilyId(value) }); else preferences.setFontFamily(value); }}
         onMobileInputModeChange={value => { if (canEdit()) preferences.setMobileInputMode(value); }} onWorkIndicatorEnabledChange={value => { if (canEdit()) preferences.setWorkIndicatorEnabled(value); }} />

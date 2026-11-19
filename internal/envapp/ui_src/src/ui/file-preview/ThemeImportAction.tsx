@@ -7,14 +7,23 @@ import { themeStudioLabel } from '../../../../../settings_ui/src/themeStudioLoca
 import { installClientTheme } from '../services/browserThemeLibrary';
 import { requestWorkbenchRenderTransaction } from '../workbench/workbenchRenderBoundary';
 import { useI18n } from '../i18n';
+import { ensureTerminalPreferencesInitialized, installTerminalTheme } from '../services/terminalPreferences';
+import { readTerminalTheme } from '../services/terminalThemeDocument';
 
-export default function ThemeImportAction(props: { text: string; active: boolean }) {
+export default function ThemeImportAction(props: { text: string; active: boolean; terminal?: boolean }) {
   const config = useFloeConfig(), theme = useTheme(), i18n = useI18n();
   const [state, setState] = createSignal<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = createSignal('');
   const install = async () => {
     if (!props.active || state() !== 'idle') return;
     setError('');
+    if (props.terminal) {
+      let terminal;
+      try { terminal = readTerminalTheme(props.text); } catch { setError(themeStudioLabel(i18n.locale(), 'invalid')); return; }
+      try { ensureTerminalPreferencesInitialized(config.persist); installTerminalTheme(terminal); setState('saved'); }
+      catch { setError(themeStudioLabel(i18n.locale(), 'failed')); }
+      return;
+    }
     let doc;
     try { doc = readRedevenTheme(props.text); }
     catch { setError(themeStudioLabel(i18n.locale(), 'invalid')); return; }

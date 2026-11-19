@@ -13,8 +13,12 @@ const themeHelp = `Usage: redeven theme list
        redeven theme export (--preset ID | --file INPUT) NEW.floe-theme.json
        redeven theme validate FILE
        redeven theme import FILE.floe-theme.json
+       redeven theme terminal list | schema
+       redeven theme terminal export (--preset ID | --file INPUT) NEW.terminal-theme.json
+       redeven theme terminal validate FILE
+       redeven theme terminal import FILE.terminal-theme.json
 
-Schema prints the v2 JSON Schema with field descriptions and supported roles.
+Schema prints the corresponding shell or terminal JSON Schema with supported roles.
 Export writes a new independent document; existing files are never replaced.
 Import checks the file and returns its absolute path for presentation. Open the
 file in Env App and choose Import theme to add it to the current client's library.
@@ -26,7 +30,7 @@ func (c *cli) themeCmd(args []string) int {
 		writeText(c.stderr, themeHelp)
 		return 2
 	}
-	if isHelpToken(args[0]) || (len(args) == 2 && isHelpToken(args[1])) {
+	if isHelpToken(args[0]) || (len(args) == 2 && isHelpToken(args[1])) || (len(args) == 3 && args[0] == "terminal" && isHelpToken(args[2])) {
 		writeText(c.stdout, themeHelp)
 		return 0
 	}

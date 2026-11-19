@@ -1,5 +1,6 @@
 import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
-import { terminalThemeRoles } from '@floegence/floe-webapp-core/themes';
+import { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
+export { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
 import type { ActivityFlowerAnchorRegistrar } from '../flower/activityFlowerAnchor';
 import { TerminalLayoutPicker } from './TerminalLayoutPicker';
@@ -172,48 +173,6 @@ export type TerminalPanelGeometryPreferences = TerminalGeometryPreferences & Rea
   onFontSizeChange: (value: number) => void | Promise<void>;
   onFontFamilyChange: (id: string) => void | Promise<void>;
 }>;
-
-type ShellTerminalTokenName =
-  | '--terminal-background'
-  | '--terminal-foreground'
-  | '--selection-bg'
-  | '--selection-fg';
-
-function readShellTerminalToken(
-  tokenName: ShellTerminalTokenName,
-  presetTokens?: Readonly<Record<string, string>>,
-): string | undefined {
-  const presetValue = presetTokens?.[tokenName]?.trim();
-  if (presetValue) return presetValue;
-  if (typeof document === 'undefined') return undefined;
-  const computedValue = getComputedStyle(document.documentElement).getPropertyValue(tokenName).trim();
-  return computedValue || undefined;
-}
-
-export function resolveSystemTerminalThemeColors(
-  baseColors: Readonly<Record<string, string>>,
-  presetTokens?: Readonly<Record<string, string>>,
-): Record<string, string> {
-  const background = readShellTerminalToken('--terminal-background', presetTokens) ?? baseColors.background;
-  const foreground = readShellTerminalToken('--terminal-foreground', presetTokens) ?? baseColors.foreground;
-  const selectionBackground = readShellTerminalToken('--selection-bg', presetTokens)
-    ?? baseColors.selectionBackground
-    ?? baseColors.selection;
-  const selectionForeground = readShellTerminalToken('--selection-fg', presetTokens)
-    ?? baseColors.selectionForeground;
-
-  return {
-    ...baseColors,
-    ...(background ? { background, cursorAccent: background } : {}),
-    ...(foreground ? { foreground, cursor: foreground } : {}),
-    ...(selectionBackground ? { selectionBackground } : {}),
-    ...(selectionForeground ? { selectionForeground } : {}),
-    ...Object.fromEntries(terminalThemeRoles.flatMap(role => {
-      const value = presetTokens?.[`--terminal-${role.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`];
-      return value ? [[role, value]] : [];
-    })),
-  };
-}
 
 export interface TerminalPanelProps {
   registerActivityFlowerAnchor?: ActivityFlowerAnchorRegistrar;
@@ -1270,6 +1229,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   });
 
   const terminalThemeColors = createMemo<Record<string, string>>(() => {
+    const custom = terminalPrefs.customTheme(userTheme());
+    if (custom) return custom.colors;
     const colors = getThemeColors(terminalThemeName()) as Record<string, string>;
     if (userTheme() !== 'system') return colors;
 

@@ -11,6 +11,7 @@ import { createResolvedTerminalFont } from '../services/terminalFonts';
 import { trackTerminalSettingsControllers, useTerminalSettingsAttachments } from '../services/terminalSettingsTargets';
 import { TerminalFontStatus } from './TerminalFontStatus';
 import { TerminalSessionRuntime } from './TerminalSessionRuntime';
+import { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 
 export type ContainerExecTerminalProps = Readonly<{
   sessionID: string;
@@ -52,8 +53,10 @@ export function ContainerExecTerminal(props: ContainerExecTerminalProps) {
     groupId: '',
   }));
   const terminalTheme = createMemo(() => {
+    const custom = preferences.customTheme(preferences.userTheme());
+    if (custom) return custom.colors;
     const selected = resolveTerminalUserTheme(preferences.userTheme());
-    return getThemeColors(selected === 'system' ? (theme.resolvedTheme() === 'light' ? 'light' : 'dark') : selected) as Record<string, string>;
+    return selected === 'system' ? resolveSystemTerminalThemeColors(getThemeColors(theme.resolvedTheme()), theme.shellPresetForMode(theme.resolvedTheme())?.tokens?.[theme.resolvedTheme()]) : getThemeColors(selected);
   });
 
   return (

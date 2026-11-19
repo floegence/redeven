@@ -107,7 +107,7 @@ export function EnvSettingsDialog(props: {
         else if (destination.kind === 'files') env.openFileBrowserAtPath(destination.path);
         else env.setViewMode('workbench');
       }} />;
-    }, flower_recovery: Recovery, terminal: () => <Suspense><TerminalSettingsPanel resource={terminalResource()} /></Suspense>, ai: () => RuntimeFlower('ai'),
+    }, flower_recovery: Recovery, terminal: () => <Suspense><TerminalSettingsPanel resource={terminalResource()} openDesignThread={thread => { props.session.close(); env.openFlowerConversation(thread); }} /></Suspense>, ai: () => RuntimeFlower('ai'),
     browser: panel('browser', () => RuntimeFlower('browser')), extensions: () => RuntimeFlower('extensions'),
     plugins: () => <PluginSettingsPanel resource={pluginResource()} installed={props.pluginSettings} />,
     containers: () => <Suspense><ContainerSettingsPanel resource={containerResource()} /></Suspense>,

@@ -1,8 +1,7 @@
 import { readPortableShellTheme, type PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { themeAuthoringSchema } from '../../../../../../desktop/src/shared/themeAuthoringSchema';
 import type { FlowerTurnLauncherIntent } from '../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { attachAskFlowerContextAction } from '../contextActions/askFlower';
-import { createClientId } from '../utils/clientId';
+import { themeExchangeIntent } from './themeExchangeIntent';
 
 function authoringGuide() {
   const { properties, required } = themeAuthoringSchema;
@@ -40,9 +39,5 @@ ${structure}
 
 export function themeDesignIntent(document: PortableShellTheme, prompt: string, guideTitle: string): FlowerTurnLauncherIntent {
   const theme = readPortableShellTheme(document);
-  const filename = `${theme.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 64)}.floe-theme.json`;
-  return attachAskFlowerContextAction({ id: createClientId(), source_surface: 'flower_composer', initial_prompt: prompt,
-    pending_attachments: [new File([JSON.stringify(theme, null, 2) + '\n'], filename, {type: 'text/plain'})],
-    context_items: [{kind: 'text_snapshot', title: guideTitle, content: authoringGuide()}],
-  }, 'appearance');
+  return themeExchangeIntent(theme, '.floe-theme.json', prompt, guideTitle, authoringGuide(), 'appearance');
 }

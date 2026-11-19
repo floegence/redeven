@@ -86,8 +86,8 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
         </div>
       </Show>
 
-      <Show when={props.item?.name.endsWith('.floe-theme.json') && !props.editing && !props.loading && !props.error && !props.truncated && props.text} keyed>{text =>
-        <Suspense><ThemeImportAction text={text} active={props.active !== false} /></Suspense>
+      <Show when={(props.item?.name.endsWith('.floe-theme.json') || props.item?.name.endsWith('.terminal-theme.json')) && !props.editing && !props.loading && !props.error && !props.truncated && props.text} keyed>{text =>
+        <Suspense><ThemeImportAction text={text} terminal={props.item?.name.endsWith('.terminal-theme.json')} active={props.active !== false} /></Suspense>
       }</Show>
       <div
         ref={(element) => {

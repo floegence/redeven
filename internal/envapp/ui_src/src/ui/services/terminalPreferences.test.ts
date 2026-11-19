@@ -1,6 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 
 describe('terminalPreferences defaults', () => {
+  it('saves the selection and palette together, preserves IDs on edit, and rejects invalid imports without writing', async () => {
+    vi.resetModules();
+    const store = new Map<string,unknown>();
+    const persist = {key:(key:string) => key, load:<T>(key:string, fallback:T) => (store.get(key) ?? fallback) as T, save:<T>(key:string,value:T) => { store.set(key,value); }, debouncedSave:vi.fn(), remove:vi.fn(), clearAll:vi.fn()};
+    const {terminalPresetDocument} = await import('./terminalThemeDocument');
+    const {TERMINAL_THEME_DEFINITIONS} = await import('@floegence/floeterm-terminal-web/semantic');
+    const doc = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
+    const fresh = async () => { const api = await import('./terminalPreferences'); api.ensureTerminalPreferencesInitialized(persist); return api; };
+    const api = await fresh(); api.installTerminalTheme(doc);
+    const id = api.useTerminalPreferences().userTheme(); api.installTerminalTheme({...doc,name:'Midnight'},id);
+    const saved = JSON.stringify(store.get(api.TERMINAL_THEME_PERSIST_KEY));
+    for (const invalid of [{...doc,fontSize:14}, {...doc,colors:{}}, {...doc,colors:{...doc.colors,cyan:'url(example)'}}]) expect(() => api.installTerminalTheme(invalid)).toThrow();
+    expect(JSON.stringify(store.get(api.TERMINAL_THEME_PERSIST_KEY))).toBe(saved);
+    vi.resetModules(); const restored = (await fresh()).useTerminalPreferences();
+    expect(restored.userTheme()).toBe(id); expect(restored.customTheme(id)).toEqual({...doc,name:'Midnight'});
+  });
   it('initializes new users with dark theme and bundled JetBrains Mono', async () => {
     vi.resetModules();
     const {
@@ -84,6 +100,6 @@ describe('terminalPreferences defaults', () => {
 
     prefs.setUserTheme('signalSafeDark');
     expect(prefs.userTheme()).toBe('signalSafeDark');
-    expect(debouncedSave).toHaveBeenCalledWith(TERMINAL_THEME_PERSIST_KEY, 'signalSafeDark');
+    expect(persist.save).toHaveBeenCalledWith(TERMINAL_THEME_PERSIST_KEY, 'signalSafeDark');
   });
 });

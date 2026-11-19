@@ -4,13 +4,14 @@ import { createSignal } from 'solid-js';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { terminalSettingsResource } from '../services/terminalSettingsTargets';
 
 const layoutState = vi.hoisted(() => ({ mobile: false, active: (() => true) as () => boolean }));
 const protocolState = vi.hoisted(() => ({
   client: (() => null) as () => object | null,
   status: (() => 'connected') as () => string,
 }));
-const envState = vi.hoisted(() => ({ allowed: (() => true) as () => boolean, id: (() => 'env-1') as () => string }));
+const envState = vi.hoisted(() => ({ allowed: (() => true) as () => boolean, id: (() => 'env-1') as () => string, openSettings: vi.fn() }));
 const rpcState = vi.hoisted(() => ({
   sessions: [] as any[],
   views: [] as any[],
@@ -20,6 +21,7 @@ const runtimeState = vi.hoisted(() => ({
   propsBySession: new Map<string, any>(),
 }));
 const flowerLauncher = vi.hoisted(() => vi.fn());
+const preferencesStore = vi.hoisted(() => new Map<string,unknown>());
 
 vi.mock('@floegence/floe-webapp-protocol', () => ({
   useProtocol: () => ({ session: protocolState.client, status: protocolState.status }),
@@ -33,7 +35,7 @@ vi.mock('@floegence/floe-webapp-core', async (importOriginal) => ({
   useLayout: () => ({ isMobile: () => layoutState.mobile }),
   useNotification: () => ({ error: vi.fn(), info: vi.fn(), success: vi.fn() }),
   useResolvedFloeConfig: () => ({
-    persist: { load: (_key: string, fallback: unknown) => fallback, debouncedSave: vi.fn() },
+    persist: { load: (key: string, fallback: unknown) => preferencesStore.get(key) ?? fallback, save:(key:string,value:unknown) => preferencesStore.set(key,value), debouncedSave: vi.fn() },
   }),
   useTheme: () => ({ resolvedTheme: () => 'dark', shellPresetForMode: () => null }),
   useViewActivation: () => ({ id: 'terminal-continuity', visible: layoutState.active, active: layoutState.active, activationSeq: () => 0 }),
@@ -51,7 +53,7 @@ vi.mock('../pages/EnvContext', () => ({
       viewMode: () => 'activity',
       setViewMode: vi.fn(),
       openDebugConsole: vi.fn(),
-      openSettings: vi.fn(),
+      openSettings: envState.openSettings,
       openFileBrowserAtPath: vi.fn(async () => undefined),
       openFlowerTurnLauncher: flowerLauncher,
     };
@@ -146,7 +148,9 @@ vi.mock('./TerminalSessionRuntime', () => ({
 import { TerminalSessionCatalogProvider } from '../services/terminalSessionCatalog';
 import type { TerminalPanelSessionOperations } from './TerminalPanel';
 import { TerminalPanel } from './TerminalPanel';
-import { useTerminalPreferences } from '../services/terminalPreferences';
+import { installTerminalTheme, useTerminalPreferences } from '../services/terminalPreferences';
+import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
+import { terminalPresetDocument } from '../services/terminalThemeDocument';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
 import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
 import type { SemanticTerminalViewportHandle } from './semanticTerminalViewport';
@@ -614,9 +618,8 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => host.querySelector('[data-terminal-search-state]')).toBeNull();
     await userEvent.click(menu);
     await userEvent.click(page.getByRole('menuitem', { name: 'Terminal settings', exact: true }));
-    await expect.element(page.getByRole('dialog', { name: 'Terminal settings', exact: true })).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await expect.element(page.getByRole('dialog', { name: 'Terminal settings', exact: true })).not.toBeInTheDocument();
+    expect(envState.openSettings).toHaveBeenCalledWith('terminal', { resource: terminalSettingsResource({ kind: 'session', id: 'footer-1' }) });
+    expect(create).toHaveBeenCalledTimes(1);
     await userEvent.click(menu);
     await userEvent.click(page.getByRole('menuitem', { name: 'New session', exact: true }));
     await expect.poll(() => create.mock.calls.length).toBe(2);
@@ -804,6 +807,13 @@ describe('TerminalPanel loading continuity', () => {
     const originalTheme = preferences.userTheme();
     const htmlClass = document.documentElement.className;
     try {
+      const doc = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
+      doc.colors = {...doc.colors, foreground:'#849ec2', brightRed:'#bb4149'};
+      const originalNode = host.querySelector('[data-terminal-runtime-session="palette-1"]');
+      installTerminalTheme(doc);
+      expect(runtimeState.propsBySession.get('palette-1').themeColors()).toEqual(doc.colors);
+      expect(runtimeState.propsBySession.get('palette-2').themeColors()).toEqual(doc.colors);
+      expect(host.querySelector('[data-terminal-runtime-session="palette-1"]')).toBe(originalNode);
       for (const terminalTheme of ['light', 'dark', 'solarizedDark'] as const) {
         document.documentElement.className = terminalTheme === 'light' ? 'dark' : 'light';
         preferences.setUserTheme(terminalTheme);

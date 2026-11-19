@@ -3,7 +3,7 @@ import { StableText, Button, Checkbox, Input, NumberInput, SettingsSection, Sett
 import './terminal-settings.css';
 import { TerminalHistorySettings } from './TerminalHistorySettings';
 import type { RedevenTerminalTransport } from '../services/terminalTransport';
-import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, createUniqueId, For, Show, lazy } from 'solid-js';
 import { cn, useLayout } from '@floegence/floe-webapp-core';
 import { Dialog } from '../primitives/EnvAppModal';
 import { Check } from '@floegence/floe-webapp-core/icons';
@@ -21,8 +21,10 @@ import { useI18n, type I18nHelpers } from '../i18n';
 import { createResolvedTerminalFont, terminalFontCatalog, TERMINAL_FONT_OPTIONS, TERMINAL_FONT_PREVIEW_SAMPLE } from '../services/terminalFonts';
 import { TerminalFontStatus } from './TerminalFontStatus';
 import { REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchWheelInteractive';
+import type { TerminalThemeDocument } from '../services/terminalThemeDocument';
+const TerminalThemeStudio = lazy(() => import('./TerminalThemeStudio'));
 
-type TerminalThemeOptionId = 'system' | TerminalThemeName;
+type TerminalThemeOptionId = string;
 
 const LEGACY_THEME_LABEL_KEYS: Partial<Record<TerminalThemeName, Parameters<I18nHelpers['t']>[0]>> = {
   dark: 'terminal.settings.dark',
@@ -36,6 +38,7 @@ const TERMINAL_THEME_ITEMS: Array<{
   id: TerminalThemeOptionId;
   labelKey?: Parameters<I18nHelpers['t']>[0];
   definition?: (typeof TERMINAL_THEME_DEFINITIONS)[number];
+  custom?: TerminalThemeDocument;
 }> = [
   { id: 'system', labelKey: 'terminal.settings.systemTheme' },
   ...TERMINAL_THEME_DEFINITIONS.map((definition) => ({
@@ -74,6 +77,10 @@ type TerminalSettingsDialogProps = {
   fontFamilyId: string;
   mobileInputMode: TerminalMobileInputMode;
   systemAppearance?: 'dark' | 'light';
+  systemColors?: TerminalThemeColors;
+  studioActive?: boolean;
+  customThemes?: readonly {id:string; document:TerminalThemeDocument}[];
+  openDesignThread?: (thread:string) => void;
   workIndicatorEnabled: boolean;
   fontScope?: 'local' | 'shared-workbench';
   minFontSize: number;
@@ -254,29 +261,37 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
   const isMobile = () => layout.isMobile();
   const [themeAnnouncement, setThemeAnnouncement] = createSignal('');
   const themeInputs = new Map<TerminalThemeOptionId, HTMLInputElement>();
+  const customItems = createMemo(() => (props.customThemes ?? []).map(entry => ({id:entry.id, custom:entry.document})));
+  const items = createMemo(() => [...customItems(), ...TERMINAL_THEME_ITEMS]);
 
   const itemLabel = (item: (typeof TERMINAL_THEME_ITEMS)[number]): string => {
+    if (item.custom) return item.custom.name;
     if (item.labelKey) return i18n.t(item.labelKey);
     if (item.definition) return item.definition.label;
     return i18n.t('terminal.settings.systemTheme');
   };
 
   const itemColors = (item: (typeof TERMINAL_THEME_ITEMS)[number]): TerminalThemeColors => (
-    item.definition?.colors ?? getThemeColors(props.systemAppearance ?? 'dark')
+    item.custom?.colors ?? item.definition?.colors ?? props.systemColors ?? getThemeColors(props.systemAppearance ?? 'dark')
   );
 
   const isThemeSelected = (id: TerminalThemeOptionId): boolean => {
     if (props.userTheme === id) return true;
-    return id === 'dark' && props.userTheme !== 'system' && !isTerminalThemeName(props.userTheme);
+    return id === 'dark' && props.userTheme !== 'system' && !isTerminalThemeName(props.userTheme) && !customItems().some(item => item.id === props.userTheme);
+  };
+  const selectedItem = createMemo<(typeof TERMINAL_THEME_ITEMS)[number]>(() => items().find(item => isThemeSelected(item.id)) ?? SYSTEM_THEME_ITEM);
+  const selectedDocument = (): TerminalThemeDocument => {
+    const item = selectedItem();
+    return item.custom ?? {version:1,kind:'terminal',name:itemLabel(item),mode:item.definition?.appearance ?? props.systemAppearance ?? 'dark',colors:itemColors(item)};
   };
 
   const selectTheme = (id: TerminalThemeOptionId) => {
-    const label = itemLabel(TERMINAL_THEME_ITEMS.find((item) => item.id === id)!);
+    const label = itemLabel(items().find((item) => item.id === id)!);
     if (props.onThemeChange(id)) {
       setThemeAnnouncement(`${label}: ${i18n.t('terminal.settings.themeApplied')}`);
       return;
     }
-    const previousId = TERMINAL_THEME_ITEMS.find((item) => isThemeSelected(item.id))?.id ?? 'dark';
+    const previousId = selectedItem().id;
     const attemptedInput = themeInputs.get(id);
     const previousInput = themeInputs.get(previousId);
     if (attemptedInput) attemptedInput.checked = false;
@@ -335,7 +350,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
 
         <pre class="terminal-settings-preview"
           aria-label={i18n.t('terminal.settings.fontPreview')}
-          style={{ 'background-color': itemColors(TERMINAL_THEME_ITEMS.find(item => isThemeSelected(item.id)) ?? SYSTEM_THEME_ITEM).background, color: itemColors(TERMINAL_THEME_ITEMS.find(item => isThemeSelected(item.id)) ?? SYSTEM_THEME_ITEM).foreground, 'font-family': resolvedFont().family, 'font-size': `${props.fontSize}px`, 'line-height': '1.5', 'font-feature-settings': '"liga" 0, "calt" 0' }}>
+          style={{ 'background-color': itemColors(selectedItem()).background, color: itemColors(selectedItem()).foreground, 'font-family': resolvedFont().family, 'font-size': `${props.fontSize}px`, 'line-height': '1.5', 'font-feature-settings': '"liga" 0, "calt" 0' }}>
           {TERMINAL_FONT_PREVIEW_SAMPLE}
         </pre>
 
@@ -344,8 +359,9 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
         <details class="terminal-settings-choice-details" data-terminal-preview="theme">
           <summary data-floe-autofocus>
             <span class="terminal-settings-choice-label">{i18n.t('terminal.settings.themeTitle')}</span>
-            <span class="terminal-settings-choice-value">{itemLabel(TERMINAL_THEME_ITEMS.find(item => isThemeSelected(item.id)) ?? SYSTEM_THEME_ITEM)}</span>
+            <span class="terminal-settings-choice-value">{itemLabel(selectedItem())}</span>
           </summary>
+        <Show when={props.studioActive !== undefined}><TerminalThemeStudio active={!!props.studioActive && props.open} current={selectedDocument()} currentID={selectedItem().custom ? selectedItem().id : undefined} openThread={props.openDesignThread} /></Show>
         <div
           class="grid grid-cols-1 gap-2 sm:grid-cols-2"
           role="radiogroup"
@@ -377,7 +393,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
                   >
                     {i18n.t(group.labelKey)}
                   </div>
-                <For each={group.items}>
+                <For each={[...customItems().filter(item => item.custom.mode === group.appearance), ...group.items]}>
                   {(item) => (
                     <TerminalThemeOptionCard groupName={themeGroupName}
                       item={item}

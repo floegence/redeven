@@ -31,4 +31,18 @@ test('theme exchange uses independent files and requires client confirmation', t
   writeFileSync(path.join(root, output), invalid);
   assert.throws(() => run('import', output), /theme.fontSize/);
   assert.equal(bytes(output), invalid);
+  const terminal = (...args) => run('terminal', ...args);
+  const schemaKeys = terminal('schema').properties.colors.required;
+  assert.equal(schemaKeys.length, 22);
+  for (const {preset} of terminal('list')) {
+    const filename = `${preset}.terminal-theme.json`;
+    terminal('export', '--preset', preset, filename);
+    assert.deepEqual(Object.keys(JSON.parse(bytes(filename)).colors).sort(), [...schemaKeys].sort());
+    assert.equal(terminal('validate', filename).status, 'valid');
+  }
+  terminal('export', '--file', 'light.terminal-theme.json', 'copy.terminal-theme.json');
+  assert.equal(terminal('import', 'copy.terminal-theme.json').status, 'ready_for_user_import');
+  assert.equal(bytes('light.terminal-theme.json'), bytes('copy.terminal-theme.json'));
+  assert.throws(() => terminal('validate', input));
+  assert.throws(() => run('validate', 'copy.terminal-theme.json'));
 });

@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-18"
 ---
 # Summary
 
@@ -12,6 +12,11 @@ Env App adapts Floeterm PTY facts and Floe shell, focus, selection and KeepAlive
 # Contract
 
 Chunked history remains an atomic canonical-dimension snapshot; compound controls use Floe CSS.
+
+## Terminal palettes
+Floeterm owns the published presets and renderer palette. Redeven's `.terminal-theme.json` is a v1 document with `kind: terminal`, name, light/dark mode and all 22 hex color roles. It never contains font settings, session identity or shell styles. System follows the shell; explicit palettes feed Activity, Workbench and container terminals independently of the shell. Settings previews an isolated draft. Save/import stores the selected ID and library together in the existing terminal preference. Legacy string selections remain readable; editing retains the ID and importing creates a new one.
+
+`redeven theme terminal list/schema/export/validate/import` operates on files, not client preferences. Flower receives the current draft, schema, role guide and commands. Settings imports open a draft for review; a delivered file can also be explicitly installed from its file preview. No CLI operation installs a palette or restarts a session.
 
 ## Placement
 Published SplitWorkspace owns splits/adaptive layouts/docking/swaps/accessible resize. Split creates backend view; subsequent placement edits update it. Named independent views have thumbnails, layout/rename/delete controls and creation above Groups.

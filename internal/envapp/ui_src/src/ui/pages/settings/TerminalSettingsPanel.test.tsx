@@ -44,7 +44,7 @@ let setPresented!: (present: boolean) => void, setHostTarget!: (target: Settings
 const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); await new Promise(resolve => setTimeout(resolve, 0)); };
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 beforeEach(() => {
-  vi.resetAllMocks(); state.editors.length = 0; state.permission = () => true;
+  vi.resetAllMocks(); state.preferences.setUserTheme.mockReturnValue(true); state.editors.length = 0; state.permission = () => true;
   state.sessions = () => [{ id: 'session-a', name: 'Session A' }, { id: 'session-b', name: 'Session B' }];
   state.snapshot.mockResolvedValue(snapshot()); state.put.mockResolvedValue(widgetState(2, ['session-a'], 16));
   state.stream.mockImplementation(() => new Promise<void>(() => {}));
