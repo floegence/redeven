@@ -8266,7 +8266,6 @@ button.flower-composer-context-source:focus-visible,
 
 .flower-thread-card-active .flower-thread-list-title {
   color: var(--flower-thread-selected-foreground);
-  font-weight: 500;
 }
 
 .dark .flower-component-shell {

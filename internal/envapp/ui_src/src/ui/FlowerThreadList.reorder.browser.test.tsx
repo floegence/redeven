@@ -82,6 +82,33 @@ describe('Flower pinned conversation interaction', () => {
     expect(getComputedStyle(row).backgroundColor).toBe(selected);
   });
 
+  it.each([220, 380])('keeps truncated titles stable through pointer and keyboard selection at %ipx', async (width) => {
+    const ui = mount([
+      { ...item('first', 1), title: 'OpenMausBot 调研：自建 AI Agent 还是复用用户已有的 Agent' },
+      { ...item('second', 0), title: '对比 Redeven Flower 与其他 Agent 的会话管理和交互设计' },
+    ]);
+    ui.host.style.width = `${width}px`;
+    ui.onSelect.mockImplementation((id: string) => ui.setActive(id));
+    await document.fonts.ready;
+    await frame();
+    const buttons = ['first', 'second'].map(id => ui.row(id).querySelector<HTMLButtonElement>('.flower-thread-card-select-button')!);
+    const metrics = () => buttons.map(button => {
+      const title = button.querySelector<HTMLElement>('.flower-thread-list-title')!;
+      const { left, width } = title.getBoundingClientRect();
+      expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
+      expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+      return { left, width, text: title.textContent, textWidth: title.scrollWidth, weight: getComputedStyle(title).fontWeight };
+    });
+    const before = metrics();
+    await userEvent.click(buttons[1]);
+    expect(buttons[1].getAttribute('aria-current')).toBe('true');
+    expect(metrics()).toEqual(before);
+    buttons[0].focus();
+    await userEvent.keyboard('{Enter}');
+    expect(buttons[0].getAttribute('aria-current')).toBe('true');
+    expect(metrics()).toEqual(before);
+  });
+
   it.each([220, 224, 272, 360])('keeps direct pin actions visible and clickable at %ipx width', async (width) => {
     const ui = mount([item('first', 3), item('second', 2), item('ordinary', 0)]);
     ui.host.style.width = `${width}px`;
@@ -419,7 +446,7 @@ describe('Flower sidebar selection themes', () => {
     const row=ui.row('first'),style=getComputedStyle(row);
     const title=getComputedStyle(row.querySelector('.flower-thread-list-title')!);
     expect(contrast(title.color,style.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-    expect(title.fontWeight).toBe('500');
+    expect(title.fontWeight).toBe(getComputedStyle(ui.row('second').querySelector('.flower-thread-list-title')!).fontWeight);
     expect(getComputedStyle(row,'::before').content).toBe('none');
     expect(style.backgroundColor).not.toBe(getComputedStyle(ui.row('second')).backgroundColor);
     expect(row.querySelector('button[aria-current="true"]')).not.toBeNull();
