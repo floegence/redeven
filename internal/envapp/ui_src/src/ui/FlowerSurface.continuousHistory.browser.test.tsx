@@ -391,7 +391,7 @@ describe('continuous history navigation', () => {
       await waitFor(() => viewport.scrollTop === 400); expectTail();
     } finally { root.scroll.dispose(); root.dispose(); viewport.remove(); }
   });
-  it.each([1, 12])('honors one wheel without layout jumps while loading %i older turns', async count => {
+  it.each([1, 12])('keeps settled text still when a delayed page adds %i older turns', async count => {
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'short-collapsed-tail', messages: [] });
     const peer = thread({ thread_id: 'short-peer', messages: [{ id: 'peer-answer', turn_id: 'peer-turn', role: 'assistant', content: 'Peer answer.', status: 'complete', created_at_ms: 1 }] });
@@ -448,8 +448,8 @@ describe('continuous history navigation', () => {
       held.resolve();
       await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="older-0"]')));
       await new Promise(resolve => setTimeout(resolve, 300));
-      expect(Math.max(...samples.map(value => Math.abs(value - top)))).toBeLessThanOrEqual(101);
-      expect(user.getBoundingClientRect().top - top).toBeCloseTo(100, 0);
+      expect(Math.max(...samples.map(value => Math.abs(value - top)))).toBeLessThanOrEqual(1);
+      expect(Math.abs(user.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
       top = user.getBoundingClientRect().top;
       sampling = false;
       expect(root.querySelector('.flower-turn-summary-button')).toBe(summary);
@@ -1026,7 +1026,7 @@ describe('continuous history navigation', () => {
     expect(calls).toBeLessThanOrEqual(count + 1);
   });
 
-  it.each([{ count: 2, reduced: false, child: false, interrupt: false, repeated: false }, { count: 5, reduced: false, child: false, interrupt: false, repeated: false }, { count: 2, reduced: true, child: false, interrupt: false, repeated: false }, { count: 2, reduced: false, child: true, interrupt: false, repeated: false }, { count: 2, reduced: false, child: false, interrupt: true, repeated: false }, { count: 2, reduced: false, child: false, interrupt: false, repeated: true }])('keeps one native wheel continuous across folded retries and a cold table (%j)', async ({ count, reduced, child, interrupt, repeated }) => {
+  it.each([{ count: 2, reduced: false, child: false, interrupt: false, repeated: false }, { count: 5, reduced: false, child: false, interrupt: false, repeated: false }, { count: 2, reduced: true, child: false, interrupt: false, repeated: false }, { count: 2, reduced: false, child: true, interrupt: false, repeated: false }, { count: 2, reduced: false, child: false, interrupt: true, repeated: false }, { count: 2, reduced: false, child: false, interrupt: false, repeated: true }, { count: 2, reduced: false, child: true, interrupt: false, repeated: false, ended: true }])('keeps one native wheel continuous across folded retries and a cold table (%j)', async ({ count, reduced, child, interrupt, repeated, ended }) => {
     const matchMedia = window.matchMedia.bind(window);
     const media = vi.spyOn(window, 'matchMedia').mockImplementation(query => {
       const result = matchMedia(query);
@@ -1069,7 +1069,7 @@ describe('continuous history navigation', () => {
     });
     turns.unshift({ ...turns[0], turn_id: 'old-turn', run_id: 'old-run', outcome: 'completed', final_item_ids: ['old-table'], final_boundary_complete: true });
     const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
-      if ((interrupt || repeated) && (request.anchor_id || request.item_ids)) await pageHeld.promise;
+      if ((interrupt || repeated || ended) && (request.anchor_id || request.item_ids)) await pageHeld.promise;
       await new Promise(resolve => setTimeout(resolve, 35));
       const selected = request.anchor_id || request.item_ids ? selectPage(items, request) : items.slice(-150);
       const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', last_outcome: 'failed', view_version: 1,
@@ -1105,7 +1105,12 @@ describe('continuous history navigation', () => {
     requestAnimationFrame(sample);
     try {
       const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
-      await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -80, preserveScroll: true });
+      if (ended) {
+        viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -80, bubbles: true }));
+        await waitFor(() => history.mock.calls.length > 1);
+        viewport.dispatchEvent(new Event('scrollend'));
+        pageHeld.resolve();
+      } else await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -80, preserveScroll: true });
       if (repeated) {
         await waitFor(() => history.mock.calls.length > 1);
         await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -40, preserveScroll: true });
@@ -1122,7 +1127,8 @@ describe('continuous history navigation', () => {
       }
       await waitFor(() => Boolean(viewport.querySelector('[data-flower-message-id="old-table"]')));
       await new Promise(resolve => setTimeout(resolve, 400));
-      const expectedWheel = repeated ? 120 : 80;
+      const expectedWheel = ended ? 0 : repeated ? 120 : 80;
+      if (ended) expect(Math.max(...samples.map(frame => Math.abs(frame.displacement)))).toBeLessThanOrEqual(1);
       expect(Math.max(...samples.map(frame => Math.abs(frame.displacement)))).toBeLessThanOrEqual(expectedWheel + 2);
       expect(header().getBoundingClientRect().top - initialTop).toBeCloseTo(expectedWheel, 0);
       const steps = samples.slice(1).map((frame, i) => frame.displacement - samples[i].displacement);

@@ -663,6 +663,26 @@ it('advances retained wheel distance only once per animation frame', () => {
   } finally { controller.dispose(); clock.mockRestore(); }
 });
 
+it('does not carry a stationary edge wheel into a new upward gesture', () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  const raf = createRafHarness();
+  const controller = createFlowerScrollTailController({ reducedMotionPreferred: () => true, canReadBefore: () => true,
+    requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+  const metrics = createViewport(100);
+  let documentTop = 20;
+  const title = { isConnected: true, closest: () => null, getBoundingClientRect: () => ({ top: documentTop - metrics.scrollTop(), height: 20 }) } as unknown as HTMLElement;
+  Object.assign(metrics.viewport, { contains: () => true });
+  try {
+    controller.bind(metrics.viewport); controller.stopFollowing(); controller.preserveLayoutAnchor(title);
+    controller.onWheel({ target: metrics.viewport, deltaY: -120 } as unknown as WheelEvent);
+    clock.mockReturnValue(1000);
+    controller.onWheel({ target: metrics.viewport, deltaY: -30 } as unknown as WheelEvent);
+    documentTop += 1000; metrics.setScrollHeight(1100);
+    controller.flushLayout(false); raf.flushAll();
+    expect(title.getBoundingClientRect().top).toBe(50);
+  } finally { controller.dispose(); clock.mockRestore(); }
+});
+
 it('does not add a bottom snap to a native downward wheel near the tail', () => {
   const { controller, raf } = createController();
   const metrics = createViewport(1000);

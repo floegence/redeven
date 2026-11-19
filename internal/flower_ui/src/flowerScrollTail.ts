@@ -2,6 +2,7 @@ import { createSignal, type Accessor } from 'solid-js';
 
 export const FLOWER_TRANSCRIPT_NEAR_BOTTOM_THRESHOLD_PX = 96;
 export const FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS = 220;
+const HISTORY_WHEEL_CONTINUITY_MS = 160;
 
 export type FlowerScrollTailController = Readonly<{
   isPreparing: () => boolean;
@@ -53,6 +54,9 @@ export type FlowerScrollTailControllerOptions = Readonly<{
   onViewportResize?: (viewport: HTMLDivElement) => void;
 }>;
 
+type DisclosureOwner = Pick<FlowerScrollTailController, 'activateDisclosure' | 'finishDisclosure' | 'releaseDisclosure'>;
+const disclosureViewports = new WeakMap<HTMLElement, DisclosureOwner>();
+
 export function createFlowerScrollTailController(
   options: FlowerScrollTailControllerOptions,
 ): FlowerScrollTailController {
@@ -69,7 +73,11 @@ export function createFlowerScrollTailController(
   // Prepending restores the anchor first, then spends this input distance.
   let pendingHistoryWheel = 0;
   let historyWheelTimestamp: number | undefined;
-  const clearHistoryWheel = () => { pendingHistoryWheel = 0; historyWheelTimestamp = undefined; };
+  let historyWheelDeadline = 0;
+  const clearHistoryWheel = () => { pendingHistoryWheel = 0; historyWheelTimestamp = undefined; historyWheelDeadline = 0; };
+  const expireWaitingWheel = () => {
+    if (pendingHistoryWheel && historyWheelTimestamp === undefined && performance.now() >= historyWheelDeadline) clearHistoryWheel();
+  };
   // Fold geometry already animates. Follow its real content edge before paint,
   // without a second scroll animation or synthetic space below the answer.
   let automaticFold: (() => boolean) | undefined;
@@ -367,8 +375,12 @@ export function createFlowerScrollTailController(
         scrollHeight = target.scrollHeight;
       }
     }
-    if (advanceInput && pendingHistoryWheel && anchor?.reading && !followingLatest() && nextTop > 0) {
-      const elapsed = Math.min(32, Math.max(0, timestamp - (historyWheelTimestamp ?? timestamp)));
+    expireWaitingWheel();
+    if (pendingHistoryWheel && anchor?.reading && !followingLatest() && nextTop > 0) {
+      historyWheelTimestamp ??= timestamp;
+    } else historyWheelTimestamp = undefined;
+    if (advanceInput && historyWheelTimestamp !== undefined && anchor) {
+      const elapsed = Math.min(32, Math.max(0, timestamp - historyWheelTimestamp));
       const amount = options.reducedMotionPreferred() || pendingHistoryWheel <= 0.75 ? pendingHistoryWheel
         : pendingHistoryWheel * (1 - Math.exp(-elapsed / 44));
       const consumed = Math.min(nextTop, amount);
@@ -377,7 +389,7 @@ export function createFlowerScrollTailController(
       anchor.top += consumed;
       for (const fallback of anchor.fallbacks ?? []) fallback.top += consumed;
       historyWheelTimestamp = timestamp;
-    } else if (advanceInput) historyWheelTimestamp = undefined;
+    }
     if (nextTop !== scrollTop) setScrollTop(target, nextTop);
     if (automaticFold && !automaticFold()) clearAutomaticFold();
     knownScrollHeight = scrollHeight;
@@ -633,7 +645,9 @@ export function createFlowerScrollTailController(
     startUserScroll(event.deltaY);
     if (node && event.deltaY < 0 && !followingLatest() && options.canReadBefore?.()) {
       const pixels = -event.deltaY * (event.deltaMode === 2 ? node.clientHeight : event.deltaMode === 1 ? parseFloat(getComputedStyle(node).lineHeight) || 16 : 1);
+      expireWaitingWheel();
       pendingHistoryWheel += Math.max(0, pixels - node.scrollTop);
+      historyWheelDeadline = performance.now() + HISTORY_WHEEL_CONTINUITY_MS;
     }
   };
   const activateDisclosure = (title: HTMLElement) => {
@@ -655,6 +669,18 @@ export function createFlowerScrollTailController(
     if (anchor?.title !== title || !anchor.activated) return;
     anchor.finished = true;
     scheduleLayout();
+  };
+  const disclosure: DisclosureOwner = { activateDisclosure, finishDisclosure,
+    releaseDisclosure: title => { if (anchor?.title === outerReadingTarget(title)) clearAnchor(); } };
+  const handleDisclosure = (title: HTMLElement, action: keyof DisclosureOwner) => {
+    if (!node?.contains(title)) return;
+    // Each nested viewport holds its own row; its parent holds the viewport,
+    // including when opening details makes a previously short list overflow.
+    for (let parent = title.parentElement; parent && parent !== node; parent = parent.parentElement) {
+      const inner = disclosureViewports.get(parent);
+      if (inner) { inner[action](title); title = parent; }
+    }
+    disclosure[action](title);
   };
   const bind = (nextNode: HTMLDivElement | undefined) => {
     disconnect?.();
@@ -713,13 +739,17 @@ export function createFlowerScrollTailController(
     const onVisibilityChange = () => {
       presentationHidden = document.hidden;
       if (document.hidden) {
+        clearHistoryWheel();
         cancelSmoothScroll();
         cancelScheduledScroll();
         layoutFrame = clearFrame(layoutFrame);
         immediateTail = true;
       } else scheduleLayout();
     };
-    const onScrollEnd = endUserScroll;
+    const onScrollEnd = () => {
+      if (userScroll?.moved || historyWheelTimestamp === undefined) clearHistoryWheel();
+      endUserScroll();
+    };
     document.addEventListener('pointerup', onRelease, true);
     document.addEventListener('pointercancel', onRelease, true);
     document.addEventListener('keyup', onKeyUp, true);
@@ -761,6 +791,7 @@ export function createFlowerScrollTailController(
     childrenObserver?.observe(node, { childList: true });
     resizeObserver?.observe(node);
     const boundNode = node;
+    disclosureViewports.set(boundNode, disclosure);
     let disconnected = false;
     // Solid invokes the viewport ref before inserting its transcript child.
     // Observe that child after synchronous mounting, so history publication
@@ -770,6 +801,7 @@ export function createFlowerScrollTailController(
       if (!disconnected && boundNode.firstElementChild) resizeObserver?.observe(boundNode.firstElementChild);
     });
     disconnect = () => {
+      disclosureViewports.delete(boundNode);
       disconnected = true;
       document.removeEventListener('pointerup', onRelease, true);
       document.removeEventListener('pointercancel', onRelease, true);
@@ -848,9 +880,9 @@ export function createFlowerScrollTailController(
     onPointerDown,
     onTouchMove,
     onKeyDown,
-    activateDisclosure,
-    finishDisclosure,
-    releaseDisclosure: (title) => { if (anchor?.title === outerReadingTarget(title)) clearAnchor(); },
+    activateDisclosure: title => handleDisclosure(title, 'activateDisclosure'),
+    finishDisclosure: title => handleDisclosure(title, 'finishDisclosure'),
+    releaseDisclosure: title => handleDisclosure(title, 'releaseDisclosure'),
     userInterruptionRevision: () => userInterruptionRevision,
     startFollowing,
     stopFollowing,

@@ -908,6 +908,40 @@ describe('consecutive tools in the shared Flower surface', () => {
     await waitFor(() => Boolean(toggle(root, 'auto-next')));
     expect(header.getAttribute('aria-expanded')).toBe('false');
   });
+  it.each([[4, 'mouse'], [24, 'mouse'], [24, 'keyboard']] as const)('keeps the selected tool in place across detail expansion and live output (%i rows, %s)', async (count, input) => {
+    const calls = Array.from({ length: count }, (_, index) => tool('inspect-' + index));
+    const selected = calls[count - 2];
+    const withOutput = (output: string) => ({ ...selected, activity: { ...selected.activity!, presentation: {
+      label: `Execute ${selected.id}`, renderer: 'terminal', payload: { command: 'inspect', output },
+    } } });
+    calls[count - 2] = withOutput('Line of output.\n'.repeat(80));
+    const intro = item('intro', 'assistant', 'Context.\n\n'.repeat(50));
+    const { root, push } = await mount([intro, ...calls]);
+    const selector = `[data-flower-activity-item-id="${selected.id}"] .flower-activity-inline-button`;
+    const button = root.querySelector<HTMLButtonElement>(selector)!;
+    const body = button.closest<HTMLElement>('.flower-tool-sequence-scroll')!;
+    await expect.poll(() => body.scrollHeight - body.clientHeight - body.scrollTop).toBeLessThanOrEqual(1);
+    const click = (commands as unknown as { clickVisibleControl: (selector: string, input: 'mouse') => Promise<void> }).clickVisibleControl;
+    const top = button.getBoundingClientRect().top;
+    const offsets: number[] = [];
+    let frame = 0;
+    const sample = () => { offsets.push(button.getBoundingClientRect().top - top); frame = requestAnimationFrame(sample); };
+    sample();
+    try {
+      if (input === 'keyboard') { button.focus({ preventScroll: true }); await userEvent.keyboard('{Enter}'); }
+      else await click(selector, 'mouse');
+      await waitFor(() => row(root, selected.id).dataset.state === 'open');
+      const panel = row(root, selected.id).querySelector<HTMLElement>('.flower-activity-inline-details')!;
+      expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(button.getBoundingClientRect().bottom - 1);
+      const updated = withOutput('Line of output.\n'.repeat(100) + 'Late output.');
+      push([intro, ...calls.map(call => call.id === selected.id ? updated : call), tool('inspect-live', 'running')]);
+      await waitFor(() => Boolean(row(root, 'inspect-live')));
+      await waitFor(() => panel.textContent?.includes('Late output.') === true);
+      await new Promise(resolve => setTimeout(resolve, 160));
+      expect(Math.max(...offsets.map(Math.abs))).toBeLessThanOrEqual(1);
+    } finally { cancelAnimationFrame(frame); }
+  });
+
   it('opens a long sequence at the latest call on every painted frame', async () => {
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
     const calls = Array.from({ length: 126 }, (_, index) => tool(`entry-${index}`));

@@ -33,6 +33,8 @@ Explicit opening alone completes boundaries. Transfer anchor/focus/detail before
 
 Align 13 px/18 px labels/icons/progress with prose and fixed gutter. Full-row target follows text with time/chevron; CSS clamps only long text. One external bracket/button (24 px/44 px coarse), folded summary button, no row connectors. Rows 2 rem/2.75 rem; cap sequence at eight rows/65% transcript and thinking at 20 rem/45% viewport; short content natural. Thin native scrollbars and keyboard.
 
+Opening a tool holds its title at the same screen position. Details grow below; the inner sequence anchors the title and the outer transcript anchors the sequence, even if it only starts overflowing on expansion. Inspecting a tool pauses follow through late output. Opening the whole sequence still reveals its latest tool.
+
 Native nested scroll chains at edges; upward input pauses, actual bottom resumes. Zoom/canceled/contained stays local and editors own input. Shared controller separates native and layout changes; explicit open positions before paint, navigation waits. Collapse focuses trigger, retains thinking offset. [Motion](flower-activity-interaction.md#thinking-and-motion) owns arrivals; [turns](flower-turn-process-disclosure.md) automatic anchors. Expose visible IDs/counts, not folded gaps. Both hosts support narrow/touch/focus/reduced-motion/forced-colors.
 
 # Boundaries
