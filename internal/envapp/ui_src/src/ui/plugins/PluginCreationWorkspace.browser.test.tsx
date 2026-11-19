@@ -759,16 +759,21 @@ it('routes preview permissions to the global settings dialog with exact author i
 
 it('opens capability inspection and uses its observed preview for settings', async () => {
   const original = vi.mocked(fetch).getMockImplementation()!;
+  const binding = { binding_id: 'flower', contract: { contract_id: 'redevplugin.agent.conversation', contract_version: '1.3.0' }, contract_available: true, adapter_registered: true, methods: [{ method: 'agent.conversation.get', declared: true, confirmation_required: false, required_permissions: ['agent.conversation.read'], missing_permissions: ['agent.conversation.read'], blockers: ['permission_required'] }] };
+  let missingAccess = false;
   vi.mocked(fetch).mockImplementation(async (...args) => String(args[0]).endsWith('/capabilities')
     ? Response.json({ data: { scope: 'author_preview', state: 'observed', platform_version: '3.33.0',
       settings_target: { kind: 'author_preview', draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'inspected-preview' },
-      preview: { artifact_id: 'build', workspace_id: 'author-1', generation: 1, capabilities: { plugin_instance_id: 'inspected-preview', plugin_version: '1.0.0', bindings: [] } },
+      preview: { artifact_id: 'build', workspace_id: 'author-1', generation: 1, capabilities: { plugin_instance_id: 'inspected-preview', plugin_version: '1.0.0', bindings: missingAccess ? [binding] : [] } },
     } }) : original(...args));
   const { settingsOpen } = mount();
   await expect.element(page.getByText('Task timer', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'More actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Capabilities', exact: true }).click();
   await expect.element(page.getByText('This preview declares no capability bindings.', { exact: true })).toBeVisible();
+  expect(page.getByRole('button', { name: 'View permissions', exact: true }).query()).toBeNull();
+  missingAccess = true;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await page.getByRole('button', { name: 'View permissions', exact: true }).click();
   expect(settingsOpen).toHaveBeenCalledExactlyOnceWith({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'inspected-preview' }) });
   expect(vi.mocked(fetch).mock.calls.filter(([input]) => /grant|install|surface\/open/u.test(String(input)))).toHaveLength(0);
