@@ -11,7 +11,7 @@ Run inspection presents actual execution state, shared evidence and files withou
 
 # Contract
 
-Delivery previews come from successful local `file_present` receipts of valid attempts: title, node and relative output. Files still shows intermediates; current run policy governs every preview.
+Delivery previews come from successful local `file_present` receipts of valid attempts. The canvas lists presented titles first; all output rows use the shared file browser icons for the actual file name or folder, independent of presentation title. The full title, source node and run-relative path remain in the presented row description. Other output files and folders follow without repeating presented paths. The collapsed panel retains its count and directory shortcut. Files still shows intermediates; current run policy governs every preview.
 
 Workflows/Runs separates definitions/history. Global Runs includes archives; filter by owner/environment, title/ID/status before paging (50, newest insertion first). Workflow history stays scoped. Preserve snapshot titles, query/page/scroll/focus and fence stale requests/revisions. Rows show workflow/time/status/version; detail shows full ID/actions, Execution, Shared context and Files. Floe popover restores focus on Escape. Open workflow restores draft (not offered for archives); Back restores list.
 

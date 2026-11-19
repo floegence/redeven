@@ -1,11 +1,23 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { Button } from "@floegence/floe-webapp-core/ui";
-import { ArrowUpRight, ChevronDown, FileText, FolderOpen, RefreshCw } from "lucide-solid";
+import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
+import { ArrowUpRight, ChevronDown, FolderOpen, RefreshCw } from "lucide-solid";
 import { request, type Run } from "./api";
 import { useI18n } from "../i18n";
 import { canvasCopy } from './automationCanvasMessages';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { extNoDot } from '../widgets/FileBrowserShared';
+
+const previewLimit = 6;
+const basename = (path: string) => path.split('/').at(-1) || path;
+
+function OutputRow(props: { name: string; fileName?: string; directory?: boolean; detail: string; meta?: string; disabled?: boolean; onOpen: () => void }) {
+  return <button type="button" class="automation-output-file" title={props.detail} aria-description={props.detail} disabled={props.disabled} onClick={props.onOpen}>
+    <span class="automation-output-icon" aria-hidden="true"><FileItemIcon item={{ name: props.fileName ?? '', type: props.directory ? 'folder' : 'file' }} size={16} /></span>
+    <span class="automation-output-name">{props.name}</span>
+    <Show when={props.meta}><small>{props.meta}</small></Show>
+  </button>;
+}
 
 /** The run's actual outputs directory, surfaced beside the execution graph. */
 export function AutomationRunOutputs(props: {
@@ -18,6 +30,11 @@ export function AutomationRunOutputs(props: {
   const remaining = createMemo(() => entries.filter(f => !presented.some(p => p.path === f.path)));
   const [open, setOpen] = createSignal(true), [error, setError] = createSignal(""), [refresh, setRefresh] = createSignal(0);
   const artifacts = createMemo(() => props.run.artifacts.filter(item => !item.invalidated));
+  const count = () => presented.length + remaining().length + artifacts().length;
+  const contentID = createUniqueId();
+  const nodeTitle = (id: string) => (props.run.execution ?? props.run.definition.nodes).find(node => node.id === id)?.title || id;
+  const openDirectory = () => props.onOpenDirectory && props.run.directory ? props.onOpenDirectory('outputs') : props.onFiles();
+  const previewFile = (path: string) => props.onPreview ? props.onPreview(path) : props.onFiles();
   const runID = createMemo(() => props.run.id);
   const eligible = createMemo(() => props.active !== false && props.ready !== false && props.run.workspace_ready && props.run.definition.format === 2);
   const running = createMemo(() => !["completed", "failed", "partial", "canceled", "skipped"].includes(props.run.status));
@@ -43,19 +60,21 @@ export function AutomationRunOutputs(props: {
     const timer = live ? setInterval(() => void load(), 4000) : undefined;
     onCleanup(() => { controller.abort(); clearInterval(timer); });
   });
-  return <aside class="automation-run-outputs" aria-label={props.t("runView.outputs")}>
-    <header><button class="automation-output-heading" aria-expanded={open()} onClick={() => setOpen(value => !value)}><FolderOpen size={16} /><strong>{props.t("runView.outputs")}</strong><span>{props.run.definition.format === 2 ? remaining().length + presented.length : artifacts().length}</span><ChevronDown size={14} classList={{ "is-closed": !open() }} /></button>
-      <Button variant="ghost" size="icon" aria-label={props.t("runView.openOutputs")} disabled={props.ready === false} onClick={() => props.onOpenDirectory && props.run.directory ? props.onOpenDirectory("outputs") : props.onFiles()}><ArrowUpRight size={15} /></Button>
+  return <aside class="automation-run-outputs" data-open={open()} aria-label={props.t("runView.outputs")}>
+    <header><button type="button" class="automation-output-heading" aria-controls={contentID} aria-expanded={open()} onClick={() => setOpen(value => !value)}><FolderOpen size={15} /><strong>{props.t("runView.outputs")}</strong><span>{i18n.formatNumber(count())}</span><ChevronDown size={13} classList={{ "is-closed": !open() }} /></button>
+      <button type="button" class="automation-output-directory" title={props.t("runView.openOutputs")} aria-label={props.t("runView.openOutputs")} disabled={props.ready === false} onClick={openDirectory}><ArrowUpRight size={15} /></button>
     </header>
-    <div class="automation-output-content" data-open={open()} inert={!open()} aria-hidden={!open()}>
-      <Show when={presented.length || entries.length || artifacts().length} fallback={<Show when={!error()}><p class="automation-output-empty">{props.t("runView.noOutputs")}</p></Show>}>
-        <Show when={presented.length}><h3 class="automation-presented-label"><FlowerIcon size={14}/>{canvasCopy[i18n.locale()].presented}</h3></Show>
-        <For each={presented}>{entry => <button type="button" class="automation-output-file" title={entry.path} disabled={props.ready === false || !['available','changed'].includes(entry.status)} onClick={() => props.onPreview ? props.onPreview(entry.path) : props.onFiles()}><span class="automation-output-icon"><FileText size={19}/></span><span><strong>{entry.title || entry.path.split('/').at(-1)}</strong><small>{(props.run.execution ?? props.run.definition.nodes).find(n => n.id === entry.node_id)?.title || entry.node_id} · {entry.path.split('/').at(-1)}</small></span></button>}</For>
-        <For each={remaining().slice(0, 6)}>{entry => <button class="automation-output-file" disabled={props.ready === false} onClick={() => entry.directory ? props.onOpenDirectory ? props.onOpenDirectory(entry.path) : props.onFiles() : props.onPreview ? props.onPreview(entry.path) : props.onFiles()}>
-          <span class="automation-output-icon"><Show when={entry.directory} fallback={<FileText size={19} />}><FolderOpen size={19} /></Show></span><span><strong>{entry.path.split("/").at(-1)}</strong><small>{entry.directory ? props.t("flow.openFiles") : i18n.formatNumber(Math.max(1, Math.ceil(entry.size / 1024)), { style: "unit", unit: "kilobyte", unitDisplay: "short" })}</small></span>
-        </button>}</For>
-        <For each={artifacts().slice(0, 6)}>{artifact => <button class="automation-output-file" onClick={props.onFiles}><span class="automation-output-icon"><FileText size={19} /></span><span><strong>{(props.run.execution ?? props.run.definition.nodes).find(node => node.id === artifact.node_id)?.title ?? artifact.node_id}</strong><small>{artifact.media_type}</small></span></button>}</For>
-        <Show when={entries.length > 6 || artifacts().length > 6}><Button variant="ghost" size="sm" onClick={props.onFiles}>{props.t("flow.moreFiles")}</Button></Show>
+    <div id={contentID} class="automation-output-content" hidden={!open()} inert={!open()}>
+      <Show when={count()} fallback={<Show when={!error()}><p class="automation-output-empty">{props.t("runView.noOutputs")}</p></Show>}>
+        <For each={presented.slice(0, previewLimit)}>{entry => <OutputRow name={entry.title || basename(entry.path)}
+          fileName={basename(entry.path)} meta={extNoDot(basename(entry.path))?.toUpperCase()}
+          detail={[entry.title, entry.path, `${canvasCopy[i18n.locale()].presented} · ${nodeTitle(entry.node_id)}`].filter(Boolean).join('\n')}
+          disabled={props.ready === false || !['available','changed'].includes(entry.status)} onOpen={() => previewFile(entry.path)} />}</For>
+        <For each={remaining().slice(0, Math.max(0, previewLimit - presented.length))}>{entry => <OutputRow name={basename(entry.path)} detail={entry.path}
+          fileName={basename(entry.path)} directory={entry.directory} meta={entry.directory ? undefined : i18n.formatNumber(Math.ceil(entry.size / 1024), { style: 'unit', unit: 'kilobyte', unitDisplay: 'short' })}
+          disabled={props.ready === false} onOpen={() => entry.directory ? (props.onOpenDirectory ? props.onOpenDirectory(entry.path) : props.onFiles()) : previewFile(entry.path)} />}</For>
+        <For each={artifacts().slice(0, Math.max(0, previewLimit - presented.length - remaining().length))}>{artifact => <OutputRow name={nodeTitle(artifact.node_id)} detail={artifact.media_type} meta={artifact.media_type} onOpen={props.onFiles} />}</For>
+        <Show when={count() > previewLimit}><Button variant="ghost" size="sm" disabled={props.ready === false} onClick={props.run.definition.format === 2 ? openDirectory : props.onFiles}>{props.t("flow.moreFiles")}</Button></Show>
       </Show><Show when={error()}><div class="automation-output-error"><p role="alert">{error()}</p><Button variant="ghost" size="sm" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={14} />{props.t("refresh")}</Button></div></Show>
     </div>
   </aside>;

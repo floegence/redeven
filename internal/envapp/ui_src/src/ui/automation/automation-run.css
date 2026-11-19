@@ -230,27 +230,31 @@
 .automation-node-summary.is-result { color: var(--foreground); }
 .automation-canvas-inspect .automation-node footer { margin-top: auto; padding-top: 8px; }
 .automation-node-duration { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 10px; color: var(--muted-foreground); }
-.automation-run-outputs { position: absolute; z-index: 6; left: 20px; bottom: 20px; width: min(340px, calc(100% - 40px)); max-height: min(36%, 300px); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 4px 16px color-mix(in srgb, var(--redeven-surface-shadow-source) 6%, transparent); }
-.automation-run-outputs > header { display: flex; align-items: center; flex: none; padding: 8px; gap: 8px; }
-.automation-output-heading { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 6px; border: 0; background: transparent; color: var(--muted-foreground); text-align: left; cursor: pointer; }
-.automation-output-heading strong { font-size: 12px; font-weight: 550; color: var(--foreground); }
-.automation-output-heading span { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
-.automation-output-heading > svg:last-child { transition: transform 160ms ease; }
+.automation-run-outputs { position: absolute; z-index: 6; left: 16px; bottom: 16px; width: 320px; max-width: calc(100% - 32px); max-height: min(36%, 276px); display: flex; flex-direction: column; color: var(--foreground); background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 2px 8px color-mix(in srgb, var(--redeven-surface-shadow-source) 9%, transparent); }
+.automation-run-outputs[data-open="false"] { width: max-content; }
+.automation-run-outputs > header { display: flex; flex: none; align-items: center; padding: 3px; }
+.automation-run-outputs[data-open="true"] > header { border-bottom: 1px solid var(--border); }
+.automation-output-heading, .automation-output-directory, .automation-output-file { border: 0; border-radius: 5px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.automation-output-heading { display: flex; flex: 1; min-width: 0; min-height: 30px; align-items: center; gap: 7px; padding: 0 7px; text-align: start; }
+.automation-output-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--foreground); }
+.automation-output-heading span { padding-inline: 5px; background: var(--muted); border-radius: 4px; font-size: 10px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.automation-output-heading > svg { flex: none; }
+.automation-output-heading > svg:last-child { margin-inline-start: auto; }
 .automation-output-heading > svg.is-closed { transform: rotate(-90deg); }
-.automation-output-content { overflow: auto; min-height: 0; overscroll-behavior: contain; padding: 0 8px 8px; max-height: 236px; transition: max-height 180ms var(--floe-ease-out), opacity 140ms ease, padding 180ms var(--floe-ease-out), visibility 180ms; }
-.automation-output-content[data-open="false"] { max-height: 0; opacity: 0; padding-block: 0; visibility: hidden; }
-.automation-output-file { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: transparent; color: var(--foreground); text-align: left; cursor: pointer; }
-.automation-output-file:hover { background: var(--muted); }
-.automation-output-file:focus-visible, .automation-output-heading:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 8px; }
-.automation-output-file:disabled { opacity: .5; cursor: default; }
-.automation-output-file > span:last-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.automation-output-file strong { font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.automation-output-file small { font-size: 10px; color: var(--muted-foreground); }
-.automation-output-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 36px; border-radius: 6px; flex: none; color: var(--muted-foreground); background: var(--muted); }
-.automation-output-empty, .automation-output-error { padding: 8px; font-size: 11px; color: var(--muted-foreground); margin: 0; }
+.automation-output-directory { display: grid; place-items: center; flex: none; width: 30px; height: 30px; }
+.automation-output-content { overflow: hidden auto; min-height: 0; overscroll-behavior: contain; padding: 3px; }
+.automation-output-file { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 7px; text-align: start; }
+.automation-run-outputs button:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
+.automation-run-outputs button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.automation-run-outputs button:disabled { opacity: .5; cursor: default; }
+.automation-output-icon { display: grid; place-items: center; }
+.automation-output-name, .automation-output-file small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.automation-output-name { color: var(--foreground); font-size: 12px; font-weight: 500; }
+.automation-output-file small { max-width: 9ch; font-size: 10px; font-variant-numeric: tabular-nums; }
+.automation-output-empty, .automation-output-error { padding: 7px; font-size: 11px; color: var(--muted-foreground); margin: 0; }
 .automation-output-error p { overflow-wrap: anywhere; }
-@media (max-width: 600px) { .automation-run-outputs { left: 12px; bottom: 62px; width: min(300px, calc(100% - 24px)); max-height: 24%; } }
-@media (prefers-reduced-motion: reduce) { .automation-output-heading > svg:last-child, .automation-output-content { transition: none; } }
+@media (max-width: 600px) { .automation-run-outputs { left: 12px; bottom: 62px; max-width: calc(100% - 24px); max-height: 28%; } }
+@media (pointer: coarse) { .automation-output-heading, .automation-output-directory, .automation-output-file { min-height: 40px; } .automation-output-directory { width: 40px; } }
 
 /* Library-level navigation separates reusable workflows from their instances. */
 .automation-home { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
@@ -346,4 +350,3 @@
   .automation-recovery footer { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .automation-run-child { transition: none; } }
-.automation-presented-label { display:flex; align-items:center; gap:7px; margin:5px 9px; color:var(--muted-foreground); font-size:11px; font-weight:550; }

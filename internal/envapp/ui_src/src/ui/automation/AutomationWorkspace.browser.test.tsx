@@ -2785,6 +2785,55 @@ it('shows an explicit Flower presentation with its title, node and run-relative 
   expect(host.querySelectorAll('.automation-output-file')).toHaveLength(1);
 });
 
+it('counts unique outputs and shares six preview slots across Flower and directory entries', async () => {
+  const run = { ...runCanvasFixture(), id: 'large', directory: '/runs/large' };
+  state.fileCount = 9;
+  state.presentations = Array.from({ length: 4 }, (_, index) => ({ path: `result-000${index}.txt`, title: `Note ${index}`, node_id: 'report', status: index ? 'available' : 'missing' }));
+  host = document.createElement('div'); document.body.append(host);
+  const directory = vi.fn();
+  dispose = render(() => <AutomationRunOutputs run={run} t={key => automationText('en-US', key)} onFiles={vi.fn()} onOpenDirectory={directory} />, host);
+  await expect.element(page.getByRole('button', { name: /Note 0/ })).toBeDisabled();
+  const rows = [...host.querySelectorAll('.automation-output-file')];
+  expect(rows).toHaveLength(6);
+  expect(rows[4].textContent).toContain('result-0004.txt');
+  expect(host.querySelector('.automation-output-heading span')?.textContent).toBe('9');
+  await page.getByRole('button', { name: 'Show more files', exact: true }).click();
+  expect(directory).toHaveBeenCalledWith('outputs');
+});
+
+it.each([['light', 1100], ['dark', 390]] as const)('keeps long output titles in compact keyboard-accessible rows in %s at %i', async (theme, width) => {
+  const title = 'AI Agent 每日调研简报：论文、热点、趋势、项目与新闻 2026-11-19';
+  const path = `outputs/${'agent-research-'.repeat(14)}brief.html`;
+  state.presentations = [
+    { path, title, node_id: 'report', status: 'available' },
+    { path: 'outputs/report.html', title: 'AI Agent 深度研究报告 2026-11-19', node_id: 'report', status: 'available' },
+  ];
+  await page.viewport(width, 700);
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  host = document.createElement('div'); document.body.append(host);
+  const preview = vi.fn(), directory = vi.fn();
+  const run = { ...runCanvasFixture(), id: 'large', directory: '/runs/large' };
+  dispose = render(() => <AutomationRunOutputs run={run} t={key => automationText('zh-CN', key)} onFiles={vi.fn()} onPreview={preview} onOpenDirectory={directory} />, host);
+  await expect.poll(() => host.querySelectorAll('.automation-output-file').length).toBe(2);
+  const panel = host.querySelector<HTMLElement>('.automation-run-outputs')!;
+  const content = panel.querySelector<HTMLElement>('.automation-output-content')!;
+  expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth + 1);
+  expect(panel.getBoundingClientRect().height).toBeLessThanOrEqual(124);
+  await page.screenshot({ element: panel, path: `__screenshots__/compact-run-outputs-${theme}.png` });
+  const row = panel.querySelector<HTMLButtonElement>('.automation-output-file')!;
+  expect(row.querySelector('[data-file-icon-kind="html"][data-file-icon-size="compact"]')).not.toBeNull();
+  expect(row.title).toContain(path);
+  expect(row.title).toContain('Prepare the report');
+  row.focus(); await userEvent.keyboard('{Enter}');
+  expect(preview).toHaveBeenCalledWith(path);
+  const heading = panel.querySelector<HTMLButtonElement>('.automation-output-heading')!;
+  heading.focus(); await userEvent.keyboard(' ');
+  expect(heading.getAttribute('aria-expanded')).toBe('false');
+  expect(panel.getBoundingClientRect().width).toBeLessThan(200);
+  await userEvent.keyboard('{Tab}{Enter}');
+  expect(directory).toHaveBeenCalledWith('outputs');
+});
+
 it('saves a shared canvas attachment and task reasoning without creating execution dependencies',async()=>{
   state.saved={format:2,title:'Morning research',goal:'Summarize',model:'provider/model',working_directory:'/work',max_concurrent:2,timeout_seconds:90,allow_partial:false,nodes:[{id:'one',kind:'task',title:'Read chart',instruction:'Read'},{id:'two',kind:'task',title:'Review chart',instruction:'Review'}]};
   await mount(1200,true,false,true,(_dir,accept)=>accept('/work/chart.png'));
