@@ -34,16 +34,25 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 		mu.Unlock()
 		switch n {
 		case 1:
-			writeEncodingIntegrationCall(w, "automation_read_schema", "schema", `{}`)
+			if !strings.Contains(string(raw), "redeven-automation-authoring") {
+				t.Error("designer did not receive the authoring skill in the initial model context")
+			}
+			writeEncodingIntegrationCall(w, "skill_use", "authoring", `{"name":"redeven-automation-authoring"}`)
 		case 2:
-			writeEncodingIntegrationCall(w, "automation_read_definition", "invalid-outline", `{"view":"outline","request_id":"outline-1"}`)
+			messages, _ := json.Marshal(body["input"])
+			if !strings.Contains(string(messages), "defensive verification, validation or audit") || !strings.Contains(string(messages), "automation_read_schema") {
+				t.Error("activated workflow design instructions did not reach the provider")
+			}
+			writeEncodingIntegrationCall(w, "automation_read_schema", "schema", `{}`)
 		case 3:
+			writeEncodingIntegrationCall(w, "automation_read_definition", "invalid-outline", `{"view":"outline","request_id":"outline-1"}`)
+		case 4:
 			messages, _ := json.Marshal(body["input"])
 			if !strings.Contains(string(messages), "INVALID_ARGUMENTS") || !strings.Contains(string(messages), "Omit request_id") {
 				t.Error("provider did not receive a field-specific correction for the rejected outline read")
 			}
 			writeEncodingIntegrationCall(w, "automation_read_definition", "outline", `{}`)
-		case 4:
+		case 5:
 			messages, _ := json.Marshal(body["input"])
 			if !strings.Contains(string(messages), "unsupported_override") {
 				t.Error("draft read did not identify the invalid task reasoning override")
@@ -52,7 +61,7 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 				t.Error("corrected outline did not expose the unchanged draft revision and nodes")
 			}
 			writeEncodingIntegrationCall(w, "automation_read_definition", "field", `{"revision":1,"view":"field","target":{"node_path":["block","work"]},"path":"/instruction"}`)
-		case 5:
+		case 6:
 			writeEncodingIntegrationCall(w, "automation_edit_definition", "edit", `{"request_id":"precise","expected_revision":1,"summary":"Extend the evidence window","operations":[{"op":"replace_text","target":{"node_path":["block","work"]},"path":"/instruction","old_string":"24 hours","new_string":"48 hours"},{"op":"set","target":{"node_path":["block"]},"path":"/concurrency","value_json":"5"}]}`)
 		default:
 			writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "The evidence window is now 48 hours and concurrency is 5. Other fields are retained.")

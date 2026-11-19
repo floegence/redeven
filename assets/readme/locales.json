@@ -76,6 +76,10 @@
   ],
   "tracked_markdown_exceptions": [
     {
+      "path": "internal/ai/system_skills/redeven-automation-authoring/SKILL.md",
+      "reason": "Embedded runtime skill for designing and editing workflows in the automation canvas."
+    },
+    {
       "path": "internal/ai/system_skills/redeven-environment/SKILL.md",
       "reason": "This is a machine-consumed runtime skill source, not maintained repository knowledge documentation."
     },

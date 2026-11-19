@@ -9,7 +9,8 @@ import (
 )
 
 func TestFlowerWorkProfileConformance(t *testing.T) {
-	catalog := []SkillMeta{{Name: "ordinary"}, {Name: pluginAuthoringSkillName}, {Name: tessivenSkillName}}
+	const authoring = "redeven-automation-authoring"
+	catalog := []SkillMeta{{Name: "ordinary"}, {Name: pluginAuthoringSkillName}, {Name: tessivenSkillName}, {Name: authoring}}
 	profiles := append([]flowerwork.Profile{{ID: "ordinary"}}, flowerWorkProfiles...)
 	for _, profile := range profiles {
 		t.Run(profile.ID, func(t *testing.T) {
@@ -20,6 +21,9 @@ func TestFlowerWorkProfileConformance(t *testing.T) {
 			available := scopedFlowerSkills(catalog, work)
 			for _, skill := range catalog {
 				want := skill.Name == "ordinary" || slices.Contains(profile.Skills, skill.Name)
+				if skill.Name == authoring {
+					want = profile.ID == "automation.design"
+				}
 				got := slices.ContainsFunc(available, func(value SkillMeta) bool { return value.Name == skill.Name })
 				if got != want || profile.AllowsSkill(skill.Name, flowerWorkProfiles) != want {
 					t.Fatalf("skill %s: catalog=%t activation=%t want=%t", skill.Name, got, profile.AllowsSkill(skill.Name, flowerWorkProfiles), want)

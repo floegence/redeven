@@ -11,6 +11,8 @@ Automation keeps its format-2 JSON definition. Flower and canvas edits target fi
 
 # Contract
 
+Only bound designers discover and activate `redeven-automation-authoring`. The skill owns guidance for turning the requested outcome into a minimal draft, including when to stop; execution threads do not load it. Draft validation and runtime completion receipts do not require review nodes or user-facing files. Separate defensive verification, validation or audit nodes require an explicit user request.
+
 Canvas attachments use root `/attachments` members by ID; task `/attachment_ids` members use their string value. Change these collections by identity, and remove links in the same batch when removing a file.
 
 A new draft starts with Flower’s conversation model (otherwise its current directory model). On first designer submission the resolved composer model wins unless the workflow model was explicitly selected or the create intent already frozen. Interactive-only models never become background grants; leave the workflow model unset for explicit selection. Existing bindings do not follow later composer changes.

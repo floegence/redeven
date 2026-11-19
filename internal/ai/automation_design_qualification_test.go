@@ -101,7 +101,7 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 	defer cancel()
 	send := func(id, text string, mutate bool) {
 		t.Helper()
-		tools := []string{"automation_read_schema", "automation_read_definition", "thread_read", "tool_output_search"}
+		tools := []string{"skill_use", "automation_read_schema", "automation_read_definition", "thread_read", "tool_output_search"}
 		if mutate {
 			tools = append(tools, "automation_edit_definition")
 		}
@@ -135,7 +135,20 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 			}
 		}
 	}
-	send("create", "Read the current workflow and complete schema. Save a format 2 draft titled Evidence review, goal Inspect user-provided targets and create files. Keep the current model, working and output directories, concurrency and timeout. Add exactly three top-level nodes: start (manual trigger), inspect (parallel block depending on start, concurrency 2, static items alpha and beta), finish (task depending on inspect). The inspect block must contain two task steps read then verify, where verify depends on read. Tasks should use Flower instructions, no fixed tools. Read should save observed data in the run directory; verify reads those files; finish produces any chosen document in outputs and reports its path. Attach a shared fixed text reference named Editorial guidance: Separate observed facts from uncertainty. This is draft design only. Do not publish, enable triggers, run work, or ask questions. Save with the exact read revision and verify it.", true)
+	send("minimal", "When I start this workflow manually, write today's date to a text file named date.txt.", true)
+	minimal, err := store.Get(ctx, owner, flow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, node := range minimal.Definition.Nodes {
+		counts[node.Kind]++
+	}
+	if counts["trigger"] != 1 || counts["task"] != 1 || len(minimal.Definition.Nodes) != 2 || len(minimal.Definition.Validate()) != 0 {
+		t.Fatalf("single deliverable acquired unnecessary steps or is not ready: %+v", minimal.Definition.Nodes)
+	}
+	report["minimal_draft"] = minimal
+	send("create", "Replace the current workflow with a format 2 draft titled Evidence review, goal Inspect user-provided targets and create files. Keep the current model, working and output directories, concurrency and timeout. Use exactly three top-level nodes: start (manual trigger), inspect (parallel block depending on start, concurrency 2, static items alpha and beta), finish (task depending on inspect). The inspect block must contain two task steps read then verify, where verify depends on read. Tasks should use Flower instructions, no fixed tools. Read should save observed data in the run directory; verify reads those files; finish produces any chosen document in outputs and reports its path. Attach a shared fixed text reference named Editorial guidance: Separate observed facts from uncertainty. This is draft design only. Do not publish, enable triggers, run work, or ask questions. Save with the exact read revision and verify it.", true)
 	first, err := store.Get(ctx, owner, flow.ID)
 	if err != nil {
 		t.Fatal(err)
