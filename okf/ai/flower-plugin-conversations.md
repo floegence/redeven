@@ -9,7 +9,7 @@ reviewed_at: "2026-11-19"
 
 Published `agent.conversation` embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK, Source, permissions and resources; Floret owns history and execution. Saved and temporary sessions share authorization but have different retention.
 
-For either lifetime, `client.read` operation `conversation.reply` reads one original send by request ID within the supplied conversation. Only completed results carry ordered final assistant text. Pages do not execute the model. Observations may contain previews; they are not evidence of a complete answer.
+For either lifetime, `client.read` operation `conversation.reply` reads one original send by request ID within the supplied conversation. Only completed results carry ordered final assistant text. Failed replies may carry a scoped `failure_code` from the original execution, never raw provider diagnostics. Pages do not execute the model. Observations may contain previews; they are not evidence of a complete answer.
 
 Floret's canonical send lookup distinguishes a queued input, removal, redirection to another command and admission to its own turn. A removed input settles as cancelled. A redirected input has no independent answer; the reply is interrupted. Later work on the same thread cannot supply either result. The older receipt vocabulary projects interruption as failure.
 
@@ -26,6 +26,8 @@ Closed `redeven.flower.client/1` covers canonical history, model/reasoning, pins
 Use `binding.describe`/`preferences.patch` for local picker. `agent.reviewConfiguration` returns saved or cancelled; only explicit dismissal before save attempt cancels. Owner loss/save failure remains failure. Confirmation expiry bounds review, ordinary RPC timeout bounds transport; neither proves a submitted write absent. Trusted parent owns grants, provider/connection, mandatory approvals and computer settings; lease after permission checks. Show cancellable load failure; hide credentials/confirmation IDs. Recheck exact conversation/target after confirmation.
 
 ## Isolation and lifetime
+
+A custom UI can offer one role picker without also presenting host model review. `binding.describe.default_model_id` identifies the model used without a preference override. An explicitly empty model ID in a binding preference patch clears the override; omission leaves it unchanged. Resolve fresh preferences for the next conversation, not retroactively for an existing turn.
 
 `pluginflower` owns immutable membership, drafts/outbox and lifecycle receipts, not messages. Bind before visibility. Ordinary list/search/direct/history/event/file/computer/orphan paths exclude plugin roots and descendants. Guessed IDs confer no access.
 

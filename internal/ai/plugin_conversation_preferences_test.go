@@ -157,3 +157,30 @@ func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T)
 		t.Fatal("missing canonical conversation")
 	}
 }
+
+func TestPluginPreferenceCanResumeFollowingDefault(t *testing.T) {
+	store, err := pluginflower.Open(filepath.Join(t.TempDir(), "bindings.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	svc := newSendTurnTestServiceWithActivation(t, true, func(opts *Options) { opts.PluginFlower = store })
+	defer svc.Close()
+	svc.SetPluginFlowerHost(&pluginFlowerTestHost{})
+	meta := testSendTurnMeta()
+	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "example"}
+	binding, err := store.Bind(t.Context(), owner, "opponent", "assistant", "release", json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[]}`), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := capability.ExecutionBinding{PluginInstanceID: owner.Installation, ActiveFingerprint: "release", Effect: capability.EffectWrite}
+	for _, patch := range []string{`{"expected_revision":0,"model_id":"openai/gpt-5-mini"}`, `{"expected_revision":1,"model_id":""}`} {
+		if _, err := svc.PluginFlowerClient(t.Context(), meta, owner, binding.ID, source, PluginFlowerClientProtocol, "write", "preferences.patch", json.RawMessage(patch)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read, err := store.ConversationPreferences(t.Context(), owner, binding.ID)
+	if err != nil || read.ModelID != "" || read.Revision != 2 {
+		t.Fatalf("not following default: %+v %v", read, err)
+	}
+}

@@ -417,6 +417,13 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 			initial.ReasoningSelection = preferences.ReasoningSelection
 		}
 		if initial.ReasoningSelection.IsZero() {
+			if initial.ModelID == "" && len(defaults.ReasoningByModel) != 0 {
+				models, err := s.ListModelsForSession(ctx, meta)
+				if err != nil {
+					return c, nil, err
+				}
+				initial.ModelID = models.CurrentModel
+			}
 			initial.ReasoningSelection = defaults.ReasoningByModel[initial.ModelID]
 		}
 		if !pluginPermissionWithin(initial.PermissionType, grants.PermissionType) {

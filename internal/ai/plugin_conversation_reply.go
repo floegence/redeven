@@ -18,9 +18,10 @@ type pluginReplyInput struct {
 	Cursor    string `json:"cursor,omitempty"`
 }
 type pluginReplyPage struct {
-	State string  `json:"state"`
-	Text  *string `json:"text,omitempty"`
-	Next  string  `json:"next_cursor,omitempty"`
+	FailureCode string  `json:"failure_code,omitempty"`
+	State       string  `json:"state"`
+	Text        *string `json:"text,omitempty"`
+	Next        string  `json:"next_cursor,omitempty"`
 }
 
 func readPluginConversationReply(ctx context.Context, client pluginClientScope, input pluginReplyInput) (pluginReplyPage, error) {
@@ -48,7 +49,23 @@ func readPluginConversationReply(ctx context.Context, client pluginClientScope, 
 		if input.Cursor != "" {
 			return empty, pluginflower.ErrConflict
 		}
-		return pluginReplyPage{State: r.State}, nil
+		page := pluginReplyPage{State: r.State}
+		if r.State == "failed" && v != nil {
+			for _, turn := range v.Turns {
+				if turn.TurnID.String() != r.TurnID || !turn.HasFailure {
+					continue
+				}
+				diagnostic, err := client.service.GetFlowerTurnError(ctx, client.meta, c.ThreadID, flruntime.ThreadTurnFailureInput{TurnID: turn.TurnID, RunID: turn.RunID})
+				if err != nil {
+					return empty, err
+				}
+				if diagnostic != nil {
+					page.FailureCode = diagnostic.Code
+				}
+				break
+			}
+		}
+		return page, nil
 	}
 	return completedPluginReply(r, v, input.Cursor)
 }

@@ -250,6 +250,7 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		if grants.ModelID != "" {
 			models.CurrentModel = grants.ModelID
 		}
+		defaultModel := models.CurrentModel
 		if preferences.ModelID != "" {
 			models.CurrentModel = preferences.ModelID
 		}
@@ -257,7 +258,7 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		if permission == "" {
 			permission = "approval_required"
 		}
-		return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, HostTools: grants.HostTools, PermissionType: permission, StorageGeneration: c.service.StorageGeneration(), Preferences: preferences}, nil
+		return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, DefaultModelID: defaultModel, HostTools: grants.HostTools, PermissionType: permission, StorageGeneration: c.service.StorageGeneration(), Preferences: preferences}, nil
 	}),
 	"conversation.resolve": pluginOperation("read", func(ctx context.Context, c pluginClientScope, in pluginIDInput) (pluginConversationIdentity, error) {
 		conversation, err := c.service.pluginFlower.Conversation(ctx, c.owner, c.bindingID, in.ID)
@@ -424,6 +425,7 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 }
 
 type pluginBindingDescription struct {
+	DefaultModelID    string                               `json:"default_model_id"`
 	Preferences       pluginflower.ConversationPreferences `json:"conversation_preferences"`
 	Title             string                               `json:"title"`
 	Revision          int64                                `json:"revision"`

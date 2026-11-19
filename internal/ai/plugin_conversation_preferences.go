@@ -21,6 +21,10 @@ func init() {
 				return pluginflower.ConversationPreferences{}, err
 			}
 		}
+		followDefault := patch.ModelID != nil && *patch.ModelID == ""
+		if followDefault {
+			patch.ModelID = nil
+		}
 		update, err := c.service.validateConversationPreferencePatch(ctx, c.meta, patch)
 		if err != nil {
 			return pluginflower.ConversationPreferences{}, err
@@ -29,7 +33,9 @@ func init() {
 		if err != nil {
 			return current, err
 		}
-		if update.ModelID != nil {
+		if followDefault {
+			current.ModelID = ""
+		} else if update.ModelID != nil {
 			current.ModelID = *update.ModelID
 		}
 		if update.WorkingDir != nil {
