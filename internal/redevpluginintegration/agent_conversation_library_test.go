@@ -29,9 +29,11 @@ func TestInstalledUnifiedFlowerConsumers(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		text := "Shared reply"
+		text := "Original notes received"
 		if strings.Contains(string(raw), "Summarize the private request") {
 			text = "Business result"
+		} else if strings.Contains(string(raw), "Continue the shared notes") {
+			text = "Shared reply"
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprintf(w, `data: {"type":"response.completed","response":{"id":"reply","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":%q}]}]}}`+"\n\n", text)
@@ -46,6 +48,10 @@ func TestInstalledUnifiedFlowerConsumers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = f.service.SendUserTurn(ctx, f.meta, ai.SendUserTurnRequest{ThreadID: native.ThreadID, StorageGeneration: f.service.StorageGeneration(), ClientRequestID: "original-native-input", Input: ai.RunInput{Text: "Notes from the native client"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	report := filepath.Join(dir, "consumer.json")
 	runInstalledFlowerConsumer(t, ctx, f, dir, "--run-unified", report)
 	data, err := os.ReadFile(report)
@@ -54,6 +60,7 @@ func TestInstalledUnifiedFlowerConsumers(t *testing.T) {
 	}
 	var observed struct {
 		SharedItem string `json:"sharedItem"`
+		NativeItem string `json:"nativeItem"`
 	}
 	if err := json.Unmarshal(data, &observed); err != nil {
 		t.Fatal(err)
@@ -62,12 +69,18 @@ func TestInstalledUnifiedFlowerConsumers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	want := map[string]string{observed.NativeItem: "Notes from the native client", observed.SharedItem: "Shared reply"}
+	if observed.NativeItem == "" || observed.SharedItem == "" || len(want) != 2 {
+		t.Fatalf("missing distinct item identities: %+v", observed)
+	}
 	for _, item := range history.Items {
-		if item.ID == observed.SharedItem && item.Text == "Shared reply" {
-			return
+		if text, ok := want[item.ID]; ok && item.Text == text {
+			delete(want, item.ID)
 		}
 	}
-	t.Fatalf("native history lacks plugin-visible item %q", observed.SharedItem)
+	if len(want) != 0 {
+		t.Fatalf("native history disagrees with the plugin on: %v", want)
+	}
 }
 
 func TestInstalledPluginFlowerLibraryHonorsActualGrantsAndTrustedPick(t *testing.T) {

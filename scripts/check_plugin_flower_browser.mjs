@@ -25,7 +25,7 @@ if (mode === '--build-unified') {
     await expect(frame.locator('li')).toHaveText('Shared reply');
     await expect(frame.locator('output')).toHaveText('Business result');
     assert.deepEqual(errors, []);
-    await writeFile(reportFile, JSON.stringify({sharedItem: await frame.locator('li').getAttribute('data-item')}));
+    await writeFile(reportFile, JSON.stringify({sharedItem: await frame.locator('li').getAttribute('data-item'), nativeItem: await frame.locator('li').getAttribute('data-native')}));
   } finally { await browser.close(); }
 } else if (mode === '--build-plugin') {
   await mkdir(destination, { recursive: true });

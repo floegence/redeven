@@ -85,4 +85,16 @@ func TestInstalledWindowOriginalMoveReply(t *testing.T) {
 	if read("original", "failed") != code || calls.Load() != count {
 		t.Fatal("original failure was replaced or replayed")
 	}
+	result := func(request string) map[string]any {
+		return call("result", map[string]any{"binding_id": binding, "conversation_id": conversation, "request_id": request})
+	}
+	if failed := result("original"); failed["state"] != "failed" || failed["failure_code"] != code || len(failed) != 2 {
+		t.Fatalf("typed result must expose only the original failure class: %+v", failed)
+	}
+	if completed := result("replacement"); completed["state"] != "completed" || completed["text"] != "MOVE 8,9" || len(completed) != 2 {
+		t.Fatalf("typed result must expose the replacement's own reply: %+v", completed)
+	}
+	if calls.Load() != count {
+		t.Fatal("reading the typed results replayed the provider")
+	}
 }
