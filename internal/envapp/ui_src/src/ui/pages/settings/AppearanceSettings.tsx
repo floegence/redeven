@@ -35,10 +35,8 @@ export function AppearanceSettings(props: {
           ...LOCALE_OPTIONS.map(locale => ({ value: locale.id, label: localeDisplayName(locale.id) })),
         ]} onChange={value => void i18n.setLocalePreference(normalizeLocalePreference(value))} />} />
     </SettingsList>
-    <SettingsSection title={i18n.t('shell.themePicker.title')}>
-      <EnvAppThemePicker active={presented()} generate={props.onOpenDesignThread ? doc => { if (presented()) setIntent(themeDesignIntent(doc, themeStudioLabel(i18n.locale(), 'prompt'))); } : undefined} onSourceChange={value => presented() ? props.onThemeSourceChange(value) : false} onShellThemeChange={(mode, preset) => presented() ? props.onShellThemeChange(mode, preset) : false} />
-      <Show when={presented() && intent()} keyed>{request => <ThemeDesignDialog intent={request} close={() => setIntent(undefined)} openThread={thread => { setIntent(undefined); props.onOpenDesignThread?.(thread); }} />}</Show>
-    </SettingsSection>
+    <EnvAppThemePicker active={presented()} generate={props.onOpenDesignThread ? doc => { if (presented()) setIntent(themeDesignIntent(doc, themeStudioLabel(i18n.locale(), 'prompt'), themeStudioLabel(i18n.locale(), 'guide'))); } : undefined} onSourceChange={value => presented() ? props.onThemeSourceChange(value) : false} onShellThemeChange={(mode, preset) => presented() ? props.onShellThemeChange(mode, preset) : false} />
+    <Show when={presented() && intent()} keyed>{request => <ThemeDesignDialog intent={request} close={() => setIntent(undefined)} openThread={thread => { setIntent(undefined); props.onOpenDesignThread?.(thread); }} />}</Show>
     <InterfaceTypographySettings locale={i18n.locale()} active={presented()} />
     <WorkbenchAppearanceSettings />
     <SettingsSection title={i18n.t('uiCopy.preview.markdownControls')}><SettingsList>

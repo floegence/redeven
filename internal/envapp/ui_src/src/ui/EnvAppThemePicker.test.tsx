@@ -67,7 +67,8 @@ describe('EnvAppThemePicker', () => {
   it('uses the published appearance region without a duplicate heading, trigger or Escape owner', () => {
     mount(); const content = host.querySelector<HTMLElement>('[data-envapp-theme-menu=inline]')!;
     expect(content.getAttribute('aria-label')).toBe('Theme');
-    expect(host.querySelector('h2, [aria-haspopup="dialog"], [data-envapp-theme-trigger]')).toBeNull();
+    expect(host.querySelectorAll('h2')).toHaveLength(1);
+    expect(content.querySelector('h2, [aria-haspopup="dialog"], [data-envapp-theme-trigger]')).toBeNull();
     expect(content.querySelector('[role=radiogroup]')?.getAttribute('aria-label')).toBe('Color mode');
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     content.dispatchEvent(escape); expect(escape.defaultPrevented).toBe(false); expect(content.isConnected).toBe(true);

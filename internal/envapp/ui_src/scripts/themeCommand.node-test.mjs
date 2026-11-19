@@ -13,6 +13,11 @@ test('theme exchange uses independent files and requires client confirmation', t
   buildSync({entryPoints:[path.join(import.meta.dirname, 'themeCommand.ts')], outfile:helper, bundle:true, platform:'node', format:'esm', tsconfigRaw:{}, nodePaths:[path.resolve(import.meta.dirname, '../node_modules')]});
   const run = (...args) => JSON.parse(execFileSync(process.execPath, [helper, ...args], {cwd:root, stdio:['ignore','pipe','pipe']}));
   const input = 'Theme one.floe-theme.json', output = 'Theme two.floe-theme.json';
+  const schema = run('schema');
+  assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  assert.deepEqual(schema.required.toSorted(), ['colors','editor','features','mode','name','palette','shadow','syntax','version']);
+  assert.ok(schema.properties.colors.required.includes('--foreground'));
+  assert.ok(schema.properties.parts.propertyNames.enum.includes('flower-link'));
   assert.ok(run('list').some(entry => entry.preset === 'mist'));
   assert.equal(run('export', '--preset', 'mist', input).status, 'exported');
   assert.equal(run('validate', input).status, 'valid');

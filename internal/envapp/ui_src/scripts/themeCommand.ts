@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { PORTABLE_THEME_LIMIT, readPortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { exportRedevenPreset, redevenShellPresets } from '../../../../desktop/src/shared/appearanceFields';
 import { readRedevenTheme } from '../../../../desktop/src/shared/customShellThemes';
+import { themeAuthoringSchema } from '../../../../desktop/src/shared/themeAuthoringSchema';
 
 async function readTheme(path: string, reader = readRedevenTheme) {
   const file = await open(path, 'r');
@@ -21,6 +22,7 @@ async function readTheme(path: string, reader = readRedevenTheme) {
 }
 
 async function run([command, ...args]: string[]) {
+  if (command === 'schema' && !args.length) return themeAuthoringSchema;
   if (command === 'list' && !args.length) return redevenShellPresets.map(({ name, mode }) => ({preset: name, mode}));
   if (command === 'export' && args.length === 3 && ['--preset', '--file'].includes(args[0])) {
     const [source, input, output] = args;

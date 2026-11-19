@@ -9,10 +9,12 @@ import (
 )
 
 const themeHelp = `Usage: redeven theme list
+       redeven theme schema
        redeven theme export (--preset ID | --file INPUT) NEW.floe-theme.json
        redeven theme validate FILE
        redeven theme import FILE.floe-theme.json
 
+Schema prints the v2 JSON Schema with field descriptions and supported roles.
 Export writes a new independent document; existing files are never replaced.
 Import checks the file and returns its absolute path for presentation. Open the
 file in Env App and choose Import theme to add it to the current client's library.

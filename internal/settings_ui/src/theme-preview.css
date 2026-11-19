@@ -50,9 +50,9 @@
 .redeven-theme-preview__caption, .redeven-theme-preview__chrome, .redeven-theme-preview__metric, .redeven-theme-preview__status, .redeven-theme-preview__sender, .redeven-theme-preview__filename { display: flex; align-items: center; gap: 7px; }
 .redeven-theme-preview svg { width: 15px; height: 15px; flex: none; }
 .redeven-theme-preview__caption { justify-content: space-between; margin-bottom: 9px; }
-.redeven-theme-preview__caption span, .redeven-theme-preview__metric span, .redeven-theme-preview__status > *, .redeven-theme-preview__attachment { display: inline-flex; align-items: center; gap: 5px; }
-.redeven-theme-preview__caption span { font-size: 11px; color: var(--muted-foreground); }
-.redeven-theme-preview__caption svg { width: 12px; }
+.redeven-theme-preview__mode, .redeven-theme-preview__metric span, .redeven-theme-preview__status > *, .redeven-theme-preview__attachment { display: inline-flex; align-items: center; gap: 5px; }
+.redeven-theme-preview__mode { margin-inline-start: auto; }
+.redeven-theme-preview__mode svg { width: 12px; }
 .redeven-theme-preview__stage {
   --terminal-background: initial; --terminal-foreground: initial; --terminal-green: initial; --terminal-yellow: initial; --terminal-cursor: initial;
   --theme-part-flower-link: initial; --theme-part-flower-inline-code-ink: initial; --theme-part-flower-inline-code-fill: initial;
@@ -92,7 +92,10 @@
 .redeven-theme-preview__files { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
 .redeven-theme-preview__attachment, .redeven-theme-preview__inline { min-height: 26px; }
 .redeven-theme-preview__inline { font: 11px/1.4 var(--font-mono, monospace); }
-.redeven-theme-preview > button, .redeven-theme-library-design { margin-top: 10px; }
+.redeven-theme-design-action { background: var(--card); color: var(--card-foreground); box-shadow: inset 0 0 0 1px var(--border), 0 1px 2px var(--border); }
+.floe-settings-section__header:has(.redeven-theme-design-action) { flex-flow: row wrap; align-items: center; }
+.floe-settings-section__actions:has(.redeven-theme-design-action) { padding-top: 0; }
+.redeven-theme-design-action:hover { background: var(--accent); color: var(--accent-foreground); }
 .redeven-theme-design-receipt, .redeven-theme-design-receipt p { display: flex; align-items: center; gap: 8px; }
 .redeven-theme-design-receipt { justify-content: space-between; flex-wrap: wrap; }
 .redeven-theme-preview__attachment { color: var(--theme-part-flower-link, var(--info)); margin-inline-end: 8px; }

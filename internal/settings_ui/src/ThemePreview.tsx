@@ -28,9 +28,9 @@ export function ThemePreview(props: { preset: FloeThemePreset; locale: RedevenLo
   };
   const primary = () => props.preset.preview?.primary;
   return <section class="redeven-theme-preview" aria-label={label('preview')}>
-    <div class="redeven-theme-preview__caption"><strong>{label('preview')}</strong><span><Show when={props.preset.mode === 'dark'} fallback={<Sun />}><Moon /></Show>{label(props.preset.mode === 'dark' ? 'dark' : 'light')}</span></div>
+    <div class="redeven-theme-preview__caption"><strong>{label('preview')}</strong>{props.action}</div>
     <div class="redeven-theme-preview__stage" style={props.preset.semanticTokens as JSX.CSSProperties}>
-      <div class="redeven-theme-preview__chrome"><Bot /><b>Redeven</b><ChevronRight /><span>{viewName(view())}</span></div>
+      <div class="redeven-theme-preview__chrome"><Bot /><b>Redeven</b><ChevronRight /><span>{viewName(view())}</span><span class="redeven-theme-preview__mode"><Show when={props.preset.mode === 'dark'} fallback={<Sun />}><Moon /></Show>{label(props.preset.mode === 'dark' ? 'dark' : 'light')}</span></div>
       <div class="redeven-theme-preview__workspace">
         <div class="redeven-theme-preview__rail" role="group" aria-label={label('preview')}>
           <For each={views}>{item => <button type="button" aria-label={viewName(item.id)} title={viewName(item.id)} aria-pressed={view() === item.id} onClick={() => setView(item.id)}><Show when={item.id === 'flower'} fallback={<item.icon />}><FlowerIcon variant="navigation" active={view() === item.id} /></Show></button>}</For>
@@ -67,6 +67,5 @@ export function ThemePreview(props: { preset: FloeThemePreset; locale: RedevenLo
       </div>
       <div class="redeven-theme-preview__status"><span><GitBranch />main <Check /></span><button type="button" aria-label={`${label('primary')} ${primary()}`} title={label('primary')} onClick={() => props.inspect('colors', '--primary')}><i />{primary()}</button></div>
     </div>
-    {props.action}
   </section>;
 }

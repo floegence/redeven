@@ -42,7 +42,13 @@ const designReceipt = {
   'fr-FR': ['Envoyé à Flower', 'Ouvrir la conversation'], 'es-ES': ['Enviado a Flower', 'Abrir conversación'], 'pt-BR': ['Enviado para Flower', 'Abrir conversa'], 'ru-RU': ['Отправлено в Flower', 'Открыть диалог'],
 } as const satisfies Record<RedevenLocale, readonly [string, string]>;
 const imported = {'en-US':'Theme imported','zh-CN':'主题已导入','zh-TW':'已匯入佈景主題','ja-JP':'テーマを読み込みました','ko-KR':'테마를 가져왔습니다','de-DE':'Design importiert','fr-FR':'Thème importé','es-ES':'Tema importado','pt-BR':'Tema importado','ru-RU':'Тема импортирована'} satisfies Record<RedevenLocale, string>;
-export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached' | 'sent' | 'conversation' | 'imported'): string {
+const guideTitle = {
+  'en-US': 'Theme format and delivery guide', 'zh-CN': '主题格式与交付指南', 'zh-TW': '佈景主題格式與交付指南',
+  'ja-JP': 'テーマの形式と受け渡しガイド', 'ko-KR': '테마 형식 및 전달 가이드', 'de-DE': 'Leitfaden zu Designformat und Übergabe',
+  'fr-FR': 'Guide de format et de livraison des thèmes', 'es-ES': 'Guía de formato y entrega de temas', 'pt-BR': 'Guia de formato e entrega de temas', 'ru-RU': 'Руководство по формату и передаче тем',
+} satisfies Record<RedevenLocale, string>;
+export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached' | 'sent' | 'conversation' | 'imported' | 'guide'): string {
+  if (key === 'guide') return guideTitle[locale];
   if (key === 'imported') return imported[locale];
   if (key === 'sent' || key === 'conversation') return designReceipt[locale][key === 'sent' ? 0 : 1];
   if (key === 'attached') return attachmentLabel[locale];

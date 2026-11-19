@@ -866,7 +866,7 @@ func lookupHelpText(args []string) (string, bool) {
 		return searchHelpText(), true
 	case "okf":
 		return okfHelpText(), true
-	case "theme", "theme export", "theme import", "theme validate", "theme list":
+	case "theme", "theme export", "theme import", "theme validate", "theme list", "theme schema":
 		return themeHelp, true
 	case "okf bundle":
 		return okfBundleHelpText(), true

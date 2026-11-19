@@ -8,6 +8,7 @@ import { installClientTheme } from './services/browserThemeLibrary';
 import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
 import { FlowerIcon } from '../../../../flower_ui/src/icons/FlowerIcon';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
+import { SettingsSection } from './pages/settings/SettingsPrimitives';
 
 export type EnvAppThemePickerProps = Readonly<{
   active?: boolean;
@@ -66,6 +67,16 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   const activeMode = createMemo<FloeShellThemeMode>(() => theme.resolvedTheme());
   const presets = createMemo(() => getShellThemePresetsForMode(theme.shellPresets(), activeMode()));
   const selectedPresetName = createMemo(() => theme.shellPresetForMode(activeMode())?.name);
+  const selection = createMemo(() => {
+    const preset = theme.shellPreset();
+    return preset && themeStudioSelection(preset, presetLabel(i18n, preset));
+  });
+  const designAction = (source: () => PortableShellTheme | undefined) => <Show when={props.generate}>{generate =>
+    <Button size="sm" variant="secondary" class="redeven-theme-design-action" icon={FlowerIcon} aria-haspopup="dialog" disabled={!presentation() || !!pending()} onClick={() => {
+      const document = source();
+      if (document && presentation() && !pending()) generate()(document);
+    }}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}
+  </Show>;
 
   const showUpdateFailure = () => setError(i18n.t('shell.themePicker.changeFailed'));
   const selectSource = async (source: ThemeType) => {
@@ -118,13 +129,14 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   // IMPORTANT: Published Floe owns the only appearance view and keyboard mechanics.
   // This adapter preserves the preference owner and rejects hidden admission.
   return (
+    <SettingsSection title={i18n.t('shell.themePicker.title')} actions={<Show when={selection()}>{designAction(() => selection()?.current)}</Show>}>
     <div data-envapp-theme-menu="inline" role="region" aria-label={i18n.t('shell.themePicker.title')}>
       <ThemePicker mode={theme.theme()} modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: i18n.t(`shell.themePicker.mode.${value}` as EnvAppTranslationKey) }))}
         studio={(() => {
-          const preset = theme.shellPreset();
-          if (!preset) return undefined;
-          return { ...themeStudioSelection(preset, presetLabel(i18n, preset)), active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key),
-            renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} action={<Show when={props.generate}>{generate => <Button size="sm" variant="outline" icon={FlowerIcon} disabled={!presentation() || !!pending()} onClick={() => generate()(exportShellTheme(draft()))}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}</Show>} />,
+          const selected = selection();
+          if (!selected) return undefined;
+          return { ...selected, active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key),
+            renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} action={designAction(() => exportShellTheme(draft()))} />,
             save: async (doc, existingID) => {
               if (!presentation()) throw new Error('Inactive');
               await installClientTheme(config.config.storage.namespace, doc, props.onShellThemeChange, existingID);
@@ -133,7 +145,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
         modeLabel={i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()} presetLabel={preset => presetLabel(i18n, preset)}
         presetsLabel={i18n.t('shell.themePicker.themesLabel')} pending={pending()} pendingLabel={i18n.t('shell.themePicker.switching')} error={error()}
         onModeChange={value => void selectSource(value as ThemeType)} onPresetChange={preset => void selectPreset(preset)} />
-      <Show when={props.generate && theme.shellPreset()}>{preset => <Button size="sm" variant="outline" icon={FlowerIcon} class="redeven-theme-library-design" disabled={!presentation() || !!pending()} onClick={() => props.generate?.(themeStudioSelection(preset(), presetLabel(i18n, preset())).current)}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}</Show>
     </div>
+    </SettingsSection>
   );
 }

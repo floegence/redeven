@@ -236,9 +236,10 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   await studio.getByRole('button', {name: '用 Flower 设计'}).click();
   const designer = page.getByRole('dialog', {name: '用 Flower 设计', exact: true});
   await expect.element(designer).toBeVisible();
-  await designer.getByRole('button', {name: 'Harbor', exact: true}).click();
-  const reference = page.getByRole('dialog', {name: 'Harbor', exact: true});
-  await expect.element(reference).toHaveTextContent('starting_document');
+  await expect.element(designer.getByRole('button', {name: 'Harbor.floe-theme.json', exact: true})).toBeVisible();
+  await designer.getByRole('button', {name: '主题格式与交付指南', exact: true}).click();
+  const reference = page.getByRole('dialog', {name: '主题格式与交付指南', exact: true});
+  await expect.element(reference.getByRole('heading', {name: 'Document fields'})).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect.element(designer.getByRole('textbox')).toBeVisible();
   await userEvent.keyboard('{Escape}');
@@ -259,7 +260,10 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   await userEvent.keyboard('{Escape}');
   await expect.element(studio.getByRole('textbox', {name: '主题名称'})).toHaveValue('Harbor');
   const snapshot = intent.context_items.find(item => item.kind === 'text_snapshot');
-  expect(JSON.parse(snapshot!.content).starting_document.attachment).toBe('starting.floe-theme.json');
+  expect(snapshot!.content).toContain('theme export --file');
+  expect(snapshot!.content).toContain('ready_for_user_import');
+  expect(snapshot!.content).toContain('https://json-schema.org/draft/2020-12/schema');
+  expect(intent.context_action).toMatchObject({context: [snapshot]});
   expect(JSON.parse(await intent.pending_attachments![0].text())).toMatchObject({version: 2, name: 'Harbor'});
   expect(intent.initial_prompt).toContain('可导入');
 });
