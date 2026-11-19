@@ -15,6 +15,8 @@ PTYs bind Floret execution/effect identity. `terminal_exec` defaults to 5 second
 
 Invocation success does not prove exit, and exit does not prove all output was read. Project running/exited/unconfirmed facts through existing `status`/`exit_code`; read more only when needed. Keep bounded context and retained output separate.
 
+A foreground exec whose process was reaped and cleanup confirmed keeps that exit status even when its output page cannot be read. It reports unavailable output without substituting cached text; explicit output reads still report their own errors. Missing output does not authorize another execution.
+
 Simple text/rule reads and discovery use shared [file tools](tool-permission-runtime.md#file-inspection).
 Shell remains available for pipelines/specialized formats; browser previews use
 managed discover/select/exec. Guidance never changes ownership or permission.

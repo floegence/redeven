@@ -1209,8 +1209,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               items={versionItems()}
               onSelect={selectVersion}
               trigger={<><Show when={applying()} fallback={<History size={13} />}><Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /></Show>
-                <span class="plugin-creation-version-label">{artifactLabel(currentArtifact()?.artifact_id) || i18n.t('uiCopy.plugin.creation.previewVersions')}</span>
-                <Show when={!pinnedArtifactID() && !pendingArtifact()}><span class="plugin-creation-version-latest">{i18n.t('uiCopy.plugin.creation.latestVersion')}</span></Show>
+                <span class="plugin-creation-version-label">{currentArtifact() ? [i18n.t('uiCopy.plugin.creation.preview'), artifactLabel(currentArtifact()?.artifact_id), currentArtifact()?.version].filter(Boolean).join(' · ') : i18n.t('uiCopy.plugin.creation.previewVersions')}</span>
                 <ChevronDown size={12} /></>}
             />
           </Show>

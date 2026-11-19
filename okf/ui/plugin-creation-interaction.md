@@ -9,6 +9,8 @@ reviewed_at: "2026-11-17"
 
 Plugin creation preserves durable drafts, exact preview identity and explicit installation review. The shell owns workspace and ancestor navigation through the shared departure guard; authoring owns project state, persistence, preview selection and visual comment entry.
 
+Draft save status is independent of preview readiness. The preview selector identifies the displayed artifact by build and package version, not the latest source edits or a newer unapplied build.
+
 # Contract
 
 ## Creation and durable drafts

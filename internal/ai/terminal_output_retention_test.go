@@ -23,6 +23,31 @@ import (
 	"github.com/floegence/redeven/internal/config"
 )
 
+func TestTerminalExecKeepsObservedExitWithoutOutputPage(t *testing.T) {
+	for _, code := range []int{0, 7} {
+		proc := newTerminalReadWaitTestProcess(1)
+		proc.reaped, proc.exitCode, proc.status = true, code, terminalProcessStatusSuccess
+		if code != 0 {
+			proc.status = terminalProcessStatusError
+		}
+		proc.readOutput = func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error) {
+			return flruntime.HostWorkOutputChunkPage{}, errors.New("page unavailable")
+		}
+		snapshot, err := proc.WaitForYieldContext(t.Context(), 1)
+		payload := terminalProcessResultPayload(snapshot)
+		if err != nil || payload["completed"] != true || payload["status"] != proc.status || payload["exit_code"] != code || payload["output_availability"] != "unavailable" || payload["output"] != "" || payload["process_id"] != proc.id {
+			t.Fatalf("exit %d: payload=%+v err=%v", code, payload, err)
+		}
+		if _, err := proc.ReadAfter(t.Context(), terminalProcessReadRequest{ProcessID: proc.id, MaxBytes: terminalProcessModelReadBytes}); err == nil {
+			t.Fatal("explicit output read hid the failure")
+		}
+		proc.settlementErr = errors.New("cleanup unconfirmed")
+		if _, err := proc.WaitForYieldContext(t.Context(), 1); err == nil {
+			t.Fatal("unconfirmed cleanup reported as a confirmed exit")
+		}
+	}
+}
+
 // Ordinary CI covers the same PTY path with 2 MiB; qualification raises only
 // the source size. Neither fixture bypasses the published durable adapter.
 func TestTerminalOutputRetentionPTY(t *testing.T) {

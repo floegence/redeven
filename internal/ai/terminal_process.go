@@ -597,11 +597,23 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 		return snapshot, errors.Join(err, readErr)
 	}
 	snapshot, readErr := p.readPageLocked(ctx, 0, terminalProcessModelReadBytes)
-	err := errors.Join(p.settlementErr, readErr)
-	p.mu.Unlock()
-	if p.readOverview != nil && readErr == nil {
-		snapshot.OutputPreview, snapshot.PreviewOmitted, readErr = p.readOverview(ctx)
+	confirmedExit := p.reaped && p.settlementErr == nil && ctx.Err() == nil
+	err := p.settlementErr
+	if readErr != nil && confirmedExit {
+		snapshot = p.snapshotWithOutputLocked("", 0, 0, 0, false, false)
+		snapshot.OutputAvailability = "unavailable"
+	} else {
 		err = errors.Join(err, readErr)
+	}
+	p.mu.Unlock()
+	if p.readOverview != nil && readErr == nil && snapshot.HasMore {
+		snapshot.OutputPreview, snapshot.PreviewOmitted, readErr = p.readOverview(ctx)
+		if readErr != nil {
+			snapshot.OutputPreview, snapshot.PreviewOmitted = "", false
+			if !confirmedExit || ctx.Err() != nil {
+				err = errors.Join(err, readErr)
+			}
+		}
 	}
 	return snapshot, err
 }

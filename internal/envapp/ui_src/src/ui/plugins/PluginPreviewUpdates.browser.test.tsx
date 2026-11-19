@@ -410,7 +410,7 @@ it.each([1200, 390])('follows new builds, pins history across reopen and resumes
   await expect.poll(() => inspected).toEqual(['artifact-1']);
   expect(selected).toBe('artifact-1');
   dispose?.(); dispose = mount();
-  await expect.poll(() => host.querySelector('.plugin-creation-version-label')?.textContent).toBe('Build 1');
+  await expect.poll(() => host.querySelector('.plugin-creation-version-label')?.textContent).toBe('Preview · Build 1 · 0.1.0');
   expect(selected).toBe('artifact-1');
   delayApply = true;
   await openVersions();
