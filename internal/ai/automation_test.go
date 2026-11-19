@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -135,6 +138,29 @@ func TestAutomationDesignerReportsIncompleteDraftAtModelBoundary(t *testing.T) {
 		}
 
 		return value.(map[string]any)
+	}
+	for _, sample := range []struct{ view, cause, operation string }{
+		{"outline", "automation.read.unexpected_receipt_id", "automation_read_definition"},
+		{"changes", "automation.read.receipt_not_found", "read_edit_receipt"},
+	} {
+		args := map[string]any{"view": sample.view, "request_id": "outline-1"}
+		_, err := r.execAutomationTool(t.Context(), meta, "automation_read_definition", args)
+		classified := aitools.ClassifyError(err)
+		if classified == nil || classified.Code != aitools.ErrorCodeInvalidArguments {
+			t.Fatalf("read error: %v", classified)
+		}
+		result, err := floretToolResultFromFlower(r, ToolResult{ToolID: "read", ToolName: "automation_read_definition", activityInput: args, Status: toolResultStatusError, Error: classified})
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := floretActivityForToolCall("automation_read_definition", args)
+		merged := fltools.MergeActivityPresentations(start, result.Activity)
+		hasCause := slices.ContainsFunc(merged.Chips, func(chip fltools.ActivityChip) bool {
+			return chip.Kind == "read_validation" && chip.Value == sample.cause
+		})
+		if start.Payload.(fltools.StructuredActivityPayload).Operation != sample.operation || merged.Payload.(fltools.StructuredActivityPayload).Operation != sample.operation || !hasCause {
+			t.Fatalf("read activity lost its operation or cause: %+v", merged)
+		}
 	}
 	read("automation_read_definition", nil, true)
 	schema, err := r.execAutomationTool(t.Context(), meta, "automation_read_schema", nil)

@@ -441,6 +441,7 @@
         "canvasSchema": "캔버스 스키마",
         "canvasList": "캔버스 둘러보기",
         "canvasRead": "캔버스 읽기",
+        "canvasEditReceipt": "편집 기록 보기",
         "canvasSearch": "캔버스 검색",
         "canvasEdit": "캔버스 편집",
         "canvasValidate": "캔버스 검증",

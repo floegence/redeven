@@ -18,6 +18,7 @@ type SequenceNode = Readonly<{
   label?: string;
   active: boolean;
   failed: boolean;
+  readFailure?: string;
   uncertain?: boolean;
 }>;
 
@@ -149,6 +150,8 @@ function messageSequenceTokens(entry: MessageEntry,
           entryKey: entry.key, scope, turnID: message.turn_id, kind: 'tool', label: item.label || item.tool_name,
           active: item.status === 'pending' || item.status === 'running' || subagentWait,
           failed: presentedFailure,
+          readFailure: failed && !uncertain && item.tool_name === 'automation_read_definition'
+            ? item.chips?.find(chip => chip.kind === 'read_validation')?.value : undefined,
           uncertain,
         } : null);
       }
@@ -189,6 +192,8 @@ export function projectFlowerToolSequences(
   let followingRun: typeof runs[number] | undefined;
   const headerKeys = new Set<string>();
   let pending: SequenceNode[] = [];
+  let hasAction = false;
+  let readFailure: string | undefined;
   let pendingGap: HistoryReadingGap | undefined;
   let startComplete = !coverage.hasBefore;
   const flush = (endComplete: boolean, outputScope = '', contentKey?: string) => {
@@ -203,6 +208,8 @@ export function projectFlowerToolSequences(
       if (run.followingContentKeys.length) followingRun = run;
     }
     pending = [];
+    hasAction = false;
+    readFailure = undefined;
     pendingGap = undefined;
     startComplete = endComplete;
   };
@@ -222,6 +229,11 @@ export function projectFlowerToolSequences(
     if (!node) { flush(true); return; }
     followingRun = undefined;
     if (pending.length && pending[0].scope !== node.scope) flush(true);
+    if (node.kind !== 'thinking') {
+      if (hasAction && readFailure !== node.readFailure) flush(!pendingGap);
+      hasAction = true;
+      readFailure = node.readFailure;
+    }
     pending.push(node);
   };
   for (const [index, entry] of entries.entries()) {
@@ -298,6 +310,7 @@ export function projectFlowerToolSequences(
     }
     const sourceEntries = entries.slice(firstEntry, lastEntry + 1);
     const tools = nodes.filter(node => node.kind === 'tool');
+    const repeatedReadFailure = countsComplete && !missingEvents && tools.length > 1 && Boolean(tools[0].readFailure);
     const subagentEvents = nodes.filter(node => node.kind === 'subagent_event');
     const entryKeys = sourceEntries.map(entry => entry.key);
     const messageEntries = sourceEntries.filter((entry): entry is MessageEntry => entry.type === 'message');
@@ -320,7 +333,7 @@ export function projectFlowerToolSequences(
       subagentEventCount: subagentEvents.length,
       runningCount: tools.filter(node => node.active).length,
       followingContentKeys,
-      disclosure: nodes.some(node => node.active) || !settled && !followingContentKeys.length && trailing ? 'manual' : 'automatic',
+      disclosure: nodes.some(node => node.active) || !repeatedReadFailure && !settled && !followingContentKeys.length && trailing ? 'manual' : 'automatic',
     };
     if (prior && (Object.keys(group) as (keyof FlowerToolSequence)[]).every(key => {
       const value = group[key], old = prior[key];

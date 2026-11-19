@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ Group at least two same-thread/turn/run nodes including a tool. Preserve canonic
 Exact boundaries/items/events are required for counts; otherwise generic label with known failures only, no count-driven reads. Sparse islands use accepted endpoints or up to eight indexed reads per baseline with shared maximal proof; streaming does none. Hidden prose/compaction/interactions, unknown/active/unsafe or scope changes invalidate. Surviving endpoints retain ephemeral proof; expand up to 40 items/page without tail resampling.
 
 ## Disclosure and bodies
+
+Draft reads and edit receipt lookups have distinct localized activity titles. Consecutive failed canvas reads with the same recorded validation cause form a separately expandable sequence; exact complete repetitions can fold while the turn is live. Different causes, unclassified errors and other tools do not join it. No matching on error text or hidden-body reads.
 
 History settles statically; only live admitted arrivals fold after placement. Outer folds skip inner placement. Runtime/thread/tool keys preserve choices through reconnect/navigation until refresh. Focus/selection/gestures/details/away-tail protect open content but never reopen closed; one observer/group.
 

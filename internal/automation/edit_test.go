@@ -235,6 +235,48 @@ func TestIncrementalEditUndoPreservesLaterIndependentChangesAndConflicts(t *test
 		})
 	}
 }
+func TestDesignerReadCorrectionAndExactReplay(t *testing.T) {
+	store, workflow, _ := editingFixture(t)
+	for _, sample := range []struct {
+		request DefinitionReadRequest
+		code    string
+		cause   error
+	}{
+		{DefinitionReadRequest{View: "outline", RequestID: "outline-1"}, "automation.read.unexpected_receipt_id", ErrInvalid},
+		{DefinitionReadRequest{View: "changes"}, "automation.read.missing_receipt_id", ErrInvalid},
+		{DefinitionReadRequest{View: "changes", RequestID: "unknown"}, "automation.read.receipt_not_found", ErrNotFound},
+	} {
+		_, err := store.ReadDefinition(t.Context(), testOwner, workflow.ID, sample.request)
+		var detail definitionArgumentError
+		if !errors.Is(err, sample.cause) || !errors.As(err, &detail) || detail.InvalidArgumentsCode() != sample.code || detail.InvalidArgumentsMeta()["field"] != "request_id" {
+			t.Fatalf("%+v: %v", sample, err)
+		}
+	}
+	edit := editRequest(workflow, "edit-title", editSet(nil, "/title", `"Observed"`))
+	if _, err := store.EditAsDesigner(t.Context(), testOwner, workflow.ID, edit, 0); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("accepted unobserved revision: %v", err)
+	}
+	if _, err := store.EditReceipt(t.Context(), testOwner, workflow.ID, edit.RequestID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("rejected edit has a receipt: %v", err)
+	}
+	result, err := store.ReadDefinition(t.Context(), testOwner, workflow.ID, DefinitionReadRequest{})
+	if err != nil || result["revision"] != workflow.Revision {
+		t.Fatalf("draft changed during correction: %v %v", result, err)
+	}
+	saved, err := store.EditAsDesigner(t.Context(), testOwner, workflow.ID, edit, workflow.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := store.EditAsDesigner(t.Context(), testOwner, workflow.ID, edit, 0)
+	if err != nil || !reflect.DeepEqual(saved, replayed) {
+		t.Fatalf("exact replay without fresh observation: %v %v", replayed, err)
+	}
+	edit.Summary = "Different payload"
+	if _, err := store.EditAsDesigner(t.Context(), testOwner, workflow.ID, edit, 0); !errors.Is(err, ErrConflict) {
+		t.Fatalf("altered replay: %v", err)
+	}
+}
+
 func TestIncrementalDefinitionReadPinsScopeAndPaging(t *testing.T) {
 	s, w, _ := editingFixture(t)
 	result, err := s.ReadDefinition(t.Context(), testOwner, w.ID, DefinitionReadRequest{})

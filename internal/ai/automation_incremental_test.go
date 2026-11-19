@@ -36,10 +36,20 @@ func TestAutomationIncrementalDesignerCanonicalProviderBoundary(t *testing.T) {
 		case 1:
 			writeEncodingIntegrationCall(w, "automation_read_schema", "schema", `{}`)
 		case 2:
-			writeEncodingIntegrationCall(w, "automation_read_definition", "outline", `{}`)
+			writeEncodingIntegrationCall(w, "automation_read_definition", "invalid-outline", `{"view":"outline","request_id":"outline-1"}`)
 		case 3:
-			writeEncodingIntegrationCall(w, "automation_read_definition", "field", `{"revision":1,"view":"field","target":{"node_path":["block","work"]},"path":"/instruction"}`)
+			messages, _ := json.Marshal(body["input"])
+			if !strings.Contains(string(messages), "INVALID_ARGUMENTS") || !strings.Contains(string(messages), "Omit request_id") {
+				t.Error("provider did not receive a field-specific correction for the rejected outline read")
+			}
+			writeEncodingIntegrationCall(w, "automation_read_definition", "outline", `{}`)
 		case 4:
+			messages, _ := json.Marshal(body["input"])
+			if !strings.Contains(string(messages), "node_outline") || !strings.Contains(string(messages), `\"revision\":1`) {
+				t.Error("corrected outline did not expose the unchanged draft revision and nodes")
+			}
+			writeEncodingIntegrationCall(w, "automation_read_definition", "field", `{"revision":1,"view":"field","target":{"node_path":["block","work"]},"path":"/instruction"}`)
+		case 5:
 			writeEncodingIntegrationCall(w, "automation_edit_definition", "edit", `{"request_id":"precise","expected_revision":1,"summary":"Extend the evidence window","operations":[{"op":"replace_text","target":{"node_path":["block","work"]},"path":"/instruction","old_string":"24 hours","new_string":"48 hours"},{"op":"set","target":{"node_path":["block"]},"path":"/concurrency","value_json":"5"}]}`)
 		default:
 			writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "The evidence window is now 48 hours and concurrency is 5. Other fields are retained.")

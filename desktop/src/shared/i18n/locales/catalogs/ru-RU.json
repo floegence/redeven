@@ -448,6 +448,7 @@
         "canvasSchema": "Схема холста",
         "canvasList": "Просмотреть холсты",
         "canvasRead": "Прочитать холст",
+        "canvasEditReceipt": "Посмотреть запись об изменении",
         "canvasSearch": "Поиск по холсту",
         "canvasEdit": "Изменить холст",
         "canvasValidate": "Проверить холст",

@@ -108,6 +108,7 @@ export const toolActivityEnUS = {
   "canvasSchema": "Canvas schema",
   "canvasList": "Browse canvases",
   "canvasRead": "Read canvas",
+  "canvasEditReceipt": "View edit receipt",
   "canvasSearch": "Search canvas",
   "canvasEdit": "Edit canvas",
   "canvasValidate": "Validate canvas",

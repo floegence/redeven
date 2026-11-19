@@ -5514,6 +5514,7 @@
         "canvasSchema": "Schéma du canevas",
         "canvasList": "Parcourir les canevas",
         "canvasRead": "Lire le canevas",
+        "canvasEditReceipt": "Consulter le reçu de modification",
         "canvasSearch": "Rechercher dans le canevas",
         "canvasEdit": "Modifier le canevas",
         "canvasValidate": "Valider le canevas",

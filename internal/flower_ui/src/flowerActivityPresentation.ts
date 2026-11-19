@@ -1496,6 +1496,9 @@ const TOOL_INPUT_LABELS: Readonly<Record<string, keyof FlowerToolActivityCopy>> 
 
 function structuredTitle(item: FlowerActivityItem, words: FlowerToolActivityCopy): FlowerActivityTitle {
   const tool = trimString(item.tool_name);
+  if (tool === 'automation_read_definition' && item.payload?.operation === 'read_edit_receipt') {
+    return { kind: 'plain', text: words.canvasEditReceipt };
+  }
   const action = TOOL_ACTIONS[tool];
   const target = item.target_refs?.find(ref => ref.kind === 'computer_target' || ref.kind === 'computer_control' || ref.kind === 'computer_frame');
   const label = trimString(item.label);

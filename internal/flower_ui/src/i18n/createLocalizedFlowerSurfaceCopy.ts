@@ -312,6 +312,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         canvasSchema: t(i18n, k('chat.toolActivity.canvasSchema')),
         canvasList: t(i18n, k('chat.toolActivity.canvasList')),
         canvasRead: t(i18n, k('chat.toolActivity.canvasRead')),
+        canvasEditReceipt: t(i18n, k('chat.toolActivity.canvasEditReceipt')),
         canvasSearch: t(i18n, k('chat.toolActivity.canvasSearch')),
         canvasEdit: t(i18n, k('chat.toolActivity.canvasEdit')),
         canvasValidate: t(i18n, k('chat.toolActivity.canvasValidate')),

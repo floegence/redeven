@@ -93,6 +93,23 @@ function expectSharedRailBetween(root: HTMLElement, previousID: string, nextID: 
 afterEach(async () => { await media.emulateTouchInput(false); document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
 describe('consecutive tools in the shared Flower surface', () => {
+  it('folds repeated canvas read failures and discloses individual calls beside the edit receipt', async () => {
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    const canvas = (id: string, receipt = false) => {
+      const source = tool(id, receipt ? 'success' : 'error', 'automation_read_definition', 'structured');
+      return { ...source, activity: { ...source.activity, presentation: { renderer: 'structured', label: 'automation_read_definition',
+        chips: receipt ? [] : [{ kind: 'read_validation', label: 'cause', value: 'automation.read.unexpected_receipt_id' }],
+        payload: { operation: receipt ? 'read_edit_receipt' : 'automation_read_definition', ...(receipt ? {} : { error: { code: 'INVALID_ARGUMENTS', message: 'Omit request_id' } }) } } } };
+    };
+    const { root } = await mount([canvas('outline'), item('thought', 'thinking'), canvas('full'), canvas('receipt', true)]);
+    await waitFor(() => collapsed(root, 'outline'));
+    const button = toggle(root, 'outline');
+    expect(button.getAttribute('aria-label')).toContain('2 failed');
+    expect(row(root, 'receipt').textContent).toContain('View edit receipt');
+    await userEvent.click(button);
+    await waitFor(() => !collapsed(root, 'outline'));
+    for (const id of ['outline', 'full']) expect(row(root, id).textContent).toContain('Read canvas');
+  });
   it('does not measure retained tool row geometry to protect reading while following the tail', async () => {
     await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
     const first = tool('first'), active = tool('active', 'running');

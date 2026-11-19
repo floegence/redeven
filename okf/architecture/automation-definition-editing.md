@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Precise automation definition editing
 tags: [automation, flower, editing]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Canvas attachments use root `/attachments` members by ID; task `/attachment_ids`
 
 ## Identity and operations
 
-`automation_read_schema` returns full schema/edit rules. `automation_read_definition` defaults to flat outline with scoped IDs, relations/counts. Offset/limit pages outline or exact array; full/node/field reads pin observed revision and fail on change. Return next offset/total/completeness and exact line bounds. Oversize fails without truncation. Read immutable receipt changes by request/page and large before/after values by line.
+`automation_read_schema` returns full schema/edit rules. `automation_read_definition {}` reads the current flat outline with scoped IDs, relations/counts. Draft reads omit `request_id`; only `view=changes` takes the ID of a retained edit. Wrong-mode, missing and unknown receipt IDs identify the field and correction; none means the draft is missing. Offset/limit pages outline or exact array; full/node/field reads pin observed revision and fail on change. Return next offset/total/completeness and exact line bounds. Oversize fails without truncation. Read immutable receipt changes by request/page and large before/after values by line.
 
 `automation_edit_definition` is designer-only. `node_path` is ancestor block IDs then local ID, or empty for workflow fields. Member IDs identify references/items; dependencies use exact strings. Relative JSON Pointer addresses properties, never node-array indexes. Arbitrary business indexes need exact expected values. Flower uses `value_json`, HTTP native JSON; shared decoding preserves numeric precision.
 
@@ -23,7 +23,7 @@ Set, replace_text, insert, remove and move operate on exact targets. Set never m
 
 ## Commit and recovery
 
-Authenticate session/thread owner; refuse archived, plugin-owned and execution-bound definitions. Full save/edit share lock and draft validation; publication is stricter and separately authorized. Check stored `request_id` before `expected_revision`: exact retry returns original receipt, changed payload conflicts. Commit definition/receipt atomically; failed operations write neither. No-op records receipt without revision increase.
+Authenticate session/thread owner; refuse archived, plugin-owned and execution-bound definitions. Full save/edit share lock and draft validation; publication is stricter and separately authorized. Check stored `request_id` before `expected_revision`: exact retry returns original receipt, changed payload conflicts. New designer edits need a revision observed by a successful draft read or edit in the current run; reading an old receipt does not observe the current draft. Commit definition/receipt atomically; failed operations write neither. No-op records receipt without revision increase.
 
 Receipts bind request/workflow/base/result revisions, validation, actual changes and guarded inverses. Model ACK has bounded locations, user can read full values. Unknown outcome retains exact pending payload through reopen/retry without dropping later edits. Undo is a new revision-bound batch, guarding affected values/members or business array against later conflicts and preserving unrelated edits. No whole-document rollback. Restore exact immutable publication through same edit transaction: bind version/revision, invert changed fields only, keep precise numbers/captured references, recapture fixed files on explicit republication. No schedule/run mutation.
 

@@ -5514,6 +5514,7 @@
         "canvasSchema": "Canvas-Schema",
         "canvasList": "Canvases durchsuchen",
         "canvasRead": "Canvas lesen",
+        "canvasEditReceipt": "Änderungsbeleg anzeigen",
         "canvasSearch": "Canvas durchsuchen",
         "canvasEdit": "Canvas bearbeiten",
         "canvasValidate": "Canvas validieren",

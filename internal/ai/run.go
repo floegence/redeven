@@ -95,11 +95,12 @@ type runOptions struct {
 }
 
 type run struct {
-	isolatedAutomation    bool
-	ruleScope             *activeRuleScope
-	pluginFlower          *pluginFlowerRun
-	platformHTTPTransport func() (http.RoundTripper, error)
-	log                   *slog.Logger
+	isolatedAutomation      bool
+	automationDraftRevision atomic.Int64
+	ruleScope               *activeRuleScope
+	pluginFlower            *pluginFlowerRun
+	platformHTTPTransport   func() (http.RoundTripper, error)
+	log                     *slog.Logger
 
 	taskFiles          *taskFileManager
 	stateDir           string

@@ -44,6 +44,15 @@ const parentEvent = (id: string, kind: FlowerParentEvent['kind'] = 'completed'):
 });
 
 describe('consecutive tool presentation', () => {
+  it('isolates confirmed repeated read failures without folding unrelated attempts or unknown gaps', () => {
+    const failed = (id: string, cause: string) => tool(id, { tool_name: 'automation_read_definition', status: 'error', chips: [{ kind: 'read_validation', label: 'cause', value: cause }] });
+    const calls = [failed('outline', 'unexpected_id'), text('thinking', true), failed('full', 'unexpected_id')];
+    const project = (entries: Message[]) => [...projectFlowerToolSequences(entries).groups.values()];
+    expect(project(calls)).toMatchObject([{ failedCount: 2, disclosure: 'automatic' }]);
+    expect(project([...calls, failed('receipt', 'not_found'), text('more', true)])).toMatchObject([{ failedCount: 2 }, { failedCount: 1, disclosure: 'manual' }]);
+    expect(projectFlowerToolSequences(calls, undefined, [], undefined, new Set(['full'])).groups.size).toBe(1);
+    expect(project([tool('start'), ...calls, tool('success'), text('next', true)])).toMatchObject([{ failedCount: 2 }, { failedCount: 0 }]);
+  });
   it('reuses unchanged sequence summaries while a long active turn adds groups', () => {
     let labels = 0;
     const entries: Message[] = [];

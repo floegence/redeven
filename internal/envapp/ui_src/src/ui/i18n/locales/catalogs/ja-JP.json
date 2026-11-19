@@ -5514,6 +5514,7 @@
         "canvasSchema": "キャンバスのスキーマ",
         "canvasList": "キャンバスを閲覧",
         "canvasRead": "キャンバスを読み取り",
+        "canvasEditReceipt": "編集記録を確認",
         "canvasSearch": "キャンバスを検索",
         "canvasEdit": "キャンバスを編集",
         "canvasValidate": "キャンバスを検証",

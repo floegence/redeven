@@ -3,6 +3,7 @@ package automation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -19,6 +20,18 @@ type DefinitionReadRequest struct {
 	LineCount int        `json:"line_count,omitempty"`
 }
 
+type definitionArgumentError struct {
+	cause                error
+	code, field, message string
+}
+
+func (e definitionArgumentError) Error() string                { return e.message }
+func (e definitionArgumentError) Unwrap() error                { return e.cause }
+func (e definitionArgumentError) InvalidArgumentsCode() string { return e.code }
+func (e definitionArgumentError) InvalidArgumentsMeta() map[string]any {
+	return map[string]any{"field": e.field}
+}
+
 // ReadDefinition pins every partial read to a single current revision. It never
 // presents an excerpt as a complete field or mixes revisions between pages.
 func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req DefinitionReadRequest) (map[string]any, error) {
@@ -29,6 +42,9 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 	if err != nil {
 		return nil, err
 	}
+	if req.RequestID != "" && req.View != "changes" {
+		return nil, definitionArgumentError{ErrInvalid, "automation.read.unexpected_receipt_id", "request_id", `Omit request_id when reading the draft. Use {} for its outline. Only view="changes" takes an existing edit receipt ID.`}
+	}
 	if req.View != "changes" && req.Revision != 0 && req.Revision != w.Revision {
 		return nil, ErrConflict
 	}
@@ -36,9 +52,12 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 	result := map[string]any{"workflow_id": w.ID, "revision": w.Revision, "format": w.Definition.Format, "validation": w.Definition.Validate()}
 	if req.View == "changes" {
 		if req.RequestID == "" {
-			return nil, ErrInvalid
+			return nil, definitionArgumentError{ErrInvalid, "automation.read.missing_receipt_id", "request_id", `For view="changes", supply the request_id returned by the edit whose changes you want to inspect.`}
 		}
 		receipt, e := s.EditReceipt(ctx, o, id, req.RequestID)
+		if errors.Is(e, ErrNotFound) {
+			return nil, definitionArgumentError{ErrNotFound, "automation.read.receipt_not_found", "request_id", "No edit receipt with that request_id was found in this workflow. Use the request_id returned by the intended edit, or read the current draft with {}."}
+		}
 		if e != nil {
 			return nil, e
 		}
@@ -101,7 +120,7 @@ func (s *Store) ReadDefinition(ctx context.Context, o Owner, id string, req Defi
 		}
 		return result, nil
 	}
-	if req.RequestID != "" || (req.Offset != 0 || req.Limit != 0) && req.View != "" && req.View != "outline" && req.View != "field" {
+	if (req.Offset != 0 || req.Limit != 0) && req.View != "" && req.View != "outline" && req.View != "field" {
 		return nil, ErrInvalid
 	}
 	switch req.View {

@@ -49,7 +49,7 @@ type EditOperation struct {
 	Destination *EditDestination `json:"destination,omitempty"`
 }
 type EditRequest struct {
-	designer         bool
+	designerRevision *int64
 	restoreVersion   int64
 	undoOf           string
 	RequestID        string          `json:"request_id"`
@@ -560,8 +560,8 @@ func (s *Store) Edit(ctx context.Context, o Owner, id string, req EditRequest) (
 	return s.edit(ctx, o, id, req, false, "")
 }
 
-func (s *Store) EditAsDesigner(ctx context.Context, o Owner, id string, req EditRequest) (EditReceipt, error) {
-	req.designer = true
+func (s *Store) EditAsDesigner(ctx context.Context, o Owner, id string, req EditRequest, observedRevision int64) (EditReceipt, error) {
+	req.designerRevision = &observedRevision
 	return s.Edit(ctx, o, id, req)
 }
 func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, internal bool, fingerprint string) (EditReceipt, error) {
@@ -598,6 +598,9 @@ func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, i
 	if w.Definition.Format != FlowFormat || w.Plugin != nil {
 		return EditReceipt{}, ErrUnauthorized
 	}
+	if req.designerRevision != nil && *req.designerRevision != req.ExpectedRevision {
+		return EditReceipt{}, definitionArgumentError{ErrInvalid, "automation.edit.unobserved_revision", "expected_revision", "Read the current draft with automation_read_definition {} before editing. Use the returned revision as expected_revision; never guess it."}
+	}
 	root := jsonValue(w.Definition.withNodeArray()).(map[string]any)
 	inverse := []EditOperation{}
 	for i, op := range req.Operations {
@@ -620,7 +623,7 @@ func (s *Store) edit(ctx context.Context, o Owner, id string, req EditRequest, i
 		return EditReceipt{}, fmt.Errorf("%w: %s", ErrInvalid, err)
 	}
 	preserveUnchangedJSON(w.Definition, &definition)
-	if req.designer {
+	if req.designerRevision != nil {
 		// Linking an existing selection is fine. Only the user can bind a new
 		// local source or change its capture mode through the canvas.
 		type source struct{ kind, path, mode string }

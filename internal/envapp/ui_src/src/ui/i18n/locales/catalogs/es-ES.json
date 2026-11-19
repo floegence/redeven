@@ -5514,6 +5514,7 @@
         "canvasSchema": "Esquema del lienzo",
         "canvasList": "Explorar lienzos",
         "canvasRead": "Leer lienzo",
+        "canvasEditReceipt": "Ver comprobante de edición",
         "canvasSearch": "Buscar en el lienzo",
         "canvasEdit": "Editar lienzo",
         "canvasValidate": "Validar lienzo",

@@ -1,6 +1,7 @@
 package automation
 
-const EditingRules = `Read retained change values using automation_read_definition view=changes, request_id, offset/limit. For large individual values use offset as change index, path=/before or /after, and start_line/line_count.
+const EditingRules = `Read the current draft outline with automation_read_definition {}. Do not send request_id for draft reads. Before a new edit, use the revision from a successful draft read or subsequent edit in this run. Never guess a revision after a read failure.
+Read retained change values using view=changes, the request_id returned by that edit and offset/limit. For large individual values use offset as change index, path=/before or /after, and start_line/line_count.
 Use one expected_revision and stable request_id for an atomic batch. Replay uncertain replies with exactly the same request_id and payload. A different revision requires rereading and a new request.
 Targets: node_path [] is the definition; [block_id, child_id] locates nested local identities. Optional member selects references/items/attachments by id or depends_on/attachment_ids by exact string value. Paths are JSON Pointers relative to the target; escape ~ as ~0 and / as ~1. Never address nodes/steps/references/items/dependencies by array position.
 set writes one explicit value, without deep merging or implicitly creating missing parents. remove with a nonempty path deletes an existing optional field. set/remove inside arbitrary business arrays requires expect {exists:true,value:the_exact_previous_value}; numeric precision and missing/null/empty distinctions are preserved.

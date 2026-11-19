@@ -1006,6 +1006,9 @@ func floretActivityForToolCall(toolName string, args map[string]any) *fltools.Ac
 	}
 	if structured, ok := activity.Payload.(fltools.StructuredActivityPayload); ok {
 		structured.Inputs = structuredToolInputs(toolName, args, spec)
+		if toolName == "automation_read_definition" && args["view"] == "changes" {
+			structured.Operation = "read_edit_receipt"
+		}
 		if toolName == "subagent_read_events" {
 			structured.Operation = anyToString(args["action"])
 		}
@@ -1417,6 +1420,16 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 			activity.Label = activityPresentationLabel(anyToString(result.activityInput["description"]))
 		}
 		structured.Inputs = structuredToolInputs(toolName, result.activityInput, spec)
+		if toolName == "automation_read_definition" {
+			if result.activityInput["view"] == "changes" {
+				structured.Operation = "read_edit_receipt"
+			}
+			if status == toolResultStatusError && result.Error != nil {
+				if cause, ok := result.Error.Meta["validation_error_code"].(string); ok && strings.HasPrefix(cause, "automation.read.") {
+					activity.Chips = append(activity.Chips, fltools.ActivityChip{Kind: "read_validation", Label: "cause", Value: cause})
+				}
+			}
+		}
 		if toolName == "subagent_read_events" {
 			structured.Operation = anyToString(result.activityInput["action"])
 			activity.Label = structured.Operation
