@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation selection and detail reads
 tags: [flower, navigation, cancellation, recovery, detail]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -17,6 +17,8 @@ Rail feedback precedes commit by two animation callbacks plus a task on first en
 No smooth initial positioning/timer fallback. One cancellable200ms feedback deadline spans reads/layout without delaying ready/error. Navigation/new chat/disposal cancels feedback; frame/composer persist, body failures retry locally. Cached destinations flush effects and check contentVisibilityAuto. ResizeObserver corrects above-viewport growth before paint; rAF/visibility handles reveal. No polls/per-row observers. Explicit wheel/touch/scrollbar/keyboard pauses follow, not mere scroll events. Two slots prioritize visible/margin bodies, cancel stale demand and reuse ThreadCache immutable content. Growth/refresh/completion preserves text/selection. [Live delivery](flower-live-timeline.md) owns retry. Open Latest; restoration is separate. Sort creation descending then ID ascending.
 
 ## Continuous history and concurrent activity
+On opening a foreground root or child, first reveal the verified latest window and enable input. If older history exists and at least 80 CSS pixels of reading space remain, place the short tail at the bottom and allow one independent backwards preview after paint (40 adjacent items, existing byte cap). Use canonical folded-range navigation, not a walk across hidden tools. Do not open disclosures, change live interest, retry or request another page to fill remaining space. Preserve the visible tail, draft and user gestures; obsolete navigation cancels the read. Passive failure leaves normal scroll demand available. Full viewports, complete short threads, background surfaces and restored edits do not need this preview.
+
 Native scrolling reads bounded canonical windows, preserving visible/focused/selected rows, details and anchors through live updates. During measured reader movement, recent page latency and velocity may advance the existing adjacent read by at most one viewport; no larger pages, extra read slots or idle traversal. Collapsed short tails retain prepend room until outside view/filled; resize corrects anchors, destination preparation clears temporary geometry. Attach observation after mount and correct before paint without new reads/disclosures.
 
 While the live tail is installed, root and child readers reuse the single adjacent-window response for settled items at the same canonical leaf and exact retained anchor. The independent read extends the local document, not live membership. Folded navigation reads the canonical skipped range with only its anchor retained, not a copy of the mounted rows. Latest stays local and cancels an outstanding preview. Background previews stay quiet while there is room to read; a reader stalled at the boundary for 350ms sees the same single localized loading notice used for visible content, outside scroll layout. Keep readable content and local failure actions. Mutable items, compaction metadata and unverified paths retain observed-window admission; a plain item page alone cannot supply historical decorations.
