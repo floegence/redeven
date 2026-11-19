@@ -867,9 +867,9 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         loadAttachment,
       }) : {}),
       cleanTaskFiles: async (threadID) => { await runtimeJSON(bridge, 'DELETE', '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/task-files', undefined, undefined, options.runtimeEnvironmentID); },
-      loadToolPreview: (input) => runtimeJSON<FlowerToolPreview>(bridge, 'POST',
-        `/_redeven_proxy/api/ai/threads/${encodeURIComponent(input.thread_id)}/tool-preview`,
-        { turn_id: input.turn_id, run_id: input.run_id, tool_call_id: input.tool_call_id },
+      loadToolPreview: ({ thread_id, ...input }) => runtimeJSON<FlowerToolPreview>(bridge, 'POST',
+        `/_redeven_proxy/api/ai/threads/${encodeURIComponent(thread_id)}/tool-preview`,
+        input, undefined, options.runtimeEnvironmentID,
       ),
       readTerminalProcess: (runID, processID, input, signal) => {
         const params = new URLSearchParams();

@@ -98,7 +98,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
     loadTaskMaterials: (id, cursor, signal) => thread('read', 'materials.list', id, { ...(cursor ? { cursor } : {}) }, signal),
     loadTaskFile: media.loadTaskFile,
     cleanTaskFiles: async id => { await thread('delete', 'files.clean', id); },
-    loadToolPreview: input => request('read', 'tool.preview', input),
+    loadToolPreview: ({ thread_id, ...input }) => thread('read', 'tool.preview', thread_id, input),
     readTerminalProcess: (runID, processID, input, signal) => thread('read', 'terminal.read', input.thread_id ?? '', { run_id: runID, process_id: processID, after_seq: input.after_seq }, signal),
     markThreadRead: (id, input) => thread('read', 'thread.read', id, input),
     patchThread: async (id, input) => {

@@ -21,7 +21,7 @@ Floret v7.113.1 owns bounded redacted edit summaries/diffs through restart/Fork.
 
 ## Saved output and interruptions
 
-Explicit saved output reads one 8,000-byte canonical page bound to thread/turn/run/call; contiguous next/back reauthorize. Keep one page across collapse/equal identity, fence stale replies, clear failure with exact-read Retry. Opening Activity alone reads nothing. Retained bytes/completeness differ from success/preview omission; terminal shares route.
+Keep command, output and secondary actions in reading order. Expand clipped local text without a request. Opening details may inspect authorized result metadata but never fetches an archived page. Offer more only for confirmed omitted output; place the action below the preview. Read one 8,000-byte canonical page bound to thread/turn/run/call; contiguous next/back reauthorize. Preserve the current page on transient failure and retry only that read. Clear stale or unauthorized pages. Report known partial capture separately from command status; never replay execution.
 
 `TARGET_OBSERVATION_UNAVAILABLE` retains error/actions but reports unavailable reading. Typed code/chips need no body. Exclude these from failure counts; confirmed time/operation exhaustion neutrally describes retained work. Permission/unknown effects need attention; other errors remain failures. Preserve original keyboard-disclosed diagnostics, never infer from legacy English, replay or claim unrelated recovery.
 

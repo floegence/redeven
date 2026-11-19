@@ -222,6 +222,11 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         previewGroupBy: t(i18n, k('chat.toolActivity.previewGroupBy')),
 
         savedOutput: t(i18n, k('chat.toolActivity.savedOutput')),
+        outputExpand: t(i18n, k('chat.toolActivity.outputExpand')),
+        outputCollapse: t(i18n, k('chat.toolActivity.outputCollapse')),
+        outputLoading: t(i18n, k('chat.toolActivity.outputLoading')),
+        outputLoadFailed: t(i18n, k('chat.toolActivity.outputLoadFailed')),
+        outputReload: t(i18n, k('chat.toolActivity.outputReload')),
         outputPrevious: t(i18n, k('chat.toolActivity.outputPrevious')),
         outputNext: t(i18n, k('chat.toolActivity.outputNext')),
         outputBytes: t(i18n, k('chat.toolActivity.outputBytes')),

@@ -26,9 +26,10 @@ it('loads only explicitly and pages contiguously with stable collapse state', as
   const host = document.createElement('div'); host.style.cssText = 'width:340px;padding:12px'; document.body.append(host);
   const [active, setActive] = createSignal(true);
   const calls: FlowerToolPreviewRequest[] = [];
-  const load = async (input: FlowerToolPreviewRequest) => { calls.push(input); return response(input.offset ?? 0, input.offset ? 'SECOND-PAGE' : 'FIRST-PAGE', !input.offset); };
+  const load = async (input: FlowerToolPreviewRequest) => { if (input.describe_output) return { tool_name: 'web_fetch', inputs: [], rows: [], has_more: false, can_read_output: true }; calls.push(input); return response(input.offset ?? 0, input.offset ? 'SECOND-PAGE' : 'FIRST-PAGE', !input.offset); };
   const dispose = render(() => <FlowerRetainedOutput request={request} active={active()} load={load} copy={copy} />, host);
   try {
+    await waitFor(() => host.textContent?.includes(copy.toolActivity.savedOutput) === true);
     expect(calls).toHaveLength(0);
     click(host, copy.toolActivity.savedOutput);
     await waitFor(() => host.textContent?.includes('FIRST-PAGE') === true);
@@ -43,7 +44,7 @@ it('loads only explicitly and pages contiguously with stable collapse state', as
     expect(calls.every(call => call.thread_id === 'thread' && call.tool_call_id === 'call' && call.retained_output)).toBe(true);
     expect(host.querySelectorAll('pre')).toHaveLength(1);
     expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe(copy.toolActivity.savedOutput);
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe(copy.terminalOutputLabel);
   } finally { dispose(); host.remove(); }
 });
 
@@ -51,9 +52,10 @@ it('rejects stale invocation results and retries an exact failed page without ol
   const host = document.createElement('div'); document.body.append(host);
   const [current, setCurrent] = createSignal(request);
   const pending: { input: FlowerToolPreviewRequest; resolve: (value: FlowerToolPreview) => void; reject: (error: Error) => void }[] = [];
-  const load = (input: FlowerToolPreviewRequest) => new Promise<FlowerToolPreview>((resolve, reject) => pending.push({ input, resolve, reject }));
+  const load = (input: FlowerToolPreviewRequest) => input.describe_output ? Promise.resolve({tool_name: 'web_fetch', inputs: [], rows: [], has_more: false, can_read_output: true}) : new Promise<FlowerToolPreview>((resolve, reject) => pending.push({ input, resolve, reject }));
   const dispose = render(() => <FlowerRetainedOutput request={current()} active copy={copy} load={load} />, host);
   try {
+    await waitFor(() => host.textContent?.includes(copy.toolActivity.savedOutput) === true);
     click(host, copy.toolActivity.savedOutput);
     await waitFor(() => pending.length === 1);
     setCurrent({ ...request, tool_call_id: 'replacement' });
@@ -67,13 +69,18 @@ it('rejects stale invocation results and retries an exact failed page without ol
     await waitFor(() => host.textContent?.includes('CURRENT') === true);
     click(host, copy.toolActivity.outputNext);
     await waitFor(() => pending.length === 3);
-    pending[2].reject(new Error('Permission changed'));
-    await waitFor(() => host.textContent?.includes(copy.toolActivity.previewFailed) === true);
-    expect(host.textContent).not.toContain('CURRENT');
-    click(host, copy.toolActivity.previewRetry);
+    pending[2].reject(Object.assign(new Error(), { status: 503 }));
+    await waitFor(() => host.textContent?.includes(copy.toolActivity.outputLoadFailed) === true);
+    expect(host.textContent).toContain('CURRENT');
+    click(host, copy.toolActivity.outputReload);
     await waitFor(() => pending.length === 4);
     expect(pending[3].input).toEqual(pending[2].input);
     pending[3].resolve(response(8000, 'RETRIED'));
     await waitFor(() => host.textContent?.includes('RETRIED') === true);
+    click(host, copy.toolActivity.outputPrevious);
+    pending[4].reject(Object.assign(new Error(), { status: 403 }));
+    await waitFor(() => host.textContent?.includes(copy.toolActivity.outputUnavailable) === true);
+    expect(host.textContent).not.toContain('RETRIED');
+    expect(host.querySelector('button')).toBeNull();
   } finally { dispose(); host.remove(); }
 });

@@ -29,6 +29,8 @@ func TestServer_AIToolPreviewRequiresReadAndExactIdentity(t *testing.T) {
 			status int
 		}{
 			{`{"turn_id":"turn","run_id":"run","tool_call_id":"call"}`, http.StatusNotFound},
+			{`{"turn_id":"turn","run_id":"run","tool_call_id":"call","describe_output":true}`, http.StatusNotFound},
+			{`{"turn_id":"turn","run_id":"run","tool_call_id":"call","retained_output":true,"offset":8000}`, http.StatusNotFound},
 			{`{"turn_id":"turn","run_id":"run","tool_call_id":"call","content":"forged"}`, http.StatusBadRequest},
 			{`{"turn_id":"turn"}`, http.StatusNotFound},
 			{`{} {}`, http.StatusBadRequest},

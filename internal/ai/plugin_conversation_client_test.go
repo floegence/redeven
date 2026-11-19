@@ -175,6 +175,15 @@ func TestPluginFlowerClientRejectsCrossBindingAndWrongEffects(t *testing.T) {
 	if _, err = request("read", "thread.get", foreign.ThreadID); !errors.Is(err, pluginflower.ErrUnavailable) {
 		t.Fatalf("cross binding read: %v", err)
 	}
+	for _, test := range []struct {
+		thread string
+		want   error
+	}{{c.ThreadID, ErrFlowerToolPreviewNotFound}, {foreign.ThreadID, pluginflower.ErrUnavailable}} {
+		raw, _ := json.Marshal(pluginThreadInput[FlowerToolPreviewRequest]{ThreadID: test.thread, Input: FlowerToolPreviewRequest{TurnID: "turn", RunID: "run", ToolCallID: "call", RetainedOutput: true, Offset: 8000}})
+		if _, err := svc.PluginFlowerClient(t.Context(), meta, owner, first.ID, source, PluginFlowerClientProtocol, "read", "tool.preview", raw); !errors.Is(err, test.want) {
+			t.Fatalf("scoped page: %v; want %v", err, test.want)
+		}
+	}
 	if _, err = request("read", "turn.retry", c.ThreadID); !errors.Is(err, ErrPluginFlowerProtocol) {
 		t.Fatalf("effect confusion: %v", err)
 	}

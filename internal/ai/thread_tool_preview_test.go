@@ -12,6 +12,7 @@ import (
 
 	flconfig "github.com/floegence/floret/v7/config"
 	"github.com/floegence/floret/v7/florettest"
+	"github.com/floegence/floret/v7/identity"
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/storage"
@@ -67,6 +68,41 @@ func TestReadFlowerToolPreviewUsesHistoricalCanonicalResultAndCurrentAuthorizati
 		if runtime.calls != calls {
 			t.Fatal("unauthorized request reached canonical read")
 		}
+	}
+}
+
+type terminalPreviewTestRuntime struct {
+	*previewTestRuntime
+	flruntime.ThreadHostWorkService
+	work flruntime.HostWork
+}
+
+func (r *terminalPreviewTestRuntime) ListHostWork(context.Context, identity.ThreadID) ([]flruntime.HostWork, error) {
+	return []flruntime.HostWork{r.work}, nil
+}
+
+func TestTerminalPreviewDescribesSettledOutputWithoutReadingPages(t *testing.T) {
+	svc := newSendTurnTestService(t)
+	meta := testSendTurnMeta()
+	thread, err := svc.CreateThread(t.Context(), meta, "Saved output", "", "", svc.agentHomeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := FlowerToolPreviewRequest{ThreadID: thread.ThreadID, TurnID: "turn", RunID: "run", ToolCallID: "call", DescribeOutput: true}
+	ref := fltools.OutputReference{ThreadID: identity.ThreadID(thread.ThreadID), ID: "work", Kind: "host_work"}
+	content, _ := json.Marshal(map[string]any{"data": map[string]any{"output_ref": ref.String(), "retention": flruntime.ToolOutputRetention{RetainedBytes: 10}}})
+	reader := &terminalPreviewTestRuntime{previewTestRuntime: &previewTestRuntime{found: true, result: flruntime.ThreadToolResult{ToolName: "terminal_exec", Content: string(content)}}, work: flruntime.HostWork{WorkID: "work", TurnID: "turn", RunID: "run", ToolCallID: "call"}}
+	svc.threadRuntime = reader
+	for _, size := range []int64{0, 10, 16000} {
+		reader.work.Result, _ = json.Marshal(terminalProcessSnapshot{ProcessID: "work", TurnID: "turn", RunID: "run", ToolID: "call", Retention: &flruntime.ToolOutputRetention{RetainedBytes: size, Reason: "output_limit"}})
+		info, err := svc.ReadFlowerToolPreview(t.Context(), meta, request)
+		if err != nil || info.TerminalRetainedBytes == nil || *info.TerminalRetainedBytes != size || info.Output != nil || len(info.Rows) != 0 || info.OutputUnavailable != "output_limit" {
+			t.Fatalf("metadata: %+v %v", info, err)
+		}
+	}
+	reader.work.ToolCallID = "other"
+	if _, err := svc.ReadFlowerToolPreview(t.Context(), meta, request); !errors.Is(err, ErrFlowerToolPreviewNotFound) {
+		t.Fatalf("mismatched identity: %v", err)
 	}
 }
 

@@ -1582,6 +1582,7 @@ export type FlowerCanonicalReferenceOpenRequest = Readonly<{
 
 export type FlowerToolPreviewRequest = Readonly<{
   retained_output?: boolean;
+  describe_output?: boolean;
   offset?: number;
   thread_id: string;
   turn_id: string;
@@ -1590,6 +1591,8 @@ export type FlowerToolPreviewRequest = Readonly<{
 }>;
 
 export type FlowerToolPreview = Readonly<{
+  can_read_output?: boolean;
+  terminal_retained_bytes?: number;
   output?: Readonly<{ text: string; offset: number; next_offset: number; has_more: boolean; retained_bytes: number; observed_bytes: number; sha256: string; sealed: boolean; complete: boolean; reason?: string }>;
   output_unavailable?: string;
   tool_name: string;

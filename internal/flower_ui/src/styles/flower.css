@@ -7399,6 +7399,31 @@ button.flower-composer-context-source:focus-visible,
   word-break: break-word;
 }
 
+.flower-activity-terminal-output.flower-output-expanded { max-height: none; }
+.flower-retained-output { min-width: 0; }
+.flower-retained-page {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.71875rem/1.5 var(--flower-activity-terminal-font);
+}
+.flower-activity-terminal-panel:has(.flower-retained-output[data-from-start] .flower-retained-page) > :is(.flower-activity-terminal-output, .flower-local-output-toggle) { display: none; }
+.flower-output-actions, .flower-output-actions nav {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  color: var(--redeven-chat-muted);
+  font-size: 0.75rem;
+}
+.flower-output-actions { padding-inline: 0.75rem; }
+.flower-output-actions button { min-height: 1.5rem; text-align: start; }
+.flower-output-actions button:not(:disabled):is(:hover, :focus-visible) { color: var(--redeven-code-foreground); text-decoration: underline; }
+.flower-output-actions button:disabled { opacity: 0.5; }
+
 .flower-activity-terminal-notice {
   margin: 0;
   padding: 0.625rem 0.75rem;

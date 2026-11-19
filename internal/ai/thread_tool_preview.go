@@ -22,6 +22,7 @@ var ErrFlowerToolPreviewNotFound = errors.New("tool preview is unavailable")
 const threadPreviewRowLimit = 10
 
 type FlowerToolPreviewRequest struct {
+	DescribeOutput bool   `json:"describe_output,omitempty"`
 	RetainedOutput bool   `json:"retained_output,omitempty"`
 	Offset         int64  `json:"offset,omitempty"`
 	ThreadID       string `json:"-"`
@@ -31,14 +32,16 @@ type FlowerToolPreviewRequest struct {
 }
 
 type FlowerToolPreview struct {
-	Output             *flruntime.ToolOutputPage       `json:"output,omitempty"`
-	OutputUnavailable  string                          `json:"output_unavailable,omitempty"`
-	ToolName           string                          `json:"tool_name"`
-	Inputs             []fltools.StructuredActivityRow `json:"inputs"`
-	Rows               []fltools.StructuredActivityRow `json:"rows"`
-	Total              *int                            `json:"total,omitempty"`
-	HasMore            bool                            `json:"has_more"`
-	ContentUnavailable bool                            `json:"content_unavailable,omitempty"`
+	CanReadOutput         bool                            `json:"can_read_output,omitempty"`
+	TerminalRetainedBytes *int64                          `json:"terminal_retained_bytes,omitempty"`
+	Output                *flruntime.ToolOutputPage       `json:"output,omitempty"`
+	OutputUnavailable     string                          `json:"output_unavailable,omitempty"`
+	ToolName              string                          `json:"tool_name"`
+	Inputs                []fltools.StructuredActivityRow `json:"inputs"`
+	Rows                  []fltools.StructuredActivityRow `json:"rows"`
+	Total                 *int                            `json:"total,omitempty"`
+	HasMore               bool                            `json:"has_more"`
+	ContentUnavailable    bool                            `json:"content_unavailable,omitempty"`
 }
 
 // ReadFlowerToolPreview projects an authorized confirmed result without changing
@@ -59,12 +62,14 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 	if err != nil || !found {
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
-	if req.RetainedOutput {
+	if req.RetainedOutput || req.DescribeOutput {
 		preview := FlowerToolPreview{ToolName: result.ToolName, Inputs: []fltools.StructuredActivityRow{}, Rows: []fltools.StructuredActivityRow{}, OutputUnavailable: result.OutputUnavailable}
+		preview.CanReadOutput = result.OutputRef != "" && result.PreviewOmitted
 		if strings.HasPrefix(result.ToolName, "terminal_") {
 			var envelope struct {
 				Data struct {
-					OutputRef string `json:"output_ref"`
+					OutputRef string                         `json:"output_ref"`
+					Retention *flruntime.ToolOutputRetention `json:"retention"`
 				} `json:"data"`
 			}
 			if json.Unmarshal([]byte(result.Content), &envelope) == nil && envelope.Data.OutputRef != "" {
@@ -75,7 +80,26 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 				// Fork inherits the immutable source, never the source thread authority.
 				ref.ThreadID = identity.ThreadID(req.ThreadID)
 				result.OutputRef = ref.String()
+				preview.CanReadOutput = false
+				if req.DescribeOutput && result.ToolName == "terminal_exec" && (envelope.Data.Retention == nil || !envelope.Data.Retention.Sealed) {
+					envelope.Data.Retention, err = s.terminalPreviewRetention(ctx, req, ref, envelope.Data.Retention)
+					if err != nil {
+						return preview, err
+					}
+				}
+				if retention := envelope.Data.Retention; retention != nil {
+					preview.TerminalRetainedBytes = &retention.RetainedBytes
+					if retention.Reason != "" {
+						preview.OutputUnavailable = retention.Reason
+					}
+				}
 			}
+		}
+		if req.DescribeOutput {
+			if req.RetainedOutput || req.Offset != 0 {
+				return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
+			}
+			return preview, nil
 		}
 		if req.Offset < 0 {
 			return preview, ErrFlowerToolPreviewNotFound
@@ -106,6 +130,34 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
 	return threadToolPreview(result)
+}
+
+func (s *Service) terminalPreviewRetention(ctx context.Context, req FlowerToolPreviewRequest, ref fltools.OutputReference, initial *flruntime.ToolOutputRetention) (*flruntime.ToolOutputRetention, error) {
+	work, ok := s.threadRuntime.(flruntime.ThreadHostWorkService)
+	if !ok {
+		return initial, nil
+	}
+	jobs, err := work.ListHostWork(ctx, ref.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	for _, job := range jobs {
+		if job.WorkID != ref.ID {
+			continue
+		}
+		if job.TurnID.String() != req.TurnID || job.RunID.String() != req.RunID || job.ToolCallID != req.ToolCallID {
+			return nil, ErrFlowerToolPreviewNotFound
+		}
+		if len(job.Result) == 0 {
+			break
+		}
+		var settled terminalProcessSnapshot
+		if json.Unmarshal(job.Result, &settled) != nil || settled.ProcessID != ref.ID || settled.RunID != req.RunID || settled.TurnID != req.TurnID || settled.ToolID != req.ToolCallID {
+			return nil, ErrFlowerToolPreviewNotFound
+		}
+		return settled.Retention, nil
+	}
+	return initial, nil
 }
 
 func threadToolPreview(result flruntime.ThreadToolResult) (FlowerToolPreview, error) {

@@ -1,70 +1,95 @@
-import { createEffect, createMemo, createResource, createSignal, on, onCleanup, Show, untrack, type Component } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup, Show, untrack, type Component } from 'solid-js';
 import type { FlowerToolPreview, FlowerToolPreviewRequest } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
-import { HistoryReadPending } from './FlowerHistoryLoading';
 
-// One bounded page is retained. Opening Activity alone never fetches a source.
-export const FlowerRetainedOutput: Component<{
+type Props = {
   request: FlowerToolPreviewRequest;
   load: (input: FlowerToolPreviewRequest) => Promise<FlowerToolPreview>;
   active: boolean;
   copy: FlowerSurfaceCopy['chat'];
-}> = (props) => {
-  const [offset, setOffset] = createSignal<number>();
-  const [previous, setPrevious] = createSignal<number[]>([]);
-  const [saved, setSaved] = createSignal<FlowerToolPreview>();
-  const identity = createMemo(() => JSON.stringify([props.request.thread_id, props.request.turn_id, props.request.run_id, props.request.tool_call_id]));
-  let generation = 0;
-  onCleanup(() => { generation += 1; });
-  createEffect(on(identity, () => {
-    generation += 1;
-    setOffset(undefined);
-    setPrevious([]);
-    setSaved(undefined);
-  }, { defer: true }));
+  terminalBytes?: number;
+  prefixBytes?: number;
+  retention?: { retained_bytes: number; reason?: string };
+};
+
+function temporaryReadFailure(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const status = 'status' in error ? error.status : undefined;
+  return error instanceof TypeError || [408, 429, 502, 503, 504].some(value => value === status)
+    || 'failureKind' in error && error.failureKind === 'transport_unknown';
+}
+
+const OutputReader: Component<Props> = props => {
   const words = () => props.copy.toolActivity;
-  const [page, { refetch }] = createResource(offset, async value => {
-    const attempt = ++generation;
-    const key = untrack(identity);
-    const request = { ...props.request, retained_output: true, offset: value };
-    setSaved(undefined);
-    const result = await props.load(request);
-    if (attempt !== generation || key !== untrack(identity)) return undefined;
-    if (result.output && (result.output.offset !== value || result.output.next_offset < value || result.output.has_more && result.output.next_offset <= value)) throw new Error('Retained output page identity changed.');
-    setSaved(result);
-    return result;
+  const [description, setDescription] = createSignal<FlowerToolPreview>();
+  const [page, setPage] = createSignal<NonNullable<FlowerToolPreview['output']>>();
+  const [busy, setBusy] = createSignal(false);
+  const [firstOffset, setFirstOffset] = createSignal(0);
+  const [failure, setFailure] = createSignal<'temporary' | 'unavailable'>();
+  const [backOffsets, setBackOffsets] = createSignal<number[]>([]);
+  let retry: (() => void) | undefined;
+  let current = true;
+  onCleanup(() => { current = false; });
+  createEffect(() => {
+    if (!props.active || untrack(description)) return;
+    let active = true;
+    onCleanup(() => { active = false; });
+    void props.load({ ...props.request, describe_output: true }).then(value => {
+      if (active) setDescription(value);
+    }, () => {});
   });
-  const next = () => {
-    const output = saved()?.output;
-    if (!props.active || page.loading || !output?.has_more) return;
-    setPrevious(values => [...values, output.offset]);
-    setOffset(output.next_offset);
+  const more = () => props.terminalBytes !== undefined
+    ? Math.max(props.retention?.retained_bytes ?? 0, description()?.terminal_retained_bytes ?? 0) > props.terminalBytes
+    : description()?.can_read_output === true;
+  const partial = () => Boolean(page()?.reason || props.retention?.reason || description()?.output_unavailable);
+  const hasRetainedText = () => (page()?.retained_bytes ?? props.retention?.retained_bytes ?? description()?.terminal_retained_bytes ?? 0) > 0;
+  const read = async (offset: number, previous: number[]) => {
+    if (!props.active || busy()) return;
+    setBusy(true);
+    setFailure(undefined);
+    retry = undefined;
+    try {
+      const { output } = await props.load({ ...props.request, retained_output: true, offset });
+      if (!current) return;
+      if (!output || output.offset !== offset || output.next_offset < offset || output.has_more && output.next_offset === offset) {
+        setPage(undefined); setFailure('unavailable'); return;
+      }
+      setPage(output);
+      setBackOffsets(previous);
+    } catch (error) {
+      if (!current) return;
+      if (temporaryReadFailure(error)) {
+        retry = () => { void read(offset, previous); };
+        setFailure('temporary');
+      } else {
+        setPage(undefined); setFailure('unavailable');
+      }
+    } finally {
+      if (current) setBusy(false);
+    }
   };
-  const back = () => {
-    if (!props.active || page.loading || !previous().length) return;
-    const values = previous();
-    setOffset(values[values.length - 1]);
-    setPrevious(values.slice(0, -1));
-  };
-  return <section class="flower-retained-output" aria-label={words().savedOutput}>
-    <Show when={offset() !== undefined} fallback={
-      <button type="button" class="flower-activity-detail-expand" disabled={!props.active} onClick={() => { if (props.active) setOffset(0); }}>{words().savedOutput}</button>
-    }>
-      <Show when={page.loading && props.active}><HistoryReadPending><p role="status" class="flower-activity-detail-notice">{words().previewLoading}</p></HistoryReadPending></Show>
-      <Show when={page.error}><p role="status" class="flower-activity-detail-notice">{words().previewFailed}</p>
-        <button type="button" class="flower-activity-detail-expand" disabled={!props.active || page.loading} onClick={() => { void refetch(); }}>{words().previewRetry}</button>
-      </Show>
-      <Show when={saved()}>{result => <>
-        <pre style={{ 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere', 'max-height': '24rem', overflow: 'auto' }}>{result().output?.text ?? result().rows.map(row => row.content ?? '').join('\n')}</pre>
-        <Show when={result().output}>{output => <p class="flower-activity-detail-notice">
-          {words().outputBytes.replace('{count}', String(output().retained_bytes))} · {output().complete ? words().outputComplete : words().outputIncomplete}
-        </p>}</Show>
-        <Show when={result().output_unavailable}><p class="flower-activity-detail-notice">{words().outputUnavailable}</p></Show>
-        <Show when={result().output}><nav aria-label={words().savedOutput}>
-          <button type="button" class="flower-activity-detail-expand" disabled={!props.active || page.loading || Boolean(page.error) || !previous().length} onClick={back}>{words().outputPrevious}</button>
-          <button type="button" class="flower-activity-detail-expand" disabled={!props.active || page.loading || Boolean(page.error) || !result().output?.has_more} onClick={next}>{words().outputNext}</button>
-        </nav></Show>
-      </>}</Show>
-    </Show>
-  </section>;
+  return <Show when={more() || partial() || page() || busy() || failure()}>
+    <section class="flower-retained-output" data-from-start={firstOffset() === 0 || undefined} aria-label={props.copy.terminalOutputLabel}>
+      <Show when={page()}>{value => <pre class="flower-retained-page" tabindex="0">{value().text}</pre>}</Show>
+      <div class="flower-output-actions" aria-live="polite">
+        <Show when={failure() || busy()} fallback={<>
+          <Show when={more() && !page()}><button type="button" disabled={!props.active} onClick={() => { setFirstOffset(props.prefixBytes ?? 0); void read(firstOffset(), []); }}>{words().savedOutput}</button></Show>
+          <Show when={page() && (backOffsets().length || page()?.has_more)}><nav aria-label={props.copy.terminalOutputLabel}>
+            <button type="button" disabled={!props.active || !backOffsets().length} onClick={() => void read(backOffsets().at(-1)!, backOffsets().slice(0, -1))}>{words().outputPrevious}</button>
+            <button type="button" disabled={!props.active || !page()?.has_more} onClick={() => void read(page()!.next_offset, [...backOffsets(), page()!.offset])}>{words().outputNext}</button>
+          </nav></Show>
+          <Show when={page()}><button type="button" onClick={() => { setPage(undefined); setBackOffsets([]); }}>{words().outputCollapse}</button></Show>
+          <Show when={partial()}><span>{hasRetainedText() ? words().outputIncomplete : words().outputUnavailable}</span></Show>
+        </>}>
+          <span>{busy() ? words().outputLoading : failure() === 'temporary' ? words().outputLoadFailed : words().outputUnavailable}</span>
+          <Show when={!busy() && failure() === 'temporary'}><button type="button" disabled={!props.active} onClick={() => retry?.()}>{words().outputReload}</button></Show>
+        </Show>
+      </div>
+    </section>
+  </Show>;
+};
+
+export const FlowerRetainedOutput: Component<Props> = props => {
+  const identity = createMemo(() => JSON.stringify([props.request.thread_id, props.request.turn_id, props.request.run_id, props.request.tool_call_id]));
+  return <Show when={identity()} keyed>{_identity => <OutputReader {...props} />}</Show>;
 };

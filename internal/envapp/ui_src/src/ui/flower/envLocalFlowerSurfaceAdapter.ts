@@ -638,9 +638,9 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
           flowerTaskFilePath(threadID, path, working, offset), { method: 'GET', signal }),
         loadAttachment: loadEnvMessageAttachment,
       }) : {}),
-      loadToolPreview: (input) => fetchFlowerJSON<FlowerToolPreview>(
-        `/_redeven_proxy/api/ai/threads/${encodeURIComponent(input.thread_id)}/tool-preview`,
-        { method: 'POST', body: JSON.stringify({ turn_id: input.turn_id, run_id: input.run_id, tool_call_id: input.tool_call_id }) },
+      loadToolPreview: ({ thread_id, ...input }) => fetchFlowerJSON<FlowerToolPreview>(
+        `/_redeven_proxy/api/ai/threads/${encodeURIComponent(thread_id)}/tool-preview`,
+        { method: 'POST', body: JSON.stringify(input) },
       ),
       readTerminalProcess: (runID, processID, input, signal) => {
         const params = new URLSearchParams();

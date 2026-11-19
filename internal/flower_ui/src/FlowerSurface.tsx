@@ -11646,12 +11646,25 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     pendingOutput?: Accessor<boolean>;
     outputFieldLastSeq?: Accessor<number>;
     detailActive?: Accessor<boolean>;
+    outputRequest: Accessor<FlowerToolPreviewRequest | undefined>;
   }>;
   type FlowerNonTerminalDetailBlock = Exclude<FlowerActivityDetailBlock, { kind: 'terminal_output' }>;
 
   const TerminalOutputBlock: Component<FlowerTerminalOutputBlockProps> = (detailProps) => {
     const terminal = createMemo(() => detailProps.block().terminal);
     const [commandExpanded, setCommandExpanded] = createSignal(false);
+    const [outputExpanded, setOutputExpanded] = createSignal(false);
+    const [outputClipped, setOutputClipped] = createSignal(false);
+    const bindTerminalText = (node: HTMLPreElement) => {
+      outputViewport.bindOutput(node);
+      let frame = 0;
+      const observer = new ResizeObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => setOutputClipped(node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight) * 5 + 1));
+      });
+      observer.observe(node);
+      onCleanup(() => { observer.disconnect(); cancelAnimationFrame(frame); });
+    };
     const [commandCopied, setCommandCopied] = createSignal(false);
     const [liveLastSeq, setLiveLastSeq] = createSignal(0);
     const [processHasMore, setProcessHasMore] = createSignal(false);
@@ -11966,12 +11979,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </div>
           <div
             ref={outputViewport.bind}
-            class="flower-activity-terminal-output"
+            id={`${commandPanelID()}-output`}
+            class="flower-activity-terminal-output" classList={{ 'flower-output-expanded': outputExpanded() }}
             onScroll={outputViewport.onScroll}
             onWheel={outputViewport.onWheel}
           >
-            <pre ref={outputViewport.bindOutput} />
+            <pre ref={bindTerminalText} />
           </div>
+          <Show when={outputClipped() && !['pending', 'running', 'waiting'].includes(displayStatus())}><div class="flower-output-actions flower-local-output-toggle">
+            <button type="button" aria-expanded={outputExpanded()} aria-controls={`${commandPanelID()}-output`}
+              onClick={() => setOutputExpanded(value => !value)}>{outputExpanded() ? copy().chat.toolActivity.outputCollapse : copy().chat.toolActivity.outputExpand}</button>
+          </div></Show>
         </Show>
         </Show>
         <Show when={resultNotice()}>
@@ -11980,10 +11998,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={terminal().operation !== 'write' && (terminal().has_more || terminal().truncated)}>
           <p class="flower-activity-terminal-notice">{copy().chat.terminalPartialOutput}</p>
         </Show>
-        <Show when={outputRetention()}>{retention => <p class="flower-activity-terminal-notice">
-          {copy().chat.toolActivity.outputBytes.replace('{count}', String(retention().retained_bytes))}
-          <Show when={retention().sealed || retention().reason}> · {retention().complete ? copy().chat.toolActivity.outputComplete : copy().chat.toolActivity.outputIncomplete}</Show>
-        </p>}</Show>
+        <Show when={detailProps.outputRequest() && terminal().operation !== 'write' && !pendingOutput()}>
+          <FlowerRetainedOutput request={detailProps.outputRequest()!} load={props.adapter.loadToolPreview!}
+            active={detailProps.detailActive?.() ?? true} copy={copy().chat} retention={outputRetention()}
+            prefixBytes={!deferredOutput() && terminal().first_seq === 1 && !terminal().truncated && visibleOutput() === payloadOutput()
+              ? new TextEncoder().encode(terminal().output).length : undefined}
+            terminalBytes={(detailProps.outputField?.()?.bytes ?? 0) + new TextEncoder().encode(visibleOutput() === payloadOutput() ? terminal().output : visibleOutput()).length} />
+        </Show>
         <Show when={liveError()}>
           <div class="flower-activity-detail-recovery" role="status">
             <span>{copy().chat.history.failed}</span>
@@ -12772,9 +12793,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {copy().chat.toolApprovalRejectedDetail}
                   </div>
                 </Show>
-                <Show when={savedOutputRequest()} keyed>{request =>
-                  <FlowerRetainedOutput request={request} load={props.adapter.loadToolPreview!} active={visible() && open()} copy={copy().chat} />
-                }</Show>
                 <Show when={threadPreviewTool() && previewRequest()} fallback={null}>
                   <FlowerThreadToolPreview preview={retainedToolPreview()?.request === previewRequest() ? retainedToolPreview()?.value : undefined} loading={toolPreview.loading}
                     failed={Boolean(toolPreview.error)} retry={() => { void reloadToolPreview(); }} copy={copy().chat} />
@@ -12851,6 +12869,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                                 pendingOutput={() => fieldPresentation.sourcePayload() === undefined && Boolean(item().field_summary)}
                                 deferredOutput={() => Boolean(fieldPresentation.field('/payload/output'))}
                                 detailActive={() => visible() && open()}
+                                outputRequest={savedOutputRequest}
                               />
                             )}
                           </Show>
@@ -12861,6 +12880,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       );
                     }}
                   </For></div>}</For>
+                  <Show when={!terminalDisclosure() && savedOutputRequest()} keyed>{request =>
+                    <FlowerRetainedOutput request={request} load={props.adapter.loadToolPreview!} active={visible() && open()} copy={copy().chat} />
+                  }</Show>
                 </Show>
               </div>
             </div>

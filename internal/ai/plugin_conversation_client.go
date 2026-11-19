@@ -402,8 +402,9 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 	}) (*FlowerSubagentDetailResponse, error) {
 		return s.OperateFlowerSubagentInput(ctx, m, id, in.ChildID, in.Request)
 	}),
-	"tool.preview": pluginOperation("read", func(ctx context.Context, c pluginClientScope, in FlowerToolPreviewRequest) (FlowerToolPreview, error) {
-		return c.service.ReadFlowerToolPreview(ctx, c.meta, in)
+	"tool.preview": pluginThreadOperation("read", func(s *Service, ctx context.Context, meta *session.Meta, id string, in FlowerToolPreviewRequest) (FlowerToolPreview, error) {
+		in.ThreadID = id
+		return s.ReadFlowerToolPreview(ctx, meta, in)
 	}),
 	"terminal.read": pluginThreadOperation("read", func(s *Service, ctx context.Context, m *session.Meta, id string, in struct {
 		RunID     string `json:"run_id"`

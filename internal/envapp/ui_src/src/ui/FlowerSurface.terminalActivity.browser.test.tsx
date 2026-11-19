@@ -68,6 +68,41 @@ const rowFor = (runtime: HTMLElement, id: string) => runtime.querySelector(`[dat
 const toggleFor = (runtime: HTMLElement, id: string) => rowFor(runtime, id).querySelector<HTMLButtonElement>('.flower-activity-inline-button')!;
 
 describe('SSH terminal activity', () => {
+  it.each(['short', 'local', 'archived'] as const)('keeps %s output controls below the command and bound to the displayed result', async mode => {
+    const output = mode === 'local' ? Array.from({length: 12}, (_, index) => `line ${index}`).join('\n') : 'ready';
+    const calls: number[] = [];
+    let descriptions = 0;
+    const item = activityItem({ ...read(), tool_name: 'terminal_exec', payload: { operation: 'exec', command: 'inspect', output, exit_code: 0, first_seq: 1, last_seq: 1, latest_seq: 1 } });
+    const { runtime } = await mount([write(), item], base => Object.assign(base, {
+      loadToolPreview: async (input: import('../../../../flower_ui/src/contracts/flowerSurfaceContracts').FlowerToolPreviewRequest) => {
+        if (input.describe_output) { descriptions++; return { tool_name: 'terminal_exec', rows: [], inputs: [], has_more: false, terminal_retained_bytes: mode === 'archived' ? 8001 : output.length }; }
+        calls.push(input.offset!);
+        throw Object.assign(new Error(), { status: 503 });
+      },
+    }));
+    toggleFor(runtime, 'read').click();
+    const row = rowFor(runtime, 'read');
+    await waitFor(() => descriptions === 1 && row.textContent?.includes(output) === true);
+    const action = () => row.querySelector<HTMLButtonElement>('.flower-output-actions button');
+    if (mode === 'short') expect(action()).toBeNull();
+    else {
+      await waitFor(() => Boolean(action()));
+      const panel = row.querySelector('.flower-activity-terminal-header')!.getBoundingClientRect();
+      expect(action()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(panel.bottom);
+      expect(action()!.textContent).toBe(mode === 'local' ? 'Expand output' : 'View more output');
+      action()!.click();
+      if (mode === 'local') {
+        expect(action()!.getAttribute('aria-expanded')).toBe('true');
+        action()!.click();
+        expect(action()!.getAttribute('aria-expanded')).toBe('false');
+      } else {
+        await waitFor(() => row.textContent?.includes('Reload output') === true);
+        expect(row.querySelector('.flower-activity-terminal-output')!.textContent).toBe(output);
+        expect(row.getAttribute('data-flower-activity-status')).toBe('success');
+      }
+    }
+    expect(calls).toEqual(mode === 'archived' ? [output.length] : []);
+  });
   it('renders the exact public Activity DTO from the released-writer upgrade fixture', async () => {
     const mapped = mapFlowerActivityItem(releasedHostWork)!;
     const {runtime} = await mount([write(), mapped]);

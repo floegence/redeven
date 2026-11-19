@@ -94,6 +94,12 @@ func TestRetainedOutputAuthorizedPagesSearchRestartAndFork(t *testing.T) {
 		t.Fatalf("retention missing: %+v %v", saved, err)
 	}
 	request := FlowerToolPreviewRequest{ThreadID: in.ThreadID.String(), TurnID: in.TurnID.String(), RunID: in.RunID.String(), ToolCallID: in.ToolCallID, RetainedOutput: true}
+	description := request
+	description.RetainedOutput, description.DescribeOutput = false, true
+	info, err := svc.ReadFlowerToolPreview(t.Context(), meta, description)
+	if err != nil || !info.CanReadOutput || info.Output != nil || len(info.Rows) != 0 {
+		t.Fatalf("metadata must confirm omission without returning content: %+v %v", info, err)
+	}
 	var got strings.Builder
 	for {
 		page, err := svc.ReadFlowerToolPreview(t.Context(), meta, request)
