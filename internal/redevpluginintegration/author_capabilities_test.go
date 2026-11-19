@@ -94,19 +94,27 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 					t.Fatal("inspection leaks browser credentials", secret)
 				}
 			}
-			document, err := a.AuthorOperation(ctx, f.meta, d.WorkspaceID, "read_guide", map[string]any{"document_id": "agent-conversation"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			guide := document.(map[string]any)["reference"].(authorguide.Document)
-			if raw, err := json.Marshal(document); err != nil || len(raw) > 11800 {
-				t.Fatalf("actual author guide exceeds model budget: %d, %v", len(raw), err)
-			}
-			if notes, ok := document.(map[string]any)["flower"].(string); !ok || !strings.Contains(notes, "temporary.reply") || !strings.Contains(notes, "isAgentConversationBusinessError") {
-				t.Fatal("missing host-specific lifetime and error guidance")
-			}
-			if guide.PlatformVersion != version.CurrentPlatformVersion() || guide.Binding.Contract != bindings[0].Contract {
-				t.Fatal("guide and runtime contract differ")
+			for _, ref := range status["documentation"].([]authorguide.Reference) {
+				document, err := a.AuthorOperation(ctx, f.meta, d.WorkspaceID, "read_guide", map[string]any{"document_id": ref.ID})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if raw, err := json.Marshal(document); err != nil || len(raw) > 11800 {
+					t.Fatalf("actual %s guide exceeds model budget: %d, %v", ref.ID, len(raw), err)
+				}
+				result := document.(map[string]any)
+				guide := result["reference"].(authorguide.Document)
+				if guide.Reference != ref || guide.PlatformVersion != version.CurrentPlatformVersion() {
+					t.Fatal("guide and catalog differ", ref)
+				}
+				if ref.ID == "agent-conversation" {
+					if notes, ok := result["flower"].(string); !ok || !strings.Contains(notes, "temporary.reply") || !strings.Contains(notes, "isAgentConversationBusinessError") {
+						t.Fatal("missing host-specific lifetime and error guidance")
+					}
+					if guide.Binding == nil || guide.Binding.Contract != bindings[0].Contract {
+						t.Fatal("guide and runtime contract differ")
+					}
+				}
 			}
 			if _, err = a.AuthorOperation(ctx, f.meta, d.WorkspaceID, "read_guide", map[string]any{"document_id": "../../secrets"}); err == nil {
 				t.Fatal("guide accepted a path")

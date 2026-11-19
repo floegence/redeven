@@ -3,6 +3,7 @@ package ai
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -63,13 +64,20 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		const note = "Host integration guidance"
 		encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess,
-			Data: map[string]any{"reference": document, "host": strings.Repeat("Host note. ", 110)}})
+			Data: map[string]any{"reference": document, "host": note}})
 		if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 {
 			t.Fatalf("guide lost at model boundary: %s %v %d", reference.ID, err, len(encoded.text))
 		}
-		if reference.ID == "agent-conversation" && (!strings.Contains(string(encoded.text), "agent.reviewConfiguration") || !strings.Contains(string(encoded.text), "agent.conversation.configure")) {
-			t.Fatal("configuration example or declaration lost")
+		var reply struct {
+			Data struct {
+				Reference authorguide.Document
+				Host      string
+			}
+		}
+		if err := json.Unmarshal(encoded.text, &reply); err != nil || reply.Data.Host != note || !reflect.DeepEqual(reply.Data.Reference, document) {
+			t.Fatalf("model did not receive the complete public guide %q: %v", reference.ID, err)
 		}
 	}
 }
