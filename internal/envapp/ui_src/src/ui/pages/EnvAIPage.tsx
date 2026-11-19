@@ -2,6 +2,8 @@ import { FlowerContextSource, registerFlowerPageReader } from '../flower/FlowerC
 import { useProtocol } from '@floegence/floe-webapp-protocol';
 import { useDownloadManager } from '../downloads/DownloadContext';
 import { FlowerTaskFilePreviewContent } from '../flower/FlowerTaskFilePreviewContent';
+import { hasThemeImport, receiveThemeImport } from '../flower/themeImportDelivery';
+import { themeStudioLabel } from '../../../../../settings_ui/src/themeStudioLocale';
 import { Show, createMemo, onCleanup, type JSX } from 'solid-js';
 import { useNotification } from '@floegence/floe-webapp-core';
 
@@ -214,6 +216,12 @@ export function EnvAIPage(props: EnvAIPageProps) {
         onCleanup(() => lifetime.abort());
         const adapter = createAdapter(lifetime.signal);
         return <FlowerSurface renderTaskFilePreviewContent={FlowerTaskFilePreviewContent}
+          onSelectedTurnCompleted={hasThemeImport(_scope) ? (thread, turn) => {
+            const available = () => scopeKey() === _scope && adapter.canMutate === true && !lifetime.signal.aborted;
+            void receiveThemeImport(_scope, thread, turn, adapter, lifetime.signal, available).then(installed => {
+              if (installed && available()) notification.success(themeStudioLabel(i18n.locale(), 'imported'));
+            }).catch(error => { if (available()) notification.error(themeStudioLabel(i18n.locale(), 'failed'), String(error)); });
+          } : undefined}
           threadListPreferenceStorage={threadListPreferenceStorage}
           embeddedConversation={props.embeddedConversation}
           captureNewConversationContext={props.captureNewConversationContext}

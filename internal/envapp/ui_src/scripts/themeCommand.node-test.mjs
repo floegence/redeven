@@ -11,7 +11,7 @@ test('theme exchange uses independent files and requires client confirmation', t
   t.after(() => rmSync(root, {recursive:true, force:true}));
   const helper = path.join(root, 'themeCommand.mjs');
   buildSync({entryPoints:[path.join(import.meta.dirname, 'themeCommand.ts')], outfile:helper, bundle:true, platform:'node', format:'esm', tsconfigRaw:{}, nodePaths:[path.resolve(import.meta.dirname, '../node_modules')]});
-  const run = (...args) => JSON.parse(execFileSync(process.execPath, [helper, ...args], {cwd:root, stdio:['ignore','pipe','pipe']}));
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [helper, ...args], {cwd:root, env:{...process.env,FLOWER_SCRATCH_DIR:root}, stdio:['ignore','pipe','pipe']}));
   const input = 'Theme one.floe-theme.json', output = 'Theme two.floe-theme.json';
   const schema = run('schema');
   assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
@@ -45,4 +45,11 @@ test('theme exchange uses independent files and requires client confirmation', t
   assert.equal(bytes('light.terminal-theme.json'), bytes('copy.terminal-theme.json'));
   assert.throws(() => terminal('validate', input));
   assert.throws(() => run('validate', 'copy.terminal-theme.json'));
+  const request = '003462f5-4898-4f31-8e8d-deabc080f208';
+  for (const [command, file, suffix] of [[run, input, 'floe'], [terminal, 'copy.terminal-theme.json', 'terminal']]) {
+    assert.equal(command('import', file, '--request', request).status, 'queued_for_client_import');
+    assert.deepEqual(JSON.parse(bytes(`redeven-import-${request}.${suffix}-theme.json`)), JSON.parse(bytes(file)));
+    assert.throws(() => command('import', file, '--request', request), /EEXIST/);
+    assert.throws(() => command('import', file, '--request', '../other'), /Invalid theme import request ID/);
+  }
 });

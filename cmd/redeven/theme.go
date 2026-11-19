@@ -12,17 +12,19 @@ const themeHelp = `Usage: redeven theme list
        redeven theme schema
        redeven theme export (--preset ID | --file INPUT) NEW.floe-theme.json
        redeven theme validate FILE
-       redeven theme import FILE.floe-theme.json
+       redeven theme import FILE.floe-theme.json [--request ID]
        redeven theme terminal list | schema
        redeven theme terminal export (--preset ID | --file INPUT) NEW.terminal-theme.json
        redeven theme terminal validate FILE
-       redeven theme terminal import FILE.terminal-theme.json
+       redeven theme terminal import FILE.terminal-theme.json [--request ID]
 
 Schema prints the corresponding shell or terminal JSON Schema with supported roles.
 Export writes a new independent document; existing files are never replaced.
 Import checks the file and returns its absolute path for presentation. Open the
 file in Env App and choose Import theme to add it to the current client's library.
-No command changes client preferences. Results are JSON on stdout.
+With the ID supplied by Design with Flower, import queues one validated document
+in the thread scratch directory for the requesting client to install. The CLI
+never writes client preferences. Results are JSON on stdout.
 `
 
 func (c *cli) themeCmd(args []string) int {

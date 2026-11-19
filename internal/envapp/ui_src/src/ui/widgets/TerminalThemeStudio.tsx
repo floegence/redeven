@@ -41,7 +41,7 @@ export default function TerminalThemeStudio(props: {active:boolean; current:Term
   };
   const generate = (doc:TerminalThemeDocument) => {
     if (!props.active) return;
-    try { setIntent(terminalThemeIntent(doc, label('prompt'), label('guide'))); }
+    try { setIntent(terminalThemeIntent(doc, label('terminalPrompt'), label('guide'))); }
     catch { setError(label('invalid')); }
   };
   const flower = (from:() => TerminalThemeDocument, disabled = false) => <Show when={props.openThread}><Button icon={FlowerIcon} variant="secondary" size="sm" class="redeven-theme-design-action" disabled={disabled || !props.active} aria-haspopup="dialog" onClick={() => generate(from())}>{label('generate')}</Button></Show>;

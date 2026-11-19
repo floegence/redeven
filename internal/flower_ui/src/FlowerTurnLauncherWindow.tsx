@@ -45,6 +45,7 @@ export type FlowerTurnLauncherPanelProps = Readonly<{
   modelCopy?: FlowerSurfaceCopy;
   contentClass?: string;
   footerClass?: string;
+  hideFooter?: boolean;
   localScrollProps?: Record<string, unknown>;
   autoFocus?: boolean;
   modelSource?: Pick<FlowerSurfaceAdapter, 'loadSettings' | 'loadModelDirectory' | 'subscribeModelDirectory'>;
@@ -487,7 +488,7 @@ export function FlowerTurnLauncherPanel(props: FlowerTurnLauncherPanelProps) {
               </div>
             </div>
 
-            <Show when={controller.footerPlacement === 'panel'}>
+            <Show when={controller.footerPlacement === 'panel' && !props.hideFooter}>
               <div class="shrink-0 border-t border-border p-3">
                 <FlowerTurnLauncherFooter
                   copy={props.copy}

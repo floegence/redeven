@@ -1,7 +1,7 @@
 import { DownloadContext } from '../downloads/DownloadContext';
 import { createDownloadManager } from '../downloads/createDownloadManager';
 import { render } from 'solid-js/web';
-import { Show, createEffect, createSignal, type JSX } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { EnvAIPage, type EnvAIPageProps } from './EnvAIPage';
@@ -10,6 +10,16 @@ import { automationFileNavigation } from '../automation/automationFiles';
 import type { Run } from '../automation/api';
 import { AutomationRunCanvas } from '../automation/AutomationRunCanvas';
 import { automationText } from '../automation/messages';
+import { expectThemeImport } from '../flower/themeImportDelivery';
+import { themeImportFilename } from '../flower/themeImportRequest';
+import { useTerminalPreferences } from '../services/terminalPreferences';
+import { useThemeDocumentInstaller } from '../services/installThemeDocument';
+import { terminalPresetDocument } from '../services/terminalThemeDocument';
+import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
+import { FloeProvider } from '@floegence/floe-webapp-core';
+import { exportRedevenPreset, redevenShellPresets } from '../../../../../../desktop/src/shared/appearanceFields';
+import { observeBrowserThemeLibrary } from '../services/browserThemeLibrary';
+import { themeStudioPresets } from '../../../../../settings_ui/src/themeStudio';
 
 const mocks = vi.hoisted(() => {
   const state: {
@@ -688,7 +698,7 @@ export function registerEnvAIPageSendTests() {
             origin: { kind: 'flower', returnSurfaceId: 'ai' },
           }));
         } else {
-          const editor = host.querySelector<HTMLTextAreaElement>('textarea')!;
+          const editor = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
           editor.value = 'Keep this conversation draft';
           editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
           expect(welcome.querySelectorAll('.flower-setup-action')).toHaveLength(1);
@@ -702,7 +712,7 @@ export function registerEnvAIPageSendTests() {
           expect(mocks.openSettingsMock).not.toHaveBeenCalled();
           document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')!.click();
           expect(host.querySelector('[data-flower-panel="settings"]')?.hasAttribute('hidden')).toBe(true);
-          expect(host.querySelector('textarea')).toBe(editor);
+          expect(host.querySelector('.flower-composer textarea')).toBe(editor);
           expect(editor.value).toBe('Keep this conversation draft');
         }
       } finally {
@@ -964,6 +974,43 @@ export function registerEnvAIPageSendTests() {
       } finally {
         dispose();
       }
+    });
+
+    it.each(['terminal','appearance'] as const)('imports one requested %s theme from a completed Flower thread into the originating client', async kind => {
+      const id = 'f6ad6eab-32b1-4253-ab46-ed547d4bfa5e', thread = 'thread-1';
+      const name = `scratch/${themeImportFilename(id, kind)}`, path = `/tasks/${thread}/${name}`;
+      const palette = {...(kind === 'terminal' ? terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]) : exportRedevenPreset(redevenShellPresets.find(item => item.name === 'mist')!)), name:'Nocturne'};
+      const content = JSON.stringify(palette);
+      const original = mocks.fetchLocalApiJSONMock.getMockImplementation()!;
+      mocks.fetchLocalApiJSONMock.mockImplementation(async (url, init) => {
+        if (url.endsWith(`/${thread}/task-files`)) return {working:[{name,path,size:content.length}],working_path:`/tasks/${thread}`};
+        if (url.includes(`/${thread}/task-file-content?`)) {
+          const args = new URL(url,'http://localhost').searchParams;
+          expect(args.get('kind')).toBe('working'); expect(args.get('path')).toBe(path);
+          const bytes = new TextEncoder().encode(content);
+          return {size:bytes.length,bytes:btoa(String.fromCharCode(...bytes)),version:'1',next_offset:bytes.length};
+        }
+        const result = await original(url,init);
+        if (url.endsWith(`/${thread}/history`) || url.endsWith(`/${thread}`)) Object.assign(result.current as object, {turns:[{
+          turn_id:`turn-${thread}`,run_id:`run-${thread}`,started_at:'1970-01-01T00:00:09Z',ended_at:'1970-01-01T00:00:10Z',outcome:'completed',elapsed_ms:1000,work_duration_ms:1000,waiting_ms:0,final_item_ids:[`assistant-${thread}`],final_boundary_complete:true,
+        }]});
+        return result;
+      });
+      const namespace = 'flower-theme-handoff';
+      function Authorize() { onCleanup(observeBrowserThemeLibrary(namespace)); expectThemeImport('env-1',thread,id,kind,useThemeDocumentInstaller()); return null; }
+      const { host, dispose } = await renderPage(true, {}, page => <FloeProvider config={{storage:{namespace}, theme:{defaultTheme:'light', shellPresets:redevenShellPresets, additionalShellPresets:themeStudioPresets}}}><Authorize />{page({})}</FloeProvider>);
+      try {
+        await selectHistoryThread(host);
+        const prefs = useTerminalPreferences();
+        await vi.waitFor(() => expect(mocks.notificationMock.success).toHaveBeenCalledOnce());
+        if (kind === 'terminal') {
+          expect(prefs.customTheme(prefs.userTheme())).toEqual(palette);
+          expect(prefs.customThemes().filter(entry => entry.document.name === palette.name)).toHaveLength(1);
+        } else {
+          const entries = JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!);
+          expect(entries).toHaveLength(1); expect(entries[0].document).toEqual(palette);
+        }
+      } finally { dispose(); mocks.fetchLocalApiJSONMock.mockImplementation(original); for (const key of Object.keys(localStorage)) if (key.startsWith(namespace)) localStorage.removeItem(key); }
     });
 
     it('shows live streaming output when transcript persistence has not caught up', async () => {

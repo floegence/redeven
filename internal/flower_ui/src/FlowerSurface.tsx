@@ -674,6 +674,7 @@ export type FlowerSurfaceProps = Readonly<{
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
   /** Pull current visible thread identity without copying transcript state. */
   registerContextReader?: (read: () => Readonly<Record<string, unknown>>) => void;
+  onSelectedTurnCompleted?: (threadID: string, turnID: string) => void;
   /** Capture the current draft before asynchronous host content selection. */
   registerDraftInsertion?: (capture: () => FlowerDraftInsertion) => void;
   /** Host-owned presentation shared with Ask Flower; snapshot validity stays here. */
@@ -1738,6 +1739,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		return threadID ? threadCache().summaries.get(threadID) : undefined;
 	});
   props.registerContextReader?.(() => ({ thread_id: selectedThreadID(), title: selectedThreadSummary()?.title, working_directory: selectedThreadSummary()?.working_dir }));
+  createEffect(() => {
+    const completed = props.onSelectedTurnCompleted;
+    if (!completed) return;
+    const thread = selectedThread(), turn = thread?.turns?.at(-1);
+    if (thread && turn?.outcome === 'completed') completed(thread.thread_id, turn.turn_id);
+  });
   const selectedThreadSettings = createMemo(() => {
     const detail = selectedThread();
     const summary = selectedThreadSummary();

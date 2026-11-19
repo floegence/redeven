@@ -96,8 +96,6 @@
 .floe-settings-section__header:has(.redeven-theme-design-action) { flex-flow: row wrap; align-items: center; }
 .floe-settings-section__actions:has(.redeven-theme-design-action) { padding-top: 0; }
 .redeven-theme-design-action:hover { background: var(--accent); color: var(--accent-foreground); }
-.redeven-theme-design-receipt, .redeven-theme-design-receipt p { display: flex; align-items: center; gap: 8px; }
-.redeven-theme-design-receipt { justify-content: space-between; flex-wrap: wrap; }
 .redeven-theme-preview__attachment { color: var(--theme-part-flower-link, var(--info)); margin-inline-end: 8px; }
 .redeven-theme-preview__attachment span { text-decoration: underline; text-underline-offset: 3px; }
 .redeven-theme-preview__inline { padding: 1px 4px; border: 1px solid transparent; border-radius: 4px; color: var(--theme-part-flower-inline-code-ink, var(--inline-code-foreground)); background: var(--theme-part-flower-inline-code-fill, var(--inline-code-background)); }

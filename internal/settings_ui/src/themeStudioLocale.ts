@@ -2,16 +2,16 @@ import type { RedevenLocale } from '../../../desktop/src/shared/i18n/localeMeta'
 
 const keys = ['create','edit','import','export','generate','name','colors','advanced','save','cancel','invalid','failed','background','foreground','primary','card','sidebar','border','prompt'] as const;
 const catalogs = {
-  'en-US': ['New theme','Edit theme','Import theme','Export theme','Design with Flower','Theme name','Palette','Theme JSON','Save theme','Cancel','Invalid theme','Could not save theme','Background','Text','Primary','Surface','Sidebar','Border','Design a new theme and return an importable theme file.'],
-  'zh-CN': ['新建主题','编辑主题','导入主题','导出主题','用 Flower 设计','主题名称','配色','主题 JSON','保存主题','取消','主题格式无效','未能保存主题','背景','文字','主色','面板','侧栏','边框','请设计一个新主题，并提供可导入的主题文件。'],
-  'zh-TW': ['新增佈景主題','編輯佈景主題','匯入佈景主題','匯出佈景主題','用 Flower 設計','佈景主題名稱','配色','佈景主題 JSON','儲存佈景主題','取消','佈景主題格式無效','無法儲存佈景主題','背景','文字','主色','面板','側邊欄','框線','請設計新的佈景主題，並提供可匯入的佈景主題檔案。'],
-  'ja-JP': ['新しいテーマ','テーマを編集','テーマを読み込む','テーマを書き出す','Flower でデザイン','テーマ名','配色','テーマの JSON','テーマを保存','キャンセル','テーマの形式が無効です','テーマを保存できませんでした','背景','文字','メイン','パネル','サイドバー','枠線','新しいテーマをデザインして、読み込み可能なテーマファイルを作成してください。'],
-  'ko-KR': ['새 테마','테마 편집','테마 가져오기','테마 내보내기','Flower로 디자인','테마 이름','색상 팔레트','테마 JSON','테마 저장','취소','잘못된 테마 형식','테마를 저장하지 못했습니다','배경','텍스트','강조색','패널','사이드바','테두리','새 테마를 디자인하고 가져올 수 있는 테마 파일을 만들어 주세요.'],
-  'de-DE': ['Neues Design','Design bearbeiten','Design importieren','Design exportieren','Mit Flower gestalten','Designname','Farbpalette','Design-JSON','Design speichern','Abbrechen','Ungültiges Design','Design konnte nicht gespeichert werden','Hintergrund','Text','Primärfarbe','Fläche','Seitenleiste','Rahmen','Entwirf ein neues Design und erstelle eine importierbare Designdatei.'],
-  'fr-FR': ['Nouveau thème','Modifier le thème','Importer un thème','Exporter le thème','Créer avec Flower','Nom du thème','Palette','JSON du thème','Enregistrer le thème','Annuler','Thème non valide','Impossible d’enregistrer le thème','Arrière-plan','Texte','Couleur principale','Surface','Barre latérale','Bordure','Crée un nouveau thème et fournis un fichier de thème importable.'],
-  'es-ES': ['Nuevo tema','Editar tema','Importar tema','Exportar tema','Diseñar con Flower','Nombre del tema','Paleta','JSON del tema','Guardar tema','Cancelar','Tema no válido','No se pudo guardar el tema','Fondo','Texto','Color principal','Superficie','Barra lateral','Borde','Diseña un tema nuevo y entrega un archivo de tema que pueda importar.'],
-  'pt-BR': ['Novo tema','Editar tema','Importar tema','Exportar tema','Criar com Flower','Nome do tema','Paleta','JSON do tema','Salvar tema','Cancelar','Tema inválido','Não foi possível salvar o tema','Fundo','Texto','Cor principal','Superfície','Barra lateral','Borda','Crie um novo tema e forneça um arquivo de tema que possa ser importado.'],
-  'ru-RU': ['Новая тема','Изменить тему','Импортировать тему','Экспортировать тему','Создать с Flower','Название темы','Палитра','JSON темы','Сохранить тему','Отмена','Недопустимый формат темы','Не удалось сохранить тему','Фон','Текст','Основной цвет','Панель','Боковая панель','Граница','Создай новую тему и предоставь файл темы для импорта.'],
+  'en-US': ['New theme','Edit theme','Import theme','Export theme','Design with Flower','Theme name','Palette','Theme JSON','Save theme','Cancel','Invalid theme','Could not save theme','Background','Text','Primary','Surface','Sidebar','Border','Design a new theme and import it directly into this Redeven client.'],
+  'zh-CN': ['新建主题','编辑主题','导入主题','导出主题','用 Flower 设计','主题名称','配色','主题 JSON','保存主题','取消','主题格式无效','未能保存主题','背景','文字','主色','面板','侧栏','边框','请设计一个新主题，并将它直接导入当前 Redeven。'],
+  'zh-TW': ['新增佈景主題','編輯佈景主題','匯入佈景主題','匯出佈景主題','用 Flower 設計','佈景主題名稱','配色','佈景主題 JSON','儲存佈景主題','取消','佈景主題格式無效','無法儲存佈景主題','背景','文字','主色','面板','側邊欄','框線','請設計新的佈景主題，並直接匯入目前的 Redeven。'],
+  'ja-JP': ['新しいテーマ','テーマを編集','テーマを読み込む','テーマを書き出す','Flower でデザイン','テーマ名','配色','テーマの JSON','テーマを保存','キャンセル','テーマの形式が無効です','テーマを保存できませんでした','背景','文字','メイン','パネル','サイドバー','枠線','新しいテーマをデザインし、この Redeven に直接インポートしてください。'],
+  'ko-KR': ['새 테마','테마 편집','테마 가져오기','테마 내보내기','Flower로 디자인','테마 이름','색상 팔레트','테마 JSON','테마 저장','취소','잘못된 테마 형식','테마를 저장하지 못했습니다','배경','텍스트','강조색','패널','사이드바','테두리','새 테마를 디자인하고 지금 사용 중인 Redeven으로 바로 가져와 주세요.'],
+  'de-DE': ['Neues Design','Design bearbeiten','Design importieren','Design exportieren','Mit Flower gestalten','Designname','Farbpalette','Design-JSON','Design speichern','Abbrechen','Ungültiges Design','Design konnte nicht gespeichert werden','Hintergrund','Text','Primärfarbe','Fläche','Seitenleiste','Rahmen','Entwirf ein neues Design und importiere es direkt in diesen Redeven-Client.'],
+  'fr-FR': ['Nouveau thème','Modifier le thème','Importer un thème','Exporter le thème','Créer avec Flower','Nom du thème','Palette','JSON du thème','Enregistrer le thème','Annuler','Thème non valide','Impossible d’enregistrer le thème','Arrière-plan','Texte','Couleur principale','Surface','Barre latérale','Bordure','Crée un nouveau thème et importe-le directement dans ce client Redeven.'],
+  'es-ES': ['Nuevo tema','Editar tema','Importar tema','Exportar tema','Diseñar con Flower','Nombre del tema','Paleta','JSON del tema','Guardar tema','Cancelar','Tema no válido','No se pudo guardar el tema','Fondo','Texto','Color principal','Superficie','Barra lateral','Borde','Diseña un tema nuevo e impórtalo directamente en este cliente de Redeven.'],
+  'pt-BR': ['Novo tema','Editar tema','Importar tema','Exportar tema','Criar com Flower','Nome do tema','Paleta','JSON do tema','Salvar tema','Cancelar','Tema inválido','Não foi possível salvar o tema','Fundo','Texto','Cor principal','Superfície','Barra lateral','Borda','Crie um novo tema e importe-o diretamente neste cliente do Redeven.'],
+  'ru-RU': ['Новая тема','Изменить тему','Импортировать тему','Экспортировать тему','Создать с Flower','Название темы','Палитра','JSON темы','Сохранить тему','Отмена','Недопустимый формат темы','Не удалось сохранить тему','Фон','Текст','Основной цвет','Панель','Боковая панель','Граница','Создай новую тему и импортируй её прямо в этот клиент Redeven.'],
 } as const satisfies Record<RedevenLocale, readonly string[] & { length: typeof keys['length'] }>;
 
 const fieldKeys = ['settings','search','palette','editor','syntax','terminal','parts','shadow','features','add','remove','up','down','undo','redo','compare','workbench','preview'] as const;
@@ -36,21 +36,21 @@ const attachmentLabel = {
   'en-US': 'Theme files', 'zh-CN': '主题文件', 'zh-TW': '佈景主題檔案', 'ja-JP': 'テーマファイル', 'ko-KR': '테마 파일',
   'de-DE': 'Designdateien', 'fr-FR': 'Fichiers du thème', 'es-ES': 'Archivos del tema', 'pt-BR': 'Arquivos do tema', 'ru-RU': 'Файлы темы',
 } satisfies Record<RedevenLocale, string>;
-const designReceipt = {
-  'en-US': ['Sent to Flower', 'Open conversation'], 'zh-CN': ['已发送给 Flower', '打开会话'], 'zh-TW': ['已傳送給 Flower', '開啟對話'],
-  'ja-JP': ['Flower に送信しました', '会話を開く'], 'ko-KR': ['Flower에 보냈습니다', '대화 열기'], 'de-DE': ['An Flower gesendet', 'Unterhaltung öffnen'],
-  'fr-FR': ['Envoyé à Flower', 'Ouvrir la conversation'], 'es-ES': ['Enviado a Flower', 'Abrir conversación'], 'pt-BR': ['Enviado para Flower', 'Abrir conversa'], 'ru-RU': ['Отправлено в Flower', 'Открыть диалог'],
-} as const satisfies Record<RedevenLocale, readonly [string, string]>;
+const terminalPrompt = {
+  'en-US':'Design a new terminal theme and import it directly into this Redeven client.', 'zh-CN':'请设计一个新的终端主题，并将它直接导入当前 Redeven。', 'zh-TW':'請設計新的終端機佈景主題，並直接匯入目前的 Redeven。',
+  'ja-JP':'新しいターミナルテーマをデザインし、この Redeven に直接インポートしてください。', 'ko-KR':'새 터미널 테마를 디자인하고 지금 사용 중인 Redeven으로 바로 가져와 주세요.', 'de-DE':'Entwirf ein neues Terminaldesign und importiere es direkt in diesen Redeven-Client.',
+  'fr-FR':'Crée un nouveau thème de terminal et importe-le directement dans ce client Redeven.', 'es-ES':'Diseña un tema de terminal nuevo e impórtalo directamente en este cliente de Redeven.', 'pt-BR':'Crie um novo tema de terminal e importe-o diretamente neste cliente do Redeven.', 'ru-RU':'Создай новую тему терминала и импортируй её прямо в этот клиент Redeven.',
+} satisfies Record<RedevenLocale, string>;
 const imported = {'en-US':'Theme imported','zh-CN':'主题已导入','zh-TW':'已匯入佈景主題','ja-JP':'テーマを読み込みました','ko-KR':'테마를 가져왔습니다','de-DE':'Design importiert','fr-FR':'Thème importé','es-ES':'Tema importado','pt-BR':'Tema importado','ru-RU':'Тема импортирована'} satisfies Record<RedevenLocale, string>;
 const guideTitle = {
   'en-US': 'Theme format and delivery guide', 'zh-CN': '主题格式与交付指南', 'zh-TW': '佈景主題格式與交付指南',
   'ja-JP': 'テーマの形式と受け渡しガイド', 'ko-KR': '테마 형식 및 전달 가이드', 'de-DE': 'Leitfaden zu Designformat und Übergabe',
   'fr-FR': 'Guide de format et de livraison des thèmes', 'es-ES': 'Guía de formato y entrega de temas', 'pt-BR': 'Guia de formato e entrega de temas', 'ru-RU': 'Руководство по формату и передаче тем',
 } satisfies Record<RedevenLocale, string>;
-export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached' | 'sent' | 'conversation' | 'imported' | 'guide'): string {
+export function themeStudioLabel(locale: RedevenLocale, key: typeof keys[number] | typeof fieldKeys[number] | 'blank' | 'light' | 'dark' | 'attached' | 'terminalPrompt' | 'imported' | 'guide'): string {
   if (key === 'guide') return guideTitle[locale];
   if (key === 'imported') return imported[locale];
-  if (key === 'sent' || key === 'conversation') return designReceipt[locale][key === 'sent' ? 0 : 1];
+  if (key === 'terminalPrompt') return terminalPrompt[locale];
   if (key === 'attached') return attachmentLabel[locale];
   if (key === 'blank' || key === 'light' || key === 'dark') return creation[locale][key === 'blank' ? 0 : key === 'light' ? 1 : 2];
   const index = fieldKeys.indexOf(key as typeof fieldKeys[number]);

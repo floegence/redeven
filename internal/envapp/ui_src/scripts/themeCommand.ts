@@ -1,5 +1,7 @@
-import { open, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { link, open, unlink, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { isAbsolute, join, resolve } from 'node:path';
+import { themeImportFilename } from '../src/ui/flower/themeImportRequest';
 import { PORTABLE_THEME_LIMIT, readPortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { exportRedevenPreset, redevenShellPresets } from '../../../../desktop/src/shared/appearanceFields';
 import { readRedevenTheme } from '../../../../desktop/src/shared/customShellThemes';
@@ -38,10 +40,21 @@ async function run(argv: string[]) {
     await writeFile(output, JSON.stringify(document, null, 2) + '\n', {flag: 'wx', mode: 0o600});
     return {status: 'exported', path: resolve(output), name: document.name, mode: document.mode};
   }
-  if ((command === 'validate' || command === 'import') && args.length === 1) {
+  const requestedImport = command === 'import' && args.length === 3 && args[1] === '--request';
+  if (((command === 'validate' || command === 'import') && args.length === 1) || requestedImport) {
     const path = resolve(args[0]);
     if (command === 'import' && !path.endsWith(suffix)) throw new Error(`Expected a ${suffix} file`);
-    const {name, mode} = await readTheme(path, terminal ? readTerminalTheme : readRedevenTheme);
+    const doc = await readTheme(path, terminal ? readTerminalTheme : readRedevenTheme);
+    const {name, mode} = doc;
+    if (requestedImport) {
+      const scratch = process.env.FLOWER_SCRATCH_DIR;
+      if (!scratch || !isAbsolute(scratch)) throw new Error('A Flower thread scratch directory is required');
+      const output = join(scratch, themeImportFilename(args[2], terminal ? 'terminal' : 'appearance'));
+      const temporary = join(scratch, `.theme-${randomUUID()}`);
+      await writeFile(temporary, JSON.stringify(doc), {flag:'wx', mode:0o600});
+      try { await link(temporary, output); } finally { await unlink(temporary); }
+      return {status:'queued_for_client_import', request:args[2], name, mode};
+    }
     return {status: command === 'import' ? 'ready_for_user_import' : 'valid', path, name, mode};
   }
   throw new Error('Invalid arguments; see redeven theme --help');

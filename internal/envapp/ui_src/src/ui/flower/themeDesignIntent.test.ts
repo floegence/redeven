@@ -21,7 +21,8 @@ it('carries the versioned attachment and executable authoring guide to the launc
   expect(context.content).toContain('Required fields');
   expect(context.content).toContain('Optional fields');
   expect(context.content).toContain('theme schema');
-  expect(context.content).toContain('ready_for_user_import');
+  expect(context.content).toContain(`--request ${intent.id}`);
+  expect(context.content).toContain('queued_for_client_import');
   expect(context.content).toContain('attachment_materialize');
   expect(context.content).toContain('theme import');
   expect(context.content).toContain('theme export');

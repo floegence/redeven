@@ -1,6 +1,5 @@
 import { readPortableShellTheme, type PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { themeAuthoringSchema } from '../../../../../../desktop/src/shared/themeAuthoringSchema';
-import type { FlowerTurnLauncherIntent } from '../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { themeExchangeIntent } from './themeExchangeIntent';
 
 function authoringGuide() {
@@ -15,7 +14,6 @@ The attached .floe-theme.json is the actual starting theme, including unsaved ed
 ## Export, edit and deliver
 1. Use attachment_materialize with the supplied attachment locator. Export a working copy to a fresh filename: \`"$REDEVEN_CLI_PATH" theme export --file "<materialized path>" "design.floe-theme.json"\`. Export never overwrites. For a different starting preset or a second mode, use \`"$REDEVEN_CLI_PATH" theme list\` and \`"$REDEVEN_CLI_PATH" theme export --preset ID "other.floe-theme.json"\`.
 2. Name the design, edit the working copy and preserve unrelated roles. Write one complete file per requested mode. Use \`"$REDEVEN_CLI_PATH" theme validate "design.floe-theme.json"\`; correct the reported field or contrast pair and validate again.
-3. Run \`"$REDEVEN_CLI_PATH" theme import "design.floe-theme.json"\`. On \`ready_for_user_import\`, pass the returned absolute path to file_present and link the file in your reply. The user opens it and chooses **Import theme**. Readiness is not installation; do not change preferences.
 
 ## Document fields
 ${themeAuthoringSchema.description}
@@ -37,7 +35,7 @@ ${structure}
 \`\`\``;
 }
 
-export function themeDesignIntent(document: PortableShellTheme, prompt: string, guideTitle: string): FlowerTurnLauncherIntent {
+export function themeDesignIntent(document: PortableShellTheme, prompt: string, guideTitle: string) {
   const theme = readPortableShellTheme(document);
   return themeExchangeIntent(theme, '.floe-theme.json', prompt, guideTitle, authoringGuide(), 'appearance');
 }

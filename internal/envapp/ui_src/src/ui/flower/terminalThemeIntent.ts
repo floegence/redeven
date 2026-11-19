@@ -14,6 +14,5 @@ ${JSON.stringify(terminalThemeSchema)}
 
 ## Export, validate and deliver
 1. Call attachment_materialize on the supplied attachment locator. Work on a fresh copy in thread scratch: \`"$REDEVEN_CLI_PATH" theme terminal export --file "<materialized path>" "design.terminal-theme.json"\`. For a different starting point use \`theme terminal list\` then \`theme terminal export --preset ID NEW.terminal-theme.json\` with the same CLI. Export will not overwrite a file.
-2. Edit the copy, then run \`"$REDEVEN_CLI_PATH" theme terminal validate "design.terminal-theme.json"\`. Correct any reported field. \`theme terminal schema\` prints the schema above.
-3. Run \`"$REDEVEN_CLI_PATH" theme terminal import "design.terminal-theme.json"\`. On ready_for_user_import, present the returned absolute path with file_present and a local Markdown link. The user chooses Import theme in the file preview; readiness does not install or apply the theme.`, 'terminal');
+2. Edit the copy, then run \`"$REDEVEN_CLI_PATH" theme terminal validate "design.terminal-theme.json"\`. Correct any reported field. \`theme terminal schema\` prints the schema above.`, 'terminal');
 }
