@@ -162,8 +162,12 @@ describe('Flower navigation intent', () => {
     presentFrame(); await flush();
     expect(committed(host)).toBe('a');
     select(host, 'c');
-    presentFrame(); await flush();
-    expect(committed(host)).toBe('a');
+    for (let frame = 0; frame < 3; frame++) {
+      presentFrame(); await flush();
+      expect(active(host)).toBe('c');
+      expect(committed(host)).toBe('a');
+      expect(loadThread.mock.calls.map(([id]) => id)).toEqual(['a']);
+    }
     presentFrame(); await flush();
     expect(committed(host)).toBe('c');
     expect(loadThread.mock.calls.map(([id]) => id)).toEqual(['a', 'c']);
