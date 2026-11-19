@@ -1492,31 +1492,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       pinned,
     ));
   };
-  const pluginDockItems = createMemo<readonly WorkbenchHostDockItem[]>(() => pluginPlacementPins().workbenchInventoryKeys
-    .map((inventoryKey) => pluginPanelModel().tiles.find((tile) => tile.kind === 'plugin' && tile.item.inventoryKey === inventoryKey))
-    .filter((tile): tile is Extract<PluginPanelModel['tiles'][number], { kind: 'plugin' }> => (
-      tile?.kind === 'plugin' && tile.action === 'open_surface' && Boolean(tile.item.defaultLaunchTarget)
-    ))
-    .map((tile) => ({
-      id: tile.item.inventoryKey,
-      label: tile.item.displayName,
-      icon: (iconProps) => <PluginIcon item={tile.item} size="dock" class={iconProps.class} />,
-      dockPlacement: 'after-components',
-      active: false,
-      onContextMenu: (request) => setPluginPinMenu({
-        placement: 'workbench',
-        inventoryKey: tile.item.inventoryKey,
-        request,
-      }),
-      onActivate: () => tile.item.defaultLaunchTarget && void openPluginSurface({ ...tile.item.defaultLaunchTarget }).catch(reportPluginNavigationFailure),
-      canvasPlacement: tile.item.defaultLaunchTarget ? {
-        widgetType: 'redeven.plugin',
-        onDrop: (placement: WorkbenchCanvasWidgetPlacement) => void openPluginSurface(
-          { ...tile.item.defaultLaunchTarget! },
-          { workbenchPlacement: placement },
-        ).catch(reportPluginNavigationFailure),
-      } : undefined,
-    })));
   const [pluginCenterSelectedInventoryKey, setPluginCenterSelectedInventoryKey] = createSignal<string | undefined>();
   const [pluginCenterFocusRequest, setPluginCenterFocusRequest] = createSignal(0);
   const [pluginCenterEntryRequest, setPluginCenterEntryRequest] = createSignal<{ id: number; action: 'market' | 'install' }>();
@@ -2036,6 +2011,31 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       loading: pluginInventoryInitialPending(),
     });
   });
+  const pluginDockItems = createMemo<readonly WorkbenchHostDockItem[]>(() => pluginPlacementPins().workbenchInventoryKeys
+    .map((inventoryKey) => pluginPanelModel().tiles.find((tile) => tile.kind === 'plugin' && tile.item.inventoryKey === inventoryKey))
+    .filter((tile): tile is Extract<PluginPanelModel['tiles'][number], { kind: 'plugin' }> => (
+      tile?.kind === 'plugin' && tile.action === 'open_surface' && Boolean(tile.item.defaultLaunchTarget)
+    ))
+    .map((tile) => ({
+      id: tile.item.inventoryKey,
+      label: tile.item.displayName,
+      icon: (iconProps) => <PluginIcon item={tile.item} size="dock" class={iconProps.class} />,
+      dockPlacement: 'after-components',
+      active: false,
+      onContextMenu: (request) => setPluginPinMenu({
+        placement: 'workbench',
+        inventoryKey: tile.item.inventoryKey,
+        request,
+      }),
+      onActivate: () => tile.item.defaultLaunchTarget && void openPluginSurface({ ...tile.item.defaultLaunchTarget }).catch(reportPluginNavigationFailure),
+      canvasPlacement: tile.item.defaultLaunchTarget ? {
+        widgetType: 'redeven.plugin',
+        onDrop: (placement: WorkbenchCanvasWidgetPlacement) => void openPluginSurface(
+          { ...tile.item.defaultLaunchTarget! },
+          { workbenchPlacement: placement },
+        ).catch(reportPluginNavigationFailure),
+      } : undefined,
+    })));
   const pluginPinMenuItem = createMemo(() => {
     const inventoryKey = pluginPinMenu()?.inventoryKey;
     if (!inventoryKey) return undefined;

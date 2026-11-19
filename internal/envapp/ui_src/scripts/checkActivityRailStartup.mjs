@@ -42,14 +42,17 @@ try {
             if (key.includes('previous') && (key.includes('plugin-dock-pins') || key.includes('navigation-placement'))) globalThis.previousPlacementReads.push(key);
             return read.call(this, key);
           };
-        } else globalThis.redevenDesktopSessionContext = { getSnapshot: () => ({ local_environment_id: 'local', renderer_storage_scope_id: 'local', target_route: 'local_host', target_kind: 'local_environment', session_source: 'local_runtime', env_public_id: environment }) };
+        } else globalThis.redevenDesktopSessionContext = {
+          getSnapshot: () => ({ local_environment_id: 'local', renderer_storage_scope_id: 'local', target_route: 'local_host', target_kind: 'local_environment', session_source: 'local_runtime', env_public_id: environment }),
+          notifyAppReady: ({ state }) => { globalThis.envAppReady = state; },
+        };
         localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
         if (benchmark) {
           const record = JSON.stringify({ version: 1, target: { kind: 'builtin', page: 'terminal' }, recentBuiltins: ['terminal'] });
           for (const scope of ['env_local', environment]) localStorage.setItem(`redeven-envapp:${scope}-activity-navigation:local`, record);
         }
         localStorage.setItem(`redeven.navigation-placement:${environment}${suffix}`, JSON.stringify({ version: 1, activity: { order, hidden: ['codespaces', 'containers', 'tessiven'] } }));
-        localStorage.setItem(`redeven.plugin-dock-pins:${environment}${suffix}`, JSON.stringify({ schemaVersion: 2, activityInventoryKeys: [pin], workbenchInventoryKeys: [] }));
+        localStorage.setItem(`redeven.plugin-dock-pins:${environment}${suffix}`, JSON.stringify({ schemaVersion: 2, activityInventoryKeys: [pin], workbenchInventoryKeys: [pin] }));
         const trace = globalThis.railTrace = { edges: {}, orders: [], mainLeft: [], timing: {} };
         const sampleFrame = () => {
           const doc = globalThis.document;
@@ -108,6 +111,7 @@ try {
           }
           if (scenario === 'locked') {
             await page.locator('input[type="password"]').waitFor();
+            await page.waitForFunction(() => globalThis.envAppReady === 'access_gate_interactive');
             assert.equal(await item('ai').isDisabled(), true);
             assert.deepEqual(runtime.pluginRequests, []);
           } else if (scenario === 'offline') {
@@ -115,6 +119,7 @@ try {
             await item('monitor').click();
             await page.locator('[data-floe-keep-alive-view="monitor"]:visible').waitFor();
           } else await page.locator('nav button[aria-label="Fixture Plugin"]').waitFor();
+          if (scenario === 'ready') await page.waitForFunction(() => globalThis.envAppReady === 'runtime_connected');
           assert.equal(await item(pinID).isEnabled(), scenario !== 'locked' && scenario !== 'offline');
           assert.ok(await item(pinID).evaluate((element, original) => element === original, trigger));
           const trace = await page.evaluate(() => globalThis.railTrace);
