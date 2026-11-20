@@ -58,11 +58,7 @@ function probe(root, executable, args) {
   return execFileSync(executable, args, { cwd: root, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-function buildGoEnvironment(root) {
-  const environment = JSON.parse(probe(root, 'go', ['env', '-json']));
-  // GOGCCFLAGS contains a newly allocated temporary directory on every probe.
-  // Its effective inputs (CC, GOOS/ARCH and CGO flags) remain in this object.
-  delete environment.GOGCCFLAGS;
+export function buildGoEnvironment({ GOGCCFLAGS, GOTMPDIR, ...environment }) {
   return environment;
 }
 
@@ -94,18 +90,20 @@ export function captureRustToolchain(root) {
   return tools;
 }
 
-export async function captureBuildContext(root) {
-  // Independent package reads overlap tool probes. Hash every byte and retain
-  // deterministic ordering; never substitute timestamps or install receipts.
-  const pendingDependencies = dependencyDigests(root);
-  pendingDependencies.catch(() => {});
-  const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+export function buildEnvironment({ GOTMPDIR, ...variables }) {
+  return Object.fromEntries(Object.entries(variables).filter(([key]) =>
     /^(GO|CGO_|RUST|CARGO|VITE_|npm_config_|PNPM|REDEVEN_ASSET_BUILD_PROFILE$|REDEVEN_DESKTOP_BUNDLE_|REDEVEN_DESKTOP_(RUNTIME|AGENT)_TARBALL$|REDEVEN_NODE_ARCHIVE$|REDEVEN_DESKTOP_VERSION$|REDEVEN_DESKTOP_ACCESS_SIGNING_IDENTITY$|REDEVEN_DESKTOP_MAC_IDENTITY$)/u.test(key)
     || /^(PATH|NODE_OPTIONS|NODE_ENV|CC|CXX|CFLAGS|CPPFLAGS|LDFLAGS|AR|SDKROOT|DEVELOPER_DIR|MACOSX_DEPLOYMENT_TARGET|SOURCE_DATE_EPOCH|CI)$/u.test(key)
   ).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+export async function captureBuildContext(root) {
+  const pendingDependencies = dependencyDigests(root);
+  pendingDependencies.catch(() => {});
+  const environment = buildEnvironment(process.env);
   const tools = {
     node: [process.execPath, process.version, process.platform, process.arch],
-    go: buildGoEnvironment(root),
+    go: buildGoEnvironment(JSON.parse(probe(root, 'go', ['env', '-json']))),
     npm: probe(root, 'npm', ['--version']),
     rustup: probe(root, 'rustup', ['--version']),
     rust: captureRustToolchain(root),
@@ -138,7 +136,7 @@ export async function captureBuildContext(root) {
   for (const key of ['REDEVEN_DESKTOP_RUNTIME_TARBALL', 'REDEVEN_DESKTOP_AGENT_TARBALL', 'REDEVEN_NODE_ARCHIVE']) {
     if (process.env[key]) external.push([key, hash(readFileSync(process.env[key]))]);
   }
-  return { schema: 1, root: realpathSync(root), source: captureSourceBuildIdentity(root), environment, tools, dependencies, external };
+  return { schema: 2, root: realpathSync(root), source: captureSourceBuildIdentity(root, undefined, { renderer: true }), environment, tools, dependencies, external };
 }
 
 export function verifyBuildContexts(before, after) {
@@ -152,6 +150,32 @@ export function verifyBuildContexts(before, after) {
 }
 
 export function buildInputKey(context) { return hash(JSON.stringify(context)); }
+
+function inputGroups(context) {
+  return Object.fromEntries(Object.entries(context).map(([name, value]) => [name, hash(JSON.stringify(value))]));
+}
+
+export function rendererKey(context) {
+  if (!context.source.renderer) return null;
+  const { REDEVEN_DESKTOP_BUNDLE_COMMIT, ...environment } = context.environment;
+  return buildInputKey({ ...context, source: context.source.renderer, environment });
+}
+
+export function embeddedDigest(root) {
+  return hash(JSON.stringify(['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist']
+    .map(directory => treeDigest(path.join(root, directory)))));
+}
+
+export function reusableComponent(root, stateRoot, key, component) {
+  if (!['desktop', 'embeds'].includes(component)) throw new Error('Unknown renderer component');
+  if (!/^[a-f0-9]{64}$/u.test(key ?? '')) return false;
+  try {
+    const receipt = JSON.parse(readFileSync(receiptPath(stateRoot), 'utf8'));
+    return receipt.schema === 2 && receipt.renderer === key && (component === 'desktop'
+      ? receipt.outputs.desktop === treeDigest(path.join(root, 'desktop/dist'))
+      : receipt.embeds === embeddedDigest(root));
+  } catch { return false; }
+}
 
 function receiptPath(stateRoot) { return path.join(stateRoot, 'desktop/dev-build-v1.json'); }
 function bundleRoot(stateRoot, name) {
@@ -167,7 +191,11 @@ function outputs(root, bundle) {
 export function lookupBuild(root, stateRoot, context) {
   try {
     const receipt = JSON.parse(readFileSync(receiptPath(stateRoot), 'utf8'));
-    if (receipt.schema !== 1 || receipt.input !== buildInputKey(context)) return { reason: 'source, dependencies or build environment changed' };
+    if (receipt.schema !== 2) return { reason: 'previous build uses an older receipt' };
+    if (receipt.input !== buildInputKey(context)) {
+      const changed = Object.entries(inputGroups(context)).filter(([name, digest]) => receipt.groups?.[name] !== digest);
+      return { reason: 'changed inputs: ' + changed.map(([name]) => name).join(', ') };
+    }
     const bundle = bundleRoot(stateRoot, receipt.bundle);
     if (hash(readFileSync(path.join(bundle, 'desktop-bundle-manifest.json'))) !== receipt.bundle) return { reason: 'bundle manifest changed' };
     if (JSON.stringify(outputs(root, bundle)) !== JSON.stringify(receipt.outputs)) return { reason: 'built files changed' };
@@ -179,10 +207,10 @@ export function lookupBuild(root, stateRoot, context) {
   }
 }
 
-export function recordBuild(root, stateRoot, context, bundle) {
+export function recordBuild(root, stateRoot, context, bundle, embeds = null) {
   if (path.resolve(bundle) !== bundleRoot(stateRoot, path.basename(bundle))) throw new Error('Build must belong to this development profile');
   verifySourceBuildIdentity(root, context.source);
-  const receipt = { schema: 1, input: buildInputKey(context), bundle: path.basename(bundle), outputs: outputs(root, bundle) };
+  const receipt = { schema: 2, input: buildInputKey(context), groups: inputGroups(context), renderer: rendererKey(context), embeds, bundle: path.basename(bundle), outputs: outputs(root, bundle) };
   const file = receiptPath(stateRoot);
   mkdirSync(path.dirname(file), { recursive: true });
   const temporary = file + '.tmp.' + process.pid;
@@ -194,16 +222,19 @@ if (!isMainThread) parentPort.postMessage(treeDigest(workerData.root, { dependen
 
 if (isMainThread && import.meta.main) {
   try {
-    const [operation, root, stateRoot, input, bundle] = process.argv.slice(2);
+    const [operation, root, stateRoot, input, bundle, embeds] = process.argv.slice(2);
     if (operation === 'capture') console.log(JSON.stringify(await captureBuildContext(root)));
     else if (operation === 'key') console.log(buildInputKey(JSON.parse(input)));
+    else if (operation === 'renderer-key') console.log(rendererKey(JSON.parse(input)) ?? '');
+    else if (operation === 'embeds') console.log(embeddedDigest(root));
+    else if (operation === 'reuse') console.log(reusableComponent(root, stateRoot, input, bundle) ? 'yes' : 'no');
     else if (operation === 'lookup') {
       const result = lookupBuild(root, stateRoot, JSON.parse(input));
       if (result.bundle) console.log(result.bundle);
       else console.error('[dev-build] Rebuild required: ' + result.reason + '.');
     } else if (operation === 'compare') verifyBuildContexts(JSON.parse(input), JSON.parse(bundle));
-    else if (operation === 'record') recordBuild(root, stateRoot, JSON.parse(input), bundle);
-    else throw new Error('Expected capture, key, lookup, compare or record');
+    else if (operation === 'record') recordBuild(root, stateRoot, JSON.parse(input), bundle, embeds);
+    else throw new Error('Unknown development build cache operation');
   } catch (error) {
     console.error('[dev-build] ' + error.message);
     process.exitCode = 1;

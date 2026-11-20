@@ -3,7 +3,7 @@ type: Development Contract
 title: Desktop development sessions and bundles
 tags: [desktop, development, storage, retention]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -23,7 +23,11 @@ Ship Runtime/plugin runtime/standalone Computer Node/released SDK/UI; Chromium i
 
 ## Build and lifecycle
 
-Overlap preparation with owned worker outputs; Env typecheck/build share lock,Go waits embeds,dependency workers preserve serial digest/order. Publish complete unchanged inputs only,cancel/failure stops descendants/preserves error. Dev skips notice freshness,staged/main require,release after assets. Reuse compatible intact Gateway,never auto-upgrade drift;repair owned missing/corrupt packages,explicit Update selects. Dirty bytes/key generations,missing key session cache/archive owner validation. Startup/cleanup read schema5 connection_id/supported gateway_id,never trust_profile/changed-record/ledger paths;unsupported unchanged.
+For native development, Go waits for verified renderer assets and fresh knowledge, not for no-emit TypeScript. Hold the checkout lock through compilation and type checking. Only reuse a successful incremental type database with its matching digest. Publish only after all workers succeed and inputs still match; cancel descendants on failure. Release builds keep their serial checks and notice verification.
+
+The full receipt binds the commit and dirty inputs. Exclude Go scratch location, not compiler settings. Report changed input groups without logging values. Desktop and embedded renderers may independently reuse byte-verified outputs across backend-only Go changes; shared frontend sources, dependencies, build configuration or damaged output invalidate reuse. Forced builds bypass both. Across published plugin versions, Cargo may reuse compatible dependency objects; each exact pinned crate is still installed into a fresh root and verified with its own proof.
+
+Reuse compatible intact Gateway,never auto-upgrade drift;repair owned missing/corrupt packages,explicit Update selects. Dirty bytes/key generations,missing key session cache/archive owner validation. Startup/cleanup read schema5 connection_id/supported gateway_id,never trust_profile/changed-record/ledger paths;unsupported unchanged.
 
 Dev gzip1/Brotli4/release-max are keyed profiles; exclude other worktree/native caches. Record prep/verify/build timing. Acceptance requires retained Gateway/exact Runtime/cleanup,not empty-profile speed. Resolver stdout path/stderr diagnostics;propagate failure/recheck executable. Signals stop owned services only.
 

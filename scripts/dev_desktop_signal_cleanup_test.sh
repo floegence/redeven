@@ -113,6 +113,7 @@ printf '%s\n' \
   '    if [ "$FAKE_SESSION_CASE" = build-interrupt ]; then echo "$$" > "$FAKE_BUILD_PID"; while :; do sleep 0.05; done; fi' \
   '    if [ "$FAKE_SESSION_CASE" = cache-hit ] || [ "$FAKE_SESSION_CASE" = build-failure ]; then echo "unexpected or failed build" >&2; exit 23; fi' \
   '    if [ "$FAKE_SESSION_CASE" = source-drift ]; then printf "changed during Desktop build\n" >> "$PWD/package.json"; fi' \
+  '    cp -R "$(dirname "$0")/desktop-dist" dist' \
   '    exit 0' \
   '    ;;' \
   '  run:prepare:bundled-runtime)' \
@@ -169,6 +170,16 @@ for (let i = 0; i < 6; i++) {
 }
 JS
 export PATH="$FAKE_BIN:$PATH"
+cp -R "$FAKE_DESKTOP/dist" "$FAKE_BIN/desktop-dist"
+cat > "$FAKE_BIN/ps" <<'SH'
+#!/bin/sh
+if [ "$*" = 'axeww -o pid=,command=' ] && [ -n "${REDEVEN_DEV_BUNDLE_INVENTORY:-}" ]; then
+  printf '%s fixture REDEVEN_DEV_BUNDLE_INVENTORY=%s\n' "$$" "$REDEVEN_DEV_BUNDLE_INVENTORY"
+else
+  exec /bin/ps "$@"
+fi
+SH
+chmod +x "$FAKE_BIN/ps"
 printf '%s\n' 'desktop/node_modules/' 'desktop/dist/' > "$FAKE_CHECKOUT/.gitignore"
 git -C "$FAKE_CHECKOUT" init -q
 git -C "$FAKE_CHECKOUT" config user.name 'Development fixture'

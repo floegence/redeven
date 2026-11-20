@@ -63,8 +63,8 @@ function fixture(t) {
   return { cwd, bin, assets, release: path.join(root, 'release') };
 }
 
-function build(t, f, id, extra = {}) {
-  const child = spawn('sh', ['-c', buildCommand], {
+function build(t, f, id, extra = {}, args = []) {
+  const child = spawn('sh', ['-c', buildCommand + ' "$@"', 'build', ...args], {
     cwd: f.cwd, detached: true,
     env: { ...process.env, PATH: `${f.bin}:${process.env.PATH}`, TEST_BUILD_ID: id, ...extra },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -147,6 +147,27 @@ test('development type errors fail the full build and release its lock', async t
   const next = build(t, f, 'next', { REDEVEN_ASSET_BUILD_PROFILE: 'development' });
   assert.equal(await next.done, 0, next.output());
   verifyAssets(f, 'next');
+});
+
+test('Go can consume finished embeds during type checking, under the same checkout lock', async t => {
+  const f = fixture(t), root = path.resolve(f.cwd, '../../..');
+  for (const name of ['build_assets.sh', 'ui_package_common.sh']) {
+    copyFileSync(new URL('../../../../scripts/' + name, import.meta.url), path.join(root, 'scripts', name));
+  }
+  mkdirSync(path.join(root, 'internal/codeapp/ui_src/node_modules'), { recursive: true });
+  writeFileSync(path.join(f.bin, 'npm'), '#!/bin/sh\necho code-ready\n', { mode: 0o755 });
+  writeFileSync(path.join(root, 'scripts/build_okf_bundle.sh'), '#!/bin/sh\necho knowledge-ready\n', { mode: 0o755 });
+  const first = build(t, f, 'first', { REDEVEN_ASSET_BUILD_PROFILE: 'development', TEST_BUILD_HOLD: f.release },
+    ['--with-runtime', 'sh', '-ec', 'test -f ../ui/dist/env/assets/json.worker-abcdefgh.js.br; echo compiling-go']);
+  await first.until(/compiling-go/);
+  assert.match(first.output(), /code-ready/);
+  assert.match(first.output(), /knowledge-ready/);
+  const second = build(t, f, 'second');
+  await second.until(/Waiting for|entered:second/);
+  assert.match(second.output(), /Waiting for/);
+  writeFileSync(f.release, 'release');
+  assert.equal(await first.done, 0, first.output());
+  assert.equal(await second.done, 0, second.output());
 });
 
 test('releases the build lock after a failed command', async (t) => {

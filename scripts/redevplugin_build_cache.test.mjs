@@ -28,8 +28,8 @@ function fixture(t) {
     writeFileSync(script, 'set -euo pipefail\nbuild_environment=(FIXTURE_BUILD=1)\ndie() { echo "$*" >&2; exit 1; }\n' + source.slice(start, end));
     const result = spawnSync('bash', [script], { encoding: 'utf8', env: {
       ...process.env, profile, tmpdir: staging, REDEVEN_REDEVPLUGIN_BUILD_CACHE: path.join(root, 'persistent'),
-      RUST_TOOLCHAIN: '1.98.0', rust_target: 'aarch64-apple-darwin', goos: 'darwin', version: '3.0.36',
-      SCRIPT_DIR: scripts, expected_runtime_crate_sha: createHash('sha256').update('published crate').digest('hex'), cargo_version: 'cargo 1.98.0', rustc_version: 'rustc 1.98.0',
+      RUST_TOOLCHAIN: '1.98.0', rust_target: 'aarch64-apple-darwin', goos: 'darwin', version: options.version ?? '3.0.36',
+      SCRIPT_DIR: scripts, expected_runtime_crate_sha: createHash('sha256').update(options.version ?? 'published crate').digest('hex'), cargo_version: 'cargo 1.98.0', rustc_version: 'rustc 1.98.0',
       toolchain_identity: options.identity ?? 'toolchain-one', toolchain_root: path.join(root, 'toolchain'), toolchain_cargo: cargo, FIXTURE_CALLS: path.join(root, 'calls'),
       CARGO_TARGET_DIR: path.join(root, 'unrelated'),
       CARGO_NET_OFFLINE: '', FIXTURE_MISSING: options.missing ? '1' : '',
@@ -78,6 +78,15 @@ test('release staging isolates Cargo despite inherited development caches', t =>
   const f = fixture(t), first = f.run('release', 1), second = f.run('release', 2);
   assert.notEqual(first[0], second[0]); assert.notEqual(first[1], second[1]);
   assert.match(second[0], /stage-2\/cargo-home$/); assert.match(second[1], /stage-2\/cargo-target$/);
+});
+
+test('a new published crate can reuse compatible dependencies but never the old installation', t => {
+  const f = fixture(t), first = f.run('development', 1);
+  seedCache(first[0]);
+  const next = f.run('development', 2, { version: '3.0.37' });
+  assert.equal(next[1], first[1]);
+  assert.match(next[2], /stage-2\/runtime-install .*--version =3\.0\.37 /);
+  assert.equal(next[3], '');
 });
 
 test('changing runtime entitlements or signed-output verification invalidates the development build cache', t => {

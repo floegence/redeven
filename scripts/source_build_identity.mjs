@@ -14,7 +14,7 @@ const generatedBuildOutputs = new Set([
 
 // One in-memory identity covers committed and uncommitted build inputs.
 // Generated outputs and ignored dependencies are owned by their build steps.
-export function captureSourceBuildIdentity(root, expectedCommit) {
+export function captureSourceBuildIdentity(root, expectedCommit, { renderer = false } = {}) {
   const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: 32 * 1024 * 1024 });
   const head = git('rev-parse', 'HEAD').toString().trim();
   if (expectedCommit && git('rev-parse', `${expectedCommit}^{commit}`).toString().trim() !== head) {
@@ -23,6 +23,8 @@ export function captureSourceBuildIdentity(root, expectedCommit) {
   const files = [...new Set(git('ls-files', '--cached', '--others', '--exclude-standard', '-z')
     .toString().split('\0').filter(Boolean))].sort();
   const digest = createHash('sha256');
+  const rendererDigest = renderer && createHash('sha256');
+  let hasLink = false;
   for (const name of files) {
     if (generatedBuildOutputs.has(name)) continue;
     const file = path.join(root, name);
@@ -31,8 +33,11 @@ export function captureSourceBuildIdentity(root, expectedCommit) {
       if (error.code !== 'ENOENT') throw error;
       continue;
     }
-    digest.update(JSON.stringify(name) + '\0');
-    if (stat.isSymbolicLink()) digest.update('link\0' + readlinkSync(file));
+    const backendGo = /^(?:cmd|internal)\/.*\.go$/u.test(name) && !/\/(?:[^/]*_ui|ui|ui_src)\//u.test(name);
+    const rendererInput = rendererDigest && !backendGo;
+    const update = value => { digest.update(value); if (rendererInput) rendererDigest.update(value); };
+    update(JSON.stringify(name) + '\0');
+    if (stat.isSymbolicLink()) { hasLink = true; update('link\0' + readlinkSync(file)); }
     else if (stat.isFile()) {
       const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
       try {
@@ -40,18 +45,18 @@ export function captureSourceBuildIdentity(root, expectedCommit) {
         if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino) {
           throw new Error(`Source changed during build identity capture: ${name}`);
         }
-        digest.update(`${opened.mode & 0o111}\0${opened.size}\0`);
-        digest.update(readFileSync(fd));
+        update(`${opened.mode & 0o111}\0${opened.size}\0`);
+        update(readFileSync(fd));
       } finally {
         closeSync(fd);
       }
     } else throw new Error(`Unsupported source build input: ${name}`);
-    digest.update('\0');
+    update('\0');
   }
   if (git('rev-parse', 'HEAD').toString().trim() !== head) {
     throw new Error('Source changed during build identity capture. Restart the build from a stable checkout.');
   }
-  return { head, digest: digest.digest('hex') };
+  return { head, digest: digest.digest('hex'), ...(renderer && { renderer: hasLink ? null : rendererDigest.digest('hex') }) };
 }
 
 export function verifySourceBuildIdentity(root, expected) {

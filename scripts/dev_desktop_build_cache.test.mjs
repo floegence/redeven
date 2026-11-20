@@ -8,7 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { treeDigest, lookupBuild, recordBuild, buildInputKey, dependencyDigests, captureRustToolchain } from './dev_desktop_build_cache.mjs';
+import { treeDigest, lookupBuild, recordBuild, buildInputKey, dependencyDigests, captureRustToolchain, rendererKey, embeddedDigest, reusableComponent } from './dev_desktop_build_cache.mjs';
 import { captureSourceBuildIdentity } from './source_build_identity.mjs';
 
 function fixture(t) {
@@ -65,11 +65,43 @@ for (const target of ['desktop', 'runtime', 'mode', 'extra', 'missing', 'symlink
 test('toolchain and dependency changes miss; drift during lookup or publication fails closed', t => {
   const f = fixture(t), context = f.context();
   recordBuild(f.root, f.state, context, f.bundle);
-  assert.ok(lookupBuild(f.root, f.state, { ...context, tools: { version: 2 } }).reason);
-  assert.ok(lookupBuild(f.root, f.state, { ...context, dependencies: ['new hash'] }).reason);
+  assert.equal(lookupBuild(f.root, f.state, { ...context, tools: { version: 2 } }).reason, 'changed inputs: tools');
+  assert.equal(lookupBuild(f.root, f.state, { ...context, dependencies: ['new hash'] }).reason, 'changed inputs: dependencies');
   writeFileSync(path.join(f.root, 'input.ts'), 'concurrent edit');
   assert.throws(() => lookupBuild(f.root, f.state, context), /Source changed/);
   assert.throws(() => recordBuild(f.root, f.state, context, f.bundle), /Source changed/);
+});
+
+test('Go scratch directories are not build inputs; compiler flags remain inputs', async () => {
+  const { buildEnvironment, buildGoEnvironment } = await import('./dev_desktop_build_cache.mjs');
+  assert.deepEqual(buildEnvironment({ GOTMPDIR: '/scratch/one', GOFLAGS: '-trimpath', TMPDIR: '/scratch/two' }), { GOFLAGS: '-trimpath' });
+  assert.deepEqual(buildGoEnvironment({ GOTMPDIR: '/scratch/one', GOGCCFLAGS: 'temporary', CGO_ENABLED: '1' }), { CGO_ENABLED: '1' });
+});
+
+test('only verified renderer bytes survive a backend-only edit or commit', t => {
+  const f = fixture(t);
+  const directories = ['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist'];
+  writeFileSync(path.join(f.root, '.gitignore'), 'desktop/dist/\ninternal/**/dist/\n');
+  for (const directory of directories) {
+    mkdirSync(path.join(f.root, directory), { recursive: true });
+    writeFileSync(path.join(f.root, directory, 'index.js'), 'good');
+  }
+  const context = () => ({ ...f.context(), source: captureSourceBuildIdentity(f.root, undefined, { renderer: true }), environment: { REDEVEN_DESKTOP_BUNDLE_COMMIT: f.git('rev-parse', 'HEAD').toString().trim() } });
+  const before = context(), key = rendererKey(before);
+  recordBuild(f.root, f.state, before, f.bundle, embeddedDigest(f.root));
+  writeFileSync(path.join(f.root, 'internal/backend.go'), 'package backend');
+  f.git('add', '.'); f.git('commit', '-qm', 'backend only');
+  assert.equal(rendererKey(context()), key);
+  assert.ok(lookupBuild(f.root, f.state, context()).reason);
+  for (const stage of ['desktop', 'embeds']) assert.equal(reusableComponent(f.root, f.state, key, stage), true);
+  replaceBytesPreservingTimes(path.join(f.root, directories[1], 'index.js'), 'oops');
+  assert.equal(reusableComponent(f.root, f.state, key, 'embeds'), false);
+  assert.equal(reusableComponent(f.root, f.state, key, 'desktop'), true);
+  writeFileSync(path.join(f.root, 'input.ts'), 'UI changed');
+  assert.notEqual(rendererKey(context()), key);
+  assert.equal(reusableComponent(f.root, f.state, rendererKey(context()), 'desktop'), false);
+  assert.notEqual(rendererKey({ ...before, dependencies: ['changed'] }), key);
+  assert.notEqual(rendererKey({ ...before, environment: { VITE_SETTING: 'value' } }), key);
 });
 
 test('dependency digest checks bytes even when mtimes are restored and rejects external symlinks', t => {

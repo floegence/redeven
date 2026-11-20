@@ -217,7 +217,7 @@ if [[ "$profile" == development && -n "${REDEVEN_REDEVPLUGIN_BUILD_CACHE:-}" ]];
     process.stdout.write(h.digest("hex"));
   ' "$SCRIPT_DIR/stage_redevplugin_release_artifacts.sh" "$SCRIPT_DIR/link_redevplugin_runtime_static_pie.sh" \
     "$SCRIPT_DIR/redevplugin-runtime-entitlements.plist" "$SCRIPT_DIR/verify_redevplugin_macos_signature.py" \
-    "$expected_runtime_crate_sha" "$cargo_version" "$rustc_version" "$toolchain_identity")
+    "$cargo_version" "$rustc_version" "$toolchain_identity")
   cache_root="$REDEVEN_REDEVPLUGIN_BUILD_CACHE/$RUST_TOOLCHAIN/$rust_target/$cache_key"
   mkdir -p "$cache_root/cargo-home" "$cache_root/target"
   export CARGO_HOME="$cache_root/cargo-home"
@@ -255,7 +255,7 @@ stage_phase=build_failed
 env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS "${build_environment[@]}" \
   PATH="$toolchain_root/bin:$PATH" CARGO_HOME="$CARGO_HOME" \
   "$toolchain_cargo" install --locked --root "$install_root" \
-  --target "$rust_target" --version "=$version" redevplugin-runtime 2> >(tee "$tmpdir/build.log" >&2) || {
+  --target "$rust_target" --version "=$version" redevplugin-runtime 2>&1 | tee "$tmpdir/build.log" >&2 || {
     if LC_ALL=C grep -Eq '^error: (failed to download|download of .* failed|failed to get .* as a dependency)' "$tmpdir/build.log"; then
       echo "[redevplugin-stage:download_failed] Failed to acquire the locked Runtime sources" >&2
     else

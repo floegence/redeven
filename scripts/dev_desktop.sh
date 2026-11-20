@@ -792,17 +792,27 @@ ensure_desktop_dependencies() {
 
 prepare_instance_bundle_snapshot() {
 	local source_identity="$1"
+	local renderer_key="$2" desktop_reuse=no
 	local snapshots_root build_root working_bundle manifest_digest snapshot_root
 	snapshots_root="$DEVELOPMENT_STATE_ROOT/desktop/bundles"
 	mkdir -p "$snapshots_root"
 	build_root="$(mktemp -d "$snapshots_root/.build.XXXXXX")"
 	working_bundle="$build_root/bundle"
 	local build_status=0
+	local tasks=(--task Runtime npm run prepare:bundled-runtime)
+	if [ -n "$renderer_key" ]; then
+		desktop_reuse=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" reuse "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$renderer_key" desktop)
+	fi
+	if [ "$desktop_reuse" = yes ]; then
+		ui_pkg_log 'Reusing verified Desktop renderer build.'
+	else
+		tasks=(--task Desktop sh -ec 'rm -rf -- dist && exec npm run build' "${tasks[@]}")
+	fi
 	REDEVEN_DESKTOP_BUNDLE_OUTPUT_DIR="$working_bundle" \
 		REDEVEN_DESKTOP_BUNDLE_PROVENANCE=development_bundle \
-		node "$SCRIPT_DIR/run_parallel_builds.mjs" \
-		--task Desktop npm run build \
-		--task Runtime npm run prepare:bundled-runtime &
+		REDEVEN_DEV_RENDERER_KEY="$renderer_key" REDEVEN_DEV_FORCE_BUILD="$REBUILD" \
+		REDEVEN_DEV_EMBED_RECEIPT="$build_root/embeds.sha256" \
+		node "$SCRIPT_DIR/run_parallel_builds.mjs" "${tasks[@]}" &
 	BUILD_HELPER_PID=$!
 	wait "$BUILD_HELPER_PID" || build_status=$?
 	if [ "$SHUTDOWN_REQUESTED" -eq 1 ]; then
@@ -820,6 +830,11 @@ prepare_instance_bundle_snapshot() {
 		return 1
 	fi
 	manifest_digest="$(shasum -a 256 "$working_bundle/desktop-bundle-manifest.json" | awk '{print $1}')"
+	DEVELOPMENT_EMBED_DIGEST=''
+	if [ -f "$build_root/embeds.sha256" ]; then
+		DEVELOPMENT_EMBED_DIGEST=$(cat "$build_root/embeds.sha256")
+		rm "$build_root/embeds.sha256"
+	fi
 	snapshot_root="$snapshots_root/$manifest_digest"
 	if [ -e "$snapshot_root" ]; then
 		if ! diff -qr "$working_bundle" "$snapshot_root" >/dev/null; then
@@ -921,11 +936,15 @@ start_desktop() {
       ui_pkg_log "Reusing verified Desktop and Runtime build: $cached_bundle"
     else
       phase_start=$SECONDS
-      prepare_instance_bundle_snapshot "$source_identity"
+      local renderer_key=''
+      if [ "$REBUILD" -eq 0 ]; then
+        renderer_key=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" renderer-key "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context")
+      fi
+      prepare_instance_bundle_snapshot "$source_identity" "$renderer_key"
       ui_pkg_log "Parallel Desktop and Runtime preparation: $((SECONDS - phase_start))s"
       after_context=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" capture "$ROOT_DIR")
       node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" compare "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context" "$after_context"
-      node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" record "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$after_context" "$DEVELOPMENT_BUNDLE_ROOT"
+      node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" record "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$after_context" "$DEVELOPMENT_BUNDLE_ROOT" "$DEVELOPMENT_EMBED_DIGEST"
       cache_context="$after_context"
     fi
     DEVELOPMENT_BUILD_KEY=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" key "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context")
@@ -1144,8 +1163,9 @@ main() {
   start_desktop
 }
 
-trap 'request_shutdown INT' INT
-trap 'request_shutdown TERM' TERM
-trap cleanup_development_session EXIT
-
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  trap 'request_shutdown INT' INT
+  trap 'request_shutdown TERM' TERM
+  trap cleanup_development_session EXIT
+  main "$@"
+fi

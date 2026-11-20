@@ -388,14 +388,24 @@ bundle_from_source() {
     --check-only \
     --goos "$goos" \
     --goarch "$goarch"
+  if [[ "${REDEVEN_DESKTOP_BUNDLE_PROVENANCE:-}" == development_bundle && "${REDEVEN_ASSET_BUILD_PROFILE:-}" == development ]]; then
+    "$SCRIPT_DIR/build_assets.sh" --with-runtime "$SCRIPT_DIR/build_desktop_bundled_runtime.sh" --compile-runtime \
+      "$source_identity" "$goos" "$goarch" "$output_path" ./cmd/redeven "$version" "$commit" "$build_time"
+    return
+  fi
   "$SCRIPT_DIR/build_assets.sh"
-  node "$SCRIPT_DIR/source_build_identity.mjs" verify "$ROOT_DIR" "$source_identity"
+  compile_runtime "$source_identity" "$goos" "$goarch" "$output_path" ./cmd/redeven "$version" "$commit" "$build_time"
+}
 
-  build_go_command "$goos" "$goarch" "$output_path" ./cmd/redeven "$version" "$commit" "$build_time"
+compile_runtime() {
+  local source_identity="$1"; shift
+  node "$SCRIPT_DIR/source_build_identity.mjs" verify "$ROOT_DIR" "$source_identity"
+  build_go_command "$@"
   node "$SCRIPT_DIR/source_build_identity.mjs" verify "$ROOT_DIR" "$source_identity"
 }
 
 main() {
+  if [ "${1:-}" = --compile-runtime ]; then shift; compile_runtime "$@"; return; fi
   local goos goarch binary_name bundle_parent bundle_dir bundle_path
   local staging_parent working_bundle working_bundle_path
   local tarball_path from_archive bundle_version bundle_commit
@@ -458,7 +468,7 @@ main() {
       # Distinct outputs share read-only source/dependencies. Go still waits for
       # embedded assets inside bundle_from_source; publication waits for all.
       export SCRIPT_DIR ROOT_DIR
-      export -f bundle_from_source build_go_command stage_redevplugin_runtime ui_pkg_log ui_pkg_die
+      export -f bundle_from_source compile_runtime build_go_command stage_redevplugin_runtime ui_pkg_log ui_pkg_die
       node "$SCRIPT_DIR/run_parallel_builds.mjs" \
         --task Assets-Go bash -euc 'bundle_from_source "$@"' build "$goos" "$goarch" "$working_bundle_path" "$bundle_version" "$bundle_commit" \
         --task Plugin bash -euc 'stage_redevplugin_runtime "$@"' build "$working_bundle" "$goos" "$goarch" \

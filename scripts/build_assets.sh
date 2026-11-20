@@ -92,6 +92,12 @@ main() {
   if [ "${REDEVEN_ASSET_BUILD_PROFILE:-}" = development ]; then
     export SCRIPT_DIR ROOT_DIR
     export -f build_envapp_ui build_codeapp_ui build_okf_bundle
+    if [ "${1:-}" = --with-runtime ]; then
+      cd "$ROOT_DIR/internal/envapp/ui_src"
+      ui_pkg_ensure_dependencies "$PWD"
+      ui_pkg_run_pnpm build "$@"
+      return
+    fi
     # Each package owns separate outputs. Dependency preparation remains owned
     # by its package; Desktop was prepared before either renderer reads it.
     node "$SCRIPT_DIR/run_parallel_builds.mjs" \
@@ -110,5 +116,29 @@ main() {
   ui_pkg_log ""
   ui_pkg_log "All embedded assets built."
 }
+
+if [ "${1:-}" = --locked-embeds ]; then
+  shift
+  emit=$1; shift
+  export SCRIPT_DIR ROOT_DIR
+  export -f build_codeapp_ui build_okf_bundle
+  reuse=no
+  if [ -n "${REDEVEN_DEV_RENDERER_KEY:-}" ]; then
+    reuse=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" reuse "$ROOT_DIR" "$REDEVEN_STATE_ROOT" "$REDEVEN_DEV_RENDERER_KEY" embeds)
+  fi
+  if [ "$reuse" = yes ]; then
+    ui_pkg_log 'Reusing verified embedded renderer assets.'
+    build_okf_bundle
+  else
+    node "$SCRIPT_DIR/run_parallel_builds.mjs" \
+      --task Env-App sh -ec "$emit" \
+      --task Code-App bash -euc 'source "$SCRIPT_DIR/ui_package_common.sh"; build_codeapp_ui' \
+      --task Knowledge bash -euc 'source "$SCRIPT_DIR/ui_package_common.sh"; build_okf_bundle'
+  fi
+  if [ -n "${REDEVEN_DEV_EMBED_RECEIPT:-}" ]; then
+    node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" embeds "$ROOT_DIR" > "$REDEVEN_DEV_EMBED_RECEIPT"
+  fi
+  exec "$@"
+fi
 
 main "$@"

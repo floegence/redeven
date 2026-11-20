@@ -2,14 +2,33 @@
 """Serialize the complete Env App asset build within one checkout."""
 
 import fcntl
+import hashlib
 import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
+
+
+def check_types():
+    cache = Path("node_modules/.cache/redeven-envapp.tsbuildinfo")
+    seal = cache.with_suffix(".sha256")
+    if (os.environ.get("REDEVEN_DEV_FORCE_BUILD") == "1" or not cache.is_file()
+            or cache.is_symlink() or not seal.is_file() or seal.is_symlink()
+            or seal.read_bytes() != hashlib.sha256(cache.read_bytes()).hexdigest().encode()):
+        cache.unlink(missing_ok=True)
+    seal.unlink(missing_ok=True)
+    result = subprocess.run(["tsc", "-p", "tsconfig.json", "--incremental", "--tsBuildInfoFile", str(cache)])
+    if result.returncode == 0 and cache.is_file():
+        seal.write_text(hashlib.sha256(cache.read_bytes()).hexdigest())
+    return result.returncode
 
 
 def main():
     package_root = Path(__file__).resolve().parent.parent
     os.chdir(package_root)
+    if sys.argv[1:] == ["--check-types"]:
+        sys.exit(check_types())
     lock_path = package_root / "node_modules/.cache/redeven-envapp-build.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
@@ -28,12 +47,16 @@ def main():
     if os.environ.get("REDEVEN_ASSET_BUILD_PROFILE") == "development":
         # tsconfig.noEmit makes checking independent of Vite's output. Keep the
         # checkout lock in the supervisor until both finish or are canceled.
-        runner = package_root.parents[2] / "scripts/run_parallel_builds.mjs"
+        scripts = package_root.parents[2] / "scripts"
+        emit = "vite build && vite build --config vite.plugin-flower.config.ts && node scripts/checkInitialBuildBudget.mjs && node scripts/precompressAssets.mjs"
+        assets = ["sh", "-ec", emit]
+        if sys.argv[1:2] == ["--with-runtime"]:
+            assets = [str(scripts / "build_assets.sh"), "--locked-embeds", emit, *sys.argv[2:]]
+        runner = scripts / "run_parallel_builds.mjs"
         os.execvp("node", ["node", str(runner),
                   "--task", "Types", "sh", "-ec",
-                  "node scripts/buildHostApplicationAppearance.mjs --check && tsc -p tsconfig.json",
-                  "--task", "Assets", "sh", "-ec",
-                  "vite build && vite build --config vite.plugin-flower.config.ts && node scripts/checkInitialBuildBudget.mjs && node scripts/precompressAssets.mjs"])
+                  "node scripts/buildHostApplicationAppearance.mjs --check && exec python3 scripts/build.py --check-types",
+                  "--task", "Assets", *assets])
     os.execvp("sh", ["sh", "-ec", (
         "node scripts/buildHostApplicationAppearance.mjs --check "
         "&& tsc -p tsconfig.json && vite build && vite build --config vite.plugin-flower.config.ts "
