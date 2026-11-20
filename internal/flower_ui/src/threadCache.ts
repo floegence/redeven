@@ -572,6 +572,11 @@ function createCache(
       try { applied = entry.runtime.apply(base, update); }
       catch (error) { throw captureFlowerWindowAdmission(error, entry.runtime); }
       if (!applied) return { cache, accepted: false };
+      if (observed && owner && applied.loadedTailRevision !== undefined && applied.loadedTailRevision > (entry.view.contentRevision ?? 0)) {
+        const next = new Map(views);
+        next.set(update.thread_id, { ...entry, view: { ...entry.view, get version() { return entry.runtime!.version; }, contentRevision: applied.loadedTailRevision } });
+        return { cache: createCache(selectedId, summaries, next, clock, reads, retainedIDs), observation: applied.observation, accepted: true };
+      }
       // Indexed records publish their own affected fields. Workspace selection,
       // summaries and cache membership did not change.
       return { cache, observation: applied.observation, accepted: true };

@@ -85,6 +85,7 @@ it('continues once after an authorized settings close without reloading the work
   const { fixture, closeSettings } = mount();
   await page.getByRole('button', { name: 'View permissions', exact: true }).click();
   fixture.canOpen = true;
+  await expect.poll(() => lifetime.opened > 0 || !!document.querySelector('[data-plugin-preview-access="ready"]'), { timeout: 6000 }).toBe(true);
   expect(lifetime.opened).toBe(0);
   closeSettings();
   await expect.element(page.getByText('Preview ready', { exact: true })).toBeVisible();

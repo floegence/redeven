@@ -197,15 +197,34 @@ export function projectFlowerHistorySections(entries: readonly FlowerTimelineEnt
   const threadID = thread?.thread_id;
   const activeTurnID = thread?.current_execution?.turn_id;
   const activeStatus = thread && ['running', 'waiting_user', 'waiting_approval'].includes(thread.status);
-  const prior = new Map(previous.filter(section => section.threadID === threadID).map(section => [section.key, section]));
   const id = (entry: FlowerTimelineEntry) => classifyProcessRow(entry).turnID;
+  const result: FlowerHistorySection[] = [];
+  let start = 0;
+  const tail = previous.at(-1);
+  if (activeStatus && activeTurnID && previous.length > 1 && tail && tail.threadID === threadID
+    && tail.entries.every(entry => id(entry) === activeTurnID)) {
+    let offset = 0;
+    const prefix = previous.slice(0, -1);
+    const prefixUnchanged = prefix.every(section => section.threadID === threadID
+      && section.entries.every(entry => entry === entries[offset++]));
+    let activeEnd = offset;
+    if (prefixUnchanged) while (activeEnd < entries.length && id(entries[activeEnd]) === activeTurnID) activeEnd++;
+    if (prefixUnchanged && entries[offset]?.key === tail.entries[0].key
+      && entries.length >= offset + tail.entries.length
+      && tail.entries.every((entry, index) => entry === entries[offset + index] || entry.key === entries[offset + index].key)
+      && activeEnd === entries.length) {
+      for (const section of prefix) result.push(section);
+      previous = [tail];
+      start = offset;
+    }
+  }
+  const prior = new Map(previous.filter(section => section.threadID === threadID).map(section => [section.key, section]));
   const priorByEntry = new Map<string, string>();
   for (const section of prior.values()) for (const entry of section.entries) priorByEntry.set(entry.key, section.key);
-  const used = new Set<string>();
+  const used = new Set(result.map(section => section.key));
   const last = new Map<string, number>();
-  entries.forEach((entry, index) => { const turn = id(entry); if (turn) last.set(turn, index); });
-  const result: { key: string; threadID: string | undefined; entries: FlowerTimelineEntry[] }[] = [];
-  for (let first = 0; first < entries.length;) {
+  for (let index = start; index < entries.length; index++) { const turn = id(entries[index]); if (turn) last.set(turn, index); }
+  for (let first = start; first < entries.length;) {
     let end = first;
     // Keep every mounted partition through prepend, sealing and navigation.
     // Only the growing active turn introduces new layout boundaries; historical

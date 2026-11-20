@@ -20,7 +20,8 @@ Author previews present canonical startup availability before allocating a slot.
 The SDK selects per-surface or aggregate `action_state`, including exact missing
 startup grants; product code never derives it from manifests or error text.
 Permission review and a fresh post-review catalog read may resume a previously
-blocked preview, fenced by workspace, artifact, instance and generation. This
+blocked preview only after settings close, fenced by draft, workspace, artifact,
+instance and generation. Inventory polls for that same identity cannot end review. This
 is initial surface admission, not business-operation replay or automatic retry of
 an uncertain effect. Existing running frames survive settings navigation.
 

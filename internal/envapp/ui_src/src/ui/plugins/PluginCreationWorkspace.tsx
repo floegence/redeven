@@ -648,7 +648,10 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     undefined,
     { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
-  const previewIdentity = () => JSON.stringify([draft()?.workspace_id, snapshot()?.preview]);
+  const previewIdentity = createMemo(() => {
+    const owner = draft(), selected = snapshot()?.preview;
+    return JSON.stringify([owner?.id, owner?.workspace_id, selected?.artifact_id, selected?.plugin_instance_id, selected?.generation]);
+  });
   const previewAccess = createMemo(() => {
     const target = preview()?.target;
     const record = snapshot()?.plugins.find(item => item.plugin_instance_id === target?.pluginInstanceID);

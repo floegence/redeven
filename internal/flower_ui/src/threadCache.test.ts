@@ -743,6 +743,26 @@ describe('ThreadCache native baseline reads', () => {
     expect(detail?.version).toBe(3);
     expect(detail?.thread.messages[0].content).toBe('text!');
   });
+  it('advances loaded coverage only for newly committed complete prose at the observed tail', () => {
+    const observation = { observerID: 'reader', slot: 'root' as const, epoch: 1, revision: 2 };
+    const sealed = { ...current.items![0], live: false, canonical_ordinal: 10, created_at: new Date(8000).toISOString() };
+    const following = { id: 'tool', ordinal: 2, kind: 'tool' as const, turn_id: 'turn', run_id: 'run', canonical_ordinal: 11,
+      created_at: new Date(9000).toISOString(), activity: { item_id: 'tool', kind: 'tool', tool_name: 'read', tool_id: 'call', status: 'success' } };
+    const changes: FlowerRuntimeUpdate['items'] = [{ kind: 'replace', item_id: 'answer', item: sealed }, { kind: 'add', item_id: 'tool', item: following }];
+    const apply = (items: FlowerRuntimeUpdate['items'], hasAfter = false, revision = 2) => {
+      const source = { ...current, window: { leaf_id: 'leaf', last_item_id: 'answer', first_item_id: 'answer', has_before: true, has_after: hasAfter } };
+      const cache = createThreadCache().receiveView({ thread: thread('a', 7, 'text'), version: 2 }, { current: source, observation }).cache;
+      const next = cache.receiveUpdate({ ...update, items }, { observation: { ...observation, revision } }).cache;
+      return next.views.get('a')?.contentRevision;
+    };
+    expect(apply(changes)).toBe(8000);
+    expect(apply(changes, true)).toBe(7);
+    expect(apply(changes, false, 1)).toBe(7);
+    expect(apply(changes.slice(1))).toBe(7);
+    expect(apply([changes[0], { ...changes[1], item: { ...following, ordinal: 3 } }])).toBe(7);
+    expect(apply([{ ...changes[0], item: { ...sealed, live: true } }, changes[1]])).toBe(7);
+    expect(apply([{ ...changes[0], item: { ...sealed, body: { field: 'text', bytes: 100, preview_bytes: 4, entry_id: 'part' } } }, changes[1]])).toBe(7);
+  });
   it('buffers only demanded baselines, discards covered updates, and drains continuous successors', () => {
     let cache = createThreadCache().replaceSummary(thread('a', 1, ''));
     expect(cache.receiveUpdate(update).accepted).toBe(false);

@@ -391,6 +391,21 @@ describe('history layout sections', () => {
     } finally { slicing.mockRestore(); }
   });
 
+  it('does not reopen retained sections when the active tail extends or seals a row', () => {
+    let keyReads = 0;
+    const rows = Array.from({ length: 2400 }, (_, index) => {
+      const value = row(index);
+      return { ...value, get key() { keyReads++; return value.key; } };
+    });
+    const before = projectFlowerHistorySections(rows, active);
+    keyReads = 0;
+    const changed = [...rows.slice(0, -1), row(2399), row(2400)];
+    const after = projectFlowerHistorySections(changed, active, before);
+    expect(keyReads).toBeLessThan(100);
+    expect(after.slice(0, -2).every((section, index) => section === before[index])).toBe(true);
+    expect(after.flatMap(section => section.entries)).toEqual(changed);
+  });
+
   it('does not reread immutable section identities on structural updates', () => {
     let reads = 0;
     const rows = Array.from({ length: 2400 }, (_, i) => {

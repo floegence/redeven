@@ -6522,7 +6522,8 @@ describe('EnvAppShell environment entry affordances', () => {
       publishProtocolWaiting({ code: 'AGENT_OFFLINE', status: 503, message: 'Runtime is offline' });
       await flushAsync();
 
-      expect(host.textContent).toContain('Acme Desktop');
+      host.querySelector<HTMLButtonElement>('[data-recovery-compact] button')!.click();
+      expect(document.querySelector('[role="dialog"][aria-label="Restoring connection"] h2')?.textContent).toBe('Acme Desktop');
       expect(host.querySelector('[data-environment-runtime-trigger]')).toBeNull();
       expect(window.sessionStorage.getItem('redeven_env_public_id')).toBe('env_provider');
       expect(getEnvironmentMock).toHaveBeenCalledWith({ source: 'local', envId: 'env_local' });
@@ -6567,9 +6568,11 @@ describe('EnvAppShell environment entry affordances', () => {
         publishProtocolWaiting({ code: 'AGENT_OFFLINE', status: 503, message: 'Runtime is offline' });
         await flushAsync();
 
-        expect(host.textContent).toContain(testCase.label);
+        host.querySelector<HTMLButtonElement>('[data-recovery-compact] button')!.click();
+        const dialog = document.querySelector('[role="dialog"][aria-label="Restoring connection"]');
+        expect(dialog?.querySelector('h2')?.textContent).toBe(testCase.label);
         expect(host.querySelector('[data-environment-runtime-trigger]')).toBeNull();
-        expect(host.textContent).not.toContain('Provider');
+        expect(dialog?.textContent).not.toContain('Provider');
         expect(getEnvironmentMock).toHaveBeenCalledWith({ source: 'local', envId: 'env_local' });
         expect(getEnvironmentMock).not.toHaveBeenCalledWith({ source: 'controlplane', envId: testCase.localEnvironmentID });
         expect(getEnvironmentMock.mock.calls.every(([request]) => request?.source === 'local')).toBe(true);

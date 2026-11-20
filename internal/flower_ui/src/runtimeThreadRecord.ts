@@ -564,6 +564,23 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         nextOrder = update.item_order ? [...update.item_order.value] : [...all].sort((a, b) => a[1].item.ordinal - b[1].item.ordinal).map(([id]) => id);
         if (new Set(nextOrder).size !== all.size || nextOrder.length !== all.size || nextOrder.some(id => !all.has(id))) invalid('runtime item order is incomplete');
       }
+      let loadedTailRevision: number | undefined;
+      const previousTail = items.get(order.at(-1) ?? '')?.item;
+      if (previousTail && components.window?.leaf_id && !components.window.has_after && components.window.last_item_id === previousTail.id
+        && !update.item_order && nextOrder.length > order.length && nextOrder[order.length - 1] === previousTail.id
+        && update.items?.every(change => change.kind === 'add' || change.kind === 'replace' && change.item?.ordinal === items.get(change.item_id)?.item.ordinal)) {
+        // Only a tail interest receives added items. Within its contiguous committed suffix,
+        // the last nonempty text owns LastItemAt, not the following tool's timestamp.
+        for (let index = nextOrder.length - 1; index >= order.length - 1; index--) {
+          const record = staged.get(nextOrder[index]);
+          const item = record?.item;
+          if (!item || item.live || !item.canonical_ordinal || item.ordinal !== previousTail.ordinal + index - order.length + 1
+            || !update.run_id || item.run_id !== update.run_id || item.turn_id !== update.turn_id || item.body || record.displayText !== undefined) break;
+          if (item.kind === 'tool' && !item.text?.trim()) continue;
+          if (item.kind === 'assistant' && item.text?.trim() && !items.get(item.id)?.item.canonical_ordinal) loadedTailRevision = Date.parse(item.created_at ?? '');
+          break;
+        }
+      }
       let next: FlowerRuntimeCurrentView = {
         ...components, ...update.facts, thread_id: update.thread_id, turn_id: update.turn_id, run_id: update.run_id, view_version: update.view_version,
         turn_kind: update.facts.turn_kind, last_outcome: update.facts.last_outcome, cancellation: update.facts.cancellation,
@@ -704,7 +721,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         projectedMessages = thread.messages;
         result = thread;
       });
-      return { thread: result, changedIDs: affected, structure, observation: { ...next, items: [...staged.values()].flatMap(record => record ? [record.item] : []) } };
+      return { thread: result, changedIDs: affected, structure, loadedTailRevision, observation: { ...next, items: [...staged.values()].flatMap(record => record ? [record.item] : []) } };
     },
   };
 }
