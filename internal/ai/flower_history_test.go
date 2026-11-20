@@ -706,10 +706,12 @@ func TestFlowerHistoryBackgroundFactsExcludeBodies(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sub.Close()
-	for {
+	var routed, complete bool
+	for !routed || !complete {
 		envelope := flowerBackpressureEnvelope(t, sub)
-		if len(envelope.Summaries) == 1 && envelope.Summaries[0].ThreadID == thread.ThreadID {
-			break
+		complete = complete || envelope.BaselineComplete != nil && *envelope.BaselineComplete
+		for _, summary := range envelope.Summaries {
+			routed = routed || summary.ThreadID == thread.ThreadID
 		}
 	}
 	update := flruntime.ThreadUpdate{ThreadID: identity.ThreadID(thread.ThreadID), TurnID: "turn", RunID: "run", BaseVersion: 1, ViewVersion: 2,
@@ -726,13 +728,13 @@ func TestFlowerHistoryBackgroundFactsExcludeBodies(t *testing.T) {
 			t.Fatalf("background history leaked: %d bytes", len(frame.Data))
 		}
 		var envelope FlowerLiveStreamEnvelope
-		if err = json.Unmarshal(frame.Data, &envelope); err != nil {
+		if err := json.Unmarshal(frame.Data, &envelope); err != nil {
 			t.Fatal(err)
 		}
-		if envelope.Kind != FlowerLiveStreamThreadBatch || envelope.ThreadID != thread.ThreadID || envelope.Update == nil {
+		if envelope.Kind != FlowerLiveStreamThreadBatch || envelope.ThreadID != thread.ThreadID || envelope.Update == nil || envelope.Update.RunID != update.RunID {
 			continue
 		}
-		if !envelope.FactsOnly || len(envelope.Update.Items) != 0 {
+		if !envelope.FactsOnly || envelope.Update.ViewVersion != update.ViewVersion || len(envelope.Update.Items) != 0 {
 			t.Fatal("background update was not facts-only")
 		}
 		return
