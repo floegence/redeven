@@ -280,7 +280,7 @@ describe('field-backed activity in the product surface', () => {
     const item = (version: string) => ({ id: 'tool:turn:call', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool' as const,
       activity: { item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'normal' },
       activity_summary: { version, label: 'Inspect output', renderer: 'terminal' as const, fields } });
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', activity: 'active', run_progress: { phase: 'tool_execution' }, view_version: 1, items: [item('v1')] };
+    const current = withInspectionGroup({ thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', activity: 'active', run_progress: { phase: 'tool_execution' }, view_version: 1, items: [item('v1')] }, 'call');
     const events: FlowerLiveStreamEnvelope[] = [];
     let wake: (() => void) | undefined;
     let version = 1;
@@ -300,6 +300,7 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'terminal-fields', thread_id: seed.thread_id } });
     root.style.height = '780px';
+    await openInspectionGroup(root, 'call');
     await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="call"] [data-flower-disclosure-trigger]')));
     expect(loadActivityValue).not.toHaveBeenCalled();
     const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="call"] [data-flower-disclosure-trigger]')!;
@@ -446,13 +447,13 @@ describe('field-backed activity in the product surface', () => {
     const seed = thread({ thread_id: 'live-deferred', title: 'Live deferred output', messages: [] });
     const bytes = new TextEncoder().encode('initial output\n' + ' '.repeat(70000));
     const field = { path: '/payload/output', kind: 'string' as const, bytes: bytes.length, source_id: 'process-output', run_id: 'run' };
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'active', turn_id: 'turn', run_id: 'run',
+    const current = withInspectionGroup({ thread_id: seed.thread_id, activity: 'active', turn_id: 'turn', run_id: 'run',
       run_progress: { phase: 'tool_execution' }, view_version: 1, items: [{ id: 'tool:turn:live', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
         activity: { item_id: 'live', tool_id: 'live', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'normal' },
         activity_summary: { version: 'v1', label: 'Read live output', renderer: 'terminal', fields: [
           { path: field.path, kind: field.kind, bytes: field.bytes }, { path: '/payload/command', kind: 'string', bytes: 7 },
           { path: '/payload/process_id', kind: 'string', bytes: 7 }, { path: '/payload/operation', kind: 'string', bytes: 4 }, { path: '/payload/first_seq', kind: 'scalar', value: 1 },
-          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] };
+          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] }, 'live');
     const loadActivityValue: NonNullable<FlowerSurfaceAdapter['loadActivityValue']> = async (_thread, request) => ({
       thread_id: seed.thread_id, item_id: request.item_id, turn_id: 'turn', run_id: 'run', path: request.path,
       value: { command: 'inspect', process_id: 'process', operation: 'exec', first_seq: 1, last_seq: 3 }, text_fields: [field] });
@@ -474,6 +475,7 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'live-fields', thread_id: seed.thread_id } });
     root.style.height = '780px';
+    await openInspectionGroup(root, 'live');
     await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')));
     const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')!;
     expect(readTerminalProcess).not.toHaveBeenCalled();
@@ -506,13 +508,13 @@ describe('field-backed activity in the product surface', () => {
     const events: FlowerLiveStreamEnvelope[] = [];
     let wake: (() => void) | undefined;
     const field = { path: '/payload/output', kind: 'string' as const, bytes: bytes.length, source_id: 'process-output', run_id: 'run' };
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'active', turn_id: 'turn', run_id: 'run',
+    const current = withInspectionGroup({ thread_id: seed.thread_id, activity: 'active', turn_id: 'turn', run_id: 'run',
       run_progress: { phase: 'tool_execution' }, view_version: 1, items: [{ id: 'tool:turn:live', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
         activity: { item_id: 'live', tool_id: 'live', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'normal' },
         activity_summary: { version: 'v1', label: 'Read live output', renderer: 'terminal', fields: [
           { path: field.path, kind: field.kind, bytes: field.bytes }, { path: '/payload/command', kind: 'string', bytes: 7 },
           { path: '/payload/process_id', kind: 'string', bytes: 7 }, { path: '/payload/operation', kind: 'string', bytes: 4 }, { path: '/payload/first_seq', kind: 'scalar', value: 1 },
-          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] };
+          { path: '/payload/last_seq', kind: 'scalar', value: 3 }] } }] }, 'live');
     const loadActivityValue: NonNullable<FlowerSurfaceAdapter['loadActivityValue']> = async (_thread, request) => ({
       thread_id: seed.thread_id, item_id: request.item_id, turn_id: 'turn', run_id: 'run', path: request.path,
       value: { command: 'inspect', process_id: 'process', operation: 'exec', first_seq: 1, last_seq: completed ? 4 : 3 }, text_fields: [{ ...field, source_id: completed ? 'final-output' : field.source_id, bytes: bytes.length }] });
@@ -542,6 +544,7 @@ describe('field-backed activity in the product surface', () => {
       },
     }, { focusThreadRequest: { request_id: 'live-fields', thread_id: seed.thread_id } });
     root.style.height = '780px';
+    await openInspectionGroup(root, 'live');
     await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')));
     const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="live"] [data-flower-disclosure-trigger]')!;
     expect(readTerminalProcess).not.toHaveBeenCalled();
@@ -594,3 +597,4 @@ describe('field-backed activity in the product surface', () => {
   });
 
 });
+import { openInspectionGroup, withInspectionGroup } from './flowerToolInspection.testHarness';

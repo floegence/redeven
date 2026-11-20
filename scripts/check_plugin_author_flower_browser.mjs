@@ -144,7 +144,12 @@ try {
   await frame.locator('[data-flower-approval-action-id]').getByRole('button', { name: /^Approve/u }).first().click({ timeout: 30000 });
   await expect(page.locator('[data-plugin-flower-approval]')).toContainText('document.confirmedApply');
   await expect(frame.locator('#value')).toHaveText('browser-document-observed');
-  await page.locator('[data-plugin-flower-approve]').click();
+  await settleMotion(page.getByRole('dialog').filter({ has: page.locator('[data-plugin-flower-approval]') }));
+  const [approval] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/api/plugins/flower/approval') && response.request().method() === 'PUT'),
+    page.locator('[data-plugin-flower-approve]').click(),
+  ]);
+  assert.equal(approval.status(), 200);
   await expect(frame.locator('#value')).toHaveText('preview-approval-verified', { timeout: 30000 });
   await expect(frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status', 'running', { timeout: 30000 });
   await expect(frame.locator('.flower-chat-transcript').getByText('preview-reply-verified browser-document-observed', { exact: true })).toHaveCount(2, { timeout: 30000 });
@@ -193,22 +198,23 @@ try {
   const installedID = await installedHost.getAttribute('data-plugin-instance-id');
   assert.ok(installedID);
   const toolbarSettings = installedFrame.getByRole('button', { name: 'Flower for this plugin', exact: true });
-  const toolbarModel = installedFrame.getByRole('menuitem', { name: 'Model', exact: true });
+  const toolbarTools = installedFrame.getByRole('menuitem', { name: 'Tools', exact: true });
   const cancelPanel = page.getByRole('dialog').filter({ has: configurationPanel }).getByRole('button', { name: 'Cancel', exact: true });
   const beforeDismiss = writes.length;
   await toolbarSettings.click();
-  await configurationAction('GET', toolbarModel);
+  await expect(installedFrame.getByRole('menuitem', { name: 'Model', exact: true })).toHaveCount(0);
+  await configurationAction('GET', toolbarTools);
   await cancelPanel.click();
   await expect(configurationPanel).toHaveCount(0);
   await toolbarSettings.click();
-  await expect(toolbarModel).toBeEnabled();
+  await expect(toolbarTools).toBeEnabled();
   await expect(installedFrame.getByRole('alert')).toHaveCount(0);
   assert.equal(writes.length, beforeDismiss);
-  report.assertions.push('Dismissing model settings from the installed official Flower toolbar produces no error notification and makes no write');
+  report.assertions.push('The installed toolbar has no duplicate model picker; dismissing tool settings produces no error notification or write');
 
   const configPath = '**/api/plugins/flower/configuration?*';
   await page.route(configPath, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'fixture unavailable' }) }), { times: 1 });
-  assert.equal((await configurationAction('GET', toolbarModel)).status(), 503);
+  assert.equal((await configurationAction('GET', toolbarTools)).status(), 503);
   await expect(configurationPanel.getByRole('alert')).toBeVisible();
   await cancelPanel.click();
   await expect(installedFrame.getByRole('alert')).toContainText('Could not confirm the settings. Reopen the panel to check the current values.');

@@ -394,6 +394,7 @@ describe('Flower composer attachment browser presentation', () => {
       await waitFor(() => runtime.querySelectorAll('[data-attachment-status="staged_ready"]').length === 4);
       const lane = runtime.querySelector('.flower-attachment-lane') as HTMLElement;
       const images = [...lane.querySelectorAll<HTMLElement>('[data-attachment-kind="image"]')];
+      const idleRemoveOpacity = matchMedia('(hover: none), (pointer: coarse)').matches ? '1' : '0';
       await userEvent.hover(textarea);
       expect(images).toHaveLength(3);
       expect(lane.scrollWidth).toBeLessThanOrEqual(lane.clientWidth + 1);
@@ -408,7 +409,7 @@ describe('Flower composer attachment browser presentation', () => {
         expect(item.textContent).toBe('');
         const remove = item.querySelector<HTMLButtonElement>('.flower-attachment-actions button')!;
         expect(remove.getAttribute('aria-label')).toBe('Remove attachment');
-        expect(getComputedStyle(remove).opacity).toBe('0');
+        expect(getComputedStyle(remove).opacity).toBe(idleRemoveOpacity);
         expect(getComputedStyle(remove).cursor).toBe('pointer');
         const removeBounds = remove.getBoundingClientRect();
         expect(Math.abs(removeBounds.top - bounds.top)).toBeLessThanOrEqual(1);
@@ -423,7 +424,7 @@ describe('Flower composer attachment browser presentation', () => {
       await page.screenshot({ element: runtime.querySelector('.flower-composer')!, path: `__screenshots__/image-thumbnails-${presentation}-${surfaceWidth}-${theme}.png` });
       await userEvent.hover(images[0]);
       expect(getComputedStyle(images[0].querySelector('.flower-attachment-remove')!).opacity).toBe('1');
-      expect(getComputedStyle(file.querySelector('.flower-attachment-remove')!).opacity).toBe('0');
+      expect(getComputedStyle(file.querySelector('.flower-attachment-remove')!).opacity).toBe(idleRemoveOpacity);
       await page.screenshot({ element: runtime.querySelector('.flower-composer')!, path: `__screenshots__/attachment-hover-${presentation}-${surfaceWidth}-${theme}.png` });
       await userEvent.click(images[0].querySelector('button.flower-attachment-preview-trigger')!);
       await waitFor(() => previewStagedAttachment.mock.calls.length === 1);

@@ -141,7 +141,7 @@ func TestOllamaAutomaticTitleUsesCapabilityAndSurvivesRestart(t *testing.T) {
 				if tc.recoverFailed && turn == 0 {
 					want = flruntime.ThreadTitleStatusFailed
 				}
-				settled := nextFlowerTitleSummaryFromReader(t, summaries, summaryErrors, created.ThreadID, want)
+				settled := nextFlowerTitleSummaryFromReader(t, summaries, summaryErrors, created.ThreadID, want, int64(turn+2))
 				stopSummaryReader()
 				subscription.Close()
 				if want == flruntime.ThreadTitleStatusReady && settled.Title != "Recent agent research" {

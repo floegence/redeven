@@ -102,7 +102,7 @@ describe('Flower activity status presentation', () => {
     expect(css).not.toContain('flower-activity-running-sheen');
     const surface = fs.readFileSync(path.join(repoRoot, 'internal/flower_ui/src/FlowerSurface.tsx'), 'utf8');
     expect(surface).toContain("return livePresentationConfirmed() && (value.status === 'running' || subagentWait);");
-    expect(surface).toContain("data-floe-progress-shimmer={progressShimmer() && !revealTitle.revealing() ? 'text' : undefined}");
+    expect(surface).toMatch(/data-floe-progress-shimmer=\{progressShimmer\(\) && !\w+\.revealing\(\) \? 'text' : undefined\}/);
     expect(css).not.toContain('.flower-activity-inline-row-running .flower-activity-inline-button::before');
     expect(css).not.toContain('.flower-activity-inline-row-waiting .flower-activity-inline-button::before');
     expect(titleRule).toContain('position: relative');

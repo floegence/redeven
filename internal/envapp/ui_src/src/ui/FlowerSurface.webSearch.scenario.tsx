@@ -21,6 +21,8 @@ export async function assertWebSearchSurface() {
  const runtime=renderSurfaceWithAdapter({...adapter(true),listThreads:vi.fn(async()=>[summary]),loadThread:vi.fn(async()=>({thread:applyFlowerRuntimeCurrentView(summary,current),current}))});
  await waitFor(()=>Boolean(runtime.querySelector(`[data-thread-id="${summary.thread_id}"] button`)));
  (runtime.querySelector(`[data-thread-id="${summary.thread_id}"] button`) as HTMLButtonElement).click();
+ await waitFor(()=>Boolean(runtime.querySelector('.flower-tool-sequence-toggle[aria-expanded="false"]')));
+ runtime.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')!.click();
  await waitFor(()=>Boolean(runtime.querySelector('[data-flower-activity-item-id="opaque"]')));
  const opaque=runtime.querySelector('[data-flower-activity-item-id="opaque"]')!;
  expect(opaque.textContent).toContain('Search');

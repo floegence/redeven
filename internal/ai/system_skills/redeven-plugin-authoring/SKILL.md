@@ -101,8 +101,9 @@ For an in-plugin model and reasoning picker, use `clientRead` with
 with `preferences.patch` and `{expected_revision: prefs.revision, model_id: id,
 reasoning: {model_id: id, selection: {level}}}` in `input_json`. Omit unsupported
 controls; reread on conflict. These defaults apply to one-shot replies and new
-conversations. For a trusted panel,
-use `agent.reviewConfiguration`; cancellation is a normal exit. Verify closing
+conversations, not an already open game. Use one model picker. As an alternative
+to a custom picker, open `agent.reviewConfiguration` for the exact conversation;
+do not add a second host settings button for the same choice. Cancellation is a normal exit. Verify closing
 the panel without saving and saving separately. Never interpret a transport
 timeout as cancellation or retry an uncertain write.
 

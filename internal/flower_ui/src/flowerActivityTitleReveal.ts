@@ -8,6 +8,7 @@ import { flowerToolCallPreviewIdentity } from './toolCallPreview';
 // A bounded visual reveal, never a queue in front of incoming runtime facts.
 const MAX_REVEAL_MS = 360;
 const FRESH_WINDOW_MS = 450;
+const titleEntranceSelector = '.flower-tool-sequence-preview, .flower-activity-inline-line, .flower-thinking-toggle';
 
 export function createFlowerActivityTitleReveal(options: {
   thread: Accessor<FlowerThreadSnapshot | null | undefined>;
@@ -105,7 +106,7 @@ export function createFlowerActivityTitleReveal(options: {
     },
     reveal(key: string, node: HTMLElement, report: (revealing: boolean) => void): () => void {
       const pending = arrivals();
-      const trigger = node.closest<HTMLElement>('.flower-tool-sequence-preview, .flower-activity-inline-line, .flower-thinking-toggle') ?? node;
+      const trigger = node.closest<HTMLElement>(titleEntranceSelector) ?? node;
       const release = () => {
         // Preview promotion may bind the same call to a replacement node in
         // this update. Transfer its original timing instead of replaying it.
@@ -188,7 +189,7 @@ export function useFlowerActivityTitleReveal(key: Accessor<string>, urgent: Acce
         // Urgent outcomes expose the row and actions immediately. Its title
         // still completes the same reveal without delaying runtime facts.
         if (urgent()) {
-          const line = node.closest('.flower-activity-inline-line, .flower-thinking-toggle');
+          const line = node.closest(titleEntranceSelector);
           for (const animation of line?.getAnimations() ?? []) {
             if ((animation.effect as KeyframeEffect).getKeyframes().some(frame => 'opacity' in frame)) animation.finish();
           }

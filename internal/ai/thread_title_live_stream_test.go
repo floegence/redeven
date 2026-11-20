@@ -233,6 +233,7 @@ func nextFlowerTitleSummaryFromReader(
 	readerErrors <-chan error,
 	threadID string,
 	status flruntime.ThreadTitleStatus,
+	minimumGeneration ...int64,
 ) ThreadView {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -240,7 +241,7 @@ func nextFlowerTitleSummaryFromReader(
 	for {
 		select {
 		case summary := <-summaries:
-			if summary.ThreadID == threadID && summary.TitleStatus == string(status) {
+			if summary.ThreadID == threadID && summary.TitleStatus == string(status) && (len(minimumGeneration) == 0 || summary.TitleGeneration >= minimumGeneration[0]) {
 				return summary
 			}
 		case err := <-readerErrors:

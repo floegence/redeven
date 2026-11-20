@@ -10,6 +10,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	flstorage "github.com/floegence/floret/v7/storage"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/session"
@@ -302,6 +303,14 @@ func openFloretRuntime(ctx context.Context, storePath string, progress func(Flor
 
 func openFloretRuntimeWith(ctx context.Context, storePath string, progress func(FloretStoreStartupPhase), logger *slog.Logger, open floretRuntimeOpener, work ...func(flruntime.StartupWork)) (*floretBootstrapResult, error) {
 	host, err := openFloretHost(ctx, storePath, progress, logger, open, work...)
+	return bootstrapOpenedFloretHost(host, err)
+}
+
+func openTemporaryFloretRuntime(ctx context.Context) (*floretBootstrapResult, error) {
+	return bootstrapOpenedFloretHost(flruntime.Open(ctx, flruntime.Options{Storage: flstorage.Memory(), EnableParentEvents: true, DeferExecution: true}))
+}
+
+func bootstrapOpenedFloretHost(host *flruntime.Host, err error) (*floretBootstrapResult, error) {
 	if err != nil {
 		return nil, err
 	}

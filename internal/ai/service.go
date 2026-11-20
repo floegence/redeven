@@ -17,7 +17,6 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
-	flstorage "github.com/floegence/floret/v7/storage"
 	"github.com/floegence/redeven/internal/ai/agentplugins"
 	contextadapter "github.com/floegence/redeven/internal/ai/context/adapter"
 	contextmodel "github.com/floegence/redeven/internal/ai/context/model"
@@ -443,14 +442,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 
 	var floretBootstrap *floretBootstrapResult
 	if opts.temporaryParent != nil {
-		var host *flruntime.Host
-		host, err = flruntime.Open(ctx, flruntime.Options{Storage: flstorage.Memory(), EnableParentEvents: true, DeferExecution: true})
-		if err == nil {
-			floretBootstrap, err = configureFloretRuntime(host)
-			if err != nil {
-				err = errors.Join(err, host.Shutdown(context.Background()))
-			}
-		}
+		floretBootstrap, err = openTemporaryFloretRuntime(ctx)
 	} else {
 		var path string
 		path, err = floretThreadStorePath(opts.StateDir)

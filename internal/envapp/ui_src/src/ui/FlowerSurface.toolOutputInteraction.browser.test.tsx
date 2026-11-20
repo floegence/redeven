@@ -1,4 +1,5 @@
 import '../index.css';
+import { openInspectionGroup, withInspectionGroup } from './flowerToolInspection.testHarness';
 import './flower-feature.css';
 import { expect, it, onTestFinished } from 'vitest';
 import { commands, page } from 'vitest/browser';
@@ -12,10 +13,10 @@ it.each(['release', 'cancel', 'blur'] as const)('defers terminal output layout d
   await page.viewport(1280, 900);
   const fixture = streamingFixture(72, 20);
   const source = fixture.current();
-  fixture.replace({ ...source, run_progress: { phase: 'tool_execution' }, items: source.items?.map(item => item.id !== 'tool-0' ? item : {
+  fixture.replace(withInspectionGroup({ ...source, run_progress: { phase: 'tool_execution' }, items: source.items?.map(item => item.id !== 'tool-0' ? item : {
     ...item, activity: { ...item.activity, status: 'running', presentation: { renderer: 'terminal', label: 'Build workspace',
       payload: { operation: 'exec', command: 'build workspace', process_id: 'build-process', output: 'Build started\n', first_seq: 1, last_seq: 1 } } },
-  }) });
+  }) }, 'tool-0'));
   let reads = 0;
   let output = 'Build started\n';
   const runtime = renderSurfaceWithAdapter({ ...fixture.adapter, readTerminalProcess: async () => {
@@ -35,6 +36,7 @@ it.each(['release', 'cancel', 'blur'] as const)('defers terminal output layout d
   const section = row.closest<HTMLElement>('[data-flower-history-section]')!;
   section.scrollIntoView({ block: 'center' });
   await waitFor(() => section.dataset.flowerHistoryMounted === 'true');
+  await openInspectionGroup(runtime, 'tool-0');
   row.scrollIntoView({ block: 'center' });
   const toggle = row.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!;
   if (toggle.getAttribute('aria-expanded') !== 'true') await page.elementLocator(toggle).click();

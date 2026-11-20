@@ -386,7 +386,9 @@ it('shows a failure immediately even when it replaces a tool during its arrival'
   await waitFor(() => Boolean(title(root, 'fast')));
   push([...items, tool('fast', 'error')]);
   await waitFor(() => row(root, 'fast').dataset.flowerActivityStatus === 'error');
-  expect(getComputedStyle(title(root, 'fast')!.closest('.flower-activity-inline-line')!).opacity).toBe('1');
+  const failedTitle = title(root, 'fast')!;
+  expect(failedTitle.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })).toBe(true);
+  expect(getComputedStyle(heading(root, row(root, 'fast'))!).opacity).toBe('1');
 });
 
 it('shows new rows immediately at the tail when reduced motion is already enabled', async () => {

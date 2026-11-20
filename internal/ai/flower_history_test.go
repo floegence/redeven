@@ -695,7 +695,7 @@ func TestFlowerHistoryCommittedBaselineSurvivesCanceledWaiter(t *testing.T) {
 }
 
 func TestFlowerHistoryBackgroundFactsExcludeBodies(t *testing.T) {
-	svc := newSendTurnTestService(t)
+	svc := newSendTurnTestServiceWithActivation(t, true)
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "Background", "", "", "")
 	if err != nil {
@@ -706,7 +706,12 @@ func TestFlowerHistoryBackgroundFactsExcludeBodies(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sub.Close()
-	nextFlowerLiveStreamFrame(t, sub)
+	for {
+		envelope := flowerBackpressureEnvelope(t, sub)
+		if len(envelope.Summaries) == 1 && envelope.Summaries[0].ThreadID == thread.ThreadID {
+			break
+		}
+	}
 	update := flruntime.ThreadUpdate{ThreadID: identity.ThreadID(thread.ThreadID), TurnID: "turn", RunID: "run", BaseVersion: 1, ViewVersion: 2,
 		Facts: flruntime.ThreadRuntimeFacts{Activity: flruntime.ThreadActivityIdle}, Items: []flruntime.ThreadItemChange{{Kind: flruntime.ThreadItemAdded, ItemID: "secret", Item: &flruntime.ThreadItem{ID: "secret", TurnID: "turn", RunID: "run", Kind: flruntime.ThreadItemAssistant, Text: strings.Repeat("hidden body", 100000)}}}}
 	svc.broadcastFlowerRuntimeUpdate(meta.EndpointID, "", update)

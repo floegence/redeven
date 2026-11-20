@@ -95,7 +95,7 @@ func TestServeAIFlowerLiveStreamFlushesReadyFrameWithSafeHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = aiSvc.Close() })
-	meta := &session.Meta{EndpointID: "env_sse", UserPublicID: "user_sse", CanRead: true}
+	meta := &session.Meta{EndpointID: "env_sse", UserPublicID: "user_sse", NamespacePublicID: "namespace_sse", CanRead: true}
 	ctx, cancel := context.WithCancel(context.Background())
 	request := httptest.NewRequest(http.MethodGet, "/_redeven_proxy/api/ai/flower/stream?thread_id=thread_sse&thread_after_seq=0", nil).WithContext(ctx)
 	response := &cancelOnFlushResponseWriter{header: make(http.Header), cancel: cancel}
@@ -126,7 +126,7 @@ func TestServeAIFlowerLiveStreamRefreshesDeadlineForIdleHeartbeat(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = aiSvc.Close() })
-	meta := &session.Meta{EndpointID: "env_sse_heartbeat", UserPublicID: "user_sse_heartbeat", CanRead: true}
+	meta := &session.Meta{EndpointID: "env_sse_heartbeat", UserPublicID: "user_sse_heartbeat", NamespacePublicID: "namespace_sse_heartbeat", CanRead: true}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	request := httptest.NewRequest(http.MethodGet, "/_redeven_proxy/api/ai/flower/stream?thread_id=thread_sse_heartbeat&thread_after_seq=0", nil).WithContext(ctx)

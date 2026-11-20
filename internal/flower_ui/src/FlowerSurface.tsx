@@ -707,6 +707,7 @@ export type FlowerSurfaceProps = Readonly<{
   presentation?: 'full' | 'companion';
   /** Hide history navigation when the embedding owner provides its own selector. */
   historyNavigation?: boolean;
+  modelManagement?: boolean;
   engaged?: boolean;
   transcriptVisible?: boolean;
   companionPresenceOwner?: boolean;
@@ -14542,7 +14543,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
           <div class="flower-model-menu-footer">
             <Button class="flower-model-menu-action" size="xs" variant="ghost" icon={Refresh} loading={modelAvailabilityChecking()} onClick={() => void refreshModelSource()}>{copy().settings.dialog.catalog.refresh}</Button>
-            <Button class="flower-model-menu-action flower-model-menu-manage" size="xs" variant="ghost" icon={Settings} onClick={() => { closeModelMenu(false); openSettings(); }}>{copy().settings.dialog.catalog.manage}</Button>
+            <Show when={props.modelManagement !== false}><Button class="flower-model-menu-action flower-model-menu-manage" size="xs" variant="ghost" icon={Settings} onClick={() => { closeModelMenu(false); openSettings(); }}>{copy().settings.dialog.catalog.manage}</Button></Show>
           </div>
           {modelSourceStatusRow('menu')}
         </div>

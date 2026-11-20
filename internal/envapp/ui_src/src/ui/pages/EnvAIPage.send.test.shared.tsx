@@ -846,8 +846,14 @@ export function registerEnvAIPageSendTests() {
           expect(panel?.textContent).toContain('Retained report evidence.');
           return panel!;
         });
+        const sequence = await vi.waitFor(() => {
+          const button = inspector.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]');
+          expect(button).not.toBeNull();
+          return button!;
+        });
+        sequence.click();
         for (const [index, name] of ['report.txt', 'reference.txt'].entries()) {
-          inspector.querySelector<HTMLButtonElement>(`[data-flower-activity-item-id="file-${index}"] .flower-activity-inline-button`)!.click();
+          inspector.querySelector<HTMLButtonElement>(`[data-flower-activity-item-id="file-${index}"] button[data-flower-disclosure-trigger]`)!.click();
           await flush();
           inspector.querySelector<HTMLButtonElement>(`button[aria-label="Preview file: ${name}"]`)!.click();
           inspector.querySelector<HTMLButtonElement>(`button[aria-label="Browse folder: ${name}"]`)!.click();

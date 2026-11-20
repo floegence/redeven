@@ -101,7 +101,7 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
         setConfigurationPending(true);
         try {
           let conversationID: string | undefined;
-          if ((area === 'permissions' || area === 'computer') && currentThread()) {
+          if ((area === 'models' || area === 'permissions' || area === 'computer') && currentThread()) {
             const identity = await transport.request<PluginFlowerConversationIdentity>('read', 'thread.conversation', { thread_id: currentThread(), input: {} });
             conversationID = identity.conversation_id;
           }
@@ -120,14 +120,14 @@ export async function mount(options: CapabilityViewMount): Promise<CapabilityVie
       return <SettingsPanelContext.Provider value={settingsHost}>
         <Show when={!ended()} fallback={<div class="m-auto p-4 text-sm text-muted-foreground" role="status" data-flower-conversation-ended>{i18n().t('uiCopy.pluginFlower.conversationEnded')}</div>}>
         <FlowerSurface restoredTransportOutbox={outbox} adapter={adapter} copy={copy()} draftCoordinator={ownedCoordinator} settingsRevision={settingsRevision}
-          filesystemScopeKey={key} threadListPreferenceScope={key} presentation="full" historyNavigation={input.history}
+          filesystemScopeKey={key} threadListPreferenceScope={key} presentation="full" historyNavigation={input.history} modelManagement={false}
           focusThreadRequest={{ request_id: `mount:${input.conversation_id}`, thread_id: threadID }}
           registerDraftInsertion={capture => { captureDraft = capture; }}
           registerContextReader={read => { currentThread = () => String(read().thread_id ?? ''); }}
           notify={notice => { notifications.show({ type: notice.tone, title: notice.title ?? '', message: notice.message }); }}
           headerTrailingActions={<Dropdown trigger={<Settings class="h-4 w-4" />} triggerAriaLabel={i18n().t('uiCopy.pluginFlower.title')}
-            items={(['models', 'tools', 'skills', 'mcp', 'mcpContent', 'permissions', 'computer'] as const).map(id => ({ id, label: i18n().t(`uiCopy.pluginFlower.${id}`), disabled: configurationPending() }))}
-            onSelect={id => { if (id === 'mcpContent') { const insert = captureDraft?.(); if (insert) setMCPInsertion(() => insert); } else if (['models', 'tools', 'skills', 'mcp', 'permissions', 'computer'].includes(id)) void configure(id as 'models' | 'tools' | 'skills' | 'mcp' | 'permissions' | 'computer'); }} />}
+            items={(['tools', 'skills', 'mcp', 'mcpContent', 'permissions', 'computer'] as const).map(id => ({ id, label: i18n().t(`uiCopy.pluginFlower.${id}`), disabled: configurationPending() }))}
+            onSelect={id => { if (id === 'mcpContent') { const insert = captureDraft?.(); if (insert) setMCPInsertion(() => insert); } else if (['tools', 'skills', 'mcp', 'permissions', 'computer'].includes(id)) void configure(id as 'tools' | 'skills' | 'mcp' | 'permissions' | 'computer'); }} />}
         />
         <Show when={mcpInsertion()}>{insert => <MCPContentDialog transport={transport} t={key => i18n().t(key as EnvAppTranslationKey)} onClose={() => setMCPInsertion(undefined)} onInsert={input => {
           insert()(input);

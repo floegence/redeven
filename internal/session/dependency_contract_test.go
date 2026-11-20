@@ -25,9 +25,9 @@ const (
 	flowersecGoVersion   = "v5.12.0"
 	flowersecCorePackage = "@floegence/flowersec-core"
 	flowersecCoreVersion = "5.12.0"
-	floeWebappVersion    = "0.101.44"
+	floeWebappVersion    = "0.103.0"
 	floeEnvCoreVersion   = floeWebappVersion
-	floretVersion        = "v7.120.0"
+	floretVersion        = "v7.120.2"
 )
 
 var flowersecNPMPackages = []string{
@@ -658,7 +658,7 @@ func TestFlowerDocumentationMatchesPublishedFloretBoundaries(t *testing.T) {
 		filepath.Join("okf", "ui", "flower-live-timeline.md"): {
 			"one workspace stream",
 			"Broken sequence/authority invalidates.",
-			"Viewer/current-only events prove no coverage.",
+			"Viewer/current events prove no coverage.",
 		},
 		filepath.Join("internal", "runtimeservice", "compatibility_contract.json"): {
 			"Published Floret v7.18.2",

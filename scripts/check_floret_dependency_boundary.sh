@@ -85,7 +85,8 @@ require_source internal/ai/floret_runtime.go 'flruntime.WithAgentGoals()'
 if rg -n --glob '*.go' --glob '!**/*_test.go' 'WithAgentManualCompactions|ManualCompactionSource|flowerManualCompactionSource' internal/ai; then
   fail "Redeven must use independent compaction instead of ordinary-turn manual sources"
 fi
-require_source internal/ai/stop_thread.go 'typed.Cancel'
+require_source internal/ai/stop_thread.go 'flruntime.ThreadCommandService'
+require_source internal/ai/stop_thread.go 'commands.CancelAck(ctx, flruntime.CancelInput{'
 require_source internal/ai/queue.go 'flruntime.ThreadQueueController'
 require_source internal/ai/queue.go 'flruntime.ThreadSteeringController'
 require_source internal/ai/queue.go 'controller.SteerQueued'

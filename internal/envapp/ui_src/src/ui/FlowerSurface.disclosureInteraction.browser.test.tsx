@@ -1,4 +1,5 @@
 import '../index.css';
+import { openInspectionGroup, withInspectionGroup } from './flowerToolInspection.testHarness';
 import './flower-feature.css';
 
 import { commands, page, userEvent } from 'vitest/browser';
@@ -236,8 +237,8 @@ describe('Activity disclosure interaction', () => {
     const early = activityItem({ item_id: 'early', tool_id: 'early', tool_name: 'skill_use', renderer: 'structured', label: 'diagnostic-guide', status: 'running', payload: {} });
     const file = activityItem({ item_id: 'file', tool_id: 'file', tool_name: 'file_read', renderer: 'file', label: 'Read project guide', status: 'error', payload: { operation: 'read', display_name: 'README.md', error: { message: 'Access denied' } } });
     const { runtime, live } = await mount([write(), early, file]);
-    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'terminal-activity', current: currentFor([write(), early, file], 2) });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'terminal-activity', current: withInspectionGroup(currentFor([write(), early, file], 2), 'early') });
+    await openInspectionGroup(runtime, 'early');
     const button = toggleFor(runtime, 'early');
     expect(button.tagName).toBe('BUTTON');
     button.focus();
@@ -249,13 +250,13 @@ describe('Activity disclosure interaction', () => {
     await waitFor(() => rowFor(runtime, 'file').textContent?.includes('Access denied') === true);
     await userEvent.click(toggleFor(runtime, 'file'));
     const ready = { ...early, status: 'success' as const, payload: { operation: 'skill_use', rows: [{ title: 'Guide loaded', content: 'Ready for diagnostics', format: 'text' }] } };
-    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'terminal-activity', current: currentFor([write(), ready, file], 3) });
+    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'terminal-activity', current: withInspectionGroup(currentFor([write(), ready, file], 3), 'early') });
     await waitFor(() => rowFor(runtime, 'early').textContent?.includes('Ready for diagnostics') === true);
     expect(toggleFor(runtime, 'early')).toBe(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');
     await userEvent.click(button);
     const failed = { ...ready, status: 'error' as const, payload: { error: { message: 'Guide refresh failed' } } };
-    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'terminal-activity', current: currentFor([write(), failed, file], 4) });
+    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'terminal-activity', current: withInspectionGroup(currentFor([write(), failed, file], 4), 'early') });
     await waitFor(() => rowFor(runtime, 'early').getAttribute('data-flower-activity-status') === 'error');
     expect(toggleFor(runtime, 'early')).toBe(button);
     expect(button.getAttribute('aria-expanded')).toBe('false');
@@ -323,7 +324,7 @@ describe('Activity disclosure interaction', () => {
     const items = Array.from({ length: 24 }, (_, index) => activityItem({
       ...read(), item_id: `child-read-${index}`, tool_id: `child-read-${index}`, status: 'running', label: `Inspect child diagnostic ${index}`,
     }));
-    const childCurrent = (rows: typeof items, version: number) => ({ ...currentFor(rows, version), thread_id: child.thread_id });
+    const childCurrent = (rows: typeof items, version: number) => withInspectionGroup({ ...currentFor(rows, version), thread_id: child.thread_id }, 'child-read-23');
     const live = stream(parent);
     const runtime = renderSurfaceWithAdapter({
       ...adapter(true), listThreads: vi.fn(async () => [parent]),
@@ -343,6 +344,7 @@ describe('Activity disclosure interaction', () => {
     const detail = document.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]')!;
     const floatingWindow = detail.closest<HTMLElement>('[data-floe-geometry-surface="floating-window"]')!;
     await waitFor(() => floatingWindow.dataset.floatingPresence === 'open');
+    await openInspectionGroup(detail, 'child-read-23');
     const title = toggleFor(detail, 'child-read-23');
     const parentViewport = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
     const beforeParent = parentViewport.scrollTop;

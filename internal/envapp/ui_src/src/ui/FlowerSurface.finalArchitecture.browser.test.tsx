@@ -36,7 +36,9 @@ import {
 function controlledWorkspaceStream(initial: readonly FlowerLiveStreamEnvelope[]) {
   const queued = [...initial];
   let wake: (() => void) | undefined;
+  let drain: (() => void) | undefined;
   return {
+    drained: () => queued.length ? new Promise<void>(resolve => { drain = resolve; }) : Promise.resolve(),
     push(value: FlowerLiveStreamEnvelope) {
       queued.push(value);
       wake?.();
@@ -47,6 +49,7 @@ function controlledWorkspaceStream(initial: readonly FlowerLiveStreamEnvelope[])
         const value = queued.shift();
         if (value) {
           yield value;
+          if (!queued.length) { drain?.(); drain = undefined; }
           continue;
         }
         await new Promise<void>((resolve) => {
@@ -354,7 +357,7 @@ describe('Flower final thread cache and workspace transport', () => {
     const surfaceAdapter = adapter(true);
     const firstDetail = deferred<FlowerSubagentDetail>();
     let parentDetailVersion = 1;
-    const runningChildCurrent = (viewVersion: number, output: string): FlowerRuntimeCurrentView => ({
+    const runningChildCurrent = (viewVersion: number, output: string): FlowerRuntimeCurrentView => withInspectionGroup({
       thread_id: child.thread_id,
       view_version: viewVersion,
       activity: 'active',
@@ -393,7 +396,7 @@ describe('Flower final thread cache and workspace transport', () => {
           },
         }] : []),
       ],
-    });
+    }, 'child-tool-live');
     const loadSubagentDetail = vi.fn()
       .mockImplementationOnce(async () => firstDetail.promise)
       .mockResolvedValue(subagentDetail({
@@ -499,6 +502,7 @@ describe('Flower final thread cache and workspace transport', () => {
     });
     await waitFor(() => Boolean(detail.querySelector('[data-flower-activity-item-id="child-tool-live"]')));
     const runningToolRow = detail.querySelector('[data-flower-activity-item-id="child-tool-live"]') as HTMLElement;
+    await openInspectionGroup(detail, 'child-tool-live');
     const runningToolButton = runningToolRow.querySelector('.flower-activity-inline-button') as HTMLElement;
     const runningToolTitle = runningToolRow.querySelector('.flower-activity-inline-title') as HTMLElement;
     expect(getComputedStyle(runningToolButton).boxShadow).toBe('none');
@@ -554,6 +558,7 @@ describe('Flower final thread cache and workspace transport', () => {
       expect(detail.querySelector('.flower-activity-terminal-output')).toBe(terminalViewport);
       expect(runningToolButton.getAttribute('aria-expanded')).toBe('true');
     }
+    await stream.drained();
     await waitFor(() => terminalViewport?.textContent?.includes('stream chunk 301') === true);
     await waitFor(() => runningToolRow.dataset.state === 'open');
     expect(detail.querySelector('[data-flower-activity-item-id="child-tool-live"]')).toBe(runningToolRow);
@@ -1596,7 +1601,7 @@ describe('Flower final thread cache and workspace transport', () => {
   it('shows the running command before output and preserves manual disclosure when it fails', async () => {
     const threadID = 'thread-live-command-presentation';
     const activeThread = thread({ thread_id: threadID, status: 'running', active_run_id: 'run-live-command' });
-    const current = (version: number, status: 'running' | 'error', output = ''): FlowerRuntimeCurrentView => ({
+    const current = (version: number, status: 'running' | 'error', output = ''): FlowerRuntimeCurrentView => withInspectionGroup({
       ...runtimeCurrentView(activeThread, version),
       turn_id: 'turn-live-command',
       items: [{
@@ -1607,13 +1612,14 @@ describe('Flower final thread cache and workspace transport', () => {
           presentation: { label: 'Inspect environment status', renderer: 'terminal', payload: { operation: 'exec', command: 'printf READY', output, ...(status === 'error' ? { exit_code: 1, error: { message: 'Diagnostic failed' } } : {}) } },
         },
       }],
-    });
+    }, 'tool-live-command');
     const stream = controlledWorkspaceStream([{ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [activeThread] }]);
     const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: vi.fn(async () => [activeThread]), loadThread: vi.fn(async () => ({ thread: applyFlowerRuntimeCurrentView(activeThread, current(1, 'running')), current: current(1, 'running') })), connectLiveStream: stream.connect });
     await waitFor(() => Boolean(runtime.querySelector(`[data-thread-id="${threadID}"] button`)));
     (runtime.querySelector(`[data-thread-id="${threadID}"] button`) as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('[data-flower-activity-item-id="tool-live-command"]')));
     const row = runtime.querySelector<HTMLElement>('[data-flower-activity-item-id="tool-live-command"]')!;
+    await openInspectionGroup(runtime, 'tool-live-command');
     const toggle = row.querySelector<HTMLButtonElement>('button.flower-activity-inline-button')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(row.textContent).toContain('Inspect environment status');
@@ -2304,3 +2310,4 @@ describe('Flower final thread cache and workspace transport', () => {
     await waitFor(() => retryThread.mock.calls.length === 1);
   });
 });
+import { openInspectionGroup, withInspectionGroup } from './flowerToolInspection.testHarness';

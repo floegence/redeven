@@ -52,7 +52,7 @@ func (g *Server) handleExtensionAPI(w http.ResponseWriter, r *http.Request) bool
 	if release != nil {
 		defer release()
 	}
-	if err != nil || svc == nil {
+	if err != nil || svc == nil || ctx == nil || release == nil {
 		g.requireAIService(w, nil)
 		return true
 	}

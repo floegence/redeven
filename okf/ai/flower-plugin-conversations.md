@@ -27,7 +27,7 @@ Use `binding.describe`/`preferences.patch` for local picker. `agent.reviewConfig
 
 ## Isolation and lifetime
 
-A custom UI can offer one role picker without also presenting host model review. `binding.describe.default_model_id` identifies the model used without a preference override. An explicitly empty model ID in a binding preference patch clears the override; omission leaves it unchanged. Resolve fresh preferences for the next conversation, not retroactively for an existing turn.
+A custom UI offers one role picker without duplicating it with host model review. The official embedded view selects the current conversation's model in its composer. Its settings menu controls tools and access, not a second model default or provider management. A plugin opening trusted model review for an existing conversation supplies its exact identity. `binding.describe.default_model_id` identifies the model used without a preference override. An explicitly empty model ID in a binding preference patch clears the override; omission leaves it unchanged. Resolve fresh preferences for the next conversation, not retroactively for an existing turn.
 
 `pluginflower` owns immutable membership, drafts/outbox and lifecycle receipts, not messages. Bind before visibility. Ordinary list/search/direct/history/event/file/computer/orphan paths exclude plugin roots and descendants. Guessed IDs confer no access.
 

@@ -496,6 +496,17 @@ func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
 
 // Browser acceptance keeps model output deterministic while using the real
 // product authoring UI, published bridge/SDK, native dispatcher and Flower view.
+func TestInstalledFlowerModelBrowser(t *testing.T) {
+	if os.Getenv("REDEVEN_AUTHOR_FLOWER_BROWSER") != "1" {
+		t.Skip("explicit browser qualification")
+	}
+	reports := t.TempDir()
+	ui := buildPluginFlowerBrowser(t, t.Context(), reports)
+	fixture := authorConversationFixture(t, config.AIProvider{ID: "fixture", Type: "deepseek", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}, {ModelName: "deepseek-v4-pro"}}}, ui)
+	draft, ctx, _, _ := stageAuthorConversation(t, fixture, "installed-model")
+	qualifyGeneratedAuthorBrowser(t, ctx, fixture.integration, fixture.service, fixture.meta, draft.WorkspaceID, fixture.installed, true, reports, "scripts/check_plugin_installed_model.mjs")
+}
+
 func TestAuthorFlowerBrowser(t *testing.T) {
 	if os.Getenv("REDEVEN_AUTHOR_FLOWER_BROWSER") != "1" {
 		t.Skip("explicit browser qualification")

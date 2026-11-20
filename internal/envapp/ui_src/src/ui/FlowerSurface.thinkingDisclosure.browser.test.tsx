@@ -221,6 +221,8 @@ it.each([
   expect(toggle(root).querySelector('.flower-activity-inline-duration')?.textContent).toBeTruthy();
   expect(Boolean(disclosure(root).querySelector('.flower-thinking-content'))).toBe(view === 'expanded');
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const sequence = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]');
+  if (sequence) await userEvent.click(sequence);
   toggle(root).focus();
   if (view === 'collapsed') await userEvent.keyboard('{Enter}');
   expect(disclosure(root).dataset.flowerThinkingView).toBe('expanded');
