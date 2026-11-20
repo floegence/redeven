@@ -172,7 +172,7 @@ const pluginPanelState = vi.hoisted(() => ({
 }));
 const pluginCenterViewState = vi.hoisted(() => ({
   lastProps: null as any,
-  renderActual: false,
+  renderActual: undefined as typeof import('./plugins/PluginCenterView').PluginCenterView | undefined,
 }));
 const uiFirstSelectionState = vi.hoisted(() => ({
   useActual: false,
@@ -1078,12 +1078,11 @@ vi.mock('./plugins/PluginPanel', async (importActual) => {
   },
   };
 });
-vi.mock('./plugins/PluginCenterView', async () => {
-  const actual = await vi.importActual<typeof import('./plugins/PluginCenterView')>('./plugins/PluginCenterView');
+vi.mock('./plugins/PluginCenterView', () => {
   return {
   PluginCenterView: (props: any) => {
     pluginCenterViewState.lastProps = props;
-    if (pluginCenterViewState.renderActual) return actual.PluginCenterView(props);
+    if (pluginCenterViewState.renderActual) return pluginCenterViewState.renderActual(props);
     let rootRef: HTMLElement | undefined;
     createEffect(() => {
       if (props.visible === false || !(props.focusRequest > 0)) return;
@@ -1722,7 +1721,7 @@ beforeEach(async () => {
   pluginPanelState.activeInstances = 0;
   pluginPanelState.maxActiveInstances = 0;
   pluginCenterViewState.lastProps = null;
-  pluginCenterViewState.renderActual = false;
+  pluginCenterViewState.renderActual = undefined;
   uiFirstSelectionState.useActual = false;
   pluginPlatformMocks.createRedevenPluginPlatform.mockClear();
   pluginPlatformMocks.createPluginSurfacePlacementCoordinator.mockClear();
@@ -2853,7 +2852,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
   it('replaces a successful empty inventory when Plugin Center refresh discovers installed plugins', async () => {
     pluginPanelState.renderActual = true;
-    pluginCenterViewState.renderActual = true;
+    pluginCenterViewState.renderActual = (await vi.importActual<typeof import('./plugins/PluginCenterView')>('./plugins/PluginCenterView')).PluginCenterView;
     uiFirstSelectionState.useActual = true;
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -2889,7 +2888,7 @@ describe('EnvAppShell environment entry affordances', () => {
   it('refreshes installed inventory even when the market refresh is unavailable', async () => {
     pluginLifecycleMocks.refreshMarketCatalog.mockRejectedValue(new Error('Market offline'));
     pluginPanelState.renderActual = true;
-    pluginCenterViewState.renderActual = true;
+    pluginCenterViewState.renderActual = (await vi.importActual<typeof import('./plugins/PluginCenterView')>('./plugins/PluginCenterView')).PluginCenterView;
     uiFirstSelectionState.useActual = true;
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
