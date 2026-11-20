@@ -79,7 +79,7 @@ export function FilePreviewPanel(props: FilePreviewPanelProps) {
 
   return (
     <>
-      <div class={cn('redeven-file-preview-panel', props.surface === 'window' ? 'redeven-file-preview-surface-window' : redevenSurfaceRoleClass('main'), 'flex h-full min-h-0 flex-col overflow-hidden')}>
+      <div class={cn('redeven-file-preview-panel', redevenSurfaceRoleClass('main'), 'flex h-full min-h-0 flex-col overflow-hidden')}>
         <div class="min-h-0 flex-1 overflow-hidden">
           <FilePreviewContent
             surface={props.surface}

@@ -76,7 +76,7 @@ function StaticTextPreviewPane(props: StaticTextPreviewPaneProps) {
         ref={setContent}
         tabIndex={0}
         {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS}
-        class="min-h-0 flex-1 overflow-auto font-mono text-xs leading-5 text-foreground"
+        class="redeven-reading-surface min-h-0 flex-1 overflow-auto font-mono text-xs leading-5"
       >
         <table class="min-w-full border-collapse">
           <tbody>
@@ -207,7 +207,7 @@ export function TextFilePreviewPane(props: TextFilePreviewPaneProps) {
   });
 
   return (
-    <div class={`relative flex h-full min-h-0 flex-col overflow-hidden${props.surface === 'window' ? ' redeven-file-preview-surface-window' : ''}`}
+    <div class="relative flex h-full min-h-0 flex-col overflow-hidden"
       onKeyDown={event => { if (props.active !== false) handlePreviewSearchShortcut(event); }}>
       <Show when={shouldUseMonaco() && !hostedSearch}>
           <Button class="redeven-preview-search-trigger" size="sm" variant="ghost" data-redeven-preview-find aria-label={i18n.t('filePreview.findInFile')} title={i18n.t('filePreview.findInFile')} disabled={!editorApi()} onClick={find}><Search class="size-3.5" /></Button>

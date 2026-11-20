@@ -8,14 +8,12 @@ import {
   onCleanup,
   untrack,
 } from 'solid-js';
-import { cn } from '@floegence/floe-webapp-core';
 import { Button, createTextSearch } from '@floegence/floe-webapp-core/ui';
 import { FilePreviewSearchOverlay, registerFilePreviewSearch } from './FilePreviewSearch';
 import { usePreviewSearchLabels } from './previewSearchLabels';
 import { PptxDocumentSurface, type PptxSearchResult } from '@floegence/floe-webapp-core/pptx';
 import { useI18n } from '../i18n';
 import { RedevenLoadingCurtain } from '../primitives/RedevenLoadingCurtain';
-import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchTextSelectionSurface';
 import { FilePreviewErrorState } from './FilePreviewErrorState';
 import { FilePreviewZoomControls } from './FilePreviewZoomControls';
@@ -279,12 +277,7 @@ export function PptxPreviewPane(props: PptxPreviewPaneProps) {
   return (
     <div
       onKeyDown={search.onKeyDown}
-      class={cn(
-        'relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden',
-        props.surface === 'window'
-          ? 'redeven-file-preview-surface-window'
-          : redevenSurfaceRoleClass('main')
-      )}
+      class="redeven-file-preview-canvas relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
     >
       <FilePreviewSearchOverlay search={search} labels={labels} />
       <Show when={document()?.hasExternalLinks || incomplete()}>

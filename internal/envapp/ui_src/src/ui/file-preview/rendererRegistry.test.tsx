@@ -175,7 +175,7 @@ describe('Redeven file preview renderer registry', () => {
     expect(audio?.getAttribute('src')).toBe('/_redeven_proxy/api/fs/file?path=%2Fworkspace%2Faudio.mp3');
   });
 
-  it('forwards the window surface to every product-owned renderer', () => {
+  it('uses a flat canvas around media and spreadsheet renderers', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
@@ -188,6 +188,6 @@ describe('Redeven file preview renderer registry', () => {
       </>
     ), host);
 
-    expect(host.querySelectorAll('.redeven-file-preview-surface-window')).toHaveLength(4);
+    expect(host.querySelectorAll('.redeven-file-preview-canvas')).toHaveLength(4);
   });
 });

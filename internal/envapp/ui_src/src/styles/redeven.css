@@ -1352,15 +1352,28 @@ html.dark .git-changes-table-pending {
   background: var(--redeven-surface-main) !important;
 }
 
-/* Floating file previews use Floe's published window material as their local
-   reading surface. Product-owned content inherits the same semantic palette;
-   embedded document pages, media, and editor canvases retain their own colors. */
-.redeven-file-preview-surface-window {
+:root, .redeven-theme-preview__stage {
+  --redeven-reading-background: var(--theme-part-file-preview-background, var(--background));
+  --redeven-reading-foreground: var(--theme-part-file-preview-foreground, var(--foreground));
+}
+
+.redeven-file-preview-canvas {
+  background: var(--redeven-reading-background);
+}
+
+.redeven-reading-surface {
+  --background: var(--redeven-reading-background);
+  --foreground: var(--redeven-reading-foreground);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.redeven-file-browser-surface-window {
   background: var(--floe-window-background, var(--background));
   color: var(--floe-window-foreground, var(--foreground));
 }
 
-:root[data-floe-surface-style='soft-neumorphic'] .redeven-file-preview-surface-window {
+:root[data-floe-surface-style='soft-neumorphic'] .redeven-file-browser-surface-window {
   --background: var(--floe-window-background);
   --foreground: var(--floe-window-foreground);
   --card: color-mix(in srgb, var(--floe-window-background) 92%, var(--floe-window-foreground) 8%);

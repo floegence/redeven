@@ -38,7 +38,7 @@ export function FileBrowserSurfaceHost() {
       defaultSize={{ width: 760, height: 580 }}
       minSize={{ width: 420, height: 320 }}
     >
-      <div class="redeven-file-preview-surface-window h-full min-h-0 overflow-hidden">
+      <div class="redeven-file-browser-surface-window h-full min-h-0 overflow-hidden">
         <Show when={presentation()} keyed>
           {(browser) => (
             <FlowerContextSource id="files:window" pageID="files" pageName={presentation()?.title ?? DEFAULT_FILE_BROWSER_SURFACE_TITLE} mode="overlay" selected={fileBrowserSurface.controller.open()}>

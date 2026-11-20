@@ -128,7 +128,7 @@ export function MarkdownPreviewPane(props: MarkdownPreviewPaneProps) {
   );
 
   return (
-    <div class={`relative flex h-full min-h-0 flex-col overflow-hidden${props.surface === 'window' ? ' redeven-file-preview-surface-window' : ''}`}
+    <div class="relative flex h-full min-h-0 flex-col overflow-hidden"
       onKeyDown={event => { if (props.active !== false) handlePreviewSearchShortcut(event); }}>
       <Show when={props.editing && !monacoFailed() && !hostedSearch}>
           <Button class="redeven-preview-search-trigger" size="sm" variant="ghost" data-redeven-preview-find aria-label={i18n.t('filePreview.findInFile')} title={i18n.t('filePreview.findInFile')} disabled={!editorApi()} onClick={find}><Search class="size-3.5" /></Button>

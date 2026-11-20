@@ -570,9 +570,8 @@
   background: var(--selection-code-bg);
 }
 
-/* Raised dark windows need lighter heading ink than the shell reading area. */
 @media (forced-colors: none) {
-  :root.dark .file-markdown-body {
+  :is(:root.dark, [data-reading-mode='dark']) .file-markdown-body:not([data-reading-mode='light'] *) {
     --fm-heading-ink: oklch(from var(--fm-heading-accent) max(l, 0.86) c h);
   }
 }

@@ -1,5 +1,4 @@
 import { Show, createEffect, createSignal, on, untrack } from 'solid-js';
-import { cn } from '@floegence/floe-webapp-core';
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import type { FilePreviewDescriptor, FilePreviewSurface } from '../utils/filePreview';
 import { useI18n } from '../i18n';
@@ -43,7 +42,7 @@ export function ImagePreviewPane(props: ImagePreviewPaneProps) {
   const width = () => (naturalSize()?.width ?? 0) * (zoom.scale() ?? 0);
   const height = () => (naturalSize()?.height ?? 0) * (zoom.scale() ?? 0);
   return (
-    <div class={cn('relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden', props.surface === 'window' ? 'redeven-file-preview-surface-window' : 'bg-muted/20')}>
+    <div class="redeven-file-preview-canvas relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
       <FilePreviewZoomControls zoom={zoom} kind="Image" />
       <div ref={setViewport} {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} onWheel={handleWheel} onKeyDown={handleKeyDown}
         class="image-preview-viewport relative min-h-0 min-w-0 flex-1 overflow-auto p-3 [overflow-anchor:none]" tabindex="0" role="region" aria-label={i18n.t('uiCopy.preview.imageViewport')}>

@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Desktop shell theme state
 tags: [desktop, themes, ui, electron]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Runtime stores both private libraries, including unused documents. The shell sec
 
 Portable v2 documents include mode, semantic colors/references, editor rules, shadows, terminal overrides and features. Export independent bytes with no installation/base identity; import new ID, edit same ID. Atomically validate/upgrade v1 without inheriting preset-ID effects; failure preserves originals. Built-ins seed text role references; custom colors remain independent. Explicit terminal theme overrides shell terminal role; system forced colors win.
 
-Studio isolates draft, previews resolved roles and saves for its mode without switching system mode. One role declaration serves storage, studio and Flower. Reader/settings/chart roles can override semantic defaults independently. Preview Workbench/Flower/editor/terminal in place; clicking an element opens its field. Narrow stacks, wide pairs, one footer. Native chrome uses the same preview foreground/background.
+Studio isolates draft, previews resolved roles and saves for its mode without switching system mode. One role declaration serves storage, studio and Flower. Reader/settings/chart roles can override semantic defaults independently. Preview Workbench, Flower, editor, terminal and [file reading colors](../ui/file-preview-viewport-and-rendering.md) in place. The file scene renders a localized Markdown sample; its background and text swatches open their respective fields. Narrow stacks, wide pairs, one footer. Native chrome uses the same shell foreground/background.
 
 Design with Flower attaches source, schema, role guide and commands using default cwd, no directory picker. Cancel/failed admission preserves draft; success closes Settings and opens the returned thread. `theme import FILE --request ID` stages one validated scratch document; only requesting live client observes completion, validates matching bytes and installs once. CLI acceptance is not install confirmation. No Downloads, file presentation or preference-store write. Plain `theme import FILE` validates; opening a file does not install.
 

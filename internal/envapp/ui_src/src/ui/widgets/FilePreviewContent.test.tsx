@@ -63,14 +63,14 @@ describe('FilePreviewContent', () => {
 
     render(() => <FilePreviewContent {...baseProps} />, host);
     expect(host.querySelector('[data-testid="markdown-preview-pane"]')?.getAttribute('data-surface')).toBe('main');
-    expect(host.querySelector('.redeven-surface-main')).toBeTruthy();
+    expect(host.querySelector('.redeven-file-preview-canvas')).toBeTruthy();
 
     document.body.innerHTML = '';
     const windowHost = document.createElement('div');
     document.body.appendChild(windowHost);
     render(() => <FilePreviewContent {...baseProps} surface="window" />, windowHost);
     expect(windowHost.querySelector('[data-testid="markdown-preview-pane"]')?.getAttribute('data-surface')).toBe('window');
-    expect(windowHost.querySelector('.redeven-file-preview-surface-window')).toBeTruthy();
+    expect(windowHost.querySelector('.redeven-file-preview-canvas')).toBeTruthy();
   });
 
   it('renders the path copy icon inline and briefly shows the copied state', async () => {

@@ -39,7 +39,7 @@ describe('file preview wiring', () => {
     expect(rendererRegistrySrc).toMatch(/<DocxPreviewPane[^\n]+bytes=\{props.bytes\} surface=\{props.surface\}/);
     expect(rendererRegistrySrc).toMatch(/<PdfPreviewPane[^\n]+bytes=\{props.bytes\} surface=\{props.surface\} editing=\{props.editing\}/);
     expect(rendererRegistrySrc).toContain('surface={props.surface} />');
-    expect(rendererRegistrySrc).toContain('redeven-file-preview-surface-window');
+    expect(rendererRegistrySrc).toContain('redeven-file-preview-canvas');
     expect(rendererRegistrySrc).toContain('<TextFilePreviewPane');
     expect(contentSrc).not.toContain('<iframe src={props.objectUrl}');
     expect(docxPaneSrc).toContain("import('docx-preview')");

@@ -170,6 +170,10 @@ it.each(builtInShellThemePresets)('keeps the actual floating preview readable in
   await vi.waitFor(() => expect(document.querySelector('pre.fm-code-block-shiki')).toBeTruthy());
   const body = document.querySelector<HTMLElement>('.file-markdown-body')!;
   const background = getComputedStyle(body).backgroundColor;
+  const main = document.createElement('div');
+  main.className = 'redeven-surface-main';
+  host.append(main);
+  expect(background).toBe(getComputedStyle(main).backgroundColor);
   const { contrast } = colors();
   for (const selector of ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p strong', 'p em', 'a.fm-link', '.fm-frontmatter-value']) {
     expect.soft(contrast(getComputedStyle(body.querySelector(selector)!).color, background), preset.name + ': floating ' + selector).toBeGreaterThanOrEqual(4.5);
@@ -191,6 +195,27 @@ it.each(builtInShellThemePresets)('keeps the actual floating preview readable in
   if (['classic-dark', 'paper', 'nord', 'hc-light'].includes(preset.name)) {
     body.scrollTop = body.scrollHeight;
     await page.screenshot({ element: window, path: '__screenshots__/file-markdown-alerts-' + preset.name + '.png' });
+  }
+  const titlebar = window.querySelector('[data-floe-floating-window-titlebar]')!;
+  const chrome = getComputedStyle(titlebar).backgroundColor;
+  const root = document.documentElement;
+  const isDark = preset.mode === 'dark';
+  try {
+    root.style.setProperty('--theme-part-file-preview-background', isDark ? '#25211e' : '#f8f2e8');
+    root.style.setProperty('--theme-part-file-preview-foreground', isDark ? '#f4eee6' : '#302820');
+    const reading = getComputedStyle(body);
+    expect(reading.backgroundColor).toBe(isDark ? 'rgb(37, 33, 30)' : 'rgb(248, 242, 232)');
+    expect(reading.color).toBe(isDark ? 'rgb(244, 238, 230)' : 'rgb(48, 40, 32)');
+    expect(getComputedStyle(body.closest('.redeven-file-preview-canvas')!).backgroundColor).toBe(reading.backgroundColor);
+    expect(getComputedStyle(titlebar).backgroundColor).toBe(chrome);
+    expect(getComputedStyle(main).backgroundColor).toBe(background);
+    expect(contrast(reading.color, reading.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+    const link = body.querySelector<HTMLAnchorElement>('a.fm-link')!;
+    link.style.transition = 'none';
+    expect(contrast(getComputedStyle(link).color, reading.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+  } finally {
+    root.style.removeProperty('--theme-part-file-preview-background');
+    root.style.removeProperty('--theme-part-file-preview-foreground');
   }
 });
 

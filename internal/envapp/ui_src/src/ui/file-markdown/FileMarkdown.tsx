@@ -903,7 +903,7 @@ export function FileMarkdown(props: FileMarkdownProps): JSX.Element {
   );
 
   return (
-    <div class={`file-markdown-wrapper${props.class ? ` ${props.class}` : ''}`} style="position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;" onKeyDown={search.onKeyDown}>
+    <div class={`file-markdown-wrapper redeven-reading-surface${props.class ? ` ${props.class}` : ''}`} style="position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;" onKeyDown={search.onKeyDown}>
       <FilePreviewSearchOverlay search={search} labels={searchLabels} />
       <div style="position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden;">
         <Show when={fatalIssue()}>

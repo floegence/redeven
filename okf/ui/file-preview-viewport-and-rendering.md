@@ -3,7 +3,7 @@ type: UI Contract
 title: File preview rendering, formats and viewport
 tags: [ui, files, preview, viewport, rendering]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Lazy `@silurus/ooxml` 0.89.7 opens copied XLSX/CSV/TSV via XlsxWorkbook.load/met
 Cap 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8 and 128 MiB JSON. Disable GoogleFonts and links; comments XLSX only. Resize excludes transforms. Destroy viewer before workbook and keep errors through disposal. DOCX commits off-DOM by identity; PPTX owns navigation/warnings. No vendoring/fallback/model rewrite. Upstream owns Word math. Verify installed license/router/XLSX WASM hashes; unknown rejects and build size is not installer size.
 
 Right Contents drawer starts closed, closes on jump, resets on document change and disables without headings. Keep main sidebar. Floe/Pele own diagrams. Semantic text/title >=4.5 contrast with dark hue floor and forced-color selection; theme cannot remount or move scroll/focus.
+
+The file preview canvas is flat across floating, Workbench and standalone hosts. Its background and product-rendered reading text default to the shell background and foreground, not the raised window material. Portable theme parts `file-preview-background` and `file-preview-foreground` override these roles independently. Markdown margins share the reading background. Only the surrounding canvas changes for media and authored pages; HTML, PDF, Office and Monaco retain their own content colors. Window chrome and other floating tools do not consume reading roles.
 
 ## Conversation tables
 

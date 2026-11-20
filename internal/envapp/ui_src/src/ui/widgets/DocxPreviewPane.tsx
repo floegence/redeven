@@ -2,8 +2,6 @@ import { Show, createEffect, createSignal, on, onCleanup, untrack } from 'solid-
 import { createTextSearch } from '@floegence/floe-webapp-core/ui';
 import { FilePreviewSearchOverlay, registerFilePreviewSearch } from './FilePreviewSearch';
 import { usePreviewSearchLabels } from './previewSearchLabels';
-import { cn } from '@floegence/floe-webapp-core';
-import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchTextSelectionSurface';
 import { FilePreviewErrorState } from './FilePreviewErrorState';
 import { FilePreviewZoomControls } from './FilePreviewZoomControls';
@@ -80,7 +78,7 @@ export function DocxPreviewPane(props: DocxPreviewPaneProps) {
   const width = () => (layout()?.width ?? 0) * (zoom.scale() ?? 0);
   const height = () => (layout()?.height ?? 0) * (zoom.scale() ?? 0);
   return (
-    <div onKeyDown={search.onKeyDown} class={cn('relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden', props.surface === 'window' ? 'redeven-file-preview-surface-window' : redevenSurfaceRoleClass('main'))}>
+    <div onKeyDown={search.onKeyDown} class="redeven-file-preview-canvas relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
       <FilePreviewSearchOverlay search={search} labels={labels} />
       <FilePreviewZoomControls zoom={zoom} kind="Docx" />
       <div ref={setViewport} {...REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS} class="docx-preview-pane relative min-h-0 min-w-0 flex-1 overflow-auto p-3 [overflow-anchor:none]">

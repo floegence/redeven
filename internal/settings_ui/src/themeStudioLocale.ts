@@ -1,5 +1,18 @@
 import type { RedevenLocale } from '../../../desktop/src/shared/i18n/localeMeta';
 
+export const filePreviewLabels = {
+  'en-US': ['File preview', 'Reading background', 'Body text', '## Field notes\n\nThe [trail](#trail) follows the river.\n\n> Pause at the old bridge.'],
+  'zh-CN': ['文件预览', '阅读背景', '正文文字', '## 徒步笔记\n\n[小径](#trail)沿河延伸。\n\n> 在老桥旁歇一会儿。'],
+  'zh-TW': ['檔案預覽', '閱讀背景', '內文文字', '## 健行筆記\n\n[步道](#trail)沿著河岸蜿蜒。\n\n> 在老橋旁稍作休息。'],
+  'ja-JP': ['ファイルプレビュー', '閲覧時の背景', '本文の文字色', '## 散策の記録\n\n[小道](#trail)は川沿いに続く。\n\n> 古い橋のそばでひと休み。'],
+  'ko-KR': ['파일 미리 보기', '읽기 배경', '본문 글자색', '## 산책 기록\n\n[오솔길](#trail)은 강을 따라 이어진다.\n\n> 오래된 다리 옆에서 잠시 쉬자.'],
+  'de-DE': ['Dateivorschau', 'Lesehintergrund', 'Textfarbe', '## Wandernotizen\n\nDer [Pfad](#trail) folgt dem Fluss.\n\n> Eine Pause an der alten Brücke.'],
+  'fr-FR': ['Aperçu du fichier', 'Fond de lecture', 'Texte courant', '## Carnet de balade\n\nLe [sentier](#trail) longe la rivière.\n\n> Halte au vieux pont.'],
+  'es-ES': ['Vista previa del archivo', 'Fondo de lectura', 'Texto principal', '## Notas de campo\n\nEl [sendero](#trail) bordea el río.\n\n> Descanso junto al puente viejo.'],
+  'pt-BR': ['Prévia do arquivo', 'Fundo de leitura', 'Texto principal', '## Diário de campo\n\nA [trilha](#trail) segue o rio.\n\n> Uma pausa perto da ponte velha.'],
+  'ru-RU': ['Просмотр файла', 'Фон для чтения', 'Цвет текста', '## Путевые заметки\n\n[Тропа](#trail) идёт вдоль реки.\n\n> Привал у старого моста.'],
+} as const satisfies Record<RedevenLocale, readonly [string, string, string, string]>;
+
 export const themeRemovalLabels = {
   'en-US': { action: 'Remove theme', fallback: 'After removal: {name}', failed: 'Could not remove the theme.' },
   'zh-CN': { action: '移除主题', fallback: '移除后将使用「{name}」', failed: '未能移除主题。' },

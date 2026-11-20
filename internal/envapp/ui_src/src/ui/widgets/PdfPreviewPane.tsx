@@ -1,5 +1,4 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, untrack } from 'solid-js';
-import { cn } from '@floegence/floe-webapp-core';
 import { Button, Dropdown } from '@floegence/floe-webapp-core/ui';
 import { Search, ArrowUp, ArrowDown, X, Highlighter, History } from '@floegence/floe-webapp-core/icons';
 import { PdfDocumentSurface, type PdfPageRenderer, type PdfEditorState, type PdfSearchState } from '@floegence/floe-webapp-core/pdf';
@@ -7,7 +6,6 @@ import '@floegence/floe-webapp-core/pdf.css';
 import { createPdfPreviewLocalization } from './pdfPreviewLocalization';
 import type { BindPdfPreviewEditor, PdfPreviewEditorBinding } from './pdfPreviewEditor';
 import { RedevenLoadingCurtain } from '../primitives/RedevenLoadingCurtain';
-import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchTextSelectionSurface';
 import { loadPDFDocument, pdfAssetsUrl, type PDFDocumentProxy } from './pdfPreviewRuntime';
 import { FilePreviewErrorState } from './FilePreviewErrorState';
@@ -220,7 +218,7 @@ export function PdfPreviewPane(props: PdfPreviewPaneProps) {
   const closeSearch = () => { setSearchOpen(false); session()?.clearSearch(); (searchTrigger?.isConnected ? searchTrigger : viewport())?.focus({ preventScroll: true }); };
   const hostedSearch = registerFilePreviewSearch({ show: openSearch, enabled: () => props.active !== false && !!session(), expanded: searchOpen });
   return (
-    <div class={cn('floe-pdf-surface relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden', props.surface === 'window' ? 'redeven-file-preview-surface-window' : redevenSurfaceRoleClass('main'))}
+    <div class="floe-pdf-surface redeven-file-preview-canvas relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
       onKeyDown={event => {
         if (props.active !== false && searchOpen() && event.key === 'Escape') {
           event.preventDefault(); event.stopPropagation(); closeSearch();

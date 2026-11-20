@@ -1,4 +1,4 @@
-import { Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Show, Suspense, createMemo, createSignal, lazy, onCleanup, type JSX } from 'solid-js';
 import { getShellThemePresetsForMode, deferAfterPaint, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
 import { exportShellTheme, type PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
@@ -11,6 +11,8 @@ import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
 import { FlowerIcon } from '../../../../flower_ui/src/icons/FlowerIcon';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
 import { SettingsSection } from './pages/settings/SettingsPrimitives';
+
+const ThemeReadingSample = lazy(() => import('./file-markdown/ThemeReadingSample'));
 
 export type EnvAppThemePickerProps = Readonly<{
   active?: boolean;
@@ -140,7 +142,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
           const selected = selection();
           if (!selected) return undefined;
           return { ...selected, active: !!presentation() && !pending(), label: key => themeStudioLabel(i18n.locale(), key),
-            renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} action={designAction(() => exportShellTheme(draft()))} />,
+            renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} readingSample={<Suspense><ThemeReadingSample locale={i18n.locale()} /></Suspense>} action={designAction(() => exportShellTheme(draft()))} />,
             save: async (doc, existingID) => {
               if (!presentation()) throw new Error('Inactive');
               await installClientTheme(doc, existingID);

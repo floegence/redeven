@@ -9,6 +9,7 @@ const featuresByPreset: Record<string, readonly string[]> = {
 };
 export const appearanceFeatures = ['high-contrast','opaque-muted-ink', ...new Set(Object.values(featuresByPreset).flat())];
 export const appearanceParts = [
+  'file-preview-background','file-preview-foreground',
   'flower-link','flower-link-hover','flower-meta','flower-inline-code-ink','flower-inline-code-fill','flower-quote-edge','settings-field-border','settings-field-background',
   ...['bg','fg','border'].map(role => `git-browser-selection-${role}`),
   ...['brand','danger','info','neutral','success','violet','warning'].map(role => `git-title-dot-${role}`),

@@ -100,7 +100,7 @@ function renderImagePreview(props: RedevenFilePreviewRenderProps): JSX.Element {
 function renderVideoPreview(props: RedevenFilePreviewRenderProps): JSX.Element {
   const i18n = useI18n();
   return (
-    <div class={`flex h-full min-h-0 min-w-0 items-center justify-center overflow-hidden p-3${props.surface === 'window' ? ' redeven-file-preview-surface-window' : ' bg-black'}`}>
+    <div class="redeven-file-preview-canvas flex h-full min-h-0 min-w-0 items-center justify-center overflow-hidden p-3">
       <video
         src={props.resourceUrl}
         controls
@@ -117,7 +117,7 @@ function renderVideoPreview(props: RedevenFilePreviewRenderProps): JSX.Element {
 function renderAudioPreview(props: RedevenFilePreviewRenderProps): JSX.Element {
   const i18n = useI18n();
   return (
-    <div class={`flex h-full min-h-0 min-w-0 overflow-auto p-3${props.surface === 'window' ? ' redeven-file-preview-surface-window' : ''}`}>
+    <div class="redeven-file-preview-canvas flex h-full min-h-0 min-w-0 overflow-auto p-3">
       <audio
         src={props.resourceUrl}
         controls
@@ -134,7 +134,7 @@ function renderAudioPreview(props: RedevenFilePreviewRenderProps): JSX.Element {
 function renderSpreadsheetPreview(props: RedevenFilePreviewRenderProps): JSX.Element {
   const i18n = useI18n();
   const copy = () => Object.fromEntries(Object.keys(taskFilesEnUS).map(key => [key, i18n.t(('flowerSurface.taskFiles.' + key) as Parameters<typeof i18n.t>[0])])) as TaskFilesCopy;
-  return <div class="h-full min-h-0 overflow-hidden" classList={{ 'redeven-file-preview-surface-window': props.surface === 'window' }}><Show when={props.bytes} fallback={<div role="alert">{copy().previewFailed}</div>}>{bytes =>
+  return <div class="redeven-file-preview-canvas h-full min-h-0 overflow-hidden"><Show when={props.bytes} fallback={<div role="alert">{copy().previewFailed}</div>}>{bytes =>
     <SpreadsheetPreview active={props.active} registerSearch={registerFilePreviewSearch} bytes={bytes()} format="xlsx" copy={copy()} allowLocalWheel={props.allowLocalWheel} />
   }</Show></div>;
 }

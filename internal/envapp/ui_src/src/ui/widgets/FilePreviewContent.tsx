@@ -8,7 +8,6 @@ import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import { renderRedevenFilePreviewBody } from '../file-preview/rendererRegistry';
 import { RedevenLoadingCurtain } from '../primitives/RedevenLoadingCurtain';
 import type { FilePreviewDescriptor, FilePreviewSurface } from '../utils/filePreview';
-import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchTextSelectionSurface';
 import { FilePreviewErrorState } from './FilePreviewErrorState';
 import { classifyFilePreviewError } from './filePreviewErrorUtils';
@@ -70,7 +69,7 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
 
   return (
     <FilePreviewSearchScope inherit enabled={showHeader()}>
-    <div onKeyDown={event => { if (props.active !== false) handlePreviewSearchShortcut(event); }} class={cn('redeven-file-preview', props.surface === 'window' && 'redeven-file-preview-surface-window', 'flex h-full min-h-0 flex-col overflow-hidden')}>
+    <div onKeyDown={event => { if (props.active !== false) handlePreviewSearchShortcut(event); }} class="redeven-file-preview flex h-full min-h-0 flex-col overflow-hidden">
       <Show when={showHeader()}>
         <div class={cn('redeven-file-preview-toolbar flex shrink-0 items-center gap-2 border-b border-border px-2.5 py-2 sm:px-3', props.surface === 'window' && 'redeven-file-preview-toolbar-window')}>
           <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -95,7 +94,7 @@ export function FilePreviewContent(props: FilePreviewContentProps) {
           props.contentRef?.(element);
         }}
         {...REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS}
-        class={cn('relative flex-1 min-h-0 min-w-0', ownsViewport() ? 'overflow-hidden' : 'overflow-auto', props.surface === 'window' ? 'redeven-file-preview-surface-window' : redevenSurfaceRoleClass('main'))}
+        class={cn('redeven-file-preview-canvas relative flex-1 min-h-0 min-w-0', ownsViewport() ? 'overflow-hidden' : 'overflow-auto')}
       >
         <Show when={!resolvedError()}>
           {renderRedevenFilePreviewBody(props)}
