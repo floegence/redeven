@@ -56,7 +56,7 @@ if (!Array.isArray(value.assets) || value.assets.length !== 1 || value.assets[0]
 }
 NODE
 
-tmpdir=$(mktemp -d)
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/redevplugin-readback.XXXXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT
 
 manifest_digest() { jq -er --arg name "$1" '.artifacts[] | select(.name == $name) | .sha256' "$manifest"; }

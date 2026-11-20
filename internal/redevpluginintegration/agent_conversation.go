@@ -332,6 +332,14 @@ func (h *pluginFlowerNativeHost) Validate(ctx context.Context, meta *session.Met
 	return err
 }
 
+func (h *pluginFlowerNativeHost) AllowsLibraryRead(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (bool, error) {
+	ctx, platform, err := h.context(ctx, meta, source)
+	if err != nil {
+		return false, err
+	}
+	return platform.AllowsCapabilityRead(ctx, source, "agent.conversation.library.list")
+}
+
 func (h *pluginFlowerNativeHost) DeclaredRole(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (agentconversation.DeclaredRole, error) {
 	ctx, platform, err := h.context(ctx, meta, source)
 	if err != nil {
