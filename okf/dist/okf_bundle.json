@@ -16062,7 +16062,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-19",
+        "reviewed_at": "2026-11-20",
         "tags": [
           "desktop",
           "development",
@@ -16072,7 +16072,7 @@
         "title": "Desktop development sessions and bundles",
         "type": "Development Contract"
       },
-      "body_length": 5597,
+      "body_length": 6281,
       "summary": "Development bundles bind source/dependencies/tools/target/settings and intact outputs; profiles bind physical checkout across branches. Drift rebuilds before launch,never silently reuses old bytes. Published packages remain authoritative. Launcher owns Desktop/Runtime/Gateway lifecycle and cleanup; shared tooling owns dependency preparation.",
       "sections": [
         {
@@ -16086,8 +16086,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Prune only selected-profile generated packages,never active builders/grants/unrelated processes.",
-          "char_count": 96
+          "body": "Prune only selected-profile generated packages,never active builders/grants/unrelated processes.\n\nDo not inspect processes when the newest three and selected bundle cover all verified packages. Otherwise, a failed arguments/environment inventory prevents all deletion. A macOS test sandbox can deny execution of the setuid `ps`; this is not a volume permission to relax. The native suite verifies preservation on actual denial. For positive acceptance, run `bash scripts/qualify_dev_bundle_inventory.sh` with Docker storage on the authorized test volume and the pinned `node:\u003c.node-version\u003e-bookworm` image already available. Its private Linux PID namespace tests live argument and environment references, then reclamation after exit, without access to host processes or profiles.",
+          "char_count": 780
         },
         {
           "id": "evidence",
@@ -25865,5 +25865,5 @@
       ]
     }
   ],
-  "source_sha256": "78a7e4c021bc3473427f17ff320712f3c80615aaf9db4cce9c50cbd3807c6d45"
+  "source_sha256": "f86022ab00a29162be144a6349cf3f02d00cf2dbc4f66bd6de14792ae5c3d9db"
 }

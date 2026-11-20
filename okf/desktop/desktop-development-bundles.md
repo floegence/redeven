@@ -3,7 +3,7 @@ type: Development Contract
 title: Desktop development sessions and bundles
 tags: [desktop, development, storage, retention]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -42,6 +42,8 @@ Checkout-stable profile,source-bound bundle. Newer stores require compatible rea
 # Boundaries
 
 Prune only selected-profile generated packages,never active builders/grants/unrelated processes.
+
+Do not inspect processes when the newest three and selected bundle cover all verified packages. Otherwise, a failed arguments/environment inventory prevents all deletion. A macOS test sandbox can deny execution of the setuid `ps`; this is not a volume permission to relax. The native suite verifies preservation on actual denial. For positive acceptance, run `bash scripts/qualify_dev_bundle_inventory.sh` with Docker storage on the authorized test volume and the pinned `node:<.node-version>-bookworm` image already available. Its private Linux PID namespace tests live argument and environment references, then reclamation after exit, without access to host processes or profiles.
 
 # Evidence
 

@@ -39,6 +39,18 @@ function fixture(t) {
 
 const noProcesses = () => '';
 
+test('retaining the newest three and the selected bundle needs no process inventory', t => {
+  const { stateRoot, bundle } = fixture(t);
+  const selected = bundle(0);
+  [1, 2, 3].forEach(bundle);
+  const readProcesses = () => assert.fail('unexpected process inventory');
+  const result = pruneDevelopmentBundles({ stateRoot, currentBundle: selected, readProcesses });
+  assert.deepEqual(result, { candidates: [], removed: [], retained: 4, active: null, ignored: 0 });
+  bundle(4);
+  assert.throws(() => pruneDevelopmentBundles({ stateRoot, currentBundle: selected, readProcesses }), /unexpected process inventory/);
+  assert.ok(existsSync(selected));
+});
+
 test('repeated builds retain only three recent immutable bundles', t => {
   const { stateRoot, bundles, bundle } = fixture(t);
   for (let i = 0; i < 9; i++) {
@@ -121,21 +133,37 @@ test('rejects a symlinked bundle root and a current bundle outside the selected 
   assert.equal(readdirSync(first.bundles).length, 4);
 });
 
-test('real process inventory protects an old bundle inherited by a running Desktop process', async t => {
+const systemPsDenied = process.platform === 'darwin' &&
+  spawnSync('ps', ['-p', String(process.pid), '-o', 'pid='], { stdio: 'ignore' }).error?.code === 'EPERM';
+
+test(systemPsDenied ? 'real process inventory denial leaves every old bundle untouched' :
+  'real process inventory retains live references and reclaims them after exit', async t => {
   const { stateRoot, bundle } = fixture(t);
-  const paths = Array.from({ length: 5 }, (_, i) => bundle(i));
-  const child = spawn(process.execPath, ['-e', 'process.stdout.write("ready\\n"); setInterval(() => {}, 1000)'], {
+  const paths = Array.from({ length: 6 }, (_, i) => bundle(i));
+  const child = spawn(process.execPath, ['-e', 'process.stdout.write("ready\\n"); setInterval(() => {}, 1000)', paths[1]], {
     env: { ...process.env, REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT: paths[0] },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  t.after(() => child.kill());
+  const exited = once(child, 'exit');
+  t.after(async () => { child.kill(); await exited; });
   await once(child.stdout, 'data');
+  if (systemPsDenied) {
+    t.diagnostic('The host denied ps; run bash scripts/qualify_dev_bundle_inventory.sh for positive inventory acceptance.');
+    assert.throws(() => pruneDevelopmentBundles({ stateRoot }), error =>
+      error.cause?.code === 'EPERM' && /no development bundles were removed/.test(error.message));
+    for (const path of paths) {
+      assert.equal(statSync(path).mode & 0o777, 0o500);
+      assert.equal(readFileSync(join(path, 'nested', 'runtime'), 'utf8'), 'rebuildable binary');
+    }
+    return;
+  }
   const result = pruneDevelopmentBundles({ stateRoot });
-  assert.deepEqual(result.removed, [paths[1]]);
+  assert.deepEqual(result.removed, [paths[2]]);
   assert.ok(existsSync(paths[0]));
+  assert.ok(existsSync(paths[1]));
   child.kill();
-  await once(child, 'exit');
-  assert.deepEqual(pruneDevelopmentBundles({ stateRoot }).removed, [paths[0]]);
+  await exited;
+  assert.deepEqual(pruneDevelopmentBundles({ stateRoot }).removed.sort(), paths.slice(0, 2).sort());
 });
 
 test('state-root aliases preserve inherited references and resolve the selected bundle', t => {

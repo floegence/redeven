@@ -17,7 +17,7 @@ function readLiveProcesses() {
     timeout: 10000,
   });
   if (result.error || result.status !== 0 || !result.stdout.includes(`REDEVEN_DEV_BUNDLE_INVENTORY=${marker}`)) {
-    throw new Error('cannot inspect process arguments and environments; no development bundles were removed');
+    throw new Error('cannot inspect process arguments and environments; no development bundles were removed', { cause: result.error });
   }
   return result.stdout;
 }
@@ -56,7 +56,7 @@ export function pruneDevelopmentBundles({ stateRoot, currentBundle, dryRun = fal
   const root = realpathSync(stateRoot);
   const desktop = join(root, 'desktop');
   const bundlesRoot = join(desktop, 'bundles');
-  const result = { candidates: [], removed: [], retained: 0, active: 0, ignored: 0 };
+  const result = { candidates: [], removed: [], retained: 0, active: null, ignored: 0 };
   if (!directory(desktop) || !directory(bundlesRoot)) return result;
   const current = currentBundle && verifiedBundle(resolve(currentBundle)) ? realpathSync(currentBundle) : undefined;
   if (currentBundle && (!current || dirname(current) !== bundlesRoot)) {
@@ -70,7 +70,12 @@ export function pruneDevelopmentBundles({ stateRoot, currentBundle, dryRun = fal
     else result.ignored++;
   }
   bundles.sort((a, b) => b.modified - a.modified || a.path.localeCompare(b.path));
+  if (bundles.slice(3).every(bundle => bundle.path === current)) {
+    result.retained = bundles.length;
+    return result;
+  }
   const processes = readProcesses();
+  result.active = 0;
   for (const [index, bundle] of bundles.entries()) {
     // Match full bundle paths, including environment-only references. A
     // conservative extra retention is preferable to deleting a live package.
@@ -107,7 +112,8 @@ if (import.meta.main) {
     const result = pruneDevelopmentBundles({
       stateRoot: values['state-root'], currentBundle: values['current-bundle'], dryRun: values['dry-run'],
     });
-    console.log(`Development bundle cleanup: ${values['dry-run'] ? `would remove ${result.candidates.length}` : `removed ${result.removed.length}`}; retained ${result.retained} (${result.active} referenced by running processes); ignored ${result.ignored} unverified or staging entries.`);
+    const references = result.active === null ? '' : ` (${result.active} referenced by running processes)`;
+    console.log(`Development bundle cleanup: ${values['dry-run'] ? `would remove ${result.candidates.length}` : `removed ${result.removed.length}`}; retained ${result.retained}${references}; ignored ${result.ignored} unverified or staging entries.`);
   } catch (error) {
     console.error(`Development bundle cleanup failed: ${error.message}`);
     process.exitCode = 1;
