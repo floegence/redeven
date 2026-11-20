@@ -28,7 +28,7 @@ export function flowerRunProgress(
     throw new Error('Flower contract error: run progress does not match the active run identity.');
   }
   return {
-    kind: thread.run_progress.phase !== 'retrying' && thread.context_compactions?.some(item =>
+    kind: thread.run_progress.phase !== 'retrying' && thread.run_progress.phase !== 'awaiting_confirmation' && thread.context_compactions?.some(item =>
       item.run_id === runID && item.status === 'compacting') ? 'compacting' : thread.run_progress.phase,
     request: thread.run_progress.request,
     transport: thread.run_progress.transport,

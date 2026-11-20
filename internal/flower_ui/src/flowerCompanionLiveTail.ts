@@ -81,7 +81,7 @@ export function projectFlowerCompanionLiveTail(
 ): FlowerCompanionLiveTail | null {
   const progress = flowerRunProgress(thread);
   if (!progress) return null;
-  if (progress.kind === 'retrying') return { kind: 'status', text: liveProgressLabel(progress.kind, progress.retry), identity: progress.identity };
+  if (progress.kind === 'retrying' || progress.kind === 'awaiting_confirmation') return { kind: 'status', text: liveProgressLabel(progress.kind, progress.retry), identity: progress.identity };
   const messages = thread.messages;
   for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = messages[messageIndex];

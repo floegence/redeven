@@ -1607,7 +1607,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     const center = document.querySelector('[data-redeven-plugin-center-page]');
-    await page.elementLocator(trigger()).click();
+    await page.getByRole('button', { name: 'Plugins', exact: true }).click();
     expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
     // Activity clicks commit in the next macrotask. Complete that action before
     // beginning the independent keyboard disclosure assertion.

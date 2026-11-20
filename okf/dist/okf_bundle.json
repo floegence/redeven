@@ -8596,15 +8596,15 @@
         "title": "Flower historical writer acceptance",
         "type": "Compatibility Contract"
       },
-      "body_length": 4269,
+      "body_length": 4373,
       "summary": "Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "The compatibility baseline is Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a` with published Floret `v7.5.0`.\n\nThe manifest binds the archive, every stored file and producer by SHA-256 and records source commit, Floret version, Go toolchain, scenario names and canonical IDs needed by assertions.\n\nQualification uses fake providers and copied synthetic data; production startup never resumes a user's task automatically.\n\nFloret v7.119.2 and later publish background completions to the selected reading window and use canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a previous executor becomes unknown without replay. Flower does not infer execution from Activity state or maintain a second work index.\n\nFloret v7.120.0 owns branch-scoped Goal checks and completed-turn confirmation. A repeated storage timeout leaves the original request at its save point. An active runtime can confirm it after reopening; Web and Desktop also expose **Confirm completion** for `awaiting_confirmation`. The host requires write and execution permission and matches the original thread, turn, run and acting identity. Confirmation never resends input, executes a tool or changes a cancelled turn. Ordinary save points and historical failures are not completion evidence; Redeven does not rewrite them.\n\nCompatibility checks must cover legal\nstatus values, attention/counts, bounded final presentation, and rendered history;\nAPI symbol compatibility and database-open success alone are insufficient. The immutable [v7.106.2 completed fixture](../../internal/ai/testdata/host-work-completed-v7.106.2/manifest.json)\nretains its exact published writer, frozen module files and checksums. `TestFlowerReleasedCompletedHostWorkHistory` qualifies completed history, forks,\nnested forks, explicit continuation, rejected completed-turn Retry and restart\nthrough public product APIs without startup replay.",
-          "char_count": 1937
+          "body": "The compatibility baseline is Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a` with published Floret `v7.5.0`.\n\nThe manifest binds the archive, every stored file and producer by SHA-256 and records source commit, Floret version, Go toolchain, scenario names and canonical IDs needed by assertions.\n\nQualification uses fake providers and copied synthetic data; production startup never resumes a user's task automatically.\n\nFloret v7.119.2 and later publish background completions to the selected reading window and use canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a previous executor becomes unknown without replay. Flower does not infer execution from Activity state or maintain a second work index.\n\nFloret v7.120.0 owns branch-scoped Goal checks and completed-turn confirmation. A repeated storage timeout leaves the original request at its save point. An active runtime can confirm it after reopening; Web and Desktop also expose **Confirm completion** for `awaiting_confirmation`. The host requires write and execution permission and matches the original thread, turn, run and acting identity. Confirmation never resends input, executes a tool or changes a cancelled turn. Ordinary save points and historical failures are not completion evidence; Redeven does not rewrite them.\n\nFloret v7.120.1 streams complete in-budget live text inline; only partial previews require body reads.\n\nCompatibility checks must cover legal\nstatus values, attention/counts, bounded final presentation, and rendered history;\nAPI symbol compatibility and database-open success alone are insufficient. The immutable [v7.106.2 completed fixture](../../internal/ai/testdata/host-work-completed-v7.106.2/manifest.json)\nretains its exact published writer, frozen module files and checksums. `TestFlowerReleasedCompletedHostWorkHistory` qualifies completed history, forks,\nnested forks, explicit continuation, rejected completed-turn Retry and restart\nthrough public product APIs without startup replay.",
+          "char_count": 2041
         },
         {
           "id": "turn-kind-consumer-contract",
@@ -25961,5 +25961,5 @@
       ]
     }
   ],
-  "source_sha256": "f07f75cc6ef62c8954465b834029f87a3d86e948a67f2257dd5ccb8a40b3803d"
+  "source_sha256": "4929d0f36a172a63f1a61553af5650f07bb471898cc9b0c3c177c28ad1aa36a1"
 }

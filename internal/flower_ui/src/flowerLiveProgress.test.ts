@@ -28,6 +28,7 @@ describe('flowerRunProgress', () => {
     'streaming',
     'retrying',
     'finalizing',
+    'awaiting_confirmation',
     'tool_execution',
   ] as const)('passes through the upstream %s phase', (phase: FlowerRunProgressPhase) => {
     expect(flowerRunProgress(thread({

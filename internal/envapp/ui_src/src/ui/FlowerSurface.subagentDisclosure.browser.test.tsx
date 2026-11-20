@@ -88,7 +88,7 @@ describe('Subagent inline capsules', () => {
     }
     const otherCapsules = row(runtime, 'wait').querySelectorAll('[data-flower-subagent-capsule]:not([data-flower-subagent-status="running"])');
     expect(otherCapsules).toHaveLength(2);
-    for (const capsule of otherCapsules) expect(capsule.getAnimations({ subtree: true })).toHaveLength(0);
+    for (const capsule of otherCapsules) await expect.poll(() => capsule.getAnimations({ subtree: true }).length).toBe(0);
     for (const preference of [{ reducedMotion: 'reduce' }, { forcedColors: 'active' }] as const) {
       await media.emulateMediaPreferences({ ...defaultMedia, ...preference });
       for (const dot of dots) {

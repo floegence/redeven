@@ -644,7 +644,7 @@ describe('settings entry asynchronous isolation', () => {
     if (kind === 'wsl') {
       expect(document.getElementById('wsl-settings-name')).not.toBeNull();
       button('Access & security').click(); await settle();
-      expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Start this WSL');
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Start this WSL'));
       expect(h.performAction).not.toHaveBeenCalled();
       button('Connection').click(); await settle(); input('wsl-settings-name', 'Renamed WSL');
       h.performAction.mockResolvedValue({ ok: false, code: 'action_invalid', scope: 'dialog', message: 'WSL name save failed' } as DesktopLauncherActionResult);

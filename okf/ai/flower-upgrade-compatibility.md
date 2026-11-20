@@ -21,6 +21,8 @@ Floret v7.119.2 and later publish background completions to the selected reading
 
 Floret v7.120.0 owns branch-scoped Goal checks and completed-turn confirmation. A repeated storage timeout leaves the original request at its save point. An active runtime can confirm it after reopening; Web and Desktop also expose **Confirm completion** for `awaiting_confirmation`. The host requires write and execution permission and matches the original thread, turn, run and acting identity. Confirmation never resends input, executes a tool or changes a cancelled turn. Ordinary save points and historical failures are not completion evidence; Redeven does not rewrite them.
 
+Floret v7.120.1 streams complete in-budget live text inline; only partial previews require body reads.
+
 Compatibility checks must cover legal
 status values, attention/counts, bounded final presentation, and rendered history;
 API symbol compatibility and database-open success alone are insufficient. The immutable [v7.106.2 completed fixture](../../internal/ai/testdata/host-work-completed-v7.106.2/manifest.json)
