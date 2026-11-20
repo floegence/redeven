@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower failure recovery
 tags: [ai, flower, recovery, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -15,6 +15,8 @@ Correction stays in the running turn. Typed
 exhaustion uses the existing localized Retry/Configure model surface, explains
 that rejected calls did not execute and retains confirmed results. Internal
 validation feedback never becomes user-facing transcript content.
+
+Current run errors place recovery actions, links and the technical-details toggle in one wrapping row aligned with the message. Labels share a baseline and target height; retry feedback preserves the icon slot. Keyboard disclosure opens diagnostics below the controls without moving the toggle or invoking recovery.
 
 Stream recovery displays only canonical progress attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fencing, one bounded window refresh and connection recovery; reader failure cannot restart the workspace stream.
 

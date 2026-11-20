@@ -9241,6 +9241,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const retryBlocked = () => threadRecoveryBlocked(targetThread())
       || (isCompactionRecovery(targetThread()) && !props.adapter.compactThreadContext);
     const configureBlocked = () => props.adapter.canMutate === false || configuringProviderThreadID() === trimString(targetThread()?.thread_id);
+    const detailsID = createUniqueId();
+    const [detailsOpen, setDetailsOpen] = createSignal(false);
     const [detailsCopied, setDetailsCopied] = createSignal(false);
     const stoppedUnknown = () => code === 'floret_effect_outcome_unknown' && targetThread()?.cancellation?.source === 'user_stop';
     const continuationFailure = createMemo(() => {
@@ -9308,14 +9310,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const runtimeFailure = code.startsWith('floret_') && code !== 'floret_effect_outcome_unknown';
     const retryableRuntimeFailure = ['floret_engine_failed', 'floret_context_prefix_drift', 'floret_control_contract_failed', 'floret_repeated_tool_calls', 'floret_no_progress', 'floret_duplicate_tool_call_id', 'floret_stop_hook_loop', 'floret_tool_dispatch_failed', 'floret_storage_failed', 'floret_authorization_failed'].includes(code);
     const providerFailure = code.startsWith('provider_') || code.startsWith('chatgpt_');
-    const diagnostics = () => (contextFailure || providerFailure || runtimeFailure || code === 'model_context_unavailable') && trimString(error?.detail) ? (
-      <details class="flower-error-details">
-        <summary>{copy().chat.runErrorDetails}</summary>
+    const hasDiagnostics = (contextFailure || providerFailure || runtimeFailure || code === 'model_context_unavailable') && Boolean(trimString(error?.detail));
+    const diagnostics = () => hasDiagnostics ? (
+      <div id={detailsID} class="flower-error-details" hidden={!detailsOpen()}>
         <pre>{error?.detail}</pre>
         <Button size="sm" variant="ghost" icon={Copy} onClick={() => {
           void writeTextToClipboard(error?.detail ?? '').then(() => setDetailsCopied(true)).catch((cause) => notifyThreadActionError(getErrorMessage(cause)));
         }}><StableText reserve={[copy().chat.messageCopied, copy().chat.runErrorCopyDetails]}>{detailsCopied() ? copy().chat.messageCopied : copy().chat.runErrorCopyDetails}</StableText></Button>
-      </details>
+      </div>
     ) : undefined;
     const hasCompactionRecoveryDivider = () => {
       const operation = latestCompactionRecovery(targetThread());
@@ -9323,12 +9325,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     };
     const retryAction = () => <Show when={!hasCompactionRecoveryDivider()
       && (targetThread()?.current_execution?.turn_kind !== 'context_compaction' || isCompactionRecovery(targetThread()))}>
-      <Button size="sm" variant="ghost" loading={retryPending()} disabled={retryBlocked()}
+      <Button size="sm" variant="ghost" icon={Refresh} loading={retryPending()} disabled={retryBlocked()}
         onClick={() => void retryContinuation()}>{isCompactionRecovery(targetThread())
           ? compactionRecoveryPending(targetThread()) ? copy().chat.compactionDivider.retrying : copy().chat.compactionDivider.retry
           : copy().chat.retryReply}</Button>
     </Show>;
-    const action = () => code === 'floret_effect_outcome_unknown' ? (
+    const recovery = () => code === 'floret_effect_outcome_unknown' ? (
       <>
         <Show when={props.adapter.loadTurnError && targetThread()?.current_execution?.turn_id && targetThread()?.current_execution?.run_id && JSON.stringify([targetThread()!.thread_id, targetThread()!.current_execution!.turn_id, targetThread()!.current_execution!.run_id])} keyed>{identity => {
           const [threadID, turnID, runID] = JSON.parse(identity) as [string, string, string];
@@ -9345,7 +9347,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <>
         <Show when={!historyFailureStage(error)}><Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => void configureThreadProvider(targetThread())}>{copy().settings.dialog.catalog.searchConfigure}</Button></Show>
         <Show when={code !== 'provider_request_too_large' || capacitySettingsChanged()}>{retryAction()}</Show>
-        <Show when={code === 'chatgpt_usage_unavailable'}><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer" class="cursor-pointer whitespace-nowrap text-sm font-medium text-primary hover:underline">{copy().settings.dialog.chatGPT.manageUsage}</a></Show>
+        <Show when={code === 'chatgpt_usage_unavailable'}><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">{copy().settings.dialog.chatGPT.manageUsage}</a></Show>
       </>
     ) : code === 'model_context_unavailable' || retryableRuntimeFailure ? (
       retryAction()
@@ -9363,6 +9365,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </Button>
       )
       : undefined;
+    const action = () => <>
+      {recovery()}
+      <Show when={hasDiagnostics}>
+        <Button size="sm" variant="ghost" icon={ChevronRight} aria-expanded={detailsOpen()} aria-controls={detailsID}
+          onClick={() => setDetailsOpen(open => !open)}>{copy().chat.runErrorDetails}</Button>
+      </Show>
+    </>;
     return (
       <Show
         when={continuationFailure()}

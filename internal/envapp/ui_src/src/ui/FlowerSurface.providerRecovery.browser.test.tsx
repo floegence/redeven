@@ -2,9 +2,12 @@ import '../index.css';
 import './flower-feature.css';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src';
+import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
+import { createI18nHelpers } from './i18n/createI18n';
+import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
 import type { FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerSettingsDraft, FlowerSettingsSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred, flush, disposeRenderedSurface, flowerSurfaceNotifications, liveBootstrap, renderSurfaceWithAdapterProps, renderSurfaceWithDraftCoordinator, settingsSnapshot, subagentSummary, subagentDetail, runtimeCurrentView, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
@@ -50,7 +53,7 @@ it.each([390, 1100])('shows immediate retry feedback through preflight and dispa
   state.retryThread.mockImplementationOnce(() => pending.promise);
   const retry = () => [...state.surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')]
     .find(button => button.textContent === copy.chat.retryReply)!;
-  const geometry = () => [retry(), state.configure(), state.surface.querySelector('.flower-error-details summary')!]
+  const geometry = () => [retry(), state.configure(), state.surface.querySelector('.flower-error-actions button[aria-expanded]')!]
     .map(element => {
       const { x, y, width, height } = element.getBoundingClientRect();
       return { x, y, width, height };
@@ -79,6 +82,72 @@ it.each([390, 1100])('shows immediate retry feedback through preflight and dispa
   await userEvent.click(retry());
   await waitFor(() => !state.surface.querySelector('.flower-error-card'));
   expect(state.retryThread).toHaveBeenCalledTimes(2);
+});
+
+it('aligns localized recovery labels and keeps the disclosure in place when details open', async () => {
+  const locale = 'zh-CN';
+  const i18n = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
+  const localized = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
+  const { surface, retryThread } = await mount({ code: 'floret_tool_argument_correction_exhausted', copy: localized });
+  const card = surface.querySelector<HTMLElement>('.flower-run-error')!;
+  const controls = [localized.chat.retryReply, localized.chat.runErrorActions.configureCurrentModel, localized.chat.runErrorDetails]
+    .map(label => page.getByRole('button', { name: label, exact: true }).element() as HTMLButtonElement);
+  const labelBounds = (control: HTMLElement) => {
+    const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT, { acceptNode: node =>
+      node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP });
+    const range = document.createRange();
+    range.selectNodeContents(walker.nextNode()!);
+    return range.getBoundingClientRect();
+  };
+  await document.fonts.ready;
+  for (const width of [450, 200]) {
+    card.style.width = `${width}px`;
+    const [retry, configure, details] = controls;
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    const boxes = () => controls.map(control => control.getBoundingClientRect());
+    const initial = boxes();
+    const positions = () => boxes().map(box => [box.left, box.top - card.getBoundingClientRect().top]);
+    const initialPositions = positions();
+    expect(new Set(initial.map(box => box.height)).size).toBe(1);
+    expect(Math.abs(labelBounds(retry).top - labelBounds(configure).top)).toBeLessThan(1);
+    if (width === 450) {
+      expect(Math.abs(labelBounds(retry).top - labelBounds(details).top)).toBeLessThan(1);
+    } else {
+      expect(initial[2].top).toBeGreaterThanOrEqual(initial[0].bottom);
+      expect(initial[2].left).toBe(initial[0].left);
+    }
+    await page.screenshot({ element: page.getByRole('alert').filter({ hasText: localized.chat.runErrors.toolArgumentCorrectionExhausted }), path: `__screenshots__/recovery-actions-zh-${width}.png` });
+    details.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    const payload = card.querySelector('pre')!;
+    expect(document.getElementById(details.getAttribute('aria-controls')!)?.contains(payload)).toBe(true);
+    expect(payload.checkVisibility()).toBe(true);
+    expect(payload.getBoundingClientRect().top).toBeGreaterThanOrEqual(details.getBoundingClientRect().bottom);
+    expect(payload.getBoundingClientRect().left).toBe(card.querySelector('.flower-error-message')!.getBoundingClientRect().left);
+    expect(positions()).toEqual(initialPositions);
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+    await userEvent.keyboard(' ');
+    expect(payload.checkVisibility()).toBe(false);
+    expect(document.activeElement).toBe(details);
+  }
+  expect(retryThread).not.toHaveBeenCalled();
+});
+
+it('gives the usage link and recovery buttons equal touch targets', async () => {
+  const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+  await touch.emulateTouchInput(true);
+  try {
+    const { surface } = await mount({ code: 'chatgpt_usage_unavailable' });
+    const row = surface.querySelector<HTMLElement>('.flower-run-error .flower-error-actions')!;
+    const link = row.querySelector('a')!;
+    expect(link.href).toBe('https://chatgpt.com/settings/usage');
+    const boxes = [...row.querySelectorAll('a, button')].map(control => control.getBoundingClientRect());
+    expect(Math.min(...boxes.map(box => box.height))).toBeGreaterThanOrEqual(44);
+    expect(new Set(boxes.map(box => box.height)).size).toBe(1);
+    expect(new Set(boxes.map(box => box.top)).size).toBe(1);
+  } finally { await touch.emulateTouchInput(false); }
 });
 
 it.each(['resolve', 'reject'])('ignores correction retry %s after navigation without touching the new target', async outcome => {
@@ -179,7 +248,7 @@ it('ignores a late child settings read after returning to the parent', async () 
   expect(state.surface.textContent).toContain(state.parent.title);
 });
 
-async function mount(options: { missingProvider?: boolean; code?: string; deepseek?: boolean; disconnectable?: boolean; detail?: string } = {}) {
+async function mount(options: { missingProvider?: boolean; code?: string; deepseek?: boolean; disconnectable?: boolean; detail?: string; copy?: typeof copy } = {}) {
   const failed = thread({ messages: [
     { id: 'accepted-user', role: 'user', content: 'continue', status: 'error', created_at_ms: 1 },
     { id: 'accepted-assistant', role: 'assistant', content: 'I will inspect the runtime.', status: 'error', created_at_ms: 2 },
@@ -208,10 +277,11 @@ async function mount(options: { missingProvider?: boolean; code?: string; deepse
   const surface = renderSurfaceWithAdapterProps({ ...adapter(), ...(connectLiveStream ? { connectLiveStream } : {}), loadSettings, loadModelDirectory: vi.fn(async () => snapshot.model_directory!),
     get canMutate() { return canMutate(); },
     saveModelProfile, retryThread, listThreads: vi.fn(async () => [failed, other]), loadThread },
-  { get focusThreadRequest() { return focusThreadRequest(); } });
+  { copy: options.copy, get focusThreadRequest() { return focusThreadRequest(); } });
   surface.style.cssText = 'width:100%;height:850px;position:relative;';
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
-  const configure = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')].find(button => button.textContent === (options.code === 'floret_tool_argument_correction_exhausted' ? copy.chat.runErrorActions.configureCurrentModel : copy.settings.dialog.catalog.searchConfigure))!;
+  const labels = options.copy ?? copy;
+  const configure = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')].find(button => button.textContent === (options.code === 'floret_tool_argument_correction_exhausted' ? labels.chat.runErrorActions.configureCurrentModel : labels.settings.dialog.catalog.searchConfigure))!;
   return { surface, configure, saveModelProfile, retryThread, snapshot, setFocusThreadRequest, setCanMutate, loadSettings, loadThread, disconnect: () => disconnected.resolve() };
 }
 
