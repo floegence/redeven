@@ -21,6 +21,7 @@ import (
 // Explicit pagination and protected selections retain their requested bounds.
 const flowerInitialHistoryItems = 80
 const flowerDefaultHistoryPageItems = 50
+const flowerHistoryBodyChunkBytes = 16 << 10
 
 func flowerFoldedRange(mode string) *flruntime.ThreadWindowRange {
 	if mode == "" {
@@ -36,12 +37,16 @@ func flowerFoldedRange(mode string) *flruntime.ThreadWindowRange {
 
 func flowerHistoryWindowInput(threadID identity.ThreadID, input FlowerHistoryRequest) flruntime.ThreadWindowInput {
 	limit := input.Limit
+	preview := 1024
 	if input.isOpening() {
 		limit = flowerInitialHistoryItems
+		if input.ObserverID != "" {
+			preview = flowerHistoryBodyChunkBytes
+		}
 	} else if limit == 0 && input.ItemIDs == nil {
 		limit = flowerDefaultHistoryPageItems
 	}
-	return flruntime.ThreadWindowInput{SkipRange: flowerFoldedRange(input.SkipFolded), RetainItemIDs: input.RetainItemIDs, ThreadID: threadID, AnchorID: input.AnchorID, AnchorOffset: input.AnchorOffset, Direction: input.Direction, Limit: limit, ItemIDs: input.ItemIDs, IncludeSummary: true, ActivityFields: true, PreviewBytes: 1024}
+	return flruntime.ThreadWindowInput{SkipRange: flowerFoldedRange(input.SkipFolded), RetainItemIDs: input.RetainItemIDs, ThreadID: threadID, AnchorID: input.AnchorID, AnchorOffset: input.AnchorOffset, Direction: input.Direction, Limit: limit, ItemIDs: input.ItemIDs, IncludeSummary: true, ActivityFields: true, PreviewBytes: preview}
 }
 
 // FlowerHistoryWindow is disposable reading state, never a journal cursor.
@@ -118,7 +123,7 @@ func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, 
 	if !ok {
 		return empty, errors.New("published Floret item text contract is unavailable")
 	}
-	chunk, err := reader.ReadItemText(ctx, scope, flruntime.ThreadItemTextInput{ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID, RunID: input.RunID, SourceID: input.SourceID, EntryID: input.EntryID, Field: input.Field, ThroughBytes: input.ThroughBytes, OffsetBytes: input.OffsetBytes, LimitBytes: 16 << 10})
+	chunk, err := reader.ReadItemText(ctx, scope, flruntime.ThreadItemTextInput{ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID, RunID: input.RunID, SourceID: input.SourceID, EntryID: input.EntryID, Field: input.Field, ThroughBytes: input.ThroughBytes, OffsetBytes: input.OffsetBytes, LimitBytes: flowerHistoryBodyChunkBytes})
 	if errors.Is(err, threadquery.ErrRecordUnavailable) && input.RunID != "" && input.SourceID == input.ItemID && input.EntryID == "" {
 		// Floret owns the transition and rejects the retired live locator. Only
 		// its authorized current locator can confirm this expected handoff;

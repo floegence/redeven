@@ -122,6 +122,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 	var wireBytes atomic.Int64
 	var sseFrames atomic.Int64
 	var readConfirmations atomic.Int64
+	var bodyRequests atomic.Int64
 	var generations atomic.Int64
 	var hz atomic.Int64
 	hz.Store(40)
@@ -471,6 +472,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 					value = true
 				}
 			case "history_body":
+				bodyRequests.Add(1)
 				var input FlowerHistoryBodyRequest
 				err = json.NewDecoder(r.Body).Decode(&input)
 				if err == nil {
@@ -686,7 +688,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 				threadUpdates[id] = evidence[run].index
 			}
 			evidenceMu.Unlock()
-			encode(w, map[string]any{"produced": produced.Load(), "read_confirmations": readConfirmations.Load(), "thread_updates": threadUpdates, "wire_bytes": wireBytes.Load(), "sse_frames": sseFrames.Load(), "live_metrics": service.FlowerLiveMetrics(), "goroutines": runtime.NumGoroutine(), "heap_bytes": memory.HeapAlloc, "alloc_bytes": memory.TotalAlloc, "subscribers": subscribers, "subscription_states": subscriptionStates, "queued_bytes": queued})
+			encode(w, map[string]any{"produced": produced.Load(), "body_requests": bodyRequests.Load(), "read_confirmations": readConfirmations.Load(), "thread_updates": threadUpdates, "wire_bytes": wireBytes.Load(), "sse_frames": sseFrames.Load(), "live_metrics": service.FlowerLiveMetrics(), "goroutines": runtime.NumGoroutine(), "heap_bytes": memory.HeapAlloc, "alloc_bytes": memory.TotalAlloc, "subscribers": subscribers, "subscription_states": subscriptionStates, "queued_bytes": queued})
 		case "grow_history":
 			configureMu.Lock()
 			defer configureMu.Unlock()

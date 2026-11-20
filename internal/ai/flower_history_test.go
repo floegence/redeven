@@ -19,6 +19,24 @@ import (
 	"github.com/floegence/floret/v7/tools"
 )
 
+func TestFlowerHistoryInlineBudgetOnlyForObservedTail(t *testing.T) {
+	for _, test := range []struct {
+		request FlowerHistoryRequest
+		want    int
+	}{
+		{FlowerHistoryRequest{ObserverID: "viewer", ReadingRevision: 1}, 16 << 10},
+		{FlowerHistoryRequest{ObserverID: "viewer", ReadingRevision: 1, ParentThreadID: "parent"}, 16 << 10},
+		{FlowerHistoryRequest{}, 1024},
+		{FlowerHistoryRequest{ObserverID: "viewer", AnchorID: "earlier", Direction: flruntime.ThreadWindowBefore}, 1024},
+		{FlowerHistoryRequest{ObserverID: "viewer", ItemIDs: []string{"protected"}}, 1024},
+	} {
+		input := flowerHistoryWindowInput("thread", test.request)
+		if input.PreviewBytes != test.want || !input.ActivityFields {
+			t.Fatalf("window %+v: preview=%d fields=%t", test.request, input.PreviewBytes, input.ActivityFields)
+		}
+	}
+}
+
 type flowerHistoryNoFullView struct {
 	flruntime.ThreadService
 	flruntime.ThreadFactsSource
