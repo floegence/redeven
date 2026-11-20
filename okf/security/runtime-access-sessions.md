@@ -3,7 +3,7 @@ type: Security Contract
 title: Runtime access sessions
 tags: [security, authentication, runtime, desktop, cookies]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -16,7 +16,7 @@ The gate alone decides channel authorization when registering the channel and it
 
 Runtime restart clears in-memory sessions and incomplete operations; it preserves committed authentication state.
 
-Protected Terminal catalog loading consumes this readiness, never transport connectivity alone. Local transport retains its Runtime-authorized channel admission contract.
+Remote Terminal catalogs consume the shell's channel-specific readiness. On local direct connections, the carrier can accept an RPC before Runtime finishes registering the channel. Local Env RPCs wait for that channel's successful host activation, independently of plugin readiness, then run the usual per-request access and permission checks. A canceled handler or failed activation does not dispatch business work. The first catalog read completes on the same connection without user refresh or replay.
 
 ## Browser Cookie scope and continuity
 Local UI alone issues, reads and clears `redeven_local_access_<http|https>_<port>`. Forwarded headers cannot select the scope.
@@ -40,5 +40,6 @@ Native transport never acquires trusted Desktop management identity.
 
 # Evidence
 
+- `redeven:internal/localui/localui_e2e_test.go` - `TestLocalTerminalCatalogsWaitForHostActivation` holds activation behind an authenticated connection's first session, group and view reads.
 - `redeven:internal/localui/access_cookie.go` - Source.
 - `redeven:internal/localui/access_cookie_test.go` - Default/IPv6 authority admission; forwarded/foreign/retired names reject.

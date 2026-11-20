@@ -48,9 +48,9 @@ func TestLocalEnvSessionProxyWaitsForHostIdentityBeforeFirstRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &Agent{code: svc, log: logger, accessGate: accessgate.New(accessgate.Options{}), filesystemScope: scope, gitRuntime: gitruntime.New()}
-	ready, pluginReady := make(chan struct{}), make(chan struct{})
+	activation, pluginReady := session.NewLocalActivation(), make(chan struct{})
 	const origin = "http://127.0.0.1:49152"
-	handlers, cleanup, err := a.NewLocalSessionHandlers(meta, origin, ready, pluginReady)
+	handlers, cleanup, err := a.NewLocalSessionHandlers(meta, origin, activation, pluginReady)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestLocalEnvSessionProxyWaitsForHostIdentityBeforeFirstRead(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 	registered.Store(true)
-	close(ready)
+	activation.Settle(true)
 	select {
 	case got := <-status:
 		if got != http.StatusOK {

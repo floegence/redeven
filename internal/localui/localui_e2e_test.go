@@ -18,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -472,6 +473,48 @@ func TestServer_E2E_DesktopBridgePluginScopeRevokeRemovesActiveBinding(t *testin
 		t.Fatal("plugin session scope revoke left the Local UI active binding registered")
 	}
 	assertPluginCatalogStatus(t, bridge.Client(), bridge.URL, envelope.PluginSessionCredential, http.StatusForbidden)
+}
+
+func TestLocalTerminalCatalogsWaitForHostActivation(t *testing.T) {
+	server := newDesktopBridgeTestServer(t, accessgate.New(accessgate.Options{Password: "secret"}))
+	origin := strings.TrimRight(server.DisplayURLs()[0], "/")
+	client := publicLocalUIClientForServer(t, server)
+	defer client.CloseIdleConnections()
+	client.Jar, _ = cookiejar.New(nil)
+	token := unlockDesktopBridge(t, client, origin)
+	acquisition := mintDesktopBridgeArtifact(t, server, client, origin, token)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	server.directMu.Lock()
+	activate := sync.OnceFunc(server.directMu.Unlock)
+	defer activate()
+	current := dialLocalDirectSession(t, ctx, client, origin, server.deviceCA.certificate, token, acquisition)
+	t.Cleanup(func() { _ = current.Close() })
+	methods := map[uint32]string{terminal.TypeID_TERMINAL_SESSION_LIST: "sessions", terminal.TypeID_TERMINAL_GROUP_LIST: "groups", terminal.TypeID_TERMINAL_VIEW_LIST: "views"}
+	results := make(chan error, len(methods))
+	for method, field := range methods {
+		go func() {
+			var response map[string]json.RawMessage
+			err := current.RPC().Call(ctx, method, struct{}{}, &response)
+			if err != nil {
+				err = fmt.Errorf("%s: %w", field, err)
+			} else if _, ok := response[field]; !ok {
+				err = fmt.Errorf("missing %s catalog", field)
+			}
+			results <- err
+		}()
+	}
+	select {
+	case err := <-results:
+		t.Fatalf("catalog returned before host activation: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	activate()
+	for range methods {
+		if err := <-results; err != nil {
+			t.Fatalf("first catalog read: %v", err)
+		}
+	}
 }
 
 func TestServer_E2E_DesktopBridgeConsecutiveSessionsKeepTerminalRPCHandlers(t *testing.T) {
@@ -1212,6 +1255,30 @@ func connectLocalDirectSession(t *testing.T, s *Server, httpClient *http.Client,
 	if s == nil || s.a == nil {
 		t.Fatal("test server missing agent")
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	client := dialLocalDirectSession(t, ctx, httpClient, serverURL, certificate, resumeToken, acquisition)
+	defer client.Close()
+	if _, err := client.ProbeLiveness(ctx); err != nil {
+		t.Fatalf("accepted Flowersec session did not remain live: %v", err)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		s.directMu.Lock()
+		binding, active := s.activePluginSession[acquisition.ChannelID]
+		access := s.pluginAccess[binding.accessSessionID]
+		s.directMu.Unlock()
+		if active && access != nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("Flowersec accepted session %q was not bound to plugin access", acquisition.ChannelID)
+}
+
+func dialLocalDirectSession(t *testing.T, ctx context.Context, httpClient *http.Client, serverURL string, certificate *x509.Certificate, resumeToken string, acquisition connectArtifactEnvelope) flowersec.Session {
+	t.Helper()
 	artifact, err := flowersec.ParseArtifact(acquisition.ConnectArtifact)
 	if err != nil {
 		t.Fatalf("ParseArtifact() error = %v", err)
@@ -1222,8 +1289,6 @@ func connectLocalDirectSession(t *testing.T, s *Server, httpClient *http.Client,
 	origin = strings.TrimPrefix(origin, "https://")
 	origin = "https://" + origin
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
 	if certificate == nil {
 		t.Fatal("test server certificate unavailable")
 	}
@@ -1270,23 +1335,7 @@ func connectLocalDirectSession(t *testing.T, s *Server, httpClient *http.Client,
 	if err != nil {
 		t.Fatalf("ConnectDirect() error = %v", err)
 	}
-	defer client.Close()
-	if _, err := client.ProbeLiveness(ctx); err != nil {
-		t.Fatalf("accepted Flowersec session did not remain live: %v", err)
-	}
-
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		s.directMu.Lock()
-		binding, active := s.activePluginSession[acquisition.ChannelID]
-		access := s.pluginAccess[binding.accessSessionID]
-		s.directMu.Unlock()
-		if active && access != nil {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("Flowersec accepted session %q was not bound to plugin access", acquisition.ChannelID)
+	return client
 }
 
 func TestServer_E2E_CodespaceBrowserBootstrapFromResumeHeader(t *testing.T) {

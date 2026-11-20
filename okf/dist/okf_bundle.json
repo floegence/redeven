@@ -20072,7 +20072,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-19",
         "tags": [
           "authentication",
           "cookies",
@@ -20083,15 +20083,15 @@
         "title": "Runtime access sessions",
         "type": "Security Contract"
       },
-      "body_length": 2270,
+      "body_length": 2795,
       "summary": "Runtime accessgate alone owns validity/revocation. EnvAppShell binds remote access readiness to the exact connected client after access.status/access.resume succeeds. Each replacement channel must confirm access independently; late success or failure from a retired channel cannot authorize or disconnect its replacement.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Session authority and lifetime\nThe gate alone decides channel authorization when registering the channel and its lifetime cancellation callback under one lock. Callers supply verified private-management identity or an ordinary login session ID, never an `unlocked` assertion.\n\nRuntime restart clears in-memory sessions and incomplete operations; it preserves committed authentication state.\n\nProtected Terminal catalog loading consumes this readiness, never transport connectivity alone. Local transport retains its Runtime-authorized channel admission contract.\n\n## Browser Cookie scope and continuity\nLocal UI alone issues, reads and clears `redeven_local_access_\u003chttp|https\u003e_\u003cport\u003e`. Forwarded headers cannot select the scope.\n\nOnly an incorrect password or factor produces input validation feedback; transport failures and cooldowns retain their own messages.\n\n## Desktop consumption and forwarding\nDesktop Flower retains the complete Runtime-issued access-cookie `name=value` pair and returns it unchanged. It never derives the name from a bridge or forwarded client port.\n\nNo upstream platform capability changes are required for this product authentication policy.",
-          "char_count": 1174
+          "body": "## Session authority and lifetime\nThe gate alone decides channel authorization when registering the channel and its lifetime cancellation callback under one lock. Callers supply verified private-management identity or an ordinary login session ID, never an `unlocked` assertion.\n\nRuntime restart clears in-memory sessions and incomplete operations; it preserves committed authentication state.\n\nRemote Terminal catalogs consume the shell's channel-specific readiness. On local direct connections, the carrier can accept an RPC before Runtime finishes registering the channel. Local Env RPCs wait for that channel's successful host activation, independently of plugin readiness, then run the usual per-request access and permission checks. A canceled handler or failed activation does not dispatch business work. The first catalog read completes on the same connection without user refresh or replay.\n\n## Browser Cookie scope and continuity\nLocal UI alone issues, reads and clears `redeven_local_access_\u003chttp|https\u003e_\u003cport\u003e`. Forwarded headers cannot select the scope.\n\nOnly an incorrect password or factor produces input validation feedback; transport failures and cooldowns retain their own messages.\n\n## Desktop consumption and forwarding\nDesktop Flower retains the complete Runtime-issued access-cookie `name=value` pair and returns it unchanged. It never derives the name from a bridge or forwarded client port.\n\nNo upstream platform capability changes are required for this product authentication policy.",
+          "char_count": 1508
         },
         {
           "id": "boundaries",
@@ -20104,11 +20104,16 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/localui/access_cookie.go` - Source.\n- `redeven:internal/localui/access_cookie_test.go` - Default/IPv6 authority admission; forwarded/foreign/retired names reject.",
-          "char_count": 182
+          "body": "- `redeven:internal/localui/localui_e2e_test.go` - `TestLocalTerminalCatalogsWaitForHostActivation` holds activation behind an authenticated connection's first session, group and view reads.\n- `redeven:internal/localui/access_cookie.go` - Source.\n- `redeven:internal/localui/access_cookie_test.go` - Default/IPv6 authority admission; forwarded/foreign/retired names reject.",
+          "char_count": 373
         }
       ],
       "evidence": [
+        {
+          "id": "redeven:internal/localui/localui_e2e_test.go:0:`testlocalterminalcatalogswaitforhostactivation` holds activation behind an authenticated connection's first session, group and view reads.",
+          "source": "redeven:internal/localui/localui_e2e_test.go",
+          "description": "`TestLocalTerminalCatalogsWaitForHostActivation` holds activation behind an authenticated connection's first session, group and view reads."
+        },
         {
           "id": "redeven:internal/localui/access_cookie.go:0:source.",
           "source": "redeven:internal/localui/access_cookie.go",
@@ -25860,5 +25865,5 @@
       ]
     }
   ],
-  "source_sha256": "8c960ecb0597135f1aee4df802cbb5cb8fe12398c938acedbb555adfc9d6c5a8"
+  "source_sha256": "2c86a6238d357d966e1423280746e16cd9116b0b1198665aff9b970eb5d2d38e"
 }

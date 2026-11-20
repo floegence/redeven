@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionhop"
 )
 
@@ -61,7 +62,7 @@ func TestHostActivationWaitersReleaseWhenBindingsEnd(t *testing.T) {
 	for _, outcome := range []string{"pending_release", "active_release", "shutdown", "expired"} {
 		t.Run(outcome, func(t *testing.T) {
 			server := newPendingPluginSessionReadyTestServer("credential", time.Second)
-			activation := &localSessionActivation{ready: make(chan struct{})}
+			activation := session.NewLocalActivation()
 			pending := server.pending["channel"]
 			pending.activation = activation
 			pending.initExpireAtUnixS = time.Now().Add(-time.Minute).Unix()
@@ -79,11 +80,14 @@ func TestHostActivationWaitersReleaseWhenBindingsEnd(t *testing.T) {
 				server.sweepExpiredAt(time.Now())
 			}
 			select {
-			case <-activation.ready:
+			case <-activation.Done():
 			default:
 				t.Fatal("closed binding retained a host activation waiter")
 			}
-			activation.settle() // A late successful callback cannot close it twice.
+			activation.Settle(true)
+			if activation.Wait(t.Context()) {
+				t.Fatal("late activation admitted a closed binding")
+			}
 		})
 	}
 }

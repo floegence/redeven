@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -27,6 +28,20 @@ func sanitizeAuditError(err error) string {
 		s = s[:240] + "..."
 	}
 	return s
+}
+
+type localRPCRegistrar struct {
+	*flowersec.SessionHandlers
+	activation *session.LocalActivation
+}
+
+func (registrar localRPCRegistrar) HandleRPC(typeID uint32, handler flowersec.RPCHandler) error {
+	return registrar.SessionHandlers.HandleRPC(typeID, func(ctx context.Context, payload json.RawMessage) (any, *flowersec.RPCError) {
+		if !registrar.activation.Wait(ctx) {
+			return nil, &flowersec.RPCError{Code: 503, Message: "local session unavailable"}
+		}
+		return handler(ctx, payload)
+	})
 }
 
 // ServeLocalDirectSession serves an already-established direct (no tunnel) endpoint session.

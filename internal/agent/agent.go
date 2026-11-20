@@ -1672,8 +1672,8 @@ func (a *Agent) serveRedevenAgentSession(ctx context.Context, sess flowersec.Ses
 // Flowersec Acceptor. Flowersec owns admission, session establishment, RPC
 // framing, stream dispatch, and session lifetime; the returned cleanup only
 // releases Redeven service state captured by the handlers.
-func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin string, sessionReady, windowReady <-chan struct{}) (*flowersec.SessionHandlers, func(), error) {
-	if a == nil || meta == nil {
+func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin string, activation *session.LocalActivation, windowReady <-chan struct{}) (*flowersec.SessionHandlers, func(), error) {
+	if a == nil || meta == nil || activation == nil {
 		return nil, nil, errors.New("invalid args")
 	}
 	if meta.FloeApp == FloeAppRedevenPortForward {
@@ -1716,7 +1716,7 @@ func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin strin
 	if a.term != nil {
 		cleanups = append(cleanups, a.term.RegisterWithAccessGate(router, meta, nil, a.accessGate))
 	}
-	if err := router.Bind(handlers); err != nil {
+	if err := router.Bind(localRPCRegistrar{SessionHandlers: handlers, activation: activation}); err != nil {
 		cleanup()
 		return nil, nil, err
 	}
@@ -1733,7 +1733,7 @@ func (a *Agent) NewLocalSessionHandlers(meta *session.Meta, externalOrigin strin
 			return nil, nil, err
 		}
 	}
-	cleanupProxy, err := a.registerEnvSessionProxy(handlers, meta, externalOrigin, sessionReady, func(err error) { diagnostics.failure("proxy", err) })
+	cleanupProxy, err := a.registerEnvSessionProxy(handlers, meta, externalOrigin, activation.Done(), func(err error) { diagnostics.failure("proxy", err) })
 	if err != nil {
 		cleanup()
 		return nil, nil, err
