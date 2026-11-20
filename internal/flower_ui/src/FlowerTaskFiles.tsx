@@ -122,7 +122,7 @@ export function FlowerTaskFiles(props: {
         <Button size="sm" variant={process() ? 'ghost' : 'primary'} aria-pressed={!process()} onClick={() => switchView(false)}>{props.copy.files}</Button>
         <Button size="sm" variant={process() ? 'primary' : 'ghost'} aria-pressed={process()} onClick={() => switchView(true)}>{props.copy.process}</Button>
       </div></Show>
-      <Show when={!working()} fallback={<div class="flower-task-files-toolbar">
+      <Show when={!working()} fallback={<div class="flower-task-files-toolbar flower-task-working-toolbar">
         <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={returnToFiles}>{props.copy.process}</Button>
         <Button size="icon" variant="ghost" icon={Refresh} loading={listing.loading()} aria-label={props.copy.refresh} title={props.copy.refresh} onClick={listing.refresh} />
       </div>}>
@@ -141,15 +141,17 @@ export function FlowerTaskFiles(props: {
         </Show>
       </Show>
       <Show when={listing.data()?.state_in_workspace}><p class="flower-task-files-notice">{props.copy.warning}</p></Show>
+      <Show when={working()}><p class="flower-task-working-description">{props.copy.workingDescription}</p></Show>
       <div ref={setViewport} class="flower-task-files-viewport" data-floe-scroll-viewport role="region" aria-label={working() ? props.copy.working : props.copy.title}>
         <Show when={!working()} fallback={<section class="flower-task-working">
-          <p class="flower-task-working-description">{props.copy.workingDescription}</p>
-          <For each={listing.data()?.working ?? []}>{file => <article class="flower-task-file-row">
-            <FlowerTaskFileIdentity name={file.name} mime="" size={file.size} previewLabel={props.copy.preview}
-              onPreview={props.adapter.loadTaskFile ? () => openFile(file.path, file.name, '', true) : undefined} />
-            <Show when={props.adapter.downloadTaskFile}><Button size="icon" variant="ghost" icon={Download} aria-label={props.copy.download} title={props.copy.download}
-              loading={downloading() === file.path} disabled={downloadsActive()} onClick={() => void download(file.path, () => props.adapter.downloadTaskFile!(props.threadID, file.path, true))} /></Show>
-          </article>}</For>
+          <div class="flower-task-files-list">
+            <For each={listing.data()?.working ?? []}>{file => <article class="flower-task-file-row">
+              <FlowerTaskFileIdentity relativeName name={file.name} mime="" size={file.size} previewLabel={props.copy.preview}
+                onPreview={props.adapter.loadTaskFile ? () => openFile(file.path, file.name, '', true) : undefined} />
+              <Show when={props.adapter.downloadTaskFile}><Button size="icon" variant="ghost" icon={Download} aria-label={props.copy.download} title={props.copy.download}
+                loading={downloading() === file.path} disabled={downloadsActive()} onClick={() => void download(file.path, () => props.adapter.downloadTaskFile!(props.threadID, file.path, true))} /></Show>
+            </article>}</For>
+          </div>
           <Show when={listing.data()?.working_truncated}><p class="flower-task-files-notice">{props.copy.truncated}</p></Show>
           <Show when={!listing.data()?.can_clean}><p class="flower-task-working-description">{props.copy.busy}</p></Show>
           <Show when={!listing.data()?.working_files}><p class="flower-task-files-empty">{props.copy.workingEmpty}</p></Show>

@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 import { DialogPlacementProvider } from '@floegence/floe-webapp-core/ui';
 import { render } from 'solid-js/web';
 import { it, expect, vi, onTestFinished } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { messageAttachmentPath } from '../../../../flower_ui/host/messageAttachmentPath';
 import { FlowerTaskFiles } from '../../../../flower_ui/src/FlowerTaskFiles';
 import { FlowerTaskFilePreviewContent } from './flower/FlowerTaskFilePreviewContent';
@@ -296,6 +296,62 @@ const material = (id = 'source', kind: 'input' | 'media' = 'input') => ({ id, lo
   url: '/_redeven_proxy/api/ai/uploads/upl_one?thread_id=one&turn_id=turn', item_id: 'user:' + id, turn_id: 'turn', created_at: '2026-10-28T12:00:00Z' });
 const emptyFiles = (): TaskFiles => ({ ...fixture(), files: [], working: [], working_files: 0, working_bytes: 0 });
 const fileDialog = () => document.querySelector<HTMLElement>('.flower-task-files-dialog')!;
+
+it('bounds the temporary directory and keeps compact rows, navigation and storage size in view', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const copy = zhCN.flowerSurface.taskFiles;
+  const names = ['index.lock', 'config', 'shallow', 'HEAD', 'description', 'packed-refs', 'refs/remotes/origin/HEAD', 'refs/heads/main', 'hooks/commit-msg.sample'];
+  const working = Array.from({ length: 120 }, (_, index) => {
+    const name = 'scratch/orca-source/.git/' + (names[index] ?? 'objects/' + index + '/object.lock');
+    return { name, path: '/state/task-files/one/' + name, size: index * 357 };
+  });
+  const load = vi.fn(async () => ({ ...fixture(), working, working_files: working.length, working_bytes: working.reduce((total, file) => total + file.size, 0) }));
+  const dispose = render(() => <FlowerTaskFiles open initialView="working" threadID="one" copy={copy} onOpenChange={() => {}}
+    adapter={{ ...adapter(), loadTaskFiles: load, loadTaskFile: async () => new Blob(), downloadTaskFile: async () => {} }} />, host);
+  onTestFinished(() => { dispose(); host.remove(); });
+  await waitFor(() => fileDialog()?.querySelectorAll('.flower-task-file-row').length === working.length);
+  await document.fonts.ready;
+  for (const [width, height] of [[1920, 1440], [390, 760], [720, 360]]) {
+    await page.viewport(width, height);
+    const dialog = fileDialog();
+    const viewport = dialog.querySelector<HTMLElement>('.flower-task-files-viewport')!;
+    const toolbar = dialog.querySelector('.flower-task-files-toolbar')!;
+    const footer = dialog.querySelector('.flower-task-files-footer')!;
+    viewport.scrollTop = 0;
+    await page.screenshot({ element: page.getByRole('dialog', { name: copy.working }), path: `__screenshots__/temporary-directory-${width}.png` });
+    const bounds = dialog.getBoundingClientRect();
+    expect(bounds.height).toBeLessThanOrEqual(Math.min(540, height - 24));
+    expect(bounds.width).toBeLessThanOrEqual(width);
+    expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth + 1);
+    const row = viewport.querySelector('.flower-task-file-row')!;
+    expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(width < 480 ? 52 : 40);
+    expect(row.querySelector('.flower-task-file-name')?.textContent).toBe('index.lock');
+    expect(row.querySelector('.flower-task-file-preview')?.getAttribute('aria-label')).toContain(working[0].name);
+    const top = toolbar.getBoundingClientRect().top, bottom = footer.getBoundingClientRect().bottom;
+    expect(bottom).toBeLessThanOrEqual(bounds.bottom);
+    viewport.scrollTop = viewport.scrollHeight;
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+    expect(viewport.querySelector('.flower-task-file-row:last-of-type')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1);
+    expect(toolbar.getBoundingClientRect().top).toBe(top);
+    expect(footer.getBoundingClientRect().bottom).toBe(bottom);
+  }
+  await page.viewport(1280, 900);
+  load.mockResolvedValue({ ...fixture(), working: working.slice(0, 1), working_files: 1, working_bytes: working[0].size });
+  dialogButton(copy.refresh).click();
+  await waitFor(() => fileDialog()?.querySelectorAll('.flower-task-file-row').length === 1);
+  await page.screenshot({ element: page.getByRole('dialog', { name: copy.working }), path: '__screenshots__/temporary-directory-single.png' });
+  expect(fileDialog().getBoundingClientRect().height).toBeLessThan(300);
+  const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+  await touch.emulateTouchInput(true);
+  try {
+    for (const control of fileDialog().querySelectorAll('.flower-task-file-row button')) {
+      const bounds = control.getBoundingClientRect();
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+    }
+  } finally { await touch.emulateTouchInput(false); }
+});
+
 const dialogButton = (label: string) => [...fileDialog().querySelectorAll<HTMLButtonElement>('button')].find(b => b.getAttribute('aria-label') === label || b.textContent?.trim() === label)!;
 function renderFiles(overrides: Partial<FlowerSurfaceAdapter>) {
   const host = document.createElement('div'); document.body.append(host);

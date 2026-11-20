@@ -13217,13 +13217,13 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 }
 
 /* Conversation files compose the published Floe dialog, fields and controls. */
-.flower-task-files-content { display: flex; flex-direction: column; gap: var(--floe-gap-control); height: min(26rem, 70dvh); overflow: hidden; padding: var(--floe-pad-panel); }
+.flower-task-files-dialog .flower-task-files-content { display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--floe-gap-control); min-height: 0; max-height: min(29rem, 70dvh); overflow: hidden; padding: var(--floe-pad-panel); }
 .flower-task-files-toolbar { display: flex; align-items: center; gap: var(--floe-gap-control); flex: 0 0 auto; min-width: 0; }
 .flower-task-files-toolbar > .relative { flex: 1; min-width: 0; }
 .flower-task-files-toolbar > button { flex-shrink: 0; }
 .flower-task-files-toolbar > button:last-child:first-child { margin-inline-end: auto; }
 .flower-task-file-filters { display: flex; flex-wrap: wrap; gap: var(--floe-gap-inline); flex: 0 0 auto; }
-.flower-task-files-viewport { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .25rem; margin-inline: -.25rem; }
+.flower-task-files-viewport { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .25rem; margin-inline: -.25rem; container-type: inline-size; }
 .flower-task-files-list { display: flex; flex-direction: column; }
 .flower-task-file-row { display: flex; align-items: center; gap: var(--floe-gap-control); min-width: 0; min-height: 4rem; padding: .5rem .25rem; position: relative; }
 .flower-task-file-row + .flower-task-file-row::before { content: ''; position: absolute; top: 0; inset-inline: .25rem; height: 1px; background: var(--floe-line-quiet); pointer-events: none; }
@@ -13248,6 +13248,24 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-task-files-empty svg { margin-bottom: var(--floe-gap-control); }
 .flower-task-files-empty p { max-width: 20rem; }
 .flower-task-working { display: flex; flex-direction: column; gap: var(--floe-gap-control); min-width: 0; }
+.flower-task-working-toolbar { justify-content: space-between; }
+.flower-task-working .flower-task-file-row { min-height: 2.25rem; padding: .125rem .375rem; gap: .5rem; border-radius: var(--floe-radius-sm); }
+.flower-task-working .flower-task-file-row + .flower-task-file-row::before { inset-inline-start: 2.25rem; }
+.flower-task-working .flower-task-file-row:focus-within { background: var(--floe-state-hover); }
+.flower-task-working .flower-task-file-icon { width: 1.375rem; height: 1.375rem; background: transparent; }
+.flower-task-working .flower-task-file-identity { gap: .5rem; }
+.flower-task-working .flower-task-file-heading { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 4rem; align-items: center; gap: 0 .75rem; }
+.flower-task-working .flower-task-file-name, .flower-task-file-directory { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flower-task-working .flower-task-file-name { font-size: .8125rem; line-height: 1.125rem; }
+.flower-task-file-directory { direction: rtl; text-align: left; }
+.flower-task-file-directory, .flower-task-working .flower-task-file-meta { color: var(--floe-ink-soft); font-size: .75rem; line-height: 1rem; }
+.flower-task-working .flower-task-file-meta { grid-column: 3; justify-self: end; padding: 0; white-space: nowrap; }
+.flower-task-working .flower-task-file-row > button:not(.flower-task-file-identity) { flex: 0 0 auto; width: 1.875rem; height: 1.875rem; color: var(--floe-ink-soft); }
+@container (max-width: 27rem) {
+  .flower-task-working .flower-task-file-heading { grid-template-columns: minmax(0, 1fr) max-content; }
+  .flower-task-file-directory { grid-column: 1; grid-row: 2; }
+  .flower-task-working .flower-task-file-meta { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
 .flower-task-working > button { align-self: flex-start; }
 .flower-task-working-description { font-size: var(--floe-type-supporting); color: var(--floe-ink-soft); }
 .flower-task-files-footer { display: flex; align-items: center; flex: 0 0 auto; border-top: 1px solid var(--floe-line); padding-top: var(--floe-pad-control); color: var(--floe-ink-soft); font-size: var(--floe-type-supporting); }
@@ -13255,7 +13273,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-task-files-notice { flex-shrink: 0; padding: var(--floe-pad-group); border-radius: var(--floe-radius-control); background: var(--floe-well); font-size: var(--floe-type-supporting); line-height: var(--floe-line-body); }
 .flower-task-files-notice .flower-task-file-actions { margin-top: var(--floe-gap-group); }
 @media (max-width: 480px) {
-  .flower-task-files-content { padding: var(--floe-pad-group); }
+  .flower-task-files-dialog .flower-task-files-content { padding: var(--floe-pad-group); }
   .flower-task-file-identity { gap: var(--floe-gap-control); }
   .flower-task-file-icon { width: 2rem; height: 2rem; }
   .flower-task-file-actions { gap: 0; }
@@ -13263,6 +13281,8 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 @media (pointer: coarse) {
   .flower-task-file-actions button, .flower-task-file-preview { min-height: 2.75rem; }
   .flower-task-file-actions button { min-width: 2.75rem; }
+  .flower-task-working .flower-task-file-preview { min-height: max(44px, 2.75rem); }
+  .flower-task-working .flower-task-file-row > button:not(.flower-task-file-identity) { width: max(44px, 2.75rem); height: max(44px, 2.75rem); }
 }
 
 /* Pending reads never insert a row above retained controls. */

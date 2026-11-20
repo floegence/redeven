@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Flower working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -38,6 +38,8 @@ Show deliveries/uploads by default; Process files holds temporary files/tool ima
 One Shell Downloads owner enqueues before destination. Use validated chunks or the scoped attachment reader; Retry exact original source/thread/runtime, never retained URL/Blob. Manager owns progress, destination, cancel/failure/finalization; late results cannot undo cancel and finalizing cannot cancel. Navigation stops preview, not download. Native Reveal/Open and explicit browser handoff; retain until exit/Clear finished, no OS history import.
 
 One title/close/search/refresh; filter only multiple known kinds and reset removed choice to All. Keep same-name identity/time; show origin/size/thumb and exceptions without IDs or full paths. Only body scrolls; wrap on phones. No totals/manual paging. Temporary files get Back and confirmed cleanup when present; no blanket Process files delete. Work/downloads block cleanup; Retry retains rows.
+
+The file dialog fits short listings and caps long ones independently of screen height. Only the list scrolls; navigation and the storage footer stay visible. Temporary entries lead with the filename, retain the relative parent to distinguish duplicates and align sizes separately. Narrow lists stack the relative parent under the name; preview and download still target the exact original file.
 
 ## Cleanup/deletion
 
