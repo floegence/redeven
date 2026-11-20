@@ -16,7 +16,11 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   // Follow-latest owns programmatic scrolling until a real reading gesture.
   // Enter reading mode before scrolling older controls into view.
   const viewport = page.locator(bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript').first();
-  await viewport.press('PageUp');
+  await viewport.hover();
+  const initialTop = await viewport.evaluate(node => node.scrollTop);
+  await page.mouse.wheel(0, -360);
+  if (initialTop > 0) await page.waitForFunction(({ selector, top }) => document.querySelector(selector).scrollTop < top,
+    { selector: bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript', top: initialTop }, { timeout: 15000 });
   const revealSection = async locator => {
     // Offscreen history deliberately has content-visibility:hidden. Scroll its
     // measured shell first so the production IntersectionObserver can admit
@@ -94,7 +98,11 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     }
     await row.waitFor({ timeout: 15000 });
     const toggle = row.locator('.flower-thinking-toggle');
-    if (await toggle.count() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    if (await toggle.count() && await toggle.getAttribute('aria-expanded') === 'false') {
+      await revealSection(toggle);
+      await toggle.click();
+      if (await toggle.getAttribute('aria-expanded') !== 'true') throw new Error('Thinking disclosure did not open: ' + item.id);
+    }
     const contentSelector = item.kind === 'thinking' ? '.flower-message-plain-text' : '.flower-chat-md-block';
     await row.locator(contentSelector).first().waitFor({ state: 'attached', timeout: 15000 });
     const actual = await row.locator(contentSelector).evaluateAll(nodes => nodes.map(node => {
