@@ -583,6 +583,103 @@ async function mountStarter(width: number, height: number) {
   return host;
 }
 
+it.each([390, 1440])('offers an optional path picker at a typed @ in the designer at %ipx', async width => {
+  const host = await mountStarter(width, 820);
+  document.documentElement.classList.toggle('dark', width === 1440);
+  onTestFinished(() => document.documentElement.classList.remove('dark'));
+  await page.getByRole('button', { name: /^Blank workflow/ }).click();
+  const editor = host.querySelector<HTMLTextAreaElement>('.automation-flower-entry textarea')!;
+  const files = page.getByRole('option', { name: 'Choose file' });
+  const directories = page.getByRole('option', { name: 'Choose directory' });
+  await userEvent.click(editor);
+  await userEvent.keyboard('Contact team@');
+  await expect.element(files).toBeVisible();
+  expect(document.activeElement).toBe(editor);
+  const bounds = files.element().getBoundingClientRect();
+  expect(bounds.left).toBeGreaterThanOrEqual(0);
+  expect(bounds.right).toBeLessThanOrEqual(width);
+  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: `__screenshots__/designer-path-picker-${width}.png` });
+  await userEvent.keyboard('example.org');
+  await expect.element(files).not.toBeInTheDocument();
+  expect(editor.value).toBe('Contact team@example.org');
+
+  const original = 'Contact team@example.org about sources';
+  await userEvent.fill(editor, original);
+  const offset = original.indexOf('sources');
+  editor.setSelectionRange(offset, offset);
+  await userEvent.keyboard('@{Escape}');
+  await expect.element(files).not.toBeInTheDocument();
+  expect(editor.value).toBe(original.replace('sources', '@sources'));
+  await userEvent.keyboard('{Backspace}@');
+  await files.click();
+  const picker = page.getByRole('dialog', { name: 'Choose file' });
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => document.activeElement).toBe(editor);
+  expect(editor.selectionStart).toBe(offset + 1);
+  expect(editor.value).toBe(original.replace('sources', '@sources'));
+  await userEvent.keyboard('{Backspace}@');
+  await files.click();
+  await picker.getByRole('textbox').fill('/work');
+  await picker.getByRole('button', { name: 'Go', exact: true }).click();
+  await picker.getByText('brief [Q1].md', { exact: true }).click();
+  await picker.getByRole('button', { name: 'Confirm' }).click();
+  await expect.poll(() => editor.value).toBe(original);
+  await expect.poll(() => document.activeElement === editor).toBe(true);
+  await expect.poll(() => editor.selectionStart).toBe(offset);
+  expect(host.querySelector('[data-reference-kind="file"]')?.getAttribute('title')).toBe('/work/brief [Q1].md');
+
+  await userEvent.keyboard('@');
+  await expect.element(directories).toBeVisible();
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+  const folder = page.getByRole('dialog', { name: 'Choose directory' });
+  await folder.getByRole('textbox').fill('/work/sources');
+  await folder.getByRole('button', { name: 'Go', exact: true }).click();
+  await folder.getByRole('button', { name: 'Confirm' }).click();
+  await expect.poll(() => editor.value).toBe(original);
+  expect(host.querySelector('[data-reference-kind="directory"]')?.getAttribute('title')).toBe('/work/sources');
+  expect(runtime.launchTurn).not.toHaveBeenCalled();
+  await expect.poll(() => document.activeElement === editor).toBe(true);
+  await expect.poll(() => editor.selectionStart).toBe(offset);
+  await userEvent.keyboard('{Control>}{Enter}{/Control}');
+  await expect.poll(() => vi.mocked(runtime.launchTurn).mock.calls.length).toBe(1);
+  expect(vi.mocked(runtime.launchTurn).mock.calls[0][0]).toMatchObject({ prompt: original, context_action: { context: [
+    { kind: 'file_path', path: '/work/brief [Q1].md', is_directory: false },
+    { kind: 'file_path', path: '/work/sources', is_directory: true },
+  ] } });
+});
+
+it('does not turn pasted or composed text into picker intent, or apply a late pick to a revised draft', async () => {
+  const host = await mountStarter(1024, 820);
+  await page.getByRole('button', { name: /^Blank workflow/ }).click();
+  const editor = host.querySelector<HTMLTextAreaElement>('.automation-flower-entry textarea')!;
+  const files = page.getByRole('option', { name: 'Choose file' });
+  const edit = (value: string, inputType: string, isComposing = false) => {
+    editor.value = value;
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType, data: '@', isComposing }));
+  };
+  editor.focus();
+  edit('Pasted @', 'insertFromPaste');
+  expect(files.query()).toBeNull();
+  edit('Composed @', 'insertCompositionText', true);
+  expect(files.query()).toBeNull();
+  await userEvent.keyboard('@');
+  await files.click();
+  const picker = page.getByRole('dialog', { name: 'Choose file' });
+  const before = editor.value;
+  edit('A different draft', 'insertReplacementText');
+  edit(before, 'insertReplacementText');
+  await picker.getByRole('textbox').fill('/work');
+  await picker.getByRole('button', { name: 'Go', exact: true }).click();
+  await picker.getByText('brief [Q1].md', { exact: true }).click();
+  await picker.getByRole('button', { name: 'Confirm' }).click();
+  await expect.poll(() => document.activeElement === editor).toBe(true);
+  await userEvent.keyboard('literal');
+  expect(editor.value).toBe(`${before}literal`);
+  expect(host.querySelector('[data-reference-kind="file"]')).toBeNull();
+  expect(runtime.launchTurn).not.toHaveBeenCalled();
+});
+
 it.each([390, 1440])('keeps template browsing and the writing area stationary at %i pixels', async width => {
   const host = await mountStarter(width, 760);
   await page.getByRole('button', {name:/^Blank workflow/}).click();

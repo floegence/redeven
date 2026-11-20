@@ -4,6 +4,7 @@ import type { FlowerConversationParts, FlowerEmbeddedConversation } from "../../
 import type { RedevenLocale } from "../i18n";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { automationFlowerMessages } from "./automationFlowerMessages";
+import { automationStudioMessages } from './automationStudioMessages';
 import { AutomationTemplateGallery, type GalleryHost } from './AutomationTemplateGallery';
 import "./automation-flower.css";
 
@@ -106,6 +107,13 @@ export function AutomationFlowerPanel(props: GalleryHost & {
           get threadID() { return props.threadID; },
           get request() { return props.request; },
           get placeholder() { return copy().placeholder; },
+          get pathReferencePicker(): FlowerEmbeddedConversation['pathReferencePicker'] {
+            const file = props.selectFile, directory = props.selectDirectory;
+            if (!file || !directory) return undefined;
+            const labels = automationStudioMessages[props.locale];
+            return { labels: { file: labels.chooseFile, directory: labels.chooseDirectory },
+              open: (kind, root, accept) => kind === 'file' ? file(root, accept) : directory(root, accept, 'prompt') };
+          },
           htmlPreviews: false,
           onAccepted: props.onChanged,
           onDraftPresence: props.onDraftPresence,

@@ -1,6 +1,7 @@
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { SurfaceAnchoredLayer } from '@floegence/floe-webapp-core/ui';
 import type { FlowerConversationParts } from '../../../../../flower_ui/src/FlowerSurface';
+import { textareaCaretPoint } from '../../../../../flower_ui/src/composer/textareaCaretPoint';
 import { ArrowUpRight, Check, ChevronDown, NotebookPen, RotateCcw, Undo2 } from 'lucide-solid';
 import { useI18n, type RedevenLocale } from '../i18n';
 import { readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
@@ -74,16 +75,7 @@ export function AutomationTemplateGallery(props: GalleryHost & {
       const rect = editor.getBoundingClientRect();
       const anchor = document.createElement('span');
       anchor.setAttribute('aria-hidden', 'true');
-      let x: number, y: number;
-      if (event instanceof MouseEvent) { x = event.clientX; y = event.clientY; }
-      else {
-        // A mirror measures the native textarea caret after line wrapping and scrolling.
-        const mirror = document.createElement('div'), marker = document.createElement('span'), css = getComputedStyle(editor);
-        Object.assign(mirror.style, { position: 'fixed', visibility: 'hidden', left: `${rect.left}px`, top: `${rect.top}px`, width: `${editor.clientWidth}px`, boxSizing: 'border-box', padding: css.padding, font: css.font, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing, direction: css.direction, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
-        mirror.append(editor.value.slice(0, editor.selectionStart), marker, editor.value.slice(editor.selectionStart));
-        marker.textContent = '\u200b'; document.body.append(mirror);
-        const caret = marker.getBoundingClientRect(); x = caret.left - editor.scrollLeft; y = caret.bottom - editor.scrollTop; mirror.remove();
-      }
+      const { x, y } = event instanceof MouseEvent ? { x: event.clientX, y: event.clientY } : textareaCaretPoint(editor);
       Object.assign(anchor.style, { position: 'fixed', pointerEvents: 'none', left: `${Math.max(rect.left,Math.min(rect.right,x))}px`, top: `${Math.max(rect.top,Math.min(rect.bottom,y))}px`, width:'1px', height:'1px' });
       document.body.append(anchor);
       event.preventDefault(); editor.setSelectionRange(slot.start + 1, slot.end - 1);

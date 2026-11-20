@@ -1,5 +1,6 @@
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
+import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/flowerPathPickerMenu';
 import { FlowerGlobalRules } from './settings/FlowerGlobalRules';
 import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory } from './contracts/flowerSurfaceContracts';
 import { historicalToolName } from './historicalToolName';
@@ -618,6 +619,7 @@ export type FlowerEmbeddedConversation = Readonly<{
   composerContext?: JSX.Element;
   /** Opt into an explicit directory-reference picker owned by the canonical draft. */
   directoryReferencePicker?: Readonly<{ label: string; confirmText: string }>;
+  pathReferencePicker?: FlowerPathPicker;
   /** Render HTML source links and code when the host already owns its live canvas. */
   htmlPreviews?: boolean;
   onSubmit?: () => void;
@@ -8728,6 +8730,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (event.key === 'Enter') event.preventDefault();
       return;
     }
+    if (pathPickerMenu.keydown(event)) return;
     if (composerReferenceMenuVisible()) {
       const candidates = composerReferenceCandidates();
       const active = composerReferenceActiveCandidate();
@@ -9850,6 +9853,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     updateComposerText(value);
     syncComposerSelection(event.currentTarget);
     setComposerReferenceDismissedSignature('');
+    pathPickerMenu.input(event);
   };
   const restoreLongTextAttachment = async (localID: string) => {
     const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
@@ -10347,7 +10351,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     focusComposerAt(composerSelection().start);
   };
   const composerReferenceToken = createMemo<FlowerComposerReferenceToken | undefined>(() => {
-    if (!composerReferenceEditingAllowed() || isComposing() || composerHistoryBrowsing()) return undefined;
+    if (props.embeddedConversation?.pathReferencePicker || !composerReferenceEditingAllowed() || isComposing() || composerHistoryBrowsing()) return undefined;
     const selection = composerSelection();
     return findFlowerComposerReferenceToken({
       text: currentComposerSessionDraft().chatDraft,
@@ -10408,6 +10412,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return candidates.find((candidate) => composerReferenceCandidateKey(candidate) === activeKey) ?? candidates[0];
   });
   const syncComposerSelection = (target: HTMLTextAreaElement | HTMLInputElement) => {
+    pathPickerMenu.selection(target);
     setComposerSelection({
       start: Math.max(0, target.selectionStart ?? 0),
       end: Math.max(0, target.selectionEnd ?? 0),
@@ -10439,7 +10444,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const finishComposerReferenceMutation = () => {
     setComposerReferenceMutationCount((count) => Math.max(0, count - 1));
   };
-  const commitComposerReference = async (candidate: FlowerComposerReferenceCandidate) => {
+  const commitComposerReference = async (candidate: Pick<FlowerComposerReferenceCandidate, 'kind' | 'path' | 'label'>, pickedCursor?: number) => {
     if (!beginComposerReferenceMutation()) return;
     try {
       capturePageContext();
@@ -10447,17 +10452,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const selection = composerRef instanceof HTMLTextAreaElement
         ? { start: composerRef.selectionStart, end: composerRef.selectionEnd }
         : composerSelection();
-      const token = findFlowerComposerReferenceToken({
+      const token = pickedCursor === undefined ? findFlowerComposerReferenceToken({
         text: localDraft.chatDraft,
         selectionStart: selection.start,
         selectionEnd: selection.end,
-      });
-      if (!token) return;
+      }) : undefined;
+      const text = localDraft.chatDraft;
+      const replacement = token ? replaceFlowerComposerReferenceToken(text, token.range)
+        : pickedCursor !== undefined && text[pickedCursor - 1] === '@'
+          ? { text: text.slice(0, pickedCursor - 1) + text.slice(pickedCursor), cursor: pickedCursor - 1 } : undefined;
+      if (!replacement) return;
       const operation = currentComposerDraftOperation();
       if (!composerDraftOperationCurrent(operation)) return;
       if (draftSubmissionActive(operation.session.snapshot().value)) return;
       if (currentComposerSessionDraft().chatDraft !== localDraft.chatDraft) return;
-      const replacement = replaceFlowerComposerReferenceToken(localDraft.chatDraft, token.range);
       const normalizedPath = normalizeFlowerComposerReferencePath(candidate.path);
       const kind = candidate.kind;
       const identity = `${kind}\0${normalizedPath}`;
@@ -10495,11 +10503,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         : copy().chat.composerReferenceAdded(normalizedPath));
       setComposerReferenceDismissedSignature('');
       composerReferenceIndex?.softAbort();
+      if (pickedCursor !== undefined) queueMicrotask(() => {
+        if (!composerDraftOperationCurrent(operation) || !(composerRef instanceof HTMLTextAreaElement) || composerRef.value !== replacement.text) return;
+        composerRef.setSelectionRange(replacement.cursor, replacement.cursor);
+        syncComposerSelection(composerRef);
+      });
       focusComposerAt(replacement.cursor, true);
     } finally {
       finishComposerReferenceMutation();
     }
   };
+  const pathPickerMenu = createFlowerPathPickerMenu({
+    picker: () => props.embeddedConversation?.pathReferencePicker,
+    scope: () => {
+      if (!props.embeddedConversation?.pathReferencePicker || !surfaceEngaged() || pendingThreadSelection() || !composerReferenceRemovalAllowed()
+        || isComposing() || goalCommand() || bottomActionMode() !== 'chat' || composerReferenceMutationCount()) return undefined;
+      const key = currentComposerSessionKey(), draft = reactiveDraftSnapshotFor(key);
+      if (draftSubmissionActive(draft.value)) return undefined;
+      return [props.embeddedConversation.scope, filesystemScopeKey(), key, draft.text_revision].join('\0');
+    },
+    label: () => copy().chat.composerReferencesLabel, root: composerReferenceRoot,
+    accept: (kind, path, cursor) => { void commitComposerReference({ kind, path, label: basenameFromAbsolutePath(path, path) }, cursor); },
+  });
   const completeComposerReference = (candidate: FlowerComposerReferenceCandidate) => {
     const target = composerRef;
     if (!(target instanceof HTMLTextAreaElement) || composerReferenceMutationActive()) return;
@@ -14935,17 +14960,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           readOnly={composerTextareaReadOnly()}
           aria-label={copy().chat.placeholder}
           data-flower-input-custom-answer={selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
-          aria-autocomplete={composerReferenceEditingAllowed() || composerCommandMenuVisible() ? 'list' : undefined}
+          aria-autocomplete={composerReferenceEditingAllowed() || props.embeddedConversation?.pathReferencePicker || composerCommandMenuVisible() ? 'list' : undefined}
           aria-haspopup="listbox"
-          aria-expanded={composerReferenceMenuVisible() || composerCommandMenuVisible() ? 'true' : undefined}
-          aria-controls={composerReferenceMenuVisible()
+          aria-expanded={pathPickerMenu.visible() || composerReferenceMenuVisible() || composerCommandMenuVisible() ? 'true' : undefined}
+          aria-controls={pathPickerMenu.visible() ? pathPickerMenu.id : composerReferenceMenuVisible()
             ? FLOWER_COMPOSER_REFERENCE_MENU_ID
             : composerCommandMenuVisible()
               ? FLOWER_COMPOSER_COMMAND_MENU_ID
               : companionCollapsed()
                 ? props.companionRegionID
                 : undefined}
-          aria-activedescendant={composerReferenceMenuVisible()
+          aria-activedescendant={pathPickerMenu.visible() ? pathPickerMenu.activeID() : composerReferenceMenuVisible()
             ? composerReferenceActiveOptionID()
             : composerCommandMenuVisible()
               ? flowerComposerCommandOptionID(composerCommandSuggested())
@@ -14958,6 +14983,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             if (!restoringCompanionFocus) requestCompanionForEditing();
           }}
           onBlur={() => {
+            pathPickerMenu.dismissMenu();
             composerHistory.reset();
             setComposerFocused(false);
           }}
@@ -15592,6 +15618,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <Show when={!props.embeddedConversation}>{progressLane()}</Show>
             <div class="flower-composer-anchor">
               <Show when={bottomActionMode() !== 'approval'}>
+                {pathPickerMenu.render()}
                 {composerReferenceMenu()}
                 <Show when={commandPresence.mounted()}>
                   <div
