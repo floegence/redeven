@@ -408,6 +408,8 @@
       "terminalCommandActions": "Befehlsaktionen",
       "terminalOutputLabel": "Ausgabe",
       "terminalExitCodeLabel": "Exit-Code {code}",
+      "viewExecutionResult": "Ausführungsergebnis anzeigen",
+      "terminalExitUnconfirmed": "Der Prozess wurde beendet, aber das Werkzeugergebnis konnte in diesem Durchgang nicht bestätigt werden. Der Befehl wird nicht automatisch erneut ausgeführt.",
       "terminalWaitingOutput": "Warten auf Ausgabe…",
       "terminalStartedNoOutput": "Befehl gestartet. Noch keine Ausgabe zurückgegeben.",
       "terminalFinishedNoOutput": "Befehl ohne Ausgabe beendet.",

@@ -145,6 +145,8 @@
     "terminalCommandActions": "Command actions",
     "terminalOutputLabel": "Output",
     "terminalExitCodeLabel": "Exit code {code}",
+    "viewExecutionResult": "View execution result",
+    "terminalExitUnconfirmed": "The process exited, but this turn could not confirm the tool result. The command will not run again automatically.",
     "terminalWaitingOutput": "Waiting for output…",
     "terminalStartedNoOutput": "Command started. No output returned yet.",
     "terminalFinishedNoOutput": "Command finished without output.",

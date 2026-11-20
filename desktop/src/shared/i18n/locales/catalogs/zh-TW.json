@@ -408,6 +408,8 @@
       "terminalCommandActions": "命令操作",
       "terminalOutputLabel": "輸出",
       "terminalExitCodeLabel": "結束代碼 {code}",
+      "viewExecutionResult": "檢視執行結果",
+      "terminalExitUnconfirmed": "程序已結束，但本輪未能確認工具結果。命令不會自動重新執行。",
       "terminalWaitingOutput": "正在等待輸出…",
       "terminalStartedNoOutput": "命令已啟動，尚未傳回輸出。",
       "terminalFinishedNoOutput": "命令已結束，沒有輸出。",

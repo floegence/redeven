@@ -852,6 +852,7 @@ export function registerEnvAIPageSendTests() {
           return button!;
         });
         sequence.click();
+        await vi.waitFor(() => expect(inspector.querySelector('[data-flower-activity-item-id="file-0"]')).not.toBeNull());
         for (const [index, name] of ['report.txt', 'reference.txt'].entries()) {
           inspector.querySelector<HTMLButtonElement>(`[data-flower-activity-item-id="file-${index}"] button[data-flower-disclosure-trigger]`)!.click();
           await flush();

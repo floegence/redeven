@@ -415,6 +415,8 @@
       "terminalCommandActions": "Действия с командой",
       "terminalOutputLabel": "Вывод",
       "terminalExitCodeLabel": "Код завершения {code}",
+      "viewExecutionResult": "Посмотреть результат выполнения",
+      "terminalExitUnconfirmed": "Процесс завершился, но результат инструмента в этом ходе подтвердить не удалось. Команда не будет запущена повторно автоматически.",
       "terminalWaitingOutput": "Ожидание вывода…",
       "terminalStartedNoOutput": "Команда запущена. Вывода пока нет.",
       "terminalFinishedNoOutput": "Команда завершилась без вывода.",

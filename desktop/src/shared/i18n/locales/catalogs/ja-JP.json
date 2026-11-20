@@ -408,6 +408,8 @@
       "terminalCommandActions": "コマンド操作",
       "terminalOutputLabel": "出力",
       "terminalExitCodeLabel": "終了コード {code}",
+      "viewExecutionResult": "実行結果を表示",
+      "terminalExitUnconfirmed": "プロセスは終了しましたが、このターンではツールの結果を確認できませんでした。コマンドが自動で再実行されることはありません。",
       "terminalWaitingOutput": "出力を待っています…",
       "terminalStartedNoOutput": "コマンドを開始しました。まだ出力はありません。",
       "terminalFinishedNoOutput": "コマンドは出力なしで終了しました。",

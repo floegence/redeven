@@ -408,6 +408,8 @@
       "terminalCommandActions": "명령 작업",
       "terminalOutputLabel": "출력",
       "terminalExitCodeLabel": "종료 코드 {code}",
+      "viewExecutionResult": "실행 결과 보기",
+      "terminalExitUnconfirmed": "프로세스가 종료되었지만 이번 턴에서 도구 결과를 확인하지 못했습니다. 명령은 자동으로 다시 실행되지 않습니다.",
       "terminalWaitingOutput": "출력을 기다리는 중…",
       "terminalStartedNoOutput": "명령이 시작되었습니다. 아직 출력이 없습니다.",
       "terminalFinishedNoOutput": "명령이 출력 없이 종료되었습니다.",

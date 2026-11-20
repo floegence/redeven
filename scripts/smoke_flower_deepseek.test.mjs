@@ -261,7 +261,7 @@ test('runner requires one S15 and exactly fifteen passing scenarios', async () =
   assert.equal((runner.match(/remember\('S15'/gu) ?? []).length, 1);
   assert.match(runner, /output\.results\.length === 15/u);
   assert.match(runner, /retries: 0/u);
-  assert.match(runner, /tool_name === 'terminal\.exec'/u);
+  assert.match(runner, /tool_name === 'terminal_exec'/u);
   assert.match(runner, /Do not emit assistant text before or between tool calls/u);
   assert.match(runner, /String\(output\)\.includes\(firstToken\)/u);
   assert.match(runner, /String\(output\)\.includes\(secondToken\)/u);
@@ -414,15 +414,25 @@ test('cleanup selects only manifest PIDs with exact task provenance', () => {
 
 test('cleanup treats macOS /tmp and /private/tmp as the same owned root', async () => {
   const privateTmp = await import('node:fs').then(({ realpathSync }) => realpathSync('/tmp'));
+  const smokeRoot = `/tmp/redeven-flower-smoke-${process.pid}`;
   const manifest = {
-    worktree: '/work/redeven-smoke', stateRoot: `${SMOKE_ROOT}/state`, pids: [201],
+    worktree: '/work/redeven-smoke', stateRoot: `${smokeRoot}/state`, pids: [201],
   };
   const observed = [{
     pid: 201,
     cwd: '/work/redeven-smoke/desktop',
-    command: `/work/redeven-smoke/desktop/.bundle/redeven run --state-root ${privateTmp}/${path.basename(SMOKE_ROOT)}/state`,
+    command: `/work/redeven-smoke/desktop/.bundle/redeven run --state-root ${privateTmp}/${path.basename(smokeRoot)}/state`,
   }];
-  assert.deepEqual(ownedManifestPIDs(manifest, observed), [201]);
+  const moduleURL = new URL('./smoke_flower_deepseek.mjs', import.meta.url).href;
+  const result = execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { ownedManifestPIDs } from ${JSON.stringify(moduleURL)};
+    const [manifest, observed] = JSON.parse(process.argv[1]);
+    process.stdout.write(JSON.stringify(ownedManifestPIDs(manifest, observed)));
+  `, JSON.stringify([manifest, observed])], { env: { ...process.env, REDEVEN_FLOWER_SMOKE_ROOT: smokeRoot }, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(result), [201]);
+  if (path.resolve(SMOKE_ROOT) !== smokeRoot && path.resolve(SMOKE_ROOT) !== path.join(privateTmp, path.basename(smokeRoot))) {
+    assert.deepEqual(ownedManifestPIDs(manifest, observed), []);
+  }
 });
 
 test('failure paths remove temporary config and secrets before returning', async () => {

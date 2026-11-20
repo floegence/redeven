@@ -408,6 +408,8 @@
       "terminalCommandActions": "Ações do comando",
       "terminalOutputLabel": "Saída",
       "terminalExitCodeLabel": "Código de saída {code}",
+      "viewExecutionResult": "Ver resultado da execução",
+      "terminalExitUnconfirmed": "O processo terminou, mas não foi possível confirmar o resultado da ferramenta neste turno. O comando não será executado novamente de forma automática.",
       "terminalWaitingOutput": "Aguardando saída…",
       "terminalStartedNoOutput": "Comando iniciado. Nenhuma saída retornada ainda.",
       "terminalFinishedNoOutput": "O comando terminou sem gerar saída.",
