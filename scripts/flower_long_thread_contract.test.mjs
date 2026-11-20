@@ -112,6 +112,11 @@ test('runner requires installed suites and propagates missing tools, signals and
   for (const file of fastTests) assert.ok(existsSync(new URL('../internal/flower_ui/src/' + file, import.meta.url)), file);
   for (const file of browserTests) assert.ok(existsSync(new URL('../internal/envapp/ui_src/src/ui/' + file, import.meta.url)), file);
 });
+test('Flower Electron qualification launches with the Chromium sandbox enabled', () => {
+  for (const name of ['check_flower_thread_switch', 'qualify_flower_long_thread', 'qualify_flower_thread_open']) {
+    assert.match(read(`scripts/${name}.mjs`), /session\.launchElectron\(electron, \{\s*chromiumSandbox: true\b/u, name);
+  }
+});
 test('long-thread qualification stays explicit and retains complete native-input evidence', () => {
   const manifest = JSON.parse(read('scripts/local_gate_groups.json'));
   for (const groups of Object.values(manifest.profiles)) {

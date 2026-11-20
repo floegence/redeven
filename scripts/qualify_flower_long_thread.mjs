@@ -80,6 +80,7 @@ await session.run(async () => {
   const configured = JSON.parse(await readFile(path.join(output, 'configured.json'), 'utf8'));
   console.log('Canonical history verified: ' + JSON.stringify(setup));
   const application = await session.launchElectron(electron, {
+    chromiumSandbox: true,
     executablePath: desktopRequire('electron'), args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=long-thread-gate'],
     env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: info.url + '/?cpu=1&long-thread=1&live-read-state&thread=' + configured.threads[0] },
   });

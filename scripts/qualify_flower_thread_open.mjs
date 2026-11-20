@@ -32,6 +32,7 @@ const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 180
 try {
   await session.run(async () => {
     const application = await session.launchElectron(electron, {
+      chromiumSandbox: true,
       executablePath: desktop('electron'),
       args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=thread-open'],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: output + '.profile', FLOWER_PERF_URL: info.url + '/?cpu=1&thread=' },

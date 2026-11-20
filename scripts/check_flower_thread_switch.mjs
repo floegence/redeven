@@ -54,7 +54,7 @@ await session.run(async () => {
  const desktop = createRequire(path.join(root, 'desktop/package.json'));
  const { _electron: electron } = require('playwright');
  const electronLaunch = performance.now();
- const application = await session.launchElectron(electron, { executablePath: desktop('electron'), args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=long-thread-gate'],
+ const application = await session.launchElectron(electron, { chromiumSandbox: true, executablePath: desktop('electron'), args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=long-thread-gate'],
   env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: info.url + '/?cpu=1&edit-reads=1&thread=' } });
  const page = await application.firstWindow();
  const ids = argument('threads')?.split(',') ?? [info.thread, info.control];
