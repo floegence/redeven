@@ -10,7 +10,9 @@ import { adapter, deferred, inputRequest, liveBootstrap, renderSurfaceWithAdapte
 function liveStream(summary: ReturnType<typeof thread>) {
   const values: FlowerLiveStreamEnvelope[] = [{ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [summary] }];
   let wake: (() => void) | undefined;
+  let drained: (() => void) | undefined;
   return {
+    drained: () => values.length ? new Promise<void>(resolve => { drained = resolve; }) : Promise.resolve(),
     push(current: FlowerRuntimeCurrentView) { values.push({ schema_version: 3, kind: 'thread.batch', thread_id: current.thread_id, current }); wake?.(); },
     async *connect({ signal }: { signal: AbortSignal }) {
       const abort = () => wake?.();
@@ -18,7 +20,10 @@ function liveStream(summary: ReturnType<typeof thread>) {
       try {
         while (!signal.aborted) {
           const value = values.shift();
-          if (value) yield value;
+          if (value) {
+            yield value;
+            if (!values.length) { drained?.(); drained = undefined; }
+          }
           else await new Promise<void>((resolve) => { wake = resolve; });
         }
       } finally { signal.removeEventListener('abort', abort); }
@@ -195,6 +200,7 @@ describe('Flower streaming presentation stability', () => {
       live.push({ ...current, items: current.items?.map((item) => item.id === 'reply' ? { ...item, live: true, text: `Streaming ${version}` } : item) });
       await Promise.resolve();
     }
+    await live.drained();
     await waitFor(() => runtime.textContent?.includes('Streaming 302') === true);
     changes.push(...observer.takeRecords());
     observer.disconnect();
