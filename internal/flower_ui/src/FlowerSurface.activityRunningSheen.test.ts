@@ -270,7 +270,7 @@ describe('Flower activity status presentation', () => {
     const detail = fs.readFileSync(new URL('./SubagentDetailWindow.tsx', import.meta.url), 'utf8');
 
     expect(surface).toContain('<SubagentAvatar threadID={item().threadID} />');
-    expect(surface).toContain('<span class="flower-subagent-status-indicator flower-subagent-status-indicator-running" aria-hidden="true" />');
+    expect(surface).toContain('class="flower-subagent-status-indicator flower-subagent-status-indicator-running" aria-hidden="true"');
     expect(detail).toContain('<SubagentAvatar threadID={props.threadID} class="flower-subagent-detail-avatar" />');
     expect(detail).toContain('{props.statusIndicator}');
     expect(detail).not.toContain('FlowerThinkingOrb');

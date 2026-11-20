@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower child task navigation and detail window
 tags: [ai, flower, subagent_manage, ui]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Authorized parent inventory controls child navigation; canonical thread identity
 
 ## Task presentation
 The parent header replaces the numeric robot badge with at most three circular canonical portraits and a separate `+N` remainder.
+
+Only a confirmed running child gets a breathing status dot. The active count breathes when at least one child is running; queued and waiting children still count as active. Operation capsules keep their recorded status and stop breathing when their child is no longer running in the parent inventory. Reduced motion and forced colors keep the dots solid.
 
 Loading and read failures stay in that slot; long names truncate without wrapping. Touch targets and enlarged fonts retain stable row geometry. Creation failures retain their error details.
 

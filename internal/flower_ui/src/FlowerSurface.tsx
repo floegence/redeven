@@ -12302,7 +12302,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             const identity = <>
               <Show when={agent().thread_id}><SubagentAvatar threadID={agent().thread_id} class="flower-subagent-capsule-avatar" /></Show>
               <span class="flower-subagent-capsule-name">{presentSubagentTaskName(agent().name)}</span>
-              <Show when={agent().thread_id}><span class="flower-subagent-capsule-status" aria-hidden="true">{subagentStatusIndicator(status())}</span></Show>
+              <Show when={agent().thread_id}><span class="flower-subagent-capsule-status" aria-hidden="true">{subagentStatusIndicator(status(), current()?.status === 'running')}</span></Show>
             </>;
             return <div class="flower-activity-subagents-item" role="listitem">
               <Show when={agent().open_messages && current()} fallback={
@@ -13752,12 +13752,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       : item.updatedAtMs || startedAt;
     return formatActivityDuration(Math.max(0, endedAt - startedAt));
   };
-  const subagentStatusIndicator = (status: FlowerSubagentPanelStatus) => {
+  const subagentRunningDot = (working: boolean) => (
+    <span class="flower-subagent-status-indicator flower-subagent-status-indicator-running" aria-hidden="true"
+      data-working={working && livePresentationConfirmed() ? 'true' : undefined} />
+  );
+  const subagentStatusIndicator = (status: FlowerSubagentPanelStatus, working = true) => {
     switch (status) {
       case 'queued':
         return <Clock class="flower-subagent-status-indicator flower-subagent-status-indicator-queued h-3.5 w-3.5" aria-hidden="true" />;
       case 'running':
-        return <span class="flower-subagent-status-indicator flower-subagent-status-indicator-running" aria-hidden="true" />;
+        return subagentRunningDot(working);
       case 'waiting_input':
         return <AlertCircle class="flower-subagent-status-indicator flower-subagent-status-indicator-waiting h-3.5 w-3.5" aria-hidden="true" />;
       case 'completed':
@@ -13887,7 +13891,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </div>
             <Show when={selectedActiveSubagentCount() > 0}>
               <span class="flower-subagents-dropdown-active-count">
-                <span class="flower-subagent-status-indicator flower-subagent-status-indicator-running" aria-hidden="true" />
+                {subagentRunningDot(selectedRunningSubagentItems().length > 0)}
                 {selectedActiveSubagentCount()} {subagentsCopy().activeLabel}
               </span>
             </Show>

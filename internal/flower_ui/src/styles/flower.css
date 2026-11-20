@@ -6,7 +6,7 @@
 :root:is([data-floe-hot-interaction~='drag'], [data-floe-hot-interaction~='resize'])
   :is(.flower-thinking-ink, .flower-thinking-center-ink, .flower-model-status-flower,
     .flower-model-status-dots, .flower-thread-wave-bar, .flower-activity-inline-loader-square,
-    .flower-activity-waiting-clock,
+    .flower-activity-waiting-clock, .flower-subagent-status-indicator-running,
     .flower-chat-md-streaming-fade-in) {
   animation: none !important;
 }
@@ -10696,6 +10696,18 @@ button.flower-attachment-preview-trigger:disabled {
   margin-inline: 0.25rem;
   border-radius: 50%;
   background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .flower-subagent-status-indicator-running[data-working='true'] {
+    animation: var(--animate-pulse);
+  }
+}
+
+@media (forced-colors: active) {
+  .flower-subagent-status-indicator-running {
+    background: CanvasText;
+  }
 }
 
 .flower-subagent-status-indicator-completed {

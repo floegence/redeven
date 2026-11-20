@@ -164,6 +164,11 @@ it.each([
   const trigger = stack.closest('button')!;
   expect(trigger.getAttribute('aria-label')).toContain(label);
   expect(trigger.getAttribute('aria-label')).not.toContain('Completed');
+  if (state === 'active') {
+    trigger.click();
+    await waitFor(() => Boolean(document.querySelector('.flower-subagents-dropdown-active-count')));
+    expect(document.querySelector('.flower-subagents-dropdown-active-count .flower-subagent-status-indicator')!.getAnimations()).toHaveLength(0);
+  }
 });
 
 it('pauses for focus, hover and hidden pages and keeps large overflow readable', async () => {

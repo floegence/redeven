@@ -60,6 +60,45 @@ afterEach(async () => {
 });
 
 describe('Subagent inline capsules', () => {
+  it('breathes only the working dots across the wait targets, task list and active count', async () => {
+    const media = commands as unknown as { emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | 'no-preference'; forcedColors: 'active' | 'none' }) => Promise<void> };
+    const defaultMedia = { reducedMotion: 'no-preference', forcedColors: 'none' } as const;
+    await media.emulateMediaPreferences(defaultMedia);
+    onTestFinished(() => media.emulateMediaPreferences(defaultMedia));
+    const { runtime } = mount([operation('wait', 'wait', 3)], 3);
+    await waitFor(() => Boolean(row(runtime, 'wait')?.querySelector('[data-flower-subagent-capsule]')));
+    runtime.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
+    await waitFor(() => Boolean(document.querySelector('.flower-subagents-dropdown-active-count')));
+    const selector = '.flower-subagent-status-indicator-running';
+    const dots = [row(runtime, 'wait'), document.querySelector('.flower-subagents-dropdown-active-count')!, document.querySelector('.flower-subagent-dropdown-row-running')!]
+      .map(surface => surface.querySelector<HTMLElement>(selector)!);
+    for (const dot of dots) {
+      const animations = dot.getAnimations();
+      expect(animations).toHaveLength(1);
+      const animation = animations[0]!;
+      const timing = animation.effect!.getComputedTiming();
+      expect(timing.iterations).toBe(Infinity);
+      animation.pause();
+      animation.currentTime = 0;
+      const peak = Number(getComputedStyle(dot).opacity);
+      animation.currentTime = Number(timing.duration) / 2;
+      const trough = Number(getComputedStyle(dot).opacity);
+      expect(trough).toBeGreaterThan(0);
+      expect(trough).toBeLessThan(peak);
+    }
+    const otherCapsules = row(runtime, 'wait').querySelectorAll('[data-flower-subagent-capsule]:not([data-flower-subagent-status="running"])');
+    expect(otherCapsules).toHaveLength(2);
+    for (const capsule of otherCapsules) expect(capsule.getAnimations({ subtree: true })).toHaveLength(0);
+    for (const preference of [{ reducedMotion: 'reduce' }, { forcedColors: 'active' }] as const) {
+      await media.emulateMediaPreferences({ ...defaultMedia, ...preference });
+      for (const dot of dots) {
+        expect(dot.getAnimations()).toHaveLength(0);
+        expect(getComputedStyle(dot).opacity).toBe('1');
+        expect(getComputedStyle(dot).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+      }
+    }
+  });
+
   it.each([1100, 320])('wraps name-only creation targets in a stable capsule without inferring identity (%s)', async width => {
     await page.viewport(width, 900);
     document.documentElement.classList.add('dark');
@@ -338,6 +377,7 @@ describe('Subagent inline capsules', () => {
     await waitFor(() => Boolean(row(runtime, 'inherited')));
     expect(row(runtime, 'inherited').querySelector('[data-flower-subagent-identity]')?.getAttribute('title')).toContain(targets[0]!.task_name);
     expect(row(runtime, 'inherited').querySelector('[data-flower-subagent-avatar]')).not.toBeNull();
+    expect(row(runtime, 'inherited').querySelector('.flower-subagent-status-indicator-running')!.getAnimations()).toHaveLength(0);
     expect(row(runtime, 'inherited').querySelector('[data-flower-subagent-capsule]')).toBeNull();
     expect(document.querySelector('[data-flower-subagent-detail="open"]')).toBeNull();
     expect(loadDetail).not.toHaveBeenCalled();
@@ -601,6 +641,7 @@ describe('Subagent inline capsules', () => {
     emit!({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, subagents: summaries.map(summary => ({ ...summary, status: 'completed' })) });
     await waitFor(() => Boolean(emit));
     expect(capsule.dataset.flowerSubagentStatus).toBe('running');
+    expect(capsule.querySelector('.flower-subagent-status-indicator-running')!.getAnimations()).toHaveLength(0);
     expect(document.activeElement).toBe(capsule);
     expect(activity.querySelector('[data-flower-subagent-capsule="capsule-child-0"]')).toBe(capsule);
     expect(activity.querySelector('.flower-activity-inline-title')!.textContent).toBe(title);
