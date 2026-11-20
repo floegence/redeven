@@ -45,11 +45,19 @@ it('shows complete timestamps on narrow rows without moving titles on hover', as
         const time = row.querySelector<HTMLElement>('.flower-thread-card-time')!;
         const title = row.querySelector<HTMLElement>('.flower-thread-list-title')!;
         expect.soft(time.textContent).toBe(fmtFlowerShortTime(items[index].created_at_ms, copy));
-        expect.soft(time.scrollWidth, `complete time at ${width}px / root ${root}px`).toBeLessThanOrEqual(time.clientWidth);
-        expect.soft(time.getBoundingClientRect().right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
         expect.soft(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
         expect.soft(title.getBoundingClientRect().width, `title at ${width}px / root ${root}px`).toBeGreaterThan(0);
-        expect.soft(title.getBoundingClientRect().right).toBeLessThanOrEqual(time.getBoundingClientRect().left);
+        if (matchMedia('(hover: none), (pointer: coarse)').matches) {
+          const menu = row.querySelector<HTMLElement>('.flower-thread-card-menu-button')!;
+          expect.soft(getComputedStyle(time).display).toBe('none');
+          expect.soft(menu.getBoundingClientRect().width).toBeGreaterThan(0);
+          expect.soft(title.getBoundingClientRect().right).toBeLessThanOrEqual(menu.getBoundingClientRect().left);
+        } else {
+          expect.soft(time.clientWidth).toBeGreaterThan(0);
+          expect.soft(time.scrollWidth, `complete time at ${width}px / root ${root}px`).toBeLessThanOrEqual(time.clientWidth);
+          expect.soft(time.getBoundingClientRect().right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+          expect.soft(title.getBoundingClientRect().right).toBeLessThanOrEqual(time.getBoundingClientRect().left);
+        }
       }
     }
   }
