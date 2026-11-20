@@ -3,7 +3,7 @@ type: Compatibility Contract
 title: Flower historical writer acceptance
 tags: [ai, compatibility, fixtures, release]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ The compatibility baseline is Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a`
 The manifest binds the archive, every stored file and producer by SHA-256 and records source commit, Floret version, Go toolchain, scenario names and canonical IDs needed by assertions.
 
 Qualification uses fake providers and copied synthetic data; production startup never resumes a user's task automatically.
+
+Floret v7.119.2 publishes background completions to the selected reading window and uses canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a previous executor becomes unknown without replay. Flower does not infer execution from Activity state or maintain a second work index. This release retains branch-scoped Goal finalization and exact terminal-commit reconciliation without repeating model or tool work.
 
 Compatibility checks must cover legal
 status values, attention/counts, bounded final presentation, and rendered history;
