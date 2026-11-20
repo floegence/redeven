@@ -647,7 +647,7 @@ export function AutomationCanvas(props: {
                 >
                   <header>
                     <NodeIcon kind={node().kind} />
-                    <strong>{node().title}</strong>
+                    <strong title={node().title}>{node().title}</strong>
                     <Show when={props.inspect}><ExecutionMark state={props.status(id)} /></Show>
                   </header>
                   <Show when={node().references?.length}><span class="automation-node-references"><For each={node().references?.slice(0, 2)}>{reference => <span>{reference.label}</span>}</For><Show when={(node().references?.length ?? 0) > 2}><span>+{node().references!.length - 2}</span></Show></span></Show>
@@ -692,6 +692,7 @@ export function AutomationCanvas(props: {
                 <Show when={!props.inspect}><button
                   class="automation-node-menu"
                   aria-label={props.t("stepActions")}
+                  title={props.t("stepActions")}
                   onClick={(event) => openMenu(event, id)}
                 >
                   <MoreHorizontal size={15} />

@@ -1,6 +1,9 @@
-import { For, Show } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import { Button, Checkbox } from "@floegence/floe-webapp-core/ui";
-import { ChevronDown, ChevronUp, Layers } from "lucide-solid";
+import { ChevronDown, ChevronRight, ChevronUp, Layers, SlidersHorizontal } from "lucide-solid";
+import { useI18n } from '../i18n';
+import { inspectorCopy } from './automationInspectorMessages';
+import { AutomationTaskResult } from './AutomationTaskResult';
 import { AutomationChoice } from "./AutomationChoice";
 import { AutomationReferences } from "./AutomationReferences";
 import { dependencies, type FlowNode } from "./api";
@@ -17,12 +20,16 @@ type Props = {
   onValidity: (field: string, invalid: boolean) => void;
   draftValue: (field: string) => string | undefined;
   onDraft: (field: string, value: string) => void;
+  discard: (field: string) => void;
+  taskConnections: JSX.Element;
   onTrigger: (enabled: boolean) => void;
   triggerEnabled: boolean;
   canActivate: boolean;
   prepareLabel?: string; onPrepare?: () => void;
 };
 export function AutomationControlEditor(props: Props) {
+  const i18n = useI18n();
+  const copy = () => inspectorCopy[i18n.locale()];
   const field = (
     label: string,
     value: number,
@@ -66,22 +73,23 @@ export function AutomationControlEditor(props: Props) {
     value: unknown,
     change: (value: unknown) => void,
     rows = 3,
+    key = label,
   ) => (
     <label class="automation-control-input">
       <span>{label}</span>
       <textarea
         rows={rows}
         disabled={props.disabled}
-        value={props.draftValue(label) ?? JSON.stringify(value, null, 2)}
+        value={props.draftValue(key) ?? JSON.stringify(value, null, 2)}
         onInput={(event) => {
-          props.onDraft(label, event.currentTarget.value);
+          props.onDraft(key, event.currentTarget.value);
           try {
             const parsed: unknown = JSON.parse(event.currentTarget.value);
             change(parsed);
-            props.onValidity(label, false);
+            props.onValidity(key, false);
             event.currentTarget.setCustomValidity("");
           } catch {
-            props.onValidity(label, true);
+            props.onValidity(key, true);
             event.currentTarget.setCustomValidity(props.t("flow.invalidJSON"));
           }
         }}
@@ -103,49 +111,36 @@ export function AutomationControlEditor(props: Props) {
           }
         />
         </label>
-        <AutomationReferences
-          values={props.node.references ?? []}
-          disabled={props.disabled}
-          t={props.t}
-          onChange={(references) => props.onChange({ references })}
-        />
-        <details class="automation-disclosure">
-          <summary>{props.t("advanced")}</summary>
-          <AutomationChoice
-            label={props.t("kind")}
-            value={props.node.tool ?? ""}
-            disabled={props.disabled}
-            items={[
-              { id: "", label: props.t("flower") },
-              ...props.tools.map((tool) => ({
-                id: tool.name,
-                label: tool.label || tool.name,
-              })),
-            ]}
-            onChange={(tool) =>
-              props.onChange({
-                tool,
-                parameters: tool ? {} : undefined,
-                output_schema: undefined,
-              })
-            }
-          />
-          <Show when={props.node.tool}>
-            {jsonField(
-              props.t("parameters"),
-              props.node.parameters ?? {},
-              (parameters) => props.onChange({ parameters }),
-              5,
-            )}
-          </Show>
-          <Show when={!props.node.tool}>
-            {jsonField(
-              props.t("structuredOutput"),
-              props.node.output_schema ?? {},
-              (output_schema) => props.onChange({ output_schema }),
-            )}
-          </Show>
-        </details>
+        <div class="automation-task-properties">
+          <AutomationReferences values={props.node.references ?? []} disabled={props.disabled}
+            t={props.t} onChange={references => props.onChange({ references })} />
+          {props.taskConnections}
+          <details class="automation-task-advanced">
+            <summary class="automation-inspector-row"><SlidersHorizontal size={15} />{props.t('advanced')}<ChevronRight size={15} class="automation-inspector-chevron" /></summary>
+            <div class="automation-task-options">
+              <div class="automation-task-setting">
+                <span>{copy().method}</span>
+                <AutomationChoice label={copy().method} value={props.node.tool ?? ''} disabled={props.disabled}
+                  items={[{ id: '', label: copy().flower }, ...props.tools.map(tool => ({ id: tool.name, label: tool.label || tool.name }))]}
+                  onChange={tool => {
+                    if (tool === (props.node.tool ?? '')) return;
+                    props.discard('output_schema');
+                    props.discard('requiredName');
+                    props.discard('parameters');
+                    props.onChange({ tool, parameters: tool ? {} : undefined, output_schema: undefined });
+                  }} />
+              </div>
+              <Show when={props.node.tool} fallback={
+                <AutomationTaskResult schema={props.node.output_schema} disabled={props.disabled} invalidMessage={props.t('flow.invalidJSON')}
+                  removeLabel={i18n.t('common.actions.delete')} draftValue={props.draftValue} onDraft={props.onDraft} discard={props.discard}
+                  onValidity={props.onValidity} onChange={output_schema => props.onChange({ output_schema })} />
+              }>
+                <p>{copy().toolHint}</p>
+                {jsonField(props.t('parameters'), props.node.parameters ?? {}, parameters => props.onChange({ parameters }), 5, 'parameters')}
+              </Show>
+            </div>
+          </details>
+        </div>
       </Show>
       <Show when={props.node.kind === "parallel" || props.node.kind === "loop"}>
         <Button

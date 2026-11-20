@@ -1,6 +1,6 @@
 import { For, Show, createSignal } from "solid-js";
 import { Button, Dialog } from "@floegence/floe-webapp-core/ui";
-import { FileText, Folder, Link2, Plus } from "lucide-solid";
+import { FileText, Folder, Link2, Paperclip, Plus } from "lucide-solid";
 import {
   FlowerComposerContextReference,
   FlowerComposerContextReferences,
@@ -75,12 +75,10 @@ export function AutomationReferences(props: {
         }
       }}
     >
-      <div class="automation-property-label">
-        <span>{props.t("flow.references")}</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={props.disabled}
+        <button
+          type="button"
+          class="automation-inspector-row"
+          disabled={props.disabled || props.values.length >= 32}
           aria-label={props.t("flow.addReference")}
           onClick={() =>
             setEditing({
@@ -92,9 +90,9 @@ export function AutomationReferences(props: {
             })
           }
         >
-          <Plus size={14} />
-        </Button>
-      </div>
+          <Paperclip size={15} />{props.t("flow.references")}<Plus size={15} class="automation-row-action" />
+        </button>
+      <Show when={props.values.length}>
       <FlowerComposerContextReferences label={props.t("flow.references")}>
         <For each={props.values}>
           {(value) => (
@@ -116,6 +114,7 @@ export function AutomationReferences(props: {
           )}
         </For>
       </FlowerComposerContextReferences>
+      </Show>
       <Dialog
         open={!!editing()}
         onOpenChange={(open) => {

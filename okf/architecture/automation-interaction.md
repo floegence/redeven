@@ -23,6 +23,8 @@ Floe owns canvas/window/layer mechanics. Ports click/drag/snap/cancel; wide-hit 
 
 Separate persistent node inspection (title/type/dependencies, scrolling instructions/refs, fixed Ask Flower/removal) from transient settings. Prioritize goal/model/inputs; internal run paths aren't editable. Publication owns export, triggers own cadence/timezone/capacity/overlap/termination. Run forms use schema/trigger defaults, omit cleared optionals and explain validation on submit. Equal reads preserve fields/drafts/focus. Sync typed JSON without coercion; clear only obsolete errors. Keep invalid JSON through closure and disclose schema on demand.
 
+Reserve node-title space for actions even before hover. Task references, prerequisites and advanced settings share an aligned action column. Add only eligible predecessors in the same scope; disclose an empty state inline and remove existing links from their chips. Distinguish following instructions with Flower from invoking a fixed tool. Task results support automatic format, text, lists and records with user-named required fields without writing JSON. Preserve custom schema constraints; viewing a format never rewrites it.
+
 ## Published versions
 
 Only saved edits newer than publication appear as pending with Undo; publication hides the review, not the record. Toolbar/library history opens above the retained editor and Flower, with a horizontal strip on narrow screens. Page 30 immutable publications newest first; load a complete selected snapshot. Read-only nested canvases disclose instructions/references/definition. Server comparisons support current draft or two complete bounded publications with captured references. Distinguish loading, empty and failure; fence stale selection.

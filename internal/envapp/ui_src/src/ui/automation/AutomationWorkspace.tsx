@@ -34,7 +34,6 @@ import {
   X,
   Check,
   ChevronDown,
-  Link2,
   Trash2,
   TextCursorInput,
   Sun,
@@ -94,6 +93,7 @@ import { AutomationWorkflowSettings } from "./AutomationWorkflowSettings";
 import { canvasCopy, modelIssueCopy } from './automationCanvasMessages';
 import { normalizeFlowerReasoningLevel } from '../../../../../flower_ui/src/reasoning';
 import { AutomationControlEditor } from "./AutomationControlEditor";
+import { AutomationDependencies } from './AutomationDependencies';
 import { AutomationModelSettings, type AutomationModel } from './AutomationModelSettings';
 import { AutomationRunInput } from "./AutomationRunInput";
 import { AutomationRunRecovery } from "./AutomationRunRecovery";
@@ -416,6 +416,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   );
   // Retain the presentation while published Floe presence finishes closing.
   const inspectedNode = createMemo<FlowNode | undefined>(previous => flow() ? inspector() === "node" ? node() ?? previous : previous : undefined);
+  const stepConnections = () => <AutomationDependencies node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} label={t('dependencies')} onChange={patchNode} />;
   const inspectorOpen = createMemo(() => inspector() === "node" && !panel() && tab() === "canvas");
   const displayedPanel = createMemo<ReturnType<typeof panel>>(previous => flow() && panel() !== 'extensions' ? panel() || previous : "", "");
   const changesPanel = () => displayedPanel() === "reviewChanges" || displayedPanel() === "savedChanges";
@@ -2199,7 +2200,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </details>
                       </Show>
 </>}>
-                        <AutomationControlEditor draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={workflowTools()} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={runnable() && canEdit()} prepareLabel={conflict() ? versionCopy().review : versionCopy().publish} onPrepare={() => conflict() ? void action(reviewChanges) : openGrant()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
+                        <AutomationControlEditor taskConnections={stepConnections()} discard={key => clearJSONDrafts(field => field === `generic:${key}`)} draftValue={field => jsonDrafts()[`${[...scope(), selected()].join("/")}:generic:${field}`]} onDraft={(field, value) => setJSONDrafts(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: value }))} onValidity={(field, invalid) => setJSONErrors(current => ({ ...current, [`${[...scope(), selected()].join("/")}:generic:${field}`]: invalid }))} tools={workflowTools()} node={inspectedNode()!} nodes={scopedNodes()} disabled={!canEdit()} t={t} onChange={patchNode} onOpenBlock={() => enterBlock(selected())} expanded={expandedBlocks().has(canvasID())} canActivate={runnable() && canEdit()} prepareLabel={conflict() ? versionCopy().review : versionCopy().publish} onPrepare={() => conflict() ? void action(reviewChanges) : openGrant()} triggerEnabled={!!flow()?.trigger_states?.[selected()]?.enabled} onTrigger={enabled => void action(async () => {
                           const current = flow()!, target = inspectedNode()!;
                           if (target.trigger?.cadence && enabled) {
                             const prior = await request<Schedule | null>(`/workflows/${current.id}/trigger-schedule/${target.id}`);
@@ -2208,64 +2209,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                           setFlow(await request<Workflow>(`/workflows/${current.id}`));
                         })} />
                       </Show>
-                      <div class="automation-step-connections">
-                        <div class="automation-property-label">
-                          <Link2 size={14} />
-                          <span>{t("dependencies")}</span>
-                        </div>
-                        <div class="automation-dependency-chips">
-                          <For each={inspectedNode()?.depends_on}>
-                            {(id) => {
-                              const dependency = () =>
-                                scopedNodes().find((n) => n.id === id);
-                              return (
-                                <span class="automation-dependency-chip">
-                                  <NodeIcon
-                                    kind={dependency()?.kind ?? "agent"}
-                                    size={13}
-                                  />
-                                  <span>{dependency()?.title}</span>
-                                </span>
-                              );
-                            }}
-                          </For>
-                          <Dropdown
-                            triggerClass="automation-dependency-add"
-                            triggerAriaLabel={t("dependencies")}
-                            disabled={!canEdit() || inspectedNode()?.kind === "trigger"}
-                            trigger={<Plus size={14} />}
-                            items={() =>
-                              scopedNodes()
-                                .filter(
-                                  (n) =>
-                                    !descendants(
-                                      scopedNodes(),
-                                      selected(),
-                                    ).has(n.id),
-                                )
-                                .map((other) => ({
-                                  id: other.id,
-                                  label: other.title,
-                                  keepOpen: true,
-                                  icon: () =>
-                                    dependencies(inspectedNode()).includes(other.id) ? (
-                                      <Check size={14} />
-                                    ) : (
-                                      <NodeIcon kind={other.kind} size={14} />
-                                    ),
-                                }))
-                            }
-                            onSelect={(id) => {
-                              const current = inspectedNode()!;
-                              const removing = dependencies(current).includes(id);
-                              const branches = { ...current.branches };
-                              if (removing) delete branches[id];
-                              else if (scopedNodes().find(node => node.id === id)?.kind === "condition") branches[id] = "true";
-                              patchNode({ depends_on: removing ? dependencies(current).filter(value => value !== id) : [...dependencies(current), id], branches });
-                            }}
-                          />
-                        </div>
-                      </div>
+                      <Show when={draft()?.format !== 2 || inspectedNode()?.kind !== 'task'}>{stepConnections()}</Show>
                       <Show
                         when={
                           draft()?.format !== 2 && (inspectedNode()?.kind === "agent" || inspectedNode()?.kind === "parallel")

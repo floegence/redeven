@@ -1362,12 +1362,10 @@ it("changes the node type in its titlebar and manages dependency chips without a
       () => document.querySelector(".automation-dependency-chip")?.textContent,
     )
     .toBe("Research");
-  await page.getByRole("button", { name: "Depends on", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Research", exact: true }).click();
+  await page.getByRole("button", { name: "Remove prerequisite: Research", exact: true }).click();
   await expect
     .poll(() => document.querySelectorAll(".automation-dependency-chip").length)
     .toBe(0);
-  await userEvent.keyboard("{Escape}");
   await page.getByRole("button", { name: "Type", exact: true }).click();
   await page.getByRole("menuitem", { name: "Fixed tool", exact: true }).click();
   await expect
@@ -1485,7 +1483,7 @@ it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { them
         await page.getByRole("button", { name: "Type", exact: true }).click();
         await shot("node-type-menu");
         await userEvent.keyboard("{Escape}");
-        await page.getByRole("button", { name: "Depends on", exact: true }).click();
+        await page.getByRole("button", { name: "Add prerequisite", exact: true }).click();
         await shot("dependency-menu");
         await userEvent.keyboard("{Escape}");
       }
@@ -1786,7 +1784,9 @@ it("removes validation belonging to a deleted nested block", async () => {
   await page.getByRole("button", { name: `Expand block ${state.saved.nodes[1].title}`, exact: true }).click();
   await page.getByRole("button", { name: state.saved.nodes[1].steps![0].title, exact: true }).click();
   await page.getByText("Advanced settings", { exact: true }).click();
-  await page.getByLabelText(automationText("en-US", "structuredOutput"), { exact: true }).fill("{unfinished");
+  await page.getByRole("button", { name: "Result format", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Custom schema", exact: true }).click();
+  await page.getByRole("textbox", { name: "JSON Schema", exact: true }).fill("{unfinished");
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
   await page.getByRole("button", { name: `Collapse block ${state.saved.nodes[1].title}`, exact: true }).click();
   await page.getByRole("button", { name: state.saved.nodes[1].title, exact: true }).click();
@@ -1808,18 +1808,106 @@ it("keeps condition branches consistent through type and dependency edits", asyn
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[1].branches).toEqual({ research: "true" });
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Depends on", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Research", exact: true }).click();
-  await userEvent.keyboard("{Escape}");
+  await page.getByRole("button", { name: "Remove prerequisite: Research", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[1].branches?.research).toBeUndefined();
-  await page.getByRole("button", { name: "Depends on", exact: true }).click();
+  await page.getByRole("button", { name: "Add prerequisite", exact: true }).click();
   await page.getByRole("menuitem", { name: "Research", exact: true }).click();
-  await userEvent.keyboard("{Escape}");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[1].branches).toEqual({ research: "true" });
 });
 
+
+it("reserves a stable header action slot for long task titles", async () => {
+  const title = "Review the full inventory and prepare the weekly service report";
+  state.saved = { ...starterDefinition("blank", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", nodes: [
+    { id: "research", title, kind: "task" }, { id: "next", title: "Next", kind: "task" },
+  ] };
+  await mount(1200, true, false);
+  const card = host.querySelector('[data-node-id="research"]')!;
+  const bounds = (selector: string) => card.querySelector(selector)!.getBoundingClientRect();
+  const menu = bounds(".automation-node-menu"), icon = bounds("header .automation-kind-icon");
+  expect(menu.left - bounds("strong").right).toBeGreaterThanOrEqual(6);
+  expect(Math.abs((menu.top + menu.bottom - icon.top - icon.bottom) / 2)).toBeLessThan(1);
+});
+
+it("explains unavailable predecessors and configures task output without JSON", async () => {
+  state.saved = { ...starterDefinition("blank", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", nodes: [
+    { id: "research", title: "Research", kind: "task" }, { id: "next", title: "Next", kind: "task", depends_on: ["research"] },
+  ] };
+  await mount();
+  await page.getByRole("button", { name: "Add prerequisite", exact: true }).click();
+  await expect.element(page.getByText("No prerequisites available to add", { exact: true })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  const rows = [...document.querySelectorAll('.automation-task-properties .automation-inspector-row')].map(row => row.getBoundingClientRect());
+  expect(rows).toHaveLength(3);
+  for (const row of rows) {
+    expect(Math.abs(row.left - rows[0].left)).toBeLessThan(1);
+    expect(Math.abs(row.right - rows[0].right)).toBeLessThan(1);
+    expect(Math.abs(row.height - rows[0].height)).toBeLessThan(1);
+  }
+  await page.getByText("Advanced settings", { exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Execution method", exact: true })).toHaveTextContent("Follow instructions with Flower");
+  const format = page.getByRole("button", { name: "Result format", exact: true });
+  await expect.element(format).toHaveTextContent("Automatic");
+  await format.click();
+  await page.getByRole("menuitem", { name: "List of items", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].output_schema).toEqual({ type: "array" });
+  await format.click();
+  await page.getByRole("menuitem", { name: "Record with named fields", exact: true }).click();
+  await page.getByRole("textbox", { name: "Required field name" }).fill('summary');
+  await userEvent.keyboard('{Enter}');
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(state.saved.nodes[0].output_schema).toEqual({ type: 'object', required: ['summary'] });
+});
+
+it('preserves custom constraints until explicitly replaced and clears obsolete validation', async () => {
+  const schema = { type: 'object', required: ['summary'], properties: { summary: { type: 'string', minLength: 2 } }, additionalProperties: false };
+  state.saved = { ...starterDefinition('blank', key => automationText('en-US', key), 'provider/model', '/work'), title: 'Morning research', nodes: [
+    { id: 'research', title: 'Research', kind: 'task', output_schema: schema }, { id: 'next', title: 'Next', kind: 'task' },
+  ] };
+  await mount();
+  await page.getByText('Advanced settings', { exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'Result format' })).toHaveTextContent('Custom schema');
+  await page.getByRole('textbox', { name: 'Instruction', exact: true }).fill('Collect sources');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(state.saved.nodes[0].output_schema).toEqual(schema);
+  await page.getByText('JSON Schema', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'JSON Schema' }).fill('{unfinished');
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Research', exact: true }).click();
+  if (!document.querySelector<HTMLDetailsElement>('.automation-task-advanced')?.open) await page.getByText('Advanced settings', { exact: true }).click();
+  await expect.element(page.getByRole('textbox', { name: 'JSON Schema' })).toHaveValue('{unfinished');
+  await page.getByRole('button', { name: 'Execution method' }).click();
+  await page.getByRole('menuitem', { name: 'file_read', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(state.saved.nodes[0]).toMatchObject({ tool: 'file_read', parameters: {} });
+  expect(state.saved.nodes[0].output_schema).toBeUndefined();
+});
+
+it('presents the Chinese task settings and inline empty state together', async () => {
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  document.documentElement.classList.add('dark');
+  const title = '核查公开仓库并生成每周安全简报';
+  state.saved = { ...starterDefinition('blank', key => automationText('zh-CN', key), 'provider/model', '/work'), title: '每周简报', nodes: [
+    { id: 'review', title, kind: 'task', instruction: '汇总本周的公开信息，并列出需要跟进的事项。' },
+  ] };
+  await page.viewport(1200, 900);
+  host = document.createElement('div'); host.style.cssText = 'height:800px;width:1200px'; document.body.append(host);
+  dispose = render(() => <I18nProvider><AutomationWorkspace canWrite storageKey="acceptance" /></I18nProvider>, host);
+  await page.getByRole('button', { name: /^每周简报/ }).click();
+  await page.getByRole('button', { name: title, exact: true }).click();
+  await page.getByRole('button', { name: '添加前置步骤' }).click();
+  await page.getByText('高级设置', { exact: true }).click();
+  await expect.element(page.getByText('没有可添加的前置步骤', { exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: '执行方式' })).toHaveTextContent('由 Flower 按指令执行');
+  await expect.element(page.getByRole('button', { name: '返回结果格式' })).toHaveTextContent('自动选择');
+  await settleFloatingWindows();
+  const editor = document.querySelector<HTMLElement>('.automation-editor')!;
+  editor.scrollTop = editor.scrollHeight;
+  await page.screenshot({ path: '__screenshots__/task-properties-zh-CN.png' });
+});
 
 it("opens and edits retained root nodes with null dependencies", async () => {
   state.saved = { ...starterDefinition("news", key => automationText("en-US", key), "provider/model", "/work"), title: "Morning research", nodes: [
