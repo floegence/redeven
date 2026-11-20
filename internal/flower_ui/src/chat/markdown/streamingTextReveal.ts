@@ -20,9 +20,11 @@ export function createStreamingTextReveal(root: HTMLElement) {
     if (!highlight.size) CSS.highlights.delete(name(phase));
   };
   const attach = (phase: number, ranges: Range[]) => {
-    const highlight = CSS.highlights.get(name(phase)) ?? new Highlight();
+    const key = name(phase);
+    const registered = CSS.highlights.get(key);
+    const highlight = registered ?? new Highlight();
     for (const range of ranges) highlight.add(range);
-    CSS.highlights.set(name(phase), highlight);
+    if (!registered) CSS.highlights.set(key, highlight);
   };
   const remove = (slot: number) => {
     const group = groups.get(slot)!;

@@ -113,6 +113,18 @@ it('settles immediately when motion or high contrast preferences change', async 
   expect(highlights()).toHaveLength(0);
 });
 
+it('registers a shared paint phase only once across synchronous additions', () => {
+  root = document.createElement('div'); document.body.append(root);
+  const text = document.createTextNode('Read'); root.append(text);
+  const reveal = createStreamingTextReveal(root); dispose = reveal.dispose;
+  reveal.begin(true, false); reveal.begin(true, false);
+  const register = vi.spyOn(CSS.highlights, 'set');
+  reveal.append(root, 6, () => text.appendData(' first'));
+  reveal.append(root, 7, () => text.appendData(' second'));
+  expect(revealed()).toBe(' first second');
+  expect(register).toHaveBeenCalledTimes(1);
+});
+
 it('fades smoothly in place, leaves earlier ranges fixed and releases paint state after completion', async () => {
   root = document.createElement('div'); root.className = 'flower-chat-md-content'; root.style.color = 'rgb(35,65,48)'; document.body.append(root);
   root.textContent = 'Stable';
