@@ -16,6 +16,7 @@ const labels: Record<FlowerLiveProgressKind, string> = {
   streaming: 'Thinking...',
   retrying: 'Retrying...',
   finalizing: 'Finalizing...',
+  awaiting_confirmation: 'Completion unconfirmed',
   tool_execution: 'Using a tool',
 };
 

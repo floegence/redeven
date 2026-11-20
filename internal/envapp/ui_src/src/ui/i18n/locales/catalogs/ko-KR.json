@@ -6114,7 +6114,10 @@
       "messageEditUseVersion": "이 버전 사용",
       "originalImage": "원본 스크린샷",
       "scratchWorkspace": "임시 작업 공간",
-      "useScratchWorkspace": "임시 작업 공간 사용"
+      "useScratchWorkspace": "임시 작업 공간 사용",
+      "awaitingConfirmation": "답변이 준비되었습니다. 완료 상태는 아직 확인되지 않았습니다.",
+      "confirmCompletion": "완료 확인",
+      "confirmationFailed": "완료 상태를 확인하지 못했습니다. 요청은 다시 실행되지 않았습니다."
     },
     "threadList": {
       "title": "대화",

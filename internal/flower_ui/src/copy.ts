@@ -774,6 +774,9 @@ export type FlowerSurfaceCopy = Readonly<{
       streaming: string;
       retrying: string;
       finalizing: string;
+      awaitingConfirmation: string;
+      confirmCompletion: string;
+      confirmationFailed: string;
     }>;
     providerRetryWaiting: (seconds: number, retry: number, max: number) => string;
     providerRetryRegenerating: (seconds: number, retry: number, max: number) => string;
@@ -1342,6 +1345,9 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       streaming: 'Generating...',
       retrying: 'Retrying model request...',
       finalizing: 'Finalizing reply...',
+      awaitingConfirmation: 'Reply ready. Completion is unconfirmed.',
+      confirmCompletion: 'Confirm completion',
+      confirmationFailed: 'Completion could not be confirmed. The request was not rerun.',
     },
     providerRetryWaiting: (seconds, retry, max) => `Model service unavailable. Retry in ${seconds}s · ${retry}/${max}`,
     providerRetryRegenerating: (seconds, retry, max) => `Connection interrupted. Regenerating in ${seconds}s · ${retry}/${max}`,

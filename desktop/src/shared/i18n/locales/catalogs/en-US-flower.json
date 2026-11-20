@@ -868,7 +868,12 @@
     "messageEditUseVersion": "Use this version",
     "originalImage": "Original screenshot",
     "scratchWorkspace": "Temporary workspace",
-    "useScratchWorkspace": "Use temporary workspace"
+    "useScratchWorkspace": "Use temporary workspace",
+    "viewExecutionResult": "View execution result",
+    "terminalExitUnconfirmed": "The process exited, but this turn could not confirm the tool result. The command will not run again automatically.",
+    "awaitingConfirmation": "Reply ready. Completion is unconfirmed.",
+    "confirmCompletion": "Confirm completion",
+    "confirmationFailed": "Completion could not be confirmed. The request was not rerun."
   },
   "threadList": {
     "title": "Conversations",

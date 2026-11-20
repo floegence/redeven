@@ -4,6 +4,26 @@ import type { FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/
 import { adapter, deferred, launchReceipt, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, subagentDetail, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const failure = () => thread({ thread_id: 'thread-uncertain', status: 'failed', error: { code: 'floret_effect_outcome_unknown', message: 'private transport details' } });
+
+it('confirms only the original completed run without resending the turn', async () => {
+  const snapshot = thread({ thread_id: 'pending-finish', status: 'running', active_run_id: 'original-run', current_execution: { turn_id: 'original-turn', run_id: 'original-run', status: 'running' }, run_progress: { phase: 'awaiting_confirmation', turn_id: 'original-turn', run_id: 'original-run' } });
+  const gate = deferred<void>();
+  const confirmTurnFinish = vi.fn(() => gate.promise);
+  const base = adapter(true);
+  const detail = liveBootstrap(snapshot, 1);
+  const surface = renderSurfaceWithAdapter({ ...base, confirmTurnFinish, listThreads: async () => [snapshot], loadThread: async () => ({ ...detail, current: { ...detail.current, run_id: 'original-run', turn_id: 'original-turn', run_progress: { phase: 'awaiting_confirmation' } } }) });
+  await waitFor(() => Boolean(surface.querySelector('[data-thread-id="pending-finish"] button')));
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="pending-finish"] button')!.click();
+  const button = () => [...surface.querySelectorAll('button')].find(item => item.textContent === 'Confirm completion');
+  await waitFor(() => Boolean(button()));
+  button()!.click();
+  button()!.click();
+  await waitFor(() => confirmTurnFinish.mock.calls.length > 0);
+  expect(confirmTurnFinish.mock.calls).toEqual([['pending-finish', { turn_id: 'original-turn', run_id: 'original-run' }]]);
+  expect(base.retryThread).not.toHaveBeenCalled();
+  expect(base.launchTurn).not.toHaveBeenCalled();
+  gate.resolve();
+});
 const action = (surface: HTMLElement) => [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-actions button')].find(button => button.textContent?.includes('Inspect and continue'));
 async function open(overrides: Partial<ReturnType<typeof adapter>> = {}) {
   const failed = failure();

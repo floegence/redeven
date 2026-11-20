@@ -982,6 +982,9 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         throw flowerTurnAdmissionError('unknown', error, 'Flower response was not received.');
       }
     },
+    confirmTurnFinish: async (threadID, input) => {
+      await fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/confirm-finish`, { method: 'POST', body: JSON.stringify(input) });
+    },
     retryThread: async (threadID) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(adapterCopy(options).missingThreadID);

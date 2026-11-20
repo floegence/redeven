@@ -327,6 +327,7 @@ export type FlowerRunProgressPhase =
   | 'streaming'
   | 'retrying'
   | 'finalizing'
+  | 'awaiting_confirmation'
   | 'tool_execution';
 
 export type FlowerRunRetry = Readonly<{
@@ -1870,6 +1871,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   manageGoal?: (input: FlowerGoalInput) => Promise<FlowerGoalResult>;
   compactThreadContext?: (threadID: string, input: FlowerCompactContextInput) => Promise<FlowerRuntimeCurrentView>;
   retryThread: (threadID: string) => Promise<void>;
+  confirmTurnFinish?: (threadID: string, input: { turn_id: string; run_id: string }) => Promise<void>;
   stopThread: (threadID: string, input: FlowerStopThreadInput) => Promise<void>;
   submitInput: (input: FlowerSubmitInputRequest) => Promise<FlowerSubmitInputReceipt>;
   submitApproval: (input: FlowerSubmitApprovalRequest) => Promise<FlowerApprovalCommandResult>;

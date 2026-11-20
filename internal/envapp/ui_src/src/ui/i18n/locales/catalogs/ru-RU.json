@@ -6235,7 +6235,10 @@
       "messageEditUseVersion": "Использовать эту версию",
       "originalImage": "Исходный снимок",
       "scratchWorkspace": "Временная рабочая область",
-      "useScratchWorkspace": "Использовать временную рабочую область"
+      "useScratchWorkspace": "Использовать временную рабочую область",
+      "awaitingConfirmation": "Ответ готов. Завершение ещё не подтверждено.",
+      "confirmCompletion": "Подтвердить завершение",
+      "confirmationFailed": "Не удалось подтвердить завершение. Запрос не выполнялся повторно."
     },
     "threadList": {
       "title": "Беседы",

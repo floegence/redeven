@@ -6114,7 +6114,10 @@
       "messageEditUseVersion": "Usar esta versión",
       "originalImage": "Captura original",
       "scratchWorkspace": "Espacio de trabajo temporal",
-      "useScratchWorkspace": "Usar un espacio de trabajo temporal"
+      "useScratchWorkspace": "Usar un espacio de trabajo temporal",
+      "awaitingConfirmation": "La respuesta está lista. Falta confirmar la finalización.",
+      "confirmCompletion": "Confirmar finalización",
+      "confirmationFailed": "No se pudo confirmar la finalización. La solicitud no volvió a ejecutarse."
     },
     "threadList": {
       "title": "Conversaciones",

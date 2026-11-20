@@ -17,7 +17,9 @@ The manifest binds the archive, every stored file and producer by SHA-256 and re
 
 Qualification uses fake providers and copied synthetic data; production startup never resumes a user's task automatically.
 
-Floret v7.119.2 publishes background completions to the selected reading window and uses canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a previous executor becomes unknown without replay. Flower does not infer execution from Activity state or maintain a second work index. This release retains branch-scoped Goal finalization and exact terminal-commit reconciliation without repeating model or tool work.
+Floret v7.119.2 and later publish background completions to the selected reading window and use canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a previous executor becomes unknown without replay. Flower does not infer execution from Activity state or maintain a second work index.
+
+Floret v7.120.0 owns branch-scoped Goal checks and completed-turn confirmation. A repeated storage timeout leaves the original request at its save point. An active runtime can confirm it after reopening; Web and Desktop also expose **Confirm completion** for `awaiting_confirmation`. The host requires write and execution permission and matches the original thread, turn, run and acting identity. Confirmation never resends input, executes a tool or changes a cancelled turn. Ordinary save points and historical failures are not completion evidence; Redeven does not rewrite them.
 
 Compatibility checks must cover legal
 status values, attention/counts, bounded final presentation, and rendered history;

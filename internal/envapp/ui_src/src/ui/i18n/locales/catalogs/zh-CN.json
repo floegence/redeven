@@ -6114,7 +6114,10 @@
       "messageEditUseVersion": "使用此版本",
       "originalImage": "原始截图",
       "scratchWorkspace": "临时工作区",
-      "useScratchWorkspace": "使用临时工作区"
+      "useScratchWorkspace": "使用临时工作区",
+      "awaitingConfirmation": "回复已生成，完成状态待确认。",
+      "confirmCompletion": "确认完成",
+      "confirmationFailed": "未能确认完成状态。请求没有重新执行。"
     },
     "threadList": {
       "title": "对话",

@@ -1136,7 +1136,12 @@
       "messageEditUseVersion": "使用此版本",
       "originalImage": "原始截图",
       "scratchWorkspace": "临时工作区",
-      "useScratchWorkspace": "使用临时工作区"
+      "useScratchWorkspace": "使用临时工作区",
+      "viewExecutionResult": "查看执行结果",
+      "terminalExitUnconfirmed": "进程已退出，但本轮未能确认工具结果。命令不会自动重新执行。",
+      "awaitingConfirmation": "回复已生成，完成状态待确认。",
+      "confirmCompletion": "确认完成",
+      "confirmationFailed": "未能确认完成状态。请求没有重新执行。"
     },
     "threadList": {
       "title": "对话",

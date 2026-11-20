@@ -66,6 +66,7 @@ function runtimeRunProgressPhase(value: unknown): FlowerRunProgressPhase {
     case 'streaming':
     case 'retrying':
     case 'finalizing':
+    case 'awaiting_confirmation':
     case 'tool_execution':
       return trim(value) as FlowerRunProgressPhase;
     default:

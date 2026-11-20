@@ -1136,7 +1136,12 @@
       "messageEditUseVersion": "このバージョンを使用",
       "originalImage": "元のスクリーンショット",
       "scratchWorkspace": "一時ワークスペース",
-      "useScratchWorkspace": "一時ワークスペースを使用"
+      "useScratchWorkspace": "一時ワークスペースを使用",
+      "viewExecutionResult": "実行結果を表示",
+      "terminalExitUnconfirmed": "プロセスは終了しましたが、このターンではツールの結果を確認できませんでした。コマンドが自動で再実行されることはありません。",
+      "awaitingConfirmation": "返信は生成済みです。完了状態は未確認です。",
+      "confirmCompletion": "完了を確認",
+      "confirmationFailed": "完了状態を確認できませんでした。リクエストは再実行されていません。"
     },
     "threadList": {
       "title": "会話",

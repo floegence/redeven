@@ -9481,6 +9481,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       streaming: trimString(modelStatus.streaming) || fallback.streaming,
       retrying: trimString(modelStatus.retrying) || fallback.retrying,
       finalizing: trimString(modelStatus.finalizing) || fallback.finalizing,
+      awaiting_confirmation: modelStatus.awaitingConfirmation,
       tool_execution: trimString(copy().chat.liveProgressTool) || DEFAULT_FLOWER_SURFACE_COPY.chat.liveProgressTool,
     };
     return labels[phase];
@@ -14192,7 +14193,37 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       void requestThreadDetail(threadID, 'user_action', true, true);
     }
   };
-  const workspaceSyncNotice = () => (
+  const [confirmingFinish, setConfirmingFinish] = createSignal('');
+  const [unconfirmedFinish, setUnconfirmedFinish] = createSignal('');
+  const selectedFinish = createMemo(() => {
+    const thread = selectedThread();
+    const progress = thread?.run_progress;
+    return thread && progress?.phase === 'awaiting_confirmation' && progress.run_id === thread.active_run_id
+      ? { threadID: thread.thread_id, turnID: progress.turn_id, runID: progress.run_id, key: JSON.stringify([thread.thread_id, progress.turn_id, progress.run_id]) } : null;
+  });
+  const confirmSelectedFinish = async () => {
+    const target = selectedFinish();
+    if (!target || confirmingFinish() || !props.adapter.confirmTurnFinish) return;
+    setConfirmingFinish(target.key);
+    setUnconfirmedFinish('');
+    try {
+      await withFlowerRequestDeadline(() => props.adapter.confirmTurnFinish!(target.threadID, { turn_id: target.turnID, run_id: target.runID }), copy().chat.modelStatus.confirmationFailed);
+    } catch {
+      setUnconfirmedFinish(target.key);
+    } finally {
+      setConfirmingFinish('');
+      if (!surfaceDisposed && selectedThreadID() === target.threadID) void requestThreadDetail(target.threadID, 'user_action', true, true);
+    }
+  };
+  const workspaceSyncNotice = () => (<>
+    <Show when={selectedFinish()}>{target => (
+      <div class="flower-chat-notice" role="status">
+        <span>{unconfirmedFinish() === target().key ? copy().chat.modelStatus.confirmationFailed : copy().chat.modelStatus.awaitingConfirmation}</span>
+        <Show when={props.adapter.confirmTurnFinish}>
+          <Button size="sm" variant="ghost" disabled={Boolean(confirmingFinish())} onClick={() => void confirmSelectedFinish()}>{copy().chat.modelStatus.confirmCompletion}</Button>
+        </Show>
+      </div>
+    )}</Show>
     <Show when={props.adapter.connectLiveStream || unconfirmedStops().size > 0}>
       <FlowerSyncNotice state={liveSyncState()} stopUnconfirmed={unconfirmedStops().size > 0}
         explainFailure={Boolean(selectedThreadID()) && !selectedThreadHasContent()}
@@ -14200,7 +14231,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           && Boolean(threadCache().views.get(selectedThreadID())?.version) && !selectedThreadSummaryNeedsDetail()}
         message={workspaceSyncMessage()} copy={copy().chat} onResync={resyncWorkspace} />
     </Show>
-  );
+  </>);
 
   const threadSyncErrorNotice = () => (
     <Show when={selectedThread() ? threadLoadError() : ''}>

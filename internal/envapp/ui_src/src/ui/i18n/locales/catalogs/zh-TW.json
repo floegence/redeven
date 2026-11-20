@@ -6114,7 +6114,10 @@
       "messageEditUseVersion": "使用此版本",
       "originalImage": "原始截圖",
       "scratchWorkspace": "暫存工作區",
-      "useScratchWorkspace": "使用暫存工作區"
+      "useScratchWorkspace": "使用暫存工作區",
+      "awaitingConfirmation": "回覆已產生，完成狀態待確認。",
+      "confirmCompletion": "確認完成",
+      "confirmationFailed": "無法確認完成狀態。要求並未重新執行。"
     },
     "threadList": {
       "title": "對話",

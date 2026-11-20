@@ -6114,7 +6114,10 @@
       "messageEditUseVersion": "Usar esta versão",
       "originalImage": "Captura original",
       "scratchWorkspace": "Espaço de trabalho temporário",
-      "useScratchWorkspace": "Usar espaço de trabalho temporário"
+      "useScratchWorkspace": "Usar espaço de trabalho temporário",
+      "awaitingConfirmation": "A resposta está pronta. A conclusão ainda não foi confirmada.",
+      "confirmCompletion": "Confirmar conclusão",
+      "confirmationFailed": "Não foi possível confirmar a conclusão. A solicitação não foi executada novamente."
     },
     "threadList": {
       "title": "Conversas",

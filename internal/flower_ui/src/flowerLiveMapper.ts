@@ -137,6 +137,7 @@ function runProgressPhase(raw: unknown): FlowerRunProgressPhase {
     case 'retrying':
     case 'finalizing':
     case 'tool_execution':
+    case 'awaiting_confirmation':
       return trim(raw) as FlowerRunProgressPhase;
     default:
       throw new Error(`Flower contract error: thread.run_progress.phase is unsupported: ${trim(raw) || '<empty>'}.`);

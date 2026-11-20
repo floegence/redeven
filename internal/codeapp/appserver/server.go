@@ -5936,6 +5936,27 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
 			return
 
+		case action == "confirm-finish" && r.Method == http.MethodPost && len(parts) == 2:
+			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+			if !ok || !g.requireAIService(w, aiSvc) {
+				return
+			}
+			var body ai.ConfirmTurnFinishRequest
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&body); err != nil || dec.Decode(&struct{}{}) != io.EOF || body.TurnID == "" || body.RunID == "" {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid turn confirmation"})
+				return
+			}
+			if err := aiSvc.ConfirmTurnFinish(r.Context(), meta, threadID, body); err != nil {
+				g.appendAudit(meta, "ai_turn_finish_confirmation", "failure", map[string]any{"thread_id": threadID, "turn_id": body.TurnID, "run_id": body.RunID}, err)
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "turn completion not confirmed"})
+				return
+			}
+			g.appendAudit(meta, "ai_turn_finish_confirmation", "success", map[string]any{"thread_id": threadID, "turn_id": body.TurnID, "run_id": body.RunID}, nil)
+			writeJSON(w, http.StatusOK, apiResp{OK: true})
+			return
+
 		case action == "retry" && r.Method == http.MethodPost:
 			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 			if !ok {

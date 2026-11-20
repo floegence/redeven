@@ -210,6 +210,7 @@ export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
   compactThreadContext?: FlowerSurfaceAdapter['compactThreadContext'];
   manageGoal?: FlowerSurfaceAdapter['manageGoal'];
   retryThread: (threadID: string) => Promise<unknown>;
+  confirmTurnFinish?: FlowerSurfaceAdapter['confirmTurnFinish'];
   stopThread: (threadID: string, input: FlowerStopThreadInput) => Promise<unknown>;
   submitInput: (input: FlowerSubmitInputRequest) => Promise<FlowerSubmitInputReceipt>;
   directoryFavorites?: FlowerSurfaceAdapter['directoryFavorites'];
@@ -772,6 +773,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       await options.retryThread(tid);
       return;
     },
+    ...(options.confirmTurnFinish ? { confirmTurnFinish: options.confirmTurnFinish } : {}),
     stopThread: async (threadID, input) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(missingThreadIDMessage(options));

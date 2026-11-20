@@ -875,6 +875,8 @@ it.each([['en-US', 1100, 'light'], ['zh-CN', 390, 'light'], ['en-US', 1100, 'dar
   })) };
   const surface = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [snapshot], loadThread: async () => ({ thread: applyFlowerRuntimeCurrentView(snapshot, current), current }) }, { copy, focusThreadRequest: focus });
   surface.style.cssText = 'width:100%;height:800px;position:relative;';
+  await waitFor(() => Boolean(surface.querySelector('.flower-tool-sequence-toggle[aria-expanded="false"]')));
+  await userEvent.click(surface.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')!);
   await waitFor(() => surface.querySelectorAll('.flower-activity-inline-row-goal').length === cases.length, 10000);
   expect(surface.querySelector('[data-flower-goal-change="completed"]')).toBeNull();
   for (const test of cases) {

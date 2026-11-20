@@ -6114,7 +6114,10 @@
       "messageEditUseVersion": "このバージョンを使用",
       "originalImage": "元のスクリーンショット",
       "scratchWorkspace": "一時ワークスペース",
-      "useScratchWorkspace": "一時ワークスペースを使用"
+      "useScratchWorkspace": "一時ワークスペースを使用",
+      "awaitingConfirmation": "返信は生成済みです。完了状態は未確認です。",
+      "confirmCompletion": "完了を確認",
+      "confirmationFailed": "完了状態を確認できませんでした。リクエストは再実行されていません。"
     },
     "threadList": {
       "title": "会話",

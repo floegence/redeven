@@ -1136,7 +1136,12 @@
       "messageEditUseVersion": "Utiliser cette version",
       "originalImage": "Capture originale",
       "scratchWorkspace": "Espace de travail temporaire",
-      "useScratchWorkspace": "Utiliser un espace de travail temporaire"
+      "useScratchWorkspace": "Utiliser un espace de travail temporaire",
+      "viewExecutionResult": "Afficher le résultat de l’exécution",
+      "terminalExitUnconfirmed": "Le processus est terminé, mais le résultat de l’outil n’a pas pu être confirmé pour ce tour. La commande ne sera pas relancée automatiquement.",
+      "awaitingConfirmation": "La réponse est prête. Sa finalisation reste à confirmer.",
+      "confirmCompletion": "Confirmer la finalisation",
+      "confirmationFailed": "La finalisation n’a pas pu être confirmée. La demande n’a pas été relancée."
     },
     "threadList": {
       "title": "Discussions",
