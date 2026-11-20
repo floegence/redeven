@@ -691,7 +691,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
             class="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(min(248px,100%),1fr))] items-start gap-2.5 overflow-y-auto p-3"
           >
             <For each={directory.items}>
-              {(entry, index) => {
+              {(entry) => {
                 const item = () => entry.item();
                 const runtimeRecovery = () => {
                   const id = item().pluginInstanceID;
@@ -712,7 +712,6 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
                     commandPendingType={pendingCommandTypeForItem(item())}
                     installOperation={installOperationForItem(item())}
                     announceInstallStatus={selectedInventoryKey() !== item().inventoryKey}
-                    entranceDelayMs={Math.min(index() * 18, 126)}
                     onOpenDetails={(target) => openDetails(item().inventoryKey, target)}
                     onInstall={() => installItem(item())}
                     onUpdate={() => requestUpdate(item())}

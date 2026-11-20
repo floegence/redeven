@@ -7,7 +7,7 @@ import { CheckCircle, Download, MoreHorizontal, Play, Refresh, RefreshIcon } fro
 
 import { useI18n } from '../i18n';
 import type { PluginCenterTab, PluginInstallExecutionProjection, PluginInventoryItem, PluginPendingCommandType, PluginRuntimeRecoveryPresentation } from './pluginTypes';
-import { PLUGIN_ENTER_MOTION_CLASS, pluginPendingActionLabels, pluginPendingCommandLabel, presentPlugin } from './pluginPresentation';
+import { pluginPendingActionLabels, pluginPendingCommandLabel, presentPlugin } from './pluginPresentation';
 import { PluginIcon, PluginProcessStatusBadge, PluginStatusBadge, PluginSourceBadge } from './PluginPresentationPrimitives';
 import { resolveAuthorPresentation, resolvePluginPresentation } from './officialPluginCatalog';
 import { PluginPinButton } from './PluginPinButton';
@@ -25,7 +25,6 @@ export function PluginCenterItem(props: {
   commandPendingType?: PluginPendingCommandType;
   installOperation?: PluginInstallExecutionProjection;
   announceInstallStatus?: boolean;
-  entranceDelayMs?: number;
   onOpenDetails: (target: HTMLElement) => void;
   onInstall: () => void;
   onUpdate: () => void;
@@ -118,11 +117,9 @@ function PluginDirectoryCard(props: Parameters<typeof PluginCenterItem>[0]): JSX
       role="article"
       data-plugin-directory-card={props.item.inventoryKey}
       class={cn(
-        'redeven-plugin-directory-card flex min-h-[144px] min-w-0 flex-col gap-2 p-3',
-        PLUGIN_ENTER_MOTION_CLASS,
+        'redeven-plugin-directory-card redeven-plugin-motion flex min-h-[144px] min-w-0 flex-col gap-2 p-3',
         props.selected && 'bg-[var(--floe-state-selected)]',
       )}
-      style={`animation-delay: ${props.entranceDelayMs ?? 0}ms`}
       aria-current={props.selected ? 'true' : undefined}
     >
       <button

@@ -50,6 +50,37 @@ it('groups identity on two lines and keeps compact sorting beside search', async
   expect(Math.abs(search.top - sort.top)).toBeLessThan(2);
 });
 
+it('shows directory cards without stagger or fading on first inventory and tab entry', async () => {
+  await page.viewport(1920, 900);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const [items, setItems] = createSignal<PluginInventoryItem[]>([]);
+  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginCenterView projection={{ items: items() }}
+    loading={!items().length} canManagePlugins canOpenPluginSurfaces onRefresh={() => {}} onCommand={() => {}} />
+  </I18nProvider></FloeConfigProvider>, host);
+  const installed = Array.from({ length: 7 }, (_, index): PluginInventoryItem => ({
+    ...item(), inventoryKey: `instance:${index}`, pluginID: `plugin-${index}`, pluginInstanceID: `instance-${index}`,
+    displayName: `Plugin ${index}`, officialCatalog: undefined, lifecycleState: index === 0 ? 'update_available' : 'enabled',
+  }));
+  const expectReadyCards = (count: number) => {
+    const cards = host.querySelectorAll('[data-plugin-directory-card]');
+    expect(cards).toHaveLength(count);
+    for (const card of cards) {
+      const style = getComputedStyle(card);
+      expect(style.animationName).toBe('none');
+      expect(style.opacity).toBe('1');
+      expect(style.transform).toBe('none');
+    }
+  };
+  setItems([...installed, item()]);
+  expectReadyCards(7);
+  for (const [name, count] of [[/Discover/, 1], [/Updates/, 1], [/Installed/, 7]] as const) {
+    await page.getByRole('tab', { name }).click();
+    await expect.element(page.getByRole('tabpanel', { name })).toBeVisible();
+    expectReadyCards(count);
+  }
+});
+
 it('retains the card while actions use the latest immutable inventory revision', async () => {
   await page.viewport(390, 850);
   const host = document.createElement('div');

@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Floe's trigger-anchored portal owns Applications; Workbench keeps Dock material.
 
 Center owns catalog/install/update/remove; exact configuration opens retained global Settings. Open from Center creates/reuses its owner window in either mode; reads, completion and recovery cannot dismiss Center. Creation Open preserves route/composer/thread/preview in a separate owner window. Stale targets fail in place. Only explicit navigation leaves.
 
-Published cards/controls use quiet fills, no resting contours/lift. Stable sort slot across Discover/Installed/Updates; inactive sort invisible/unfocusable. Tab/filter/count/locale changes cannot move toolbar/content. Equal source tabs truncate with full names; fixed primary detail actions, disclosed evidence. Pin uses one accented filled icon retaining focus/hit states. Cards group mark/name/source, publisher, two-line summary and fixed metadata/actions. Discover shows adoption/version; Installed leads with state/version. Key by identity without motion replay. Under 1024 px share search/sort/filter row; under 544 px Add is horizontal. Managers see Add in unfiltered Discover/Installed, including empty but not loading/error; choose creation, clear-to-market or source review with focus return. Refresh outside grids. Desktop 32 px controls; coarse 44 px.
+Published cards/controls use quiet fills, no resting contours/lift. Stable sort slot across Discover/Installed/Updates; inactive sort invisible/unfocusable. Tab/filter/count/locale changes cannot move toolbar/content. Equal source tabs truncate with full names; fixed primary detail actions, disclosed evidence. Pin uses one accented filled icon retaining focus/hit states. Cards group mark/name/source, publisher, two-line summary and fixed metadata/actions. Discover shows adoption/version; Installed leads with state/version. As inventory arrives or tabs and filters change, directory cards appear in place without fades or stagger; refresh retains cards by identity. Under 1024 px share search/sort/filter row; under 544 px Add is horizontal. Managers see Add in unfiltered Discover/Installed, including empty but not loading/error; choose creation, clear-to-market or source review with focus return. Refresh outside grids. Desktop 32 px controls; coarse 44 px.
 
 ## Creation
 
