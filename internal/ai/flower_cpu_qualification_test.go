@@ -197,7 +197,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 	}
 	var configureMu sync.Mutex
 	summaryReader := service.threadRuntime.(flruntime.ThreadSummaryReader)
-	waitIdle := func(id string) error {
+	waitIdle := func(id string, requireCompleted bool) error {
 		deadline := time.Now().Add(30 * time.Second)
 		for time.Now().Before(deadline) {
 			s, e := summaryReader.Summary(t.Context(), identity.ThreadID(id))
@@ -205,6 +205,14 @@ func TestFlowerCPUQualification(t *testing.T) {
 				return e
 			}
 			if s.Activity == flruntime.ThreadActivityIdle {
+				if requireCompleted {
+					if s.Failure != nil {
+						return fmt.Errorf("turn %s run %s: %s (%s): %s", s.TurnID, s.RunID, s.Failure.Code, s.Failure.Reason, s.Failure.Message)
+					}
+					if s.LastOutcome == nil || *s.LastOutcome != flruntime.TurnOutcomeCompleted {
+						return fmt.Errorf("turn %s run %s: missing completed outcome", s.TurnID, s.RunID)
+					}
+				}
 				return nil
 			}
 			time.Sleep(time.Millisecond)
@@ -220,8 +228,8 @@ func TestFlowerCPUQualification(t *testing.T) {
 			if e := send(rootID, fmt.Sprintf("seed-%d", serial), makeAgent(gateway), fmt.Sprintf("Historical request %d", serial)); e != nil {
 				return e
 			}
-			if e := waitIdle(rootID); e != nil {
-				return e
+			if e := waitIdle(rootID, true); e != nil {
+				return fmt.Errorf("seed turn %d: %w", serial, e)
 			}
 			seededTurns++
 			if seededTurns%50 == 0 {
@@ -642,7 +650,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 		case "stop":
 			running.Store(false)
 			for _, id := range ids {
-				if e := waitIdle(id); e != nil {
+				if e := waitIdle(id, false); e != nil {
 					http.Error(w, e.Error(), 500)
 					return
 				}
