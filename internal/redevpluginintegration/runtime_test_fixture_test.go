@@ -14,6 +14,10 @@ import (
 
 func testRuntimePath(t *testing.T, root string) string {
 	t.Helper()
+	root, err := os.MkdirTemp(root, "bundled-runtime-")
+	if err != nil {
+		t.Fatalf("create private runtime fixture directory: %v", err)
+	}
 	cleanup, err := redevpluginruntime.InstallAt(root)
 	if err != nil {
 		t.Fatalf("install test ReDevPlugin runtime: %v", err)
