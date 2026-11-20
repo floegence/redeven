@@ -18,11 +18,15 @@ it('shows scope and confirms only the chosen conversation on a narrow screen; di
   const writes: unknown[] = [];
   let offline = true;
   let confirmOffline = true;
+  const cursors: string[] = [];
   api.mockImplementation(async (url: string, req: RequestInit) => {
     if (req.method === 'PUT') { writes.push(JSON.parse(String(req.body))); if (confirmOffline) { confirmOffline = false; throw new Error('rpc_137 timed out'); } return {reviewed: true}; }
     if (offline) { offline = false; throw new TypeError('Failed to fetch'); }
-    const q = new URL(url, location.href).searchParams.get('query');
-    return {items: q ? [{id:'weekly',title:'Weekly notes'}] : Array.from({length:30},(_,i)=>({id:`t${i}`, title:`Conversation ${i}`}))};
+    const params = new URL(url, location.href).searchParams;
+    const cursor = params.get('cursor') ?? '';
+    cursors.push(cursor);
+    if (cursor) throw Object.assign(new Error('stale cursor'), {status:409});
+    return params.get('query') ? {items:[{id:'weekly',title:'Weekly notes'}]} : {items:Array.from({length:30},(_,i)=>({id:`t${i}`, title:`Conversation ${i}`})), next_cursor:'old-page'};
   });
   const queue = createPluginConfirmationQueue();
   const ask = queue.createHandler({pluginID:'example',displayName:'Notes',pluginInstanceID:'install',surfaceID:'surface',canConfirm:()=>true});
@@ -34,6 +38,9 @@ it('shows scope and confirms only the chosen conversation on a narrow screen; di
   await expect.element(confirm).toBeDisabled();
   await expect.element(page.getByRole('alert')).toHaveTextContent('Conversations could not be loaded.');
   await page.getByRole('button',{name:'Retry',exact:true}).click();
+  await page.getByRole('button',{name:'Load more',exact:true}).click();
+  await page.getByRole('button',{name:'Retry',exact:true}).click();
+  expect(cursors).toEqual(['', 'old-page', '']);
   expect(writes).toEqual([]);
   await page.getByRole('radio',{name:'Conversation 29',exact:true}).click();
   const rect = confirm.element().getBoundingClientRect();expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);

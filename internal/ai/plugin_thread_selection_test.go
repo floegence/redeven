@@ -41,6 +41,9 @@ func TestPluginSelectedHistoryRequiresCurrentExactGrant(t *testing.T) {
 	pick := func() (any, error) {
 		return call("pick", map[string]any{"access": review.Access, "request_id": review.Request}, capability.EffectWrite)
 	}
+	if _, err := s.PluginSelectionCandidates(ctx, meta, review.PluginFlowerConfigurationScope, "", "expired"); !errors.Is(err, pluginflower.ErrConflict) {
+		t.Fatalf("expired selection page must be refreshable: %v", err)
+	}
 	list := func() []libraryThread {
 		t.Helper()
 		v, e := call("threads", map[string]any{}, capability.EffectRead)

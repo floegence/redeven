@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"time"
 
@@ -53,6 +54,9 @@ func (s *Service) PluginSelectionCandidates(ctx context.Context, meta *session.M
 		return nil, pluginflower.ErrUnavailable
 	}
 	page, err := r.Query(ctx, scope, threadquery.QueryInput{Object: threadquery.Threads, Filter: threadquery.Filter{Title: threadquery.TextMatch{Contains: query}}, Limit: 30, Cursor: cursor, Sort: threadquery.Sort{Key: "updated", Descending: true}})
+	if errors.Is(err, threadquery.ErrCursorInvalid) {
+		return nil, pluginflower.ErrConflict
+	}
 	if err != nil {
 		return nil, err
 	}
