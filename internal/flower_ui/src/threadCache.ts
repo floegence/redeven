@@ -166,10 +166,13 @@ export function threadSummaryNeedsDetail(
   summary: FlowerThreadSnapshot | undefined,
   detail: FlowerThreadSnapshot | undefined,
   contentRevision = detail?.updated_at_ms ?? 0,
+  observedTail = false,
 ): boolean {
   if (!summary) return false;
   if (!detail) return true;
-  const summaryRevision = threadSnapshotRevision(summary);
+  const sameLiveRun = observedTail && summary.status === 'running' && detail.status === 'running'
+    && summary.active_run_id && summary.active_run_id === detail.active_run_id;
+  const summaryRevision = sameLiveRun ? summary.updated_at_ms : threadSnapshotRevision(summary);
   const detailRevision = contentRevision;
   if (summaryRevision > detailRevision) return true;
   const summarySettingsRevision = threadSettingsRevision(summary);
@@ -614,6 +617,8 @@ function createCache(
     applyReadStatus(id, status) {
       const current = summaries.get(id);
       if (!current) return this;
+      if (current.read_status.snapshot.activity_revision >= status.snapshot.activity_revision
+        && current.read_status.read_state.last_seen_activity_revision >= status.read_state.last_seen_activity_revision) return this;
       const next = new Map(summaries);
       next.set(id, receiveSummary(current, { ...current, read_status: status }));
       return createCache(selectedId, next, views, clock + 1, reads, retainedIDs);

@@ -1770,8 +1770,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? summary
       : detail;
   });
+  const hasReadingTail = (window: FlowerHistoryWindow, input: FlowerHistoryRequest) => Boolean(window.leaf_id && !window.has_after && !input.anchor_id && !input.item_ids);
 	const selectedThreadSummaryNeedsDetail = createMemo(() => (
-		threadSummaryNeedsDetail(selectedThreadSummary(), selectedThread() ?? undefined, threadCache().views.get(selectedThreadID())?.contentRevision)
+		threadSummaryNeedsDetail(selectedThreadSummary(), selectedThread() ?? undefined, threadCache().views.get(selectedThreadID())?.contentRevision,
+      Boolean(selectedThread()?.history_window && liveSyncState().status === 'ready' && historyReadingThreadID === selectedThreadID()
+        && historyAcceptedReadingRevision > 0 && historyAcceptedReadingRevision === historyReadingRevision
+        && hasReadingTail(selectedThread()!.history_window!, historyReadingInput)))
       || (Boolean(computerObserverID()) && threadCache().views.get(selectedThreadID())?.version === 0)
 	));
 	const selectedThreadTerminalSyncing = createMemo(() => {
@@ -4676,7 +4680,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const item = threadCache().runtimePreviewItem(tid, id);
       return item ? [item] : [];
     }) })) ?? input;
-  const hasReadingTail = (window: FlowerHistoryWindow, input: FlowerHistoryRequest) => Boolean(window.leaf_id && !window.has_after && !input.anchor_id && !input.item_ids);
   const readingPreviewRequest = (interest: FlowerHistoryRequest, input: FlowerHistoryRequest) => interest.skip_folded
     ? { ...interest, retain_item_ids: [input.anchor_id!] } : input;
   const retainReadingPage = (tid: string, anchor: FlowerRuntimeCurrentItem | undefined, current: FlowerRuntimeCurrentView,

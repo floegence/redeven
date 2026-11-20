@@ -23138,15 +23138,15 @@
         "title": "Flower read state",
         "type": "UI Contract"
       },
-      "body_length": 2754,
+      "body_length": 2997,
       "summary": "Redeven confirms reads per user from server version and actual local presentation. Old responses cannot restore already-cleared indicators; unseen activity stays unread. Temporary sync failures recover in background without blocking operations or inventing acknowledgements.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Flower read state is a Redeven-owned per-user activity watermark. A separate loaded-content revision prevents metadata or private confirmations from qualifying stale body content as current.\n\nNo storage format or historical watermark is reset.\n\nFor the selected observation, newly committed, fully loaded assistant text at the\ngrowing tail also proves a lower bound on activity: its canonical creation time\nis the last nonempty item's time, even if the same batch adds an adjacent empty\ntool row. Neither a tool timestamp, a partial body, a history page, nor an actor\nversion is a read watermark. The normal presentation check still precedes a write.\n\nNeither a detail response nor a hidden measuring transcript qualifies as\npresentation. Selection telemetry and read acknowledgement wait until the\n[destination presentation boundary](flower-thread-selection.md) releases its\nprepared viewport, then retain the existing visible-document and content-revision\nchecks.\n\nForeground visibility is an input, not a second asynchronous readiness lifecycle.\nThe selected detail loader and destination presentation boundary own readiness;\nreturning to the foreground only requests their existing coalesced refresh.\nNavigation, reselect, canceled reads and failed refreshes must not strand a\nsurface-wide readiness flag or prevent another presented thread from confirming\nits content revision. Hidden, covered, loading and failed content remains\nunacknowledged through the presentation checks themselves.\n\nThis boundary adds no polling, detail payload, list refresh, or backend storage.\nAcknowledgements retain one in-flight request per thread, monotonic confirmation\nand the existing retry policy. Repeated presentation of the same confirmed\nrevision sends no additional acknowledgement.",
-          "char_count": 1777
+          "body": "Flower read state is a Redeven-owned per-user activity watermark. A separate loaded-content revision prevents metadata or private confirmations from qualifying stale body content as current.\n\nNo storage format or historical watermark is reset.\n\nFor the selected observation, newly committed, fully loaded assistant text at the\ngrowing tail also proves a lower bound on activity: its canonical creation time\nis the last nonempty item's time, even if the same batch adds an adjacent empty\ntool row. Neither a tool timestamp, a partial body, a history page, nor an actor\nversion is a read watermark. The normal presentation check still precedes a write.\nWhile that same running tail is observed, a newer viewer receipt alone does not\nrequest another history window. Shared activity, settings, run changes and loss\nof observation retain their normal refresh behavior. Duplicate receipts are inert.\n\nNeither a detail response nor a hidden measuring transcript qualifies as\npresentation. Selection telemetry and read acknowledgement wait until the\n[destination presentation boundary](flower-thread-selection.md) releases its\nprepared viewport, then retain the existing visible-document and content-revision\nchecks.\n\nForeground visibility is an input, not a second asynchronous readiness lifecycle.\nThe selected detail loader and destination presentation boundary own readiness;\nreturning to the foreground only requests their existing coalesced refresh.\nNavigation, reselect, canceled reads and failed refreshes must not strand a\nsurface-wide readiness flag or prevent another presented thread from confirming\nits content revision. Hidden, covered, loading and failed content remains\nunacknowledged through the presentation checks themselves.\n\nThis boundary adds no polling, detail payload, list refresh, or backend storage.\nAcknowledgements retain one in-flight request per thread, monotonic confirmation\nand the existing retry policy. Repeated presentation of the same confirmed\nrevision sends no additional acknowledgement.",
+          "char_count": 2020
         },
         {
           "id": "boundaries",
@@ -25889,5 +25889,5 @@
       ]
     }
   ],
-  "source_sha256": "47ec9aadf3eb22d6ccab8bf9a411e34157579f1caebf4269bf7d9810147417e1"
+  "source_sha256": "7978082948cd21cf40d95174a87ec92487d454ca9c76ff88402966ab2cd70bb6"
 }

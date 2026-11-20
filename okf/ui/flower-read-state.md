@@ -20,6 +20,9 @@ growing tail also proves a lower bound on activity: its canonical creation time
 is the last nonempty item's time, even if the same batch adds an adjacent empty
 tool row. Neither a tool timestamp, a partial body, a history page, nor an actor
 version is a read watermark. The normal presentation check still precedes a write.
+While that same running tail is observed, a newer viewer receipt alone does not
+request another history window. Shared activity, settings, run changes and loss
+of observation retain their normal refresh behavior. Duplicate receipts are inert.
 
 Neither a detail response nor a hidden measuring transcript qualifies as
 presentation. Selection telemetry and read acknowledgement wait until the

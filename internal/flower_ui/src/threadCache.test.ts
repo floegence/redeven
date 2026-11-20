@@ -90,6 +90,25 @@ describe('ThreadCache', () => {
     expect(threadSummaryNeedsDetail(cache.summaries.get('a'), cache.views.get('a')?.thread, cache.views.get('a')?.contentRevision)).toBe(true);
   });
 
+  it('does not reopen an observed active tail for a private receipt ahead of its body', () => {
+    const detail = { ...thread('a', 7, 'shown'), status: 'running' as const, active_run_id: 'run' };
+    const summary = { ...detail, read_status: { ...detail.read_status, snapshot: { activity_revision: 12 } } };
+    expect(threadSummaryNeedsDetail(summary, detail, 7, true)).toBe(false);
+    expect(threadSummaryNeedsDetail(summary, detail, 7, false)).toBe(true);
+    expect(threadSummaryNeedsDetail({ ...summary, updated_at_ms: 12 }, detail, 7, true)).toBe(true);
+    expect(threadSummaryNeedsDetail({ ...summary, status: 'success' }, detail, 7, true)).toBe(true);
+    expect(threadSummaryNeedsDetail({ ...summary, active_run_id: 'another' }, detail, 7, true)).toBe(true);
+    expect(threadSummaryNeedsDetail({ ...summary, settings_revision: 30 }, detail, 7, true)).toBe(true);
+  });
+
+  it('does not republish a confirmed viewer receipt echoed by the workspace stream', () => {
+    const baseline = receive(createThreadCache(), view('a', 7, 'body seven'));
+    const status = { is_unread: true, snapshot: { activity_revision: 12 }, read_state: { last_seen_activity_revision: 9 } };
+    const confirmed = baseline.applyReadStatus('a', status);
+    expect(confirmed.applyReadStatus('a', status)).toBe(confirmed);
+    expect(confirmed.applyReadStatus('a', { ...status, snapshot: { activity_revision: 10 } })).toBe(confirmed);
+  });
+
   it('keeps shared activity independent of interleaved window confirmations', () => {
     let cache = receive(createThreadCache(), view('a', 7, 'body seven'));
     const { read_status: _readStatus, ...shared } = thread('a', 12, 'shared');
