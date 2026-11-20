@@ -108,6 +108,13 @@ try {
       assert.equal(await row.evaluate(element => element === globalThis.__fileRow), true, 'Completed refresh retains the row node');
       assert.equal(await filter.inputValue(), 'continuity');
       assert.equal(await filter.evaluate(element => globalThis.document.activeElement === element), true);
+      await page.locator('[data-floe-bar-key="monitor"]').click();
+      await page.locator('[data-floe-keep-alive-view="files"][inert][aria-hidden="true"]').waitFor({ state: 'attached' });
+      assert.equal(await filter.count(), 0);
+      await page.locator('[data-floe-bar-key="files"]').click();
+      await row.waitFor();
+      assert.equal(await row.evaluate(element => element === globalThis.__fileRow), true);
+      assert.equal(await filter.inputValue(), 'continuity');
       await filter.fill('');
       await paint(page);
       if (artifact) await page.screenshot({ path: `${artifact}/files-${mode}-ready.png` });

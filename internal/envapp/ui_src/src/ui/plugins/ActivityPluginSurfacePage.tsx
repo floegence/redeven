@@ -1,5 +1,4 @@
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
-import { useViewActivation } from '@floegence/floe-webapp-core';
 import { Show, type Accessor, type JSX } from 'solid-js';
 
 import type { PluginConfirmationQueue } from './PluginConfirmationQueue';
@@ -8,6 +7,7 @@ import type { PluginSurfaceLaunchTarget } from './pluginTypes';
 import { PluginSurfaceContainer, type PluginSurfaceResolver } from './PluginSurfaceContainer';
 
 export type ActivityPluginSurfacePageProps = Readonly<{
+  foreground: boolean;
   resolveSurface?: PluginSurfaceResolver;
   refreshInventory?: () => Promise<boolean>;
   coordinator: PluginSurfacePlacementCoordinator;
@@ -19,7 +19,6 @@ export type ActivityPluginSurfacePageProps = Readonly<{
 }>;
 
 export function ActivityPluginSurfacePage(props: ActivityPluginSurfacePageProps): JSX.Element {
-  const activation = useViewActivation();
   registerFlowerPageReader(() => ({ plugin_id: props.target()?.pluginID, instance_id: props.target()?.pluginInstanceID, surface_id: props.target()?.surfaceID }));
 
   return (
@@ -30,10 +29,10 @@ export function ActivityPluginSurfacePage(props: ActivityPluginSurfacePageProps)
             coordinator={props.coordinator}
             confirmationQueue={props.confirmationQueue}
             target={target()}
-            visible={activation.active()}
+            visible={props.foreground}
             registerClose={props.registerClose}
             onInteraction={(event) => {
-              if (activation.active() && (event.kind === 'activation' || event.kind === 'focus' || event.kind === 'action')) {
+              if (props.foreground && (event.kind === 'activation' || event.kind === 'focus' || event.kind === 'action')) {
                 props.onInteraction?.(event);
               }
             }}

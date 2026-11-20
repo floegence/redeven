@@ -29,7 +29,7 @@ import { PageAssetRecoveryNotice, PageLoadError } from './reconnect/PageAssetRec
 import { createEnvAppAssetRecovery } from './reconnect/createEnvAppAssetRecovery';
 import { redevenSegmentedItemClass } from './utils/redevenSurfaceRoles';
 import { writeTextToClipboard } from './utils/clipboard';
-import { ErrorBoundary, For, Show, Suspense, batch, createEffect, createMemo, createRenderEffect, createResource, createSignal, lazy, on, onCleanup, onMount, untrack, type Accessor, type Resource, type Setter } from 'solid-js';
+import { ErrorBoundary, For, Show, Suspense, batch, createEffect, createMemo, createRenderEffect, createResource, createSignal, lazy, on, onCleanup, onMount, untrack, type Accessor, type JSX, type Resource, type Setter } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { createUIFirstSelection, deferAfterPaint, type FloeComponent, type UIFirstSelectionEvent, useCommand, useLayout, useNotification, useTheme } from '@floegence/floe-webapp-core';
 import { ActivityAppsMain, FloeRegistryContributions, FloeRegistryRuntime } from '@floegence/floe-webapp-core/app';
@@ -84,7 +84,7 @@ import {
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import { createSettingsSession } from '../../../../settings_ui/src/settingsSession';
 import { SettingsPanelContext, type SettingsPanelRegistration } from '../../../../settings_ui/src/SettingsPanelHost';
-import { DialogPlacementProvider, capturePromptCardAnchor } from '@floegence/floe-webapp-core/ui';
+import { DialogPlacementProvider, RetainedPanel, capturePromptCardAnchor } from '@floegence/floe-webapp-core/ui';
 import { useProtocol } from '@floegence/floe-webapp-protocol';
 import { PluginPlatformRequestError, isPluginRecoveryCurrent, pluginMutationOutcome, type PluginRecoveryResult } from '@floegence/redevplugin-ui';
 
@@ -1252,6 +1252,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [notesOverlayOpen, setNotesOverlayOpen] = createSignal(false);
   const [notesOverlayRequested, setNotesOverlayRequested] = createSignal(false);
   const [activityNotesViewportAnchor, setActivityNotesViewportAnchor] = createSignal<HTMLElement | null>(null);
+  const [activityDocumentHost, setActivityDocumentHost] = createSignal<HTMLDivElement>();
+  const activityDocumentVisible = (page: string) => viewMode() === 'activity' && workspaceActivityTab() === page && !pluginPageOpen();
+  const ActivityDocument = (props: { page: string; children: JSX.Element }) => (
+    <Show when={activityDocumentHost()}>{host => <Portal mount={host()}>
+      <RetainedPanel data-activity-document={props.page} active={activityDocumentVisible(props.page)}>
+        {props.children}
+      </RetainedPanel>
+    </Portal>}</Show>
+  );
   const [workbenchNotesViewportAnchor, setWorkbenchNotesViewportAnchor] = createSignal<HTMLElement | null>(null);
   const notesViewportAnchor = createMemo(() => (
     viewMode() === 'workbench' ? workbenchNotesViewportAnchor() : activityNotesViewportAnchor()
@@ -1508,10 +1517,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       component: () => {
         let ownedClose: (() => Promise<boolean>) | null = null;
         return (
-          <FlowerContextSource id={`activity:plugin:${inventoryKey}`} pageID={pluginActivityComponentID(inventoryKey)}
+          <ActivityDocument page={pluginActivityComponentID(inventoryKey)}><FlowerContextSource id={`activity:plugin:${inventoryKey}`} pageID={pluginActivityComponentID(inventoryKey)}
             pageName={pluginInventoryProjection()?.items.find(item => item.inventoryKey === inventoryKey)?.displayName ?? ''}
             mode="activity" selected={viewMode() === 'activity' && workspaceActivityTab() === pluginActivityComponentID(inventoryKey)}>
             <Suspense fallback={<ActivityPageLoading />}><ActivityPluginSurfacePage
+              foreground={activityDocumentVisible(pluginActivityComponentID(inventoryKey)) && !recoveryBlocking() && !settingsSession.present()}
               resolveSurface={resolvePluginSurface}
               refreshInventory={refreshPluginSurfaceInventory}
               coordinator={pluginSurfaceCoordinator}
@@ -1529,7 +1539,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               }}
               onRetirementError={reportPluginSurfaceRetirementError}
             /></Suspense>
-          </FlowerContextSource>
+          </FlowerContextSource></ActivityDocument>
         );
       },
     };
@@ -5687,7 +5697,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           tabindex={-1}
         >
           <div
-            class={`h-full min-h-0 ${recoveryBlocking() ? 'pointer-events-none' : ''}`}
+            ref={setActivityDocumentHost}
+            class={`relative h-full min-h-0 ${recoveryBlocking() ? 'pointer-events-none' : ''}`}
             style={{ visibility: pluginPageOpen() ? 'hidden' : undefined }}
             inert={recoveryBlocking() || pluginPageOpen()}
             aria-hidden={recoveryBlocking() || pluginPageOpen() ? 'true' : undefined}

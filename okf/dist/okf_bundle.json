@@ -25567,7 +25567,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-20",
         "tags": [
           "interaction",
           "keep-alive",
@@ -25577,15 +25577,15 @@
         "title": "UI presentation transactions",
         "type": "UI Contract"
       },
-      "body_length": 1555,
+      "body_length": 2099,
       "summary": "Navigation selects synchronously, paints intent, commits target visibility, then focuses/resizes/scrolls/measures after content paint. Floe owns visual/committed value separation; Redeven applies it across heavy product surfaces without duplicating business state.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Mechanism\nInitialization, persisted restoration, permission correction, automatic open and recovery use synchronous canonical commitment such as `commitNow()`. Genuinely blocking operations keep their dedicated presentation.\n\n## Activity and retained content\nActivity uses Shell UI-first mode and after-paint activation. Files preserves hidden virtual-grid measurements, usable width/range/scroll. Flower keeps the previous transcript during cold selection and replaces it only when the latest destination is ready.\n\n## Measurement\nDebug Console groups presentation events by surface/source. User interactions must avoid renderer tasks/frame gaps of 50 ms or more. Instrumentation flags intent at 32 ms and content at 100 ms; focused performance/browser gates enforce distributions and long-task limits.",
-          "char_count": 806
+          "body": "## Mechanism\nInitialization, persisted restoration, permission correction, automatic open and recovery use synchronous canonical commitment such as `commitNow()`. Genuinely blocking operations keep their dedicated presentation.\n\n## Activity and retained content\nActivity uses Shell UI-first mode and after-paint activation. Files preserves hidden virtual-grid measurements, usable width/range/scroll. Flower keeps the previous transcript during cold selection and replaces it only when the latest destination is ready.\n\nPinned Activity plugin documents mount lazily into Floe retained panels in the Activity viewport. Switching away hides them from paint, input and accessibility without collapsing their layout or moving an iframe. Plugin presentation follows the committed foreground page immediately; Settings, plugin management and blocking recovery withdraw interaction without disposing the document. Admission, revocation and explicit retirement remain with the plugin host. File listings stay in the ordinary keep-alive stack, outside layout when hidden.\n\n## Measurement\nDebug Console groups presentation events by surface/source. User interactions must avoid renderer tasks/frame gaps of 50 ms or more. Instrumentation flags intent at 32 ms and content at 100 ms; focused performance/browser gates enforce distributions and long-task limits.",
+          "char_count": 1350
         },
         {
           "id": "boundaries",
@@ -25877,5 +25877,5 @@
       ]
     }
   ],
-  "source_sha256": "1b607425cf1605de66e71e26f61c6431160f5ae602ddbcca23e716be9d4b6263"
+  "source_sha256": "a0a68695a69ae7b7486c979eba2b6c29c6aa494331213fd1a76acde590f2415e"
 }

@@ -1790,6 +1790,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.element(page.elementLocator(fixture.input)).not.toBeVisible();
     expect(fixture.companion.inert).toBe(true);
     const firstDocument = firstFrame.contentDocument!;
+    const firstBounds = firstFrame.getBoundingClientRect();
     firstDocument.querySelector('input')!.value = 'Keep pinned edits';
     const pinnedEntry = rail.querySelector<HTMLButtonElement>('[aria-label="Launch 0"]')!;
     pinnedEntry.focus(); await userEvent.keyboard('{Alt>}{Shift>}{ArrowUp}{/Shift}{/Alt}');
@@ -1803,6 +1804,10 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(firstFrame.contentDocument).toBe(firstDocument);
     await openFromPanel(1);
     await expect.poll(() => document.querySelectorAll('[data-activity-plugin-surface-page] iframe').length).toBe(2);
+    await expect.element(page.elementLocator(firstFrame)).not.toBeVisible();
+    expect(firstFrame.closest('[inert]')).not.toBeNull();
+    expect(firstFrame.getBoundingClientRect().width).toBe(firstBounds.width);
+    expect(firstFrame.getBoundingClientRect().height).toBe(firstBounds.height);
     expect(document.querySelector('[data-redeven-plugin-activity-window]')).toBeNull();
     await page.elementLocator(rail).getByRole('button', { name: 'Launch 0', exact: true }).click();
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
