@@ -262,6 +262,7 @@ import { comparePinnedFlowerThreads } from './threads/threadListModel';
 import { FlowerThreadSwitcher, type FlowerThreadSwitcherCopy } from './threads/FlowerThreadSwitcher';
 import {
   createThreadCache,
+  createThreadCacheSignals,
   threadSnapshotRevision,
   threadSettingsRevision,
   threadSummaryNeedsDetail,
@@ -898,16 +899,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // A preference save notifies every mounted surface. The originating surface
   // already has the authoritative response and must not reload its composer.
   let localPreferenceRefreshesPending = 0;
-	const [threadCache, publishThreadCache] = createSignal(createThreadCache());
-	const [selectedThreadID, publishSelectedThreadID] = createSignal('');
-	const [selectedThread, publishSelectedThread] = createSignal<FlowerThreadSnapshot | null>(null);
-	const setThreadCache = (update: ThreadCache | ((cache: ThreadCache) => ThreadCache)) => batch(() => {
-		const cache = typeof update === 'function' ? update(untrack(threadCache)) : update;
-		const id = cache.selectedId ?? '';
-		publishSelectedThreadID(id);
-		publishSelectedThread(cache.views.get(id)?.thread ?? null);
-		return publishThreadCache(cache);
-	});
+	const { threadCache, setThreadCache, selectedThreadID, selectedThread } = createThreadCacheSignals();
   const outboxExpirationChanged = () => setOutboxRetryTick(tick => tick + 1);
   const [transportOutbox, setTransportOutbox] = createSignal(props.restoredTransportOutbox ?? createTransportOutbox({ onExpired: outboxExpirationChanged }));
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());

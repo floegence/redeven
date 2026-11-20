@@ -128,15 +128,16 @@ describe('Flower setup browser presentation', () => {
       ...adapter(), listThreads: async () => [], loadSettings,
       persistDefaultModel: async (next) => { modelID = next; return loadSettings(); },
     });
-    await waitFor(() => Boolean(runtime.querySelector('.flower-model-reasoning-model-trigger')));
-    (runtime.querySelector('.flower-model-reasoning-model-trigger') as HTMLButtonElement).click();
+    const trigger = () => runtime.querySelector<HTMLButtonElement>('button.flower-model-reasoning-model-trigger:not(:disabled)');
+    await waitFor(() => Boolean(trigger()));
+    trigger()!.click();
     await waitFor(() => document.querySelectorAll('.flower-model-menu-item').length === 3);
     expect(document.querySelector('.flower-model-menu [data-web-search]')).toBeNull();
     const option = [...document.querySelectorAll<HTMLButtonElement>('.flower-model-menu-item')]
       .find(item => item.querySelector('.flower-model-menu-name')?.textContent === 'custom')!;
     expect(option.disabled).toBe(false);
     option.click();
-    await waitFor(() => runtime.querySelector('.flower-model-reasoning-model-trigger')?.textContent?.includes('custom') === true);
+    await waitFor(() => trigger()?.textContent?.includes('custom') === true);
   });
 
   it('keeps the ordinary empty state with unavailable-model guidance confined to the composer footer', async () => {

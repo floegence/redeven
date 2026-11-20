@@ -1,10 +1,28 @@
-import { createComputed, createMemo, createRoot, createSignal } from 'solid-js';
+import { batch, createComputed, createMemo, createRoot, createSignal } from 'solid-js';
+import { createThreadCacheSignals } from './threadCache';
 import { createStore } from 'solid-js/store';
 import { expect, it, vi } from 'vitest';
 import { createFlowerHistoryGapSubscriptions, createFlowerTurnEndSubscriptions, createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerProcessSubscriptions, createFlowerFinalItemSubscriptions, createFlowerValueSubscription } from './flowerPresentationSubscriptions';
 import { projectFlowerTurnProcess } from './flowerTurnPresentation';
 import type { FlowerRuntimeTurn, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
+
+it('reads the committed selection inside a batch without notifying selection readers on unrelated cache writes', () => createRoot(dispose => {
+  try {
+    const state = createThreadCacheSignals();
+    const observed: string[] = [];
+    createComputed(() => { observed.push(state.selectedThreadID()); });
+    batch(() => {
+      state.setThreadCache(cache => cache.select('first'));
+      expect(state.selectedThreadID()).toBe('first');
+      state.setThreadCache(cache => cache.select('second'));
+      expect(state.selectedThreadID()).toBe('second');
+      expect(state.selectedThread()).toBeNull();
+    });
+    state.setThreadCache(cache => cache.invalidateRuntimeVersions());
+    expect(observed).toEqual(['', 'second']);
+  } finally { dispose(); }
+}));
 
 it('publishes thread replacement while preserving local field updates and document ownership', () => createRoot(dispose => {
   try {

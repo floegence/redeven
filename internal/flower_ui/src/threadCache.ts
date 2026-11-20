@@ -1,3 +1,4 @@
+import { batch, createSignal, untrack } from 'solid-js';
 import { $RAW } from 'solid-js/store';
 import type {
   FlowerThreadSnapshot,
@@ -644,4 +645,18 @@ function createCache(
 
 export function createThreadCache(): ThreadCache {
   return createCache(null, new Map(), new Map(), 0);
+}
+
+export function createThreadCacheSignals() {
+  const [threadCache, publishCache] = createSignal(createThreadCache());
+  const [selectedThreadID, publishID] = createSignal('');
+  const [selectedThread, publishThread] = createSignal<FlowerThreadSnapshot | null>(null);
+  const setThreadCache = (update: ThreadCache | ((previous: ThreadCache) => ThreadCache)) => batch(() => {
+    const next = typeof update === 'function' ? update(untrack(threadCache)) : update;
+    const selected = next.selectedId;
+    publishID(selected ?? '');
+    publishThread(selected ? next.views.get(selected)?.thread ?? null : null);
+    return publishCache(next);
+  });
+  return { threadCache, setThreadCache, selectedThreadID, selectedThread };
 }
