@@ -1,0 +1,22 @@
+.plugin-review-dialog {
+  width: calc(100% - 1rem);
+  max-width: 36rem;
+}
+
+.plugin-review-dialog-wide {
+  max-width: 42rem;
+}
+
+.plugin-review-thread-list {
+  max-height: min(21rem, 42dvh);
+  overflow-y: auto;
+}
+
+@media (max-width: 639px) {
+  /* A viewport-filling review has no room for travel. Keep its footer visible
+   * throughout the shared opacity entry/exit lifecycle. */
+  .redeven-plugin-update-dialog {
+    --floe-floating-enter-y: 0px;
+    --floe-floating-exit-y: 0px;
+  }
+}

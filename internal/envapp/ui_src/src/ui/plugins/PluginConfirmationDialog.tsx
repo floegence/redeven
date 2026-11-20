@@ -4,6 +4,7 @@ import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
 import { PLUGIN_MOBILE_TOUCH_TARGET_CLASS } from './pluginPresentation';
 import type { PluginConfirmationQueue, ConfirmationQueueEntry } from './PluginConfirmationQueue';
+import './pluginReviewDialog.css';
 
 export function PluginConfirmationDialogEntry(props: {
   queue: PluginConfirmationQueue;
@@ -41,7 +42,7 @@ export function PluginConfirmationDialogEntry(props: {
         if (!open) settle(false);
       }}
       title={title}
-      class="w-[min(36rem,calc(100%-1rem))] max-w-[36rem] bg-background"
+      class="plugin-review-dialog bg-background"
       footer={(
         <div class="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button

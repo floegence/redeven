@@ -635,15 +635,6 @@
   min-width: 0;
 }
 
-@media (max-width: 639px) {
-  /* A viewport-filling review has no room for travel. Keep its footer visible
-   * throughout the shared opacity entry/exit lifecycle. */
-  .redeven-plugin-update-dialog {
-    --floe-floating-enter-y: 0px;
-    --floe-floating-exit-y: 0px;
-  }
-}
-
 .browser-mode-transition-stack {
   contain: layout paint;
 }

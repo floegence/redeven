@@ -4,6 +4,7 @@ import { useI18n } from '../i18n';
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import type { ConfirmationQueueEntry, PluginConfirmationQueue } from './PluginConfirmationQueue';
 import { Select as SettingsSelect } from '@floegence/floe-webapp-core/ui';
+import './pluginReviewDialog.css';
 
 const PluginFlowerConnectionManager = lazy(() => import('./PluginFlowerConnectionManager'));
 const PluginFlowerComputerManager = lazy(() => import('./PluginFlowerComputerManager'));
@@ -117,7 +118,7 @@ export function PluginFlowerConfigurationDialog(props: {
     finally { setSaving(false); }
   };
   return <><Dialog open={!managing()} onOpenChange={open => { if (!open) cancel(); }} title={i18n.t('uiCopy.pluginFlower.title')}
-    class="w-[min(42rem,calc(100%-1rem))] max-w-[42rem] bg-background"
+    class="plugin-review-dialog plugin-review-dialog-wide bg-background"
     footer={<div class="flex justify-end gap-2">
       <button class="rounded-md border px-4 py-2" disabled={saving()} onClick={cancel}>{i18n.t('common.actions.cancel')}</button>
       <button class="rounded-md bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50" data-plugin-flower-save disabled={!config() || !area || saving() || !props.approvalArmed()} onClick={() => void save()}>{i18n.t('common.actions.save')}</button>

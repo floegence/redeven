@@ -26,6 +26,7 @@ import type {
   PluginInventoryItem,
   PluginUpdateCandidate,
 } from './pluginTypes';
+import './pluginReviewDialog.css';
 
 type UpdateStage = 'source_required' | 'preview' | 'loading_review' | 'review' | 'committing' | 'reconciling' | 'complete';
 

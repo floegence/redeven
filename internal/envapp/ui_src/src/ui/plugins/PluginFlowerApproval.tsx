@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import type { ConfirmationQueueEntry, PluginConfirmationQueue } from './PluginConfirmationQueue';
 import { projectConfirmationPlan } from './PluginConfirmationDialog';
+import './pluginReviewDialog.css';
 
 type Review = {
   review_id: string; approved: boolean;
@@ -45,7 +46,7 @@ export function PluginFlowerApprovalDialog(props: {
     finally { setSaving(false); }
   };
   return <Dialog open onOpenChange={open => { if (!open) cancel(); }} title={i18n.t('uiCopy.pluginFlower.review')}
-    class="w-[min(42rem,calc(100%-1rem))] max-w-[42rem] bg-background"
+    class="plugin-review-dialog plugin-review-dialog-wide bg-background"
     footer={<div class="flex justify-end gap-2">
       <Button variant="outline" disabled={saving()} onClick={cancel}>{i18n.t('common.actions.cancel')}</Button>
       <Button loading={saving()} disabled={!review() || !props.approvalArmed()} onClick={() => void confirm()} data-plugin-flower-approve>{i18n.t('common.actions.confirm')}</Button>
