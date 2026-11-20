@@ -297,6 +297,18 @@ func configureFloretRuntime(host *flruntime.Host) (*floretBootstrapResult, error
 	}, nil
 }
 
+func openTemporaryFloretRuntime(ctx context.Context) (*floretBootstrapResult, error) {
+	host, err := flruntime.Open(ctx, flruntime.Options{Storage: flstorage.Memory(), EnableParentEvents: true, DeferExecution: true})
+	if err != nil {
+		return nil, err
+	}
+	result, err := configureFloretRuntime(host)
+	if err != nil {
+		return nil, errors.Join(err, host.Shutdown(context.Background()))
+	}
+	return result, nil
+}
+
 func openFloretRuntime(ctx context.Context, storePath string, progress func(FloretStoreStartupPhase), logger *slog.Logger, work ...func(flruntime.StartupWork)) (*floretBootstrapResult, error) {
 	return openFloretRuntimeWith(ctx, storePath, progress, logger, flruntime.Open, work...)
 }
