@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
@@ -31,6 +32,25 @@ func (viewer *executionAuthorityTestViewer) SchedulingState(_ context.Context, t
 		return flruntime.ThreadSchedulingState{}, flruntime.ErrThreadNotFound
 	}
 	return result.state, result.err
+}
+
+func TestExecutionAuthorityMaintenanceWithPublishedRuntime(t *testing.T) {
+	service := newSendTurnTestService(t)
+	thread, err := service.CreateThread(t.Context(), testSendTurnMeta(), "scheduling", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, ok := service.threadRuntime.(flruntime.ThreadSchedulingReader)
+	if !ok {
+		t.Fatalf("published runtime %T does not expose scheduling state", service.threadRuntime)
+	}
+	state, err := reader.SchedulingState(t.Context(), identity.ThreadID(thread.ThreadID))
+	if err != nil || state.Activity != flruntime.ThreadActivityIdle || state.TurnID != "" || state.LastOutcome != nil || len(state.QueuedRequestKeys) != 0 {
+		t.Fatalf("empty thread scheduling state: %+v, %v", state, err)
+	}
+	if removed, err := service.pruneExecutionAuthorities(t.Context(), time.Now()); err != nil || removed != 0 {
+		t.Fatalf("maintenance on fresh service: removed=%d err=%v", removed, err)
+	}
 }
 
 func TestExecutionAuthorityPruningUsesCanonicalSchedulingState(t *testing.T) {
