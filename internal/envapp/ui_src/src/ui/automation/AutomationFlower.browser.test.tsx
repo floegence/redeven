@@ -562,10 +562,10 @@ it.each([
 });
 
 
-async function mountStarter(width: number, height: number) {
+async function mountStarter(width: number, height: number, locale = 'en-US') {
   fixture.creates = fixture.designs = 0; fixture.routes = [];
   await page.viewport(width, height);
-  localStorage.setItem("redeven_ui_language_preference", "en-US");
+  localStorage.setItem("redeven_ui_language_preference", locale);
   const snapshot = thread({ thread_id: "new-designer", messages: [], turns: [] });
   const base = adapter();
   runtime = {
@@ -584,6 +584,11 @@ async function mountStarter(width: number, height: number) {
 }
 
 it.each([390, 1440])('offers an optional path picker at a typed @ in the designer at %ipx', async width => {
+  const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+  if (width === 390) {
+    await touch.emulateTouchInput(true);
+    onTestFinished(() => touch.emulateTouchInput(false));
+  }
   const host = await mountStarter(width, 820);
   document.documentElement.classList.toggle('dark', width === 1440);
   onTestFinished(() => document.documentElement.classList.remove('dark'));
@@ -594,11 +599,20 @@ it.each([390, 1440])('offers an optional path picker at a typed @ in the designe
   await userEvent.click(editor);
   await userEvent.keyboard('Contact team@');
   await expect.element(files).toBeVisible();
+  await userEvent.keyboard('{ArrowDown}');
+  await expect.element(files).toHaveAttribute('aria-selected', 'true');
   expect(document.activeElement).toBe(editor);
-  const bounds = files.element().getBoundingClientRect();
+  const option = files.element(), menu = option.closest('[role="listbox"]')!;
+  const frame = menu.getBoundingClientRect(), bounds = option.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);
   expect(bounds.right).toBeLessThanOrEqual(width);
-  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  expect(frame.width).toBeLessThan(170);
+  if (width === 390) expect(bounds.height).toBeGreaterThanOrEqual(44);
+  else expect(bounds.height).toBeLessThanOrEqual(32);
+  const inset = bounds.left - frame.left;
+  expect(bounds.top - frame.top).toBeCloseTo(inset);
+  expect(parseFloat(getComputedStyle(menu).borderTopLeftRadius) - parseFloat(getComputedStyle(option).borderTopLeftRadius)).toBeCloseTo(inset);
+  expect(getComputedStyle(option).boxShadow).toBe('none');
   await page.screenshot({ path: `__screenshots__/designer-path-picker-${width}.png` });
   await userEvent.keyboard('example.org');
   await expect.element(files).not.toBeInTheDocument();
@@ -631,7 +645,10 @@ it.each([390, 1440])('offers an optional path picker at a typed @ in the designe
 
   await userEvent.keyboard('@');
   await expect.element(directories).toBeVisible();
-  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+  await expect.element(directories).toHaveAttribute('aria-selected', 'true');
+  expect(getComputedStyle(directories.element()).backgroundColor).not.toBe(getComputedStyle(files.element()).backgroundColor);
+  await userEvent.keyboard('{Enter}');
   const folder = page.getByRole('dialog', { name: 'Choose directory' });
   await folder.getByRole('textbox').fill('/work/sources');
   await folder.getByRole('button', { name: 'Go', exact: true }).click();
@@ -647,6 +664,32 @@ it.each([390, 1440])('offers an optional path picker at a typed @ in the designe
     { kind: 'file_path', path: '/work/brief [Q1].md', is_directory: false },
     { kind: 'file_path', path: '/work/sources', is_directory: true },
   ] } });
+});
+
+it('fits short localized path actions without shifting the highlight or the caret', async () => {
+  const host = await mountStarter(1280, 800, 'zh-CN');
+  const root = document.documentElement;
+  root.classList.add('dark'); root.dataset.floeShellTheme = 'ember';
+  onTestFinished(() => { root.classList.remove('dark'); delete root.dataset.floeShellTheme; });
+  await page.getByRole('button', { name: /^空白流程/ }).click();
+  const editor = host.querySelector<HTMLTextAreaElement>('.automation-flower-entry textarea')!;
+  await userEvent.click(editor);
+  await userEvent.keyboard('@');
+  const files = page.getByRole('option', { name: '选择文件' });
+  const directories = page.getByRole('option', { name: '选择目录' });
+  await files.hover();
+  await expect.element(files).toHaveAttribute('aria-selected', 'true');
+  const menu = files.element().closest('[role="listbox"]')!;
+  const geometry = () => [menu, files.element(), directories.element()].map(item => item.getBoundingClientRect().toJSON());
+  const initial = geometry();
+  expect(initial[0].width).toBeLessThanOrEqual(120);
+  expect(initial[0].height).toBeLessThanOrEqual(72);
+  await page.screenshot({ element: editor.closest('.automation-flower-composer')!, path: '__screenshots__/designer-path-picker-zh-CN.png' });
+  await userEvent.keyboard('{ArrowDown}');
+  await expect.element(directories).toHaveAttribute('aria-selected', 'true');
+  expect(geometry()).toEqual(initial);
+  expect(document.activeElement).toBe(editor);
+  expect(editor.selectionStart).toBe(1);
 });
 
 it('does not turn pasted or composed text into picker intent, or apply a late pick to a revised draft', async () => {

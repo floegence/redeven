@@ -2073,19 +2073,48 @@
   text-align: left;
 }
 
-.flower-path-picker-menu.flower-composer-reference-menu {
-  width: min(216px, calc(100vw - 1rem));
-  box-shadow: var(--floe-elevation-float);
+.flower-path-picker-menu {
+  --picker-padding: 3px;
+  display: grid;
+  width: max-content;
+  min-width: min(7rem, calc(100vw - 1rem));
+  max-width: calc(100vw - 1rem);
+  padding: var(--picker-padding);
+  border: 1px solid var(--floe-line);
+  border-radius: var(--floe-radius-control);
+  color: var(--popover-foreground);
 }
 
-.flower-path-picker-menu .flower-composer-reference-option {
-  height: 44px;
-  grid-template-columns: 1.5rem minmax(0, 1fr) 1rem;
-  padding-inline: 0.5rem;
+.flower-path-picker-menu [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: var(--floe-gap-control);
+  min-height: var(--floe-row-height);
+  padding-inline: var(--floe-pad-control);
+  border-radius: calc(var(--floe-radius-control) - var(--picker-padding) - 1px);
+  font-size: var(--floe-type-control);
+  line-height: var(--floe-line-control);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-.flower-path-picker-menu .flower-composer-reference-option > svg {
-  color: var(--muted-foreground);
+.flower-path-picker-menu svg {
+  flex: none;
+  color: var(--floe-ink-soft);
+}
+
+.flower-path-picker-menu [aria-selected='true'] {
+  background-color: var(--floe-state-selected-strong);
+}
+
+.flower-path-picker-menu [aria-selected='true'] svg {
+  color: var(--floe-accent-ink);
+}
+
+@media (forced-colors: active) {
+  .flower-path-picker-menu [aria-selected='true'] { outline: 1px solid Highlight; outline-offset: -1px; }
 }
 
 .flower-composer-reference-option-main {

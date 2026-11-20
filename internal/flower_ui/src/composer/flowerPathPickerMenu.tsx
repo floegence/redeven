@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createSignal, createUniqueId, onCleanup } from 'solid-js';
+import { useResizeObserver } from '@floegence/floe-webapp-core';
 import { SurfaceFloatingLayer } from '@floegence/floe-webapp-core/ui';
-import { ChevronRight, FileText, Folder } from '@floegence/floe-webapp-core/icons';
+import { FileText, Folder } from '@floegence/floe-webapp-core/icons';
 import { textareaCaretPoint } from './textareaCaretPoint';
 
 const kinds = ['file', 'directory'] as const;
@@ -62,15 +63,18 @@ export function createFlowerPathPickerMenu(options: {
       const request = trigger();
       if (request && (request.cursor !== editor.selectionStart || request.cursor !== editor.selectionEnd)) dismissMenu();
     },
-    render: () => <Show when={visible() && trigger()}>{request => <SurfaceFloatingLayer owner={request().editor} portalScope="viewport"
-      position={{ x: request().position.x, y: request().position.y + 6 }} estimatedSize={{ width: 216, height: 98 }} class="flower-composer-reference-layer">
-      <div id={id} class="flower-composer-reference-menu flower-path-picker-menu" data-floe-surface="floating" role="listbox" aria-label={options.label()}>
-        <For each={kinds}>{kind => <button id={`${id}-${kind}`} type="button" role="option" tabIndex={-1} aria-selected={active() === kind}
-          class="flower-composer-reference-option" data-active={active() === kind} data-kind={kind}
-          onPointerMove={() => setActive(kind)} onPointerDown={event => event.preventDefault()} onClick={() => choose(kind)}>
-          <span class="flower-composer-reference-option-icon" aria-hidden="true">{kind === 'file' ? <FileText size={17}/> : <Folder size={17}/>}</span>
-          <span class="flower-composer-reference-option-name">{options.picker()?.labels[kind]}</span><ChevronRight size={14} aria-hidden="true"/>
-        </button>}</For>
-      </div>
-    </SurfaceFloatingLayer>}</Show> };
+    render: () => <Show when={visible() && trigger()}>{request => {
+      const [layer, setLayer] = createSignal<HTMLDivElement>();
+      const size = useResizeObserver(layer);
+      return <SurfaceFloatingLayer owner={request().editor} portalScope="viewport" layerRef={setLayer}
+        position={{ x: request().position.x, y: request().position.y + 4 }} estimatedSize={size() ?? undefined} class="flower-composer-reference-layer">
+        <div id={id} class="flower-path-picker-menu" data-floe-surface="floating" role="listbox" aria-label={options.label()}>
+          <For each={kinds}>{kind => <button id={`${id}-${kind}`} type="button" role="option" tabIndex={-1} aria-selected={active() === kind}
+            onPointerMove={() => setActive(kind)} onPointerDown={event => event.preventDefault()} onClick={() => choose(kind)}>
+            {kind === 'file' ? <FileText size={14} aria-hidden="true"/> : <Folder size={14} aria-hidden="true"/>}
+            <span>{options.picker()?.labels[kind]}</span>
+          </button>}</For>
+        </div>
+      </SurfaceFloatingLayer>;
+    }}</Show> };
 }
