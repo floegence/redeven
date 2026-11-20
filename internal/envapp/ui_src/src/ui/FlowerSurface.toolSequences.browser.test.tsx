@@ -83,6 +83,43 @@ async function readToEnd(root: HTMLElement) {
 afterEach(async () => { await media.emulateTouchInput(false); document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
 describe('consecutive tools in the shared Flower surface', () => {
+  it('retains the last finished tool quietly between live activities, then clears it when the turn ends', async () => {
+    const finished = (id: string, end: number) => {
+      const call = tool(id);
+      return { ...call, activity: { ...call.activity!, started_at_unix_ms: 1000, ended_at_unix_ms: end } };
+    };
+    const calls = [finished('slow', 4000), finished('fast', 2000)];
+    const { root, push } = await mount(calls);
+    const header = toggle(root, 'slow');
+    const titles = () => [...header.querySelectorAll('.flower-activity-inline-title')].map(title => title.textContent);
+    expect(titles()).toEqual(['Execute slow']);
+    expect(header.textContent).toContain('3s');
+    expect(header.querySelector('[data-floe-progress-shimmer]')).toBeNull();
+    expect(row(root, 'fast')).toBeNull();
+    const thought = item('thinking', 'thinking', 'Preparing the next step.');
+    push([...calls, { ...thought, live: true }]);
+    await expect.poll(titles).toEqual(['Thinking...']);
+    push([...calls, thought, tool('next', 'running')]);
+    await expect.poll(titles).toEqual(['Execute next']);
+    push([...calls, thought, finished('next', 5000)]);
+    await expect.poll(() => header.textContent).toContain('4s');
+    expect(titles()).toEqual(['Execute next']);
+    header.click();
+    expect(header.textContent).toBe('3 tool calls');
+    header.click();
+    expect(titles()).toEqual(['Execute next']);
+    push([...calls, thought, finished('next', 5000), item('answer', 'assistant', 'Done.')], [], true);
+    await expect.poll(() => header.textContent).toBe('3 tool calls0 failed');
+  });
+  it('shows exact folded history totals without treating a partial group as complete', async () => {
+    const { root } = await mount([tool('partial'), tool('partial-error', 'error'), item('boundary', 'assistant'),
+      tool('one'), tool('two', 'error'), tool('three'), item('after', 'assistant')], [], [], true);
+    expect(toggle(root, 'partial').textContent).toBe('Consecutive tool calls');
+    const history = toggle(root, 'one');
+    expect(history.textContent).toBe('3 tool calls1 failed');
+    expect(history.getAttribute('aria-label')).toContain('3 tool calls · 1 failed');
+    expect(row(root, 'two')).toBeNull();
+  });
   it('uses the folded Companion button itself for live thinking and moves statistics to the open header', async () => {
     const html = document.documentElement;
     const previous = ['style', 'class', 'data-floe-shell-theme'].map(key => [key, html.getAttribute(key)] as const);
@@ -167,8 +204,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(header.querySelector('button')).toBeNull();
     expect(groupNode.getBoundingClientRect().height).toBeCloseTo(header.getBoundingClientRect().height, 0);
     push([first, tool(second.id), tool(last.id)]);
-    await expect.poll(() => header.textContent).toBe('Consecutive tool calls');
-    expect(header.textContent).not.toMatch(/\d|Execute/);
+    await expect.poll(() => header.querySelector('[data-floe-progress-shimmer]')).toBeNull();
+    expect(header.textContent).toContain('Execute last');
     expect(active.getBoundingClientRect().height).toBe(0);
     await userEvent.click(toggle(root, first.id));
     expect(header.textContent).toBe('3 tool calls1 failed');
@@ -189,7 +226,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect([...header.querySelectorAll('.flower-activity-inline-title')].map(node => node.textContent)).toEqual(['Execute one', 'Execute two', 'Thinking...']);
     expect(group(root, 'done-0').getBoundingClientRect().height).toBeCloseTo(header.getBoundingClientRect().height, 0);
     push([...done, tool('one'), tool('two', 'error'), thought]);
-    await expect.poll(() => header.textContent).toBe('Consecutive tool calls');
+    await expect.poll(() => header.querySelector('.flower-tool-sequence-summary')?.getAttribute('data-preview')).toBe('recent');
+    expect(header.textContent).toContain('Execute two');
     expect(visibleTools()).toEqual([]);
     expect(root.querySelector('.flower-thinking-toggle')?.getBoundingClientRect().height ?? 0).toBe(0);
     expect(header.textContent).not.toMatch(/\d/);
@@ -216,7 +254,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const { root } = await mount([canvas('outline'), item('thought', 'thinking'), canvas('full'), canvas('receipt', true)]);
     await waitFor(() => collapsed(root, 'outline'));
     const button = toggle(root, 'outline');
-    expect(button.textContent).toBe('Consecutive tool calls');
+    expect(button.textContent).toBe('2 tool calls2 failed');
     expect(row(root, 'receipt').textContent).toContain('View edit receipt');
     await userEvent.click(button);
     await waitFor(() => !collapsed(root, 'outline'));
@@ -248,10 +286,10 @@ describe('consecutive tools in the shared Flower surface', () => {
     const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
       tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
     const calls = [tool('summary-first', 'error'), item('summary-thought', 'thinking', 'Keep the reasoning available.'), tool('summary-last', 'error')];
-    const { root, push } = await mount(calls, [], [], false, copy);
+    const { root, push } = await mount([...calls, item('progress', 'assistant', 'Reviewed.')], [], [], false, copy);
     const button = toggle(root, 'summary-first');
-    expect(button.textContent).toBe(copy.chat.turnProcess.continuousTools);
-    expect(button.getAttribute('aria-label')).toBe(`${copy.chat.turnProcess.expandTools}: ${copy.chat.turnProcess.continuousTools}`);
+    expect(button.textContent).toBe(copy.chat.turnProcess.toolCalls(2) + failures);
+    expect(button.getAttribute('aria-label')).toBe(`${copy.chat.turnProcess.expandTools}: ${copy.chat.turnProcess.toolCalls(2)} · ${failures}`);
     await userEvent.click(button);
     const label = button.querySelector<HTMLElement>('.flower-tool-sequence-label')!;
     const assertSummary = () => {
@@ -488,12 +526,12 @@ describe('consecutive tools in the shared Flower surface', () => {
     const header = toggle(root, 'before');
     expect(header.getAttribute('aria-expanded')).toBe('false');
     push([tool('before'), uncertain, tool('after')]);
-    await expect.poll(() => header.textContent).toBe('Consecutive tool calls');
+    await expect.poll(() => header.textContent).toContain('Execute after');
     expect(root.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(1);
     expect(toggle(root, 'before')).toBe(header);
     expect(collapsed(root, 'before')).toBe(true);
     expect(header.textContent).not.toMatch(/\d/);
-    expect(header.getAttribute('aria-label')).not.toContain('Result unconfirmed');
+    expect(header.textContent).not.toContain('Result unconfirmed');
     header.click();
     await waitFor(() => group(root, 'before').getAttribute('data-state') === 'open');
     expect(header.textContent).toContain('Result unconfirmed · 1');
@@ -539,7 +577,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const tail = [item('progress', 'assistant'), tool('active-a'), tool('active-b', 'running')];
     const { root, push } = await mount([...history, ...tail]);
     const header = toggle(root, 'deferred-0');
-    expect(header.textContent).toBe('Consecutive tool calls');
+    expect(header.textContent).toBe('300 tool calls0 failed');
     expect(collapsed(root, 'deferred-0')).toBe(true);
     expect(root.querySelector('[data-flower-activity-item-id="deferred-0"]')).toBeNull();
     expect(root.querySelector('[data-flower-activity-item-id="deferred-299"]')).toBeNull();
@@ -876,7 +914,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const { root } = await mount([item('leading', 'thinking'), tool('a'), item('inside', 'thinking'), tool('b'), item('outside', 'thinking'),
       item('progress', 'assistant', 'A useful progress report.'), tool('failure', 'error'), tool('c'), tool('d', 'running')]);
     const firstToggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
-    expect(firstToggle.textContent).toBe('Consecutive tool calls');
+    expect(firstToggle.textContent).toBe('2 tool calls0 failed');
     expect(firstToggle.textContent).not.toMatch(/thinking segment/i);
     expect(collapsed(root, 'a')).toBe(true);
     expect(collapsed(root, 'b')).toBe(true);
@@ -902,7 +940,7 @@ describe('consecutive tools in the shared Flower surface', () => {
   it('folds failed and successful calls together, and colors failure text and glyph with the warning palette', async () => {
     const { root } = await mount([tool('failed', 'error'), tool('succeeded'), item('progress', 'assistant'), tool('c'), tool('d')]);
     const failedGroup = group(root, 'failed');
-    expect(toggle(root, 'failed').textContent).toBe('Consecutive tool calls');
+    expect(toggle(root, 'failed').textContent).toBe('2 tool calls1 failed');
     expect(collapsed(root, 'failed')).toBe(true);
     expect(row(root, 'failed')).toBeNull();
     toggle(root, 'failed').click();

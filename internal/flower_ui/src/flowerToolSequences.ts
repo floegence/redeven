@@ -15,6 +15,7 @@ type SequenceNode = Readonly<{
   turnID?: string;
   kind: 'tool' | 'thinking' | 'subagent_event';
   active: boolean;
+  endedAt?: number;
   failed: boolean;
   readFailure?: string;
   uncertain?: boolean;
@@ -51,6 +52,7 @@ export type FlowerToolSequence = Readonly<{
   subagentEventCount: number;
   runningCount: number;
   activeKeys: readonly string[];
+  recentToolKey?: string;
 }>;
 export type FlowerToolSequenceMember = Readonly<{ group: FlowerToolSequence; first: boolean; last: boolean; active: boolean }>;
 export type FlowerToolSequenceProjection = Readonly<{
@@ -144,6 +146,7 @@ function messageSequenceTokens(entry: MessageEntry,
             itemID: item.kind === 'tool' && item.tool_id ? item.tool_id : item.item_id }),
           entryKey: entry.key, scope, turnID: message.turn_id, kind: 'tool',
           active: item.status === 'pending' || item.status === 'running' || subagentWait,
+          endedAt: item.ended_at_unix_ms,
           failed: presentedFailure,
           readFailure: failed && !uncertain && item.tool_name === 'automation_read_definition'
             ? item.chips?.find(chip => chip.kind === 'read_validation')?.value : undefined,
@@ -165,7 +168,8 @@ export function projectFlowerToolSequences(
   previous?: FlowerToolSequenceProjection,
   breakBefore: ReadonlySet<string> = new Set(),
   coverage: Readonly<{ hasBefore: boolean; hasAfter: boolean; missingEvents?: readonly Readonly<{ after: number; before: number }>[];
-    sequenceGaps?: ReadonlyMap<string, HistoryReadingGap>; compactions?: readonly FlowerContextCompaction[] }> = { hasBefore: false, hasAfter: false },
+    sequenceGaps?: ReadonlyMap<string, HistoryReadingGap>; compactions?: readonly FlowerContextCompaction[];
+    workingExecution?: Pick<SequenceTurn, 'turn_id' | 'run_id'> }> = { hasBefore: false, hasAfter: false },
   messageTokens?: ReadonlyMap<MessageEntry, readonly SequenceToken[]>,
 ): FlowerToolSequenceProjection {
   // Read the mounted token snapshot once. Subscribing to a memo per retained
@@ -242,6 +246,9 @@ export function projectFlowerToolSequences(
     else visit(null);
   }
 
+  const execution = coverage.workingExecution;
+  const workingTail = execution && !coverage.hasAfter && !settledTurns.has(execution.turn_id)
+    && pending[0]?.scope === sequenceScope(threadID, execution.turn_id, execution.run_id) ? pending : undefined;
   flush(!coverage.hasAfter);
 
   const groups = new Map<string, FlowerToolSequence>();
@@ -275,9 +282,15 @@ export function projectFlowerToolSequences(
     const prior = previous?.groups.get(key);
     const inputs = prior && sequenceInputs.get(prior);
     const settled = settledTurns.has(nodes[0].turnID ?? '');
+    let recentTool: SequenceNode | undefined;
+    if (nodes === workingTail && !nodes.some(node => node.active)) {
+      for (const node of nodes) {
+        if (node.kind === 'tool' && (!recentTool || (node.endedAt ?? 0) >= (recentTool.endedAt ?? 0))) recentTool = node;
+      }
+    }
     // Token owners publish new immutable facts only at their own boundaries.
     // Reuse settled summaries before counting and classifying every old group.
-    if (prior && inputs && inputs.settled === settled
+    if (prior && inputs && inputs.settled === settled && prior.recentToolKey === recentTool?.key
       && inputs.nodes.length === nodes.length && nodes.every((node, i) => node === inputs.nodes[i])
       && inputs.entries.length === sourceLength && inputs.entries.every((entry, i) => entry === entries[firstEntry + i])
       && prior.countsComplete === (countsComplete && !missingEvents) && prior.missingBefore === missingBefore && prior.missingAfter === missingAfter
@@ -310,6 +323,7 @@ export function projectFlowerToolSequences(
       subagentEventCount: subagentEvents.length,
       runningCount: active.filter(node => node.kind === 'tool').length,
       activeKeys: active.map(node => node.key),
+      recentToolKey: recentTool?.key,
     };
     if (prior && (Object.keys(group) as (keyof FlowerToolSequence)[]).every(key => {
       const value = group[key], old = prior[key];

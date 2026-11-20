@@ -248,6 +248,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       hasAfter: props.thread?.history_window?.has_after ?? false,
       missingEvents: props.missingEvents,
       sequenceGaps: props.sequenceGaps, compactions: props.thread?.context_compactions,
+      workingExecution: props.liveConfirmed?.() && props.thread?.status === 'running' ? props.thread.current_execution : undefined,
     }, sequenceTokens());
     // The canonical first node may change on prepend. Share its choice so a
     // later navigation remount resolves the same manually controlled state.

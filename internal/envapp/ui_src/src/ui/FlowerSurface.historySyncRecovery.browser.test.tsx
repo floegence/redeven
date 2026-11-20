@@ -111,9 +111,10 @@ describe('Flower detail history recovery', () => {
     }, { focusThreadRequest: { request_id: 'open-active', thread_id: seed.thread_id } });
     root.style.height = '780px';
     await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle[aria-expanded="false"]')));
-    expect(root.querySelector('[data-flower-activity-item-id]')).toBeNull();
+    await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-summary[data-preview="recent"]')));
+    expect(root.querySelectorAll('[data-flower-activity-item-id]')).toHaveLength(1);
     expect(history).toHaveBeenCalledTimes(1);
-    expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toBe('Consecutive tool calls');
+    expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toContain('Inspect file 79');
     expect(root.querySelector('.flower-turn-summary-button')).toBeNull();
     terminal = true;
     items.push({ id: 'final', ordinal: 82, canonical_ordinal: 82, kind: 'assistant', text: 'All eighty tools are complete', turn_id: 'turn', run_id: 'run' });
@@ -127,7 +128,7 @@ describe('Flower detail history recovery', () => {
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toBe('Consecutive tool calls');
     expect(root.textContent).toContain('All eighty tools are complete');
-    expect(root.querySelector('[data-flower-activity-item-id]')).toBeNull();
+    expect(root.querySelector('.flower-tool-sequence-summary[data-preview]')).toBeNull();
     expect(history.mock.calls.filter(call => call[1].observer_id)).toHaveLength(2);
     expect(history.mock.calls.filter(call => call[1].anchor_id).map(call => call[1].limit)).toEqual([]);
     expect(root.querySelector('.flower-thread-sync-error')).toBeNull();

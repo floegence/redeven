@@ -258,7 +258,7 @@ it('keeps parallel arrivals on one line and respects manual reading in the trans
   expect(sequence.scrollTop).toBe(readingTop);
 });
 
-it('hides a quickly completed tool even during its arrival', async () => {
+it('retains only the heading of a quickly completed tool during its arrival', async () => {
   const items = Array.from({ length: 24 }, (_, index) => tool(`history-${index}`, 'success'));
   const { root, push } = await mount(items);
   push([...items, tool('fast')]);
@@ -266,7 +266,7 @@ it('hides a quickly completed tool even during its arrival', async () => {
   push([...items, tool('fast', 'success')]);
   await waitFor(() => row(root, 'fast').dataset.flowerActivityStatus === 'success');
   expect(row(root, 'fast').getBoundingClientRect().height).toBe(0);
-  expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toBe('Consecutive tool callsCompleted');
+  expect(root.querySelector('.flower-tool-sequence-toggle .flower-activity-inline-title')).toBe(title(root, 'fast'));
 });
 
 it.each([false, true])('keeps web fetch titles revealing through routine current-view updates (child=%s)', async child => {
@@ -332,7 +332,7 @@ it('starts tool shimmer only after the complete title reveal', async () => {
 it('does not replay tools first received in the completed runtime snapshot', async () => {
   const { root, push } = await mount();
   push([tool('history', 'success'), tool('instant', 'success')], [], true);
-  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent === 'Consecutive tool callsCompleted');
+  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent === '2 tool calls0 failed');
   expect(title(root, 'instant')).toBeUndefined();
 });
 

@@ -52,7 +52,11 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
   const parts = createMemo(() => {
     const group = props.group, copy = context.copy();
     const warning = 'flower-tool-sequence-failures';
-    if (!props.expanded || !group.countsComplete) return [{ text: copy.continuousTools, style: '' }];
+    if (!group.countsComplete) return [{ text: copy.continuousTools, style: '' }];
+    if (!props.expanded && group.toolCount) return [
+      { text: copy.toolCalls(group.toolCount), style: '' },
+      { text: copy.failedCalls(group.failedCount), style: group.failedCount ? warning : '' },
+    ];
     return [
       { text: group.toolCount && copy.toolCalls(group.toolCount), style: '' },
       { text: group.failedCount && copy.failedCalls(group.failedCount), style: warning },
@@ -62,18 +66,19 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
       { text: group.runningCount && copy.runningTools(group.runningCount), style: 'flower-tool-sequence-running' },
     ].filter(part => part.text);
   });
-  const live = () => !props.expanded && props.group.activeKeys.length > 0;
+  const previewKeys = createMemo(() => props.group.recentToolKey ? [props.group.recentToolKey] : props.group.activeKeys);
+  const preview = () => !props.expanded && previewKeys().length > 0;
   return <div class="flower-tool-sequence-header"><button ref={button} type="button" class="flower-tool-sequence-toggle" data-flower-disclosure-trigger
     aria-expanded={props.expanded} data-flower-manual-open={props.expanded ? 'true' : undefined}
     aria-controls={props.group.nodeKeys.map(context.contentID).join(' ')}
-    aria-label={live() ? undefined : `${props.expanded ? context.copy().collapseTools : context.copy().expandTools}: ${parts().map(part => part.text).join(' · ')}`}
+    aria-label={preview() ? undefined : `${props.expanded ? context.copy().collapseTools : context.copy().expandTools}: ${parts().map(part => part.text).join(' · ')}`}
     onClick={event => context.toggle(props.group, event.currentTarget)}>
     <Show when={props.expanded}><span class="flower-tool-sequence-rail" aria-hidden="true" title={context.copy().collapseTools} /></Show>
-    <span class="flower-tool-sequence-summary" data-live={live() || undefined}>
-      <Show when={live()} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
+    <span class="flower-tool-sequence-summary" data-preview={preview() ? props.group.recentToolKey ? 'recent' : 'active' : undefined}>
+      <Show when={preview()} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
         <span class="flower-tool-sequence-label"><For each={parts()}>{part => <span class={part.style}>{part.text}</span>}</For></span></>}>
         <span class="flower-visually-hidden">{context.copy().expandTools}: </span>
-        <span class="flower-tool-sequence-current"><For each={props.group.activeKeys}>{(key, index) =>
+        <span class="flower-tool-sequence-current"><For each={previewKeys()}>{(key, index) =>
           <span class="flower-tool-sequence-preview" data-flower-sequence-preview={key} ref={slot => context.bindPreview(key, slot)}>
             <span class="flower-visually-hidden">{index() > 0 ? ' · ' : ''}</span>
           </span>
@@ -92,7 +97,7 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; tool?:
   const expanded = createMemo(() => !member() || context!.expanded(member()!.group));
   const standalone = createMemo(() => context?.standaloneActive(props.nodeKey));
   const staticTool = () => Boolean(standalone()?.());
-  const needed = () => expanded() || member()?.active === true;
+  const needed = () => expanded() || member()?.active === true || member()?.group.recentToolKey === props.nodeKey;
   const [mounted, setMounted] = createSignal(untrack(needed));
   let slot!: HTMLDivElement, node!: HTMLDivElement, body!: HTMLDivElement;
   createEffect(() => { if (needed()) setMounted(true); });

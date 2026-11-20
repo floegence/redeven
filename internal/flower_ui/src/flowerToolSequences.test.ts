@@ -44,6 +44,20 @@ const parentEvent = (id: string, kind: FlowerParentEvent['kind'] = 'completed'):
 });
 
 describe('consecutive tool presentation', () => {
+  it('retains a finished preview only at the known tail of the matching working execution', () => {
+    const entries = [tool('first'), tool('last'), emptyLiveText('placeholder')];
+    const turn = runtimeTurn();
+    const coverage = { hasAfter: false, hasBefore: false, workingExecution: turn };
+    const project = (options: Parameters<typeof projectFlowerToolSequences>[5], turns = [turn]) =>
+      [...projectFlowerToolSequences(entries, 'thread', turns, undefined, undefined, options).groups.values()][0];
+    const group = project(coverage);
+    expect(group.recentToolKey).toBe(group.nodeKeys[1]);
+    expect(group.runningCount).toBe(0);
+    expect(project({ ...coverage, workingExecution: undefined }).recentToolKey).toBeUndefined();
+    expect(project({ ...coverage, workingExecution: { ...turn, run_id: 'other' } }).recentToolKey).toBeUndefined();
+    expect(project({ ...coverage, hasAfter: true }).recentToolKey).toBeUndefined();
+    expect(project(coverage, [{ ...turn, outcome: 'completed', ended_at: '2026-10-21T10:01:00Z' }]).recentToolKey).toBeUndefined();
+  });
   it('updates the visible members even when replacing one active call leaves all counts unchanged', () => {
     const first = projectFlowerToolSequences([tool('first', { status: 'running' }), tool('second')]);
     const next = projectFlowerToolSequences([tool('first'), tool('second', { status: 'running' })], undefined, [], first);

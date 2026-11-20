@@ -655,6 +655,7 @@ describe('continuous history navigation', () => {
     expect(pages).not.toHaveBeenCalled();
     const toggle = surface.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toBe('Consecutive tool calls');
     toggle.click();
     await waitFor(() => pages.mock.calls.length === 1);
     toggle.click();
@@ -669,7 +670,7 @@ describe('continuous history navigation', () => {
     toggle.click();
     expect(surface.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(expectedGroups);
     expect(surface.querySelector('.flower-tool-sequence-toggle')).toBe(toggle);
-    expect(toggle.textContent).not.toMatch(/\d/);
+    expect(toggle.textContent).toBe('100 tool calls0 failed');
     expect(pages).toHaveBeenCalledTimes(5);
     expect(bodies).not.toHaveBeenCalled();
   });
