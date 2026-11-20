@@ -63,6 +63,11 @@ export type FlowerToolSequenceProjection = Readonly<{
 }>;
 
 type SequenceTurn = Pick<FlowerRuntimeTurn, 'turn_id' | 'run_id' | 'outcome' | 'ended_at'>;
+type SequencePrefix = {
+  threadID?: string; turns: readonly SequenceTurn[]; hasBefore: boolean; value: FlowerToolSequenceProjection;
+  rows: readonly { entry: MessageEntry; tokens: readonly SequenceToken[]; message: MessageEntry['message']; ordinal?: number }[];
+};
+const sequencePrefixes = new WeakMap<FlowerToolSequenceProjection, SequencePrefix>();
 
 // Tool grouping consumes identity and settlement, not growing prose membership.
 // Keep that dependency narrow so an intermediate-item update does not revisit
@@ -175,10 +180,26 @@ export function projectFlowerToolSequences(
   // Read the mounted token snapshot once. Subscribing to a memo per retained
   // entry rebuilds thousands of Solid dependency edges on every new row.
   const tokensFor = messageTokens ? (entry: MessageEntry) => messageTokens.get(entry)! : messageSequenceTokens;
+  const contiguous = messageTokens && !breakBefore.size && !coverage.missingEvents?.length;
+  let prefix = previous && contiguous ? sequencePrefixes.get(previous) : undefined;
+  if (prefix && (prefix.threadID !== threadID || prefix.turns !== turns || prefix.hasBefore !== coverage.hasBefore
+    || entries.length < prefix.rows.length || !prefix.rows.every((row, index) => entries[index] === row.entry
+      && messageTokens!.get(row.entry) === row.tokens && row.message.canonical_ordinal === row.ordinal))) prefix = undefined;
+  const start = prefix?.rows.length ?? 0;
+  let boundary = start;
+  if (contiguous && entries.length - start >= 64) {
+    for (let index = start; index < entries.length; index++) {
+      const entry = entries[index];
+      if (entry.type !== 'message') break;
+      const tokens = tokensFor(entry);
+      if (tokens.length === 1 && tokens[0] === null) boundary = index + 1;
+    }
+  }
   const turnsByID = uniqueTurnsByID(readPresentationValue(turns));
   const settledTurns = new Set([...turnsByID.values()].filter(turn => turn.outcome && turn.ended_at).map(turn => turn.turn_id));
-  const standaloneActiveTools = new Set<string>();
-  const entryPositions = new Map(entries.map((entry, index) => [entry.key, index]));
+  const standaloneActiveTools = new Set(prefix?.value.standaloneActiveTools);
+  let boundaryRuns = -1, boundaryStandalone: Set<string> | undefined;
+  const entryPositions = new Map<string, number>();
   const parentEventNode = (entry: Extract<FlowerTimelineEntry, { type: 'parent_event' }>): SequenceNode | null => {
     const { event } = entry;
     if (!threadID || event.parent_thread_id !== threadID || !event.parent_turn_id
@@ -194,7 +215,7 @@ export function projectFlowerToolSequences(
   let hasAction = false;
   let readFailure: string | undefined;
   let pendingGap: HistoryReadingGap | undefined;
-  let startComplete = !coverage.hasBefore;
+  let startComplete = Boolean(prefix) || !coverage.hasBefore;
   const flush = (endComplete: boolean) => {
     if (pending.length >= 2 && hasAction) {
       runs.push({ nodes: pending, countsComplete: startComplete && endComplete && !pendingGap, missingBefore: !startComplete, missingAfter: !endComplete, gap: pendingGap });
@@ -222,7 +243,9 @@ export function projectFlowerToolSequences(
     }
     pending.push(node);
   };
-  for (const [index, entry] of entries.entries()) {
+  for (let index = start; index < entries.length; index++) {
+    const entry = entries[index];
+    entryPositions.set(entry.key, index);
     if (breakBefore.has(entry.key)) {
       const gap = coverage.sequenceGaps?.get(entry.key), prior = entries[index - 1];
       const before = prior?.type === 'message' ? readPresentationValue(prior.message) : undefined;
@@ -244,6 +267,10 @@ export function projectFlowerToolSequences(
     }
     if (entry.type === 'message') for (const token of tokensFor(entry)) visit(token);
     else visit(null);
+    if (index + 1 === boundary) {
+      boundaryRuns = runs.length;
+      boundaryStandalone = new Set(standaloneActiveTools);
+    }
   }
 
   const execution = coverage.workingExecution;
@@ -251,9 +278,19 @@ export function projectFlowerToolSequences(
     && pending[0]?.scope === sequenceScope(threadID, execution.turn_id, execution.run_id) ? pending : undefined;
   flush(!coverage.hasAfter);
 
-  const groups = new Map<string, FlowerToolSequence>();
-  const members = new Map<string, FlowerToolSequenceMember>();
-  const continuingEntries = new Set<string>();
+  const groups = new Map(prefix?.value.groups);
+  const members = new Map(prefix?.value.members);
+  const continuingEntries = new Set(prefix?.value.continuingEntries);
+  const rememberBoundary = () => {
+    const rows = [...prefix?.rows ?? []];
+    for (let index = start; index < boundary; index++) {
+      const entry = entries[index] as MessageEntry, message = readPresentationValue(entry.message);
+      rows.push({ entry, message, ordinal: message.canonical_ordinal, tokens: tokensFor(entry) });
+    }
+    prefix = { threadID, turns, hasBefore: coverage.hasBefore, rows, value: {
+      groups: new Map(groups), members: new Map(members), continuingEntries: new Set(continuingEntries), standaloneActiveTools: boundaryStandalone!,
+    } };
+  };
   const publish = (group: FlowerToolSequence, nodes: readonly SequenceNode[], settled: boolean) => {
     groups.set(group.key, group);
     for (let index = 0; index < group.entryKeys.length - 1; index++) continuingEntries.add(group.entryKeys[index]);
@@ -264,7 +301,8 @@ export function projectFlowerToolSequences(
         : { group, first: nodeIndex === 0, last: nodeIndex === nodes.length - 1, active });
     });
   };
-  runs.forEach(({ nodes, countsComplete, missingBefore, missingAfter, gap }) => {
+  runs.forEach(({ nodes, countsComplete, missingBefore, missingAfter, gap }, index) => {
+    if (index === boundaryRuns) rememberBoundary();
     // Tokens retain document order, including multiple nodes in one entry.
     const firstEntry = entryPositions.get(nodes[0].entryKey) ?? 0;
     const lastEntry = entryPositions.get(nodes.at(-1)!.entryKey) ?? firstEntry;
@@ -334,14 +372,17 @@ export function projectFlowerToolSequences(
     sequenceInputs.set(group, { nodes, entries: sourceEntries, settled });
     publish(group, nodes, settled);
   });
+  if (runs.length === boundaryRuns) rememberBoundary();
   const previousKeys = previous ? [...previous.groups.keys()] : [];
-  if (previous && groups.size === previous.groups.size && members.size === previous.members.size
+  const value = previous && groups.size === previous.groups.size && members.size === previous.members.size
     && [...groups].every(([key, group], index) => previousKeys[index] === key && previous.groups.get(key) === group)
     && [...members].every(([key, member]) => previous.members.get(key) === member)
     && standaloneActiveTools.size === previous.standaloneActiveTools.size && [...standaloneActiveTools].every(key => previous.standaloneActiveTools.has(key))
     && continuingEntries.size === previous.continuingEntries.size
-    && [...continuingEntries].every(key => previous.continuingEntries.has(key))) return previous;
-  return { groups, members, continuingEntries, standaloneActiveTools };
+    && [...continuingEntries].every(key => previous.continuingEntries.has(key)) ? previous : { groups, members, continuingEntries, standaloneActiveTools };
+  if (prefix) sequencePrefixes.set(value, prefix);
+  else sequencePrefixes.delete(value);
+  return value;
 }
 
 // Each mounted entry classifies only its own mutable boundaries. Rebuilding the

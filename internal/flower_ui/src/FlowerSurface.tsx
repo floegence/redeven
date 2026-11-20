@@ -8,7 +8,7 @@ import { computerObservationInterruption } from './computerActivityOutcome';
 import { Sparkles } from 'lucide-solid';
 import { historyItemNeedsObservation } from './historyWindowRetention';
 import { createHistorySequenceCompletion } from './historySequenceCompletion';
-import { createFlowerHistoryGapSubscriptions, createFlowerFinalItemSubscriptions, createFlowerTurnEndSubscriptions, createFlowerThreadSubscription } from './flowerPresentationSubscriptions';
+import { createFlowerHistoryGapSubscriptions, createFlowerFinalItemSubscriptions, createFlowerTurnEndSubscriptions, createFlowerValueSubscription } from './flowerPresentationSubscriptions';
 import type { FlowerTaskFilePreviewContentProps } from './FlowerTaskFilePreview';
 import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
@@ -975,7 +975,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		transportOutbox().dispose();
 	});
 	const threads = createMemo<readonly FlowerThreadSnapshot[]>((previous) => retainEqualValue(previous, [...threadCache().summaries.values()].filter(thread => !thread.tessiven_canvas_id)));
-	const selectedThreadID = createMemo(() => threadCache().selectedId ?? '');
+	const selectedThreadID = createFlowerValueSubscription(() => threadCache().selectedId ?? '');
   // The rail may acknowledge navigation before committing the expensive conversation projection.
   const [pendingThreadSelection, setPendingThreadSelection] = createSignal('');
   const activeThreadID = () => pendingThreadSelection() || selectedThreadID();
@@ -1747,7 +1747,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (pending && selectedThreadID() === pending.threadID) scheduleThreadSelectionContentPresented(pending.threadID);
   };
 
-	const selectedThread = createMemo(() => {
+	const selectedThread = createFlowerValueSubscription(() => {
 		const threadID = trimString(selectedThreadID());
 		if (!threadID) return null;
 		return threadCache().views.get(threadID)?.thread ?? null;
@@ -1771,11 +1771,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       : detail;
   });
   const hasReadingTail = (window: FlowerHistoryWindow, input: FlowerHistoryRequest) => Boolean(window.leaf_id && !window.has_after && !input.anchor_id && !input.item_ids);
+	const needsThreadDetail = (threadID: string, cache = threadCache()) => {
+		const view = cache.views.get(threadID);
+		const window = view?.thread.history_window;
+		const observedTail = Boolean(window && cache.selectedId === threadID && historyReadingThreadID === threadID
+			&& computerObserverID() && liveSyncState().status === 'ready' && historyObserverEpoch === liveTransport.connectionEpoch()
+			&& historyAcceptedReadingRevision > 0 && historyAcceptedReadingRevision === historyReadingRevision && hasReadingTail(window, historyReadingInput));
+		return threadSummaryNeedsDetail(cache.summaries.get(threadID), view?.thread, view?.contentRevision, observedTail);
+	};
 	const selectedThreadSummaryNeedsDetail = createMemo(() => (
-		threadSummaryNeedsDetail(selectedThreadSummary(), selectedThread() ?? undefined, threadCache().views.get(selectedThreadID())?.contentRevision,
-      Boolean(selectedThread()?.history_window && liveSyncState().status === 'ready' && historyReadingThreadID === selectedThreadID()
-        && historyAcceptedReadingRevision > 0 && historyAcceptedReadingRevision === historyReadingRevision
-        && hasReadingTail(selectedThread()!.history_window!, historyReadingInput)))
+		needsThreadDetail(selectedThreadID())
       || (Boolean(computerObserverID()) && threadCache().views.get(selectedThreadID())?.version === 0)
 	));
 	const selectedThreadTerminalSyncing = createMemo(() => {
@@ -1822,7 +1827,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       setQueuedTurnReorder(null);
     }
   });
-  const selectedThreadLiveStatus = createMemo(() => (
+  const selectedThreadLiveStatus = createFlowerValueSubscription(() => (
     selectedThreadTerminalSyncing()
       ? selectedThreadSummary()?.status ?? 'idle'
       : selectedThread()?.status ?? 'idle'
@@ -4251,8 +4256,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       settingsState,
       thread: retained,
     };
-    const acceptedSummary = nextCache.summaries.get(threadID);
-    const detailConverged = !threadSummaryNeedsDetail(acceptedSummary, retained, result.cache.views.get(threadID)?.contentRevision);
+    const detailConverged = !needsThreadDetail(threadID, nextCache);
     if (runtimeState === 'accepted' && (retained.cancellation || !flowerThreadHasActiveTurnEvidence(retained))) {
       updateThreadIDMembership(setUnconfirmedStops, threadID, false);
       stopThreadTargets.delete(threadID);
@@ -4931,7 +4935,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       // demand is satisfied if that response already includes the newer state.
       const cached = threadCache().views.get(tid);
       if (!target.force && cached?.version && target.epoch === liveTransport.connectionEpoch()
-        && !threadSummaryNeedsDetail(threadCache().summaries.get(tid), cached.thread, cached.contentRevision)) return cached.thread;
+        && !needsThreadDetail(tid)) return cached.thread;
       const releaseRead = threadCache().beginRuntimeRead(tid);
       try {
       const foreground = tid === selectedThreadID();
@@ -4955,7 +4959,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
       const result = receiveThreadView(live, target.source as ThreadDetailSource, target.epoch);
       const latest = threadCache().summaries.get(tid);
-      if (threadSummaryNeedsDetail(latest, result.thread, threadCache().views.get(tid)?.contentRevision)
+      if (needsThreadDetail(tid)
         && threadSnapshotRevision(latest) <= target.activityRevision
         && threadSettingsRevision(latest) <= target.settingsRevision
         && threadDetailRuntimeKey(latest) === target.runtimeKey) {
@@ -5055,7 +5059,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cached = threadCache().views.get(tid);
     const summary = threadCache().summaries.get(tid);
     if (summary?.summary_unavailable) return Promise.resolve(null);
-    if (!force && cached?.version && !threadSummaryNeedsDetail(summary, cached.thread, cached.contentRevision)) return Promise.resolve(cached.thread);
+    if (!force && cached?.version && !needsThreadDetail(tid)) return Promise.resolve(cached.thread);
     if (force) detailLoader.invalidate(tid);
     const signal = background ? demandSignal : demandSignal
       ? AbortSignal.any([navigationReadController.signal, demandSignal]) : navigationReadController.signal;
@@ -5398,7 +5402,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const unavailable = Boolean(threadCache().summaries.get(tid)?.summary_unavailable);
     const refreshNeeded = !unavailable && (!cached || Boolean(props.adapter.loadHistory || revalidateWarmDetail
       || threadNeedsFileActivityTargets(cached.thread)
-      || threadSummaryNeedsDetail(threadCache().summaries.get(tid), cached.thread, cached.contentRevision)));
+      || needsThreadDetail(tid)));
     batch(() => {
       setThreadNavigationOpen(false);
       cancelDeferredThreadSelection();
@@ -7863,7 +7867,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return previous?.thread === thread && previous.entries === entries ? previous : { threadID: thread?.thread_id ?? '', thread, entries };
   });
   const selectedTimelineEntries = createMemo(() => selectedTimelineDocument().entries);
-  const selectedTimelineThread = createFlowerThreadSubscription(() => selectedTimelineDocument().thread);
+  const selectedTimelineThread = createFlowerValueSubscription(() => selectedTimelineDocument().thread);
   const [computerDialog, setComputerDialog] = createSignal<'settings' | 'connection' | 'installation' | 'desktop_setup' | null>(null);
   const [settingsComputerThreadID, setSettingsComputerThreadID] = createSignal('');
   const [computerSettingsAdapter, setComputerSettingsAdapter] = createSignal<FlowerSurfaceAdapter>();
@@ -8276,7 +8280,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!active) return null;
     return selectedSubagentItems().find((item) => trimString(item.threadID) === active.childThreadID) ?? active.item;
   });
-  const subagentDetailThread = createMemo<FlowerThreadSnapshot | null>(() => threadCache().views.get(activeSubagentID())?.thread ?? null);
+  const subagentDetailThread = createFlowerValueSubscription(() => threadCache().views.get(activeSubagentID())?.thread ?? null);
   const subagentParentEventReading = createParentEventReading({
     scroll: subagentDetailScroll,
     get threadID() { return subagentDetailOpen() ? activeSubagentID() : ''; },
@@ -8432,7 +8436,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const confirmed = props.adapter.loadHistory && cached?.version && cached.thread.history_window
       && liveSyncState().status === 'ready' && historyObserverEpoch === epoch
       && historyAcceptedReadingRevision > 0 && historyAcceptedReadingRevision === historyReadingRevision
-      && !threadSummaryNeedsDetail(threadCache().summaries.get(threadID), cached.thread, cached.contentRevision);
+      && !needsThreadDetail(threadID);
     const result = confirmed ? cached.thread : await requestThreadDetail(threadID, 'goal_popup', true, false, controller.signal);
     if (surfaceDisposed || attempt !== goalPopupAttempt || !goalPopupOpen() || sessionKey !== currentComposerSessionKey()
       || sequence !== threadLoadSequence || epoch !== liveTransport.connectionEpoch()) return;
@@ -13383,9 +13387,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ) => {
     const message = createMemo(() => entry().message);
     const activeCursor = createMemo(() => (
-      livePresentationConfirmed() && (viewportScope === transcriptScroll ? selectedThreadLiveStatus() : subagentDetailActiveStatus()) === 'running'
-      && message().role === 'assistant'
-      && message().active_cursor === true
+      message().role === 'assistant' && message().active_cursor === true && livePresentationConfirmed()
+      && (viewportScope === transcriptScroll ? selectedThreadLiveStatus() : subagentDetailActiveStatus()) === 'running'
     ));
     const hasRenderableBlock = createMemo(() => entry().blocks.length > 0);
     const contextDisplay = createMemo(() => {
@@ -14039,7 +14042,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return previous?.thread === thread && previous.entries === entries ? previous : { threadID: thread?.thread_id ?? '', thread, entries };
   });
   const subagentDetailTimelineEntries = createMemo(() => subagentTimelineDocument().entries);
-  const subagentTimelineThread = createFlowerThreadSubscription(() => subagentTimelineDocument().thread);
+  const subagentTimelineThread = createFlowerValueSubscription(() => subagentTimelineDocument().thread);
   const mainHistoryGaps = createFlowerHistoryGapSubscriptions(visibleTimelineEntries, () => mainReadingGaps().thread === selectedThreadID() ? mainReadingGaps().gaps : []);
   const childHistoryGaps = createFlowerHistoryGapSubscriptions(subagentDetailTimelineEntries, () => childReadingGaps().thread === activeSubagentID() ? childReadingGaps().gaps : []);
   const subagentDetailWindowTitle = createMemo(() => activeSubagentTitle());

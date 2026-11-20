@@ -4,6 +4,47 @@ import { createStore } from 'solid-js/store';
 import { createFlowerSequenceTokens, createFlowerSequenceTurns, projectFlowerToolSequences } from './flowerToolSequences';
 import type { FlowerTimelineEntry, FlowerRenderableMessageBlock } from './flowerTimelineProjection';
 
+it('reuses proven prose-delimited groups and invalidates changed prefix facts', () => createRoot(dispose => {
+  try {
+    type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
+    let reads = 0;
+    const [boundary, setBoundary] = createSignal('prose');
+    const row = (index: number): Message => {
+      const id = `item-${index}`;
+      return { type: 'message', get key() { reads++; return id; },
+        message: { id, thread_id: 'thread', turn_id: 'turn', run_id: 'run', role: 'assistant', content: '', status: 'complete', canonical_ordinal: index + 1, created_at_ms: 1 },
+        blocks: index % 3 === 1 ? [{ type: 'tool_preview', key: id, block_index: 0, block: { type: 'tool-call-preview', call: {
+          thread_id: 'thread', turn_id: 'turn', run_id: 'run', logical_request_id: id, attempt_id: id, attempt_epoch: 1, call_id: id, name: 'read', arguments_complete: true, preview: null,
+        } } }] : [{ type: 'content', key: id, block_type: index % 3 === 0 ? 'thinking' : 'text', block_index: 0, get content() { return index === 2 ? boundary() : id; } }],
+      };
+    };
+    const history = Array.from({ length: 2400 }, (_, index) => row(index));
+    const [entries, setEntries] = createSignal<readonly Message[]>(history);
+    const tokens = createFlowerSequenceTokens(entries);
+    const turns: never[] = [];
+    let previous: ReturnType<typeof projectFlowerToolSequences> | undefined;
+    const project = (breaks?: Set<string>) => projectFlowerToolSequences(entries(), 'thread', turns, previous, breaks, undefined, tokens());
+    previous = project();
+    setEntries([...history, row(2400), row(2401)]);
+    reads = 0;
+    const extended = project();
+    expect(reads).toBeLessThan(200);
+    expect(extended.groups.size).toBe(801);
+    const check = (breaks?: Set<string>) => {
+      const expected = projectFlowerToolSequences(entries(), 'thread', turns, previous, breaks);
+      const actual = project(breaks);
+      expect(actual).toEqual(expected);
+      previous = actual;
+    };
+    previous = extended;
+    setBoundary(''); check();
+    setBoundary('restored'); check();
+    setEntries([row(3000), ...entries()]); check();
+    setEntries([...entries().slice(5), ...entries().slice(0, 5)]); check();
+    check(new Set(['item-601']));
+  } finally { dispose(); }
+}));
+
 it('keeps ordered projection subscriptions bounded as retained entries grow', () => createRoot(dispose => {
   try {
     const rows: FlowerTimelineEntry[] = Array.from({ length: 2400 }, (_, i) => ({ type: 'message', key: 'row-' + i,

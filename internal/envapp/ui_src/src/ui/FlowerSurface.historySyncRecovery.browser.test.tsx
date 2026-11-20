@@ -57,6 +57,37 @@ async function mount(initialFailures = 0, memberCount = 3) {
 }
 
 describe('Flower detail history recovery', () => {
+  it('keeps an observed running tail through private receipt summaries but reads shared changes', async () => {
+    const seed = thread({ thread_id: 'receipt-tail', updated_at_ms: 2, status: 'running', active_run_id: 'run', messages: [], read_status: readStatus(false, 2) });
+    const receipt = deferred<void>(), delivered = deferred<void>(), shared = deferred<void>();
+    const history = vi.fn(async () => {
+      const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'active', turn_id: 'turn', run_id: 'run', view_version: 7,
+        run_progress: { phase: 'streaming' }, items: [{ id: 'answer', ordinal: 1, kind: 'assistant', text: 'Observed reply', turn_id: 'turn', run_id: 'run' }],
+        window: { leaf_id: 'leaf', first_item_id: 'answer', last_item_id: 'answer', has_before: false, has_after: false } };
+      return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
+    });
+    const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history,
+      async *connectLiveStream({ signal }) {
+        yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'owner', summaries: [seed] };
+        await receipt.promise;
+        yield { schema_version: 3, kind: 'summary.batch', summaries: [{ ...seed, read_status: readStatus(false, 5) }] };
+        delivered.resolve();
+        await shared.promise;
+        yield { schema_version: 3, kind: 'summary.batch', summaries: [{ ...seed, title: 'Shared change', updated_at_ms: 6, read_status: readStatus(false, 6) }] };
+        if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+      },
+    }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+    try {
+      await waitFor(() => root.textContent?.includes('Observed reply') === true);
+      const installed = history.mock.calls.length;
+      receipt.resolve();
+      await delivered.promise;
+      await new Promise(resolve => setTimeout(resolve, 100));
+      expect(history.mock.calls.length).toBe(installed);
+      shared.resolve();
+      await waitFor(() => history.mock.calls.length > installed);
+    } finally { receipt.resolve(); shared.resolve(); disposeRenderedSurface(root); }
+  });
   it('starts the connected window on selection and cancels a rapid reversal without duplicate reads', async () => {
     await page.viewport(1280, 900);
     const first = thread({ thread_id: 'first-entry', title: 'First entry' });

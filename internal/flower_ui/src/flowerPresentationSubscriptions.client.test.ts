@@ -1,7 +1,7 @@
 import { createComputed, createMemo, createRoot, createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { expect, it, vi } from 'vitest';
-import { createFlowerHistoryGapSubscriptions, createFlowerTurnEndSubscriptions, createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerProcessSubscriptions, createFlowerFinalItemSubscriptions, createFlowerThreadSubscription } from './flowerPresentationSubscriptions';
+import { createFlowerHistoryGapSubscriptions, createFlowerTurnEndSubscriptions, createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerProcessSubscriptions, createFlowerFinalItemSubscriptions, createFlowerValueSubscription } from './flowerPresentationSubscriptions';
 import { projectFlowerTurnProcess } from './flowerTurnPresentation';
 import type { FlowerRuntimeTurn, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
@@ -10,7 +10,7 @@ it('publishes thread replacement while preserving local field updates and docume
   try {
     const [first, setFirst] = createStore({ thread_id: 'first', status: 'running' } as { -readonly [K in keyof FlowerThreadSnapshot]: FlowerThreadSnapshot[K] });
     const [document, setDocument] = createSignal({ thread: first, rows: 1 });
-    const thread = createFlowerThreadSubscription(() => document().thread);
+    const thread = createFlowerValueSubscription(() => document().thread);
     let identityChanges = 0, statusChanges = 0;
     createComputed(() => { thread(); identityChanges++; });
     createComputed(() => { void thread().status; statusChanges++; });

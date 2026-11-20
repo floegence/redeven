@@ -9,10 +9,10 @@ import type { FlowerToolSequenceMember, FlowerToolSequenceProjection } from './f
 // A document projection changes when rows arrive, while its reactive thread
 // owner usually stays the same. Publish that identity before notifying the
 // mounted document, instead of marking every row's memo chain pending first.
-export function createFlowerThreadSubscription<T extends FlowerThreadSnapshot | null | undefined>(source: Accessor<T>): Accessor<T> {
-  const [thread, setThread] = createSignal<T>(untrack(source));
-  createComputed(() => { const next = source(); setThread(() => next); });
-  return thread;
+export function createFlowerValueSubscription<T>(source: Accessor<T>): Accessor<T> {
+  const [value, publish] = createSignal<T>(untrack(source));
+  createComputed(() => { const next = source(); publish(() => next); });
+  return value;
 }
 
 // These are mounted presentation subscriptions, not another transcript. Publish
