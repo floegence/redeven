@@ -23,6 +23,19 @@ function append(base = 1, text = '!', offset = 10): FlowerRuntimeUpdate {
 }
 
 describe('runtime item records', () => {
+  it('validates a live replacement without rebuilding the retained item index', () => {
+    const { current, initial } = fixture();
+    let reads = 0;
+    const retained = { ...current.items![0], ordinal: 0, get id() { reads++; return 'retained'; } };
+    const baseline = { ...current, items: [retained, ...current.items!] };
+    const record = createRuntimeThreadRecord(baseline, applyFlowerRuntimeCurrentView(initial, baseline));
+    const thread = record.initializeThread();
+    reads = 0;
+    record.apply(thread, { ...append(), items: [{ kind: 'replace', item_id: 'one', item: { ...current.items![0], text: 'Replacement' } }] });
+    expect(record.item('one')?.text).toBe('Replacement');
+    expect(reads).toBe(0);
+  });
+
   it('refreshes and clears the matching running tool argument preview', () => {
     const { current, initial } = fixture();
     const tool = { id: 'tool', kind: 'tool' as const, ordinal: 2, turn_id: 'turn', run_id: 'run',

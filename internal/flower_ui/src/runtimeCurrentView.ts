@@ -588,13 +588,18 @@ function hasCanonicalText(item: FlowerRuntimeCurrentItem): boolean {
 }
 
 export function validateFlowerRuntimeTurns(current: FlowerRuntimeCurrentView) {
-  const seen = new Set<string>();
   const duplicateItems = new Set<string>();
   const items = new Map<string, FlowerRuntimeCurrentItem>();
   for (const item of current.items ?? []) {
     if (items.has(item.id)) duplicateItems.add(item.id);
     items.set(item.id, item);
   }
+  return validateIndexedFlowerRuntimeTurns(current, items, duplicateItems);
+}
+
+export function validateIndexedFlowerRuntimeTurns(current: FlowerRuntimeCurrentView,
+  items: Pick<ReadonlyMap<string, FlowerRuntimeCurrentItem>, 'get' | 'size'>, duplicateItems?: ReadonlySet<string>) {
+  const seen = new Set<string>();
   return (current.turns ?? []).map((turn) => {
     const failure = (field: FlowerTurnPresentationError['field'] = 'turn', reason: FlowerTurnPresentationError['reason'] = 'invalid', itemID?: string) => {
       throw new FlowerTurnPresentationError(field, reason, { threadID: current.thread_id, turnID: turn.turn_id, runID: turn.run_id, itemID, viewVersion: current.view_version, observedCount: items.size });
@@ -619,7 +624,7 @@ export function validateFlowerRuntimeTurns(current: FlowerRuntimeCurrentView) {
     for (const id of turn.final_item_ids) {
       const item = items.get(id);
       if (!trim(id) || !item) failure('final_item_ids', 'missing_item', id);
-      if (refs.has(id) || duplicateItems.has(id)) failure('final_item_ids', 'duplicate_item', id);
+      if (refs.has(id) || duplicateItems?.has(id)) failure('final_item_ids', 'duplicate_item', id);
       if (item!.kind !== 'assistant' || item!.live) failure('final_item_ids', 'wrong_kind', id);
       if (!hasCanonicalText(item!)) failure('final_item_ids', 'empty_content', id);
       if (item!.turn_id !== turn.turn_id || item!.run_id !== turn.run_id) failure('final_item_ids', 'execution_mismatch', id);
@@ -632,7 +637,7 @@ export function validateFlowerRuntimeTurns(current: FlowerRuntimeCurrentView) {
     for (const id of turn.intermediate_item_ids ?? []) {
       const item = items.get(id);
       if (!trim(id) || !item) failure('intermediate_item_ids', 'missing_item', id);
-      if (intermediates.has(id) || refs.has(id) || duplicateItems.has(id)) failure('intermediate_item_ids', 'duplicate_item', id);
+      if (intermediates.has(id) || refs.has(id) || duplicateItems?.has(id)) failure('intermediate_item_ids', 'duplicate_item', id);
       if (item!.kind !== 'assistant') failure('intermediate_item_ids', 'wrong_kind', id);
       if (!hasCanonicalText(item!)) failure('intermediate_item_ids', 'empty_content', id);
       if (item!.turn_id !== turn.turn_id || !trim(item!.run_id)) failure('intermediate_item_ids', 'execution_mismatch', id);
