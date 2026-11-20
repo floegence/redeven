@@ -6662,7 +6662,9 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       expect(host.querySelector('[data-recovery-compact]')).toBeTruthy();
       expect(host.querySelector('[role="timer"]')).toBeNull();
-      const stop = Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Stop retrying');
+      host.querySelector<HTMLButtonElement>('[data-recovery-compact] button')!.click();
+      const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Restoring connection"]')!;
+      const stop = Array.from(panel.querySelectorAll('button')).find((button) => button.textContent === 'Stop retrying');
       expect(stop).toBeTruthy();
       stop!.click();
       await flushAsync();
@@ -6673,7 +6675,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       expect(retryNowMock).not.toHaveBeenCalled();
       expect(replaceConnectionMock).not.toHaveBeenCalled();
-      const resume = Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Resume connection');
+      const resume = Array.from(panel.querySelectorAll('button')).find((button) => button.textContent === 'Resume connection');
       resume!.click();
       await flushUntil(() => protocolSnapshot.state === 'connected');
       expect(replaceConnectionMock).toHaveBeenCalledOnce();

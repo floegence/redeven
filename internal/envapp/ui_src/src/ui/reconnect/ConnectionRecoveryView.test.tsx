@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nProvider } from '../i18n';
 import { ConnectionRecoveryView } from './ConnectionRecoveryView';
+import * as clipboard from '../utils/clipboard';
 import type { ConnectionRecoverySnapshot } from './createRuntimeReconnectController';
 
 const bridgeMocks = vi.hoisted(() => ({
@@ -72,9 +73,32 @@ describe('ConnectionRecoveryView', () => {
       expect(host.querySelector('[data-recovery-compact]')).not.toBeNull();
       expect(host.querySelector('.floe-window-status')).toBeNull();
       expect(host.querySelector('[role="timer"]')).toBeNull();
-      expect(host.querySelector('details')?.open).toBe(false);
+      expect(host.querySelector('button[aria-haspopup="dialog"]')?.getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
       expect(host.textContent).toContain('Restoring connection');
     } finally { dispose(); }
+  });
+  it('copies the current compact diagnostic and keeps it selectable when the clipboard rejects it', async () => {
+    const write = vi.spyOn(clipboard, 'writeTextToClipboard').mockResolvedValueOnce().mockRejectedValueOnce(new Error('denied'));
+    const host = document.createElement('div'); document.body.appendChild(host);
+    const dispose = render(() => <I18nProvider><ConnectionRecoveryView retainWorkspace environmentName="Dev"
+      snapshot={{ ...failedSnapshot(), state: 'paused', phase: 'paused' }}
+      onRetry={async () => undefined} onStop={async () => undefined} /></I18nProvider>, host);
+    try {
+      host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click();
+      const details = document.querySelector<HTMLDetailsElement>('[role="dialog"] details')!;
+      details.querySelector('summary')!.click();
+      const copy = details.querySelector('button')!;
+      const diagnostic = details.querySelector('pre')!.textContent;
+      expect(JSON.parse(diagnostic!)).toMatchObject({ revision: 9, state: 'paused' });
+      copy.click();
+      await vi.waitFor(() => expect(copy.textContent).toBe('Diagnostic copied'));
+      expect(write).toHaveBeenCalledWith(diagnostic);
+      copy.click();
+      await vi.waitFor(() => expect(copy.textContent).toBe('Copy failed'));
+      expect(details.open).toBe(true);
+      expect(details.querySelector('pre')!.textContent).toBe(diagnostic);
+    } finally { dispose(); write.mockRestore(); }
   });
   it('uses the full first-load presentation before a workspace is established', () => {
     const host = document.createElement('div');

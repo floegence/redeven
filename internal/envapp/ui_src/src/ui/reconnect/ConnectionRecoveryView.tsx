@@ -1,6 +1,6 @@
 import { writeTextToClipboard } from '../utils/clipboard';
 import { ErrorBoundary, For, Show, Suspense, createEffect, createMemo, createSignal, lazy, onCleanup, onMount } from 'solid-js';
-import { Copy, Refresh } from '@floegence/floe-webapp-core/icons';
+import { Copy, Pause, Refresh } from '@floegence/floe-webapp-core/icons';
 import { Button } from '@floegence/floe-webapp-core/ui';
 
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
@@ -9,6 +9,7 @@ import { openConnectionCenter } from '../services/desktopShellBridge';
 import { reopenEnvironmentPage } from '../utils/windowNavigation';
 import { createConnectionRecoveryPresentation, type ConnectionRecoveryStepID } from './createConnectionRecoveryPresentation';
 import type { ConnectionIllustrationState } from './ConnectionRecoveryIllustration';
+import { CompactConnectionNotice } from './CompactConnectionNotice';
 
 const ConnectionRecoveryIllustration = lazy(() => import('./ConnectionRecoveryIllustration').then(module => ({ default: module.ConnectionRecoveryIllustration })));
 const IllustrationPlaceholder = () => <div class="mx-auto mb-5 h-28 w-60" aria-hidden="true" />;
@@ -36,7 +37,9 @@ export function ConnectionRecoveryView(props: ConnectionRecoveryViewProps) {
   const presentation = createMemo(() => createConnectionRecoveryPresentation(props.snapshot));
   const [online, setOnline] = createSignal(navigator.onLine);
   const [nowMs, setNowMs] = createSignal(Date.now());
-  const [copied, setCopied] = createSignal(false);
+  const [copyState, setCopyState] = createSignal<'ready' | 'copied' | 'failed'>('ready');
+  const copyLabel = () => i18n.t(copyState() === 'failed' ? 'shell.notifications.copyFailedTitle'
+    : copyState() === 'copied' ? 'connectionRecovery.copiedDiagnostic' : 'connectionRecovery.copyDiagnostic');
   const [retrying, setRetrying] = createSignal(false);
   const [stopping, setStopping] = createSignal(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -102,10 +105,14 @@ export function ConnectionRecoveryView(props: ConnectionRecoveryViewProps) {
   });
   const retryRemainingSeconds = () => Math.max(0, Math.ceil(((props.snapshot.next_retry_at_unix_ms ?? 0) - nowMs()) / 1_000));
   const copyDiagnostic = async () => {
-    await writeTextToClipboard(presentation().diagnostic_text);
-    setCopied(true);
+    try {
+      await writeTextToClipboard(presentation().diagnostic_text);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
     clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => setCopied(false), 1_500);
+    copyTimer = setTimeout(() => setCopyState('ready'), 1_500);
   };
   const canRetry = createMemo(() => {
     if (offline() || props.snapshot.state !== 'recovering') return false;
@@ -210,9 +217,9 @@ export function ConnectionRecoveryView(props: ConnectionRecoveryViewProps) {
             <Show when={props.snapshot.state === 'failed'}>
               <div class="mt-5 flex items-start gap-2 border-t border-border pt-4">
                 <pre class="min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] leading-4">{presentation().diagnostic_text}</pre>
-                <Tooltip content={copied() ? i18n.t('connectionRecovery.copiedDiagnostic') : i18n.t('connectionRecovery.copyDiagnostic')} placement="top" delay={0}>
+                <Tooltip content={copyLabel()} placement="top" delay={0}>
                   <button type="button" class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                    aria-label={copied() ? i18n.t('connectionRecovery.copiedDiagnostic') : i18n.t('connectionRecovery.copyDiagnostic')} onClick={() => void copyDiagnostic()}>
+                    aria-label={copyLabel()} onClick={() => void copyDiagnostic()}>
                     <Copy class="h-3.5 w-3.5" />
                   </button>
                 </Tooltip>
@@ -223,27 +230,23 @@ export function ConnectionRecoveryView(props: ConnectionRecoveryViewProps) {
       </div>
     </section>
     }>
-      <aside class="absolute inset-x-3 top-3 z-20 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-lg border border-border bg-background px-3 py-2 shadow-sm"
-        data-recovery-compact data-testid="connection-recovery-view" data-recovery-state={props.snapshot.state}>
-        <div class="flex min-w-0 items-center gap-3">
-          <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-          <span class="min-w-0 truncate text-xs" role="status" aria-live="polite">{title()}</span>
-          <details class="min-w-0 text-xs">
-            <summary class="cursor-pointer whitespace-nowrap rounded px-1 py-1 text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{i18n.t('connectionRecovery.technicalDetails')}</summary>
-            <div class="absolute left-1/2 top-full mt-1 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 max-h-[60vh] overflow-auto rounded-lg border border-border bg-background p-3 shadow-sm">
-              <p class="mb-1 truncate text-xs font-medium">{props.environmentName}</p>
-              <p class="mb-3 text-xs text-muted-foreground">{summary()}</p>
-              <div class="flex flex-wrap items-center gap-2">
-                <Show when={canRetry()}><Button size="sm" variant="outline" disabled={retrying() || serverWait()} onClick={() => void retry()}>{i18n.t('connectionRecovery.retryNow')}</Button></Show>
-                <Show when={props.snapshot.state === 'recovering'}><Button ref={stopButton} size="sm" variant="ghost" disabled={stopping()} onClick={() => void stop()}>{i18n.t('connectionRecovery.stopRetry')}</Button></Show>
-                <Show when={props.snapshot.state === 'paused'}><Button ref={resumeButton} size="sm" disabled={retrying() || !online()} onClick={() => void retry()}>{i18n.t('connectionRecovery.resumeRetry')}</Button></Show>
-                <Button size="sm" variant="ghost" onClick={() => void copyDiagnostic()}>{i18n.t(copied() ? 'connectionRecovery.copiedDiagnostic' : 'connectionRecovery.copyDiagnostic')}</Button>
-              </div>
-              <pre class="mt-3 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-4 text-muted-foreground">{presentation().diagnostic_text}</pre>
-            </div>
-          </details>
-        </div>
-      </aside>
+      <CompactConnectionNotice state={props.snapshot.state} signal={illustrationState()} title={title()} summary={summary()}
+        environmentName={props.environmentName} diagnostic={presentation().diagnostic_text} copied={copyState() === 'copied'} copyLabel={copyLabel()} onCopy={copyDiagnostic}>
+        <Show when={props.snapshot.state === 'recovering' && !offline()}>
+          <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-l-2 border-warning/50 pl-2.5 text-xs leading-5">
+            <span>{i18n.t(STEP_TRANSLATION_KEYS[presentation().active_step])}</span>
+            <Show when={retryRemainingSeconds() > 0}><span class="text-muted-foreground tabular-nums">{i18n.t('connectionRecovery.retryIn', { seconds: retryRemainingSeconds() })}</span></Show>
+          </div>
+          <Show when={serverWait()}><p class="mt-2 text-xs text-muted-foreground">{i18n.t('connectionRecovery.retryLimited')}</p></Show>
+        </Show>
+        <Show when={props.snapshot.state === 'recovering' || props.snapshot.state === 'paused'}>
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <Show when={canRetry()}><Button size="sm" icon={Refresh} disabled={retrying() || serverWait()} onClick={() => void retry()}>{i18n.t('connectionRecovery.retryNow')}</Button></Show>
+            <Show when={props.snapshot.state === 'recovering'}><Button ref={stopButton} size="sm" icon={Pause} variant="ghost" disabled={stopping()} onClick={() => void stop()}>{i18n.t('connectionRecovery.stopRetry')}</Button></Show>
+            <Show when={props.snapshot.state === 'paused'}><Button ref={resumeButton} size="sm" icon={Refresh} disabled={retrying() || !online()} onClick={() => void retry()}>{i18n.t('connectionRecovery.resumeRetry')}</Button></Show>
+          </div>
+        </Show>
+      </CompactConnectionNotice>
     </Show>
   );
 }

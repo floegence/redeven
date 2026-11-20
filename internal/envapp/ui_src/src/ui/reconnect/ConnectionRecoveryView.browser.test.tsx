@@ -3,8 +3,8 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import axe from 'axe-core';
 import { render } from 'solid-js/web';
-import { afterEach, describe, expect, it } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { commands, page, userEvent } from 'vitest/browser';
 
 import { I18nProvider } from '../i18n';
 import type { RedevenLocale } from '../i18n/localeMeta';
@@ -19,6 +19,7 @@ type RecoveryFixture = Readonly<{
   theme: Theme;
   viewport: Readonly<{ width: number; height: number }>;
   snapshot: ConnectionRecoverySnapshot;
+  environmentName?: string;
   retainWorkspace?: boolean;
   onStop?: () => Promise<void>;
   onRetry?: () => Promise<void>;
@@ -124,6 +125,7 @@ async function mountFixture(fixture: RecoveryFixture): Promise<HTMLElement> {
   await page.viewport(fixture.viewport.width, fixture.viewport.height);
   document.documentElement.classList.remove('light', 'dark');
   document.documentElement.classList.add(fixture.theme);
+  document.documentElement.dataset.floeSurfaceStyle = 'soft-neumorphic';
   writeStoredLanguagePreference(fixture.locale);
 
   const host = document.createElement('div');
@@ -137,7 +139,7 @@ async function mountFixture(fixture: RecoveryFixture): Promise<HTMLElement> {
   disposers.push(render(() => (
     <I18nProvider>
       <ConnectionRecoveryView retainWorkspace={fixture.retainWorkspace} onStop={fixture.onStop ?? (async () => undefined)}
-        environmentName="Remote Build Environment with a deliberately long name"
+        environmentName={fixture.environmentName ?? 'Remote Build Environment with a deliberately long name'}
         snapshot={fixture.snapshot}
         onRetry={fixture.onRetry ?? (async () => undefined)}
       />
@@ -152,6 +154,7 @@ afterEach(async () => {
   while (disposers.length > 0) disposers.pop()?.();
   document.body.replaceChildren();
   document.documentElement.classList.remove('light', 'dark');
+  delete document.documentElement.dataset.floeSurfaceStyle;
   writeStoredLanguagePreference('en-US');
   await mediaCommands.emulateMediaPreferences({ forcedColors: 'none', reducedMotion: 'no-preference' });
   await page.viewport(1280, 720);
@@ -242,13 +245,14 @@ describe('ConnectionRecoveryView rendered layout', () => {
   it.each([
     { locale: 'en-US' as const, theme: 'light' as const, viewport: { width: 1280, height: 800 } },
     { locale: 'zh-CN' as const, theme: 'dark' as const, viewport: { width: 390, height: 844 } },
+    { locale: 'de-DE' as const, theme: 'light' as const, viewport: { width: 320, height: 480 } },
   ])('preserves draft focus and readable compact controls in $locale', async fixture => {
-    const host = await mountFixture({ ...fixture, snapshot: recoveringSnapshot(), retainWorkspace: true });
     const draft = document.createElement('textarea');
     draft.setAttribute('aria-label', 'Draft');
     draft.style.cssText = 'position:absolute;top:120px;left:20px;width:240px;height:120px';
-    host.prepend(draft);
+    document.body.append(draft);
     draft.value = 'Unsent work'; draft.focus(); draft.setSelectionRange(2, 6);
+    const host = await mountFixture({ ...fixture, snapshot: recoveringSnapshot(), retainWorkspace: true });
     await settleFrames();
     expect(document.activeElement).toBe(draft);
     expect(draft.value).toBe('Unsent work');
@@ -258,19 +262,36 @@ describe('ConnectionRecoveryView rendered layout', () => {
     expect(host.querySelector('[role="timer"]')).toBeNull();
     expect(host.querySelector('[inert]')).toBeNull();
     expect(host.querySelector('h1')).toBeNull();
-    const details = notice.querySelector('details')!;
-    details.querySelector('summary')!.click();
-    await settleFrames();
-    expect(details.open).toBe(true);
-    const panel = details.querySelector('div')!;
-    expect(panel.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
-    expect(panel.getBoundingClientRect().right).toBeLessThanOrEqual(fixture.viewport.width);
-    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
-    const audit = await axe.run(notice);
-    expect(audit.violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
+    const trigger = notice.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+    expect(trigger).not.toBeNull();
+    trigger!.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = page.getByRole('dialog');
+    await expect.element(dialog).toBeVisible();
+    const panel = dialog.element() as HTMLElement;
+    await expect.element(dialog).toHaveAttribute('data-floating-presence', 'open');
+    await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    const details = panel.querySelector('details')!;
+    expect(details.open).toBe(false);
+    await expect.element(page.getByText('HTTP 502 Bad Gateway', { exact: false })).not.toBeVisible();
+    await expect.element(dialog.getByRole('heading')).toHaveFocus();
+    for (const region of [notice, panel]) {
+      const audit = await axe.run(region);
+      expect(audit.violations.filter(item => item.impact === 'serious' || item.impact === 'critical')).toEqual([]);
+    }
     if (import.meta.env.VITE_CONNECTION_RECOVERY_SCREENSHOTS === '1') {
       await page.screenshot({ path: `__screenshots__/connection-compact-${fixture.locale}.png` });
     }
+    details.querySelector('summary')!.click();
+    await expect.element(page.getByText('HTTP 502 Bad Gateway', { exact: false })).toBeVisible();
+    const bounds = panel.getBoundingClientRect();
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeLessThanOrEqual(fixture.viewport.width);
+    expect(bounds.bottom).toBeLessThanOrEqual(fixture.viewport.height);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('keeps compact stop and resume keyboard focus inside the expanded controls', async () => {
@@ -280,11 +301,53 @@ describe('ConnectionRecoveryView rendered layout', () => {
       onStop: async () => { setSnapshot({ ...snapshot(), state: 'paused', phase: 'paused' }); },
       onRetry: async () => { setSnapshot({ ...snapshot(), state: 'recovering', phase: 'protocol_connect' }); },
     });
-    host.querySelector('summary')!.click();
+    host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click();
     await page.getByRole('button', { name: 'Stop retrying', exact: true }).click();
     await expect.element(page.getByRole('button', { name: 'Resume connection', exact: true })).toHaveFocus();
     await page.getByRole('button', { name: 'Resume connection', exact: true }).click();
     await expect.element(page.getByRole('button', { name: 'Stop retrying', exact: true })).toHaveFocus();
+  });
+
+  it('animates only active compact recovery and respects motion and contrast preferences', async () => {
+    const [snapshot, setSnapshot] = createSignal(recoveringSnapshot(false));
+    const host = await mountFixture({ locale: 'en-US', theme: 'dark', viewport: { width: 480, height: 370 },
+      environmentName: 'Local Environment', retainWorkspace: true, get snapshot() { return snapshot(); } });
+    const signal = host.querySelector<HTMLElement>('[data-recovery-signal]')!;
+    const motion = () => signal.getAnimations({ subtree: true });
+    expect(signal.dataset.recoverySignal).toBe('waiting');
+    expect(motion()).toHaveLength(1);
+    const trigger = page.getByRole('button', { name: 'Restoring connection' });
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    await expect.element(dialog).toHaveAttribute('data-floating-presence', 'open');
+    await Promise.all(dialog.element().getAnimations().map(animation => animation.finished));
+    if (import.meta.env.VITE_CONNECTION_RECOVERY_SCREENSHOTS === '1') {
+      await page.screenshot({ path: '__screenshots__/connection-compact-local-dark.png' });
+    }
+    const details = dialog.element().querySelector('details')!;
+    details.querySelector('summary')!.click();
+    setSnapshot({ ...snapshot(), revision: 13, next_retry_at_unix_ms: undefined });
+    expect(details.open).toBe(true);
+    expect(signal.dataset.recoverySignal).toBe('connecting');
+    expect(motion()).toHaveLength(1);
+    setSnapshot({ ...snapshot(), state: 'paused', phase: 'paused' });
+    expect(signal.dataset.recoverySignal).toBe('paused');
+    expect(motion()).toHaveLength(0);
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      window.dispatchEvent(new Event('offline'));
+      setSnapshot(recoveringSnapshot(false));
+      await expect.element(page.getByRole('button', { name: "You're offline" })).toBeVisible();
+      expect(signal.dataset.recoverySignal).toBe('offline');
+      expect(motion()).toHaveLength(0);
+      await expect.element(page.getByRole('button', { name: 'Retry now' })).not.toBeInTheDocument();
+    } finally { online.mockRestore(); window.dispatchEvent(new Event('online')); }
+    await mediaCommands.emulateMediaPreferences({ reducedMotion: 'reduce', forcedColors: 'active' });
+    await settleFrames();
+    expect(signal.dataset.recoverySignal).toBe('waiting');
+    expect(motion()).toHaveLength(0);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog).not.toBeInTheDocument();
   });
 
   it('keeps keyboard focus on the next recovery action when stopping and resuming', async () => {

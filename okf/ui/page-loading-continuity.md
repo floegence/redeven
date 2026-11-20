@@ -3,7 +3,7 @@ type: UI Contract
 title: Page loading, asynchronous feedback and document recovery
 tags: [ui, startup, lifecycle, workbench]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Use structural placeholders and bounded responsive bodies with reachable header/
 Host Apps/Services/Containers/Codespaces use shared frames and [resource snapshots](env-resource-cache.md). Files keeps workspace chrome until first directory response. Terminal/Monitoring retain content after initial catalog/sample/error; metrics are not inventory. Settings/Flower/Tessiven/Plugin Center/plugins share module status with feature-owned readiness. ENV_PAGE_PRESENTATIONS exhaustively maps Activity/Workbench BuiltinActivityPage loading/reload; [filesystem navigation](filesystem-picker-navigation.md) retains security.
 
 ## Connection continuity
-Admitted same-resource workspaces stay mounted and locally usable through recoverable transport loss, including drafts/panes/plugin drawers. Compact accessible status exposes stop/resume/retry and optional details. Current session/permission still gates remote commands; unavailable HTTP never queues a later mutation. Initial loading, revoked access and terminal recovery failures remain blocking. No completion-overlay delay.
+Admitted same-resource workspaces stay mounted and locally usable through recoverable transport loss, including drafts/panes/plugin drawers. A compact status button announces changes without taking focus. Opening its non-modal Floe popover reveals the environment, recovery state and available actions; raw diagnostics and copy sit behind a separate disclosure. Only active recovery signals pulse, respecting reduced motion. Current session/permission still gates remote commands; unavailable HTTP never queues a later mutation. Initial loading, revoked access and terminal recovery failures remain blocking. No completion-overlay delay.
 
 ## Asynchronous layout
 Published Button owns spinner/icon; StableText includes every localized transient/result label. Preparation body scrolls independently of fixed actions. Unknown images use bounded 16:9 contain regions; diagrams/errors scroll in reserved viewports. Template refresh retains label/icon slot, uses warning/spinner, and exposes failure details out of flow plus live description; Retry is the same button. Empty catalogs stay empty during refresh. Reserve scrollbar gutters, not status lanes.
