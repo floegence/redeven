@@ -7951,6 +7951,7 @@
       "manageConnections": "管理連線",
       "backToSelection": "返回選擇",
       "pickTitle": "選擇 Flower 對話",
+      "pickFailed": "無法確認你的選擇，本次未授予新的存取權限。",
       "pickRead": "僅讀取所選對話",
       "pickContinue": "讀取並繼續所選對話",
       "sharedThreads": "已分享的對話",

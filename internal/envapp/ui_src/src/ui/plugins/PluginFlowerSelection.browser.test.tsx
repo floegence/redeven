@@ -17,8 +17,9 @@ it('shows scope and confirms only the chosen conversation on a narrow screen; di
   localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'en-US');
   const writes: unknown[] = [];
   let offline = true;
+  let confirmOffline = true;
   api.mockImplementation(async (url: string, req: RequestInit) => {
-    if (req.method === 'PUT') { writes.push(JSON.parse(String(req.body))); return {reviewed: true}; }
+    if (req.method === 'PUT') { writes.push(JSON.parse(String(req.body))); if (confirmOffline) { confirmOffline = false; throw new Error('rpc_137 timed out'); } return {reviewed: true}; }
     if (offline) { offline = false; throw new TypeError('Failed to fetch'); }
     const q = new URL(url, location.href).searchParams.get('query');
     return {items: q ? [{id:'weekly',title:'Weekly notes'}] : Array.from({length:30},(_,i)=>({id:`t${i}`, title:`Conversation ${i}`}))};
@@ -38,5 +39,10 @@ it('shows scope and confirms only the chosen conversation on a narrow screen; di
   const rect = confirm.element().getBoundingClientRect();expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
   await page.getByRole('button',{name:'Cancel',exact:true}).click();expect(await cancel).toEqual({confirmed:false,dismissed:true});expect(writes).toEqual([]);
   const allow = pick();await page.getByRole('searchbox').fill('weekly');await page.getByRole('radio',{name:'Weekly notes'}).click();await confirm.click();
-  expect(await allow).toEqual({confirmed:true});expect(writes).toEqual([{installation:'install',binding_id:'bound',request_hash:'hash',request_id:'pick',access:'read',thread_id:'weekly'}]);
+  await expect.element(page.getByRole('alert')).toHaveTextContent('Could not confirm your selection. No new access was granted.');
+  await expect.element(page.getByRole('radio',{name:'Weekly notes'})).toBeChecked();
+  expect(writes).toHaveLength(1);
+  await confirm.click();
+  const selection = {installation:'install',binding_id:'bound',request_hash:'hash',request_id:'pick',access:'read',thread_id:'weekly'};
+  expect(await allow).toEqual({confirmed:true});expect(writes).toEqual([selection,selection]);
 });

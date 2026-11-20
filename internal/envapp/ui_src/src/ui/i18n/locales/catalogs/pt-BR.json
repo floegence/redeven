@@ -7955,6 +7955,7 @@
       "manageConnections": "Gerenciar conexões",
       "backToSelection": "Voltar à seleção",
       "pickTitle": "Escolher uma conversa do Flower",
+      "pickFailed": "Não foi possível confirmar a seleção. Nenhuma nova permissão de acesso foi concedida.",
       "pickRead": "Ler a conversa selecionada",
       "pickContinue": "Ler e continuar a conversa selecionada",
       "sharedThreads": "Conversas compartilhadas",

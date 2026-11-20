@@ -7955,6 +7955,7 @@
       "manageConnections": "Verbindungen verwalten",
       "backToSelection": "Zurück zur Auswahl",
       "pickTitle": "Flower-Unterhaltung auswählen",
+      "pickFailed": "Die Auswahl konnte nicht bestätigt werden. Es wurden keine neuen Zugriffsrechte erteilt.",
       "pickRead": "Ausgewählte Unterhaltung lesen",
       "pickContinue": "Ausgewählte Unterhaltung lesen und fortsetzen",
       "sharedThreads": "Freigegebene Unterhaltungen",

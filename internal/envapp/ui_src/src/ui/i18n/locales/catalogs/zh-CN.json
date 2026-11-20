@@ -7951,6 +7951,7 @@
       "manageConnections": "管理连接",
       "backToSelection": "返回选择",
       "pickTitle": "选择 Flower 对话",
+      "pickFailed": "未能确认你的选择，本次未授予新的访问权限。",
       "pickRead": "只读选中的对话",
       "pickContinue": "读取并继续选中的对话",
       "sharedThreads": "已共享的对话",

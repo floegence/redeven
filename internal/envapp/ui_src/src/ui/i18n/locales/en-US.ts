@@ -1719,6 +1719,7 @@ export const enUS = defineDictionary({
     },
     pluginFlower: {
       pickTitle: "Choose a Flower conversation",
+      pickFailed: "Could not confirm your selection. No new access was granted.",
       pickRead: "Read the selected conversation",
       pickContinue: "Read and continue the selected conversation",
       sharedThreads: "Shared conversations",

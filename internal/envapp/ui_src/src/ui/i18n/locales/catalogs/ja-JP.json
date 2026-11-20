@@ -7951,6 +7951,7 @@
       "manageConnections": "接続を管理",
       "backToSelection": "選択に戻る",
       "pickTitle": "Flower の会話を選択",
+      "pickFailed": "選択を確定できませんでした。新しいアクセス権は付与されていません。",
       "pickRead": "選択した会話を読み取る",
       "pickContinue": "選択した会話を読み取り、続ける",
       "sharedThreads": "共有した会話",

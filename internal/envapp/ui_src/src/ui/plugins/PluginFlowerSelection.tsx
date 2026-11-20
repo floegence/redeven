@@ -52,7 +52,7 @@ export default function PluginFlowerSelection(props: { entry: ConfirmationQueueE
       // Preparation alone grants nothing. The bridge consumes it on exact confirmed dispatch.
       await fetchSessionJSON(endpoint, { method: 'PUT', signal: life.signal, body: JSON.stringify({...scope, request_hash: props.entry.intent.requestHash, request_id: params.request_id, access: params.access, thread_id: selected()}) });
       if (!life.signal.aborted) props.queue.approveActive(props.entry.id);
-    } catch (e) { if (!life.signal.aborted) setError(e instanceof Error ? e.message : String(e)); }
+    } catch { if (!life.signal.aborted) setError(i18n.t('uiCopy.pluginFlower.pickFailed')); }
     finally { setSaving(false); }
   }
   return <Dialog open onOpenChange={open => { if (!open) cancel(); }} title={i18n.t('uiCopy.pluginFlower.pickTitle')} class="w-[min(36rem,calc(100%-1rem))] max-w-xl bg-background"

@@ -7951,6 +7951,7 @@
       "manageConnections": "연결 관리",
       "backToSelection": "선택으로 돌아가기",
       "pickTitle": "Flower 대화 선택",
+      "pickFailed": "선택을 확인하지 못했습니다. 새 접근 권한은 부여되지 않았습니다.",
       "pickRead": "선택한 대화 읽기",
       "pickContinue": "선택한 대화를 읽고 이어가기",
       "sharedThreads": "공유한 대화",
