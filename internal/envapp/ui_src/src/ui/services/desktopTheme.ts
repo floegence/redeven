@@ -1,5 +1,4 @@
 import type { FloeStorageAdapter } from '@floegence/floe-webapp-core';
-import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 import { readDesktopHostBridge } from './desktopHostWindow';
 
 export type DesktopThemeSource = 'system' | 'light' | 'dark';
@@ -25,7 +24,6 @@ export type DesktopThemeSnapshot = Readonly<{
 }>;
 
 export type DesktopThemeBridge = Readonly<{
-  projectEnvironment?: (source:DesktopThemeSource, selection:DesktopShellThemeSelection) => Promise<unknown>;
   saveCustomTheme?: (document: unknown, existingID?: string) => Promise<DesktopThemeSnapshot>;
   removeCustomTheme?: (id: string) => Promise<DesktopThemeSnapshot>;
   getSnapshot: () => DesktopThemeSnapshot;
@@ -78,17 +76,7 @@ export function createDesktopThemeStorageAdapter(
       base.setItem(key, value);
     },
     removeItem: (key) => {
-      if (key === persistedThemeKey) {
-        void bridge.setSource('system').catch((error: unknown) => console.error('Could not reset Desktop appearance', error));
-        return;
-      }
-      if (key === persistedShellThemeKey) {
-        void Promise.all([
-          bridge.setShellTheme('light', BUILT_IN_SHELL_THEME_DEFAULTS.light),
-          bridge.setShellTheme('dark', BUILT_IN_SHELL_THEME_DEFAULTS.dark),
-        ]).catch((error: unknown) => console.error('Could not reset Desktop appearance', error));
-        return;
-      }
+      if (key === persistedThemeKey || key === persistedShellThemeKey) return;
       base.removeItem(key);
     },
     keys: () => {

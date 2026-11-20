@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { containsLegacyTheme, customShellPreset, putCustomShellTheme, withoutCustomTheme } from '../shared/customShellThemes';
+import { customShellPreset, putCustomShellTheme, withoutCustomTheme, type ThemeLibrary } from '../shared/customShellThemes';
 
 import {
   desktopSemanticPaletteForShellTheme,
@@ -12,6 +12,7 @@ import {
   DESKTOP_SHELL_THEME_SELECTION_STATE_KEY,
   DESKTOP_THEME_SOURCE_STATE_KEY,
   isDesktopShellThemePresetForMode,
+  isDesktopShellThemeSelection,
   normalizeDesktopShellThemeSelection,
   normalizeDesktopThemeSource,
   sameDesktopThemeSnapshot,
@@ -32,6 +33,21 @@ interface DesktopThemeNativeThemeLike {
   themeSource: string;
   on: (event: 'updated', listener: () => void) => void;
   off: (event: 'updated', listener: () => void) => void;
+}
+
+export const appearanceCacheKey = 'desktop:confirmed-appearance';
+export function isProtectedAppearanceKey(key:string) {
+  return key === appearanceCacheKey || key === DESKTOP_THEME_SOURCE_STATE_KEY || key === DESKTOP_SHELL_THEME_SELECTION_STATE_KEY;
+}
+type Appearance = {source:DesktopThemeSource; light:string; dark:string; library:ThemeLibrary};
+export type AppearanceUpdate = {section:'shell'; revision:number; value:Appearance};
+type Entry = {revision:number; value:Appearance};
+export type AppearanceRequest = (update?:AppearanceUpdate, expectedOwner?:object) => Promise<{owner:object; entry?:Entry}>;
+
+function selectionFor(value:Appearance) {
+  const selection = {version:1,light:value.light,dark:value.dark,custom:value.library};
+  if (!Array.isArray(value.library) || !isDesktopShellThemeSelection(selection) || normalizeDesktopThemeSource(value.source) !== value.source) throw new Error('Invalid Runtime appearance');
+  return normalizeDesktopShellThemeSelection(selection);
 }
 
 function resolveDesktopThemeSnapshot(
@@ -61,13 +77,14 @@ export class DesktopThemeState {
   private shellThemes: DesktopShellThemeSelection = normalizeDesktopShellThemeSelection(null);
   private snapshot: DesktopThemeSnapshot;
   private readonly windows = new Set<BrowserWindow>();
-  private readonly projections = new WeakMap<BrowserWindow,{source: DesktopThemeSource; selection:DesktopShellThemeSelection}>();
+  private confirmed?: {owner:object; revision:number};
+  private reading?: Promise<void>;
+  private writing = false;
+  private seed?: Appearance;
 
   private readonly handleNativeThemeUpdated = () => {
     if (this.refreshSnapshot()) {
       this.broadcastSnapshot();
-    } else {
-      for (const win of this.windows) if (this.projections.get(win)?.source === 'system') this.applySnapshotToWindow(win);
     }
   };
 
@@ -76,6 +93,7 @@ export class DesktopThemeState {
     private readonly nativeTheme: DesktopThemeNativeThemeLike,
     private readonly platform: NodeJS.Platform = process.platform,
     private readonly onSnapshotChanged?: (snapshot: DesktopThemeSnapshot) => void,
+    private readonly request?: AppearanceRequest,
   ) {
     this.snapshot = resolveDesktopThemeSnapshot('system', this.shellThemes, this.nativeTheme);
   }
@@ -85,11 +103,23 @@ export class DesktopThemeState {
       return this.snapshot;
     }
 
-    this.source = normalizeDesktopThemeSource(this.store.getRendererItem(DESKTOP_THEME_SOURCE_STATE_KEY), 'system');
-    const stored = this.store.getRendererItem(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY);
-    this.shellThemes = normalizeDesktopShellThemeSelection(stored);
-    if (stored && this.shellThemes.custom?.length && containsLegacyTheme(JSON.parse(stored).custom)) {
-      this.store.setRendererItem(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY, JSON.stringify(this.shellThemes));
+    const cache = this.store.getRendererItem(appearanceCacheKey);
+    if (cache) {
+      try {
+        const value: Appearance = JSON.parse(cache);
+        this.shellThemes = selectionFor(value);
+        this.source = value.source;
+      } catch { /* The Runtime will restore the presentation cache. */ }
+    } else {
+      const stored = this.store.getRendererItem(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY);
+      const source = this.store.getRendererItem(DESKTOP_THEME_SOURCE_STATE_KEY);
+      if (stored || source) {
+        try {
+          this.shellThemes = normalizeDesktopShellThemeSelection(stored);
+          this.source = normalizeDesktopThemeSource(source, 'system');
+          this.seed = this.appearance();
+        } catch (error) { console.warn('Legacy Desktop appearance could not be read',error); }
+      }
     }
     this.nativeTheme.themeSource = 'system';
     this.snapshot = resolveDesktopThemeSnapshot(this.source, this.shellThemes, this.nativeTheme);
@@ -110,42 +140,59 @@ export class DesktopThemeState {
     return this.initialize();
   }
 
-  windowSnapshot(win:BrowserWindow|null): DesktopThemeSnapshot {
-    const projection = win && this.projections.get(win);
-    return projection ? resolveDesktopThemeSnapshot(projection.source,projection.selection,this.nativeTheme) : this.getSnapshot();
+  private appearance():Appearance {
+    return {source:this.source, light:this.shellThemes.light, dark:this.shellThemes.dark, library:this.shellThemes.custom ?? []};
   }
 
-  projectEnvironment(win:BrowserWindow, source:unknown, selection:unknown) {
-    this.projections.set(win,{source:normalizeDesktopThemeSource(source,'system'),selection:normalizeDesktopShellThemeSelection(selection)});
-    this.applySnapshotToWindow(win);
-    return this.windowSnapshot(win);
-  }
-
-  setSource(nextSource: unknown): DesktopThemeSnapshot {
-    this.initialize();
-
-    const normalized = normalizeDesktopThemeSource(nextSource, this.source);
-    if (normalized === this.source) {
-      return this.snapshot;
+  private accept(owner:object, entry:Entry) {
+    if (!Number.isSafeInteger(entry.revision) || entry.revision < 0) throw new Error('Invalid Runtime appearance revision');
+    const selection = selectionFor(entry.value);
+    const changedOwner = !this.confirmed || this.confirmed.owner !== owner || this.confirmed.revision !== entry.revision;
+    this.confirmed = {owner,revision:entry.revision};
+    this.source = entry.value.source;
+    this.shellThemes = selection;
+    if (this.refreshSnapshot()) this.broadcastSnapshot();
+    if (changedOwner) {
+      try { this.store.setRendererItem(appearanceCacheKey,JSON.stringify(entry.value)); }
+      catch (error) { console.warn('Desktop appearance cache unavailable', error); }
     }
-
-    this.store.setRendererItem(DESKTOP_THEME_SOURCE_STATE_KEY, normalized);
-    this.source = normalized;
-    this.refreshSnapshot();
-    this.broadcastSnapshot();
-    return this.snapshot;
   }
 
-  setShellTheme(mode: unknown, presetName: unknown): DesktopThemeSnapshot {
+  refresh():Promise<void> {
     this.initialize();
+    if (this.reading) return this.reading;
+    if (this.writing || !this.request) return Promise.resolve();
+    this.reading = this.readRuntime().catch(error => { this.confirmed = undefined; throw error; })
+      .finally(() => { this.reading = undefined; });
+    return this.reading;
+  }
+
+  private async readRuntime() {
+    const request = this.request!;
+    const result = await request();
+    const owner = result.owner;
+    let entry = result.entry;
+    const seed = this.seed;
+    this.seed = undefined;
+    if (!entry && seed) {
+      const saved = await request({section:'shell',revision:0,value:seed},owner);
+      if (saved.owner !== owner || saved.entry?.revision !== 1) throw new Error('Missing migration confirmation');
+      entry = saved.entry;
+    }
+    const {light,dark} = normalizeDesktopShellThemeSelection(null);
+    this.accept(owner,entry ?? {revision:0,value:{source:'system',light,dark,library:[]}});
+  }
+
+  async setSource(source: unknown) {
+    if (source !== 'light' && source !== 'dark' && source !== 'system') throw new Error('Invalid theme source');
+    return this.commit({...this.appearance(),source});
+  }
+
+  async setShellTheme(mode: unknown, presetName: unknown) {
 
     if ((mode !== 'light' && mode !== 'dark')
       || !isDesktopShellThemePresetForMode(presetName, mode, this.shellThemes.custom)) {
-      return this.snapshot;
-    }
-
-    if (this.shellThemes[mode] === presetName) {
-      return this.snapshot;
+      throw new Error('Invalid shell theme');
     }
 
     const nextSelection = mode === 'light'
@@ -160,27 +207,38 @@ export class DesktopThemeState {
     return this.commitSelection(nextSelection);
   }
 
-  saveCustomTheme(document: unknown, existingID?: string): DesktopThemeSnapshot {
+  async saveCustomTheme(document: unknown, existingID?: string) {
     this.initialize();
     const { entry, entries, mode } = putCustomShellTheme(this.shellThemes.custom ?? [], document, randomUUID, existingID);
     return this.commitSelection({ ...this.shellThemes, custom: entries, [mode]: entry.id });
   }
 
-  removeCustomTheme(id: string): DesktopThemeSnapshot {
+  async removeCustomTheme(id: string) {
     this.initialize();
     const custom = withoutCustomTheme(this.shellThemes.custom ?? [], id);
     return this.commitSelection(normalizeDesktopShellThemeSelection({ ...this.shellThemes, custom }));
   }
 
-  private commitSelection(nextSelection: DesktopShellThemeSelection): DesktopThemeSnapshot {
-    this.store.setRendererItem(
-      DESKTOP_SHELL_THEME_SELECTION_STATE_KEY,
-      JSON.stringify(nextSelection),
-    );
-    this.shellThemes = nextSelection;
-    this.refreshSnapshot();
-    this.broadcastSnapshot();
-    return this.snapshot;
+  private commitSelection(selection: DesktopShellThemeSelection) {
+    return this.commit({source:this.source,light:selection.light,dark:selection.dark,library:selection.custom ?? []});
+  }
+
+  private async commit(value:Appearance) {
+    const prior = this.confirmed;
+    if (this.reading) await this.reading;
+    if (!this.request || !prior || prior.owner !== this.confirmed?.owner || prior.revision !== this.confirmed.revision || this.writing) throw new Error('Local Runtime appearance unavailable or changed');
+    this.writing = true;
+    try {
+      const result = await this.request({section:'shell',revision:prior.revision,value},prior.owner);
+      if (result.owner !== prior.owner || result.entry?.revision !== prior.revision+1) throw new Error('Missing Runtime appearance confirmation');
+      this.accept(result.owner,result.entry);
+      return this.snapshot;
+    } catch (error) {
+      this.confirmed = undefined;
+      this.writing = false;
+      await this.refresh().catch(() => {});
+      throw error;
+    } finally { this.writing = false; }
   }
 
   registerWindow(win: BrowserWindow): void {
@@ -205,7 +263,7 @@ export class DesktopThemeState {
     if (win.isDestroyed()) {
       return;
     }
-    const snapshot = this.windowSnapshot(win);
+    const snapshot = this.getSnapshot();
     applyDesktopWindowTheme(win, snapshot.window, this.platform);
     win.webContents.send(
       DESKTOP_THEME_UPDATED_CHANNEL,

@@ -392,9 +392,9 @@ describe('main routing', () => {
     const mainSrc = readMainSource();
 
     expect(mainSrc).toContain('DESKTOP_THEME_SET_SHELL_THEME_CHANNEL,');
-    expect(mainSrc).toContain('ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, (_event, mode, presetName) => {');
+    expect(mainSrc).toContain('ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, async (event, mode, presetName)');
     expect(mainSrc).toContain('event.returnValue = desktopRendererThemeSnapshot(');
-    expect(mainSrc).toContain('desktopThemeState().setShellTheme(mode, presetName),');
+    expect(mainSrc).toContain('await appearanceForSender(event).setShellTheme(mode,presetName)');
   });
 
   it('returns structured launcher failures for stale sessions instead of raw exception text', () => {

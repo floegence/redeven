@@ -29,13 +29,15 @@ function contrast(first: number[], second: number[]): number {
   return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 }
 
+import { fixtureAppearanceRuntime } from './appearanceRuntime';
+
 export async function verifyWebServiceBrowserRuntime(preload: string, screenshotDir?: string) {
   const stored = new Map<string, string>();
   const themes = new DesktopThemeState({
     getRendererItem: (key) => stored.get(key) ?? null,
     setRendererItem: (key, value) => { stored.set(key, value); },
-  }, nativeTheme, process.platform);
-  themes.initialize();
+  }, nativeTheme, process.platform, undefined, fixtureAppearanceRuntime());
+  await themes.refresh();
   ipcMain.on(DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, (event) => { event.returnValue = desktopRendererThemeSnapshot(themes.getSnapshot()); });
   ipcMain.on(DESKTOP_WINDOW_CHROME_GET_SNAPSHOT_CHANNEL, (event) => {
     event.returnValue = desktopWindowChromeSnapshotForWindow(BrowserWindow.fromWebContents(event.sender));
@@ -82,7 +84,7 @@ export async function verifyWebServiceBrowserRuntime(preload: string, screenshot
     }
     const results = [];
     for (const [name, preset] of Object.entries(desktopShellThemeCatalog)) {
-      themes.setShellTheme(preset.mode, name); themes.setSource(preset.mode);
+      await themes.setShellTheme(preset.mode, name); await themes.setSource(preset.mode);
       for (const [i, win] of windows.entries()) {
         win.webContents.send(DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL, { ...state, devtools_open: true });
         const result = await win.webContents.executeJavaScript(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {

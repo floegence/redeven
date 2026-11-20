@@ -1292,7 +1292,11 @@ func (s *Server) handleEnvAppProxy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.appServer.ServeHTTP(w, appserver.WithLocalUIEnvRoute(r))
+	request := appserver.WithLocalUIEnvRoute(r)
+	if isTrustedLocalUIBridge(r) {
+		request = appserver.WithPrivateWindowTransport(request)
+	}
+	s.appServer.ServeHTTP(w, request)
 }
 
 func (s *Server) handlePluginPlatform(w http.ResponseWriter, r *http.Request) {

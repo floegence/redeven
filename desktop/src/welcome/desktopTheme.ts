@@ -1,5 +1,4 @@
 import type { FloeStorageAdapter } from '@floegence/floe-webapp-core';
-import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 
 type DesktopThemeSource = 'system' | 'light' | 'dark';
 type DesktopResolvedTheme = 'light' | 'dark';
@@ -96,17 +95,7 @@ export function createDesktopThemeStorageAdapter(
       base.setItem(key, value);
     },
     removeItem: (key) => {
-      if (key === persistedThemeKey) {
-        void bridge.setSource('system').catch((error: unknown) => console.error('Could not reset Desktop appearance', error));
-        return;
-      }
-      if (key === persistedShellThemeKey) {
-        void Promise.all([
-          bridge.setShellTheme('light', BUILT_IN_SHELL_THEME_DEFAULTS.light),
-          bridge.setShellTheme('dark', BUILT_IN_SHELL_THEME_DEFAULTS.dark),
-        ]).catch((error: unknown) => console.error('Could not reset Desktop appearance', error));
-        return;
-      }
+      if (key === persistedThemeKey || key === persistedShellThemeKey) return;
       base.removeItem(key);
     },
     keys: () => {

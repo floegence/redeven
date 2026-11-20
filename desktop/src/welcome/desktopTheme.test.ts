@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,7 +50,6 @@ describe('Welcome desktop theme adapter', () => {
     const bridge = {
       getSnapshot: vi.fn(() => snapshot()),
       saveCustomTheme: vi.fn(async () => snapshot()),
-      projectEnvironment: vi.fn(async () => snapshot()),
       removeCustomTheme: vi.fn(async () => snapshot()),
       setSource: vi.fn(async () => snapshot()),
       setShellTheme: vi.fn(async () => snapshot()),
@@ -98,7 +96,7 @@ describe('Welcome desktop theme adapter', () => {
     ]);
   });
 
-  it('restores Desktop defaults when owned keys are removed', () => {
+  it('never resets Runtime appearance when renderer keys are removed', () => {
     const base = { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn() };
     const bridge = {
       getSnapshot: vi.fn(() => snapshot('dark')),
@@ -111,9 +109,8 @@ describe('Welcome desktop theme adapter', () => {
     adapter.removeItem('redeven-desktop-theme');
     adapter.removeItem('redeven-desktop-theme-shell-preset');
 
-    expect(bridge.setSource).toHaveBeenCalledWith('system');
-    expect(bridge.setShellTheme).toHaveBeenNthCalledWith(1, 'light', BUILT_IN_SHELL_THEME_DEFAULTS.light);
-    expect(bridge.setShellTheme).toHaveBeenNthCalledWith(2, 'dark', BUILT_IN_SHELL_THEME_DEFAULTS.dark);
+    expect(bridge.setSource).not.toHaveBeenCalled();
+    expect(bridge.setShellTheme).not.toHaveBeenCalled();
     expect(base.removeItem).not.toHaveBeenCalled();
   });
 

@@ -6,8 +6,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
 import { EnvAppThemePicker } from './EnvAppThemePicker';
-import { changePersonalUI, personalValue } from './services/personalUI';
-import { installClientTheme } from './services/personalThemes';
+import { changePersonalUI, personalValue, selectClientPreset, selectClientSource } from './services/personalUI';
+import { installClientTheme, removeClientTheme } from './services/personalThemes';
+import { DesktopThemeSync } from './App';
+import type { DesktopThemeSnapshot } from './services/desktopTheme';
 import { personalUIFixture } from '../test/personalUIFixture';
 import { createEffect, on } from 'solid-js';
 import { I18nProvider } from './i18n';
@@ -33,10 +35,26 @@ function ProjectTheme() {
   return null;
 }
 afterEach(() => {
-  releaseProfile(); localStorage.removeItem(`redeven.personal-ui:${namespace}`);
+  releaseProfile(); localStorage.removeItem(`redeven.personal-ui:${namespace}:${localStorage.getItem('redeven.appearance-client')}`);
   dispose?.(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); setThemeStudioEntries();
   for (const key of Object.keys(localStorage)) if (key.startsWith(namespace)) localStorage.removeItem(key);
   writeStoredLanguagePreference('system');
+});
+
+it('projects Desktop into an Env App and routes edits only through the Desktop owner',async () => {
+  const remote = personalValue('shell');
+  const snapshot:DesktopThemeSnapshot = {source:'dark',resolvedTheme:'dark',activeShellTheme:'forest',shellThemes:{version:1,light:'mist',dark:'forest'},window:{backgroundColor:'#0b1a17',symbolColor:'#edf6f1'}};
+  const bridge = {getSnapshot:() => snapshot, subscribe:vi.fn(() => () => {}), setSource:vi.fn(),setShellTheme:vi.fn(),saveCustomTheme:vi.fn(),removeCustomTheme:vi.fn()};
+  vi.stubGlobal('redevenDesktopTheme',bridge);
+  const host = document.createElement('div'); document.body.append(host);
+  dispose = render(() => <FloeProvider config={{storage:{namespace},theme:{shellPresets:builtInShellThemePresets,additionalShellPresets:themeStudioPresets}}}><DesktopThemeSync/></FloeProvider>,host);
+  await vi.waitFor(() => expect(document.documentElement.dataset.floeShellTheme).toBe('forest'));
+  await selectClientSource('system'); await selectClientPreset('light','mist');
+  const documentToImport = exportShellTheme(builtInShellThemePresets[0]);
+  await installClientTheme(documentToImport); await removeClientTheme('chosen');
+  expect(bridge.setSource).toHaveBeenCalledWith('system'); expect(bridge.setShellTheme).toHaveBeenCalledWith('light','mist');
+  expect(bridge.saveCustomTheme).toHaveBeenCalledWith(documentToImport,undefined); expect(bridge.removeCustomTheme).toHaveBeenCalledWith('chosen');
+  expect(personalValue('shell')).toBe(remote);
 });
 
 it('isolates optional draft colors and keeps keyboard focus while toggling the original', async () => {

@@ -5,6 +5,8 @@ import type { TerminalThemeDocument } from './terminalThemeDocument';
 import { fetchSessionHTTP } from './sessionHTTP';
 import { readApiJSONResponse } from './localApi';
 import { readUIStorageJSON, writeUIStorageJSON } from './uiStorage';
+import { desktopThemeBridge } from './desktopTheme';
+import { createClientId } from '../utils/clientId';
 
 type Bar = { hidden: readonly string[]; order: readonly string[]; pins: readonly string[] };
 type Values = {
@@ -18,12 +20,23 @@ const defaults: Values = {
   shell:{source:'system', ...BUILT_IN_SHELL_THEME_DEFAULTS, library:[]}, terminal:{selected:'dark', library:[]},
   activity:{hidden:['codespaces','tessiven','containers'], order:[], pins:[]}, workbench:{hidden:[],order:[],pins:[]},
 };
-const path = '/_redeven_proxy/api/personal-ui';
+function appearanceClient() {
+  if (desktopThemeBridge()) return Promise.resolve('environment');
+  const key = 'redeven.appearance-client';
+  const load = () => {
+    const prior = localStorage.getItem(key);
+    if (prior) return prior;
+    const client = createClientId();
+    localStorage.setItem(key, client);
+    return client;
+  };
+  return navigator.locks ? navigator.locks.request(key, load) : Promise.resolve().then(load);
+}
 const [snapshot, setSnapshot] = createSignal<Snapshot>({});
 const [pendingBars, setPendingBars] = createSignal<Partial<Record<'activity'|'workbench',Bar>>>({});
 const [available, setAvailable] = createSignal(false);
 export const personalUIAvailable = available;
-let owner: { controller: AbortController; scope:string; ready:boolean; etag:string; generation:number; request:typeof fetchSessionHTTP; refresh:()=>Promise<void> } | undefined;
+let owner: { controller: AbortController; key:string; path:string; ready:boolean; etag:string; generation:number; request:typeof fetchSessionHTTP; refresh:()=>Promise<void> } | undefined;
 
 export function personalWriteOwner() { return owner?.ready ? owner.controller.signal : undefined; }
 
@@ -41,26 +54,32 @@ export function personalValue<Key extends Section>(section:Key):Values[Key] {
 }
 
 export function bindPersonalUI(scope:string, report:(error:unknown)=>void, request = fetchSessionHTTP) {
-  const key = `redeven.personal-ui:${scope}`;
-  const cache = readUIStorageJSON<Snapshot | null>(key,null);
-  setSnapshot(cache ?? {}); setAvailable(!!cache);
+  setSnapshot({}); setAvailable(false);
   const controller = new AbortController();
   let reading = false;
   let reported = false;
-  const session = {controller, scope, ready:false, etag:'', generation:0, request, refresh};
+  const session = {controller, key:'', path:'', ready:false, etag:'', generation:0, request, refresh};
   owner = session;
   async function refresh() {
     if (reading || controller.signal.aborted) return;
     reading = true;
     try {
+      if (!session.path) {
+        const client = await appearanceClient();
+        if (owner !== session || controller.signal.aborted) return;
+        session.path = `/_redeven_proxy/api/personal-ui/client/${encodeURIComponent(client)}`;
+        session.key = `redeven.personal-ui:${scope}:${client}`;
+        const cache = readUIStorageJSON<Snapshot | null>(session.key,null);
+        if (cache) { setSnapshot(cache); setAvailable(true); }
+      }
       const prior = session.etag;
       const generation = session.generation;
-      const response = await request(path,{method:'GET',signal:controller.signal,headers:prior ? {'If-None-Match':prior} : {}});
+      const response = await request(session.path,{method:'GET',signal:controller.signal,headers:prior ? {'If-None-Match':prior} : {}});
       if (response.status === 304) { session.ready = true; reported = false; return; }
       const {data} = await readApiJSONResponse<Snapshot>(response);
       if (owner !== session || session.generation !== generation) return;
       session.etag = response.headers.get('ETag') ?? ''; session.ready = true; reported = false;
-      setSnapshot(data); setAvailable(true); writeUIStorageJSON(key,data);
+      setSnapshot(data); setAvailable(true); writeUIStorageJSON(session.key,data);
     } finally { reading = false; }
   }
   const update = () => { if (!document.hidden) void refresh().catch(error => {
@@ -71,7 +90,10 @@ export function bindPersonalUI(scope:string, report:(error:unknown)=>void, reque
   }); };
   update(); window.addEventListener('focus',update); document.addEventListener('visibilitychange',update);
   const timer = window.setInterval(update,15000);
+  const storageChanged = (event:StorageEvent) => { if (event.key === session.key) update(); };
+  window.addEventListener('storage', storageChanged);
   return () => {
+    window.removeEventListener('storage',storageChanged);
     controller.abort(); window.clearInterval(timer); window.removeEventListener('focus',update); document.removeEventListener('visibilitychange',update);
     if (owner === session) { owner = undefined; batch(() => { setPendingBars({}); setSnapshot({}); setAvailable(false); }); }
   };
@@ -86,12 +108,11 @@ export async function changePersonalUI<Key extends Section>(section:Key, update:
   if (bar && pendingBars()[bar]) throw new Error('Navigation update pending');
   if (bar) setPendingBars(current => ({...current,[bar]:value}));
   try {
-    const response = await session.request(path, {
+    const response = await session.request(session.path, {
       method: 'PUT', signal: session.controller.signal, headers: {'Content-Type':'application/json'},
       body: JSON.stringify({section, revision: prior?.revision ?? 0, value}),
     });
     if (!response.ok) {
-      if (owner === session && response.status === 409) await session.refresh();
       throw new Error(`Personal preferences not saved (${response.status})`);
     }
     const {data} = await readApiJSONResponse<Snapshot>(response);
@@ -103,9 +124,24 @@ export async function changePersonalUI<Key extends Section>(section:Key, update:
       session.generation++;
       session.etag = '';
       setSnapshot(next);
-      writeUIStorageJSON(`redeven.personal-ui:${session.scope}`,next);
+      writeUIStorageJSON(session.key,next);
     }
+  } catch (error) {
+    if (owner === session) await session.refresh().catch(() => { session.ready = false; });
+    throw error;
   } finally {
     if (bar && session === owner) setPendingBars(current => ({...current,[bar]:undefined}));
   }
+}
+
+export async function selectClientSource(source:'system'|'light'|'dark') {
+  const desktop = desktopThemeBridge();
+  if (desktop) await desktop.setSource(source);
+  else await changePersonalUI('shell', current => ({...current,source}));
+}
+
+export async function selectClientPreset(mode:'light'|'dark', presetName:string) {
+  const desktop = desktopThemeBridge();
+  if (desktop) await desktop.setShellTheme(mode,presetName);
+  else await changePersonalUI('shell', current => ({...current,[mode]:presetName}));
 }

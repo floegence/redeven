@@ -352,6 +352,26 @@ func TestServer_E2E_PlaintextNetworkRejectsDirectArtifactWithoutInternalError(t 
 	}
 }
 
+func TestServer_E2E_DesktopAppearanceRequiresPrivateBridge(t *testing.T) {
+	s := newDesktopBridgeTestServer(t, nil)
+	bridge := desktopBridgeEndpointForServer(t, s)
+	defer bridge.Close()
+	url := bridge.URL + "/_redeven_proxy/api/personal-ui/client/desktop"
+	for _, probe := range []struct {
+		client *http.Client
+		status int
+	}{{bridge.Client(), 200}, {http.DefaultClient, 401}} {
+		response, err := probe.client.Get(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != probe.status {
+			t.Fatalf("Desktop appearance status %d, expected %d", response.StatusCode, probe.status)
+		}
+	}
+}
+
 func TestServer_E2E_DesktopBridgeMintsPrivateLoopbackArtifact(t *testing.T) {
 	s := newDesktopBridgeTestServer(t, nil)
 

@@ -260,7 +260,7 @@ import {
   type LocalAccessStatus,
   type LocalRuntimeInfo,
 } from './services/controlplaneApi';
-import { bindPersonalUI, changePersonalUI, personalValue, personalUIAvailable, personalWriteOwner } from './services/personalUI';
+import { bindPersonalUI, changePersonalUI, personalValue, personalUIAvailable, personalWriteOwner, selectClientPreset, selectClientSource } from './services/personalUI';
 import {
   notifyDesktopSessionAppReady,
   readDesktopSessionContextSnapshot,
@@ -595,12 +595,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const setThemeSourceWithRenderBoundary = async (source: 'system' | 'light' | 'dark') => {
     requestWorkbenchRenderTransaction('theme');
-    await changePersonalUI('shell', current => ({...current,source}));
+    await selectClientSource(source);
     return true;
   };
   const setShellThemeWithRenderBoundary = async (mode: 'light' | 'dark', presetName: string) => {
     requestWorkbenchRenderTransaction('theme');
-    await changePersonalUI('shell', current => ({...current,[mode]:presetName}));
+    await selectClientPreset(mode,presetName);
     return true;
   };
   const protocol = useProtocol();

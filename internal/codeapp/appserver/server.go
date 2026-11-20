@@ -2790,7 +2790,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	if g.handleDirectoryFavoritesAPI(w, r) {
 		return
 	}
-	if r.URL.Path == personalUIPath {
+	if r.URL.Path == personalUIPath || strings.HasPrefix(r.URL.Path, personalUIPath+"/client/") {
 		g.handlePersonalUI(w, r)
 		return
 	}

@@ -263,7 +263,7 @@ import {
   type GatewayStartPolicy,
 } from './gatewayLifecycleManager';
 import type { GatewayServiceDeepProbe } from './gatewayServiceHost';
-import { DesktopThemeState } from './desktopThemeState';
+import { isProtectedAppearanceKey, DesktopThemeState, type AppearanceRequest } from './desktopThemeState';
 import {
   buildCodespaceLoadingDocumentURL,
   type CodespaceLoadingWindowCopy,
@@ -586,7 +586,6 @@ import {
 } from '../shared/stateIPC';
 import {
   DESKTOP_THEME_GET_SNAPSHOT_CHANNEL,
-  DESKTOP_THEME_PROJECT_ENVIRONMENT_CHANNEL,
   DESKTOP_THEME_SET_SHELL_THEME_CHANNEL,
   DESKTOP_THEME_SAVE_CUSTOM_CHANNEL,
   DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL,
@@ -3942,7 +3941,14 @@ function desktopThemeState(): DesktopThemeState {
         refreshCodespaceLoadingDocuments();
         refreshWebServicePresentation();
       },
+      requestLocalAppearance,
     );
+    const refresh = () => { void desktopThemeStateCache?.refresh().catch(() => {}); };
+    refresh();
+    const timer = setInterval(refresh, 15_000);
+    timer.unref();
+    app.on('browser-window-focus', refresh);
+    app.once('will-quit', () => { clearInterval(timer); app.off('browser-window-focus',refresh); });
   }
   desktopThemeStateCache.initialize();
   return desktopThemeStateCache;
@@ -11627,6 +11633,30 @@ async function runningBrowserFlowerTarget(environmentID?: string): Promise<Runti
   return record && (!lifecycle || lifecycle.intent === 'open' || lifecycle.intent === 'refresh')
     ? { record, local_environment: environment } : null;
 }
+
+async function localAppearanceTarget():Promise<RuntimeFlowerTarget | null> {
+  const preferences = await loadDesktopPreferencesCached();
+  if (!desktopPlatformCapabilities.wsl_environment) return runningBrowserFlowerTarget(preferences.local_environment.id);
+  const selected = preferences.saved_runtime_targets.find(item => item.id === preferences.default_flower_runtime_target_id);
+  if (selected?.host_access.kind !== 'wsl_host' || selected.placement.kind !== 'host_process') return null;
+  const record = runtimePlacementBridgeRegistry.get(selected.id);
+  return record?.session.host_access.kind === 'wsl_host' && record.environment_id === selected.id ? {record,local_environment:null} : null;
+}
+
+const requestLocalAppearance: AppearanceRequest = async (update, expectedOwner) => {
+  const target = await localAppearanceTarget();
+  if (!target || (expectedOwner && target.record !== expectedOwner)) throw new Error('Local appearance Runtime unavailable');
+  const path = '/_redeven_proxy/api/personal-ui/client/desktop';
+  const base = runtimeFlowerBaseURL(target.record);
+  const headers = await runtimeFlowerAccessHeaders(target.record,target.local_environment);
+  if ((await localAppearanceTarget())?.record !== target.record) throw new Error('Local appearance Runtime changed');
+  const response = await runtimeFlowerRequestHTTP(new URL(path,base), {method:update ? 'PUT' : 'GET',path,body:update}, {headers,timeoutMs:15_000,maxBytes:16 << 20});
+  invalidateRuntimeFlowerAccessOnStatus(runtimeFlowerAccessCookies, base, response.status);
+  if (response.status !== 200 || (await localAppearanceTarget())?.record !== target.record) throw new Error(`Local appearance not confirmed (${response.status})`);
+  const result = JSON.parse(response.body);
+  if (result?.ok !== true || !result.data || typeof result.data !== 'object' || Array.isArray(result.data)) throw new Error('Invalid Runtime appearance response');
+  return {owner:target.record,entry:result.data.shell};
+};
 
 async function retainRuntimeFlowerTarget(target: RuntimeFlowerTarget, owner: string, prepareModels = true): Promise<RuntimePlacementBridgeLease | undefined> {
   if (!('session' in target.record)) return undefined;
@@ -19507,14 +19537,14 @@ if (!app.requestSingleInstanceLock()) {
   });
   ipcMain.on(DESKTOP_STATE_SET_CHANNEL, (event, payload) => {
     const normalized = normalizeDesktopStateSetPayload(payload);
-    if (normalized) {
+    if (normalized && !isProtectedAppearanceKey(normalized.key)) {
       desktopStateStore().setRendererItem(normalized.key, normalized.value);
     }
     event.returnValue = null;
   });
   ipcMain.on(DESKTOP_STATE_REMOVE_CHANNEL, (event, key) => {
     const cleanKey = normalizeDesktopStateKey(key);
-    if (cleanKey) {
+    if (cleanKey && !isProtectedAppearanceKey(cleanKey)) {
       desktopStateStore().removeRendererItem(cleanKey);
     }
     event.returnValue = null;
@@ -19625,23 +19655,21 @@ if (!app.requestSingleInstanceLock()) {
     return renew();
   });
   ipcMain.on(DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, (event) => {
-    event.returnValue = desktopRendererThemeSnapshot(desktopThemeState().windowSnapshot(BrowserWindow.fromWebContents(event.sender)));
+    event.returnValue = desktopRendererThemeSnapshot(desktopThemeState().getSnapshot());
   });
-  ipcMain.handle(DESKTOP_THEME_PROJECT_ENVIRONMENT_CHANNEL, (event, source, selection) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win) throw new Error('Environment window unavailable');
-    return desktopRendererThemeSnapshot(desktopThemeState().projectEnvironment(win,source,selection));
-  });
-  ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, (_event, source) => {
-    return desktopRendererThemeSnapshot(desktopThemeState().setSource(source));
-  });
-  ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, (_event, mode, presetName) => {
-    return desktopRendererThemeSnapshot(
-      desktopThemeState().setShellTheme(mode, presetName),
-    );
-  });
-  ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, (_event, document, existingID) => desktopRendererThemeSnapshot(desktopThemeState().saveCustomTheme(document, existingID)));
-  ipcMain.handle(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, (_event, id) => desktopRendererThemeSnapshot(desktopThemeState().removeCustomTheme(id)));
+  const appearanceForSender = (event:Electron.IpcMainInvokeEvent) => {
+    const session = sessionRecordForWebContentsID(event.sender.id);
+    const url = event.sender.getURL();
+    const trusted = utilityWindowKindByWebContentsID.has(event.sender.id) || (session && !session.closing && (
+      (session.root_window.webContentsID === event.sender.id && isSessionRootScreenshotURL(url,session.entry_url)) ||
+      (isAllowedSessionNavigation(session.session_key,url) && isSessionFilePreviewURL(url,session.entry_url))));
+    if (!trusted || event.senderFrame !== event.sender.mainFrame) throw new Error('Desktop appearance requires a product window');
+    return desktopThemeState();
+  };
+  ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, async (event, source) => desktopRendererThemeSnapshot(await appearanceForSender(event).setSource(source)));
+  ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, async (event, mode, presetName) => desktopRendererThemeSnapshot(await appearanceForSender(event).setShellTheme(mode,presetName)));
+  ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, async (event, document, existingID) => desktopRendererThemeSnapshot(await appearanceForSender(event).saveCustomTheme(document,existingID)));
+  ipcMain.handle(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, async (event, id) => desktopRendererThemeSnapshot(await appearanceForSender(event).removeCustomTheme(id)));
   ipcMain.on(DESKTOP_LANGUAGE_GET_SNAPSHOT_CHANNEL, (event) => {
     event.returnValue = desktopLanguageState().getSnapshot();
   });

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { buildDesktopWindowChromeOptions } from '../../src/main/windowChrome';
 import { attachHostApplicationWindow } from '../../src/main/hostApplicationWindow';
 import { DesktopThemeState } from '../../src/main/desktopThemeState';
+import { fixtureAppearanceRuntime } from '../../src/build/test/appearanceRuntime';
 import { desktopRendererThemeSnapshot } from '../../src/shared/desktopThemeIPC';
 import { REDEVEN_SUPPORTED_LOCALES, type RedevenLocale } from '../../src/shared/i18n/localeMeta';
 import { enUS } from '../../../internal/envapp/ui_src/src/ui/i18n/locales/en-US';
@@ -69,7 +70,8 @@ async function run() {
   const win = new BrowserWindow({ width: 1120, height: 760, show: true, ...buildDesktopWindowChromeOptions(), webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
   const view = new WebContentsView({ webPreferences: { preload: process.env.REDEVEN_TITLEBAR_PRELOAD, sandbox: true, contextIsolation: true, nodeIntegration: false } });
   win.contentView.addChildView(view);
-  const theme = new DesktopThemeState({getRendererItem:()=>null, setRendererItem:()=>{}}, {shouldUseDarkColors:false, themeSource:'system', on:()=>{}, off:()=>{}});
+  const theme = new DesktopThemeState({getRendererItem:()=>null, setRendererItem:()=>{}}, {shouldUseDarkColors:false, themeSource:'system', on:()=>{}, off:()=>{}},process.platform,undefined,fixtureAppearanceRuntime());
+  await theme.refresh();
   let locale: RedevenLocale = 'en-US';
   const publishAppearance = attachHostApplicationWindow(win, view.webContents, url, () => ({theme:desktopRendererThemeSnapshot(theme.getSnapshot()), locale}));
   const layout = () => {
@@ -195,7 +197,7 @@ async function run() {
     if (output) mkdirSync(output, { recursive: true });
     locale = 'zh-CN';
     for (const [mode, preset] of [['light', 'porcelain-light'], ['dark', 'forest'], ['dark', 'dracula']] as const) {
-      theme.setShellTheme(mode, preset); theme.setSource(mode); publishAppearance();
+      await theme.setShellTheme(mode, preset); await theme.setSource(mode); publishAppearance();
       await wait(`document.documentElement.dataset.floeShellTheme===${JSON.stringify(preset)} && document.documentElement.lang==='zh-CN' && document.documentElement.classList.contains(${JSON.stringify(mode)})`);
       await evaluate(`Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished))`);
       const colors = await evaluate(`(()=>{const ref=document.createElement('div');ref.style.background='var(--background)';document.body.append(ref);const expected=getComputedStyle(ref).backgroundColor;ref.remove();return {expected,actual:getComputedStyle(document.querySelector('.mac-app-controls')).backgroundColor}})()`);

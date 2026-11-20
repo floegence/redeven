@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -81,8 +80,7 @@ describe('desktopTheme storage adapter', () => {
     adapter.setItem('redeven-envapp:desktop-theme', '"dark"');
     adapter.removeItem('redeven-envapp:desktop-theme');
 
-    expect(bridge.setSource).toHaveBeenCalledTimes(1);
-    expect(bridge.setSource).toHaveBeenCalledWith('system');
+    expect(bridge.setSource).not.toHaveBeenCalled();
     expect(base.setItem).not.toHaveBeenCalled();
     expect(base.removeItem).not.toHaveBeenCalled();
     expect(adapter.keys?.()).toEqual([
@@ -115,8 +113,7 @@ describe('desktopTheme storage adapter', () => {
     expect(base.setItem).not.toHaveBeenCalled();
 
     adapter.removeItem(key);
-    expect(bridge.setShellTheme).toHaveBeenNthCalledWith(1, 'light', BUILT_IN_SHELL_THEME_DEFAULTS.light);
-    expect(bridge.setShellTheme).toHaveBeenNthCalledWith(2, 'dark', BUILT_IN_SHELL_THEME_DEFAULTS.dark);
+    expect(bridge.setShellTheme).not.toHaveBeenCalled();
   });
 
   it('ignores malformed desktop-owned theme payloads', () => {

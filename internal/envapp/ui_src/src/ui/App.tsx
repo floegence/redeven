@@ -125,13 +125,12 @@ function desktopThemeSnapshotKey(snapshot: DesktopThemeSnapshot): string {
 export function DesktopThemeSync() {
   const theme = useTheme();
   const shellTheme = desktopThemeBridge();
-  createEffect(on(() => personalValue('shell'), next => batch(() => {
+  if (!shellTheme) createEffect(on(() => personalValue('shell'), next => batch(() => {
     requestWorkbenchRenderTransaction('theme');
     setThemeStudioEntries(next.library);
     theme.setShellPreset(next.light);
     theme.setShellPreset(next.dark);
     theme.setTheme(next.source);
-    void shellTheme?.projectEnvironment?.(next.source, {version:1,light:next.light,dark:next.dark,custom:next.library});
   })));
 
   if (shellTheme) {
@@ -195,6 +194,10 @@ export function DesktopThemeSync() {
     };
 
     const applyShellTheme = (next: DesktopThemeSnapshot) => batch(() => {
+      setThemeStudioEntries(next.shellThemes.custom ?? []);
+      theme.setShellPreset(next.shellThemes.light);
+      theme.setShellPreset(next.shellThemes.dark);
+      theme.setTheme(next.source);
       const nextThemeSnapshotKey = desktopThemeSnapshotKey(next);
       if (nextThemeSnapshotKey !== lastThemeSnapshotKey) {
         lastThemeSnapshotKey = nextThemeSnapshotKey;

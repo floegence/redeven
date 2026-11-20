@@ -27,9 +27,10 @@ func TestPersonalUIStorage(t *testing.T) {
 		return srv
 	}
 	srv := open()
+	path := personalUIPath
 	request := func(method, body string, status int) string {
 		t.Helper()
-		req := httptest.NewRequest(method, "/_redeven_proxy/api/personal-ui", bytes.NewBufferString(body))
+		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
 		req.Header.Set("Origin", envOriginWithChannel("personal"))
 		out := httptest.NewRecorder()
 		srv.serveHTTP(out, req)
@@ -45,6 +46,11 @@ func TestPersonalUIStorage(t *testing.T) {
 		t.Fatal("missing pin after restart")
 	}
 	request("PUT", update, 409)
+	path += "/client/00000000-0000-4000-8000-000000000001"
+	if !bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
+		t.Fatal("client scope must preserve shared navigation")
+	}
+	path = personalUIPath
 	request("PUT", `{"section":"terminal","revision":0,"value":null}`, 400)
 	if command := os.Getenv("REDEVEN_TEST_THEME_COMMAND"); command != "" {
 		node, err := exec.LookPath("node")
@@ -86,6 +92,22 @@ func TestPersonalUIStorage(t *testing.T) {
 				t.Fatal("lost custom theme")
 			}
 			request("PUT", `{"section":"`+section+`","revision":1,"value":{"library":[]}}`, 422)
+			if section == "shell" {
+				path += "/client/00000000-0000-4000-8000-000000000001"
+				request("PUT", `{"section":"shell","revision":0,"value":{"source":"dark","light":"mist","dark":"forest","library":[]}}`, 200)
+				request("PUT", string(body), 409)
+				srv = open()
+				if !bytes.Contains([]byte(request("GET", "", 200)), []byte(`"forest"`)) {
+					t.Fatal("lost client theme")
+				}
+				path = personalUIPath + "/client/desktop"
+				request("GET", "", 403)
+				path = personalUIPath + "/client/00000000-0000-4000-8000-000000000002"
+				if result := request("GET", "", 200); !bytes.Contains([]byte(result), []byte(id)) || bytes.Contains([]byte(result), []byte(`"forest"`)) {
+					t.Fatal("client preference crossed into desktop")
+				}
+				path = personalUIPath
+			}
 		}
 	}
 	meta.CanWrite = false

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DesktopThemeState } from '../../src/main/desktopThemeState';
+import { fixtureAppearanceRuntime } from '../../src/build/test/appearanceRuntime';
 import { DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL } from '../../src/shared/desktopThemeIPC';
 import { redevenShellPresets } from '../../src/shared/appearanceFields';
 import { exportShellTheme } from '@floegence/floe-webapp-core/themes';
@@ -16,19 +17,20 @@ void app.whenReady().then(async () => {
   const url = process.env.REDEVEN_APPEARANCE_URL!;
   await mkdir(output, { recursive: true });
   const storage = new Map<string, string>();
-  const state = new DesktopThemeState({ getRendererItem: key => storage.get(key) ?? null, setRendererItem: (key, value) => { storage.set(key, value); } }, nativeTheme);
+  const state = new DesktopThemeState({ getRendererItem: key => storage.get(key) ?? null, setRendererItem: (key, value) => { storage.set(key, value); } }, nativeTheme, process.platform, undefined, fixtureAppearanceRuntime());
+  await state.refresh();
   let requests = 0;
   let rejectNext = false;
   const delay = () => new Promise(resolve => setTimeout(resolve, 300));
   ipcMain.on(DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, event => { event.returnValue = desktopRendererThemeSnapshot(state.getSnapshot()); });
-  ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, (_event,doc,id) => desktopRendererThemeSnapshot(state.saveCustomTheme(doc,id)));
-  ipcMain.handle(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, (_event,id) => desktopRendererThemeSnapshot(state.removeCustomTheme(id)));
+  ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, async (_event,doc,id) => desktopRendererThemeSnapshot(await state.saveCustomTheme(doc,id)));
+  ipcMain.handle(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, async (_event,id) => desktopRendererThemeSnapshot(await state.removeCustomTheme(id)));
   ipcMain.on(DESKTOP_WINDOW_CHROME_GET_SNAPSHOT_CHANNEL, event => { event.returnValue = resolveDesktopWindowChromeSnapshot(process.platform); });
-  ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, async (_event, source) => { requests++; await delay(); return desktopRendererThemeSnapshot(state.setSource(source)); });
+  ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, async (_event, source) => { requests++; await delay(); return desktopRendererThemeSnapshot(await state.setSource(source)); });
   ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, async (_event, mode, preset) => {
     requests++; await delay();
     if (rejectNext) { rejectNext = false; throw new Error('Simulated theme persistence failure'); }
-    return desktopRendererThemeSnapshot(state.setShellTheme(mode, preset));
+    return desktopRendererThemeSnapshot(await state.setShellTheme(mode, preset));
   });
   const windows: BrowserWindow[] = [];
   const metrics: unknown[] = [];
@@ -39,8 +41,8 @@ void app.whenReady().then(async () => {
   })`);
   try {
     assert.deepEqual(state.getSnapshot().shellThemes, { version: 1, light: 'classic-light', dark: 'classic-dark' });
-    state.setShellTheme('light','porcelain-light'); state.setShellTheme('dark','porcelain-dark');
-    state.setSource('dark');
+    await state.setShellTheme('light','porcelain-light'); await state.setShellTheme('dark','porcelain-dark');
+    await state.setSource('dark');
     for (let i = 0; i < 2; i++) {
       const win = new BrowserWindow({ width: 1240, height: 900, show: true, webPreferences: { contextIsolation: true, sandbox: true, preload: process.env.REDEVEN_APPEARANCE_PRELOAD } });
       windows.push(win); state.registerWindow(win); await win.loadURL(url);
