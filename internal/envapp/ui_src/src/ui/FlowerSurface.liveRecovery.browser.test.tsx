@@ -26,7 +26,10 @@ it('never replaces the selected transcript with loading across repeated 24-threa
   await waitFor(() => Boolean(runtime.querySelector('[data-flower-message-id="message-0"]')));
   drafts.open(fixture.thread.thread_id).mutate(value => ({ ...value, text: 'Keep this unfinished draft' }));
   const message = runtime.querySelector('[data-flower-message-id="message-0"]')!;
-  await waitFor(() => Boolean(message.querySelector('p')?.textContent));
+  await waitFor(() => {
+    const paragraph = message.querySelector('p');
+    return Boolean(paragraph?.textContent && paragraph.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+  });
   const range = document.createRange(); range.selectNodeContents(message.querySelector('p')!);
   const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
   const selectedText = selection.toString();
