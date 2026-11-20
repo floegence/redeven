@@ -6,12 +6,13 @@ const environment = 'env_built_dist_shell';
 const pin = 'instance:plugini_built_renderer';
 const pinID = `redeven.plugin.activity:${encodeURIComponent(pin)}`;
 const order = ['files', pinID, 'ai', 'terminal', 'automation', 'monitor', 'ports', 'applications', 'plugins'];
+const preferences = mixed => ({activity:{revision:1,value:{order,hidden:['codespaces','containers','tessiven'],pins:mixed ? [pin,'instance:missing-1','instance:missing-2','instance:missing-3'] : [pin]}},workbench:{revision:1,value:{order:[],hidden:[],pins:[pin]}}});
 const tls = await createBuiltDistTLS();
 const access = Promise.withResolvers(), catalog = Promise.withResolvers();
 const benchmark = process.argv.includes('--benchmark');
 let browser, server, baseline;
 try {
-  server = await createBuiltDistServer({ accessReady: true, pluginInitiallyInstalled: true, tls, renewPeerOnConnect: true,
+  server = await createBuiltDistServer({ accessReady: true, pluginInitiallyInstalled: true, tls, renewPeerOnConnect: true, personalUI:preferences(false),
     handleRequest: async (_request, _response, url) => {
       if (!benchmark && url.pathname === '/api/local/access/status') await access.promise;
       if (!benchmark && url.pathname === '/_redevplugin/api/plugins/catalog/query') await catalog.promise;
@@ -32,7 +33,6 @@ try {
       if (scenario === 'unknown') await page.route('**/api/local/access/status', async route => { await identity.promise; await route.continue(); });
       if (scenario === 'locked') await page.route('**/api/local/access/status', route => route.fulfill({ json: { password_required: true, unlocked: false } }));
       await page.addInitScript(({ environment, pin, order, benchmark, scenario }) => {
-        const suffix = scenario === 'unknown' ? '' : ':local';
         if (scenario === 'unknown') {
           sessionStorage.setItem('redeven_env_public_id', 'previous');
           localStorage.setItem('redeven.plugin-dock-pins:previous', JSON.stringify({ schemaVersion: 2, activityInventoryKeys: ['instance:previous-target'], workbenchInventoryKeys: [] }));
@@ -51,9 +51,6 @@ try {
           const record = JSON.stringify({ version: 1, target: { kind: 'builtin', page: 'terminal' }, recentBuiltins: ['terminal'] });
           for (const scope of ['env_local', environment]) localStorage.setItem(`redeven-envapp:${scope}-activity-navigation:local`, record);
         }
-        localStorage.setItem(`redeven.navigation-placement:${environment}${suffix}`, JSON.stringify({ version: 1, activity: { order, hidden: ['codespaces', 'containers', 'tessiven'] } }));
-        const keys = scenario === 'mixed' ? [pin, 'instance:missing-1', 'instance:missing-2', 'instance:missing-3'] : [pin];
-        localStorage.setItem(`redeven.plugin-dock-pins:${environment}${suffix}`, JSON.stringify({ schemaVersion: 2, activityInventoryKeys: keys, workbenchInventoryKeys: [pin] }));
         const trace = globalThis.railTrace = { edges: {}, orders: [], mainLeft: [], timing: {} };
         const sampleFrame = () => {
           const doc = globalThis.document;
@@ -96,6 +93,15 @@ try {
           assert.deepEqual(await page.evaluate(() => globalThis.railTrace.orders), [], 'do not present previous environment pins');
           identity.resolve();
         }
+        if (cycle === 'cold' && scenario === 'ready' && !benchmark) {
+          await page.waitForFunction(() => globalThis.railTrace.timing.main);
+          assert.deepEqual(await page.evaluate(() => globalThis.railTrace.orders), []);
+          access.resolve();
+        }
+        if (scenario === 'locked') {
+          await page.locator('input[type="password"]').waitFor();
+          assert.equal(await item(pinID).count(),0); assert.deepEqual(runtime.pluginRequests,[]); continue;
+        }
         await page.waitForFunction(() => globalThis.railTrace?.timing.files);
         if (!benchmark) {
           const trigger = await item(pinID).elementHandle();
@@ -103,8 +109,6 @@ try {
             const first = await page.evaluate(() => globalThis.railTrace.orders[0]);
             assert.equal(first, [...order, 'activity-more'].join(','), 'first presented order must be the saved order');
             assert.equal(await item(pinID).isDisabled(), true);
-            assert.equal(await item('ai').isDisabled(), true);
-            access.resolve();
             await item('monitor').click();
             await page.locator('[data-floe-keep-alive-view="monitor"]:visible').waitFor();
             assert.equal(await item(pinID).isDisabled(), true, 'using a built-in must not wait for catalog');
@@ -162,7 +166,7 @@ try {
     for (const [build, runtime] of (sample % 2 ? builds.reverse() : builds)) await measure(build, runtime);
   }
   if (!benchmark) for (const scenario of ['unknown', 'locked', 'offline', 'mixed']) {
-    const isolated = await createBuiltDistServer({ tls, accessReady: true, pluginInitiallyInstalled: true, renewPeerOnConnect: scenario === 'mixed',
+    const isolated = await createBuiltDistServer({ tls, accessReady: true, pluginInitiallyInstalled: true, renewPeerOnConnect: scenario === 'mixed', personalUI:preferences(scenario==='mixed'),
       handleRequest: (_request, response, url) => {
         if (scenario !== 'offline' || url.pathname !== '/_redevplugin/api/plugins/catalog/query') return false;
         response.writeHead(503, { 'content-type': 'application/json' });

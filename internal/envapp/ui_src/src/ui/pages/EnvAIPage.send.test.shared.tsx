@@ -18,7 +18,8 @@ import { terminalPresetDocument } from '../services/terminalThemeDocument';
 import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { exportRedevenPreset, redevenShellPresets } from '../../../../../../desktop/src/shared/appearanceFields';
-import { observeBrowserThemeLibrary } from '../services/browserThemeLibrary';
+import { personalValue } from '../services/personalUI';
+import { personalUIFixture } from '../../test/personalUIFixture';
 import { themeStudioPresets } from '../../../../../settings_ui/src/themeStudio';
 
 const mocks = vi.hoisted(() => {
@@ -997,7 +998,8 @@ export function registerEnvAIPageSendTests() {
         return result;
       });
       const namespace = 'flower-theme-handoff';
-      function Authorize() { onCleanup(observeBrowserThemeLibrary(namespace)); expectThemeImport('env-1',thread,id,kind,useThemeDocumentInstaller()); return null; }
+      const profile = await personalUIFixture(namespace);
+      function Authorize() { onCleanup(profile.dispose); expectThemeImport('env-1',thread,id,kind,useThemeDocumentInstaller()); return null; }
       const { host, dispose } = await renderPage(true, {}, page => <FloeProvider config={{storage:{namespace}, theme:{defaultTheme:'light', shellPresets:redevenShellPresets, additionalShellPresets:themeStudioPresets}}}><Authorize />{page({})}</FloeProvider>);
       try {
         await selectHistoryThread(host);
@@ -1007,7 +1009,7 @@ export function registerEnvAIPageSendTests() {
           expect(prefs.customTheme(prefs.userTheme())).toEqual(palette);
           expect(prefs.customThemes().filter(entry => entry.document.name === palette.name)).toHaveLength(1);
         } else {
-          const entries = JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!);
+          const entries = personalValue('shell').library;
           expect(entries).toHaveLength(1); expect(entries[0].document).toEqual(palette);
         }
       } finally { dispose(); mocks.fetchLocalApiJSONMock.mockImplementation(original); for (const key of Object.keys(localStorage)) if (key.startsWith(namespace)) localStorage.removeItem(key); }

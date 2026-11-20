@@ -1,7 +1,8 @@
-import { batch, createSignal } from 'solid-js';
+import { createSignal } from 'solid-js';
+import { changePersonalUI, personalValue } from './personalUI';
 import { withoutCustomTheme } from '../../../../../../desktop/src/shared/customShellThemes';
 import type { PersistApi } from '@floegence/floe-webapp-core';
-import { readTerminalTheme, type TerminalThemeDocument } from './terminalThemeDocument';
+import { readTerminalTheme } from './terminalThemeDocument';
 import { createClientId } from '../utils/clientId';
 import {
   isTerminalThemeName,
@@ -64,42 +65,20 @@ const normalizeTerminalWorkIndicatorEnabled = (value: unknown): boolean => {
   return !['false', '0', 'off', 'no'].includes(normalized);
 };
 
-const [terminalUserTheme, setTerminalUserTheme] = createSignal<string>(DEFAULT_TERMINAL_THEME);
-type TerminalThemeEntry = { id: string; document: TerminalThemeDocument };
-const [customThemes, setCustomThemes] = createSignal<readonly TerminalThemeEntry[]>([]);
-
-function readThemeState(value: unknown): { selected: string; library: TerminalThemeEntry[] } {
-  if (typeof value === 'string') return {selected: value.trim() || DEFAULT_TERMINAL_THEME, library: []};
-  if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1 || !('selected' in value) || typeof value.selected !== 'string' || !('library' in value) || !Array.isArray(value.library) || value.library.length > 100) throw new Error('Invalid terminal theme library');
-  const ids = new Set<string>();
-  const library = value.library.map(entry => {
-    if (!entry || typeof entry.id !== 'string' || !/^custom-[\da-f-]{36}$/i.test(entry.id) || ids.has(entry.id)) throw new Error('Invalid terminal theme ID');
-    ids.add(entry.id);
-    return {id: entry.id, document: readTerminalTheme(entry.document)};
-  });
-  return {selected:value.selected, library};
-}
-
-function storedThemes() { return readThemeState(persistRef?.load<unknown>(TERMINAL_THEME_PERSIST_KEY, DEFAULT_TERMINAL_THEME) ?? DEFAULT_TERMINAL_THEME); }
-
-function saveThemeState(selected: string, library: TerminalThemeEntry[], verify = library.length > 0) {
-  if (!persistRef) throw new Error('Terminal preferences unavailable');
-  const value = library.length ? {version:1, selected, library} : selected;
-  persistRef.save(TERMINAL_THEME_PERSIST_KEY, value);
-  if (verify && JSON.stringify(persistRef.load(TERMINAL_THEME_PERSIST_KEY, null)) !== JSON.stringify(value)) throw new Error('Could not persist terminal theme library');
-  batch(() => { setCustomThemes(library); setTerminalUserTheme(selected); });
-}
+const terminalUserTheme = () => personalValue('terminal').selected;
+const customThemes = () => personalValue('terminal').library;
 
 export function removeTerminalTheme(id: string) {
-  const { library, selected } = storedThemes();
-  saveThemeState(selected === id ? DEFAULT_TERMINAL_THEME : selected, withoutCustomTheme(library, id), true);
+  return changePersonalUI('terminal', ({library,selected}) => ({selected:selected === id ? DEFAULT_TERMINAL_THEME : selected,library:withoutCustomTheme(library,id)}));
 }
 
 export function installTerminalTheme(value: unknown, existingID?: string) {
-  const document = readTerminalTheme(value), {library} = storedThemes();
+  const document = readTerminalTheme(value);
+  return changePersonalUI('terminal', ({library}) => {
   if (existingID && !library.some(entry => entry.id === existingID) || !existingID && library.length >= 100) throw new Error('Terminal theme library changed or full');
   const entry = {id: existingID ?? `custom-${createClientId()}`, document};
-  saveThemeState(entry.id, existingID ? library.map(item => item.id === existingID ? entry : item) : [entry, ...library]);
+    return {selected:entry.id,library:existingID ? library.map(item => item.id === existingID ? entry : item) : [entry,...library]};
+  });
 }
 const [terminalFontSize, setTerminalFontSize] = createSignal<number>(DEFAULT_TERMINAL_FONT_SIZE);
 const [terminalFontFamilyId, setTerminalFontFamilyId] = createSignal<string>(DEFAULT_TERMINAL_FONT_FAMILY_ID);
@@ -112,8 +91,6 @@ export function ensureTerminalPreferencesInitialized(persist: PersistApi) {
   persistRef = persist;
   setTerminalFollowInput(persist.load<boolean>(TERMINAL_FOLLOW_INPUT_PERSIST_KEY, true) !== false);
 
-  try { const state = storedThemes(); setCustomThemes(state.library); setTerminalUserTheme(state.selected); }
-  catch (error) { console.error('Could not read terminal theme library', error); }
 
   const loadedSize = persist.load<number>(TERMINAL_FONT_SIZE_PERSIST_KEY, DEFAULT_TERMINAL_FONT_SIZE);
   setTerminalFontSize(normalizeTerminalFontSize(loadedSize));
@@ -132,12 +109,12 @@ export function ensureTerminalPreferencesInitialized(persist: PersistApi) {
 }
 
 export function useTerminalPreferences() {
-  const setUserTheme = (value: string) => {
+  const setUserTheme = async (value: string) => {
     const normalized = (value ?? '').trim();
     try {
-      const {library} = storedThemes();
+      const library = customThemes();
       if (normalized !== 'system' && !isTerminalThemeName(normalized) && !library.some(entry => entry.id === normalized)) return false;
-      saveThemeState(normalized, library);
+      await changePersonalUI('terminal', current => ({...current, selected:normalized}));
       return true;
     } catch { return false; }
   };

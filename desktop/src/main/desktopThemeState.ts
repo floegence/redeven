@@ -61,13 +61,13 @@ export class DesktopThemeState {
   private shellThemes: DesktopShellThemeSelection = normalizeDesktopShellThemeSelection(null);
   private snapshot: DesktopThemeSnapshot;
   private readonly windows = new Set<BrowserWindow>();
+  private readonly projections = new WeakMap<BrowserWindow,{source: DesktopThemeSource; selection:DesktopShellThemeSelection}>();
 
   private readonly handleNativeThemeUpdated = () => {
-    if (this.source !== 'system') {
-      return;
-    }
     if (this.refreshSnapshot()) {
       this.broadcastSnapshot();
+    } else {
+      for (const win of this.windows) if (this.projections.get(win)?.source === 'system') this.applySnapshotToWindow(win);
     }
   };
 
@@ -91,7 +91,7 @@ export class DesktopThemeState {
     if (stored && this.shellThemes.custom?.length && containsLegacyTheme(JSON.parse(stored).custom)) {
       this.store.setRendererItem(DESKTOP_SHELL_THEME_SELECTION_STATE_KEY, JSON.stringify(this.shellThemes));
     }
-    this.nativeTheme.themeSource = this.source;
+    this.nativeTheme.themeSource = 'system';
     this.snapshot = resolveDesktopThemeSnapshot(this.source, this.shellThemes, this.nativeTheme);
     this.nativeTheme.on('updated', this.handleNativeThemeUpdated);
     this.initialized = true;
@@ -110,6 +110,17 @@ export class DesktopThemeState {
     return this.initialize();
   }
 
+  windowSnapshot(win:BrowserWindow|null): DesktopThemeSnapshot {
+    const projection = win && this.projections.get(win);
+    return projection ? resolveDesktopThemeSnapshot(projection.source,projection.selection,this.nativeTheme) : this.getSnapshot();
+  }
+
+  projectEnvironment(win:BrowserWindow, source:unknown, selection:unknown) {
+    this.projections.set(win,{source:normalizeDesktopThemeSource(source,'system'),selection:normalizeDesktopShellThemeSelection(selection)});
+    this.applySnapshotToWindow(win);
+    return this.windowSnapshot(win);
+  }
+
   setSource(nextSource: unknown): DesktopThemeSnapshot {
     this.initialize();
 
@@ -120,7 +131,6 @@ export class DesktopThemeState {
 
     this.store.setRendererItem(DESKTOP_THEME_SOURCE_STATE_KEY, normalized);
     this.source = normalized;
-    this.nativeTheme.themeSource = normalized;
     this.refreshSnapshot();
     this.broadcastSnapshot();
     return this.snapshot;
@@ -191,14 +201,15 @@ export class DesktopThemeState {
     return true;
   }
 
-  private applySnapshotToWindow(win: Pick<BrowserWindow, 'isDestroyed' | 'webContents' | 'setBackgroundColor' | 'setTitleBarOverlay'>): void {
+  private applySnapshotToWindow(win: BrowserWindow): void {
     if (win.isDestroyed()) {
       return;
     }
-    applyDesktopWindowTheme(win, this.snapshot.window, this.platform);
+    const snapshot = this.windowSnapshot(win);
+    applyDesktopWindowTheme(win, snapshot.window, this.platform);
     win.webContents.send(
       DESKTOP_THEME_UPDATED_CHANNEL,
-      desktopRendererThemeSnapshot(this.snapshot),
+      desktopRendererThemeSnapshot(snapshot),
     );
   }
 

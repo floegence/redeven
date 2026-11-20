@@ -123,18 +123,15 @@ import { pluginInstalledSettingsResource } from './plugins/pluginSettingsTarget'
 import { PluginPanel } from './plugins/PluginPanel';
 import { NavigationMorePanel, type NavigationMoreEntry } from './NavigationMorePanel';
 import { PinIcon } from './icons/PinIcon';
-import { ACTIVITY_BUILTINS, loadNavigationPlacements, saveNavigationPlacements, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
+import { ACTIVITY_BUILTINS, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
 import { WorkbenchNavigation } from './workbench/WorkbenchNavigation';
 import { FloatingContextMenu } from './widgets/FloatingContextMenu';
 import { createPluginPageNavigation } from './plugins/pluginPageNavigation';
 import {
   hasPluginPlacementPin,
   loadMissingActivityPins,
-  loadPluginPlacementPins,
   pluginDockPinsStorageKey,
   saveMissingActivityPins,
-  savePluginPlacementPins,
-  setPluginPlacementPin,
   type PluginPinPlacement,
   type PluginPlacementPins,
 } from './plugins/pluginDockPins';
@@ -263,7 +260,7 @@ import {
   type LocalAccessStatus,
   type LocalRuntimeInfo,
 } from './services/controlplaneApi';
-import { desktopThemeBridge } from './services/desktopTheme';
+import { bindPersonalUI, changePersonalUI, personalValue, personalUIAvailable, personalWriteOwner } from './services/personalUI';
 import {
   notifyDesktopSessionAppReady,
   readDesktopSessionContextSnapshot,
@@ -596,22 +593,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const unsubscribe = subscribeDesktopTransportRecovery(setDesktopTransportRecovery);
     onCleanup(unsubscribe);
   });
-  const shellTheme = desktopThemeBridge();
   const setThemeSourceWithRenderBoundary = async (source: 'system' | 'light' | 'dark') => {
     requestWorkbenchRenderTransaction('theme');
-    if (shellTheme) {
-      return (await shellTheme.setSource(source)).source === source;
-    }
-    theme.setTheme(source);
-    return theme.theme() === source;
+    await changePersonalUI('shell', current => ({...current,source}));
+    return true;
   };
   const setShellThemeWithRenderBoundary = async (mode: 'light' | 'dark', presetName: string) => {
     requestWorkbenchRenderTransaction('theme');
-    if (shellTheme) {
-      return (await shellTheme.setShellTheme(mode, presetName)).shellThemes[mode] === presetName;
-    }
-    theme.setShellPreset(presetName);
-    return theme.shellPresetForMode(mode)?.name === presetName;
+    await changePersonalUI('shell', current => ({...current,[mode]:presetName}));
+    return true;
   };
   const protocol = useProtocol();
   createEffect(() => {
@@ -1102,6 +1092,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     retryPermissions: () => { void refetchEnv(); },
   });
   const browserEditorSetupSession = createBrowserEditorSetupSession({ env_id: envId, resourceCacheAccess });
+  createEffect(on(() => resourceCacheAccess().authenticatedScope, scope => {
+    if (scope) onCleanup(bindPersonalUI(scope, () => notify.error(i18n.t('shell.notifications.failedToRefreshSessionTitle'))));
+  }));
   const containerOperationSession = createContainerOperationSession({ env_id: envId, resourceCacheAccess });
   const hostApplicationOperationSession = createHostApplicationOperationSession({ env_id: envId, resourceCacheAccess });
   const hostApplicationSetupSession = createHostApplicationSetupSession({ env_id: envId, env, resourceCacheAccess });
@@ -1347,16 +1340,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const desktopLocalRail = desktopSessionContext?.session_source === 'local_runtime' && desktopSessionContext.target_route === 'local_host';
   const placementEnvironment = createMemo(() => runtimeIdentified() ? envId() || 'default'
     : desktopLocalRail ? desktopSessionContext.env_public_id || 'env_local' : null);
-  const [navigationPlacements, setNavigationPlacements] = createSignal<NavigationPlacements>(loadNavigationPlacements(placementEnvironment()));
+  const navigationPlacements = () => ({activity: personalValue('activity'), workbench: personalValue('workbench')});
   const [builtinPinMenu, setBuiltinPinMenu] = createSignal<{ page: ActivityBuiltin; request: BarItemContextMenuRequest } | null>(null);
   const activityButtonRefs = new Map<string, HTMLButtonElement>();
-  createRenderEffect(on(placementEnvironment, scope => setNavigationPlacements(loadNavigationPlacements(scope)), { defer: true }));
   const updatePlacement = (placement: NavigationPlacement, update: (current: NavigationPlacements[NavigationPlacement]) => NavigationPlacements[NavigationPlacement]) => {
     const scope = placementEnvironment();
     if (scope === null) return;
-    const next = { ...navigationPlacements(), [placement]: update(navigationPlacements()[placement]) };
-    setNavigationPlacements(next);
-    saveNavigationPlacements(scope, next);
+    void changePersonalUI(placement, current => ({...current,...update(current)})).catch(() => notify.error(i18n.t('filePreview.saveFailedTitle')));
   };
   const setBuiltinPinned = (page: string, pinned: boolean) => updatePlacement('activity', current => setBarPinned(current, page, pinned));
   const builtinEntries = createMemo<readonly NavigationMoreEntry[]>(() => [
@@ -1458,7 +1448,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const scope = placementEnvironment();
     return scope === null ? null : pluginDockPinsStorageKey(scope);
   });
-  const [pluginPlacementPins, setPluginPlacementPins] = createSignal<PluginPlacementPins>(loadPluginPlacementPins(pluginDockPinsKey()));
+  const pluginPlacementPins = createMemo<PluginPlacementPins>(() => ({
+    activityInventoryKeys: personalValue('activity').pins,
+    workbenchInventoryKeys: personalValue('workbench').pins,
+  }), {activityInventoryKeys: [], workbenchInventoryKeys: []}, {
+    equals: (before, after) => before.activityInventoryKeys.length === after.activityInventoryKeys.length
+      && before.workbenchInventoryKeys.length === after.workbenchInventoryKeys.length
+      && before.activityInventoryKeys.every((id,index) => id === after.activityInventoryKeys[index])
+      && before.workbenchInventoryKeys.every((id,index) => id === after.workbenchInventoryKeys[index]),
+  });
   const [missingActivityPins, setMissingActivityPins] = createSignal(loadMissingActivityPins(pluginDockPinsKey()));
   const [pluginPinMenu, setPluginPinMenu] = createSignal<Readonly<{
     placement: PluginPinPlacement;
@@ -1466,24 +1464,20 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     request: BarItemContextMenuRequest;
   }> | null>(null);
   createRenderEffect(on(pluginDockPinsKey, key => {
-    setPluginPlacementPins(loadPluginPlacementPins(key));
     setMissingActivityPins(loadMissingActivityPins(key));
   }, { defer: true }));
-  const persistPluginPlacementPins = (pins: PluginPlacementPins) => {
-    const key = pluginDockPinsKey();
-    if (key === null) return;
-    setPluginPlacementPins(pins);
-    savePluginPlacementPins(key, pins);
-  };
   const setPluginPin = async (
     placement: PluginPinPlacement,
     inventoryKey: string,
     pinned: boolean,
   ) => {
     if (hasPluginPlacementPin(pluginPlacementPins(), placement, inventoryKey) === pinned) return;
+    const owner = personalWriteOwner();
+    if (!owner || !env()?.permissions?.can_write) { notify.error(i18n.t('filePreview.saveFailedTitle')); return; }
     if (placement === 'activity' && !pinned) {
       try {
         await retireActivityPluginPage(inventoryKey);
+        if (owner.aborted) return;
       } catch (error) {
         reportPluginSurfaceRetirementError(error);
         return;
@@ -1492,12 +1486,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         activateActivitySurface(lastActivitySurface(), { persist: false });
       }
     }
-    persistPluginPlacementPins(setPluginPlacementPin(
-      pluginPlacementPins(),
-      placement,
-      inventoryKey,
-      pinned,
-    ));
+    try { await changePersonalUI(placement, current => ({...current, pins:pinned ? [...new Set([...current.pins,inventoryKey])] : current.pins.filter(id => id !== inventoryKey)})); }
+    catch { notify.error(i18n.t('filePreview.saveFailedTitle')); }
   };
   const [pluginCenterSelectedInventoryKey, setPluginCenterSelectedInventoryKey] = createSignal<string | undefined>();
   const [pluginCenterFocusRequest, setPluginCenterFocusRequest] = createSignal(0);
@@ -4845,7 +4835,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
 
   const activityItems = (): ActivityBarItem[] => {
-    if (!layout.isMobile() && placementEnvironment() === null) return [];
+    if (!layout.isMobile() && (!personalUIAvailable() || placementEnvironment() === null)) return [];
     const items: ActivityBarItem[] = [];
     const pluginPanelItem: ActivityBarItem = {
       id: 'plugins',
@@ -5678,7 +5668,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         children: panelContents,
       }}
       activitySelectionMode="ui-first"
-      slotClassNames={{ contentArea: !layout.isMobile() && placementEnvironment() === null ? 'ml-10 md:ml-12' : undefined,
+      slotClassNames={{ contentArea: !layout.isMobile() && (!personalUIAvailable() || placementEnvironment() === null) ? 'ml-10 md:ml-12' : undefined,
         activityBar: '[&_button:disabled]:opacity-40 [&_button:disabled]:cursor-default' }}
       onActivitySelectionEvent={handleActivitySelectionEvent}
       sidebarMode="hidden"

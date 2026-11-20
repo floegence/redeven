@@ -3,11 +3,12 @@
   "release_review": {
     "release_version": "unreleased",
     "previous_release": "v0.13.13",
-    "reviewed_at": "2026-11-02",
-    "review_id": "gateway-device-revocation-and-runtime-observations-v1",
-    "summary": "Runtime epoch 71 requires separate Gateway attachment collections and transport observations. Gateway v6 and authority epoch 70 remain independent. Gateway device access is revocable regardless of historical host management; private host requests use current host proof.",
-    "same_window_rationale": "Epoch 71 replaces ambiguous Gateway membership aggregates with attachment collections and separate durable relation and observed connection states. Desktop requires this shape; older Runtime peers must upgrade. Gateway wire v6 and authority epoch 70 remain unchanged. Trust schema 4 retires device host classification through an atomic migration preserving identity, access and revocation records.",
+    "reviewed_at": "2026-11-20",
+    "review_id": "personal-environment-appearance-and-navigation",
+    "summary": "Desktop environments require Runtime-owned personal shell and terminal themes and navigation placement.",
+    "same_window_rationale": "Epoch 72 requires the personal UI snapshot, section revision checks and bundled theme validator. Gateway and Flower protocols are unchanged.",
     "checked_surfaces": [
+      "Epoch 72: Env App uses authenticated personal-ui GET/PUT for full portable theme documents, mode selections, mixed rail order and exact-instance pins. Desktop projects the selection into its own environment window. Unauthenticated Welcome uses its separate device appearance.",
       "Runtime Gateway status and CLI share attachment relationship, observed connection and count projection. Desktop rejects retired recursive status and consumes the current collection. Gateway device trust schema 4 removes host classification without changing device identities, grants or revocations.",
       "Epoch 70: Desktop and Env App directory pickers consume published Floe creation controls. POST fs/mkdir requires write admission, resolves filesystem scope and shares the agent Git mutation coordinator with RPC. Existing names are rejected, parents are not synthesized, and no mutation is retried. Selected Runtime identity and failed-request status survive IPC. Keyboard cancellation, stale completion, localized errors and draft confirmation remain explicit.",
       "Epoch 69: Flower native updates, snapshots, history, command results and appserver handoff share field-level security rules. Subscription-before-snapshot, version gaps, overflow, fragment loss and service rebind recover through the single workspace connection. Capacity, version and authorization failures require explicit recovery; drafts and command request identities survive. Desktop, Env App and adapters require wire schema v2. All earlier reviewed surfaces below remain preserved.",
@@ -120,7 +121,7 @@
     ]
   },
   "runtime_protocol_version": "redeven-runtime-v2",
-  "compatibility_epoch": 71,
+  "compatibility_epoch": 72,
   "upgrade_from_runtime_epochs": [
     9,
     10,
@@ -183,7 +184,8 @@
     67,
     68,
     69,
-    70
+    70,
+    71
   ],
   "minimum_desktop_version": "v0.13.0",
   "minimum_runtime_version": "v0.13.0"

@@ -525,6 +525,7 @@ func New(opts Options) (*Agent, error) {
 	computerExecutor, computerTargets := computerUseRuntime(stateDir)
 	a.browserRuntime, _ = computerExecutor.(*ai.ComputerUseRuntime)
 	codeSvc, err := codeapp.New(context.Background(), codeapp.Options{
+		ThemeCommandRuntime:           ThemeCommandRuntime,
 		PlatformHTTPTransport:         a.platformHTTPTransport,
 		Logger:                        logger,
 		StateDir:                      stateDir,

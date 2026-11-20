@@ -88,7 +88,7 @@ type TerminalSettingsDialogProps = {
   minFontSize: number;
   maxFontSize: number;
   onOpenChange: (open: boolean) => void;
-  onThemeChange: (value: string) => boolean;
+  onThemeChange: (value: string) => boolean | Promise<boolean>;
   onFontSizeChange: (value: number) => void;
   onFontFamilyChange: (value: string) => void;
   onMobileInputModeChange: (value: TerminalMobileInputMode) => void;
@@ -288,9 +288,9 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
     return item.custom ?? {version:1,kind:'terminal',name:itemLabel(item),mode:item.definition?.appearance ?? props.systemAppearance ?? 'dark',colors:itemColors(item)};
   };
 
-  const selectTheme = (id: TerminalThemeOptionId) => {
+  const selectTheme = async (id: TerminalThemeOptionId) => {
     const label = itemLabel(items().find((item) => item.id === id)!);
-    if (props.onThemeChange(id)) {
+    if (await props.onThemeChange(id)) {
       setThemeAnnouncement(`${label}: ${i18n.t('terminal.settings.themeApplied')}`);
       return;
     }

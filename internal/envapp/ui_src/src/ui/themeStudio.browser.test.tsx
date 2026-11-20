@@ -2,11 +2,14 @@ import '../index.css';
 import { BUILT_IN_SHELL_THEME_DEFAULTS, builtInShellThemePresets, FloeProvider, useTheme } from '@floegence/floe-webapp-core';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
 import { EnvAppThemePicker } from './EnvAppThemePicker';
-import { observeBrowserThemeLibrary, saveBrowserTheme } from './services/browserThemeLibrary';
+import { changePersonalUI, personalValue } from './services/personalUI';
+import { installClientTheme } from './services/personalThemes';
+import { personalUIFixture } from '../test/personalUIFixture';
+import { createEffect, on } from 'solid-js';
 import { I18nProvider } from './i18n';
 import { writeStoredLanguagePreference } from './i18n/storage';
 import { exportShellTheme, readPortableShellTheme, resolvePortableShellTheme } from '@floegence/floe-webapp-core/themes';
@@ -21,7 +24,15 @@ import { TerminalSettingsDialog } from './widgets/TerminalSettingsDialog';
 
 let dispose: (() => void) | undefined;
 const namespace = 'portable-theme-acceptance';
+let releaseProfile:()=>void;
+beforeEach(async () => { releaseProfile=(await personalUIFixture(namespace)).dispose; });
+function ProjectTheme() {
+  const theme=useTheme();
+  createEffect(on(() => personalValue('shell'), current => { setThemeStudioEntries(current.library); theme.setShellPreset(current.light); theme.setShellPreset(current.dark); }));
+  return null;
+}
 afterEach(() => {
+  releaseProfile(); localStorage.removeItem(`redeven.personal-ui:${namespace}`);
   dispose?.(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); setThemeStudioEntries();
   for (const key of Object.keys(localStorage)) if (key.startsWith(namespace)) localStorage.removeItem(key);
   writeStoredLanguagePreference('system');
@@ -60,12 +71,11 @@ it('imports only on confirmation and keeps interface text preferences across ins
   const file = {id:'draft', path:'/scratch/Sea.floe-theme.json', name:'Sea.floe-theme.json', type:'file' as const};
   const [text, setText] = createSignal(JSON.stringify({...draft, fontSize: 20}));
   const mount = () => {
-    const stop = observeBrowserThemeLibrary(namespace);
     const unmount = render(() => <InterfaceTypographyProvider storage={localStorage} storageKey={textKey}><I18nProvider><FloeProvider config={{storage: {namespace}, theme: {defaultTheme:'light', shellPresets:builtInShellThemePresets, additionalShellPresets:themeStudioPresets}}}>
       <InterfaceTypographySettings locale="en-US" active />
       <FilePreviewContent item={file} descriptor={{mode:'text', textPresentation:'plain', wrapText:true}} text={text()} showHeader={false} />
     </FloeProvider></I18nProvider></InterfaceTypographyProvider>, host);
-    dispose = () => { unmount(); stop(); };
+    dispose = unmount;
   };
   writeStoredLanguagePreference('en-US'); mount();
   const font = page.getByRole('combobox', {name:'Font family'}), size = page.getByRole('spinbutton', {name:'Text size'});
@@ -85,7 +95,7 @@ it('imports only on confirmation and keeps interface text preferences across ins
   await install.click(); await expect.element(page.getByRole('alert').filter({hasText:'Invalid theme'})).toBeVisible();
   expect(localStorage.getItem(`${namespace}-theme-library`)).toBeNull();
   setText(JSON.stringify(draft)); await install.click(); await expect.element(page.getByRole('button', {name:'Theme imported'})).toBeDisabled();
-  const library = JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!);
+  const library = personalValue('shell').library;
   expect(library).toHaveLength(1); expect(library[0].document).toEqual(draft); expectTypography();
   dispose!(); mount(); expectTypography(); await expect.element(size).toHaveValue(125);
 });
@@ -131,17 +141,16 @@ it.each([360, 1080])('removes only the theme under its thumbnail action at %i px
   await page.viewport(width, 800);
   writeStoredLanguagePreference('en-US');
   const doc = exportShellTheme(builtInShellThemePresets.find(preset => preset.name === 'mist')!);
-  const first = saveBrowserTheme(namespace, { ...doc, name: 'Coast' });
-  saveBrowserTheme(namespace, { ...doc, name: 'Glacier' });
+  await installClientTheme({...doc,name:'Coast'});
+  const first = personalValue('shell').library[0];
+  await installClientTheme({...doc,name:'Glacier'});
   const host = document.createElement('div'); document.body.appendChild(host);
   const mount = () => {
-    const stop = observeBrowserThemeLibrary(namespace);
     const Picker = () => {
-      const theme = useTheme();
-      return <EnvAppThemePicker onSourceChange={() => false} onShellThemeChange={(_mode, id) => { theme.setShellPreset(id); return true; }} />;
+      return <><ProjectTheme/><EnvAppThemePicker onSourceChange={() => false} onShellThemeChange={async (mode, id) => { await changePersonalUI('shell',current=>({...current,[mode]:id})); return true; }} /></>;
     };
     const unmount = render(() => <I18nProvider><FloeProvider config={{ storage: { namespace }, theme: { defaultTheme: 'light', shellPresets: builtInShellThemePresets, additionalShellPresets: themeStudioPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}><Picker /></FloeProvider></I18nProvider>, host);
-    dispose = () => { unmount(); stop(); };
+    dispose = unmount;
   };
   mount();
   const coast = page.getByRole('radio', { name: 'Coast' });
@@ -155,7 +164,7 @@ it.each([360, 1080])('removes only the theme under its thumbnail action at %i px
   const dialog = page.getByRole('dialog', { name: 'Remove theme' });
   const confirm = dialog.getByRole('button', { name: 'Remove', exact: true });
   await action.click(); await dialog.getByRole('button', { name: 'Cancel', exact: true }).last().click();
-  expect(JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!)).toHaveLength(2);
+  expect(personalValue('shell').library).toHaveLength(2);
   await glacierAction.click(); await expect.element(dialog.getByText('Glacier', {exact: true})).toBeVisible();
   expect(dialog.getByRole('combobox').elements()).toHaveLength(0);
   expect(document.documentElement.dataset.floeShellTheme).toBe(first.id);
@@ -165,7 +174,7 @@ it.each([360, 1080])('removes only the theme under its thumbnail action at %i px
   await confirm.click(); await expect.element(action).not.toBeInTheDocument();
   window.dispatchEvent(new Event('pagehide')); dispose!(); mount();
   expect(document.documentElement.dataset.floeShellTheme).toBe(BUILT_IN_SHELL_THEME_DEFAULTS.light);
-  expect(JSON.parse(localStorage.getItem(`${namespace}-theme-library`)!)).toEqual([]);
+  expect(personalValue('shell').library).toEqual([]);
 });
 it.each([360, 1080])('previews, cancels, installs, exports and restores an imported theme at %i px', async width => {
   await page.viewport(width, 820);
@@ -176,12 +185,11 @@ it.each([360, 1080])('previews, cancels, installs, exports and restores an impor
   const generate = vi.fn();
   function Picker() {
     const theme = useTheme();
-    return <EnvAppThemePicker generate={generate} onSourceChange={source => { theme.setTheme(source); return true; }} onShellThemeChange={(_mode, name) => { theme.setShellPreset(name); return true; }} />;
+    return <><ProjectTheme/><EnvAppThemePicker generate={generate} onSourceChange={source => { theme.setTheme(source); return true; }} onShellThemeChange={(_mode, name) => { theme.setShellPreset(name); return true; }} /></>;
   }
   const mount = () => {
-    const stop = observeBrowserThemeLibrary(namespace);
     const unmount = render(() => <I18nProvider><FloeProvider config={{ storage: { namespace }, theme: { defaultTheme: 'light', shellPresets: builtInShellThemePresets, additionalShellPresets: themeStudioPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}><Picker /></FloeProvider></I18nProvider>, host);
-    dispose = () => { unmount(); stop(); };
+    dispose = unmount;
   };
   mount();
   const button = (label: string) => page.getByRole('button', { name: label, exact: true });

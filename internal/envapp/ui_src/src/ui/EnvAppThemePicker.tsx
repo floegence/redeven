@@ -1,12 +1,12 @@
 import { Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
-import { getShellThemePresetsForMode, deferAfterPaint, useFloeConfig, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
+import { getShellThemePresetsForMode, deferAfterPaint, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
 import { exportShellTheme, type PortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { themeStudioEntries, themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
 import { ThemeCardGallery } from '../../../../settings_ui/src/ThemeCardGallery';
 import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
-import { installClientTheme, removeClientTheme } from './services/browserThemeLibrary';
+import { installClientTheme, removeClientTheme } from './services/personalThemes';
 import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
 import { FlowerIcon } from '../../../../flower_ui/src/icons/FlowerIcon';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
@@ -57,7 +57,6 @@ function presetLabel(i18n: ReturnType<typeof useI18n>, preset: FloeThemePreset):
 
 export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
   const theme = useTheme();
-  const config = useFloeConfig();
   const i18n = useI18n();
   // IMPORTANT: A deferred choice belongs to one presentation lifetime. Hiding
   // and immediately returning must not revive an unadmitted preference write.
@@ -135,7 +134,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
     <div data-envapp-theme-menu="inline" role="region" aria-label={i18n.t('shell.themePicker.title')}>
       <ThemeCardGallery active={!!presentation() && !pending()} locale={i18n.locale()} entries={themeStudioEntries().filter(entry => entry.document.mode === activeMode())}
         fallbackName={({ id, document }) => theme.shellPresetForMode(document.mode)?.name === id ? i18n.t(`shell.themePicker.presets.${BUILT_IN_SHELL_THEME_DEFAULTS[document.mode]}` as EnvAppTranslationKey) : undefined}
-        remove={id => removeClientTheme(config.config.storage.namespace, id, theme)}>
+        remove={removeClientTheme}>
       <ThemePicker mode={theme.theme()} modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: i18n.t(`shell.themePicker.mode.${value}` as EnvAppTranslationKey) }))}
         studio={(() => {
           const selected = selection();
@@ -144,7 +143,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
             renderPreview: (draft, inspect) => <ThemePreview preset={draft()} locale={i18n.locale()} inspect={inspect} action={designAction(() => exportShellTheme(draft()))} />,
             save: async (doc, existingID) => {
               if (!presentation()) throw new Error('Inactive');
-              await installClientTheme(config.config.storage.namespace, doc, props.onShellThemeChange, existingID);
+              await installClientTheme(doc, existingID);
             } };
         })()}
         modeLabel={i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()} presetLabel={preset => presetLabel(i18n, preset)}

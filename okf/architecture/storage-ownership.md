@@ -15,6 +15,8 @@ Redeven allocates feature roots; published upstream owners retain opaque formats
 
 `storagecontract` declares Environment placements; feature owners retain formats and lifecycle.
 
+`apps/personal-ui` holds atomic private records for shell and terminal theme documents, selections and navigation. Environment backup includes them; Desktop userData is not an alternate store. One-time local development migration: `node scripts/migrate_local_personal_ui.mjs --state-root ROOT --desktop-state FILE --theme-command BUNDLED_THEME_COMMAND` previews, `--apply` validates and creates the local owner's record without replacing existing settings or changing the source. It never imports SSH or provider placement into the local owner.
+
 - ReDevPlugin owns opaque `apps/plugins/platform` including author workspaces and migrations. Retired roots block admission unchanged. Redeven owns `apps/plugin-creation`, market snapshots/adoption outbox outside `platform`, and `ai/agent-plugins`.
 - Managed skills use `apps/skills/{packages,state.json,sources.json}`. Reject linked/non-directory ancestors and linked metadata. Disabled/source decisions follow files; retired metadata blocks Flower. Explicit `.agents/skills` is shared without Home fallback.
 - Automation opens product `workflows.sqlite` and upstream `schedules.sqlite` under `apps/automation` before admission; [workflows](automation-workflows.md) owns migration. Runs use `apps/automation/runs`, accounted once and opened in Automation. Projects and exports are separate.

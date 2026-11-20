@@ -152,6 +152,18 @@ let activityFlowerSubmitting = false;
 let activityFlowerPresence: any;
 let publishActivityFlowerPresence: (presence: any) => void = () => undefined;
 const uiStorageItems = new Map<string, string>();
+let personalSections:Record<string,{revision:number;value:unknown}> = {};
+vi.mock('./services/personalUI', async importOriginal => {
+  const api=await importOriginal<typeof import('./services/personalUI')>();
+  return {...api,bindPersonalUI:(scope:string,report:(error:unknown)=>void)=>api.bindPersonalUI(scope,report,async (_path,init)=>{
+    if (init?.method==='PUT') {
+      const {revision,section,value}=JSON.parse(String(init.body));
+      if (revision!==(personalSections[section]?.revision ?? 0)) return new Response(null,{status:409});
+      personalSections[section]={revision:revision+1,value};
+    }
+    return Response.json({ok:true,data:personalSections});
+  })};
+});
 
 function runningActivityFlowerPresence() {
   return {
@@ -1067,7 +1079,7 @@ vi.mock('./services/localApi', () => ({
     })) },
   } : { scope_id: 'a'.repeat(64) }),
   fetchLocalApiJSONResponse: vi.fn(),
-  readApiJSONResponse: vi.fn(async () => ({ data: {}, headers: new Headers(), status: 200 })),
+  readApiJSONResponse: vi.fn(async (response: Response) => ({ data: (await response.json()).data ?? {}, headers: response.headers, status: response.status })),
   getEnvAppAccessStatus: getEnvAppAccessStatusMock,
   LocalApiError: class LocalApiError extends Error {
     readonly data: unknown;
@@ -1323,6 +1335,7 @@ beforeEach(() => {
   publishActivityFlowerPresence = () => undefined;
   activityFlowerPresence = runningActivityFlowerPresence();
   uiStorageItems.clear();
+  personalSections={};
   flowerLaunchTurnMock.mockReset();
   flowerLauncherPreferenceRevision = 1;
   flowerLaunchTurnMock.mockResolvedValue({
@@ -1368,9 +1381,7 @@ beforeEach(() => {
 });
 
 function seedBuiltinPins() {
-  const pins = JSON.stringify({ version: 1, pages: ['codespaces', 'tessiven', 'containers'] });
-  uiStorageItems.set('redeven.activity-builtin-pins:default', pins);
-  uiStorageItems.set('redeven.activity-builtin-pins:env_local', pins);
+  personalSections.activity={revision:1,value:{hidden:[],order:[],pins:[]}};
 }
 
 describe('EnvAppShell Activity Flower browser integration', () => {
@@ -1760,8 +1771,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         lifecycleState: 'enabled', trustBadge: 'unknown', managementRevision: 1, publisher: 'Example', category: 'productivity',
         iconFallback: 'generic', searchKeywords: [], sourceKind: 'community', pinned: false, defaultLaunchTarget: target, launchTargets: [target] };
     }) };
-    const pins = JSON.stringify({ schemaVersion: 2, activityInventoryKeys: ['instance:launch-0', 'instance:launch-1'], workbenchInventoryKeys: [] });
-    uiStorageItems.set('redeven.plugin-dock-pins:default', pins); uiStorageItems.set('redeven.plugin-dock-pins:env_local', pins);
+    personalSections.activity={revision:1,value:{hidden:['codespaces','tessiven','containers'],order:[],pins:['instance:launch-0','instance:launch-1']}};
     const fixture = await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
     setInputValue(fixture.input, 'Retained Flower draft');
     const rail = document.querySelector<HTMLElement>('[data-floe-shell-slot="activity-bar"]')!;

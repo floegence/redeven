@@ -586,6 +586,7 @@ import {
 } from '../shared/stateIPC';
 import {
   DESKTOP_THEME_GET_SNAPSHOT_CHANNEL,
+  DESKTOP_THEME_PROJECT_ENVIRONMENT_CHANNEL,
   DESKTOP_THEME_SET_SHELL_THEME_CHANNEL,
   DESKTOP_THEME_SAVE_CUSTOM_CHANNEL,
   DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL,
@@ -19624,7 +19625,12 @@ if (!app.requestSingleInstanceLock()) {
     return renew();
   });
   ipcMain.on(DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, (event) => {
-    event.returnValue = desktopRendererThemeSnapshot(desktopThemeState().getSnapshot());
+    event.returnValue = desktopRendererThemeSnapshot(desktopThemeState().windowSnapshot(BrowserWindow.fromWebContents(event.sender)));
+  });
+  ipcMain.handle(DESKTOP_THEME_PROJECT_ENVIRONMENT_CHANNEL, (event, source, selection) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) throw new Error('Environment window unavailable');
+    return desktopRendererThemeSnapshot(desktopThemeState().projectEnvironment(win,source,selection));
   });
   ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, (_event, source) => {
     return desktopRendererThemeSnapshot(desktopThemeState().setSource(source));

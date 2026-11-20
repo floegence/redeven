@@ -431,7 +431,7 @@ function builtPluginInstalledPlugin() {
   };
 }
 
-async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = false, pluginInitiallyInstalled = false, gitReady = false, visualWorkspace = false, fileContinuity = false, tls = null, flowersecPeerFactory = startFlowersecSmokePeer, assetDirectory = distDir, handleRequest, renewPeerOnConnect = false } = {}) {
+async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = false, pluginInitiallyInstalled = false, gitReady = false, visualWorkspace = false, fileContinuity = false, tls = null, flowersecPeerFactory = startFlowersecSmokePeer, assetDirectory = distDir, handleRequest, renewPeerOnConnect = false, personalUI = {} } = {}) {
   if (accessReady && (!tls?.certificate || !tls?.privateKey)) {
     throw new Error('connected built Env App dist server requires an explicit TLS identity');
   }
@@ -466,6 +466,17 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
     try {
       const requestURL = new URL(request.url ?? '/', baseURL || 'http://127.0.0.1');
       if (await handleRequest?.(request, response, requestURL)) return;
+      if (accessReady && requestURL.pathname === '/_redeven_proxy/api/ui-cache-scope') {
+        jsonResponse(response,{ok:true,data:{scope_id:'c'.repeat(64)}}); return;
+      }
+      if (accessReady && requestURL.pathname === '/_redeven_proxy/api/personal-ui') {
+        if (request.method === 'PUT') {
+          const {section,revision,value}=await readJSONRequest(request);
+          if ((personalUI[section]?.revision ?? 0)!==revision) { response.writeHead(409); response.end(); return; }
+          personalUI[section]={revision:revision+1,value};
+        }
+        jsonResponse(response,{ok:true,data:personalUI}); return;
+      }
       const pluginRequest = requestURL.pathname.startsWith('/_redevplugin/api/plugins');
       const pluginPayload = pluginRequest && request.method === 'POST' ? await readJSONRequest(request) : null;
       if (pluginRequest) pluginRequests.push({ method: request.method, path: requestURL.pathname, payload: pluginPayload });

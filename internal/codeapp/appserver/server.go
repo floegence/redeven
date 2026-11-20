@@ -68,6 +68,7 @@ import (
 const flowerHistoryRequestMaxBytes = 64 << 10
 
 type Options struct {
+	ThemeCommandRuntime  func(string) (string, string, error)
 	ChatGPT              *chatgpt.Client
 	Logger               *slog.Logger
 	ListenAddr           string
@@ -253,6 +254,8 @@ type Server struct {
 	log                    *slog.Logger
 	lifecycleMu            sync.Mutex
 	storageMu              sync.Mutex
+	personalUIMu           sync.Mutex
+	themeCommandRuntime    func(string) (string, string, error)
 	storageInspector       *storagecontract.Inspector
 	deviceStorageInspector *storagecontract.Inspector
 	stateRoot              string
@@ -494,6 +497,7 @@ func New(opts Options) (*Server, error) {
 		endPluginSession:      opts.EndPluginSession,
 		configPath:            strings.TrimSpace(opts.ConfigPath),
 		stateDir:              stateDir,
+		themeCommandRuntime:   opts.ThemeCommandRuntime,
 		stateRoot:             opts.StateRoot,
 		localPermissionPolicy: localPermissionPolicy,
 		secrets:               secrets,
@@ -2784,6 +2788,10 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g.handleDirectoryFavoritesAPI(w, r) {
+		return
+	}
+	if r.URL.Path == personalUIPath {
+		g.handlePersonalUI(w, r)
 		return
 	}
 	if g.handleNotesAPI(w, r) {

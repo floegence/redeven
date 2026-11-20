@@ -58,6 +58,7 @@ var locations = []struct{ id, path, kind, backup string }{
 	{"automation", "apps/automation", "persistent", "environment"},
 	{"tessiven", "apps/tessiven", "persistent", "environment"},
 	{"workbench", "apps/workbench", "persistent", "environment"},
+	{"personal-ui", "apps/personal-ui", "persistent", "environment"},
 	{"terminal", "apps/terminal", "persistent", "environment"},
 	{"favorites", "apps/filesystem", "persistent", "environment"},
 	{"read_state", "apps/appserver", "persistent", "environment"},

@@ -1,7 +1,7 @@
 import { FILE_PREVIEW_WINDOW } from '../../../../../desktop/src/shared/filePreviewWindowRoute';
 import { themeStudioPresets, setThemeStudioEntries } from '../../../../settings_ui/src/themeStudio';
 import { redevenShellPresets } from '../../../../../desktop/src/shared/appearanceFields';
-import { observeBrowserThemeLibrary } from './services/browserThemeLibrary';
+import { personalValue } from './services/personalUI';
 import { InterfaceTypographyProvider, desktopTypographyKey } from '../../../../settings_ui/src/interfaceTypography';
 import { resolveUIStorage } from './services/uiStorage';
 import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
@@ -20,14 +20,13 @@ import {
   useTheme,
   WidgetRegistryProvider,
 } from '@floegence/floe-webapp-core';
-import { batch, createMemo, onCleanup, onMount, Show } from 'solid-js';
+import { batch, createEffect, createMemo, on, onCleanup, onMount, Show } from 'solid-js';
 import { CommandPalette } from '@floegence/floe-webapp-core/ui';
 import { ProtocolProvider } from '@floegence/floe-webapp-protocol';
 import { EnvAppShell } from './EnvAppShell';
 import { redevenV1Contract } from './protocol/redeven_v1';
 import { createUIStorageAdapter, isDesktopStateStorageAvailable } from './services/uiStorage';
 import {
-  createDesktopThemeStorageAdapter,
   desktopThemeBridge,
   type DesktopThemeSnapshot,
 } from './services/desktopTheme';
@@ -65,23 +64,19 @@ const persistenceBinding = resolveEnvAppStorageBinding({
 });
 
 function buildFloeConfig(t: I18nHelpers['t'], navigation: ActivityNavigation) {
-  const shellTheme = desktopThemeBridge();
+  const storage = createUIStorageAdapter();
+  const themeKeys = new Set(['theme','theme-shell-preset'].map(key => `${persistenceBinding.namespace}-${key}`));
 
   return {
     storage: {
       namespace: persistenceBinding.namespace,
-      adapter: createDesktopThemeStorageAdapter(
-        createUIStorageAdapter(),
-        persistenceBinding.namespace,
-        'theme',
-        shellTheme,
-      ),
+      adapter: {...storage, getItem:(key:string) => themeKeys.has(key) ? null : storage.getItem(key), setItem:(key:string,value:string) => { if (!themeKeys.has(key)) storage.setItem(key,value); }},
     },
     layout: { mobileQuery: desktopShellBridgeAvailable() ? 'not all' : REDEVEN_BROWSER_MOBILE_QUERY, sidebar: { persistActiveTab: false, defaultActiveTab: activityTargetID(navigation.initial) } },
     theme: {
       storageKey: 'theme',
       shellPresetStorageKey: 'theme-shell-preset',
-      defaultTheme: shellTheme?.getSnapshot().source ?? 'system',
+      defaultTheme: 'system',
       shellPresets: redevenShellPresets,
       additionalShellPresets: themeStudioPresets,
       defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS,
@@ -127,9 +122,17 @@ function desktopThemeSnapshotKey(snapshot: DesktopThemeSnapshot): string {
   ].join(':');
 }
 
-function DesktopThemeSync() {
+export function DesktopThemeSync() {
   const theme = useTheme();
   const shellTheme = desktopThemeBridge();
+  createEffect(on(() => personalValue('shell'), next => batch(() => {
+    requestWorkbenchRenderTransaction('theme');
+    setThemeStudioEntries(next.library);
+    theme.setShellPreset(next.light);
+    theme.setShellPreset(next.dark);
+    theme.setTheme(next.source);
+    void shellTheme?.projectEnvironment?.(next.source, {version:1,light:next.light,dark:next.dark,custom:next.library});
+  })));
 
   if (shellTheme) {
     let clearThemeSwitchingFrame: number | null = null;
@@ -192,20 +195,10 @@ function DesktopThemeSync() {
     };
 
     const applyShellTheme = (next: DesktopThemeSnapshot) => batch(() => {
-      setThemeStudioEntries(next.shellThemes.custom);
       const nextThemeSnapshotKey = desktopThemeSnapshotKey(next);
       if (nextThemeSnapshotKey !== lastThemeSnapshotKey) {
         lastThemeSnapshotKey = nextThemeSnapshotKey;
         markThemeSwitching();
-      }
-      if (theme.shellPresetForMode('light')?.name !== next.shellThemes.light) {
-        theme.setShellPreset(next.shellThemes.light);
-      }
-      if (theme.shellPresetForMode('dark')?.name !== next.shellThemes.dark) {
-        theme.setShellPreset(next.shellThemes.dark);
-      }
-      if (theme.theme() !== next.source) {
-        theme.setTheme(next.source);
       }
     });
     applyShellTheme(shellTheme.getSnapshot());
@@ -220,9 +213,6 @@ function DesktopThemeSync() {
 }
 
 function EnvAppProviders(props: { standaloneTessiven: boolean; standaloneFilePreview: boolean }) {
-  const desktop = desktopThemeBridge();
-  if (desktop) setThemeStudioEntries(desktop.getSnapshot().shellThemes.custom);
-  else onCleanup(observeBrowserThemeLibrary(persistenceBinding.namespace));
   const i18n = useI18n();
   const navigation = createActivityNavigation({ envID });
   const floeConfig = createMemo(() => buildFloeConfig(i18n.t, navigation));

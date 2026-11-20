@@ -52,6 +52,19 @@ function createStore(
 }
 
 describe('DesktopThemeState', () => {
+  it('projects independent environment windows without changing the welcome preference or the OS mode', () => {
+    const store=createStore('dark'), native=new FakeNativeTheme(), state=new DesktopThemeState(store,native);
+    const first=new FakeWindow() as unknown as import('electron').BrowserWindow;
+    const second=new FakeWindow() as unknown as import('electron').BrowserWindow;
+    state.registerWindow(first); state.registerWindow(second);
+    const selection={version:1,light:'mist',dark:'forest'};
+    state.projectEnvironment(first,'system',selection); state.projectEnvironment(second,'light',selection);
+    native.shouldUseDarkColors = true; native.emit('updated');
+    expect(state.windowSnapshot(first).activeShellTheme).toBe('forest');
+    expect(state.windowSnapshot(second).activeShellTheme).toBe('mist');
+    expect(state.getSnapshot().activeShellTheme).toBe('classic-dark');
+    expect(store.setRendererItem).not.toHaveBeenCalled();
+  });
   it('removes only the requested custom ID and commits its mode fallback with the library', () => {
     const store = createStore('system'), state = new DesktopThemeState(store, new FakeNativeTheme());
     state.setShellTheme('dark', 'forest');
@@ -107,7 +120,7 @@ describe('DesktopThemeState', () => {
     const state = new DesktopThemeState(store, nativeTheme, 'darwin');
     const snapshot = state.getSnapshot();
 
-    expect(nativeTheme.themeSource).toBe('dark');
+    expect(nativeTheme.themeSource).toBe('system');
     expect(snapshot).toEqual({
       source: 'dark',
       resolvedTheme: 'dark',
@@ -274,7 +287,7 @@ describe('DesktopThemeState', () => {
     const snapshot = state.setSource('dark');
 
     expect(store.rendererStorage.get(DESKTOP_THEME_SOURCE_STATE_KEY)).toBe('dark');
-    expect(nativeTheme.themeSource).toBe('dark');
+    expect(nativeTheme.themeSource).toBe('system');
     expect(snapshot.shellThemes).toEqual({ version: 1, light: 'mist', dark: 'ember' });
     expect(snapshot.activeShellTheme).toBe('ember');
     expect(win.setBackgroundColor).toHaveBeenCalledWith('#1d1115');

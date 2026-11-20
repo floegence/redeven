@@ -1,0 +1,97 @@
+package appserver
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"testing"
+	"testing/fstest"
+
+	"github.com/floegence/redeven/internal/session"
+)
+
+func TestPersonalUIStorage(t *testing.T) {
+	meta := session.Meta{NamespacePublicID: "ns", EndpointID: "env", UserPublicID: "owner", CanRead: true, CanWrite: true}
+	opts := Options{ConfigPath: writeTestConfigWithAI(t), Backend: &stubBackend{}, DistFS: fstest.MapFS{"env/index.html": {Data: []byte("env")}, "inject.js": {Data: []byte("inject")}}, ListenAddr: "127.0.0.1:0", ResolveSessionMeta: func(id string) (*session.Meta, bool) {
+		copied := meta
+		copied.ChannelID = id
+		return &copied, id == "personal"
+	}}
+	open := func() *Server {
+		srv, err := New(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return srv
+	}
+	srv := open()
+	request := func(method, body string, status int) string {
+		t.Helper()
+		req := httptest.NewRequest(method, "/_redeven_proxy/api/personal-ui", bytes.NewBufferString(body))
+		req.Header.Set("Origin", envOriginWithChannel("personal"))
+		out := httptest.NewRecorder()
+		srv.serveHTTP(out, req)
+		if out.Code != status {
+			t.Fatalf("%s: %d: %s", method, out.Code, out.Body.String())
+		}
+		return out.Body.String()
+	}
+	const update = `{"section":"activity","revision":0,"value":{"order":["terminal"],"hidden":[],"pins":["instance:one"]}}`
+	request("PUT", update, 200)
+	srv = open()
+	if !bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
+		t.Fatal("missing pin after restart")
+	}
+	request("PUT", update, 409)
+	request("PUT", `{"section":"terminal","revision":0,"value":null}`, 400)
+	if command := os.Getenv("REDEVEN_TEST_THEME_COMMAND"); command != "" {
+		node, err := exec.LookPath("node")
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.ThemeCommandRuntime = func(string) (string, string, error) { return node, command, nil }
+		for _, section := range []string{"shell", "terminal"} {
+			args := []string{command}
+			preset := "mist"
+			suffix := ".floe-theme.json"
+			if section == "terminal" {
+				args = append(args, "terminal")
+				preset = "dark"
+				suffix = ".terminal-theme.json"
+			}
+			file := t.TempDir() + "/theme" + suffix
+			if raw, err := exec.Command(node, append(args, "export", "--preset", preset, file)...).CombinedOutput(); err != nil {
+				t.Fatalf("export: %v %s", err, raw)
+			}
+			document, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const id = "custom-00000000-0000-4000-8000-000000000001"
+			value := map[string]any{"library": []any{map[string]any{"id": id, "document": json.RawMessage(document)}}}
+			if section == "shell" {
+				value["source"] = "system"
+				value["light"] = id
+				value["dark"] = "classic-dark"
+			} else {
+				value["selected"] = id
+			}
+			srv = open()
+			body, _ := json.Marshal(map[string]any{"section": section, "revision": 0, "value": value})
+			request("PUT", string(body), 200)
+			srv = open()
+			if !bytes.Contains([]byte(request("GET", "", 200)), []byte(id)) {
+				t.Fatal("lost custom theme")
+			}
+			request("PUT", `{"section":"`+section+`","revision":1,"value":{"library":[]}}`, 422)
+		}
+	}
+	meta.CanWrite = false
+	request("PUT", update, 403)
+	meta.UserPublicID = "other"
+	if bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
+		t.Fatal("foreign pin")
+	}
+}

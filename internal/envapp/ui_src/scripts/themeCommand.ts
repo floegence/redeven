@@ -4,7 +4,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { themeImportFilename } from '../src/ui/flower/themeImportRequest';
 import { PORTABLE_THEME_LIMIT, readPortableShellTheme } from '@floegence/floe-webapp-core/themes';
 import { exportRedevenPreset, redevenShellPresets } from '../../../../desktop/src/shared/appearanceFields';
-import { readRedevenTheme } from '../../../../desktop/src/shared/customShellThemes';
+import { readRedevenTheme, readThemeLibrary } from '../../../../desktop/src/shared/customShellThemes';
 import { themeAuthoringSchema } from '../../../../desktop/src/shared/themeAuthoringSchema';
 import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
 import { readTerminalTheme, terminalPresetDocument, terminalThemeSchema, terminalThemeSuffix } from '../src/ui/services/terminalThemeDocument';
@@ -26,6 +26,32 @@ async function readTheme(path: string, reader: (value: string) => ReturnType<typ
 }
 
 async function run(argv: string[]) {
+  if (argv.length === 2 && argv[0] === 'validate-library') {
+    const chunks: Buffer[] = [];
+    let length = 0;
+    for await (const chunk of process.stdin) {
+      length += chunk.length;
+      if (length > 15 * 1024 * 1024) throw new Error('Theme library too large');
+      chunks.push(chunk);
+    }
+    const state = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!Array.isArray(state.library) || state.library.length > 100) throw new Error('Invalid theme collection');
+    const shell = argv[1] === 'shell';
+    const keys = shell ? ['source', 'light', 'dark', 'library'] : ['selected', 'library'];
+    if (Object.keys(state).some(key => !keys.includes(key))) throw new Error('Unknown library field');
+    const ids = new Set<string>();
+    for (const entry of state.library) {
+      if (!/^custom-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(entry.id) || ids.has(entry.id) || Object.keys(entry).some(key => key !== 'id' && key !== 'document')) throw new Error('Invalid theme entry');
+      ids.add(entry.id);
+      (shell ? readRedevenTheme : readTerminalTheme)(JSON.stringify(entry.document));
+    }
+    if (shell) {
+      const library = readThemeLibrary(state.library);
+      if (!['system','light','dark'].includes(state.source)) throw new Error('Invalid theme source');
+      for (const mode of ['light','dark'] as const) if (!library.some(entry => entry.id === state[mode] && entry.document.mode === mode) && !redevenShellPresets.some(preset => preset.name === state[mode] && preset.mode === mode)) throw new Error('Invalid shell theme selection');
+    } else if (argv[1] !== 'terminal' || (state.selected !== 'system' && !ids.has(state.selected) && !TERMINAL_THEME_DEFINITIONS.some(preset => preset.id === state.selected))) throw new Error('Invalid terminal selection');
+    return {status:'valid'};
+  }
   const terminal = argv[0] === 'terminal';
   const [command, ...args] = terminal ? argv.slice(1) : argv;
   const suffix = terminal ? terminalThemeSuffix : '.floe-theme.json';

@@ -60,10 +60,13 @@ export default function TerminalThemeStudio(props: {active:boolean; current:Term
       if (live && presentation() === admitted) open(doc);
     } catch { if (live && presentation() === admitted) setError(label('invalid')); }
   };
-  const save = () => {
-    if (!props.active || !valid()) return;
-    try { installTerminalTheme(draft(), editing()); close(); }
+  const [saving,setSaving] = createSignal(false);
+  const save = async () => {
+    if (!props.active || !valid() || saving()) return;
+    setSaving(true);
+    try { await installTerminalTheme(draft(), editing()); close(); }
     catch { setError(label('failed')); }
+    finally { setSaving(false); }
   };
   return <>
     <div class="terminal-palette-tools"><div>

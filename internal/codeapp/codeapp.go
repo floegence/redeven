@@ -54,6 +54,7 @@ const (
 )
 
 type Options struct {
+	ThemeCommandRuntime   func(string) (string, string, error)
 	PlatformHTTPTransport func() (http.RoundTripper, error)
 	Logger                *slog.Logger
 	StateDir              string
@@ -510,6 +511,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	automationController := &automation.Controller{Engine: &automation.Engine{Store: automationStore, Executor: &automationExecutor{provider: aiReady, store: automationStore, configPath: opts.ConfigPath, containers: containerResourceSvc}}, Report: func(err error) { logger.Warn("automation reconciliation failed", "error", err) }}
 	browserRuntime, _ := opts.ComputerUseExecutor.(*ai.ComputerUseRuntime)
 	appSrv, err := appserver.New(appserver.Options{
+		ThemeCommandRuntime:           opts.ThemeCommandRuntime,
 		StateRoot:                     stateRootAbs,
 		ChatGPT:                       chatGPT,
 		HostApplications:              hostApps,
