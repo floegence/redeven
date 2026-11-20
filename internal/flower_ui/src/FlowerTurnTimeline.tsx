@@ -2,6 +2,7 @@ import { FlowerTurnHeader } from './FlowerTurnHeader';
 import { createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerSequenceSubscriptions, createFlowerProcessSubscriptions } from './flowerPresentationSubscriptions';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { createStore } from 'solid-js/store';
 import { AlertCircle, AlertTriangle, CircleStop } from '@floegence/floe-webapp-core/icons';
 import type { FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { HistoryReadingGap } from './historyReadingWindow';
@@ -312,7 +313,13 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   onMount(() => { onCleanup(props.scroll.registerDestination(sequenceLayout.prepareDestination)); });
   const subscribeProcess = createFlowerProcessSubscriptions(processes);
   const subscribeContinuation = createFlowerMembershipSubscriptions(() => sequences().continuingEntries);
+  const [previewSlots, setPreviewSlot] = createStore<Record<string, HTMLSpanElement | undefined>>({});
   const sequenceContext = {
+    previewSlot: (key: string) => previewSlots[key],
+    bindPreview: (key: string, slot: HTMLSpanElement) => {
+      setPreviewSlot(key, slot);
+      onCleanup(() => { if (previewSlots[key] === slot) setPreviewSlot(key, undefined); });
+    },
     standaloneActive: createFlowerMembershipSubscriptions(() => sequences().standaloneActiveTools),
     demand: (group: FlowerToolSequence, expanded: boolean) => props.onSequenceDemand?.(group, expanded),
     ...sequenceLayout,

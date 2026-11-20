@@ -12977,6 +12977,17 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   display: grid; grid-template-columns: var(--flower-sequence-indent) minmax(0, 1fr) auto; align-items: center;
   min-height: var(--flower-sequence-row-height, 2rem); min-width: 0; padding-inline-end: 0.625rem;
 }
+.flower-tool-sequence-summary[data-live] { grid-template-columns: minmax(0, 1fr) auto; }
+.flower-sequence-heading-home, .flower-sequence-heading-part { display: contents; }
+.flower-tool-sequence-current, .flower-tool-sequence-preview {
+  display: flex; align-items: center; min-width: 0; overflow: hidden; gap: 0.42rem;
+}
+.flower-tool-sequence-current { padding-inline: 0.5rem; color: var(--foreground); }
+.flower-tool-sequence-preview { flex: 0 1 auto; }
+.flower-tool-sequence-preview:not(:only-child) { min-width: min(6rem, 100%); }
+.flower-tool-sequence-preview + .flower-tool-sequence-preview { border-inline-start: 1px solid var(--border); padding-inline-start: 0.5rem; }
+.flower-tool-sequence-preview .flower-activity-inline-title { order: 1; }
+.flower-tool-sequence-preview .flower-activity-inline-duration { display: inline; flex: none; order: 2; }
 .flower-tool-sequence-rail {
   position: absolute; inset-inline-start: calc((var(--flower-sequence-indent) - var(--flower-sequence-rail-width)) / 2);
   inset-block: var(--flower-sequence-row-height, 2rem) 0; width: var(--flower-sequence-rail-width); cursor: pointer;

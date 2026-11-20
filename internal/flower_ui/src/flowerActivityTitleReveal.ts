@@ -105,7 +105,7 @@ export function createFlowerActivityTitleReveal(options: {
     },
     reveal(key: string, node: HTMLElement, report: (revealing: boolean) => void): () => void {
       const pending = arrivals();
-      const trigger = node.closest<HTMLElement>('.flower-activity-inline-line, .flower-thinking-toggle') ?? node;
+      const trigger = node.closest<HTMLElement>('.flower-tool-sequence-preview, .flower-activity-inline-line, .flower-thinking-toggle') ?? node;
       const release = () => {
         // Preview promotion may bind the same call to a replacement node in
         // this update. Transfer its original timing instead of replaying it.

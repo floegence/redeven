@@ -1,4 +1,4 @@
-import { For, Show, createContext, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type Accessor, type JSX } from 'solid-js';
+import { For, Show, createContext, createEffect, createMemo, createRenderEffect, createSignal, onCleanup, onMount, untrack, useContext, type Accessor, type JSX } from 'solid-js';
 import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import type { FlowerTurnProcessCopy } from './copy';
 import type { FlowerToolSequence, FlowerToolSequenceMember } from './flowerToolSequences';
@@ -7,6 +7,8 @@ import type { createFlowerProcessSubscriptions } from './flowerPresentationSubsc
 import type { FlowerTurnDisclosurePolicy } from './flowerTurnPresentation';
 
 export const FlowerToolSequenceContext = createContext<Readonly<{
+  previewSlot: (key: string) => HTMLSpanElement | undefined;
+  bindPreview: (key: string, slot: HTMLSpanElement) => void;
   standaloneActive: (key: string) => Accessor<boolean | undefined>;
   subscribeProcess: ReturnType<typeof createFlowerProcessSubscriptions>;
   subscribe: (key: string) => Accessor<FlowerToolSequenceMember | undefined>;
@@ -22,6 +24,21 @@ export const FlowerToolSequenceContext = createContext<Readonly<{
 const StaticToolRow = createContext<Accessor<boolean>>(() => false);
 export const useStaticFlowerToolRow = () => useContext(StaticToolRow);
 
+const PreviewSlot = createContext<Accessor<HTMLSpanElement | undefined>>();
+
+export function FlowerSequenceHeadingPart(props: Readonly<{ children: JSX.Element }>) {
+  const slot = useContext(PreviewSlot);
+  if (!slot) return props.children;
+  const part = <span class="flower-sequence-heading-part">{props.children}</span> as HTMLSpanElement;
+  const home = <span class="flower-sequence-heading-home">{part}</span> as HTMLSpanElement;
+  createRenderEffect(() => {
+    const target = slot() ?? home;
+    if (part.parentElement !== target) target.append(part);
+  });
+  onCleanup(() => part.remove());
+  return home;
+}
+
 function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: boolean }>) {
   const context = useContext(FlowerToolSequenceContext)!;
   let button!: HTMLButtonElement;
@@ -35,6 +52,11 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
   const parts = createMemo(() => {
     const group = props.group, copy = context.copy();
     const warning = 'flower-tool-sequence-failures';
+    if (!props.expanded) {
+      const failed = group.failedCount || group.failedSubagentEventCount;
+      const status = group.uncertainCount ? copy.effectUncertain : failed ? copy.failedShort : group.countsComplete ? copy.completed : '';
+      return [{ text: copy.continuousTools, style: '' }, { text: status, style: group.uncertainCount || failed ? warning : '' }].filter(part => part.text);
+    }
     if (!group.countsComplete) return [{ text: copy.continuousTools, style: group.failedCount || group.uncertainCount || group.failedSubagentEventCount ? warning : '' }];
     return [
       { text: group.toolCount && copy.toolCalls(group.toolCount), style: '' },
@@ -45,14 +67,23 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
       { text: group.runningCount && copy.runningTools(group.runningCount), style: 'flower-tool-sequence-running' },
     ].filter(part => part.text);
   });
+  const live = () => !props.expanded && props.group.activeKeys.length > 0;
   return <div class="flower-tool-sequence-header"><button ref={button} type="button" class="flower-tool-sequence-toggle" data-flower-disclosure-trigger
     aria-expanded={props.expanded} data-flower-manual-open={props.expanded ? 'true' : undefined}
     aria-controls={props.group.nodeKeys.map(context.contentID).join(' ')}
-    aria-label={`${props.expanded ? context.copy().collapseTools : context.copy().expandTools}: ${parts().map(part => part.text).join(' · ')}`}
+    aria-label={live() ? undefined : `${props.expanded ? context.copy().collapseTools : context.copy().expandTools}: ${parts().map(part => part.text).join(' · ')}`}
     onClick={event => context.toggle(props.group, event.currentTarget)}>
     <Show when={props.expanded}><span class="flower-tool-sequence-rail" aria-hidden="true" title={context.copy().collapseTools} /></Show>
-    <span class="flower-tool-sequence-summary"><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
-      <span class="flower-tool-sequence-label"><For each={parts()}>{part => <span class={part.style}>{part.text}</span>}</For></span>
+    <span class="flower-tool-sequence-summary" data-live={live() || undefined}>
+      <Show when={live()} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
+        <span class="flower-tool-sequence-label"><For each={parts()}>{part => <span class={part.style}>{part.text}</span>}</For></span></>}>
+        <span class="flower-visually-hidden">{context.copy().expandTools}: </span>
+        <span class="flower-tool-sequence-current"><For each={props.group.activeKeys}>{(key, index) =>
+          <span class="flower-tool-sequence-preview" data-flower-sequence-preview={key} ref={slot => context.bindPreview(key, slot)}>
+            <span class="flower-visually-hidden">{index() > 0 ? ' · ' : ''}</span>
+          </span>
+        }</For></span>
+      </Show>
       <ChevronRight class="flower-tool-sequence-chevron" aria-hidden="true" />
     </span>
   </button></div>;
@@ -65,12 +96,11 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; childr
   const parent = createMemo(() => { const key = member()?.group.entryKeys[0]; return key ? context?.subscribeProcess(key) : undefined; });
   const expanded = createMemo(() => !member() || context!.expanded(member()!.group));
   const standalone = createMemo(() => context?.standaloneActive(props.nodeKey));
-  const singleActive = createMemo(() => !expanded() && member()?.group.singleActiveTool === true);
-  const staticTool = () => singleActive() && member()?.active === true || Boolean(standalone()?.());
-  const visible = createMemo(() => expanded() || member()?.active === true);
-  const [mounted, setMounted] = createSignal(untrack(visible));
+  const staticTool = () => Boolean(standalone()?.());
+  const needed = () => expanded() || member()?.active === true;
+  const [mounted, setMounted] = createSignal(untrack(needed));
   let slot!: HTMLDivElement, node!: HTMLDivElement, body!: HTMLDivElement;
-  createEffect(() => { if (visible()) setMounted(true); });
+  createEffect(() => { if (needed()) setMounted(true); });
   createEffect(() => {
     const value = member();
     if (!value?.first || !expanded()) return;
@@ -85,10 +115,10 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; childr
       classList={{ 'flower-activity-inline': Boolean(member()) }} data-flower-sequence={member()?.group.key}
       data-flower-sequence-start={member() && String(member()!.first)} data-flower-sequence-end={member() && String(member()!.last)}
       data-state={expanded() ? 'open' : 'closed'}>
-      <Show when={member()?.first && !singleActive()}><SequenceHeader group={member()!.group} expanded={expanded()} /></Show>
+      <Show when={member()?.first}><SequenceHeader group={member()!.group} expanded={expanded()} /></Show>
       <div class="flower-tool-sequence-body" ref={body}>
-        <div id={context?.contentID(props.nodeKey)} class="flower-tool-sequence-viewport" hidden={!visible()} inert={!visible()} aria-hidden={!visible() ? 'true' : undefined}>
-          <div class="flower-tool-sequence-content"><Show when={mounted()}><StaticToolRow.Provider value={staticTool}>{props.children}</StaticToolRow.Provider></Show></div>
+        <div id={context?.contentID(props.nodeKey)} class="flower-tool-sequence-viewport" hidden={!expanded()} inert={!expanded()} aria-hidden={!expanded() ? 'true' : undefined}>
+          <div class="flower-tool-sequence-content"><Show when={mounted()}><PreviewSlot.Provider value={() => context?.previewSlot(props.nodeKey)}><StaticToolRow.Provider value={staticTool}>{props.children}</StaticToolRow.Provider></PreviewSlot.Provider></Show></div>
         </div>
       </div>
     </div>

@@ -264,7 +264,7 @@ describe('Flower complete interaction subtree stability', () => {
         }
       },
     });
-    const icons = [...runtime.querySelectorAll('.flower-activity-inline-row-generating .flower-tool-icon')];
+    const icons = [...runtime.querySelectorAll('.flower-tool-sequence-preview .flower-tool-icon')];
     expect(icons).toHaveLength(2);
     expect(icons.every(icon => icon.getAnimations({ subtree: true }).length > 0)).toBe(true);
     disconnected.resolve();

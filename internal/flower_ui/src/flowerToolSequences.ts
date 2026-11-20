@@ -50,7 +50,7 @@ export type FlowerToolSequence = Readonly<{
   failedSubagentEventCount: number;
   subagentEventCount: number;
   runningCount: number;
-  singleActiveTool: boolean;
+  activeKeys: readonly string[];
 }>;
 export type FlowerToolSequenceMember = Readonly<{ group: FlowerToolSequence; first: boolean; last: boolean; active: boolean }>;
 export type FlowerToolSequenceProjection = Readonly<{
@@ -309,7 +309,7 @@ export function projectFlowerToolSequences(
       failedSubagentEventCount: subagentEvents.filter(node => node.failed).length,
       subagentEventCount: subagentEvents.length,
       runningCount: active.filter(node => node.kind === 'tool').length,
-      singleActiveTool: countsComplete && !missingEvents && active.length === 1 && active[0].kind === 'tool',
+      activeKeys: active.map(node => node.key),
     };
     if (prior && (Object.keys(group) as (keyof FlowerToolSequence)[]).every(key => {
       const value = group[key], old = prior[key];

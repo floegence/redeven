@@ -665,10 +665,11 @@ describe('continuous history navigation', () => {
     held.resolve();
     await waitFor(() => surface.querySelectorAll('[data-flower-row-message-id]').length === items.length, 5000);
     await new Promise(resolve => setTimeout(resolve, 300));
+    expect(toggle.textContent).toContain('100');
     toggle.click();
     expect(surface.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(expectedGroups);
     expect(surface.querySelector('.flower-tool-sequence-toggle')).toBe(toggle);
-    expect(toggle.textContent).toContain('100');
+    expect(toggle.textContent).not.toMatch(/\d/);
     expect(pages).toHaveBeenCalledTimes(5);
     expect(bodies).not.toHaveBeenCalled();
   });

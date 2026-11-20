@@ -94,7 +94,11 @@ async function mount(initial = [tool('history', 'success')], child = false, body
   } };
 }
 const row = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"]`)!;
-const title = (root: HTMLElement, id: string) => row(root, id)?.querySelector<HTMLElement>('.flower-activity-inline-title');
+const heading = (root: HTMLElement, source?: HTMLElement | null) => {
+  const key = source?.closest<HTMLElement>('[data-flower-tool-row-identity]')?.dataset.flowerToolRowIdentity;
+  return key ? root.querySelector<HTMLElement>(`[data-flower-sequence-preview="${CSS.escape(key)}"]`) ?? source : source;
+};
+const title = (root: HTMLElement, id: string) => heading(root, row(root, id))?.querySelector<HTMLElement>('.flower-activity-inline-title');
 const reveals = (node: HTMLElement) => node.getAnimations().filter(animation =>
   (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'clipPath' in frame));
 afterEach(async () => { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); });
@@ -115,12 +119,12 @@ it.each([false, true])('settles title and icon motion during shared manipulation
     push([initial, tool('first'), tool('during')]);
     await waitFor(() => Boolean(title(root, 'during')));
     expect(reveals(title(root, 'during')!)).toHaveLength(0);
-    expect(row(root, 'first').querySelector('.flower-tool-icon')!.getAnimations({ subtree: true })).toHaveLength(0);
+    expect(heading(root, row(root, 'first'))!.querySelector('.flower-tool-icon')!.getAnimations({ subtree: true })).toHaveLength(0);
     expect(title(root, 'during')!.textContent).toContain(titleText);
     releaseDrag();
     await new Promise(resolve => requestAnimationFrame(resolve));
     expect(reveals(first)).toHaveLength(0);
-    expect(row(root, 'first').querySelector('.flower-tool-icon')!.getAnimations({ subtree: true })).toHaveLength(0);
+    expect(heading(root, row(root, 'first'))!.querySelector('.flower-tool-icon')!.getAnimations({ subtree: true })).toHaveLength(0);
   } finally { releaseDrag(); releaseResize(); }
   await new Promise(resolve => requestAnimationFrame(resolve));
   expect(reveals(first)).toHaveLength(0);
@@ -135,6 +139,7 @@ it('settles expanded reasoning on drag while preserving manual reading through l
   const thinking: FlowerRuntimeCurrentItem = { id: 'reading', kind: 'thinking', text: 'Reasoning line.\n'.repeat(100),
     turn_id: 'turn', run_id: 'run', ordinal: 2, live: true };
   const { root, push } = await mount([history, thinking]);
+  root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!.click();
   const toggle = root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
   toggle.click();
   const viewport = root.querySelector<HTMLElement>('.flower-thinking-viewport')!;
@@ -207,7 +212,7 @@ it.each([[2, false], [24, false], [2, true], [24, true]] as const)('positions co
     if (label) {
       positions.push(viewport.scrollTop);
       if (viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 1) {
-        prematurePaint.push(Number(getComputedStyle(label.closest('.flower-activity-inline-line')!).opacity));
+        prematurePaint.push(Number(getComputedStyle(label.closest('.flower-tool-sequence-preview, .flower-activity-inline-line')!).opacity));
       }
     }
     if (label?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
@@ -229,13 +234,14 @@ it.each([[2, false], [24, false], [2, true], [24, true]] as const)('positions co
   } finally { cancelAnimationFrame(frame); }
 });
 
-it('retargets consecutive arrivals during motion and respects manual reading in the transcript', async () => {
-  const items = Array.from({ length: 24 }, (_, index) => tool(`history-${index}`));
+it('keeps parallel arrivals on one line and respects manual reading in the transcript', async () => {
+  const items = [{ id: 'intro', kind: 'assistant' as const, text: 'Earlier paragraph.\n\n'.repeat(60), turn_id: 'turn', run_id: 'run', ordinal: 0 }, ...Array.from({ length: 24 }, (_, index) => tool(`history-${index}`, 'success'))];
   const { root, push } = await mount(items);
   const sequence = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const initialTop = sequence.scrollTop;
   push([...items, tool('first')]);
-  await waitFor(() => sequence.scrollTop > initialTop && sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop > 1);
+  await waitFor(() => Boolean(title(root, 'first')));
+  expect(sequence.scrollTop).toBeCloseTo(initialTop, 0);
   push([...items, tool('first'), tool('second')]);
   await waitFor(() => Boolean(title(root, 'second')));
   await expect.poll(() => sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop).toBeLessThanOrEqual(1);
@@ -260,7 +266,7 @@ it('hides a quickly completed tool even during its arrival', async () => {
   push([...items, tool('fast', 'success')]);
   await waitFor(() => row(root, 'fast').dataset.flowerActivityStatus === 'success');
   expect(row(root, 'fast').getBoundingClientRect().height).toBe(0);
-  expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toBe('25 tool calls');
+  expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toBe('Consecutive tool callsCompleted');
 });
 
 it.each([false, true])('keeps web fetch titles revealing through routine current-view updates (child=%s)', async child => {
@@ -280,7 +286,7 @@ it.each([false, true])('keeps web fetch titles revealing through routine current
   expect(animations.every(Boolean)).toBe(true);
   animations.forEach(animation => animation.pause());
   push([...items, ...arrivals.map((item, index) => fetchTool(item.id, 50 + index))]);
-  await waitFor(() => Boolean(row(root, 'fetch-5').querySelector('.flower-activity-inline-duration')));
+  await waitFor(() => Boolean(heading(root, row(root, 'fetch-5'))?.querySelector('.flower-activity-inline-duration')));
   expect(animations.map(animation => animation.playState)).toEqual(arrivals.map(() => 'paused'));
   animations.forEach(animation => animation.finish());
 });
@@ -326,7 +332,7 @@ it('starts tool shimmer only after the complete title reveal', async () => {
 it('does not replay tools first received in the completed runtime snapshot', async () => {
   const { root, push } = await mount();
   push([tool('history', 'success'), tool('instant', 'success')], [], true);
-  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent === '2 tool calls');
+  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent === 'Consecutive tool callsCompleted');
   expect(title(root, 'instant')).toBeUndefined();
 });
 
@@ -392,7 +398,7 @@ it('shows new rows immediately at the tail when reduced motion is already enable
   await waitFor(() => Boolean(title(root, 'static')));
   await expect.poll(() => sequence.scrollHeight - sequence.clientHeight - sequence.scrollTop).toBeLessThanOrEqual(1);
   expect(reveals(title(root, 'static')!)).toHaveLength(0);
-  expect(getComputedStyle(title(root, 'static')!.closest('.flower-activity-inline-line')!).opacity).toBe('1');
+  expect(getComputedStyle(title(root, 'static')!.closest('.flower-tool-sequence-preview')!).opacity).toBe('1');
 });
 
 it('reveals fresh titles concurrently within 360ms while keeping full text, geometry and controls', async () => {
@@ -474,8 +480,8 @@ it('reveals a new thinking label and presents failures immediately', async () =>
   const { root, push } = await mount();
   push([tool('history', 'success'), { id: 'thinking', kind: 'thinking', text: 'Consider the results.',
     live: true, turn_id: 'turn', run_id: 'run', ordinal: 2 }, tool('failed', 'error')]);
-  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent?.includes('1 failed') === true);
-  const thinking = root.querySelector<HTMLElement>('.flower-thinking-toggle .flower-activity-inline-title')!;
+  await waitFor(() => root.querySelector('.flower-tool-sequence-preview')?.textContent?.includes('Thinking...') === true);
+  const thinking = root.querySelector<HTMLElement>('.flower-tool-sequence-preview .flower-activity-inline-title')!;
   expect(reveals(thinking)).toHaveLength(1);
   expect(thinking.hasAttribute('data-floe-progress-shimmer')).toBe(false);
   const animation = reveals(thinking)[0];
@@ -538,7 +544,7 @@ it('claims argument previews once when the same call becomes canonical', async (
     preview: { display_name: 'src/browser.ts', additions: 2 } };
   push([tool('history', 'success')], [preview]);
   await waitFor(() => Boolean(root.querySelector('[data-flower-tool-call-id="preview"]')));
-  const label = root.querySelector<HTMLElement>('[data-flower-tool-call-id="preview"] .flower-activity-inline-title')!;
+  const label = heading(root, root.querySelector<HTMLElement>('[data-flower-tool-call-id="preview"]'))!.querySelector<HTMLElement>('.flower-activity-inline-title')!;
   expect(reveals(label)).toHaveLength(1);
   const animation = reveals(label)[0];
   animation.pause();
@@ -556,8 +562,8 @@ it('finishes a thinking title even when thinking stops before its reveal', async
   const thinking: FlowerRuntimeCurrentItem = { id: 'brief-thinking', kind: 'thinking', text: 'Consider the results.',
     live: true, turn_id: 'turn', run_id: 'run', ordinal: 2 };
   push([tool('history', 'success'), thinking]);
-  await waitFor(() => Boolean(root.querySelector('.flower-thinking-toggle')));
-  const label = root.querySelector<HTMLElement>('.flower-thinking-toggle .flower-activity-inline-title')!;
+  await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-preview .flower-activity-inline-title')));
+  const label = root.querySelector<HTMLElement>('.flower-tool-sequence-preview .flower-activity-inline-title')!;
   const animation = reveals(label)[0];
   expect(animation).toBeDefined();
   animation.pause();

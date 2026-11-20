@@ -119,7 +119,7 @@ import { FlowerContextCompactionDivider } from './chat/FlowerContextCompactionDi
 import { compactionDividerDetail } from './chat/flowerContextPresentation';
 import { SubagentAvatar } from './SubagentAvatar';
 import { SubagentAvatarStack } from './SubagentAvatarStack';
-import { FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
+import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { FlowerTurnError } from './FlowerTurnError';
@@ -12434,17 +12434,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   );
 
   const argumentPreviewRow = (block: Accessor<FlowerToolCallPreviewBlock>) => {
-    const revealTitle = useFlowerActivityTitleReveal(() => flowerToolCallPreviewIdentity(block().call));
+    const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={block().call.name} running={livePresentationConfirmed()} reducedMotion={reducedMotionPreferred()} /></span>;
+    const Title = () => {
+      const reveal = useFlowerActivityTitleReveal(() => flowerToolCallPreviewIdentity(block().call));
+      return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={livePresentationConfirmed() && !reveal.revealing() ? 'text' : undefined}>
+        <span class="flower-activity-inline-title-verb">{historicalToolName(block().call.name ?? '') === 'goal_manage' ? copy().chat.goalTitle : historicalToolName(block().call.name ?? '') === 'file_apply_patch' ? copy().chat.toolActivity.patch : copy().chat.toolActivity.edit}</span>
+        <Show when={block().call.preview?.display_name}>{name => <span class="flower-activity-inline-title-target" title={name()}>{name()}</span>}</Show>
+      </span>;
+    };
     return (
       <div class="flower-activity-inline-row flower-activity-inline-row-generating" data-flower-tool-call-id={block().call.call_id} data-flower-argument-generation="true" data-flower-activity-active={livePresentationConfirmed() ? 'true' : undefined}>
         <div class="flower-activity-inline-line">
           <div class="flower-activity-inline-button flower-activity-inline-button-static">
-            <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={block().call.name} running={livePresentationConfirmed()} reducedMotion={reducedMotionPreferred()} /></span>
+            <FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
             <span class="flower-activity-inline-copy">
-              <span ref={revealTitle.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={livePresentationConfirmed() && !revealTitle.revealing() ? 'text' : undefined}>
-                <span class="flower-activity-inline-title-verb">{historicalToolName(block().call.name ?? '') === 'goal_manage' ? copy().chat.goalTitle : historicalToolName(block().call.name ?? '') === 'file_apply_patch' ? copy().chat.toolActivity.patch : copy().chat.toolActivity.edit}</span>
-                <Show when={block().call.preview?.display_name}>{(name) => <span class="flower-activity-inline-title-target" title={name()}>{name()}</span>}</Show>
-              </span>
+              <FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
               <Show when={historicalToolName(block().call.name ?? '') !== 'goal_manage'}><span class="flower-activity-inline-detail">{copy().chat.outputProgress.preparingChanges}</span></Show>
               {changeStats(() => block().call.preview ?? undefined, () => true)}
             </span>
@@ -12508,8 +12512,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         ? { kind: 'command', command }
         : presentation().title;
     });
-    const revealTitle = useFlowerActivityTitleReveal(disclosureKey,
-      () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state));
     const terminalDisclosure = createMemo(() => presentation().detailBlocks.some((block) => block.kind === 'terminal_output'));
     const detailKeys = createMemo(() => presentation().detailBlocks.map((block) => `${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`));
     const detailsByKey = createMemo(() => {
@@ -12649,13 +12651,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return formatActivityDuration(activityClockNow() - start);
     });
     // Keep the title and its arrival animation when results make the row expandable.
+    const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={item().tool_name} source={item().metadata?.source} webOperation={webOperation()} running={livePresentationConfirmed() && displayStatus() === 'running'} reducedMotion={reducedMotionPreferred()} /></span>;
+    const Title = () => {
+      const reveal = useFlowerActivityTitleReveal(disclosureKey, () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state));
+      return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle())}</span>;
+    };
+    const Duration = () => <Show when={duration()}>{value => <span class="flower-activity-inline-duration">{value()}</span>}</Show>;
     const activityRowContent = (
       <>
-        <span class="flower-activity-inline-icon">
-          <FlowerToolIcon toolName={item().tool_name} source={item().metadata?.source} webOperation={webOperation()} running={livePresentationConfirmed() && displayStatus() === 'running'} reducedMotion={reducedMotionPreferred()} />
-        </span>
+        <FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
         <div class="flower-activity-inline-copy">
-          <span ref={revealTitle.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !revealTitle.revealing() ? 'text' : undefined}>{activityTitle(displayTitle())}</span>
+          <FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
           <Show when={presentation().subagentThreadIDs?.length}>
             <span class="flower-activity-report-sources">
               <For each={presentation().subagentThreadIDs}>{threadID => {
@@ -12678,9 +12684,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
           {changeStats(() => item().argument_preview ?? presentation().changeStats, () => item().argument_preview !== undefined)}
         </div>
-        <Show when={duration()}>
-          {(value) => <span class="flower-activity-inline-duration">{value()}</span>}
-        </Show>
+        <FlowerSequenceHeadingPart><Duration /></FlowerSequenceHeadingPart>
         <Show when={expandable()}>
           <ChevronRight class="flower-activity-inline-chevron h-3.5 w-3.5" aria-hidden="true" />
         </Show>

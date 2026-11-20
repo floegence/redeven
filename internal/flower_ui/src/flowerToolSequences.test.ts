@@ -47,7 +47,9 @@ describe('consecutive tool presentation', () => {
   it('updates the visible members even when replacing one active call leaves all counts unchanged', () => {
     const first = projectFlowerToolSequences([tool('first', { status: 'running' }), tool('second')]);
     const next = projectFlowerToolSequences([tool('first'), tool('second', { status: 'running' })], undefined, [], first);
-    expect([...next.groups.values()]).toEqual([...first.groups.values()]);
+    const [before] = first.groups.values(), [after] = next.groups.values();
+    expect(after).toEqual({ ...before, activeKeys: [before.nodeKeys[1]] });
+    expect(before.activeKeys).toEqual([before.nodeKeys[0]]);
     expect([...first.members.values()].map(member => member.active)).toEqual([true, false]);
     expect([...next.members.values()].map(member => member.active)).toEqual([false, true]);
   });

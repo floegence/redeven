@@ -2,6 +2,7 @@ import type { Accessor, Component } from 'solid-js';
 import { Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { ChevronRight } from '@floegence/floe-webapp-core/icons';
 import { FlowerThinkingIcon } from './icons/FlowerThinkingIcon';
+import { FlowerSequenceHeadingPart } from './FlowerToolSequenceNode';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
 import { FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS } from './flowerScrollTail';
 import type { FlowerScrollTailController } from './flowerScrollTail';
@@ -64,7 +65,12 @@ export const FlowerThinkingDisclosure: Component<FlowerThinkingDisclosureProps> 
   onCleanup(() => props.bindElement?.(undefined));
   const contentID = `flower-thinking-content-${safeContentID(props.contentID)}`;
   const active = () => props.live() && props.liveConfirmed();
-  const revealTitle = useFlowerActivityTitleReveal(() => props.contentID);
+  const Heading = () => {
+    const reveal = useFlowerActivityTitleReveal(() => props.contentID);
+    return <><span class="flower-activity-inline-icon" data-flower-thinking-active={active()}><FlowerThinkingIcon /></span>
+      <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={active() && !reveal.revealing() ? 'text' : undefined}>{props.label()}</span>
+      <Show when={(!props.live() || active()) && props.elapsed?.()}><span class="flower-activity-inline-duration" title={props.elapsedTitle?.()}>{props.elapsed?.()}</span></Show></>;
+  };
   const collapse = () => {
     savedReadingTop = viewport?.scrollTop ?? savedReadingTop;
     cancelFollow();
@@ -137,11 +143,7 @@ export const FlowerThinkingDisclosure: Component<FlowerThinkingDisclosureProps> 
             aria-label={view() === 'expanded' ? props.collapseLabel() : props.expandLabel()}
             onClick={toggle}
           >
-            <span class="flower-activity-inline-icon"><FlowerThinkingIcon /></span>
-            <span ref={revealTitle.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={active() && !revealTitle.revealing() ? 'text' : undefined}>{props.label()}</span>
-            <Show when={(!props.live() || active()) && props.elapsed?.()}>
-              <span class="flower-activity-inline-duration" title={props.elapsedTitle?.()}>{props.elapsed?.()}</span>
-            </Show>
+            <FlowerSequenceHeadingPart><Heading /></FlowerSequenceHeadingPart>
             <ChevronRight class="flower-thinking-toggle-icon" aria-hidden="true" />
             <span class="flower-visually-hidden">
               {view() === 'expanded' ? props.collapseLabel() : props.expandLabel()}
