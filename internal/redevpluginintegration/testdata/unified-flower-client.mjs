@@ -2,7 +2,6 @@ import { PluginBridgeClient } from '@floegence/redevplugin-ui/plugin';
 import { createFlowerClient } from '@floegence/redevplugin-ui/agent-conversation';
 
 const bridge = new PluginBridgeClient({presentation: 'explicit'});
-const output = document.querySelector('output');
 try {
   await bridge.ready();
   bridge.present();
@@ -30,12 +29,7 @@ try {
     break;
   }
   await reopened.close();
-  // A result-only business integration uses the same SDK without any view.
-  const privateThread = await flower.threads.create({lifetime: 'temporary'});
-  const business = await (await privateThread.send('Summarize the private request')).result();
-  if (business.status !== 'completed') throw new Error(business.status);
-  output.textContent = business.text;
-  await privateThread.close();
+  document.querySelector('output').textContent = 'Conversation closed';
 } catch (error) {
   document.querySelector('[role=alert]').textContent = String(error);
 }

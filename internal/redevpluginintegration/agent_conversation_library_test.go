@@ -43,7 +43,17 @@ func TestInstalledUnifiedFlowerConsumers(t *testing.T) {
 	defer cancel()
 	dir := t.TempDir()
 	ui := buildFlowerConsumer(t, ctx, dir, "--build-unified")
-	f := newInstalledConversationFixtureWith(t, config.AIProvider{ID: "fixture", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}, "test", installedConversationOptions{uiSource: []string{ui}, agents: "testdata/unified-flower-role", grants: []string{"agent.conversation.library.read", "agent.conversation.library.send"}})
+	model := config.AIProvider{ID: "fixture", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}
+	t.Run("business_without_library_access", func(t *testing.T) {
+		work := t.TempDir()
+		ui := buildFlowerConsumer(t, ctx, work, "--build-business")
+		f := newInstalledConversationFixtureWith(t, model, "test", installedConversationOptions{uiSource: []string{ui}, agents: "testdata/unified-flower-role"})
+		if _, err := f.service.CreateThread(ctx, f.meta, "Private native notes", "", "", ""); err != nil {
+			t.Fatal(err)
+		}
+		runInstalledFlowerConsumer(t, ctx, f, work, "--run-business", "")
+	})
+	f := newInstalledConversationFixtureWith(t, model, "test", installedConversationOptions{uiSource: []string{ui}, agents: "testdata/unified-flower-role", grants: []string{"agent.conversation.library.read", "agent.conversation.library.send"}})
 	native, err := f.service.CreateThread(ctx, f.meta, "Native notes", "", "", "")
 	if err != nil {
 		t.Fatal(err)

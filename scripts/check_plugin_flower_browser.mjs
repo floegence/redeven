@@ -8,11 +8,12 @@ import { expect } from '../internal/envapp/ui_src/node_modules/playwright/test.m
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [mode, destination, reportFile] = process.argv.slice(2);
-if (mode === '--build-unified') {
+if (mode === '--build-unified' || mode === '--build-business') {
+  const fixture = mode === '--build-unified' ? 'unified-flower-client.mjs' : 'flower-business-client.mjs';
   await mkdir(destination, { recursive: true });
   await writeFile(path.join(destination, 'index.html'), '<!doctype html><html lang="en"><title>Custom Flower client</title><ol></ol><output></output><p role="alert"></p><script type="module" src="./client.js"></script></html>');
-  await build({entryPoints: [path.join(root, 'internal/redevpluginintegration/testdata/unified-flower-client.mjs')], outfile: path.join(destination, 'client.js'), bundle: true, format: 'esm', platform: 'browser', nodePaths: [path.join(root, 'internal/envapp/ui_src/node_modules')]});
-} else if (mode === '--run-unified') {
+  await build({entryPoints: [path.join(root, 'internal/redevpluginintegration/testdata', fixture)], outfile: path.join(destination, 'client.js'), bundle: true, format: 'esm', platform: 'browser', nodePaths: [path.join(root, 'internal/envapp/ui_src/node_modules')]});
+} else if (mode === '--run-unified' || mode === '--run-business') {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -22,10 +23,14 @@ if (mode === '--build-unified') {
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('output').or(frame.locator('[role=alert]')).filter({hasText: /\S/})).toBeVisible({timeout: 60000});
     assert.equal(await frame.locator('[role=alert]').textContent(), '');
-    await expect(frame.locator('li')).toHaveText('Shared reply');
-    await expect(frame.locator('output')).toHaveText('Business result');
+    if (mode === '--run-unified') {
+      await expect(frame.locator('li')).toHaveText('Shared reply');
+      await expect(frame.locator('output')).toHaveText('Conversation closed');
+      await writeFile(reportFile, JSON.stringify({sharedItem: await frame.locator('li').getAttribute('data-item'), nativeItem: await frame.locator('li').getAttribute('data-native')}));
+    } else {
+      await expect(frame.locator('output')).toHaveText('Business result');
+    }
     assert.deepEqual(errors, []);
-    await writeFile(reportFile, JSON.stringify({sharedItem: await frame.locator('li').getAttribute('data-item'), nativeItem: await frame.locator('li').getAttribute('data-native')}));
   } finally { await browser.close(); }
 } else if (mode === '--build-plugin') {
   await mkdir(destination, { recursive: true });
