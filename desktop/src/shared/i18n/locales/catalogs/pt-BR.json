@@ -1902,7 +1902,6 @@
       "uploaded": "Enviado por você",
       "search": "Pesquisar arquivos",
       "filter": "Origem do arquivo",
-      "workingDescription": "Rascunhos e arquivos intermediários criados durante esta tarefa.",
       "workingEmpty": "Nenhum arquivo temporário.",
       "emptyHint": "Seus uploads e os arquivos entregues pelo Flower aparecem aqui.",
       "noResults": "Nenhum arquivo correspondente",

@@ -316,6 +316,7 @@ it('bounds the temporary directory and keeps compact rows, navigation and storag
     const dialog = fileDialog();
     const viewport = dialog.querySelector<HTMLElement>('.flower-task-files-viewport')!;
     const toolbar = dialog.querySelector('.flower-task-files-toolbar')!;
+    expect(toolbar.nextElementSibling === viewport).toBe(true);
     const footer = dialog.querySelector('.flower-task-files-footer')!;
     viewport.scrollTop = 0;
     await page.screenshot({ element: page.getByRole('dialog', { name: copy.working }), path: `__screenshots__/temporary-directory-${width}.png` });

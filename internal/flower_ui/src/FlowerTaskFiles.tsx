@@ -141,7 +141,6 @@ export function FlowerTaskFiles(props: {
         </Show>
       </Show>
       <Show when={listing.data()?.state_in_workspace}><p class="flower-task-files-notice">{props.copy.warning}</p></Show>
-      <Show when={working()}><p class="flower-task-working-description">{props.copy.workingDescription}</p></Show>
       <div ref={setViewport} class="flower-task-files-viewport" data-floe-scroll-viewport role="region" aria-label={working() ? props.copy.working : props.copy.title}>
         <Show when={!working()} fallback={<section class="flower-task-working">
           <div class="flower-task-files-list">

@@ -6860,7 +6860,6 @@
       "uploaded": "你上传的文件",
       "search": "搜索文件",
       "filter": "文件来源",
-      "workingDescription": "任务执行时产生的草稿和中间文件。",
       "workingEmpty": "没有临时文件。",
       "emptyHint": "上传的文件和 Flower 交付的文件会显示在这里。",
       "noResults": "没有找到匹配的文件",

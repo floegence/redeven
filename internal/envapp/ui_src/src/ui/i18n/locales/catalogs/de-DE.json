@@ -6860,7 +6860,6 @@
       "uploaded": "Von dir hochgeladen",
       "search": "Dateien suchen",
       "filter": "Dateiquelle",
-      "workingDescription": "Entwürfe und Zwischendateien aus dieser Aufgabe.",
       "workingEmpty": "Keine temporären Dateien.",
       "emptyHint": "Ihre Uploads und die von Flower bereitgestellten Dateien erscheinen hier.",
       "noResults": "Keine passenden Dateien",

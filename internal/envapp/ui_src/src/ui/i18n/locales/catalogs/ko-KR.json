@@ -6860,7 +6860,6 @@
       "uploaded": "내가 업로드",
       "search": "파일 검색",
       "filter": "파일 출처",
-      "workingDescription": "작업 중 생성된 초안과 중간 파일입니다.",
       "workingEmpty": "임시 파일이 없습니다.",
       "emptyHint": "업로드한 파일과 Flower가 제공한 결과 파일이 표시됩니다.",
       "noResults": "일치하는 파일이 없습니다",

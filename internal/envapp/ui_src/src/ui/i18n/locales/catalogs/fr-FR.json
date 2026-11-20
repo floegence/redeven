@@ -6860,7 +6860,6 @@
       "uploaded": "Importé par vous",
       "search": "Rechercher des fichiers",
       "filter": "Origine du fichier",
-      "workingDescription": "Brouillons et fichiers intermédiaires créés pendant cette tâche.",
       "workingEmpty": "Aucun fichier temporaire.",
       "emptyHint": "Vos fichiers importés et ceux livrés par Flower apparaissent ici.",
       "noResults": "Aucun fichier correspondant",

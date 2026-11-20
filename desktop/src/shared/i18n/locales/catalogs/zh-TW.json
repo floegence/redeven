@@ -1902,7 +1902,6 @@
       "uploaded": "你上傳的檔案",
       "search": "搜尋檔案",
       "filter": "檔案來源",
-      "workingDescription": "執行任務時產生的草稿和中間檔案。",
       "workingEmpty": "沒有暫存檔案。",
       "emptyHint": "上傳的檔案與 Flower 交付的檔案會顯示在這裡。",
       "noResults": "找不到符合的檔案",

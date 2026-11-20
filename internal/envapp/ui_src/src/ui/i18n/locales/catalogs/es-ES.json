@@ -6860,7 +6860,6 @@
       "uploaded": "Subido por ti",
       "search": "Buscar archivos",
       "filter": "Origen del archivo",
-      "workingDescription": "Borradores y archivos intermedios creados durante esta tarea.",
       "workingEmpty": "No hay archivos temporales.",
       "emptyHint": "Aquí aparecen los archivos que subes y los que entrega Flower.",
       "noResults": "No hay archivos coincidentes",

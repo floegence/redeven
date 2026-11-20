@@ -1667,7 +1667,6 @@
     "filter": "File source",
     "source": "Show message",
     "working": "Temporary files",
-    "workingDescription": "Drafts and intermediate files created during this task.",
     "workingEmpty": "No temporary files.",
     "empty": "No files yet",
     "emptyHint": "Your uploads and files delivered by Flower will appear here.",

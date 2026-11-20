@@ -6860,7 +6860,6 @@
       "uploaded": "あなたがアップロード",
       "search": "ファイルを検索",
       "filter": "ファイルの出所",
-      "workingDescription": "タスクの実行中に作成された下書きや中間ファイルです。",
       "workingEmpty": "一時ファイルはありません。",
       "emptyHint": "アップロードしたファイルと Flower の成果物が表示されます。",
       "noResults": "一致するファイルがありません",
