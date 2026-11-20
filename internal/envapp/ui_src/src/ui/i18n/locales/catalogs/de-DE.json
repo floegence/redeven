@@ -6032,6 +6032,8 @@
       "queueTakeBackUnknown": "Die Nachricht ist wieder im Eingabefeld. Das Entfernen aus der Warteschlange konnte nicht bestätigt werden. Prüfe die Warteschlange vor dem Senden.",
       "contextIndicatorDistributionUnavailable": "Nach der nächsten Anfrage verfügbar",
       "inspectAndContinue": "Status prüfen und fortfahren",
+      "viewExecutionResult": "Ausführungsergebnis anzeigen",
+      "terminalExitUnconfirmed": "Der Prozess wurde beendet, aber das Werkzeugergebnis konnte in diesem Durchgang nicht bestätigt werden. Der Befehl wird nicht automatisch erneut ausgeführt.",
       "inspectAndContinuePrompt": "Der vorherige Durchgang wurde wegen unbestätigter Auswirkungen angehalten. Prüfe zuerst mit schreibgeschützten Werkzeugen den aktuellen Zustand und vorhandene Ergebnisse. Setze die restliche Aufgabe anhand dieser Erkenntnisse fort. Wiederhole frühere Aktionen nicht ungeprüft.",
       "runErrorProviderHistoryPreparationFailed": "Die lokale Prüfung des Gesprächsverlaufs ist fehlgeschlagen. Diese Anfrage wurde noch nicht an das Modell gesendet. Vorhandene Nachrichten bleiben erhalten. Die Details zeigen die Ursache.",
       "runErrorProviderHistoryCommitFailed": "Das Modell hat geantwortet, aber der Verlauf konnte für die Fortsetzung nicht gespeichert werden. Vorhandene Nachrichten bleiben erhalten. Die Details zeigen die Ursache.",

@@ -6032,6 +6032,8 @@
       "queueTakeBackUnknown": "Le message a été remis dans le champ de saisie, mais son retrait de la file n’a pas pu être confirmé. Vérifiez la file avant de l’envoyer.",
       "contextIndicatorDistributionUnavailable": "Disponible après la prochaine requête",
       "inspectAndContinue": "Vérifier et continuer",
+      "viewExecutionResult": "Afficher le résultat de l’exécution",
+      "terminalExitUnconfirmed": "Le processus est terminé, mais le résultat de l’outil n’a pas pu être confirmé pour ce tour. La commande ne sera pas relancée automatiquement.",
       "inspectAndContinuePrompt": "Le tour précédent s’est arrêté car les effets des actions ne sont pas confirmés. Vérifiez d’abord l’état actuel et les fichiers existants avec des outils en lecture seule, puis poursuivez le travail restant selon les preuves. Ne répétez pas aveuglément les actions précédentes.",
       "runErrorProviderHistoryPreparationFailed": "La vérification locale de l’historique a échoué. Cette demande n’a pas encore été envoyée au modèle. Les messages existants sont conservés. Ouvrez les détails pour connaître la cause.",
       "runErrorProviderHistoryCommitFailed": "Le modèle a répondu, mais l’historique nécessaire à la poursuite de la conversation n’a pas pu être enregistré. Les messages existants sont conservés. Ouvrez les détails pour connaître la cause.",

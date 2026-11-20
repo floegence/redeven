@@ -17,6 +17,8 @@ Enter/Send uses `SteerAck`: idle starts; active guides the same execution at the
 
 Reject missing/duplicate/invalid/conflicting IDs (only legacy RPC fills missing). Goals share outbox. Stage resources for the authorized root before empty-thread admission. Unknown effect outcomes cannot replay. Localize `floret_context_prefix_drift` with restoration and explicit Retry after canonical confirmation; retain results. Floret owns repair/history/work, not another product lifecycle.
 
+For an unconfirmed effect, **View execution result** reads the authorized turn failure without starting a turn. Show a terminal exit only when Floret identifies completed work for that exact unknown invocation and the terminal snapshot verifies the same process, tool, thread, turn and run. The exit code is a process fact, not confirmation of the tool result. Read output separately in bounded process pages; missing output never changes the exit or the turn outcome. **Inspect and continue** remains a separate explicit new request.
+
 ### Immediate send feedback
 
 Capture text/references/attachments before storage or HTTP and immediately render the pending row. One ordered outbox supports overlapping requests; each freezes identity/payload and consumes only its draft. Live confirmation releases the next request and overrides late receipt/error. Preserve one row/section identity through live/receipt/history, with staged preview and reserved image geometry. Applied steering needs no extra label; queued work belongs in dock.

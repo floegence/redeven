@@ -6032,6 +6032,8 @@
       "queueTakeBackUnknown": "A mensagem voltou ao campo de texto, mas não foi possível confirmar sua remoção da fila. Confira a fila antes de enviar.",
       "contextIndicatorDistributionUnavailable": "Disponível após a próxima solicitação",
       "inspectAndContinue": "Verificar e continuar",
+      "viewExecutionResult": "Ver resultado da execução",
+      "terminalExitUnconfirmed": "O processo terminou, mas não foi possível confirmar o resultado da ferramenta neste turno. O comando não será executado novamente de forma automática.",
       "inspectAndContinuePrompt": "O turno anterior parou porque os efeitos não foram confirmados. Primeiro verifique o estado atual e os arquivos existentes com ferramentas somente de leitura e continue o trabalho restante com base nas evidências. Não repita ações anteriores sem verificá-las.",
       "runErrorProviderHistoryPreparationFailed": "A validação local do histórico falhou. Esta solicitação ainda não foi enviada ao modelo. As mensagens existentes foram preservadas. Abra os detalhes para ver a causa.",
       "runErrorProviderHistoryCommitFailed": "O modelo respondeu, mas não foi possível salvar o histórico necessário para continuar a conversa. As mensagens existentes foram preservadas. Abra os detalhes para ver a causa.",

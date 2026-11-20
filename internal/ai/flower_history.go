@@ -13,6 +13,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -589,9 +590,15 @@ func (s *Service) GetFlowerTurnError(ctx context.Context, meta *session.Meta, th
 }
 
 type flowerPublicTurnError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-	Detail  string `json:"detail,omitempty"`
+	TerminalExits []flowerTerminalExit `json:"terminal_exits,omitempty"`
+	Code          string               `json:"code"`
+	Message       string               `json:"message"`
+	Detail        string               `json:"detail,omitempty"`
+}
+
+type flowerTerminalExit struct {
+	ProcessID string `json:"process_id"`
+	ExitCode  int    `json:"exit_code"`
 }
 
 func projectFlowerTurnError(failure *flruntime.ThreadTurnFailure, input flruntime.ThreadTurnFailureInput) *flowerPublicTurnError {
@@ -599,5 +606,23 @@ func projectFlowerTurnError(failure *flruntime.ThreadTurnFailure, input flruntim
 		return nil
 	}
 	code, message := projectFloretTurnFailure(failure, "floret_turn_failed")
-	return &flowerPublicTurnError{Code: code, Message: message, Detail: scopedFailureDetail(failure, input.ThreadID.String(), input.TurnID.String(), input.RunID.String())}
+	result := &flowerPublicTurnError{Code: code, Message: message, Detail: scopedFailureDetail(failure, input.ThreadID.String(), input.TurnID.String(), input.RunID.String())}
+	if failure.Code == flruntime.ThreadTurnFailureEffectOutcomeUnknown && failure.UnconfirmedEffects != nil {
+		for _, work := range failure.UnconfirmedEffects.CompletedWork {
+			if work.Inherited || work.ToolName != "terminal_exec" || work.State != "completed" || work.RunID != input.RunID || work.TurnID != input.TurnID || work.WorkID == "" || work.ToolCallID == "" {
+				continue
+			}
+			var snapshot terminalProcessSnapshot
+			if json.Unmarshal(work.Result, &snapshot) != nil || snapshot.ThreadID != input.ThreadID.String() || snapshot.RunID != input.RunID.String() || snapshot.TurnID != input.TurnID.String() || snapshot.ToolID != work.ToolCallID || snapshot.ToolName != work.ToolName || snapshot.ProcessID != work.WorkID || snapshot.EndedAtUnixMs <= 0 {
+				continue
+			}
+			success := snapshot.Status == terminalProcessStatusSuccess && snapshot.ExitCode == 0 && snapshot.Error == nil
+			commandFailed := snapshot.Status == terminalProcessStatusError && snapshot.Error != nil && snapshot.Error.Code == aitools.ErrorCodeCommandFailed && snapshot.ExitCode > 0
+			if !success && !commandFailed {
+				continue
+			}
+			result.TerminalExits = append(result.TerminalExits, flowerTerminalExit{ProcessID: work.WorkID, ExitCode: snapshot.ExitCode})
+		}
+	}
+	return result
 }

@@ -315,6 +315,7 @@ export type FlowerThreadStatus =
 export type FlowerTitleStatus = 'unset' | 'pending' | 'ready' | 'failed';
 
 export type FlowerThreadError = Readonly<{
+  terminal_exits?: readonly Readonly<{ process_id: string; exit_code: number }>[];
   detail?: string;
   message: string;
   code?: string;

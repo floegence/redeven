@@ -6032,6 +6032,8 @@
       "queueTakeBackUnknown": "訊息已放回輸入框，但尚未確認移出佇列，請檢查佇列後再傳送。",
       "contextIndicatorDistributionUnavailable": "下次請求後可用",
       "inspectAndContinue": "檢查狀態並繼續",
+      "viewExecutionResult": "檢視執行結果",
+      "terminalExitUnconfirmed": "程序已結束，但本輪未能確認工具結果。命令不會自動重新執行。",
       "inspectAndContinuePrompt": "上一輪因操作結果未確認而停止。請先使用唯讀工具檢查目前狀態和既有產物，再依據證據繼續剩餘工作。請勿盲目重複先前的操作。",
       "runErrorProviderHistoryPreparationFailed": "對話歷史未通過本機驗證，本次請求尚未傳送給模型。既有訊息仍會保留，請展開詳細資訊查看原因。",
       "runErrorProviderHistoryCommitFailed": "模型已傳回內容，但無法儲存供後續對話使用的歷史。既有訊息仍會保留，請展開詳細資訊查看原因。",

@@ -457,6 +457,8 @@ export type FlowerSurfaceCopy = Readonly<{
     diagram: DiagramLabels;
     media: FlowerMarkdownMediaCopy;
     inspectAndContinue: string;
+    viewExecutionResult: string;
+    terminalExitUnconfirmed: string;
     inspectAndContinuePrompt: string;
     restoredInputTitle: string;
     restoredInputDescription: string;
@@ -977,6 +979,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     diagram: diagramEnUS,
     media: markdownMediaEnUS,
     inspectAndContinue: 'Inspect and continue',
+    viewExecutionResult: 'View execution result',
+    terminalExitUnconfirmed: 'The process exited, but this turn could not confirm the tool result. The command will not run again automatically.',
     inspectAndContinuePrompt: 'The previous turn stopped with unconfirmed effects. First inspect current state and existing artifacts using read-only tools, then continue the remaining task from the evidence. Do not blindly repeat earlier actions.',
     restoredInputTitle: 'Input preserved after restore',
     restoredInputDescription: 'This input will not run automatically. Copy it into a new task to run it again.',

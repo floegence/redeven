@@ -122,7 +122,7 @@ import { SubagentAvatarStack } from './SubagentAvatarStack';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
-import { FlowerTurnError } from './FlowerTurnError';
+import { FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
 import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
@@ -9222,10 +9222,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
-  const historicalRunError = (threadID: string, turnID: string, runID: string) => <Show when={props.adapter.loadTurnError}><FlowerTurnError
+  const historicalRunError = (threadID: string, turnID: string, runID: string, executionResult = false) => <Show when={props.adapter.loadTurnError}><FlowerTurnError
     load={signal => props.adapter.loadTurnError!(threadID, turnID, runID, signal)} summary={presentRunError}
+    evidence={error => <Show when={error.code === 'floret_effect_outcome_unknown' && error.terminal_exits?.length}>
+      <p>{copy().chat.terminalExitUnconfirmed}</p>
+      <For each={error.terminal_exits}>{exit => <FlowerTerminalExit threadID={threadID} runID={runID} exit={exit} read={props.adapter.readTerminalProcess} copy={copy().chat} />}</For>
+    </Show>}
     loadingLabel={copy().chat.history.loading} failedLabel={copy().chat.history.failed} retryLabel={copy().taskFiles.retry}
-    detailsLabel={copy().chat.runErrorDetails} copyLabel={copy().chat.runErrorCopyDetails} copiedLabel={copy().chat.messageCopied}
+    detailsLabel={executionResult ? copy().chat.viewExecutionResult : copy().chat.runErrorDetails} copyLabel={copy().chat.runErrorCopyDetails} copiedLabel={copy().chat.messageCopied}
     closeLabel={copy().computer.close} onCopyError={cause => notifyThreadActionError(getErrorMessage(cause))} /></Show>;
   const runErrorNotice = (error: FlowerThreadSnapshot['error'], targetThread: Accessor<FlowerThreadSnapshot | null | undefined>) => {
     const code = trimString(error?.code);
@@ -9325,7 +9329,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           : copy().chat.retryReply}</Button>
     </Show>;
     const action = () => code === 'floret_effect_outcome_unknown' ? (
-      <Button size="sm" variant="ghost" disabled={inspectBlocked()} onClick={() => void inspectAndContinue()}>{copy().chat.inspectAndContinue}</Button>
+      <>
+        <Show when={props.adapter.loadTurnError && targetThread()?.current_execution?.turn_id && targetThread()?.current_execution?.run_id && JSON.stringify([targetThread()!.thread_id, targetThread()!.current_execution!.turn_id, targetThread()!.current_execution!.run_id])} keyed>{identity => {
+          const [threadID, turnID, runID] = JSON.parse(identity) as [string, string, string];
+          return historicalRunError(threadID, turnID, runID, true);
+        }}</Show>
+        <Button size="sm" variant="ghost" disabled={inspectBlocked()} onClick={() => void inspectAndContinue()}>{copy().chat.inspectAndContinue}</Button>
+      </>
     ) : correctionFailure ? (
       <>
         {retryAction()}

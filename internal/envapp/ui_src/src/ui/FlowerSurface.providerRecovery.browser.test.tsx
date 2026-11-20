@@ -12,6 +12,32 @@ const copy = DEFAULT_FLOWER_SURFACE_COPY;
 beforeEach(() => page.viewport(1100, 900));
 afterEach(() => vi.restoreAllMocks());
 
+it.each([390, 1100])('inspects a terminal exit without mutating the failed turn at width %s', async width => {
+  await page.viewport(width, 900);
+  const code = 'floret_effect_outcome_unknown';
+  const failed = thread({ status: 'failed', error: { code, message: 'Unconfirmed' } });
+  const loadTurnError = vi.fn(async () => ({ code, message: 'Unconfirmed', terminal_exits: [{ process_id: 'process', exit_code: 7 }] }));
+  const readTerminalProcess = vi.fn(async ({ after_seq }: { after_seq: number }) => ({ process_id: 'process', status: 'error', output: after_seq ? 'second page' : 'first page', first_seq: after_seq + 1, last_seq: after_seq + 1, latest_seq: 2, has_more: after_seq === 0 }));
+  const view = liveBootstrap(failed);
+  const base = { ...adapter(true), canMutate: false, listThreads: vi.fn(async () => [failed]), loadThread: vi.fn(async () => ({ ...view, thread: { ...failed, current_execution: { turn_id: 'turn-1', run_id: 'run-fixture', status: failed.status } }, current: { ...view.current!, run_id: 'run-fixture' } })), loadTurnError, readTerminalProcess };
+  renderSurfaceWithAdapterProps(base, { focusThreadRequest: { request_id: 'inspect-result', thread_id: failed.thread_id } });
+  const trigger = page.getByRole('button', { name: copy.chat.viewExecutionResult, exact: true });
+  await expect.element(trigger).toBeVisible();
+  expect(loadTurnError).not.toHaveBeenCalled(); expect(readTerminalProcess).not.toHaveBeenCalled();
+  await userEvent.click(trigger);
+  await expect.element(page.getByText('Exit code 7', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('first page', { exact: true })).toBeVisible();
+  expect(loadTurnError).toHaveBeenCalledWith('thread-1', 'turn-1', 'run-fixture', expect.any(AbortSignal));
+  await userEvent.click(page.getByRole('button', { name: copy.chat.toolActivity.outputNext }));
+  await expect.element(page.getByText('second page', { exact: true })).toBeVisible();
+  expect(readTerminalProcess).toHaveBeenLastCalledWith({ thread_id: 'thread-1', run_id: 'run-fixture', process_id: 'process', after_seq: 1 }, expect.any(AbortSignal));
+  readTerminalProcess.mockImplementationOnce(async () => ({ process_id: 'different', status: 'success', output: 'wrong process output', first_seq: 1, last_seq: 1, latest_seq: 1, has_more: false }));
+  await userEvent.click(page.getByRole('button', { name: copy.chat.toolActivity.outputPrevious }));
+  await expect.element(page.getByText(copy.chat.toolActivity.outputUnavailable, { exact: true })).toBeVisible();
+  expect(document.body.textContent).not.toContain('wrong process output');
+  expect(base.launchTurn).not.toHaveBeenCalled(); expect(base.retryThread).not.toHaveBeenCalled();
+});
+
 it.each([390, 1100])('shows immediate retry feedback through preflight and dispatch at width %s', async width => {
   await page.viewport(width, 900);
   const state = await mount({ code: 'provider_request_failed' });

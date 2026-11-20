@@ -13,6 +13,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/ai/threadstore"
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 )
 
 func TestFlowerCurrentEnvelopesUseThePublicProjection(t *testing.T) {
@@ -669,6 +670,60 @@ func TestFlowerHistoricalTurnErrorsUseAuthorizedPresentation(t *testing.T) {
 	raw, err := json.Marshal(got)
 	if err != nil || strings.Contains(string(raw), providerFailurePrefix) {
 		t.Fatalf("raw internal envelope exposed: %v", err)
+	}
+}
+
+func TestFlowerUnconfirmedTerminalExitEvidence(t *testing.T) {
+	input := flruntime.ThreadTurnFailureInput{ThreadID: "thread", TurnID: "turn", RunID: "run"}
+	for _, variant := range []string{"success", "command_failed", "cleanup_error", "wrong_thread", "wrong_turn", "wrong_run", "wrong_process", "wrong_call", "other_tool", "inherited", "bound", "no_end", "other_failure"} {
+		t.Run(variant, func(t *testing.T) {
+			work := flruntime.HostWork{WorkID: "process", TurnID: input.TurnID, RunID: input.RunID, ToolName: "terminal_exec", ToolCallID: "call", State: "completed", Notice: "private-notice"}
+			snapshot := terminalProcessSnapshot{ThreadID: "thread", TurnID: "turn", RunID: "run", ToolName: work.ToolName, ToolID: work.ToolCallID, ProcessID: work.WorkID, EndedAtUnixMs: 10, Status: terminalProcessStatusSuccess, Output: "private-output", Command: "private-command"}
+			failure := &flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureEffectOutcomeUnknown}
+			switch variant {
+			case "command_failed", "cleanup_error":
+				snapshot.Status, snapshot.ExitCode = terminalProcessStatusError, 7
+				snapshot.Error = &aitools.ToolError{Code: aitools.ErrorCodeCommandFailed}
+				if variant == "cleanup_error" {
+					snapshot.Error.Code = "CLEANUP_FAILED"
+				}
+			case "wrong_thread":
+				snapshot.ThreadID = "other"
+			case "wrong_turn":
+				work.TurnID = "other"
+			case "wrong_run":
+				work.RunID = "other"
+			case "wrong_process":
+				snapshot.ProcessID = "other"
+			case "wrong_call":
+				snapshot.ToolID = "other"
+			case "other_tool":
+				work.ToolName = "other"
+			case "inherited":
+				work.Inherited = true
+			case "bound":
+				work.State = "bound"
+			case "no_end":
+				snapshot.EndedAtUnixMs = 0
+			case "other_failure":
+				failure.Code = flruntime.ThreadTurnFailureStorage
+			}
+			var err error
+			work.Result, err = json.Marshal(snapshot)
+			if err != nil {
+				t.Fatal(err)
+			}
+			failure.UnconfirmedEffects = &flruntime.UnconfirmedEffectEvidence{CompletedWork: []flruntime.HostWork{work}}
+			result := projectFlowerTurnError(failure, input)
+			var expected []flowerTerminalExit
+			if variant == "success" || variant == "command_failed" {
+				expected = []flowerTerminalExit{{ProcessID: "process", ExitCode: snapshot.ExitCode}}
+			}
+			raw, err := json.Marshal(result)
+			if !reflect.DeepEqual(result.TerminalExits, expected) || err != nil || strings.Contains(string(raw), "private-") {
+				t.Fatalf("unexpected error presentation: %s, %v", raw, err)
+			}
+		})
 	}
 }
 

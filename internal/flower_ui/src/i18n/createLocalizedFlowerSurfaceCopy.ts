@@ -106,6 +106,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         close: t(i18n, k('chat.media.close')),
       },
       inspectAndContinue: t(i18n, k('chat.inspectAndContinue')),
+      viewExecutionResult: t(i18n, k('chat.viewExecutionResult')),
+      terminalExitUnconfirmed: t(i18n, k('chat.terminalExitUnconfirmed')),
       inspectAndContinuePrompt: t(i18n, k('chat.inspectAndContinuePrompt')),
       restoredInputTitle: t(i18n, k('chat.restoredInputTitle')),
       restoredInputDescription: t(i18n, k('chat.restoredInputDescription')),

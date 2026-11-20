@@ -56,6 +56,8 @@ export const flowerSurfaceEnUS = {
   chat: {
     history: {"label": "Conversation history", "older": "Earlier messages", "newer": "Newer messages", "latest": "Back to latest", "loading": "Loading…", "expand": "Show full content", "failed": "Could not load this content. Try again."},
     inspectAndContinue: "Inspect and continue",
+    viewExecutionResult: 'View execution result',
+    terminalExitUnconfirmed: 'The process exited, but this turn could not confirm the tool result. The command will not run again automatically.',
     inspectAndContinuePrompt: "The previous turn stopped with unconfirmed effects. First inspect current state and existing artifacts using read-only tools, then continue the remaining task from the evidence. Do not blindly repeat earlier actions.",
     diagram: diagramEnUS,
     media: markdownMediaEnUS,
