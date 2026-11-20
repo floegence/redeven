@@ -197,11 +197,12 @@ try {
   await expect(installedFrame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
   const installedID = await installedHost.getAttribute('data-plugin-instance-id');
   assert.ok(installedID);
-  const toolbarSettings = installedFrame.getByRole('button', { name: 'Flower for this plugin', exact: true });
+  const toolbarSettings = installedFrame.locator('.flower-chat-header-actions').getByRole('button', { name: 'Flower for this plugin', exact: true });
   const toolbarTools = installedFrame.getByRole('menuitem', { name: 'Tools', exact: true });
   const cancelPanel = page.getByRole('dialog').filter({ has: configurationPanel }).getByRole('button', { name: 'Cancel', exact: true });
   const beforeDismiss = writes.length;
   await toolbarSettings.click();
+  await expect(toolbarTools).toBeVisible();
   await expect(installedFrame.getByRole('menuitem', { name: 'Model', exact: true })).toHaveCount(0);
   await configurationAction('GET', toolbarTools);
   await cancelPanel.click();

@@ -15790,7 +15790,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     { id: 'subagents', visible: () => true, label: subagentHeaderLabel,
       icon: () => <FlowerSubagentIcon class="h-4 w-4" />,
       run: source => { subagentTriggerRef = source; openSubagents(); } },
-    { id: 'settings', visible: () => true, label: () => copy().chat.settingsLabel,
+    { id: 'settings', visible: () => props.modelManagement !== false, label: () => copy().chat.settingsLabel,
       icon: () => <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings },
   ];
   const conversationHeaderActions = createMemo<readonly FlowerConversationAction[]>(() => headerActionDefinitions
