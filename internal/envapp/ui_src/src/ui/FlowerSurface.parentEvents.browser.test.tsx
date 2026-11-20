@@ -79,6 +79,43 @@ it('aligns receipt reads to the displayed canonical interval instead of the defa
   expect(reading.missingIntervals()).toEqual([{ after: -Infinity, before: 3999 }, { after: 4101, before: Infinity }]);
 });
 
+it('uses the complete baseline for the same tail and reads again after reconnect', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const events = [1, 12, 14].map(ordinal => ({ ...event(`receipt-${ordinal}`, 'completed'), canonical_ordinal: ordinal }));
+  const baseline = { thread_id: 'parent', leaf_id: 'leaf', first_event_id: events[0].id, last_event_id: events.at(-1)!.id, events };
+  const read = vi.fn(async (_thread: string, query: { latest?: boolean; after_ordinal?: number; before_ordinal?: number }) => ({ ...baseline,
+    events: events.filter(value => value.canonical_ordinal > (query.after_ordinal ?? 0) && value.canonical_ordinal < (query.before_ordinal ?? Infinity)) }));
+  const [epoch, setEpoch] = createSignal(1);
+  let reading!: ReturnType<typeof createParentEventReading>;
+  const dispose = render(() => { reading = createParentEventReading({ threadID: 'parent', page: baseline, read,
+    get connectionEpoch() { return epoch(); }, interval: { first: 10, last: 20, hasAfter: false, leafID: 'leaf' } }); return null; }, host);
+  onTestFinished(() => { dispose(); host.remove(); });
+  await waitFor(() => reading.initialReady() && reading.events().length === 2);
+  expect(reading.events().map(item => item.id)).toEqual(['receipt-12', 'receipt-14']);
+  expect(read).not.toHaveBeenCalled();
+  setEpoch(2);
+  await waitFor(() => read.mock.calls.some(([, query]) => query.latest) && reading.initialReady());
+  expect(read.mock.calls.filter(([, query]) => query.latest)).toHaveLength(1);
+  expect(reading.events().map(item => item.id)).toEqual(['receipt-12', 'receipt-14']);
+});
+
+it.each(['different leaf', 'incomplete page', 'finite interval', 'disjoint spans'])('reads bounded receipt alignment for %s', async reason => {
+  const host = document.createElement('div'); document.body.append(host);
+  const events = [2, 4, 6].map(ordinal => ({ ...event(`receipt-${ordinal}`, 'completed'), canonical_ordinal: ordinal }));
+  const complete = { thread_id: 'parent', leaf_id: 'leaf', first_event_id: events[0].id, last_event_id: events.at(-1)!.id, events };
+  const page = reason === 'incomplete page' ? { ...complete, events: events.slice(0, 1), next_after_event_id: events[0].id } : complete;
+  const read = vi.fn(async (_thread: string, query: { after_ordinal?: number; before_ordinal?: number }) => ({ ...complete,
+    events: events.filter(value => value.canonical_ordinal > (query.after_ordinal ?? 0) && value.canonical_ordinal < (query.before_ordinal ?? Infinity)) }));
+  let reading!: ReturnType<typeof createParentEventReading>;
+  const dispose = render(() => { reading = createParentEventReading({ threadID: 'parent', page, read,
+    interval: { first: 1, last: 6, hasAfter: reason === 'finite interval', leafID: reason === 'different leaf' ? 'new-leaf' : 'leaf',
+      spans: reason === 'disjoint spans' ? [{ first: 1, last: 2 }, { first: 6, last: 6 }] : undefined } }); return null; }, host);
+  onTestFinished(() => { dispose(); host.remove(); });
+  await waitFor(() => read.mock.calls.length > 0 && reading.initialReady());
+  expect(reading.events().map(item => item.canonical_ordinal)).toEqual(reason === 'disjoint spans' ? [2, 6] : [2, 4, 6]);
+  expect(read).toHaveBeenCalledTimes(reason === 'disjoint spans' ? 2 : 1);
+});
+
 it('completes dense receipts only inside an explicitly expanded finite group', async () => {
   const host = document.createElement('div'); document.body.append(host);
   const all = Array.from({ length: 350 }, (_, index) => ({ ...event('dense-' + index, 'completed'), canonical_ordinal: index + 1 }));

@@ -7844,7 +7844,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         spans.push({ first: member.canonical, last: member.canonical });
       } else spans[spans.length - 1].last = member.canonical;
     }
-    return { first: members[0].canonical, last: members.at(-1)!.canonical, hasAfter: thread.history_window.has_after, spans };
+    return { first: members[0].canonical, last: members.at(-1)!.canonical, hasAfter: thread.history_window.has_after, leafID: thread.history_window.leaf_id, spans };
   };
   const selectedParentReadingInterval = createMemo(() => parentReadingInterval(selectedThread()));
   const childParentReadingInterval = createMemo(() => subagentDetailOpen() ? parentReadingInterval(subagentDetailThread()) : undefined);

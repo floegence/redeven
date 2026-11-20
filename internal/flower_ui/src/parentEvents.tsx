@@ -16,7 +16,7 @@ type ParentEventReader = (threadID: string, query: FlowerParentEventQuery, signa
 
 type EventReadRequest = Readonly<{ threadID: string; query: FlowerParentEventQuery;
   completionKey?: string; intervalQueries?: readonly FlowerParentEventQuery[]; replaceInterval?: boolean; tailFirst?: number }>;
-export type ParentEventReadingInterval = Readonly<{ first: number; last: number; hasAfter: boolean;
+export type ParentEventReadingInterval = Readonly<{ first: number; last: number; hasAfter: boolean; leafID?: string;
   spans?: readonly Readonly<{ first: number; last: number }>[]; revision?: number }>;
 type EventReadState = Readonly<
   { status: 'idle' } | { status: 'reading' | 'failed'; request: EventReadRequest; failure?: 'error' | 'timeout' }
@@ -96,11 +96,11 @@ export function createParentEventReading(props: Readonly<{
   // Repeated tail alignment must not download or reinstall the same receipts.
   const pagesByQuery = new Map<string, FlowerParentEventPage>();
   let pagesLeaf = '';
-  const readPage = async (reader: ParentEventReader, threadID: string, query: FlowerParentEventQuery, signal: AbortSignal) => {
+  const readPage = async (reader: ParentEventReader, threadID: string, query: FlowerParentEventQuery, signal: AbortSignal, baseline?: FlowerParentEventPage) => {
     const key = query.leaf_id ? JSON.stringify(query) : '';
     const cached = key && pagesByQuery.get(key);
     if (cached) { signal.throwIfAborted(); return cached; }
-    const page = validateParentEventPage(await recoverHistoryRead(() => withFlowerReadDeadline(
+    const page = validateParentEventPage(baseline ?? await recoverHistoryRead(() => withFlowerReadDeadline(
       readSignal => pageQueue.run(JSON.stringify([threadID, query]), readSignal, signal => reader(threadID, query, signal)), props.timeoutMessage ?? 'Event read timed out.', signal, 0), signal), threadID, query);
     signal.throwIfAborted();
     if (key && pagesLeaf === query.leaf_id) {
@@ -213,7 +213,7 @@ export function createParentEventReading(props: Readonly<{
       setCursor(next.length && next.at(-1)!.id !== page.last_event_id ? next.at(-1)!.id : '');
     });
   };
-  const read = async (request: EventReadRequest) => {
+  const read = async (request: EventReadRequest, baseline?: FlowerParentEventPage) => {
     const { replaceInterval, intervalQueries } = request;
     const reader = props.read;
     if (state().status === 'reading') return;
@@ -225,7 +225,7 @@ export function createParentEventReading(props: Readonly<{
     try {
       const pages: { page: FlowerParentEventPage; query: FlowerParentEventQuery }[] = [];
       for (const query of intervalQueries ?? [request.query]) {
-        const page = await readPage(reader, request.threadID, query, scope.signal);
+        const page = await readPage(reader, request.threadID, query, scope.signal, baseline);
         if (current !== generation) return;
         pages.push({ page, query });
       }
@@ -472,6 +472,7 @@ export function createParentEventReading(props: Readonly<{
         || !interval.hasAfter && range !== previousRange
         || untrack(retained).length === 0 && page.leaf_id !== requestedLeaf));
     const navigating = interval?.revision !== previousReadingRevision;
+    const freshPage = page !== previousPage && (!previousThread || epoch === previousEpoch && reader === previousReader);
     // Interval access reads the shared cache. Read confirmations and other
     // metadata can update that cache without changing any receipt source.
     // Preserve the accepted array so those notifications do not re-project
@@ -519,10 +520,14 @@ export function createParentEventReading(props: Readonly<{
           ...(index === spans.length - 1 && !interval!.hasAfter ? { latest: true }
             : { after_ordinal: span.first - 1, before_ordinal: span.last + 1 }),
           limit: Math.max(1, Math.floor(50 / spans.length)) }));
+        const completeTail = freshPage && queries.length === 1 && queries[0].latest && interval!.leafID === page!.leaf_id
+          && page!.thread_id === threadID && !page!.next_after_event_id && !page!.previous_before_event_id
+          && page!.events.length <= queries[0].limit! && page!.events[0]?.id === page!.first_event_id
+          && page!.events.at(-1)?.id === page!.last_event_id && page!.events.every(event => event.canonical_ordinal !== undefined);
         const request = { threadID, query: queries[0], replaceInterval: true, intervalQueries: queries,
           tailFirst: !interval!.hasAfter ? spans.at(-1)!.first : undefined };
         if (controller) pendingAlignment = request;
-        else { setState({ status: 'idle' }); void read(request); }
+        else { setState({ status: 'idle' }); void read(request, completeTail ? page : undefined); }
         return;
       }
       void refresh();
