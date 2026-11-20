@@ -9,5 +9,5 @@ export default function AutomationWorkflowExtensions(props: { id: string; ready:
   // The keyed host captures one owner for every request, including late saves.
   const adapter = flowerExtensionsAdapter((method, path, body) => fetchSessionJSON(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
     { canInteract: () => props.ready, canAdmin: () => props.admin }, `/_redeven_proxy/api/automation/workflows/${encodeURIComponent(props.id)}/extensions`);
-  return <FlowerExtensionsSurface embedded adapter={{ ...adapter, managedSkillsOnly: true }} i18n={extensionI18n(i18n.locale())}/>;
+  return <FlowerExtensionsSurface presentation="dialog" adapter={{ ...adapter, managedSkillsOnly: true }} i18n={extensionI18n(i18n.locale())}/>;
 }

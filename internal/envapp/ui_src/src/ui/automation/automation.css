@@ -682,6 +682,20 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   min-height: 42px;
 }
+.automation-extensions-dialog {
+  --catalog-gutter: clamp(14px, 2vw, 24px);
+  width: 100%; max-width: 60rem; height: min(42rem, 100%);
+  overflow: hidden;
+}
+.automation-extensions-dialog [data-floe-dialog-header] {
+  align-items: center; border-bottom: 0; padding: 16px var(--catalog-gutter) 10px;
+}
+.automation-extensions-dialog [data-floe-dialog-header] > div,
+.automation-extensions-heading > span { min-width: 0; }
+.automation-extensions-heading { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.4; letter-spacing: 0; }
+.automation-extensions-heading > svg { flex: none; color: var(--muted-foreground); }
+.automation-extensions-heading small { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: 12px; font-weight: 400; }
+.automation-extensions-dialog [data-floe-dialog-body] { scrollbar-gutter: auto; }
 .automation-editor,
 .automation-panel-content {
   padding: 22px 24px;

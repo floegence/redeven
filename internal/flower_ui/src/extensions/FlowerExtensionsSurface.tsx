@@ -8,7 +8,7 @@ import { MCPPanel } from './MCPPanel';
 import type { FlowerExtensionsAdapter } from './types';
 import './extensions.css';
 
-export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mcp' | 'plugins'; embedded?: boolean; active?: boolean; adapter: FlowerExtensionsAdapter; i18n: ExtensionI18n; onBack?: () => void; headerTrailingActions?: JSX.Element }) {
+export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mcp' | 'plugins'; presentation?: 'standalone' | 'embedded' | 'dialog'; active?: boolean; adapter: FlowerExtensionsAdapter; i18n: ExtensionI18n; onBack?: () => void; headerTrailingActions?: JSX.Element }) {
   const [tab, setTab] = createSignal<'skills' | 'mcp' | 'plugins'>(props.initialSection ?? 'skills');
   const [mcpVisited, setMCPVisited] = createSignal(props.initialSection === 'mcp');
   const [pluginsVisited, setPluginsVisited] = createSignal(props.initialSection === 'plugins');
@@ -23,8 +23,8 @@ export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mc
   return <FlowerExtensionsContext.Provider value={{ ...props.adapter, isPresented: section => props.active !== false && tab() === section, openPlugin: id => { setSelectedPlugin({ id }); select('plugins'); }, selectedPlugin, catalogRevision, catalogChanged: () => setCatalogRevision(value => value + 1), i18n: { t: (key, params) => props.i18n.t(key, params), tn: (key, count) => props.i18n.tn(key, count), dateTime: timestamp => props.i18n.dateTime(timestamp) } }}>
     {/* IMPORTANT: An embedded category delegates its title, close action, outer
         spacing and scrolling to Settings. Back only belongs to real navigation. */}
-    <div class="flower-extensions" data-presentation={props.embedded ? 'embedded' : 'standalone'} data-testid="flower-extensions">
-      <Show when={!props.embedded}>
+    <div class="flower-extensions" data-presentation={props.presentation ?? 'standalone'} data-testid="flower-extensions">
+      <Show when={!props.presentation || props.presentation === 'standalone'}>
       <header class="flower-extensions-header">
         <Show when={props.onBack}><Button size="icon" variant="ghost" icon={ChevronLeft} aria-label={props.i18n.t('back')} title={props.i18n.t('back')} onClick={props.onBack} /></Show>
         <h1>{props.i18n.t('title')}</h1>
@@ -36,8 +36,8 @@ export function FlowerExtensionsSurface(props: { initialSection?: 'skills' | 'mc
           items={tabs()}
           activeId={tab()} onChange={value => { if (value === 'skills' || value === 'mcp' || value === 'plugins') select(value); }}
           slotClassNames={{ indicator: 'flower-extensions-tab-indicator' }}
-          features={{ indicator: { mode: 'slider', thicknessPx: 2, colorToken: 'primary' }, containerBorder: true, scrollButtons: 'never' }} />
-        <Show when={props.embedded && props.headerTrailingActions}><div class="flower-extensions-header-actions">{props.headerTrailingActions}</div></Show>
+          features={{ indicator: { mode: 'slider', thicknessPx: 2, colorToken: 'primary' }, containerBorder: props.presentation !== 'dialog', scrollButtons: 'never' }} />
+        <Show when={props.presentation === 'embedded' && props.headerTrailingActions}><div class="flower-extensions-header-actions">{props.headerTrailingActions}</div></Show>
       </div>
       <div class="flower-extensions-content">
         <div role="tabpanel" id={`${id}-skills-panel`} aria-labelledby={`${id}-skills-tab`} hidden={tab() !== 'skills'} inert={tab() !== 'skills'}><SkillsSection /></div>

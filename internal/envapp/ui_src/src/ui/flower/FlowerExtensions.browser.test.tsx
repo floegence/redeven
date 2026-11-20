@@ -58,7 +58,7 @@ async function mount(width = 1280, dark = false, locale = 'en-US', empty = false
   setup?.(state.adapter);
   const [active, setActive] = createSignal(true);
   const onBack = vi.fn();
-  dispose = render(() => <FloeProvider config={{ theme: { storageKey: 'extensions-test-theme', defaultTheme: dark ? 'dark' : 'light' } }}><ThemeObserver /><FlowerExtensionsSurface embedded={embedded} active={active()} adapter={state.adapter} i18n={extensionI18n(locale)} onBack={onBack} /></FloeProvider>, host);
+  dispose = render(() => <FloeProvider config={{ theme: { storageKey: 'extensions-test-theme', defaultTheme: dark ? 'dark' : 'light' } }}><ThemeObserver /><FlowerExtensionsSurface presentation={embedded ? 'embedded' : 'standalone'} active={active()} adapter={state.adapter} i18n={extensionI18n(locale)} onBack={onBack} /></FloeProvider>, host);
   theme.setTheme(dark ? 'dark' : 'light');
   await expect.poll(() => document.documentElement.classList.contains('dark')).toBe(dark);
   await expect.poll(() => state.adapter.listSkills).toHaveBeenCalled();

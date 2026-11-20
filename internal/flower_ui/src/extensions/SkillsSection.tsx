@@ -3,7 +3,7 @@ import { Download, Plus, Refresh, Search, Wand } from '@floegence/floe-webapp-co
 import { Button, Input, Select, Checkbox } from '@floegence/floe-webapp-core/ui';
 import { ConfirmDialog, Dialog } from '@floegence/floe-webapp-core/ui';
 import { SettingsSection, FieldLabel } from './primitives';
-import { SkillsCatalogList } from './SkillsCatalogList';
+import { SkillsCatalogList, skillScope } from './SkillsCatalogList';
 import { useFlowerExtensions } from './context';
 import type { SkillCatalogEntry, SkillsCatalogResponse, SkillSourceItem, SkillGitHubValidateItem } from './types';
 const formatUnknownError = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -16,7 +16,7 @@ export function SkillsSection() {
   const [sourcesData, setSourcesData] = createSignal<Record<string, SkillSourceItem>>({});
   const [skillsError, setSkillsError] = createSignal<string | null>(null);
   const [skillQuery, setSkillQuery] = createSignal('');
-  const [skillScopeFilter, setSkillScopeFilter] = createSignal<'all' | 'user' | 'user_agents' | 'system'>('all');
+  const [skillScopeFilter, setSkillScopeFilter] = createSignal<'all' | 'user' | 'user_agents' | 'system_bundle'>('all');
   const [skillsReloading, setSkillsReloading] = createSignal(false);
   const [skillsLoading, setSkillsLoading] = createSignal(false);
   const [skillToggleSaving, setSkillToggleSaving] = createSignal<Record<string, boolean>>({});
@@ -38,7 +38,7 @@ export function SkillsSection() {
     const q = skillQuery().trim().toLowerCase();
     const scope = skillScopeFilter();
     return all.filter((s) => {
-      if (scope !== 'all' && s.scope !== scope) return false;
+      if (scope !== 'all' && skillScope(s.scope) !== scope) return false;
       if (q && !(s.name?.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q) || s.path?.toLowerCase().includes(q))) return false;
       return true;
     });
@@ -160,20 +160,19 @@ export function SkillsSection() {
         feedback={skillsCatalog() && skillsError() ? [{ id: 'catalog', severity: 'error', summary: skillsError()!, actions: <Button size="sm" variant="outline" disabled={!ctx.canInteract() || catalogBusy()} onClick={() => void refreshSkillsCatalog()}>{i18n.t('common.actions.retry')}</Button> }] : []}
         filters={<Show when={skillsCatalog()?.skills.length !== 0}>
             <div class="flower-extension-search">
-                <Search class="h-3.5 w-3.5" />
-                <Input value={skillQuery()} onInput={(e) => setSkillQuery(e.currentTarget.value)}
+                <Input leftIcon={<Search class="h-3.5 w-3.5" aria-hidden="true" />} value={skillQuery()} onInput={(e) => setSkillQuery(e.currentTarget.value)}
                   aria-label={i18n.t('skillsSettings.searchLabel')} placeholder={i18n.t('skillsSettings.searchPlaceholder')} size="sm" class="w-full" disabled={!ctx.canInteract()} />
             </div>
             <Show when={!ctx.managedSkillsOnly}><div class="flower-extension-filter">
-              <Select aria-label={i18n.t('skillsSettings.scopeLabel')} value={skillScopeFilter()} onChange={(v) => { if (v === 'all' || v === 'user' || v === 'user_agents' || v === 'system') setSkillScopeFilter(v); }}
+              <Select aria-label={i18n.t('skillsSettings.scopeLabel')} value={skillScopeFilter()} onChange={(v) => { if (v === 'all' || v === 'user' || v === 'user_agents' || v === 'system_bundle') setSkillScopeFilter(v); }}
                 disabled={!ctx.canInteract()}
-                options={[{ value: 'all', label: i18n.t('skillsSettings.scopeAll') }, { value: 'system', label: i18n.t('skillsSettings.source.systemBundle') }, { value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]}
+                options={[{ value: 'all', label: i18n.t('skillsSettings.scopeAll') }, { value: 'system_bundle', label: i18n.t('skillsSettings.source.systemBundle') }, { value: 'user', label: i18n.t('skillsSettings.scopeUserRedeven') }, { value: 'user_agents', label: i18n.t('skillsSettings.scopeUserAgents') }]}
                 class="w-full" />
             </div></Show>
         </Show>}
         actions={
           <>
-            <Button size="icon" variant="ghost" icon={Refresh} aria-label={i18n.t('skillsSettings.reload')}
+            <Button size="icon" variant="ghost" icon={Refresh} aria-label={i18n.t('skillsSettings.reload')} title={i18n.t('skillsSettings.reload')}
               onClick={() => void refreshSkillsCatalog(true)} loading={skillsReloading() || skillsLoading()} disabled={!ctx.canInteract() || catalogBusy()} />
             <Show when={!!skillsCatalog()?.skills.length}>
             <Button size="sm" variant="ghost" icon={Download} onClick={openInstallDialog} disabled={!ctx.canInteract() || !ctx.canAdmin()}>{i18n.t('skillsSettings.installFromGitHub')}</Button>

@@ -18,6 +18,6 @@ export default function PluginFlowerConnectionManager(props: { knownIDs: string[
     saveMCP: async (input: Parameters<typeof adapter.saveMCP>[0]) => { const catalog = await adapter.saveMCP(input); for (const server of catalog.servers) if (!known.has(server.id)) { known.add(server.id); props.onAdded(server.id); } return catalog; },
   }));
   return <Dialog open onOpenChange={open => { if (!open) props.onClose(); }} title={i18n.t('uiCopy.pluginFlower.manageConnections')} class="w-[min(52rem,calc(100%-1rem))] bg-background" footer={<button class="rounded-md border px-4 py-2" onClick={props.onClose}>{i18n.t('uiCopy.pluginFlower.backToSelection')}</button>}>
-    <FlowerExtensionsSurface embedded initialSection="mcp" adapter={context()} i18n={extensionI18n(i18n.locale())} />
+    <FlowerExtensionsSurface presentation="embedded" initialSection="mcp" adapter={context()} i18n={extensionI18n(i18n.locale())} />
   </Dialog>;
 }

@@ -53,7 +53,7 @@ const authorization = read('internal/envapp/ui_src/src/ui/pages/settings/Desktop
 assert.match(authorization, /useSettingsPresentation\('applications'\)/);
 assert.match(authorization, /if \(!canChange\(\)\) return/);
 // IMPORTANT: Category roots delegate closing to the host; domain refresh is scoped.
-assert.match(settings, /<FlowerExtensionsSurface embedded/);
+assert.match(settings, /<FlowerExtensionsSurface presentation="embedded"/);
 assert.doesNotMatch(settings, /onBack=\{\(\) => props\.session\.close/);
 // IMPORTANT: Plugin management is an independent feature, not configuration.
 // Only exact installed/author connection editors belong in Settings.

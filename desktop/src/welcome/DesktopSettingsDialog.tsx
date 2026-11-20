@@ -63,7 +63,7 @@ export function DesktopSettingsDialog(props: {
     const lifetime = new AbortController(); onCleanup(() => lifetime.abort());
     const adapter = props.createFlowerAdapter(lifetime.signal);
     return kind === 'ai' ? <FlowerSettingsPanel active={props.session.present() && props.available && target()?.section === 'ai' && (!target()?.resource || !!providerFocus())} adapter={adapter} copy={copy()} canEdit={props.available} providerFocusRequest={providerFocus()} onChanged={props.changed} onOpenComputer={() => props.session.open({ section: 'browser' })} />
-      : kind === 'extensions' ? <Show when={adapter.extensions}>{extensions => <FlowerExtensionsSurface embedded active={props.session.present() && target()?.section === 'extensions' && !target()?.resource && props.available} adapter={extensions()} i18n={copy().extensions} />}</Show>
+      : kind === 'extensions' ? <Show when={adapter.extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={props.session.present() && target()?.section === 'extensions' && !target()?.resource && props.available} adapter={extensions()} i18n={copy().extensions} />}</Show>
       : <FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser'} onOpenChange={open => { if (!open) props.session.close(); }} threadID="" adapter={adapter} copy={copy().computer} />;
   }}</Show>;
   const providerFocus = () => target()?.section === 'ai' ? settingsProviderFocus(target()?.resource, props.session.revision()) : undefined;

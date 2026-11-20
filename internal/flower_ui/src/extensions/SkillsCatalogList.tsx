@@ -6,13 +6,17 @@ import { useFlowerExtensions, type ExtensionI18n as I18nHelpers } from './contex
 import type { SkillCatalogEntry, SkillSourceItem } from './types';
 import { ExtensionIcon } from './ExtensionIcon';
 
-function skillScopeLabel(scope: string, i18n: I18nHelpers): string {
+export function skillScope(scope: string): string {
   const value = String(scope ?? '').trim().toLowerCase();
+  return value === 'system' ? 'system_bundle' : value;
+}
+
+function skillScopeLabel(scope: string, i18n: I18nHelpers): string {
+  const value = skillScope(scope);
   if (value === 'agent_plugin') return i18n.t('plugins');
-  if (value === 'system') return i18n.t('skillsSettings.source.systemBundle');
   if (value === 'user') return i18n.t('skillsSettings.scopeUserRedeven');
   if (value === 'user_agents') return i18n.t('skillsSettings.scopeUserAgents');
-  return value || i18n.t('skillsSettings.unknown');
+  return skillSourceLabel(value, i18n);
 }
 
 function skillSourceLabel(sourceType: string, i18n: I18nHelpers): string {

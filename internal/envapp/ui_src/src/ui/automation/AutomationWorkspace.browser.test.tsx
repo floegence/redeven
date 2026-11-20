@@ -1,6 +1,7 @@
 import "../../index.css";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
+import { FloeProvider } from '@floegence/floe-webapp-core';
 import { afterEach, expect, it, vi } from "vitest";
 import { page, commands, userEvent } from "vitest/browser";
 import { I18nProvider } from "../i18n";
@@ -28,6 +29,7 @@ declare module "vitest/browser" {
 import { GlobalFlowerContextMenu } from "../../../../../flower_ui/src/GlobalFlowerContextMenu";
 import { AutomationWorkspace } from "./AutomationWorkspace";
 import type { PublishedVersion } from "./AutomationVersions";
+import type { SkillCatalogEntry } from '../../../../../flower_ui/src/extensions/types';
 import { automationVersionMessages } from "./automationVersionMessages";
 import { AutomationRunCanvas } from "./AutomationRunCanvas";
 import { AutomationRunOutputs } from "./AutomationRunOutputs";
@@ -49,6 +51,7 @@ const state = vi.hoisted(() => ({
   revision: 1,
   schedule: undefined as Schedule | undefined,
   calls: [] as string[],
+  workflowSkills: [] as SkillCatalogEntry[],
   plugin: false,
   archived: false,
   createWait: undefined as Promise<void> | undefined,
@@ -106,7 +109,7 @@ vi.mock("../services/sessionHTTP", () => ({
     }
     if (path.endsWith("/extensions/tools")) return [];
     if (path.endsWith('/presentations')) return state.presentations;
-    if (path.endsWith('/extensions/skills')) return { catalog_version: 1, skills: [] };
+    if (path.endsWith('/extensions/skills')) return { catalog_version: 1, skills: state.workflowSkills };
     if (path.endsWith('/extensions/skills/sources')) return { items: [] };
     if (path.endsWith('/extensions/mcp')) return { servers: [] };
     if (path.endsWith('/extensions/agent-plugins')) return { items: [], operations: [], sources: [], revision: 1 };
@@ -313,6 +316,7 @@ afterEach(() => {
   state.revision = 1;
   state.schedule = undefined;
   state.calls = [];
+  state.workflowSkills = [];
   state.plugin = false;
   state.archived = false;
   state.creates = []; state.createWait = undefined; state.createError = false; state.flowerSurface = undefined;
@@ -935,6 +939,61 @@ it('opens all three extension catalogs for the current workflow only', async () 
   await dialog.getByRole('tab', { name: 'Plugins', exact: true }).click();
   await expect.poll(() => state.calls.filter(path => path.includes('/extensions/')).map(path => path.slice(path.indexOf('/workflows/'))).sort()).toEqual(expect.arrayContaining(['skills', 'mcp', 'agent-plugins'].map(area => `/workflows/flow/extensions/${area}`)));
   expect(state.calls.some(path => /^\/_redeven_proxy\/api\/ai\/(skills|mcp|agent-plugins)/.test(path))).toBe(false);
+});
+it.each([1440, 390])('keeps workflow extensions aligned and reachable at %s', async width => {
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  document.documentElement.classList.toggle('dark', width === 1440);
+  const names = ['redeven-automation-authoring', 'redeven-environment', 'redeven-plugin-authoring', 'redeven-tessiven'];
+  state.workflowSkills = Array.from({ length: 16 }, (_, index) => {
+    const name = names[index] ?? `research-skill-${index}`;
+    return { id: name, name, path: `/skills/${name}/SKILL.md`, description: 'Review the project and prepare a concise report for this workflow.', scope: 'system_bundle', enabled: true, effective: true };
+  });
+  await page.viewport(width, width === 390 ? 740 : 900);
+  host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%'; document.body.append(host);
+  dispose = render(() => <FloeProvider config={{ theme: { defaultTheme: width === 1440 ? 'dark' : 'light' } }}><I18nProvider><AutomationWorkspace ready canWrite canManageExtensions storageKey="acceptance" /></I18nProvider></FloeProvider>, host);
+  await page.getByRole('button', { name: /^Morning research/ }).click();
+  await page.getByRole('button', { name: automationText('zh-CN', 'settings'), exact: true }).click();
+  const launcher = page.getByRole('button', { name: '当前流程的扩展', exact: true });
+  await launcher.click();
+  const dialog = page.getByRole('dialog', { name: /^当前流程的扩展/ });
+  await expect.element(dialog.getByRole('heading', { name: names[0], exact: true })).toBeVisible();
+  await settleFloatingWindows();
+  const frame = dialog.element().getBoundingClientRect();
+  const list = dialog.element().querySelector('.flower-extension-list')!.getBoundingClientRect();
+  expect(frame.width).toBeGreaterThan(width === 390 ? 325 : 800);
+  expect(frame.left).toBeGreaterThanOrEqual(4);
+  expect(list.left - frame.left).toBeGreaterThanOrEqual(12);
+  expect(frame.right - list.right).toBeGreaterThanOrEqual(12);
+  await expect.element(dialog.getByText('系统内置', { exact: true }).first()).toBeVisible();
+  const search = dialog.getByRole('textbox', { name: '搜索' });
+  const create = dialog.getByRole('button', { name: '创建技能', exact: true });
+  const field = search.element().getBoundingClientRect();
+  const action = create.element().getBoundingClientRect();
+  expect(action.right).toBeLessThanOrEqual(frame.right - 10);
+  if (width > 390) expect(Math.abs((field.top + field.bottom - action.top - action.bottom) / 2)).toBeLessThan(2);
+  else expect(action.top).toBeGreaterThanOrEqual(field.bottom);
+  await page.screenshot({ path: `__screenshots__/workflow-extensions-zh-CN-${width}.png` });
+  const scroll = dialog.element().querySelector<HTMLElement>('.flower-extensions-content')!;
+  scroll.scrollTop = scroll.scrollHeight;
+  expect(scroll.scrollTop).toBeGreaterThan(100);
+  expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+  expect(dialog.getByRole('heading', { name: 'research-skill-15' }).element().getBoundingClientRect().bottom).toBeLessThanOrEqual(frame.bottom);
+  expect(Math.abs(search.element().getBoundingClientRect().top - field.top)).toBeLessThan(2);
+  await search.fill('tessiven');
+  await dialog.getByRole('tab', { name: 'MCP' }).click();
+  await dialog.getByRole('tab', { name: '插件' }).click();
+  expect(dialog.element().getBoundingClientRect().height).toBeCloseTo(frame.height, 0);
+  await dialog.getByRole('tab', { name: '技能' }).click();
+  await expect.element(search).toHaveValue('tessiven');
+  await create.click();
+  const nested = page.getByRole('dialog', { name: '创建技能', exact: true });
+  await expect.element(nested).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(nested).not.toBeInTheDocument();
+  await expect.element(search).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(launcher).toBeVisible();
+  await expect.element(launcher).toHaveFocus();
 });
 it("keeps the Flower draft when switching from a blank start to manual canvas editing", async () => {
   await mount(1200, true, false);

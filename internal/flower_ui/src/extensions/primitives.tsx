@@ -10,7 +10,7 @@ export function SettingsSection(props: { title: string; filters?: JSX.Element; e
   const { i18n } = useFlowerExtensions();
   let section: HTMLElement | undefined;
   return <section ref={section} class="flower-extension-section" aria-label={props.title} tabIndex={-1}>
-    <div class="flower-extension-toolbar">{props.filters}<div class="flower-extension-actions">{props.actions}<FeedbackIndicator label={props.title} closeLabel={i18n.t('common.actions.close')} entries={props.feedback ?? []} restoreFocus={() => section} /></div></div>
+    <div class="flower-extension-toolbar">{props.filters}<div class="flower-extension-actions">{props.actions}<FeedbackIndicator class="flower-extension-feedback" label={props.title} closeLabel={i18n.t('common.actions.close')} entries={props.feedback ?? []} restoreFocus={() => section} /></div></div>
     <Show when={props.error}><p role="alert" class="flower-extension-error">{props.error}</p></Show>
     {props.children}
   </section>;

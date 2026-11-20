@@ -344,6 +344,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const [openingRun, setOpeningRun] = createSignal("");
   let historyRequestSequence = 0;
   let historyList: HTMLDivElement | undefined;
+  let returningFromExtensions: string | undefined;
   const [run, setRun] = createSignal<Run>(),
     [error, setError] = createSignal(""),
     [busy, setBusy] = createSignal(false);
@@ -2278,13 +2279,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   onEdit={edit}
                   onModelSelected={() => setStarterSession(current => current && { ...current, explicitModel: true })}
                   onFlower={() => { if (!flowerDisabled()) { setInspector(""); void design(); } }} />
-                <Show when={!flow()?.plugin}><Button size="sm" variant="outline" disabled={!ready() || busy() || (!!starterSession() && !canEdit())} onClick={() => void action(async () => {
+                <Show when={!flow()?.plugin}><Button size="sm" variant="outline" ref={button => {
+                  if (returningFromExtensions && returningFromExtensions === flow()?.id) button.setAttribute('data-floe-autofocus', '');
+                  returningFromExtensions = undefined;
+                }} disabled={!ready() || busy() || (!!starterSession() && !canEdit())} onClick={() => void action(async () => {
                   const owner = starterSession() ? await save() : flow();
                   if (owner && flow()?.id === owner.id && !disposed) setPanel('extensions');
                 })}><Layers size={14}/>{automationStudioMessages[i18n.locale()].extensions}</Button></Show>
               </div>
             </Dialog>
-            <Show when={panel() === 'extensions' && !starterSession() && flow()?.id} keyed>{id => <Dialog open title={`${automationStudioMessages[i18n.locale()].extensions} · ${flow()?.definition.title}`} closeLabel={t('close')} onOpenChange={open => { if (!open) { setPanel(''); setInspector('workflow'); refreshExtensionTools(n => n+1); } }} class="w-[min(56rem,calc(100%-1rem))]" contentClass="automation-dialog-content">
+            <Show when={!starterSession() && flow()?.id} keyed>{id => <Dialog
+              open={panel() === 'extensions'} closeLabel={t('close')} escapeKeyPhase="bubble"
+              title={<span class="automation-extensions-heading"><Layers aria-hidden="true" size={20} /><span>
+                {automationStudioMessages[i18n.locale()].extensions}<small title={flow()?.definition.title}>{flow()?.definition.title}</small>
+              </span></span>}
+              onOpenChange={open => { if (!open) { returningFromExtensions = id; setPanel(''); setInspector('workflow'); refreshExtensionTools(n => n+1); } }}
+              class="automation-extensions-dialog" contentClass="automation-dialog-content">
               <WorkflowExtensions id={id} ready={ready()} admin={!!props.canManageExtensions && canEdit()}/>
             </Dialog>}</Show>
           </DialogPlacementProvider>
