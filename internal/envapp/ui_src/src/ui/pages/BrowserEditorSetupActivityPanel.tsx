@@ -7,6 +7,7 @@ import { type BrowserEditorSetupActivity } from '../services/browserEditorSetupA
 import type { BrowserEditorInstallMethod } from '../services/codeRuntimeApi';
 import { useI18n } from '../i18n';
 import { BrowserEditorInstallMethodSelector } from './BrowserEditorInstallMethodSelector';
+import './browser-editor-setup.css';
 import {
   BrowserEditorTransferEstimator,
   PROGRESS_TEXT_REFRESH_INTERVAL_MS,

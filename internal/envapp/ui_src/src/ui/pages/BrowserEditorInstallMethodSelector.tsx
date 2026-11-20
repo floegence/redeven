@@ -3,6 +3,7 @@ import { Cloud, Cpu } from '@floegence/floe-webapp-core/icons';
 
 import { useI18n } from '../i18n';
 import type { BrowserEditorInstallMethod } from '../services/codeRuntimeApi';
+import './browser-editor-setup.css';
 
 export type BrowserEditorInstallMethodSelectorProps = Readonly<{
   installMethod: BrowserEditorInstallMethod;
