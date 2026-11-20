@@ -264,9 +264,9 @@ export function createFlowerScrollTailController(
     anchor.top -= delta;
     for (const fallback of anchor.fallbacks ?? []) fallback.top -= delta;
   };
-  const acceptNativeReadingScroll = () => {
+  const acceptNativeReadingScroll = (sampledTop?: number) => {
     if (!node || !userScroll || !anchor?.reading) return;
-    const scrollTop = node.scrollTop;
+    const scrollTop = sampledTop ?? node.scrollTop;
     const delta = scrollTop - knownScrollTop;
     // Scroll and before-paint layout may arrive in either order. Consume native
     // movement before either updates the baseline, even when offscreen content
@@ -584,7 +584,8 @@ export function createFlowerScrollTailController(
   };
   const onScroll = () => {
     if (!node) return;
-    const externalDelta = node.scrollTop - knownScrollTop;
+    const scrollTop = node.scrollTop;
+    const externalDelta = scrollTop - knownScrollTop;
     // Animation writes already know the geometry. Avoid remeasuring and asking
     // the host to scan history on each intermediate frame; the final event
     // still publishes the settled viewport through the normal reading path.
@@ -593,22 +594,25 @@ export function createFlowerScrollTailController(
       return 'following' as const;
     }
     growthScrollEvent = false;
-    acceptNativeReadingScroll();
-    knownScrollTop = node.scrollTop;
+    acceptNativeReadingScroll(scrollTop);
+    knownScrollTop = scrollTop;
     measuredViewport = true;
+    const height = node.scrollHeight;
+    const viewportHeight = node.clientHeight;
+    const remaining = Math.max(0, height - readingTailSpace - viewportHeight) - scrollTop;
     let direction: 'before' | 'after' | undefined;
     const input = userScroll;
     if (input) {
-      const delta = node.scrollTop - input.top;
-      const sameLayout = input.height === node.scrollHeight && input.viewportHeight === node.clientHeight;
+      const delta = scrollTop - input.top;
+      const sameLayout = input.height === height && input.viewportHeight === viewportHeight;
       // Growth can race a real downward scroll. A non-contracting scroll range
       // cannot clamp the viewport forward, so it still proves user movement.
-      const rangeDidNotShrink = node.scrollHeight - node.clientHeight >= input.height - input.viewportHeight;
+      const rangeDidNotShrink = height - viewportHeight >= input.height - input.viewportHeight;
       const moved = delta !== 0 && (sameLayout || delta > 0 && rangeDidNotShrink);
-      const reachedPreviousBottom = node.scrollTop >= Math.max(0, input.height - input.viewportHeight) - 1;
-      input.top = node.scrollTop;
-      input.height = node.scrollHeight;
-      input.viewportHeight = node.clientHeight;
+      const reachedPreviousBottom = scrollTop >= Math.max(0, input.height - input.viewportHeight) - 1;
+      input.top = scrollTop;
+      input.height = height;
+      input.viewportHeight = viewportHeight;
       input.moved ||= moved;
       if (moved) {
         direction = delta < 0 ? 'before' : 'after';
@@ -616,7 +620,7 @@ export function createFlowerScrollTailController(
         const current = gesture();
         if (current) current.scrolled = true;
         if (delta < 0) stopFollowing();
-        if (delta > 0 && input.direction >= 0 && (Math.abs(distanceToLatest()) <= 1 || !readingTailSpace && reachedPreviousBottom)
+        if (delta > 0 && input.direction >= 0 && (Math.abs(remaining) <= 1 || !readingTailSpace && reachedPreviousBottom)
           && (options.canFollowLatest?.() ?? true)) {
           // Returning to the tail ends reading-anchor ownership. Otherwise
           // a stale anchor can manufacture trailing room during the next page.
@@ -629,15 +633,15 @@ export function createFlowerScrollTailController(
     }
     if (direction && !followingLatest() && !pendingHistoryWheel) captureReadingAnchor();
     else if (!input && externalDelta && anchor?.reading
-      && node.scrollHeight === knownScrollHeight && node.clientHeight === knownViewportHeight) {
+      && height === knownScrollHeight && viewportHeight === knownViewportHeight) {
       // Native focus/scrollIntoView and scrollbar movement can occur without a
       // wheel event. They establish a new reading position, unlike our writes.
       advanceReadingAnchor(externalDelta);
       if (!pendingHistoryWheel) captureReadingAnchor();
     }
-    if (readingTailSpace || node.scrollHeight !== knownScrollHeight || node.clientHeight !== knownViewportHeight) scheduleLayout();
+    if (readingTailSpace || height !== knownScrollHeight || viewportHeight !== knownViewportHeight) scheduleLayout();
     // Scroll events report geometry; only a verified user scroll may resume.
-    setNearBottom(isNearBottom());
+    setNearBottom(Math.abs(remaining) <= nearBottomThreshold);
     return direction;
   };
   const onWheel = (event: WheelEvent) => {

@@ -761,3 +761,21 @@ it('samples the native offset once before an unchanged tail layout', () => {
   expect(reads).toBe(1);
   controller.dispose();
 });
+
+it('reads each viewport metric once on a settled scroll event', () => {
+  const { controller } = createController();
+  const metrics = createViewport();
+  controller.bind(metrics.viewport);
+  controller.flushLayout();
+  const offset = vi.fn(metrics.scrollTop);
+  const extent = vi.fn(() => 500);
+  const height = vi.fn(() => 100);
+  Object.defineProperties(metrics.viewport, {
+    scrollTop: { get: offset, set: metrics.setScrollTop },
+    scrollHeight: { get: extent },
+    clientHeight: { get: height },
+  });
+  controller.onScroll();
+  for (const read of [offset, extent, height]) expect(read).toHaveBeenCalledTimes(1);
+  controller.dispose();
+});
