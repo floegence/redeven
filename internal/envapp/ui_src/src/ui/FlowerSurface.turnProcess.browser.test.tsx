@@ -675,10 +675,12 @@ describe('completed turn process disclosure', () => {
     const samples: { time: number; state: string | null; bottom: number; top: number; tail: number }[] = [];
     live.push(done);
     for (let i = 0; i < 30; i++) {
-      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-      const rect = final.getBoundingClientRect(); const bounds = viewport.getBoundingClientRect();
-      samples.push({ time: performance.now(), state: messageRow(root, 'progress').querySelector('.flower-turn-row-viewport')!.getAttribute('data-state'),
-        bottom: rect.bottom - bounds.top, top: rect.top - bounds.top, tail: parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0 });
+      await new Promise<void>(resolve => requestAnimationFrame(time => {
+        const rect = final.getBoundingClientRect(); const bounds = viewport.getBoundingClientRect();
+        samples.push({ time, state: messageRow(root, 'progress').querySelector('.flower-turn-row-viewport')!.getAttribute('data-state'),
+          bottom: rect.bottom - bounds.top, top: rect.top - bounds.top, tail: parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0 });
+        resolve();
+      }));
     }
     expect(message(root, 'final-a')).toBe(final);
     expect(samples.every(sample => sample.top >= 0 && sample.bottom <= viewport.clientHeight + 1 && sample.tail === 0), JSON.stringify(samples)).toBe(true);

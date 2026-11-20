@@ -6,6 +6,7 @@ vi.mock('./pages/HostApplicationsPresentation', () => ({ HostApplicationsPageSke
 import { Show, createContext, createEffect, createSignal, useContext } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { personalNavigationFixture } from '../test/personalNavigationFixture';
 import { buildFilePathFlowerTurnLauncherIntent, type AskFlowerPathContextTarget } from './utils/filePathAskFlower';
 
 const testDiffTarget = { repoRootPath: '/workspace', workspaceSection: 'unstaged' as const, path: 'demo.txt' };
@@ -685,9 +686,14 @@ vi.mock('./services/desktopShellBridge', () => ({
   performRuntimeMaintenanceActionInDesktopShell: vi.fn(async () => null),
   runtimeMaintenanceMethodUsesDesktop: () => false,
 }));
-vi.mock('./services/localApi', () => ({
+const personalNavigation = personalNavigationFixture();
+vi.mock('./services/personalUI', async importOriginal => {
+  const api = await importOriginal<typeof import('./services/personalUI')>();
+  return { ...api, bindPersonalUI: (scope: string, report: (error: unknown) => void) => api.bindPersonalUI(scope, report, personalNavigation.request) };
+});
+vi.mock('./services/localApi', async importOriginal => ({
+  ...await importOriginal<typeof import('./services/localApi')>(),
   fetchLocalApiJSON: vi.fn(async () => ({ scope_id: 'a'.repeat(64) })),
-  readApiJSONResponse: vi.fn(async () => ({ data: {}, headers: new Headers(), status: 200 })),
   getEnvAppAccessStatus: getEnvAppAccessStatusMock,
   uploadLocalApiFile: vi.fn(),
   unlockEnvAppAccess: vi.fn(async () => ({ unlocked: true, resume_token: 'resume123' })),
@@ -766,6 +772,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  personalNavigation.reset();
   requestAnimationFrameMock = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
     callback(0);
     return 1;

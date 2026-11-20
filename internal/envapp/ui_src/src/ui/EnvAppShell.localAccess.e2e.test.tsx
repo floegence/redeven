@@ -7,6 +7,7 @@ vi.mock('./pages/HostApplicationsPresentation', () => ({ HostApplicationsPageSke
 import { For, Show, Suspense, createContext, createEffect, createSignal, onCleanup, onMount, useContext, type JSX } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { personalNavigationFixture } from '../test/personalNavigationFixture';
 import { PluginPlatformRequestError, type PluginExecutionEventList, type PluginInspectedInstallOperation, type PluginRecoverySnapshot } from '@floegence/redevplugin-ui';
 import { EXAMPLE_PLUGIN_PACKAGE, exampleInspection } from './plugins/examplePluginPackage.test-fixture';
 import type { PluginInventoryProjection } from './plugins/pluginTypes';
@@ -1468,11 +1469,15 @@ vi.mock('./utils/askFlowerPath', () => ({
   resolveSuggestedWorkingDirAbsolute: () => '',
 }));
 vi.mock('./utils/windowNavigation', () => ({ reopenEnvironmentPage: vi.fn(), reloadCurrentPage: reloadCurrentPageMock }));
+const personalNavigation = personalNavigationFixture();
+vi.mock('./services/personalUI', async importOriginal => {
+  const api = await importOriginal<typeof import('./services/personalUI')>();
+  return { ...api, bindPersonalUI: (scope: string, report: (error: unknown) => void) => api.bindPersonalUI(scope, report, personalNavigation.request) };
+});
 vi.mock('./services/localApi', async importOriginal => ({
   ...await importOriginal<typeof import('./services/localApi')>(),
   fetchLocalApiJSON: (url: string, ...args: unknown[]) => url === '/_redeven_proxy/api/ui-cache-scope'
     ? cacheScopeMock() : fetchLocalApiJSONMock(url, ...args),
-  readApiJSONResponse: vi.fn(async () => ({ data: {}, headers: new Headers(), status: 200 })),
   localApiRequestCredentials: () => 'same-origin',
   getEnvAppAccessStatus: getEnvAppAccessStatusMock,
   uploadLocalApiFile: vi.fn(),
@@ -1620,6 +1625,7 @@ afterEach(() => {
 });
 
 beforeEach(async () => {
+  personalNavigation.reset();
   settingsPresenceState.holdExit = false; settingsPresenceState.finishExit = undefined;
   window.history.replaceState({}, '', '/');
   notificationErrorMock.mockReset();
@@ -3215,6 +3221,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(refreshSignals).toHaveLength(2);
       expect(refreshSignals[0]?.aborted).toBe(true);
       expect(String(refreshSignals[0]?.reason)).toContain('superseded');
+      await flushUntil(() => Boolean(host.querySelector('[data-activity-id="plugins"]')), 40);
       openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement | null));
       await flushUntil(() => Boolean(host.querySelector('[data-plugin-panel-tile="plugin-center"]')), 40);
       (host.querySelector('[data-plugin-panel-tile="plugin-center"]') as HTMLButtonElement | null)?.click();
@@ -4414,13 +4421,7 @@ describe('EnvAppShell environment entry affordances', () => {
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(projection);
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     const pinOrder = [projection.items[1].inventoryKey, projection.items[0].inventoryKey];
-    const restoredPins = JSON.stringify({
-      schemaVersion: 2,
-      activityInventoryKeys: pinOrder,
-      workbenchInventoryKeys: [],
-    });
-    window.localStorage.setItem('redeven.plugin-dock-pins:default', restoredPins);
-    window.localStorage.setItem('redeven.plugin-dock-pins:env_local', restoredPins);
+    personalNavigation.seed('activity', pinOrder);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -4457,7 +4458,7 @@ describe('EnvAppShell environment entry affordances', () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
-    window.localStorage.setItem('redeven.navigation-placement:env_local', JSON.stringify({ version: 1, activity: { hidden: [] } }));
+    personalNavigation.seed('activity', [], []);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -4486,13 +4487,7 @@ describe('EnvAppShell environment entry affordances', () => {
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'workbench');
     const pluginInventoryKey = 'instance:plugin_example_metrics';
-    const workbenchPins = JSON.stringify({
-      schemaVersion: 2,
-      activityInventoryKeys: [],
-      workbenchInventoryKeys: [pluginInventoryKey],
-    });
-    window.localStorage.setItem('redeven.plugin-dock-pins:default', workbenchPins);
-    window.localStorage.setItem('redeven.plugin-dock-pins:env_local', workbenchPins);
+    personalNavigation.seed('workbench', [pluginInventoryKey]);
     const popup = { focus: vi.fn() } as unknown as Window;
     const openWindow = vi.spyOn(window, 'open').mockReturnValue(allowed ? popup : null);
 
@@ -4692,9 +4687,7 @@ describe('EnvAppShell environment entry affordances', () => {
       const target = examplePluginProjection('enabled').items[0].defaultLaunchTarget!;
       navigation.commit({ kind: 'plugin', pluginInstanceID: target.pluginInstanceID, pluginID: target.pluginID, surfaceID: scenario === 'missing-surface' ? 'removed' : target.surfaceID });
       const stored = window.localStorage.getItem(navigation.key);
-      const pins = JSON.stringify({ schemaVersion: 2, activityInventoryKeys: scenario === 'unpinned' ? [] : ['instance:plugin_example_metrics'], workbenchInventoryKeys: [] });
-      window.localStorage.setItem('redeven.plugin-dock-pins:default', pins);
-      window.localStorage.setItem('redeven.plugin-dock-pins:env_local', pins);
+      personalNavigation.seed('activity', scenario === 'unpinned' ? [] : ['instance:plugin_example_metrics']);
       let resolve!: (value: any) => void;
       let reject!: (error: Error) => void;
       const inventory = new Promise((done, fail) => { resolve = done; reject = fail; });
@@ -4822,13 +4815,7 @@ describe('EnvAppShell environment entry affordances', () => {
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
-    const restoredPins = JSON.stringify({
-      schemaVersion: 2,
-      activityInventoryKeys: ['instance:plugin_example_metrics'],
-      workbenchInventoryKeys: [],
-    });
-    window.localStorage.setItem('redeven.plugin-dock-pins:default', restoredPins);
-    window.localStorage.setItem('redeven.plugin-dock-pins:env_local', restoredPins);
+    personalNavigation.seed('activity', ['instance:plugin_example_metrics']);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -4847,7 +4834,7 @@ describe('EnvAppShell environment entry affordances', () => {
         'instance:plugin_example_metrics',
         true,
       );
-      expect(JSON.parse(window.localStorage.getItem('redeven.plugin-dock-pins:env_local') ?? '{}').activityInventoryKeys)
+      expect(personalNavigation.pins('activity'))
         .toEqual(['instance:plugin_example_metrics']);
       await flushUntil(() => activityItemsState.items.some((item) => item.id === activityID), 60);
       expect(findActivityButton(host, activityID)).not.toBeNull();
@@ -4985,13 +4972,13 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => findActivityButton(host, activityID) !== null);
       expect(pluginPanelState.lastProps.open).toBe(true);
       expect(host.querySelector('[data-activity-plugin-surface-page]')).toBeNull();
-      expect(JSON.parse(window.localStorage.getItem('redeven.plugin-dock-pins:env_local') ?? '{}'))
-        .toMatchObject({ activityInventoryKeys: [inventoryKey], workbenchInventoryKeys: [] });
+      expect(personalNavigation.pins('activity')).toEqual([inventoryKey]);
+      expect(personalNavigation.pins('workbench')).toEqual([]);
       (document.querySelector('[data-plugin-center-market-action]') as HTMLButtonElement).click();
       await flushUntil(() => pluginCenterViewState.lastProps?.activityPinnedInventoryKeys?.includes(inventoryKey));
       await pluginCenterViewState.lastProps.onSetActivityPin(inventoryKey, false);
       await flushUntil(() => findActivityButton(host, activityID) === null);
-      expect(JSON.parse(window.localStorage.getItem('redeven.plugin-dock-pins:env_local') ?? '{}').activityInventoryKeys).toEqual([]);
+      expect(personalNavigation.pins('activity')).toEqual([]);
       openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(document.querySelector('[data-plugin-panel-tile]')));
       document.querySelector('[data-plugin-panel-tile]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
@@ -5006,13 +4993,7 @@ describe('EnvAppShell environment entry affordances', () => {
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
-    const restoredPins = JSON.stringify({
-      schemaVersion: 2,
-      activityInventoryKeys: ['instance:plugin_example_metrics'],
-      workbenchInventoryKeys: [],
-    });
-    window.localStorage.setItem('redeven.plugin-dock-pins:default', restoredPins);
-    window.localStorage.setItem('redeven.plugin-dock-pins:env_local', restoredPins);
+    personalNavigation.seed('activity', ['instance:plugin_example_metrics']);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -5031,7 +5012,7 @@ describe('EnvAppShell environment entry affordances', () => {
         'instance:plugin_example_metrics',
         true,
       );
-      expect(JSON.parse(window.localStorage.getItem('redeven.plugin-dock-pins:env_local') ?? '{}').activityInventoryKeys)
+      expect(personalNavigation.pins('activity'))
         .toEqual(['instance:plugin_example_metrics']);
       await flushUntil(() => activityItemsState.items.some((item) => item.id === activityID), 60);
       expect(findActivityButton(host, activityID)).not.toBeNull();
@@ -5046,7 +5027,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       expect(findActivityButton(host, activityID)).not.toBeNull();
       expect(host.querySelector('[data-activity-plugin-surface-page]')).not.toBeNull();
-      expect(JSON.parse(window.localStorage.getItem('redeven.plugin-dock-pins:env_local') ?? '{}').activityInventoryKeys)
+      expect(personalNavigation.pins('activity'))
         .toEqual(['instance:plugin_example_metrics']);
 
       activityPluginPageState.failClose = false;
@@ -5082,9 +5063,8 @@ describe('EnvAppShell environment entry affordances', () => {
       await pluginPanelState.lastProps.onSetPluginPin('workbench', inventoryKey, true);
       await flushUntil(() => Boolean(host.querySelector(`[data-workbench-dock-item="${inventoryKey}"]`)), 60);
 
-      const stored = JSON.parse(window.localStorage.getItem('redeven.plugin-dock-pins:env_local') ?? '{}');
-      expect(stored.activityInventoryKeys).toEqual([inventoryKey]);
-      expect(stored.workbenchInventoryKeys).toEqual([inventoryKey]);
+      expect(personalNavigation.pins('activity')).toEqual([inventoryKey]);
+      expect(personalNavigation.pins('workbench')).toEqual([inventoryKey]);
 
       const dockButton = host.querySelector(`[data-workbench-dock-item="${inventoryKey}"]`) as HTMLButtonElement;
       expect(dockButton.dataset.workbenchDockPlacement).toBe('after-components');
@@ -5095,9 +5075,8 @@ describe('EnvAppShell environment entry affordances', () => {
       (document.querySelector('[data-floating-menu-item-id="plugin-pin-toggle"]') as HTMLButtonElement).click();
       await flushUntil(() => host.querySelector(`[data-workbench-dock-item="${inventoryKey}"]`) === null, 60);
 
-      const afterUnpin = JSON.parse(window.localStorage.getItem('redeven.plugin-dock-pins:env_local') ?? '{}');
-      expect(afterUnpin.activityInventoryKeys).toEqual([inventoryKey]);
-      expect(afterUnpin.workbenchInventoryKeys).toEqual([]);
+      expect(personalNavigation.pins('activity')).toEqual([inventoryKey]);
+      expect(personalNavigation.pins('workbench')).toEqual([]);
       expect(workbenchPluginSurfaceState.close).not.toHaveBeenCalled();
       expect(workbenchPluginSurfaceState.releasePlugin).not.toHaveBeenCalled();
     } finally {
@@ -5112,9 +5091,8 @@ describe('EnvAppShell environment entry affordances', () => {
     const [valid, restricted, returning] = activityPluginProjection(3).items;
     const blocked = { ...restricted, lifecycleState: 'needs_attention' as const, attentionReason: 'permission_required' as const, defaultLaunchTarget: undefined };
     const keys = [valid.inventoryKey, returning.inventoryKey, blocked.inventoryKey, 'instance:removed', 'instance:other-removed'];
-    const record = JSON.stringify({ schemaVersion: 2, activityInventoryKeys: keys, workbenchInventoryKeys: [returning.inventoryKey] });
-    const storageKey = 'redeven.plugin-dock-pins:env_local';
-    window.localStorage.setItem(storageKey, record);
+    personalNavigation.seed('activity', keys);
+    personalNavigation.seed('workbench', [returning.inventoryKey]);
     const { EnvAppShell } = await import('./EnvAppShell');
     const host = document.createElement('div'); document.body.append(host);
     const button = (key: string) => findActivityButton(host, `redeven.plugin.activity:${encodeURIComponent(key)}`);
@@ -5139,7 +5117,8 @@ describe('EnvAppShell environment entry affordances', () => {
         button(valid.inventoryKey)!.click();
         await flushUntil(() => sidebarActiveTabValue === `redeven.plugin.activity:${encodeURIComponent(valid.inventoryKey)}` && Boolean(host.querySelector(`[data-activity-plugin-surface-page][data-plugin-instance-id="${valid.pluginInstanceID}"]`)), 80);
         expect(notificationErrorMock).not.toHaveBeenCalled();
-        expect(window.localStorage.getItem(storageKey)).toBe(record);
+        expect(personalNavigation.pins('activity')).toEqual(keys);
+        expect(personalNavigation.pins('workbench')).toEqual([returning.inventoryKey]);
       } finally { dispose(); }
     }
   });
