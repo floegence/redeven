@@ -1146,16 +1146,26 @@ describe('consecutive tools in the shared Flower surface', () => {
       html.classList.toggle('light', preset.mode === 'light');
       html.dataset.floeShellTheme = theme;
       for (const [key, value] of Object.entries(preset.semanticTokens ?? {})) if (value) html.style.setProperty(key, value);
-      const { root } = await mount([tool('a'), tool('parallel', 'running'), tool('b', 'running')]);
+      const { root } = await mount([tool('finished-one'), tool('finished-two'), item('break', 'assistant', 'Checked the results.'), tool('a'), tool('parallel', 'running'), tool('b', 'running')]);
       await page.viewport(390, 844);
-      openGroup(root);
+      toggle(root, 'a').click();
       const quiet = row(root, 'a').querySelector<HTMLElement>('.flower-activity-inline-button')!;
       const running = row(root, 'b').querySelector<HTMLElement>('.flower-activity-inline-button')!;
       const reference = document.createElement('span'); reference.style.color = 'var(--foreground)'; root.append(reference);
       expect(getComputedStyle(quiet).color).not.toBe(getComputedStyle(running).color);
       expect(getComputedStyle(running).color).toBe(getComputedStyle(reference).color);
+      const finished = toggle(root, 'finished-one');
+      const label = () => getComputedStyle(finished.querySelector('.flower-tool-sequence-label > span')!);
+      const icon = () => getComputedStyle(finished.querySelector('.flower-tool-sequence-icon')!);
+      const ordinary = getComputedStyle(quiet.querySelector('.flower-activity-inline-title')!);
+      expect(label().fontWeight).toBe(ordinary.fontWeight);
+      expect(label().color).toBe(ordinary.color);
+      expect(icon().color).toBe(ordinary.color);
       expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
       await page.screenshot({ element: root, path: `__screenshots__/flower-tools-${theme}.png` });
+      finished.click();
+      expect(Number(label().fontWeight)).toBeGreaterThan(Number(ordinary.fontWeight));
+      expect(label().color).toBe(getComputedStyle(reference).color);
     } finally {
       for (const [key, value] of previous) { if (value === null) html.removeAttribute(key); else html.setAttribute(key, value); }
     }

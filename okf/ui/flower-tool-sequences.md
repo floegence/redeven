@@ -31,7 +31,7 @@ Explicit opening alone completes boundaries. Transfer anchor/focus/detail before
 
 ## Geometry and input
 
-The same full-width keyboard-accessible button opens and closes the group. While folded, live titles and durations share the top row with a trailing chevron. On expansion its tinted row emphasizes the total, separates secondary status counts and introduces one level of indentation. The expanded guide runs from the summary icon column to a final elbow; its 1.5 rem hit area (2.75 rem on touch) never overlaps row controls. Folding from deep in a list brings the button back into view. Opening fades the body once and rotates the chevron without animating row geometry; reduced motion uses immediate states.
+The same full-width keyboard-accessible button opens and closes the group. A folded, settled label uses ordinary tool weight and secondary ink, including its icon. Live titles and durations share that row with a trailing chevron. On expansion the tinted row emphasizes the total, separates secondary status counts and introduces one level of indentation. The expanded guide runs from the summary icon column to a final elbow; its 1.5 rem hit area (2.75 rem on touch) never overlaps row controls. Folding from deep in a list brings the button back into view. Opening fades the body once and rotates the chevron without animating row geometry; reduced motion uses immediate states.
 
 Use 13 px/18 px row labels and 2 rem rows (2.75 rem for coarse pointers). Expanded sequences have no height, item or nested scrolling limit. Thinking bodies remain independently bounded at 20 rem/45% viewport. Native detail scrolling chains to the transcript at its edges. Both hosts support narrow/touch/focus/reduced-motion/forced-colors.
 
