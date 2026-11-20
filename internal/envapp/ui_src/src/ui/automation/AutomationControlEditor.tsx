@@ -9,7 +9,6 @@ import { AutomationReferences } from "./AutomationReferences";
 import { dependencies, type FlowNode } from "./api";
 
 type Props = {
-  tools: { name: string; label?: string; schema: unknown }[];
   node: FlowNode;
   nodes: FlowNode[];
   disabled: boolean;
@@ -118,25 +117,17 @@ export function AutomationControlEditor(props: Props) {
           <details class="automation-task-advanced">
             <summary class="automation-inspector-row"><SlidersHorizontal size={15} />{props.t('advanced')}<ChevronRight size={15} class="automation-inspector-chevron" /></summary>
             <div class="automation-task-options">
-              <div class="automation-task-setting">
-                <span>{copy().method}</span>
-                <AutomationChoice label={copy().method} value={props.node.tool ?? ''} disabled={props.disabled}
-                  items={[{ id: '', label: copy().flower }, ...props.tools.map(tool => ({ id: tool.name, label: tool.label || tool.name }))]}
-                  onChange={tool => {
-                    if (tool === (props.node.tool ?? '')) return;
-                    props.discard('output_schema');
-                    props.discard('requiredName');
-                    props.discard('parameters');
-                    props.onChange({ tool, parameters: tool ? {} : undefined, output_schema: undefined });
-                  }} />
-              </div>
               <Show when={props.node.tool} fallback={
                 <AutomationTaskResult schema={props.node.output_schema} disabled={props.disabled} invalidMessage={props.t('flow.invalidJSON')}
                   removeLabel={i18n.t('common.actions.delete')} draftValue={props.draftValue} onDraft={props.onDraft} discard={props.discard}
                   onValidity={props.onValidity} onChange={output_schema => props.onChange({ output_schema })} />
               }>
-                <p>{copy().toolHint}</p>
+                <div class="automation-task-setting"><span>{props.t('kinds.tool')}</span><code class="break-all">{props.node.tool}</code></div>
                 {jsonField(props.t('parameters'), props.node.parameters ?? {}, parameters => props.onChange({ parameters }), 5, 'parameters')}
+                <Button variant="outline" size="sm" disabled={props.disabled} onClick={() => {
+                  props.discard('parameters');
+                  props.onChange({ tool: undefined, parameters: undefined });
+                }}>{copy().flower}</Button>
               </Show>
             </div>
           </details>

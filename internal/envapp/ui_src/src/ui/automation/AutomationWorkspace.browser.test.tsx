@@ -1847,13 +1847,14 @@ it("explains unavailable predecessors and configures task output without JSON", 
     expect(Math.abs(row.height - rows[0].height)).toBeLessThan(1);
   }
   await page.getByText("Advanced settings", { exact: true }).click();
-  await expect.element(page.getByRole("button", { name: "Execution method", exact: true })).toHaveTextContent("Follow instructions with Flower");
+  await expect.element(page.getByRole("button", { name: "Execution method", exact: true })).not.toBeInTheDocument();
   const format = page.getByRole("button", { name: "Result format", exact: true });
   await expect.element(format).toHaveTextContent("Automatic");
   await format.click();
   await page.getByRole("menuitem", { name: "List of items", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(state.saved.nodes[0].output_schema).toEqual({ type: "array" });
+  expect(state.saved.nodes[0].tool).toBeUndefined();
   await format.click();
   await page.getByRole("menuitem", { name: "Record with named fields", exact: true }).click();
   await page.getByRole("textbox", { name: "Required field name" }).fill('summary');
@@ -1879,11 +1880,34 @@ it('preserves custom constraints until explicitly replaced and clears obsolete v
   await page.getByRole('button', { name: 'Research', exact: true }).click();
   if (!document.querySelector<HTMLDetailsElement>('.automation-task-advanced')?.open) await page.getByText('Advanced settings', { exact: true }).click();
   await expect.element(page.getByRole('textbox', { name: 'JSON Schema' })).toHaveValue('{unfinished');
-  await page.getByRole('button', { name: 'Execution method' }).click();
-  await page.getByRole('menuitem', { name: 'file_read', exact: true }).click();
+  await page.getByRole('button', { name: 'Result format' }).click();
+  await page.getByRole('menuitem', { name: 'Plain text', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  expect(state.saved.nodes[0]).toMatchObject({ tool: 'file_read', parameters: {} });
-  expect(state.saved.nodes[0].output_schema).toBeUndefined();
+  expect(state.saved.nodes[0].output_schema).toEqual({ type: 'string' });
+  expect(state.saved.nodes[0].tool).toBeUndefined();
+});
+
+it('keeps a fixed invocation intact unless the user explicitly returns it to Flower', async () => {
+  state.saved = { ...starterDefinition('blank', key => automationText('en-US', key), 'provider/model', '/work'), title: 'Morning research', nodes: [
+    { id: 'research', title: 'Research', kind: 'task', tool: 'file_read', parameters: { path: 'notes.md' } }, { id: 'next', title: 'Next', kind: 'task' },
+  ] };
+  await mount();
+  await page.getByText('Advanced settings', { exact: true }).click();
+  await expect.element(page.getByText('file_read', { exact: true })).toBeVisible();
+  const parameters = page.getByLabelText(automationText('en-US', 'parameters'), { exact: true });
+  await parameters.fill('{"path":"brief.md"}');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(state.saved.nodes[0]).toMatchObject({ tool: 'file_read', parameters: { path: 'brief.md' } });
+  await parameters.fill('{unfinished');
+  const convert = page.getByRole('button', { name: 'Follow instructions with Flower', exact: true });
+  await convert.click();
+  await expect.element(page.getByRole('button', { name: 'Result format' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(JSON.parse((parameters.element() as HTMLTextAreaElement).value)).toEqual({ path: 'brief.md' });
+  await convert.click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  expect(state.saved.nodes[0].tool).toBeUndefined();
+  expect(state.saved.nodes[0].parameters).toBeUndefined();
 });
 
 it('presents the Chinese task settings and inline empty state together', async () => {
@@ -1901,8 +1925,9 @@ it('presents the Chinese task settings and inline empty state together', async (
   await page.getByRole('button', { name: '添加前置步骤' }).click();
   await page.getByText('高级设置', { exact: true }).click();
   await expect.element(page.getByText('没有可添加的前置步骤', { exact: true })).toBeVisible();
-  await expect.element(page.getByRole('button', { name: '执行方式' })).toHaveTextContent('由 Flower 按指令执行');
+  await expect.element(page.getByRole('button', { name: '执行方式' })).not.toBeInTheDocument();
   await expect.element(page.getByRole('button', { name: '返回结果格式' })).toHaveTextContent('自动选择');
+  expect([...document.querySelectorAll('.automation-task-options :is(button, [role="button"])')].map(button => button.getAttribute('aria-label'))).toEqual(['返回结果格式']);
   await settleFloatingWindows();
   const editor = document.querySelector<HTMLElement>('.automation-editor')!;
   editor.scrollTop = editor.scrollHeight;
