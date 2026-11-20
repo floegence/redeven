@@ -38,10 +38,10 @@ it.each(['release', 'cancel', 'blur'] as const)('defers terminal output layout d
   await waitFor(() => section.dataset.flowerHistoryMounted === 'true');
   await openInspectionGroup(runtime, 'tool-0');
   row.scrollIntoView({ block: 'center' });
-  const toggle = row.querySelector<HTMLButtonElement>('.flower-activity-inline-button')!;
+  const toggle = row.querySelector<HTMLButtonElement>('button.flower-activity-inline-button')!;
   if (toggle.getAttribute('aria-expanded') !== 'true') await page.elementLocator(toggle).click();
-  await waitFor(() => Boolean(row.querySelector('pre')?.textContent?.includes('Build batch 1')));
-  const pre = row.querySelector('pre')!;
+  await waitFor(() => Boolean(row.querySelector('.flower-activity-terminal-output pre')?.textContent?.includes('Build batch 1')));
+  const pre = row.querySelector('.flower-activity-terminal-output pre')!;
   const textNode = pre.firstChild;
   const host = document.createElement('div'); document.body.appendChild(host);
   const dispose = render(() => <FloeConfigProvider><LayoutProvider>
