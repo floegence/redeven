@@ -76,6 +76,7 @@ if (process.argv.includes('--build')) {
       args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=flower-cpu'],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: profile, FLOWER_PERF_URL: url + '/?cpu=1&live-read-state&thread=' + (childDetail ? configured.parent_thread : configured.threads[0]) },
     });
+    await session.setGracefulClose(application.process(), () => application.close());
     const page = await application.firstWindow();
     const errors = []; page.on('pageerror', error => errors.push(String(error)));
     const consoleErrors = [];
@@ -91,7 +92,7 @@ if (process.argv.includes('--build')) {
       assert.ok(!consoleErrors.some(error => error.message.startsWith('Flower thread detail convergence failed.')), 'thread detail must converge without synchronization errors');
     };
     await page.locator('.flower-composer textarea').waitFor({ timeout: 30000 });
-    await page.locator('[data-flower-message-id]').first().waitFor({ timeout: 30000 });
+    await page.locator('[data-flower-message-id]:visible').first().waitFor({ timeout: 30000 });
     if (childDetail) {
       if (process.argv.includes('--full-cache')) {
         for (const id of configured.visited_roots) {
@@ -103,7 +104,7 @@ if (process.argv.includes('--build')) {
       const ended = page.locator('button[data-flower-subagent-disclosure]');
       if (await ended.count() && await ended.getAttribute('aria-expanded') === 'false') await ended.click();
       await page.locator('[data-flower-subagent-row]').first().click();
-      await page.locator(bodySelector + '[data-flower-message-id]').first().waitFor();
+      await page.locator(bodySelector + '[data-flower-message-id]:visible').first().waitFor();
       const dialog = page.getByRole('dialog').filter({ has: page.locator('[data-flower-subagent-detail="open"]') });
       const initial = await dialog.boundingBox();
       const resize = dialog.locator('[data-floe-floating-window-resize-handle="s"]');
@@ -369,6 +370,14 @@ if (process.argv.includes('--build')) {
       await writeFile(output, JSON.stringify({ ...evidence, failed: String(error) }, null, 2) + '\n');
       console.error(error); throw error;
     }
-    finally { await api('stop'); }
+    finally {
+      await api('stop');
+      await page.evaluate(() => window.flowerQualification.dispose());
+      await page.locator('.flower-composer textarea').waitFor({ state: 'detached' });
+      await session.closeElectron(application);
+      const released = await api('stats');
+      assert.equal(released.subscribers, 0, 'Closing the fixture must release its runtime subscription');
+      assert.equal(released.queued_bytes, 0, 'Closing the fixture must release queued output');
+    }
   });
 }
