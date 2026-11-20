@@ -154,12 +154,30 @@ try {
   await expect(page.locator('[data-plugin-flower-approval]')).toContainText('document.confirmedApply');
   await expect(frame.locator('#value')).toHaveText('browser-document-observed');
   await settleMotion(page.getByRole('dialog').filter({ has: page.locator('[data-plugin-flower-approval]') }));
-  const [approval] = await Promise.all([
-    page.waitForResponse(response => response.url().endsWith('/api/plugins/flower/approval') && response.request().method() === 'PUT'),
-    page.locator('[data-plugin-flower-approve]').click(),
-  ]);
-  assert.equal(approval.status(), 200);
-  await expect(frame.locator('#value')).toHaveText('preview-approval-verified', { timeout: 30000 });
+  const approvalResponses = [];
+  const observeApproval = response => {
+    const request = response.request();
+    const pathname = new URL(response.url()).pathname;
+    if (!pathname.includes('/plugins/')) return;
+    const method = pathname.endsWith('/rpc') ? request.postDataJSON()?.method : undefined;
+    if (pathname.endsWith('/approval') || response.status() >= 400 || method === 'agent.conversation.approve') {
+      approvalResponses.push({ pathname, verb: request.method(), method, status: response.status() });
+    }
+  };
+  page.on('response', observeApproval);
+  try {
+    const [approval] = await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/api/plugins/flower/approval') && response.request().method() === 'PUT'),
+      page.locator('[data-plugin-flower-approve]').click(),
+    ]);
+    assert.equal(approval.status(), 200);
+    await expect(frame.locator('#value')).toHaveText('preview-approval-verified', { timeout: 30000 });
+  } catch (error) {
+    console.error(JSON.stringify({ approvalResponses, alerts: await page.getByRole('alert').count(), dialogs: await page.getByRole('dialog').count(), threadStatus: await frame.locator('[data-flower-selected-thread-status]').getAttribute('data-flower-selected-thread-status') }));
+    throw error;
+  } finally {
+    page.off('response', observeApproval);
+  }
   await expect(frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status', 'running', { timeout: 30000 });
   await expect(frame.locator('.flower-chat-transcript').getByText('preview-reply-verified browser-document-observed', { exact: true })).toHaveCount(2, { timeout: 30000 });
   await expect(frame.locator('.flower-chat-transcript')).not.toContainText('The model request could not be completed.');
