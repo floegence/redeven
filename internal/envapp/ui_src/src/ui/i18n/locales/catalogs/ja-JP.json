@@ -822,17 +822,11 @@
     "checkingDescription": "このページが既存の安全なランタイム セッションを続行できるかどうかを確認しています。",
     "resumingDescription": "この環境ページのパスワードを確認し、ランタイムに接続しています。",
     "resumeBlockedDescription": "この環境ページの安全なセッションはまだブロックされています。接続を再試行するかページを再読み込みしてください。",
-    "unlockLocalDescription": "アクセスパスワードを入力して、このローカルランタイムにサインインしてください。",
-    "unlockRemoteDescription": "この環境ページがランタイムに接続できるようにするには、フル アクセス パスワードを入力してください。",
     "readyDescription": "安全なアクセスの準備ができました。",
     "checkingLabel": "安全なアクセスを確認中...",
     "resumeHint": "この環境ページのパスワードが直接ランタイム セッションで確認されるまで、ページはブロックされたままになります。",
     "passwordLabel": "アクセスパスワード",
     "passwordPlaceholder": "アクセスパスワードを入力",
-    "passwordHelp": "このランタイムのアクセス パスワードを入力します。",
-    "localPasswordHelp": "このローカル ランタイム用に構成された完全な Local UI パスワードを使用します。",
-    "remotePasswordHelp": "この環境ページに設定された完全な Local UI パスワードを使用します。",
-    "retryPasswordHelp": "{base} 誤った試行が多すぎます。{duration} 後に再試行してください。",
     "minuteAbbreviation": "分",
     "secondAbbreviation": "秒",
     "sessionEndedError": "ランタイムのセッションが無効になりました。続行するには、もう一度サインインしてください。",
@@ -850,8 +844,7 @@
     "retryInAction": "{duration} 後に再試行",
     "preparingSecureSessionAction": "安全なセッションを準備中...",
     "retryConnectionAction": "接続を再試行",
-    "reloadPageAction": "ページを再読み込み",
-    "notice": "パスワード検証は、対話型機能が続行される前に、ランタイム管理セッション内に留まります。"
+    "reloadPageAction": "ページを再読み込み"
   },
   "aiChrome": {
     "flowerTitle": "Flower",

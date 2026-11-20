@@ -89,10 +89,16 @@ it('keeps access gates opaque, readable and keyboard-operable across locales and
               if (phase === 'unlock_required') {
                 const input = host.querySelector('input')!;
                 const before = input.getBoundingClientRect();
+                expect(before.height).toBeGreaterThanOrEqual(48);
+                expect(before.right).toBeLessThanOrEqual(width);
+                const restingBorder = getComputedStyle(input).borderColor;
                 input.focus();
+                expect(getComputedStyle(input).borderColor).not.toBe(restingBorder);
                 expect(getComputedStyle(input).boxShadow).toBe('none');
                 expect(input.getBoundingClientRect().width).toBe(before.width);
                 expect(input.autocomplete).toBe('current-password');
+                if (import.meta.env.VITE_CONNECTION_RECOVERY_SCREENSHOTS === '1' && locale === 'zh-CN')
+                  await page.screenshot({ path: `runtime-lock-${width}-${mode}.png` });
                 await page
                   .elementLocator(input)
                   .fill('local-acceptance-password');
@@ -173,6 +179,7 @@ it('keeps the authenticator step simple at 320px and preserves pasted leading ze
     expect(input.type).toBe('text');
     expect(input.autocomplete).toBe('one-time-code');
     expect(input.inputMode).toBe('numeric');
+    expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain('six-digit code');
     await page.elementLocator(input).fill('012 345');
     expect(submissions).toEqual([]);
     await userEvent.keyboard('{Enter}');

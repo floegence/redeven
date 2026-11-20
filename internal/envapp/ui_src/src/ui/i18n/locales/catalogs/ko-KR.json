@@ -822,17 +822,11 @@
     "checkingDescription": "이 페이지가 기존 보안 런타임 세션을 계속 사용할 수 있는지 확인 중입니다.",
     "resumingDescription": "이 환경 페이지의 비밀번호를 확인하고 런타임에 연결하는 중입니다.",
     "resumeBlockedDescription": "이 환경 페이지의 보안 세션이 아직 차단되어 있습니다. 연결을 재시도하거나 페이지를 다시 불러오세요.",
-    "unlockLocalDescription": "이 로컬 런타임에 로그인하려면 접근 비밀번호를 입력하세요.",
-    "unlockRemoteDescription": "이 환경 페이지가 런타임에 연결되기 전에 전체 액세스 비밀번호를 입력하세요.",
     "readyDescription": "보안 액세스가 준비되었습니다.",
     "checkingLabel": "보안 액세스 확인 중...",
     "resumeHint": "직접 실행 환경 세션이 이 환경 페이지의 비밀번호를 확인할 때까지 페이지가 차단됩니다.",
     "passwordLabel": "액세스 비밀번호",
     "passwordPlaceholder": "액세스 비밀번호 입력",
-    "passwordHelp": "이 런타임에 대한 액세스 비밀번호를 입력하십시오.",
-    "localPasswordHelp": "이 로컬 런타임에 대해 구성된 전체 Local UI 비밀번호를 사용하십시오.",
-    "remotePasswordHelp": "이 환경 페이지에 구성된 전체 Local UI 비밀번호를 사용합니다.",
-    "retryPasswordHelp": "{base} 잘못된 시도가 너무 많습니다. {duration} 후 다시 시도하세요.",
     "minuteAbbreviation": "분",
     "secondAbbreviation": "초",
     "sessionEndedError": "런타임 세션이 더 이상 유효하지 않습니다. 계속하려면 다시 로그인하세요.",
@@ -850,8 +844,7 @@
     "retryInAction": "{duration} 후 재시도",
     "preparingSecureSessionAction": "보안 세션 준비 중...",
     "retryConnectionAction": "연결 재시도",
-    "reloadPageAction": "페이지 다시 불러오기",
-    "notice": "암호 확인은 대화형 기능이 계속되기 전에 런타임 관리 세션 내에 유지됩니다."
+    "reloadPageAction": "페이지 다시 불러오기"
   },
   "aiChrome": {
     "flowerTitle": "Flower",

@@ -1,6 +1,6 @@
 import { StableText } from '@floegence/floe-webapp-core/ui';
 import { Show, createMemo, type JSX } from 'solid-js';
-import { windowStatusIllustrationSvg } from '@floegence/floe-webapp-core/window-status';
+import { Lock } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from './i18n';
 
 export type AccessGatePhase =
@@ -14,10 +14,8 @@ const ACCESS_GATE_IDS = {
   title: 'redeven-access-gate-title',
   description: 'redeven-access-gate-description',
   passwordInput: 'redeven-access-password',
-  passwordHelp: 'redeven-access-password-help',
   resumeHint: 'redeven-access-resume-hint',
   error: 'redeven-access-error',
-  notice: 'redeven-access-notice',
 } as const;
 
 export type AccessGateFeedback = Readonly<{ message: string; invalidInput: boolean }>;
@@ -81,9 +79,7 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
       case 'resume_blocked':
         return i18n.t('accessGate.resumeBlockedDescription');
       case 'unlock_required':
-        return props.local
-          ? i18n.t('accessGate.unlockLocalDescription')
-          : i18n.t('accessGate.unlockRemoteDescription');
+        return undefined;
       default:
         return i18n.t('accessGate.readyDescription');
     }
@@ -103,18 +99,6 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
         : 'accessGate.passwordLabel',
     ),
   );
-  const accessGatePasswordHelp = createMemo(() => {
-    const base = props.local
-      ? i18n.t('accessGate.localPasswordHelp')
-      : i18n.t('accessGate.remotePasswordHelp');
-    if (props.retryActive) {
-      return i18n.t('accessGate.retryPasswordHelp', {
-        base,
-        duration: props.retryDuration,
-      });
-    }
-    return base;
-  });
   const accessGateUnlockLabel = createMemo(() => {
     if (props.unlocking) return i18n.t('accessGate.unlockingAction');
     if (props.retryActive) {
@@ -125,51 +109,51 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
     return i18n.t('accessGate.unlockAction');
   });
   const accessGateRegionDescribedBy = createMemo(() => {
-    const ids: string[] = [ACCESS_GATE_IDS.description, ACCESS_GATE_IDS.notice];
+    const ids: string[] = accessGateDescription() ? [ACCESS_GATE_IDS.description] : [];
     if (props.phase === 'resuming' || props.phase === 'resume_blocked') {
       ids.push(ACCESS_GATE_IDS.resumeHint);
     }
     if (props.feedback?.message) {
       ids.push(ACCESS_GATE_IDS.error);
     }
-    return ids.join(' ');
+    return ids.join(' ') || undefined;
   });
   const accessGatePasswordDescribedBy = createMemo(() => {
-    const ids: string[] = [ACCESS_GATE_IDS.passwordHelp];
+    const ids: string[] = props.secondFactor ? [ACCESS_GATE_IDS.description] : [];
     if (props.feedback?.message) {
       ids.push(ACCESS_GATE_IDS.error);
     }
-    return ids.join(' ');
+    return ids.join(' ') || undefined;
   });
 
   return (
-    <div class="floe-window-status z-20" data-testid="environment-access-gate">
+    <div class="floe-window-status z-20 py-16" data-testid="environment-access-gate">
       <div class="absolute right-4 top-4">{props.languageMenu}</div>
       <section
-        class="floe-window-status__content"
+        class="floe-window-status__content max-w-sm text-start"
         aria-labelledby={ACCESS_GATE_IDS.title}
         aria-describedby={accessGateRegionDescribedBy()}
         aria-busy={props.pending || props.unlocking || props.recoveryBusy}
       >
-        {/* eslint-disable-next-line solid/no-innerhtml -- Published artwork is fixed markup with no user or environment input. */}
-        <div innerHTML={windowStatusIllustrationSvg('access')} />
-        <p class="floe-window-status__identity">{props.environmentName}</p>
-        <h1 id={ACCESS_GATE_IDS.title} class="floe-window-status__title">
+        <div class="mb-4 flex items-center gap-3">
+          <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
+            <Lock class="size-6" />
+          </span>
+          <span class="floe-window-status__identity m-0">{props.environmentName}</span>
+        </div>
+        <h1 id={ACCESS_GATE_IDS.title} class="floe-window-status__title tracking-normal">
           {accessGateTitle()}
         </h1>
-        <p
-          id={ACCESS_GATE_IDS.description}
-          class="floe-window-status__description"
-        >
-          {accessGateDescription()}
-        </p>
+        <Show when={accessGateDescription()}>
+          {(description) => <p id={ACCESS_GATE_IDS.description} class="floe-window-status__description mt-2">{description()}</p>}
+        </Show>
 
         <Show when={props.phase === 'unlock_required'}>
           <form
-            class="floe-window-status__form flex flex-col gap-3"
+            class="floe-window-status__form mt-6 flex max-w-none flex-col gap-4"
             onSubmit={(event) => void props.onSubmit(event)}
           >
-            <div class="space-y-2">
+            <div class="grid gap-2">
               <label
                 for={ACCESS_GATE_IDS.passwordInput}
                 class="text-[length:var(--floe-type-control)] font-medium text-foreground"
@@ -202,14 +186,8 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
                 disabled={props.pending || props.unlocking}
                 aria-describedby={accessGatePasswordDescribedBy()}
                 aria-invalid={props.feedback?.invalidInput ?? false}
-                class="h-10 w-full rounded-md border border-border bg-background px-3 text-[length:var(--floe-type-control)] text-foreground outline-none transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                class="h-12 w-full rounded-md border-2 border-foreground/45 bg-card px-3 text-[length:var(--floe-type-control)] text-foreground placeholder:text-muted-foreground aria-invalid:border-error disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <p
-                id={ACCESS_GATE_IDS.passwordHelp}
-                class="text-xs leading-5 text-muted-foreground"
-              >
-                {props.secondFactor ? '' : accessGatePasswordHelp()}
-              </p>
             </div>
             <button
               type="submit"
@@ -219,7 +197,7 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
                 props.retryActive ||
                 !props.password
               }
-              class="floe-window-status__button"
+              class="floe-window-status__button min-h-11 rounded-md"
             >
               {accessGateUnlockLabel()}
             </button>
@@ -272,7 +250,7 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
                 {accessGateResumeHint()}
               </span>
             </div>
-            <div class="floe-window-status__actions">
+            <div class="floe-window-status__actions justify-start">
               <button
                 type="button"
                 disabled={props.recoveryBusy || props.unlocking}
@@ -299,18 +277,12 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
           <div
             id={ACCESS_GATE_IDS.error}
             role="alert"
-            class="mx-auto mt-3 max-w-[316px] text-left text-xs leading-5 text-error"
+            class="mt-3 text-xs leading-5 text-error"
           >
             {props.feedback?.message}
           </div>
         </Show>
 
-        <div
-          id={ACCESS_GATE_IDS.notice}
-          class="mx-auto mt-5 max-w-[316px] text-xs leading-5 text-muted-foreground"
-        >
-          {i18n.t('accessGate.notice')}
-        </div>
       </section>
     </div>
   );

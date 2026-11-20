@@ -822,17 +822,11 @@
     "checkingDescription": "檢查此頁面是否可以繼續使用現有安全會話。",
     "resumingDescription": "驗證此環境頁面的密碼並連接到執行時間。",
     "resumeBlockedDescription": "此環境頁面的安全工作階段仍受阻。請重試連線或重新載入頁面。",
-    "unlockLocalDescription": "輸入存取密碼以登入此本機執行環境。",
-    "unlockRemoteDescription": "輸入完整存取密碼，此環境頁面才能連接到執行時。",
     "readyDescription": "安全存取已就緒。",
     "checkingLabel": "正在檢查安全存取...",
     "resumeHint": "在直接執行環境工作階段確認此環境頁面的密碼前，頁面會保持鎖定。",
     "passwordLabel": "存取密碼",
     "passwordPlaceholder": "輸入存取密碼",
-    "passwordHelp": "輸入此運行系統的存取密碼。",
-    "localPasswordHelp": "使用為此本地運行時配置的完整 Local UI 密碼。",
-    "remotePasswordHelp": "使用為此環境頁面設定的完整 Local UI 密碼。",
-    "retryPasswordHelp": "{base} 錯誤嘗試過多。請在 {duration} 後重試。",
     "minuteAbbreviation": "分",
     "secondAbbreviation": "秒",
     "sessionEndedError": "執行環境工作階段已失效，請重新登入以繼續。",
@@ -850,8 +844,7 @@
     "retryInAction": "{duration} 後重試",
     "preparingSecureSessionAction": "正在準備安全工作階段...",
     "retryConnectionAction": "重試連線",
-    "reloadPageAction": "重新載入頁面",
-    "notice": "在互動功能繼續之前，密碼驗證會保留在執行時期管理的會話中。"
+    "reloadPageAction": "重新載入頁面"
   },
   "aiChrome": {
     "flowerTitle": "Flower",

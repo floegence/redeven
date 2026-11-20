@@ -1556,7 +1556,7 @@
               "ui",
               "workbench"
             ],
-            "summary": "Floe owns window layout/retry/artwork; Redeven maps actual access/connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published shimmer supports reduced motion and forced colors; long translated copy and technical details must remain readable without horizontal scrolling.",
+            "summary": "Floe owns the shared window layout, retry controls and status artwork; Redeven maps access and connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published shimmer supports reduced motion and forced colors; long translated copy and technical details must remain readable without horizontal scrolling.",
             "section_count": 3
           },
           {
@@ -25620,7 +25620,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-10-22",
+        "reviewed_at": "2026-11-19",
         "tags": [
           "accessibility",
           "desktop",
@@ -25630,15 +25630,15 @@
         "title": "Whole-window status surfaces",
         "type": "UI Contract"
       },
-      "body_length": 1151,
-      "summary": "Floe owns window layout/retry/artwork; Redeven maps actual access/connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published shimmer supports reduced motion and forced colors; long translated copy and technical details must remain readable without horizontal scrolling.",
+      "body_length": 1441,
+      "summary": "Floe owns the shared window layout, retry controls and status artwork; Redeven maps access and connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published shimmer supports reduced motion and forced colors; long translated copy and technical details must remain readable without horizontal scrolling.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Placement and state ownership\nEnvironment recovery mounts outside the Workbench canvas and its transformed widgets.\n\n## Visual and accessibility behavior\nUse the published `window-status.css` slots and browser-neutral `window-status` artwork entry.\n\nA whole-window layout must not become a shared fallback for components that can be moved onto a canvas.",
-          "char_count": 356
+          "body": "## Placement and state ownership\nEnvironment recovery mounts outside the Workbench canvas and its transformed widgets.\n\n## Visual and accessibility behavior\nUse the published `window-status.css` slots and the `window-status` artwork entry for connection recovery. The access gate pairs Floe's closed padlock icon with the environment name. Its password step shows one labeled field and one unlock action, without explanatory prose. Factor instructions, errors and the retry countdown appear only when applicable.\n\nA whole-window layout must not become a shared fallback for components that can be moved onto a canvas.",
+          "char_count": 617
         },
         {
           "id": "boundaries",
@@ -25655,7 +25655,7 @@
           "char_count": 159
         }
       ],
-      "snippet": "Floe owns window layout/retry/artwork; Redeven maps actual access/connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published s",
+      "snippet": "Floe owns the shared window layout, retry controls and status artwork; Redeven maps access and connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party appli",
       "backlinks": [
         {
           "label": "Native Desktop CodeSpace access",
@@ -25865,5 +25865,5 @@
       ]
     }
   ],
-  "source_sha256": "bc9f0fda0e5e5c96e52284cb895c3a3abd8e9e4f9b42187b7f8cbd0fc12c6267"
+  "source_sha256": "5421b50ceede1c3e178b52f65d48702a1b556d967b80b7691761a3389b0f31a8"
 }

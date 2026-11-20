@@ -3,11 +3,11 @@ type: UI Contract
 title: Whole-window status surfaces
 tags: [ui, desktop, accessibility, workbench]
 lifecycle: contract
-reviewed_at: "2026-10-22"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
-Floe owns window layout/retry/artwork; Redeven maps actual access/connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published shimmer supports reduced motion and forced colors; long translated copy and technical details must remain readable without horizontal scrolling.
+Floe owns the shared window layout, retry controls and status artwork; Redeven maps access and connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published shimmer supports reduced motion and forced colors; long translated copy and technical details must remain readable without horizontal scrolling.
 
 # Contract
 
@@ -15,7 +15,7 @@ Floe owns window layout/retry/artwork; Redeven maps actual access/connection sta
 Environment recovery mounts outside the Workbench canvas and its transformed widgets.
 
 ## Visual and accessibility behavior
-Use the published `window-status.css` slots and browser-neutral `window-status` artwork entry.
+Use the published `window-status.css` slots and the `window-status` artwork entry for connection recovery. The access gate pairs Floe's closed padlock icon with the environment name. Its password step shows one labeled field and one unlock action, without explanatory prose. Factor instructions, errors and the retry countdown appear only when applicable.
 
 A whole-window layout must not become a shared fallback for components that can be moved onto a canvas.
 

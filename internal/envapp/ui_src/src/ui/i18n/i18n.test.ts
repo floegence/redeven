@@ -712,7 +712,7 @@ describe('Env App i18n dictionaries', () => {
     const zhCN = createI18nHelpers('zh-CN');
     expect(zhCN.t('language.updatedMessage', { language: '简体中文' })).toBe('Redeven 将使用 简体中文。');
     expect(zhCN.t('shell.commandPalette.changeLanguageTitle')).toBe('更改语言');
-    expect(zhCN.t('accessGate.notice')).toContain('运行时');
+    expect(zhCN.t('accessGate.retryInAction', { duration: '30s' })).toBe('30s 后重试');
     expect(zhCN.t('chatChrome.copyMessage')).toBe('复制消息');
     expect(zhCN.t('chatActivity.command')).toBe('命令');
     expect(zhCN.t('filePreview.saveFile')).toBe('保存文件');

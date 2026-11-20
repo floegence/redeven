@@ -6339,7 +6339,6 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => Boolean(host.querySelector('[data-testid="display-mode-view-workbench"]')), 40);
 
       expect(host.querySelectorAll('#redeven-access-password')).toHaveLength(1);
-      expect(host.querySelectorAll('#redeven-access-password-help')).toHaveLength(1);
       expect(host.querySelectorAll('#redeven-access-gate-title')).toHaveLength(1);
     } finally {
       dispose();
@@ -6363,14 +6362,11 @@ describe('EnvAppShell environment entry affordances', () => {
 
       const label = host.querySelector('label[for="redeven-access-password"]');
       const input = host.querySelector('#redeven-access-password') as HTMLInputElement | null;
-      const help = host.querySelector('#redeven-access-password-help');
-      const notice = host.querySelector('#redeven-access-notice');
-
       expect(label?.textContent).toContain('Access password');
       expect(input).toBeTruthy();
-      expect(input?.getAttribute('aria-describedby')).toContain('redeven-access-password-help');
-      expect(help?.textContent).toContain('Use the full Local UI password');
-      expect(notice?.textContent).toContain('Password verification stays inside the Runtime-managed session');
+      expect(input?.hasAttribute('aria-describedby')).toBe(false);
+      expect(host.textContent).not.toContain('Use the full Local UI password');
+      expect(host.textContent).not.toContain('Password verification stays inside');
 
       input!.value = 'bad-secret';
       input!.dispatchEvent(new Event('input', { bubbles: true }));
@@ -6382,6 +6378,7 @@ describe('EnvAppShell environment entry affordances', () => {
       const error = host.querySelector('#redeven-access-error');
       expect(error?.getAttribute('role')).toBe('alert');
       expect(error?.textContent).toContain(invalidPassword ? 'The access password is incorrect.' : 'Connection interrupted.');
+      expect(input?.getAttribute('aria-describedby')).toBe(error?.id);
       expect(input?.getAttribute('aria-invalid')).toBe(String(invalidPassword));
       expect(document.activeElement).toBe(input);
     } finally {
@@ -6417,10 +6414,8 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       await flushAsync();
 
-      const help = host.querySelector('#redeven-access-password-help');
       const button = host.querySelector('button[type="submit"]') as HTMLButtonElement | null;
 
-      expect(help?.textContent).toContain('Try again in 30s');
       expect(input?.getAttribute('aria-invalid')).toBe('false');
       expect(button?.disabled).toBe(true);
       expect(button?.textContent).toContain('Retry in 30s');
@@ -6428,7 +6423,6 @@ describe('EnvAppShell environment entry affordances', () => {
       await vi.advanceTimersByTimeAsync(30_000);
       await flushAsync();
 
-      expect(help?.textContent).not.toContain('Try again in');
       expect(button?.disabled).toBe(false);
       expect(button?.textContent).toContain('Unlock');
     } finally {

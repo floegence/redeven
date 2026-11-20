@@ -822,17 +822,11 @@
     "checkingDescription": "Es wird überprüft, ob diese Seite mit einer vorhandenen Sitzung der sicheren Ausführungsumgebung fortgesetzt werden kann.",
     "resumingDescription": "Überprüfen des Kennworts für diese Umgebungsseite und Herstellen einer Verbindung zur Ausführungsumgebung.",
     "resumeBlockedDescription": "Die sichere Sitzung ist für diese Umgebungsseite immer noch blockiert. Versuchen Sie die Verbindung erneut oder laden Sie die Seite neu.",
-    "unlockLocalDescription": "Geben Sie das Zugriffspasswort ein, um sich bei dieser lokalen Ausführungsumgebung anzumelden.",
-    "unlockRemoteDescription": "Geben Sie das Vollzugriffskennwort ein, bevor diese Umgebungsseite eine Verbindung zur Ausführungsumgebung herstellen kann.",
     "readyDescription": "Sicherer Zugriff ist bereit.",
     "checkingLabel": "Sicheren Zugriff prüfen...",
     "resumeHint": "Die Seite bleibt blockiert, bis die direkte Ausführungsumgebungssitzung das Kennwort für diese Umgebungsseite bestätigt.",
     "passwordLabel": "Zugriffspasswort",
     "passwordPlaceholder": "Zugriffspasswort eingeben",
-    "passwordHelp": "Geben Sie das Zugangspasswort für diese Ausführungsumgebung ein.",
-    "localPasswordHelp": "Verwenden Sie das vollständige Local UI-Passwort, das für diese lokale Ausführungsumgebung konfiguriert ist.",
-    "remotePasswordHelp": "Verwenden Sie das vollständige Local UI-Passwort, das für diese Umgebungsseite konfiguriert ist.",
-    "retryPasswordHelp": "{base} Zu viele falsche Versuche. Versuche es in {duration} erneut.",
     "minuteAbbreviation": "Min.",
     "secondAbbreviation": "Sek.",
     "sessionEndedError": "Ihre Sitzung in der Ausführungsumgebung ist nicht mehr gültig. Melden Sie sich erneut an, um fortzufahren.",
@@ -850,8 +844,7 @@
     "retryInAction": "Erneut in {duration}",
     "preparingSecureSessionAction": "Sichere Sitzung vorbereiten...",
     "retryConnectionAction": "Verbindung erneut versuchen",
-    "reloadPageAction": "Seite neu laden",
-    "notice": "Die Kennwortüberprüfung bleibt innerhalb der von der Laufzeit verwalteten Sitzung, bevor interaktive Funktionen fortgesetzt werden."
+    "reloadPageAction": "Seite neu laden"
   },
   "aiChrome": {
     "flowerTitle": "Flower",
