@@ -14,7 +14,7 @@ import { loadEnvAppDictionary } from '../i18n/locales';
 import { writeStoredLanguagePreference } from '../i18n/storage';
 import { EnvHostApplicationsPage } from './EnvHostApplicationsPage';
 import { HostApplicationSetupPanel } from './HostApplicationSetupPanel';
-import { HostAccessFeatureSettings, HostAccessManagement, HostAccessPermissions, HostAccessSystemPermissions, HostAccessWelcome } from './HostAccessControls';
+import { HostAccessFeatureSettings, HostAccessManagement, HostAccessPermissions, HostAccessSystemPermissions } from './HostAccessControls';
 
 const media = commands as unknown as { emulateMediaPreferences: (preferences: { forcedColors?: 'active' | 'none'; reducedMotion?: 'reduce' | 'no-preference' }) => Promise<void> };
 
@@ -73,7 +73,10 @@ it.each(SUPPORTED_LOCALES)('keeps first-entry actions readable at 320px in %s',a
  await expect.poll(()=>host.querySelector('.host-access-welcome')).not.toBeNull();
  const welcome=host.querySelector<HTMLElement>('.host-access-welcome')!;
  expect(welcome.scrollWidth).toBeLessThanOrEqual(welcome.clientWidth+1);
- for(const scene of welcome.querySelectorAll('svg[data-scene]')){expect(scene.getAttribute('aria-hidden')).toBe('true');expect(scene.getBoundingClientRect().right).toBeLessThanOrEqual(320);}
+ const scenes = [...welcome.querySelectorAll<SVGSVGElement>('.host-access-scene')];
+ expect(scenes).toHaveLength(2);
+ expect(scenes[1].getBoundingClientRect().top).toBeGreaterThan(scenes[0].getBoundingClientRect().bottom);
+ for(const scene of scenes){expect(scene.getAttribute('aria-hidden')).toBe('true');expect(scene.getBoundingClientRect().right).toBeLessThanOrEqual(320);}
  for(const button of welcome.querySelectorAll('button')){const box=button.getBoundingClientRect();expect(box.right).toBeLessThanOrEqual(320);expect(box.left).toBeGreaterThanOrEqual(0);expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth+1);}
  expect(state.permission).not.toHaveBeenCalled();expect(state.save).not.toHaveBeenCalled();
  if(locale==='zh-CN')await page.screenshot({element:host,path:'__screenshots__/host-access-welcome-narrow-zh-CN.png'});
@@ -117,26 +120,49 @@ it.each([
  {theme:'light',forcedColors:'none',reducedMotion:'no-preference'},
  {theme:'dark',forcedColors:'none',reducedMotion:'reduce'},
  {theme:'light',forcedColors:'active',reducedMotion:'no-preference'},
-] as const)('explains access scope with visible static artwork in $theme/$forcedColors/$reducedMotion',async preferences=>{
- await page.viewport(920,900);await loadEnvAppDictionary('zh-CN');writeStoredLanguagePreference('zh-CN');
- document.documentElement.classList.toggle('dark',preferences.theme==='dark');
- await media.emulateMediaPreferences({forcedColors:preferences.forcedColors,reducedMotion:preferences.reducedMotion});
- const host=document.createElement('main');host.style.cssText='padding:24px;background:var(--background);color:var(--foreground)';document.body.append(host);
- dispose=render(()=><I18nProvider><HostAccessWelcome allowed onApplications={()=>{}} onDesktop={()=>{}} onBrowse={()=>{}} /></I18nProvider>,host);
- await expect.poll(()=>host.querySelector('[data-scene=applications]')).not.toBeNull();
- const app=host.querySelector<SVGElement>('[data-scene=applications]')!;const desktop=host.querySelector<SVGElement>('[data-scene=desktop]')!;
- expect(app.querySelector('[data-part=unshared-desktop] rect')?.getAttribute('stroke-dasharray')).toBeTruthy();
- expect(app.querySelector('[data-part=single-window-viewer]')).not.toBeNull();
- expect(desktop.querySelector('[data-part=whole-desktop]')).not.toBeNull();
- expect(desktop.querySelector('[data-part=desktop-viewer]')).not.toBeNull();
- await userEvent.tab();
- expect(host.querySelector('.host-access-choice')?.contains(document.activeElement)).toBe(true);
- for(const scene of [app,desktop]){
-   const stroke=getComputedStyle(scene.querySelector('.host-access-art-selected')!).stroke;
-   expect(stroke).not.toBe('none');expect(stroke).not.toBe('rgba(0, 0, 0, 0)');
-   if(preferences.forcedColors==='active'||preferences.reducedMotion==='reduce'){expect(getComputedStyle(scene.querySelector('.host-access-transfer')!).animationName).toBe('none');}
+] as const)('shows the same photo window alone and inside a desktop in $theme/$forcedColors/$reducedMotion', async preferences => {
+ await page.viewport(920, 900); await loadEnvAppDictionary('zh-CN'); writeStoredLanguagePreference('zh-CN');
+ await media.emulateMediaPreferences({forcedColors:preferences.forcedColors, reducedMotion:preferences.reducedMotion});
+ const host = document.createElement('main'); document.body.append(host);
+ dispose = render(() => <I18nProvider><HostApplicationsFixture theme={preferences.theme} /></I18nProvider>, host);
+ await expect.poll(() => host.querySelector('.host-access-welcome')).not.toBeNull();
+ const welcome = host.querySelector<HTMLElement>('.host-access-welcome')!;
+ const [app, desktop] = welcome.querySelectorAll<SVGSVGElement>('.host-access-scene');
+ expect(desktop.getBoundingClientRect().top).toBe(app.getBoundingClientRect().top);
+ const [solo] = app.querySelectorAll('image');
+ const [display, inset] = desktop.querySelectorAll('image');
+ expect(app.querySelectorAll('image')).toHaveLength(1);
+ expect(solo.href.baseVal).toBe(inset.href.baseVal);
+ expect(inset.getBoundingClientRect().width).toBeLessThan(solo.getBoundingClientRect().width);
+ expect(display.getBoundingClientRect().left).toBeLessThan(inset.getBoundingClientRect().left);
+ expect(display.getBoundingClientRect().right).toBeGreaterThan(inset.getBoundingClientRect().right);
+ for (const image of [solo, display]) {
+   const resource = new Image(); resource.src = image.href.baseVal; await resource.decode();
+   expect(resource.naturalWidth).toBeGreaterThan(0);
  }
- await page.screenshot({element:host,path:`__screenshots__/host-access-scenes-${preferences.theme}-${preferences.forcedColors}.png`});
+ for (const scene of [app, desktop]) {
+   expect(scene.getAttribute('aria-hidden')).toBe('true');
+   expect(scene.getBoundingClientRect().height).toBe(132);
+   expect(scene.getAnimations({subtree:true})).toHaveLength(0);
+ }
+ await page.screenshot({element:host, path:`__screenshots__/host-access-scenes-${preferences.theme}-${preferences.forcedColors}.png`});
+});
+
+it.each(['applications', 'desktop'] as const)('opens the matching %s setup from the welcome cards by keyboard', async feature => {
+ await page.viewport(920, 900); writeStoredLanguagePreference('en-US');
+ const copy = (await loadEnvAppDictionary('en-US')).hostAccess;
+ const host = document.createElement('main'); document.body.append(host);
+ dispose = render(() => <I18nProvider><HostApplicationsFixture /></I18nProvider>, host);
+ const applications = page.getByRole('button', {name:copy.setupApplications, exact:true});
+ await expect.element(applications).toBeEnabled();
+ (applications.element() as HTMLButtonElement).focus();
+ if (feature === 'desktop') {
+   await userEvent.tab();
+   await expect.element(page.getByRole('button', {name:copy.setupDesktop, exact:true})).toHaveFocus();
+ }
+ await userEvent.keyboard('{Enter}');
+ await expect.element(page.getByRole('dialog').getByRole('heading', {name:feature === 'desktop' ? copy.desktopPurpose : copy.appPurpose})).toBeVisible();
+ expect(state.save).not.toHaveBeenCalled(); expect(state.permission).not.toHaveBeenCalled();
 });
 
 it.each(['unconfigured','enabled','paused'] as const)('shows purposeful permissions and %s settings at 320px',async access=>{

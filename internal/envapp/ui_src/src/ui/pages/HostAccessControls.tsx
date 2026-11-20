@@ -19,7 +19,7 @@ export function HostAccessWelcome(props: {
     return <section class="host-access-welcome" aria-label={i18n.t('hostAccess.welcome')}>
   <h2>{i18n.t('hostAccess.welcome')}</h2><p>{i18n.t('hostAccess.choose')}</p>
   <div class="host-access-choices"><For each={['applications', 'desktop'] as const}>{feature => <article class="host-access-choice">
-   <div class="host-access-illustration"><HostAccessFeatureIllustration feature={feature} /></div>
+   <HostAccessFeatureIllustration feature={feature} />
    <h3>{i18n.t(feature === 'applications' ? 'hostAccess.applications' : 'hostAccess.desktop')}</h3><p>{i18n.t(feature === 'applications' ? 'hostAccess.appDescription' : 'hostAccess.desktopDescription')}</p>
    <Button disabled={!props.allowed} onClick={feature === 'applications' ? props.onApplications : props.onDesktop}>{i18n.t(feature === 'applications' ? props.applicationsStarted ? 'hostAccess.continue' : 'hostAccess.setupApplications' : 'hostAccess.setupDesktop')}</Button>
   </article>}</For></div>

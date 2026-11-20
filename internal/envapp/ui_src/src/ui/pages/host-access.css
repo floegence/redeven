@@ -5,9 +5,9 @@
 .host-access-choice{display:flex;flex-direction:column;align-items:flex-start;padding:22px;border:1px solid var(--border);border-radius:14px;background:var(--card);gap:12px;min-width:0;}
 .host-access-choice>h3{font-size:17px;font-weight:600;}
 .host-access-choice>p{font-size:13px;color:var(--muted-foreground);flex:1;line-height:1.6;}
-.host-access-illustration{width:100%;height:132px;border-radius:9px;background:var(--muted);display:grid;place-items:center;margin-bottom:4px;}
-.host-access-scene{width:100%;max-width:300px;height:132px;}
-.host-access-scene,.host-access-feature-mark,.host-access-permission-scene,.host-access-state-scene{stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.host-access-scene{width:100%;height:132px;margin-bottom:4px;border-radius:9px;background:radial-gradient(ellipse,color-mix(in srgb,var(--muted) 85%,currentColor),var(--muted));}
+.host-access-scene image{filter:drop-shadow(0 3px 4px color-mix(in srgb,var(--redeven-surface-shadow-source) 22%,transparent));}
+.host-access-feature-mark,.host-access-permission-scene,.host-access-state-scene{stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
 .host-access-art-muted{stroke:var(--muted-foreground);opacity:.45;}
 .host-access-art-selected{stroke:var(--foreground);}
 .host-access-art-paper{fill:var(--card);}
@@ -15,8 +15,6 @@
 .host-access-art-state{stroke:var(--foreground);stroke-width:2;}
 .host-access-art-state[data-state=enabled]{stroke:var(--redeven-status-success-foreground);}
 .host-access-art-state[data-state=paused]{stroke:var(--redeven-status-warning-foreground);}
-.host-access-choice:is(:hover,:focus-within) .host-access-transfer{animation:host-access-transfer 600ms ease-out both;}
-@keyframes host-access-transfer{from{opacity:.35;transform:translateX(-5px);}to{opacity:1;transform:translateX(0);}}
 .host-access-welcome-footer,.host-access-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;}
 .host-access-welcome-footer{justify-content:space-between;margin-top:16px;}
 .host-access-welcome-footer p{font-size:12px;color:var(--muted-foreground);}
@@ -36,7 +34,7 @@
 .host-access-notice{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border-radius:10px;background:var(--muted);margin-bottom:20px;font-size:13px;}
 @container host-apps (max-width:600px){.host-access-choices{grid-template-columns:1fr;}.host-access-welcome>h2{font-size:19px;}.host-access-choice{padding:18px;}.host-access-notice{align-items:flex-start;flex-direction:column;}}
 @media(max-width:380px){.host-access-permission{grid-template-columns:48px minmax(0,1fr);gap:12px;}.host-access-permission-visual{width:48px;height:52px;border-radius:10px;}.host-access-permission-scene{width:40px;}}
-@media(prefers-reduced-motion:reduce),(forced-colors:active){.host-access-choice:is(:hover,:focus-within) .host-access-transfer{animation:none;}}
+@media(forced-colors:active){.host-access-scene{background:Canvas;}.host-access-scene image{filter:none;}}
 @media(forced-colors:active){.host-access-art-muted{stroke:GrayText;opacity:1;}.host-access-art-selected,.host-access-art-state[data-state]{stroke:CanvasText;}.host-access-art-paper{fill:Canvas;}.host-access-art-tint{fill:Canvas;}}
 /* IMPORTANT: Feature controls use the same published SettingsList/SettingRow
    surface, typography and spacing as scalar preferences. Only action layout is

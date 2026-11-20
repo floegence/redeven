@@ -1,49 +1,19 @@
 import { Match, Show, Switch, createUniqueId } from 'solid-js';
 import type { HostAccessState } from '../services/hostAccess';
+import desktopDisplay from './artwork/desktop-display.svg';
+import photoWindow from './artwork/photo-window.svg';
 
 // Product illustrations describe the scope of access; adjacent localized copy
 // carries their accessible meaning. No text or system-specific artwork is baked in.
 export function HostAccessFeatureIllustration(props: { feature: 'applications' | 'desktop' }) {
   return (
-    <svg class="host-access-scene" data-scene={props.feature} viewBox="0 0 280 132" fill="none" aria-hidden="true">
-      <Show when={props.feature === 'applications'} fallback={<>
-        <g class="host-access-art-selected" data-part="whole-desktop">
-          <rect x="12" y="16" width="136" height="88" rx="7" class="host-access-art-tint" />
-          <path d="M12 30h136M68 104v10m24-10v10m-34 0h44" />
-          <rect x="24" y="40" width="66" height="39" rx="4" class="host-access-art-paper" />
-          <path d="M24 50h66m-56 9h24m-24 8h36" />
-          <rect x="76" y="55" width="58" height="34" rx="4" class="host-access-art-paper" />
-          <path d="M76 65h58m-48 9h14m-14 6h30" />
-          <path d="M62 96h6m8 0h6m8 0h6" stroke-width="3" />
-        </g>
-        <g class="host-access-art-selected" data-part="desktop-viewer">
-          <rect x="192" y="35" width="76" height="57" rx="5" class="host-access-art-tint" />
-          <path d="M192 45h76m-46 47v9m16-9v9m-27 0h38" />
-          <rect x="201" y="52" width="34" height="21" rx="2" class="host-access-art-paper" />
-          <rect x="227" y="63" width="31" height="18" rx="2" class="host-access-art-paper" />
-          <path d="M219 86h3m6 0h3m6 0h3" stroke-width="2" />
-        </g>
-        <path class="host-access-art-selected host-access-transfer" d="M157 63h24m-6-6 6 6-6 6" />
-      </>}>
-        <g class="host-access-art-muted" data-part="unshared-desktop">
-          <rect x="12" y="16" width="136" height="88" rx="7" stroke-dasharray="3 4" />
-          <path d="M12 30h136m-80 74v10m24-10v10m-34 0h44" />
-          <rect x="24" y="40" width="60" height="40" rx="4" />
-          <path d="M24 50h60m-49 10h21m-21 8h30" />
-        </g>
-        <g class="host-access-art-selected" data-part="selected-window">
-          <rect x="68" y="49" width="70" height="49" rx="5" class="host-access-art-paper" />
-          <path d="M68 61h70" />
-          <rect x="78" y="70" width="15" height="17" rx="2" class="host-access-art-tint" />
-          <path d="M102 72h23m-23 7h17m-17 7h20" />
-        </g>
-        <g class="host-access-art-selected" data-part="single-window-viewer">
-          <rect x="192" y="43" width="76" height="55" rx="5" class="host-access-art-paper" />
-          <path d="M192 56h76" />
-          <rect x="203" y="67" width="16" height="19" rx="2" class="host-access-art-tint" />
-          <path d="M228 69h27m-27 8h18m-18 8h22" />
-        </g>
-        <path class="host-access-art-selected host-access-transfer" d="M148 73h33m-6-6 6 6-6 6" />
+    <svg class="host-access-scene" data-scene={props.feature} viewBox="0 0 280 132" aria-hidden="true"
+      style={{ color: props.feature === 'desktop' ? 'var(--redeven-categorical-graph-7)' : 'var(--redeven-categorical-graph-6)' }}>
+      <Show when={props.feature === 'desktop'} fallback={
+        <image href={photoWindow} x="70" y="20" width="140" height="92" transform="rotate(-4 140 66)" />
+      }>
+        <image href={desktopDisplay} x="61" y="11" width="158" height="110" />
+        <image href={photoWindow} x="79" y="30" width="70" height="46" />
       </Show>
     </svg>
   );
