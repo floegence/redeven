@@ -3,7 +3,7 @@ type: Validation Contract
 title: Flower explicit long-thread qualification
 tags: [flower, performance, correctness, gates]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ A 1,200-row regression forbids geometry reads for preserved/appended baselines a
 
 ## Opening, switching and history
 
-Full gate requires `check_flower_thread_switch.mjs`. Published Floret writes 109,600 canonical items; host writes only settings and an empty short control. Use product HTTP and production Flower in supervised visible Electron. Measure one cold open and >=20 trusted sidebar switches to three stable interactive frames: cold <=1,500 ms, warm P95 <=500 ms and concurrent exact edit lookup P95 <=500 ms, without history serialization. Verify rapid A/B, final selection, independent drafts and superseded eligibility; retain inline/history/unknown-command rules. Missing samples, HTTP/renderer errors, wrong state or cleanup fail. No size/threshold override. Require clean committed source; `--fixture`/`--threads`/`--output` support read-only incidents. Run for navigation/edit/Floret/transport changes. Quick CI certifies policy only; full switch still does not replace sustained work.
+Full gate requires `check_flower_thread_switch.mjs`. Published Floret writes 109,600 canonical items; host writes only settings and an empty short control. Use product HTTP and production Flower in supervised visible Electron. Measure one cold open and >=20 trusted sidebar switches to three stable interactive frames: cold <=500 ms, warm P95 <250 ms and concurrent exact edit lookup P95 <=500 ms, without history serialization. Verify rapid A/B, final selection, independent drafts and superseded eligibility; retain inline/history/unknown-command rules. Missing samples, HTTP/renderer errors, wrong state or cleanup fail. No size/threshold override. Require clean committed source; `--fixture`/`--threads`/`--output` support read-only incidents. Run for navigation/edit/Floret/transport changes. Quick CI certifies policy only; full switch still does not replace sustained work.
 
 Floret v7.106.1 owns bounded transaction reads, validated ancestry and physical-body batching. Preserve two-stage navigation, membership/budgets/scroll ownership without new DB/cache. Run `scripts/qualify_flower_thread_open.mjs --fixture=<isolated-fixture.json> --output=<evidence.json> --history-scroll-steps=80` with TestServerFlowerHistoryScrollQualification. Default native step is 900px; --history-scroll-pixels=180 samples compact folded history without relaxing identity/direction/idle/window assertions. Count all visible canonical identities, including short nonleading rows; require eight identities and signed first-to-last progress. Negative checks reject coverage/identity/reversed travel. Locate controls by bounded native scroll.
 

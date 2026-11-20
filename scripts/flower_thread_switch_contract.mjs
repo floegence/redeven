@@ -1,5 +1,5 @@
 import { distribution } from './flower_long_thread_contract.mjs';
-export const switchBudget = Object.freeze({ minimumItems: 109600, warmSamples: 20, coldMs: 1500, warmP95Ms: 500, editP95Ms: 500 });
+export const switchBudget = Object.freeze({ minimumItems: 109600, warmSamples: 20, coldMs: 500, warmP95Ms: 250, editP95Ms: 500 });
 export function evaluateThreadSwitch(report) {
   const failures = [];
   if (report.errors?.length !== 0) failures.push('renderer or transport errors');
@@ -8,7 +8,7 @@ export function evaluateThreadSwitch(report) {
   const cold = report.samples?.filter(sample => sample.cold).map(sample => sample.ms) ?? [];
   const warm = report.samples?.filter(sample => !sample.cold).map(sample => sample.ms) ?? [];
   if (!cold.length || Math.max(...cold) > switchBudget.coldMs) failures.push('cold opening budget');
-  if (warm.length < switchBudget.warmSamples || distribution(warm).p95 > switchBudget.warmP95Ms) failures.push('warm switching P95 budget');
+  if (warm.length < switchBudget.warmSamples || distribution(warm).p95 >= switchBudget.warmP95Ms) failures.push('warm switching P95 budget');
   if (!report.editReads?.length || report.editReads.some(read => !read.exact || !Number.isFinite(read.ms) || read.ms < 0) || distribution(report.editReads.map(read => read.ms)).p95 > switchBudget.editP95Ms) failures.push('complete canonical edit read budget');
   if (report.rapidSwitch?.correct !== true || report.rapidSwitch?.draftPreserved !== true) failures.push('rapid navigation and draft ownership');
   return { passed: failures.length === 0, failures, cold: distribution(cold), warm: distribution(warm), edit: distribution(report.editReads?.map(read => read.ms) ?? []) };
