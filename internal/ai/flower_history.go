@@ -19,7 +19,8 @@ import (
 
 // Opening a conversation needs one viewport, not the retained-history capacity.
 // Explicit pagination and protected selections retain their requested bounds.
-const flowerInitialHistoryItems = 50
+const flowerInitialHistoryItems = 80
+const flowerDefaultHistoryPageItems = 50
 
 func flowerFoldedRange(mode string) *flruntime.ThreadWindowRange {
 	if mode == "" {
@@ -35,8 +36,10 @@ func flowerFoldedRange(mode string) *flruntime.ThreadWindowRange {
 
 func flowerHistoryWindowInput(threadID identity.ThreadID, input FlowerHistoryRequest) flruntime.ThreadWindowInput {
 	limit := input.Limit
-	if limit == 0 && input.ItemIDs == nil {
+	if input.isOpening() {
 		limit = flowerInitialHistoryItems
+	} else if limit == 0 && input.ItemIDs == nil {
+		limit = flowerDefaultHistoryPageItems
 	}
 	return flruntime.ThreadWindowInput{SkipRange: flowerFoldedRange(input.SkipFolded), RetainItemIDs: input.RetainItemIDs, ThreadID: threadID, AnchorID: input.AnchorID, AnchorOffset: input.AnchorOffset, Direction: input.Direction, Limit: limit, ItemIDs: input.ItemIDs, IncludeSummary: true, ActivityFields: true, PreviewBytes: 1024}
 }
@@ -77,6 +80,10 @@ type FlowerHistoryRequest struct {
 	AnchorID        string                          `json:"anchor_id,omitempty"`
 	Direction       flruntime.ThreadWindowDirection `json:"direction,omitempty"`
 	Limit           int                             `json:"limit,omitempty"`
+}
+
+func (input FlowerHistoryRequest) isOpening() bool {
+	return input.AnchorID == "" && input.Direction == "" && input.Limit == 0 && input.ItemIDs == nil && len(input.RetainItemIDs) == 0
 }
 
 // FlowerHistoryBodyRequest resumes one presentation source at an accepted UTF-8 offset.

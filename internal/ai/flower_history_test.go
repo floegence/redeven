@@ -256,7 +256,7 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	thought := strings.Repeat("Reasoning segment 中文🌸.\n", 1000)
 	toolCount := 180
 	if opening {
-		toolCount, output, answer, thought = 65, "Done", "The change is ready.", "Verified."
+		toolCount, output, answer, thought = flowerInitialHistoryItems+15, "Done", "The change is ready.", "Verified."
 	}
 	tool := tools.Define[struct{}](tools.Definition{Name: "inspect_history", ReadOnly: true, InputSchema: tools.StrictObject(map[string]any{}, nil), Permission: tools.PermissionSpec{Mode: tools.PermissionAllow}}, nil, nil,
 		func(context.Context, tools.Invocation[struct{}]) (tools.Result, error) {
@@ -469,9 +469,11 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 		}
 		if pages == 0 {
 			firstBytes = len(encoded)
-			if len(page.Current.Items) != 50 {
-				t.Fatalf("initial history window: got %d items, want 50", len(page.Current.Items))
+			if len(page.Current.Items) != 80 {
+				t.Fatalf("initial history window: got %d items, want 80", len(page.Current.Items))
 			}
+		} else if pages == 1 && len(page.Current.Items) != 50 {
+			t.Fatalf("anchored history page: got %d items, want 50", len(page.Current.Items))
 		}
 		for _, item := range page.Current.Items {
 			if len(item.Text) > 1024 {

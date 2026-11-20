@@ -56,7 +56,7 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 	if request.SkipFolded != "" && request.SkipFolded != "turn" && request.SkipFolded != "tools" {
 		return flruntime.ThreadView{}, nil, threadquery.ErrInvalidQuery
 	}
-	opening := request.AnchorID == "" && request.Direction == "" && request.Limit == 0 && request.ItemIDs == nil && len(request.RetainItemIDs) == 0
+	opening := request.isOpening()
 	if request.ObserverID == "" {
 		current, window, err := readFlowerHistory(ctx, s.threadRuntime, scope, input)
 		if err == nil && opening {

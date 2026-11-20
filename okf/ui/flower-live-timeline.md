@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Body-free workspace/account/Computer facts await baseline; accepted reads bypass
 
 [Explicit sends](flower-turn-launcher.md#immediate-send-feedback) and Latest install bounded tail interest without reselection. Stale history cannot reinstall membership or confirm newer commands. Baseline/delta share the observer, connection epoch, root/child slot and reading revision. Other reads/receipts merge authorized metadata only, regardless of version. Keep old-interest updates until correlated HTTP/stream confirmation, then admit and drain only the new revision. Duplicate receipts reuse the document; compare equal-version coverage/membership, not bounds. Same-leaf handoff uses bounded observations, indexed owners and archived body/order/file targets.
 
-Initial: 50 items, 1 KiB previews and Activity summaries under byte cap. Pages: 150 items/512 KiB; POST: 64 KiB/150 IDs; locator: 8 KiB; exact membership: 448 KiB previews, excluding hydrated bodies. Viewer/current events prove no coverage. Charge greater of transmitted/window bytes. Refresh intervals without Latest; retain sealed bodies and visible/focused/selected islands; evict inactive documents whole. Prefetch gaps without scanning summaries.
+Initial: up to 80 latest items, 1 KiB previews and Activity summaries under the byte cap. Anchored pages default to 50 items when no limit is requested. Pages: 150 items/512 KiB; POST: 64 KiB/150 IDs; locator: 8 KiB; exact membership: 448 KiB previews, excluding hydrated bodies. Viewer/current events prove no coverage. Charge greater of transmitted/window bytes. Refresh intervals without Latest; retain sealed bodies and visible/focused/selected islands; evict inactive documents whole. Prefetch gaps without scanning summaries.
 
 [Selection](flower-thread-selection.md) owns continuous reading. One upward gesture may request older pages even at a stationary edge. Preserve the visible text or folded header before paint. A page may continue unspent wheel motion only if space returns within 160 ms of the last wheel input and the gesture has not ended. Otherwise keep the page but discard the motion. Reverse input, disclosure, navigation and Latest cancel it; reduced motion is immediate. Follow resumes only at the actual tail (1 px).
 
