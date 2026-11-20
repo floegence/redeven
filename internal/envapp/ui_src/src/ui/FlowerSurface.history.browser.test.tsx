@@ -448,6 +448,7 @@ describe('bounded Flower history', () => {
     await waitFor(() => root.textContent?.includes('Preview text' + 'x'.repeat(16)) === true);
     expect(incremental.mock.calls[0][2].aborted).toBe(false);
     const bubble = root.querySelector('.flower-history-message .flower-message-bubble');
+    const measure = vi.spyOn(bubble!.closest('.flower-history-message')!, 'getBoundingClientRect');
     let version = 7;
     const readingRevision = history.mock.calls.at(-1)![1].reading_revision;
     for (let index = 1; index <= 5; index++) {
@@ -461,6 +462,7 @@ describe('bounded Flower history', () => {
       expect(incremental.mock.calls.at(-1)![2].aborted).toBe(false);
     }
     expect(incremental).toHaveBeenCalledTimes(6);
+    expect(measure).not.toHaveBeenCalled();
     expect(root.querySelector('.flower-history-message .flower-message-bubble')).toBe(bubble);
   });
 

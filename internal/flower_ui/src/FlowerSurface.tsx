@@ -4518,9 +4518,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         || chunk.offset_bytes !== offset || chunk.through_bytes !== (body!.run_id ? body!.bytes : Math.min(body!.bytes, chunk.bytes)))) {
         throw new Error('Body response differs from its request.');
       }
-      const viewport = viewportScope?.viewport();
+      const viewport = viewportScope?.followingLatest() ? undefined : viewportScope?.viewport();
       const bounds = viewport?.getBoundingClientRect();
-      const anchor = viewport && bounds && !viewportScope!.followingLatest()
+      const anchor = viewport && bounds
         ? [...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')].find(element => {
           const top = element.getBoundingClientRect().top;
           return top >= bounds.top && top < bounds.bottom;
@@ -13399,6 +13399,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   onCleanup(() => controller.abort());
                   return controller;
                 });
+                let verifiedLiveReader: AbortController | undefined;
                 createEffect(() => {
                   const pending = message().body_pending;
                   void pending?.bytes;
@@ -13414,15 +13415,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     || viewportScope === subagentDetailScroll && subagentTailPreparing()) return;
                   // Hydration can move a previously intersecting placeholder
                   // offscreen before the observer delivers its next notification.
-                  const viewport = viewportScope.viewport();
-                  if (!viewport) return;
-                  const bounds = viewport.getBoundingClientRect();
-                  const element = readElement();
-                  if (!element) return;
-                  const rect = element.getBoundingClientRect();
-                  if (rect.height <= 0 || rect.bottom <= bounds.top - HISTORY_BODY_VIEWPORT_MARGIN_PX || rect.top >= bounds.bottom + HISTORY_BODY_VIEWPORT_MARGIN_PX) return;
                   const controller = readController();
-                  if (controller) untrack(() => loadHistoryItem(tid, itemID, controller.signal, viewportScope, contentBlock().block_type === 'thinking' ? 'interactive' : undefined));
+                  if (!controller) return;
+                  if (!message().live || verifiedLiveReader !== controller) {
+                    const viewport = viewportScope.viewport();
+                    const element = readElement();
+                    if (!element || !viewport) return;
+                    const bounds = viewport.getBoundingClientRect();
+                    const rect = element.getBoundingClientRect();
+                    if (rect.height <= 0 || rect.bottom <= bounds.top - HISTORY_BODY_VIEWPORT_MARGIN_PX || rect.top >= bounds.bottom + HISTORY_BODY_VIEWPORT_MARGIN_PX) return;
+                    verifiedLiveReader = message().live ? controller : undefined;
+                  }
+                  untrack(() => loadHistoryItem(tid, itemID, controller.signal, viewportScope, contentBlock().block_type === 'thinking' ? 'interactive' : undefined));
                 });
                 return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
                   {messageContentBubble(message, contentBlock, streaming, showCopyAction, copyText, thread, media, viewportScope, setThinkingElement)}
