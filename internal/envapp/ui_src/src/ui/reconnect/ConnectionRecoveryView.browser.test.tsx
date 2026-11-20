@@ -1,5 +1,6 @@
 import '../../index.css';
 
+import { AlertCircle } from '@floegence/floe-webapp-core/icons';
 import { createSignal } from 'solid-js';
 import axe from 'axe-core';
 import { render } from 'solid-js/web';
@@ -313,8 +314,18 @@ describe('ConnectionRecoveryView rendered layout', () => {
     const host = await mountFixture({ locale: 'en-US', theme: 'dark', viewport: { width: 480, height: 370 },
       environmentName: 'Local Environment', retainWorkspace: true, get snapshot() { return snapshot(); } });
     const signal = host.querySelector<HTMLElement>('[data-recovery-signal]')!;
+    const alertReference = document.createElement('span');
+    alertReference.hidden = true;
+    alertReference.className = 'text-error';
+    host.append(alertReference);
+    disposers.push(render(() => <AlertCircle />, alertReference));
+    const expectAlertIcon = () => {
+      expect(signal.querySelector('svg')?.innerHTML).toBe(alertReference.querySelector('svg')!.innerHTML);
+      expect(getComputedStyle(signal).color).toBe(getComputedStyle(alertReference).color);
+    };
     const motion = () => signal.getAnimations({ subtree: true });
     expect(signal.dataset.recoverySignal).toBe('waiting');
+    expectAlertIcon();
     expect(motion()).toHaveLength(1);
     const trigger = page.getByRole('button', { name: 'Restoring connection' });
     await trigger.click();
@@ -329,6 +340,7 @@ describe('ConnectionRecoveryView rendered layout', () => {
     setSnapshot({ ...snapshot(), revision: 13, next_retry_at_unix_ms: undefined });
     expect(details.open).toBe(true);
     expect(signal.dataset.recoverySignal).toBe('connecting');
+    expectAlertIcon();
     expect(motion()).toHaveLength(1);
     setSnapshot({ ...snapshot(), state: 'paused', phase: 'paused' });
     expect(signal.dataset.recoverySignal).toBe('paused');
@@ -339,6 +351,7 @@ describe('ConnectionRecoveryView rendered layout', () => {
       setSnapshot(recoveringSnapshot(false));
       await expect.element(page.getByRole('button', { name: "You're offline" })).toBeVisible();
       expect(signal.dataset.recoverySignal).toBe('offline');
+      expectAlertIcon();
       expect(motion()).toHaveLength(0);
       await expect.element(page.getByRole('button', { name: 'Retry now' })).not.toBeInTheDocument();
     } finally { online.mockRestore(); window.dispatchEvent(new Event('online')); }

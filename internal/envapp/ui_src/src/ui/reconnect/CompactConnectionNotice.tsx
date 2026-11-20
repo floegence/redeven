@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Clock, Code, Copy, Monitor, Pause, WifiIcon, WifiOffIcon } from '@floegence/floe-webapp-core/icons';
+import { AlertCircle, Check, ChevronDown, Code, Copy, Monitor, Pause } from '@floegence/floe-webapp-core/icons';
 import { Button, Popover } from '@floegence/floe-webapp-core/ui';
 import { Show, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -6,7 +6,15 @@ import { useI18n } from '../i18n';
 import type { ConnectionIllustrationState } from './ConnectionRecoveryIllustration';
 import type { ConnectionRecoverySnapshot } from './createRuntimeReconnectController';
 
-const statusIcons = { waiting: Clock, connecting: WifiIcon, paused: Pause, offline: WifiOffIcon, succeeded: Check, failed: WifiOffIcon };
+const connectionIssue = { icon: AlertCircle, tone: 'bg-error/10 text-error' };
+const statusSignals = {
+  waiting: connectionIssue,
+  connecting: connectionIssue,
+  offline: connectionIssue,
+  failed: connectionIssue,
+  paused: { icon: Pause, tone: 'bg-muted text-muted-foreground' },
+  succeeded: { icon: Check, tone: 'bg-success/10 text-success' },
+};
 
 export function CompactConnectionNotice(props: Readonly<{
   state: ConnectionRecoverySnapshot['state'];
@@ -29,9 +37,9 @@ export function CompactConnectionNotice(props: Readonly<{
       trigger={binding => <button type="button" {...binding} data-floe-surface="floating"
         class="group inline-flex min-h-10 max-w-[calc(100vw-2rem)] cursor-pointer items-center gap-2.5 rounded-full border border-border bg-popover py-1 pr-3 pl-1.5 text-popover-foreground shadow-[var(--floe-window-shadow)] hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         <span aria-hidden="true" data-recovery-signal={props.signal}
-          class={`relative grid size-7 shrink-0 place-items-center rounded-full ${active() ? 'bg-warning/10 text-warning' : props.signal === 'succeeded' ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`}>
+          class={`relative grid size-7 shrink-0 place-items-center rounded-full ${statusSignals[props.signal].tone}`}>
           <Show when={active()}><span class="absolute inset-0 rounded-full border border-current opacity-25 motion-safe:animate-[pulse_2.8s_ease-in-out_infinite]" /></Show>
-          <Dynamic component={statusIcons[props.signal]} class="size-3.5" />
+          <Dynamic component={statusSignals[props.signal].icon} class="size-3.5" />
         </span>
         <span class="text-left text-[length:var(--floe-type-control)] leading-snug font-medium">{props.title}</span>
         <ChevronDown class="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180" />
