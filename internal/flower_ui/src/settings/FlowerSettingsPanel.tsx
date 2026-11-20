@@ -10,7 +10,7 @@ import type { FlowerSurfaceCopy } from '../copy';
 export function FlowerSettingsPanel(props: {
   active?: boolean;
   adapter: FlowerSurfaceAdapter; copy: FlowerSurfaceCopy; canEdit: boolean;
-  onChanged?: () => void; onOpenComputer: () => void;
+  onChanged?: () => void;
   revision?: string | number;
   providerFocusRequest?: { providerID: string; modelName: string; sequence: number };
 }) {
@@ -60,10 +60,8 @@ export function FlowerSettingsPanel(props: {
           onDiscoverModels={props.adapter.discoverProviderModels ? async input => { assertCurrent(); const result = await props.adapter.discoverProviderModels!(input); assertCurrent(); return result; } : undefined}
           chatGPTAuth={props.adapter.chatGPTAuth ? accountAction : undefined} loadChatGPTAccounts={props.adapter.loadChatGPTAccounts ? async () => { assertCurrent(); const result = await props.adapter.loadChatGPTAccounts!(); assertCurrent(); return result; } : undefined}
           onSaveDefaultPermission={value => save(() => props.adapter.saveDefaultPermission(value))}
-          onSaveComputerUseEnabled={props.adapter.saveComputerUseEnabled ? value => save(() => props.adapter.saveComputerUseEnabled!(value)) : undefined}
           onSaveAutoUpdateModelCatalog={props.adapter.saveAutoUpdateModelCatalog ? value => save(() => props.adapter.saveAutoUpdateModelCatalog!(value)) : undefined}
           onSaveModelProfile={draft => save(() => props.adapter.saveModelProfile(draft))}
-          onOpenComputerSettings={props.onOpenComputer} computerCopy={props.copy.computer}
           saving={saving()} savedAt={savedAt()} saveError={error()} />
       </div>
     </Show>

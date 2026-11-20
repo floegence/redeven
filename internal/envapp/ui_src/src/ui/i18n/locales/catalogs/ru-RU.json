@@ -359,7 +359,7 @@
       "logging": "Журналы",
       "codespaces": "Codespaces и инструменты",
       "permissionPolicy": "Политика разрешений",
-      "flower": "Flower",
+      "flower": "Основные настройки Flower",
       "skills": "Навыки",
       "debugConsole": "Консоль отладки",
       "appearance": "Оформление и язык",
@@ -374,7 +374,8 @@
       "runtimeConfiguration": "Среда выполнения",
       "codespacesTooling": "Codespaces и инструменты",
       "security": "Безопасность",
-      "aiExtensions": "ИИ и расширения",
+      "aiConfiguration": "Настройки ИИ",
+      "plugins": "Плагины",
       "diagnostics": "Диагностика"
     },
     "autoSave": {

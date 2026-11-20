@@ -6431,12 +6431,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
-  const saveComputerUseEnabled = (enabled: boolean) => (
-    props.adapter.saveComputerUseEnabled
-      ? saveSettingsMutation(() => props.adapter.saveComputerUseEnabled!(enabled))
-      : Promise.reject(new Error('Computer use settings are unavailable.'))
-  );
-
   const saveAutoUpdateModelCatalog = (enabled: boolean) => (
     props.adapter.saveAutoUpdateModelCatalog
       ? saveSettingsMutation(() => props.adapter.saveAutoUpdateModelCatalog!(enabled))
@@ -16155,10 +16149,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             }}
             copy={copy().settings}
             onSaveDefaultPermission={saveDefaultPermission}
-            onSaveComputerUseEnabled={props.adapter.saveComputerUseEnabled ? saveComputerUseEnabled : undefined}
             onSaveAutoUpdateModelCatalog={props.adapter.saveAutoUpdateModelCatalog ? saveAutoUpdateModelCatalog : undefined}
-            computerCopy={copy().computer}
-            onOpenComputerSettings={props.adapter.computerManagement ? () => { returnToChat(); setComputerDialog('settings'); } : undefined}
             onSaveModelProfile={saveModelProfile}
             saveError={saveError()}
             savedAt={savedAt()}

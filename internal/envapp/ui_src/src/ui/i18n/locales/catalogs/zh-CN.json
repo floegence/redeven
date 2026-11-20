@@ -359,7 +359,7 @@
       "logging": "日志",
       "codespaces": "Codespaces 与工具",
       "permissionPolicy": "权限策略",
-      "flower": "Flower",
+      "flower": "Flower基本配置",
       "skills": "技能",
       "debugConsole": "调试控制台",
       "appearance": "外观与语言",
@@ -374,7 +374,8 @@
       "runtimeConfiguration": "运行时环境",
       "codespacesTooling": "Codespaces 与工具",
       "security": "安全",
-      "aiExtensions": "AI 与扩展",
+      "aiConfiguration": "AI配置",
+      "plugins": "插件",
       "diagnostics": "诊断"
     },
     "autoSave": {

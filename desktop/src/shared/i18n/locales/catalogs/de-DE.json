@@ -2189,7 +2189,8 @@
     "environmentOnlyLabel": "Nur innerhalb der Umgebung",
     "environmentOnlyDescription": "Der Browserzugriff bleibt auf die Umgebung beschränkt. Sie können sie weiterhin über Desktop öffnen.",
     "unifiedTitle": "Einstellungen",
-    "flowerGroup": "Flower"
+    "aiConfiguration": "KI-Konfiguration",
+    "flowerBasic": "Flower-Grundeinstellungen"
   },
   "shell": {
     "accessibility": {

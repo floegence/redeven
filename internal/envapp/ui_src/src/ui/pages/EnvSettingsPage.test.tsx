@@ -590,7 +590,8 @@ describe('EnvSettingsPage', () => {
       'Overview',
       'Runtime Environment',
       'Security',
-      'AI & Extensions',
+      'AI configuration',
+      'Plugins',
       'Diagnostics',
     ]);
 
@@ -598,7 +599,7 @@ describe('EnvSettingsPage', () => {
     expect(navLabels).toEqual([
       'Appearance & Language', 'Connection', 'Runtime Status',
       'Terminal', 'Host Applications & Desktop', 'Containers', 'Services', 'Shell & Workspace', 'Codespaces & Tooling',
-      'Permission Policy', 'Flower', 'Browser and desktop', 'Extensions', 'Plugin configuration',
+      'Permission Policy', 'Flower basic settings', 'Browser and desktop', 'Extensions', 'Plugin configuration',
       'Storage', 'Flower diagnostics', 'Config File', 'Logging', 'Debug Console',
     ]);
     const renderedIDs = Array.from(host.querySelectorAll('[data-settings-nav-item]')).map(node => node.getAttribute('data-settings-nav-item'));
@@ -632,12 +633,12 @@ describe('EnvSettingsPage', () => {
     expect(host.querySelector('.redeven-settings-header select')).not.toBeNull();
     expect(runtimeGroup?.querySelector('[data-settings-nav-item="logging"]')).toBeNull();
 
-    const aiGroup = host.querySelector('[data-settings-group="ai_extensions"]');
+    const aiGroup = host.querySelector('[data-settings-group="ai_configuration"]');
     const aiGroupSections = Array.from(aiGroup?.querySelectorAll('[data-settings-nav-item]') ?? []).map((node) => node.getAttribute('data-settings-nav-item'));
-    expect(aiGroupSections).toEqual(['ai', 'browser', 'extensions', 'plugins']);
+    expect(aiGroupSections).toEqual(['ai', 'browser', 'extensions']);
     expect(aiGroup?.querySelector('[data-settings-nav-item="browser"]')?.textContent).toBe('Browser and desktop');
     expect(runtimeGroup?.querySelector('[data-settings-nav-item="browser"]')).toBeNull();
-    expect(host.querySelector('[data-settings-nav-item="plugins"]')).not.toBeNull();
+    expect(host.querySelector('[data-settings-group="plugins"] [data-settings-nav-item="plugins"]')).not.toBeNull();
 
     await openSettingsSection(host, 'debug_console');
     expect(host.querySelector('[data-settings-card="Debug Console"]')).toBeTruthy();
@@ -648,13 +649,12 @@ describe('EnvSettingsPage', () => {
     expect(host.querySelector('[data-settings-nav-item="config"]')?.hasAttribute('aria-current')).toBe(false);
   });
 
-  it('removes the browser category and sends its disabled deep link to Flower settings', async () => {
+  it('keeps the browser category selected when its disabled deep link opens', async () => {
     protocolMocks.status.mockReturnValue('connected');
     settingsResponse = { config_path: 'config.json', connection: {}, runtime: {}, ai: {computer_use_enabled: false} };
     render(() => <EnvSettingsPage initialSection="browser" />, host);
     await flushPage();
-    expect(host.querySelector('[data-settings-nav-item="browser"]')).toBeNull();
-    expect(host.querySelector('[data-settings-nav-item="ai"]')?.getAttribute('aria-current')).toBe('page');
+    expect(host.querySelector('[data-settings-nav-item="browser"]')?.getAttribute('aria-current')).toBe('page');
   });
 
   it('opens unified Settings on Appearance by default', async () => {

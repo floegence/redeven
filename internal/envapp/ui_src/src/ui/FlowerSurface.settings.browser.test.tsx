@@ -5,23 +5,18 @@ import { expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { adapter, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
 
-it('withdraws computer settings actions after disable and restores them on explicit re-enable', async () => {
-  const base = adapter(true);
-  const settings = await base.loadSettings();
-  const runtime = renderSurfaceWithAdapter({ ...base,
+it('keeps the environment switch and duplicate browser entry out of basic settings', async () => {
+  const runtime = renderSurfaceWithAdapter({ ...adapter(true),
     openComputerSettings: vi.fn(),
     computerManagement: { listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn() },
-    saveComputerUseEnabled: async enabled => ({ ...settings, defaults: { ...settings.defaults, computer_use_enabled: enabled } }),
+    saveComputerUseEnabled: vi.fn(),
   });
   await waitFor(() => !!runtime.querySelector('button[aria-label="Flower settings"]'));
   runtime.querySelector<HTMLButtonElement>('button[aria-label="Flower settings"]')!.click();
-  const toggle = () => document.querySelector<HTMLButtonElement>('.flower-settings-computer-use-section [role="switch"]');
-  const management = () => document.querySelector('.flower-settings-computer-action');
-  await waitFor(() => !!toggle() && !!management());
-  toggle()!.click();
-  await waitFor(() => toggle()?.getAttribute('aria-checked') === 'false' && !toggle()?.disabled && !management());
-  toggle()!.click();
-  await waitFor(() => toggle()?.getAttribute('aria-checked') === 'true' && !!management());
+  await waitFor(() => !!document.querySelector('.flower-settings-providers-section'));
+  const dialog = document.querySelector('.flower-settings-dialog')!;
+  expect(dialog.textContent).not.toContain('Enable computer use');
+  expect(dialog.textContent).not.toContain('Browser and desktop');
 });
 
 it('opens header settings in a dialog over the retained conversation and restores focus on Escape', async () => {
@@ -65,18 +60,4 @@ it('loads settings on first use and retains the form after closing the dialog', 
   expect(providers.isConnected).toBe(true);
   (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
   expect(document.querySelector('.flower-settings-providers-section')).toBe(providers);
-});
-
-it('opens the same computer dialog from global settings without a separate connection form', async () => {
-  const management = { listCandidates: vi.fn().mockResolvedValue({ current_target_id: '', candidates: [] }), selectCandidate: vi.fn(),
-    loadAccess: vi.fn(), saveAccess: vi.fn(),
-  };
-  const runtime = renderSurfaceWithAdapter({ ...adapter(true), computerManagement: management });
-  await waitFor(() => !!runtime.querySelector('button[aria-label="Flower settings"]'));
-  (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
-  await waitFor(() => !![...document.querySelectorAll<HTMLButtonElement>('.flower-settings-computer-use-section button')].find(button => button.textContent === 'Browser and desktop'));
-  expect(document.querySelector('.flower-settings-computer-use-section input[type="url"]')).toBeNull();
-  ([...document.querySelectorAll<HTMLButtonElement>('.flower-settings-computer-use-section button')].find(button => button.textContent === 'Browser and desktop') as HTMLButtonElement).click();
-  await waitFor(() => !!document.querySelector('[data-flower-computer-panel="overview"]'));
-  expect(management.selectCandidate).not.toHaveBeenCalled();
 });

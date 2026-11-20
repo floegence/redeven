@@ -2147,7 +2147,7 @@ export const enUS = defineDictionary({
       logging: 'Logging',
       codespaces: 'Codespaces & Tooling',
       permissionPolicy: 'Permission Policy',
-      flower: 'Flower',
+      flower: 'Flower basic settings',
       skills: 'Skills',
       debugConsole: 'Debug Console',
     },
@@ -2156,7 +2156,8 @@ export const enUS = defineDictionary({
       runtimeConfiguration: 'Runtime Environment',
       codespacesTooling: 'Codespaces & Tooling',
       security: 'Security',
-      aiExtensions: 'AI & Extensions',
+      aiConfiguration: 'AI configuration',
+      plugins: 'Plugins',
       diagnostics: 'Diagnostics',
     },
     autoSave: {

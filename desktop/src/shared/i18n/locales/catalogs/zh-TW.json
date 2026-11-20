@@ -2189,7 +2189,8 @@
     "environmentOnlyLabel": "僅環境內部",
     "environmentOnlyDescription": "瀏覽器存取僅限環境內部，你仍可透過 Desktop 開啟環境。",
     "unifiedTitle": "設定",
-    "flowerGroup": "Flower"
+    "aiConfiguration": "AI 設定",
+    "flowerBasic": "Flower 基本設定"
   },
   "shell": {
     "accessibility": {

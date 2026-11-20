@@ -18,7 +18,7 @@ function mount(failLoad = false) {
   const adapter = { loadSettings: vi.fn(async () => snapshot), canMutate: true, chatGPTAuth: vi.fn(async () => ({})), loadChatGPTAccounts: vi.fn(async () => []), discoverProviderModels: vi.fn(async () => ({})), saveDefaultPermission: vi.fn(async () => snapshot), subscribeModelDirectory: (listener: typeof directory) => { directory = listener; return vi.fn(); } } as unknown as FlowerSurfaceAdapter;
   if (failLoad) vi.mocked(adapter.loadSettings).mockRejectedValueOnce(new Error('settings offline'));
   const [canEdit, setCanEdit] = createSignal(true);
-  dispose = render(() => <FlowerSettingsPanel adapter={adapter} canEdit={canEdit()} copy={DEFAULT_FLOWER_SURFACE_COPY} onOpenComputer={() => undefined} />, host);
+  dispose = render(() => <FlowerSettingsPanel adapter={adapter} canEdit={canEdit()} copy={DEFAULT_FLOWER_SURFACE_COPY} />, host);
   return { adapter, setCanEdit, directory: (value: FlowerModelDirectory) => directory(value) };
 }
 it('projects delayed directory publication without refreshing configuration in a loop', async () => {

@@ -1,19 +1,23 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { createDesktopI18n } from '../shared/i18n';
 import { DesktopSettingsDialog } from './DesktopSettingsDialog';
+import type { FlowerSurfaceAdapter } from '../../../internal/flower_ui/src/contracts/flowerSurfaceContracts';
 import { EnvironmentSettingsDialog } from './EnvironmentSettingsDialog';
 import { createEnvironmentSettingsController } from './environmentSettingsSession';
 import { runtimeConnectionFixture } from '../testSupport/runtimeConnectionFixture';
 import { SettingsPanelContext, type SettingsPanelRegistration } from '../../../internal/settings_ui/src/SettingsPanelHost';
 import { createSettingsSession } from '../../../internal/settings_ui/src/settingsSession';
 let dispose: (() => void) | undefined;
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })));
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+});
 afterEach(() => { dispose?.(); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it('retargets the canonical connection form, preserves locale drafts and cancels the exact opening on close', async () => {
-  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })));
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }); HTMLElement.prototype.scrollIntoView = vi.fn();
+  HTMLElement.prototype.scrollIntoView = vi.fn();
   const a = runtimeConnectionFixture({ kind: 'ssh_environment' }).snapshot.environments.find(entry => entry.kind === 'ssh_environment' && entry.can_edit)!;
   const b = { ...a, id: 'environment-b', label: 'Environment B' };
   const closed = vi.fn(); const adapter = vi.fn();
@@ -50,8 +54,6 @@ it('retargets the canonical connection form, preserves locale drafts and cancels
 
 it('gives appearance one dialog identity and no separate scope strip', async () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
-  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() })));
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   const host = document.createElement('div'); document.body.append(host);
   const session = createSettingsSession();
   dispose = render(() => <FloeProvider><DesktopSettingsDialog session={session} panels={[]} i18n={createDesktopI18n('en-US')}
@@ -62,8 +64,8 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   expect(document.querySelector('.floe-settings-navigation__item[aria-current]')?.textContent).toBe('Appearance & Language');
   const groups = [...document.querySelectorAll('.floe-settings-navigation__group')];
   expect(groups).toHaveLength(2);
-  expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
-  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Flower Settings', 'Extensions']);
+  expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI configuration');
+  expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Flower basic settings', 'Browser and desktop', 'Extensions']);
   expect(document.querySelector('.redeven-unified-settings-dialog-header')?.textContent).toContain('Appearance & Language');
   document.querySelector<HTMLButtonElement>('.redeven-settings-dialog-mobile [role=combobox]')!.click();
   await vi.waitFor(() => expect(document.querySelectorAll('[role=listbox]')).toHaveLength(1));
@@ -74,4 +76,38 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   expect(session.revision()).toBe(revision + 1);
   session.open({ section: 'browser' });
   expect(document.querySelector('.redeven-unified-settings-dialog-root')?.textContent).not.toContain('Local Environment');
+});
+
+it('keeps the environment switch on the Chinese browser page, including after a failed read', async () => {
+  const session = createSettingsSession();
+  let enabled = false;
+  const settings = () => ({ defaults: { permission_type: 'approval_required', computer_use_enabled: enabled }, model_profile: null, provider_secrets: [] });
+  const load = vi.fn(async () => settings()).mockRejectedValueOnce(new Error('Settings unavailable'));
+  const save = vi.fn(async (value: boolean) => { enabled = value; return settings(); });
+  const probe = vi.fn();
+  const changed = vi.fn();
+  const adapter = { runtime: { display_name: 'Local' }, loadSettings: load, saveComputerUseEnabled: save, computerManagement: { loadEnvironment: probe } } as unknown as FlowerSurfaceAdapter;
+  const host = document.createElement('div'); document.body.append(host);
+  dispose = render(() => <FloeProvider config={{ storage: { enabled: false } }}><DesktopSettingsDialog session={session} panels={[]} i18n={createDesktopI18n('zh-CN')}
+    flowerScope="local" available createFlowerAdapter={() => adapter} changed={changed} appearance={() => null} connections={() => null} /></FloeProvider>, host);
+  session.open({ section: 'appearance' });
+  await vi.waitFor(() => expect(document.querySelectorAll('.floe-settings-navigation__group')).toHaveLength(2));
+  expect(load).not.toHaveBeenCalled();
+  const group = document.querySelectorAll('.floe-settings-navigation__group')[1];
+  expect(group.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI配置');
+  expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Flower基本配置', '浏览器与桌面', '扩展']);
+  session.open({ section: 'browser' });
+  await vi.waitFor(() => expect(document.querySelector('[role=alert]')?.textContent).toContain('Settings unavailable'));
+  expect(document.querySelector('[data-flower-computer-panel]')).toBeNull();
+  document.querySelector<HTMLButtonElement>('[role=alert] + button')!.click();
+  const toggle = () => document.querySelector<HTMLInputElement>('[role=switch][aria-label="启用电脑操作"]');
+  await vi.waitFor(() => expect(toggle()?.checked).toBe(false));
+  expect(probe).not.toHaveBeenCalled();
+  toggle()!.click();
+  await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+  expect(save).toHaveBeenCalledWith(true);
+  expect(changed).toHaveBeenCalledOnce();
+  toggle()!.click();
+  await vi.waitFor(() => expect(document.querySelector('[data-flower-computer-panel]')).toBeNull());
+  expect(session.target()).toEqual({ section: 'browser' });
 });

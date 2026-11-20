@@ -2189,7 +2189,8 @@
     "environmentOnlyLabel": "仅环境内部",
     "environmentOnlyDescription": "浏览器访问仅限环境内部，你仍可通过 Desktop 打开环境。",
     "unifiedTitle": "设置",
-    "flowerGroup": "Flower"
+    "aiConfiguration": "AI配置",
+    "flowerBasic": "Flower基本配置"
   },
   "shell": {
     "accessibility": {

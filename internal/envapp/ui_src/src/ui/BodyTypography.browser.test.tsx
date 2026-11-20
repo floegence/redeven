@@ -15,7 +15,8 @@ import { ExternalPluginInstallDialog } from './plugins/ExternalPluginInstallDial
 import { PluginUpdateReviewDialog } from './plugins/PluginUpdateReviewDialog';
 import { PluginCenterView } from './plugins/PluginCenterView';
 import { EnvironmentAccessGate } from './EnvironmentAccessGate';
-import { FlowerSettingsSurface } from '../../../../flower_ui/src/settings/FlowerSettingsSurface';
+import { FlowerComputerUseSettings } from '../../../../flower_ui/src/settings/FlowerComputerUseSettings';
+import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { FlowerManagedBrowser } from '../../../../flower_ui/src/FlowerManagedBrowser';
 import { computerUseEnUS } from '../../../../flower_ui/src/computerUseCopy';
 
@@ -100,8 +101,8 @@ it.each([false, true])('separates narrow access fields from touch, touch=%s', as
   await expectSize('label[for="redeven-access-password"]', '13px');
 });
 it('keeps the Flower computer-use switch on the control scale', async () => {
-  await mount(() => <FlowerSettingsSurface snapshot={{ defaults: { permission_type: 'approval_required', computer_use_enabled: true }, model_profile: { schema_version: 1, current_model_id: '', providers: [] }, provider_secrets: [] }} onSaveDefaultPermission={resolved} onSaveComputerUseEnabled={resolved} onSaveModelProfile={resolved} />);
-  await expectSize('.flower-settings-toggle-label', '13px');
+  await mount(() => <FlowerComputerUseSettings active root canEdit onChanged={noop} unavailable="Unavailable" copy={DEFAULT_FLOWER_SURFACE_COPY} adapter={{ loadSettings: async () => ({ defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [] }), saveComputerUseEnabled: resolved }}>{null}</FlowerComputerUseSettings>);
+  await expectSize('[data-flower-computer-use-settings] .floe-setting-row__title', '13px');
 });
 it('keeps managed-browser readiness on the body scale', async () => {
   await mount(() => <FlowerManagedBrowser copy={computerUseEnUS} canMutate management={{ loadBrowserInstallation: vi.fn().mockResolvedValue({ enabled: true, state: 'installed', launch: { state: 'ready' }, package: { name: 'Chromium', version: '153', platform: 'darwin', architecture: 'arm64' } }) }} />);

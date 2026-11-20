@@ -17,7 +17,8 @@ export type SettingsGroupID =
   | 'overview'
   | 'runtime_configuration'
   | 'security'
-  | 'ai_extensions'
+  | 'ai_configuration'
+  | 'plugins'
   | 'diagnostics';
 
 export type SettingsNavItem = Readonly<{
@@ -42,12 +43,12 @@ export type SettingsGroupMeta = Readonly<{
 export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = Object.freeze([
   { id: 'appearance', navLabel: 'Appearance & Language', icon: Globe, group: 'overview' },
   { id: 'terminal', navLabel: 'Terminal', icon: Terminal, group: 'runtime_configuration' },
-  { id: 'browser', navLabel: 'Browser and desktop', icon: Globe, group: 'ai_extensions' },
+  { id: 'browser', navLabel: 'Browser and desktop', icon: Globe, group: 'ai_configuration' },
   { id: 'applications', navLabel: 'Host Applications & Desktop', icon: Code, group: 'runtime_configuration' },
   { id: 'containers', navLabel: 'Containers', icon: Code, group: 'runtime_configuration' },
   { id: 'services', navLabel: 'Services', icon: Code, group: 'runtime_configuration' },
-  { id: 'extensions', navLabel: 'Extensions', icon: Zap, group: 'ai_extensions' },
-  { id: 'plugins', navLabel: 'Plugin configuration', icon: Code, group: 'ai_extensions' },
+  { id: 'extensions', navLabel: 'Extensions', icon: Zap, group: 'ai_configuration' },
+  { id: 'plugins', navLabel: 'Plugin configuration', icon: Code, group: 'plugins' },
   { id: 'flower_recovery', navLabel: 'Flower diagnostics', icon: Database, group: 'diagnostics' },
   { id: 'storage', navLabel: 'Storage', icon: Database, group: 'diagnostics' },
   { id: 'config', navLabel: 'Config File', icon: FileCode, group: 'diagnostics' },
@@ -57,7 +58,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = Object.freeze([
   { id: 'codespaces', navLabel: 'Codespaces & Tooling', icon: Code, group: 'runtime_configuration' },
   { id: 'logging', navLabel: 'Logging', icon: Database, group: 'diagnostics' },
   { id: 'permission_policy', navLabel: 'Permission Policy', icon: Shield, group: 'security' },
-  { id: 'ai', navLabel: 'Flower', icon: FlowerIcon, group: 'ai_extensions' },
+  { id: 'ai', navLabel: 'Flower basic settings', icon: FlowerIcon, group: 'ai_configuration' },
   { id: 'debug_console', navLabel: 'Debug Console', icon: RefreshIcon, group: 'diagnostics' },
 ]);
 
@@ -72,7 +73,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroupMeta[] = Object.freeze([
   { id: 'overview', title: 'Overview', sections: ['appearance', 'connection', 'agent'] },
   { id: 'runtime_configuration', title: 'Runtime Environment', sections: ['terminal', 'applications', 'containers', 'services', 'runtime', 'codespaces'] },
   { id: 'security', title: 'Security', sections: ['permission_policy'] },
-  { id: 'ai_extensions', title: 'AI & Extensions', sections: ['ai', 'browser', 'extensions', 'plugins'] },
+  { id: 'ai_configuration', title: 'AI configuration', sections: ['ai', 'browser', 'extensions'] },
+  { id: 'plugins', title: 'Plugins', sections: ['plugins'] },
   { id: 'diagnostics', title: 'Diagnostics', sections: ['storage', 'flower_recovery', 'config', 'logging', 'debug_console'] },
 ]);
 

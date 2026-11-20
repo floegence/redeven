@@ -750,7 +750,8 @@ export const enUS = {
     wslStopped: "Start this WSL environment before reading or saving its access settings.",
 
     interfaceTitle: 'Appearance & Language',
-    flowerGroup: 'Flower',
+    aiConfiguration: 'AI configuration',
+    flowerBasic: 'Flower basic settings',
     interfaceDescription: 'Choose the appearance of Redeven Desktop and its environment windows on this device.',
     languageTitle: 'Language',
     languageDescription: 'Choose the interface language for Redeven Desktop and its environment windows.',

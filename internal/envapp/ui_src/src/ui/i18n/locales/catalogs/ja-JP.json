@@ -359,7 +359,7 @@
       "logging": "ログ",
       "codespaces": "Codespaces とツール",
       "permissionPolicy": "権限ポリシー",
-      "flower": "Flower",
+      "flower": "Flowerの基本設定",
       "skills": "スキル",
       "debugConsole": "デバッグコンソール",
       "appearance": "外観と言語",
@@ -374,7 +374,8 @@
       "runtimeConfiguration": "実行時環境",
       "codespacesTooling": "Codespaces とツール",
       "security": "セキュリティ",
-      "aiExtensions": "AI と拡張",
+      "aiConfiguration": "AI設定",
+      "plugins": "プラグイン",
       "diagnostics": "診断"
     },
     "autoSave": {

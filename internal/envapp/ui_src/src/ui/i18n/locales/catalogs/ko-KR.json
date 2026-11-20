@@ -359,7 +359,7 @@
       "logging": "로그",
       "codespaces": "Codespaces 및 도구",
       "permissionPolicy": "권한 정책",
-      "flower": "Flower",
+      "flower": "Flower 기본 설정",
       "skills": "기술",
       "debugConsole": "디버그 콘솔",
       "appearance": "모양 및 언어",
@@ -374,7 +374,8 @@
       "runtimeConfiguration": "런타임 환경",
       "codespacesTooling": "Codespaces 및 도구",
       "security": "보안",
-      "aiExtensions": "AI 및 확장",
+      "aiConfiguration": "AI 설정",
+      "plugins": "플러그인",
       "diagnostics": "진단"
     },
     "autoSave": {

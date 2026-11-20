@@ -22,6 +22,7 @@ import { createAIReadinessController } from '../../flower/aiReadiness';
 import { useI18n, type EnvAppTranslationKey } from '../../i18n';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { FlowerSettingsPanel } from '../../../../../../flower_ui/src/settings/FlowerSettingsPanel';
+import { FlowerComputerUseSettings } from '../../../../../../flower_ui/src/settings/FlowerComputerUseSettings';
 import { FlowerComputerConnections } from '../../../../../../flower_ui/src/FlowerComputerConnections';
 import { FlowerExtensionsSurface } from '../../../../../../flower_ui/src/extensions/FlowerExtensionsSurface';
 const ContainerSettingsPanel = lazy(() => import('./ContainerSettingsPanel').then(m => ({ default: m.ContainerSettingsPanel })));
@@ -76,9 +77,11 @@ export function EnvSettingsDialog(props: {
     const [adapter, { refetch: reloadAdapter }] = createResource(() => env.createSettingsFlowerAdapter?.({ signal: lifetime.signal, isAvailable: () => ctx.protocol.status() === 'connected' && (!ctx.env.resourceCacheAccess || ctx.env.resourceCacheAccess().phase === 'ready') }));
     const providerFocus = () => target()?.section === 'ai' ? settingsProviderFocus(target()?.resource, props.session.revision()) : undefined;
     return <><Show when={adapter.error}><p role="alert">{String(adapter.error)}</p><Button onClick={() => void reloadAdapter()}>{i18n.t('common.actions.retry')}</Button></Show><Show when={adapter.error ? undefined : adapter()} fallback={<p role="status">{copy().chat.loadingSettings}</p>}>{owner => kind === 'ai'
-      ? <div class="redeven-settings-stack"><ConversationDefaultsSettings adapter={owner()} copy={copy()} canEdit={ctx.canInteract() && !!env.env()?.permissions?.can_read && !!env.env()?.permissions?.can_write && !!env.env()?.permissions?.can_execute} active={props.session.present() && target()?.section === 'ai'} revision={env.settingsSeq()} scope={scope()} generation={env.resourceCacheAccess?.().generation ?? 0} onChanged={env.bumpSettingsSeq} /><FlowerSettingsPanel active={props.session.present() && target()?.section === 'ai' && supported()} adapter={owner()} copy={copy()} canEdit={ctx.canAdmin()} revision={env.settingsSeq()} onChanged={env.bumpSettingsSeq} providerFocusRequest={providerFocus()} onOpenComputer={() => env.openSettings('browser')} /></div>
+      ? <div class="redeven-settings-stack"><ConversationDefaultsSettings adapter={owner()} copy={copy()} canEdit={ctx.canInteract() && !!env.env()?.permissions?.can_read && !!env.env()?.permissions?.can_write && !!env.env()?.permissions?.can_execute} active={props.session.present() && target()?.section === 'ai'} revision={env.settingsSeq()} scope={scope()} generation={env.resourceCacheAccess?.().generation ?? 0} onChanged={env.bumpSettingsSeq} /><FlowerSettingsPanel active={props.session.present() && target()?.section === 'ai' && supported()} adapter={owner()} copy={copy()} canEdit={ctx.canAdmin()} revision={env.settingsSeq()} onChanged={env.bumpSettingsSeq} providerFocusRequest={providerFocus()} /></div>
       : kind === 'extensions' ? <Show when={owner().extensions}>{extensions => <FlowerExtensionsSurface presentation="embedded" active={props.session.present() && target()?.section === 'extensions' && supported()} adapter={extensions()} i18n={copy().extensions} />}</Show>
-      : <div class="redeven-settings-stack"><BrowserDisplaySettings /><FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser'} threadID="" adapter={owner()} copy={copy().computer} onOpenChange={open => { if (!open) props.session.close(); }} /></div>
+      : <div class="redeven-settings-stack"><FlowerComputerUseSettings adapter={owner()} copy={copy()} canEdit={ctx.canAdmin() && ctx.canInteract()} active={props.session.present() && target()?.section === 'browser'} root={!target()?.resource && !hosted('browser')} revision={env.settingsSeq()} onChanged={env.bumpSettingsSeq} unavailable={i18n.t('settings.targetUnavailable')}>
+          {panel('browser', () => <div class="redeven-settings-stack"><BrowserDisplaySettings /><FlowerComputerConnections embedded open={props.session.present() && target()?.section === 'browser' && !target()?.resource} threadID="" adapter={owner()} copy={copy().computer} onOpenChange={open => { if (!open) props.session.close(); }} /></div>)()}
+        </FlowerComputerUseSettings></div>
     }</Show></>;
   };
   const Recovery = () => {
@@ -108,7 +111,7 @@ export function EnvSettingsDialog(props: {
         else env.setViewMode('workbench');
       }} />;
     }, flower_recovery: Recovery, terminal: () => <Suspense><TerminalSettingsPanel resource={terminalResource()} openDesignThread={thread => { props.session.close(); env.openFlowerConversation(thread); }} /></Suspense>, ai: () => RuntimeFlower('ai'),
-    browser: panel('browser', () => RuntimeFlower('browser')), extensions: () => RuntimeFlower('extensions'),
+    browser: () => RuntimeFlower('browser'), extensions: () => RuntimeFlower('extensions'),
     plugins: () => <PluginSettingsPanel resource={pluginResource()} installed={props.pluginSettings} />,
     containers: () => <Suspense><ContainerSettingsPanel resource={containerResource()} /></Suspense>,
     services: () => <Suspense><Services settingsOnly /></Suspense>,

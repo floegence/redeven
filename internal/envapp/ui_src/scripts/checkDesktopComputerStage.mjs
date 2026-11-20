@@ -613,16 +613,21 @@ try {
   await waitForProgress(stageHasImage, 'reopened Stage image');
   await page.locator('[data-floe-floating-window-control="close"]').click();
   await page.locator('.flower-computer-stage').waitFor({ state: 'detached' });
-  await page.locator('.flower-chat-header-actions > .flower-header-icon-button').last().click();
-  const toggle = page.locator('.flower-settings-computer-use-section [role="switch"]');
+  const settingsDialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const openComputerSettings = async () => {
+    await page.getByRole('button', { name: 'Flower settings', exact: true }).click();
+    await settingsDialog.getByRole('button', { name: 'Browser and desktop', exact: true }).click();
+  };
+  await openComputerSettings();
+  const toggle = settingsDialog.getByRole('switch', { name: 'Enable computer use' });
   await toggle.waitFor();
   assert.equal(await toggle.getAttribute('aria-checked'), 'true');
-  await toggle.click();
+  await toggle.press('Space');
   await page.waitForFunction(() => {
-    const toggle = document.querySelector('.flower-settings-computer-use-section [role="switch"]');
+    const toggle = document.querySelector('[data-flower-computer-use-settings] [role="switch"]');
     return toggle?.getAttribute('aria-checked') === 'false' && !toggle.disabled;
   });
-  await page.locator('.flower-settings-back-button').click();
+  await settingsDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.flower-new-chat-button').click();
   const disabledRequestStart = protocol.length;
   const composer = page.locator('.flower-surface textarea').first();
@@ -635,14 +640,14 @@ try {
   assert(disabledRequests.length > 0, 'disabled-settings turn never reached the provider');
   assert(disabledRequests.every((entry) => entry.tools.every((tool) => !/^(computer|browser)[_.]/u.test(tool))), 'disabled setting still registered computer/browser tools');
   assert.equal(await page.locator('.flower-computer-stage').count(), 0, 'new disabled turn displayed a stale Stage');
-  await page.locator('.flower-chat-header-actions > .flower-header-icon-button').last().click();
+  await openComputerSettings();
   await toggle.waitFor();
-  await toggle.click();
+  await toggle.press('Space');
   await page.waitForFunction(() => {
-    const toggle = document.querySelector('.flower-settings-computer-use-section [role="switch"]');
+    const toggle = document.querySelector('[data-flower-computer-use-settings] [role="switch"]');
     return toggle?.getAttribute('aria-checked') === 'true' && !toggle.disabled;
   });
-  await page.locator('.flower-settings-back-button').click();
+  await settingsDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await createComputerTask({ page, request, ownedThreads, origin: fixtureURL });
   const enabledRequestStart = protocol.length;
   await composer.fill(`Open ${fixtureURL} using browser_navigate, inspect it with computer_capture_screenshot, and report the button label. Do not click it or use terminal or HTTP fetch.`);

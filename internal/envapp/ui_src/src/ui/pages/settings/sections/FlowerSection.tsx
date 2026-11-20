@@ -15,6 +15,6 @@ export function FlowerSection() {
   const [adapter] = createResource(() => ctx.env.createSettingsFlowerAdapter?.({ signal: lifetime.signal, isAvailable: () => ctx.protocol.status() === 'connected' && (!ctx.env.resourceCacheAccess || ctx.env.resourceCacheAccess().phase === 'ready') }));
   return <Show when={adapter()} fallback={<p role="status">{copy().chat.loadingSettings}</p>}>{owner =>
     <FlowerSettingsPanel adapter={owner()} copy={copy()} canEdit={ctx.canAdmin()}
-      onChanged={ctx.env.bumpSettingsSeq} onOpenComputer={() => ctx.env.openSettings('browser')} />
+      onChanged={ctx.env.bumpSettingsSeq} />
   }</Show>;
 }

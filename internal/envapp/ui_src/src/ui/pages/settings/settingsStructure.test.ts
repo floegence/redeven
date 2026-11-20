@@ -16,7 +16,8 @@ describe('settingsStructure', () => {
       'Overview',
       'Runtime Environment',
       'Security',
-      'AI & Extensions',
+      'AI configuration',
+      'Plugins',
       'Diagnostics',
     ]);
   });
@@ -36,7 +37,8 @@ describe('settingsStructure', () => {
     expect(SETTINGS_NAV_ITEMS.map((item) => item.id)).toEqual(SETTINGS_GROUPS.flatMap((group) => group.sections));
     expect(SETTINGS_GROUPS.find((group) => group.id === 'overview')?.sections).toEqual(['appearance', 'connection', 'agent']);
     expect(SETTINGS_GROUPS.find((group) => group.id === 'runtime_configuration')?.sections).toEqual(['terminal', 'applications', 'containers', 'services', 'runtime', 'codespaces']);
-    expect(SETTINGS_GROUPS.find((group) => group.id === 'ai_extensions')?.sections).toEqual(['ai', 'browser', 'extensions', 'plugins']);
+    expect(SETTINGS_GROUPS.find((group) => group.id === 'ai_configuration')?.sections).toEqual(['ai', 'browser', 'extensions']);
+    expect(SETTINGS_GROUPS.find((group) => group.id === 'plugins')?.sections).toEqual(['plugins']);
     expect(SETTINGS_GROUPS.find((group) => group.id === 'diagnostics')?.sections).toEqual(['storage', 'flower_recovery', 'config', 'logging', 'debug_console']);
   });
 
@@ -46,9 +48,9 @@ describe('settingsStructure', () => {
     expect(settingsGroupForSection('codespaces').id).toBe('runtime_configuration');
     expect(settingsGroupForSection('logging').id).toBe('diagnostics');
     expect(settingsGroupForSection('permission_policy').id).toBe('security');
-    expect(settingsGroupForSection('ai').id).toBe('ai_extensions');
-    expect(settingsGroupForSection('browser').id).toBe('ai_extensions');
-    expect(SETTINGS_SECTION_META.browser.group).toBe('ai_extensions');
+    expect(settingsGroupForSection('ai').id).toBe('ai_configuration');
+    expect(settingsGroupForSection('browser').id).toBe('ai_configuration');
+    for (const item of SETTINGS_SECTIONS) expect(item.group).toBe(settingsGroupForSection(item.id).id);
     expect(settingsGroupForSection('applications').id).toBe('runtime_configuration');
     expect(settingsGroupForSection('debug_console').id).toBe('diagnostics');
   });

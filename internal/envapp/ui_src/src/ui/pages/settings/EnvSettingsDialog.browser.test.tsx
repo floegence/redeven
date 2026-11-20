@@ -52,7 +52,7 @@ function LiveTerminalFixture() {
   return null;
 }
 const save = vi.fn(async () => { setLoading(true); return snapshot; });
-const adapter = { runtime: { display_name: 'Test environment' }, computerManagement: { loadEnvironment: async () => ({ hostname: 'Test environment', platform: 'linux', managed: { state: 'ready' }, desktop: { state: 'ready' }, chrome: { installations: [], profiles: [] } }), loadExtensionStatus: vi.fn(async () => ({ installations: [], profiles: [] })), setupExtension: vi.fn(), openExtension: vi.fn() }, loadSettings: async () => snapshot, canMutate: true, saveDefaultPermission: save, saveModelProfile: save, extensions: {
+const adapter = { runtime: { display_name: 'Test environment' }, computerManagement: { loadEnvironment: vi.fn(async () => ({ hostname: 'Test environment', platform: 'linux', managed: { state: 'ready' }, desktop: { state: 'ready' }, chrome: { installations: [], profiles: [] } })), loadExtensionStatus: vi.fn(async () => ({ installations: [], profiles: [] })), setupExtension: vi.fn(), openExtension: vi.fn() }, loadSettings: async () => snapshot, canMutate: true, saveComputerUseEnabled: vi.fn(async (enabled: boolean) => ({ ...snapshot, defaults: { ...snapshot.defaults, computer_use_enabled: enabled } })), saveDefaultPermission: save, saveModelProfile: save, extensions: {
   canInteract: () => true, canAdmin: () => true, plugins: agentPluginsFixture(),
   listSkills: async () => ({ skills: [], catalog_version: 1 }), listSkillSources: async () => ({ items: [] }), listMCP: async () => ({ servers: [] }),
 } };
@@ -446,6 +446,34 @@ it('keeps separate native radio groups for retained terminal targets and updates
   expect(terminals.attach).not.toHaveBeenCalled(); expect(terminals.takeover).not.toHaveBeenCalled();
 });
 
+it('allows re-enabling from a disabled browser deep link without probing or opening Flower basic settings', async () => {
+  const disabled = { ...snapshot, defaults: { ...snapshot.defaults, computer_use_enabled: false } };
+  vi.spyOn(adapter, 'loadSettings').mockResolvedValue(disabled);
+  window.history.replaceState({}, '', '?settings=browser');
+  mount('appearance');
+  const toggle = page.getByRole('switch', { name: 'Enable computer use' });
+  await expect.element(toggle).not.toBeChecked();
+  expect(adapter.computerManagement.loadEnvironment).not.toHaveBeenCalled();
+  expect(document.querySelector('[data-flower-computer-panel], [data-testid=browser-display-settings]')).toBeNull();
+  setAdmin(false); await expect.element(toggle).toBeDisabled();
+  setAdmin(true); await expect.element(toggle).toBeEnabled();
+  const input = toggle.element() as HTMLInputElement;
+  adapter.saveComputerUseEnabled.mockRejectedValueOnce(new Error('Unable to save computer preference'));
+  input.focus(); await userEvent.keyboard(' ');
+  await expect.element(page.getByRole('alert')).toHaveTextContent('Unable to save computer preference');
+  await expect.element(toggle).not.toBeChecked();
+  expect(adapter.computerManagement.loadEnvironment).not.toHaveBeenCalled();
+  input.focus(); await userEvent.keyboard(' ');
+  await expect.element(toggle).toBeChecked();
+  await expect.element(page.getByRole('combobox', { name: 'Frame rate' })).toBeVisible();
+  expect(adapter.computerManagement.loadEnvironment).toHaveBeenCalledOnce();
+  input.focus(); await userEvent.keyboard(' ');
+  await expect.element(toggle).not.toBeChecked();
+  expect(document.querySelector('[data-flower-computer-panel], [data-testid=browser-display-settings]')).toBeNull();
+  expect(session.target()).toEqual({ section: 'browser' });
+  expect(changes).toHaveBeenCalledTimes(2);
+});
+
 it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence reachable at %ipx', async width => {
   await page.viewport(width, 1000);
   envComputerViewerFrameRate.write(5);
@@ -453,10 +481,12 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   window.history.replaceState({}, '', '?settings=browser');
   mount('appearance');
   await expect.element(page.getByRole('combobox', { name: 'Frame rate', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('switch', { name: 'Enable computer use' })).toBeChecked();
   const browserNavigation = document.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
   const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
-  expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI & Extensions');
-  expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'browser', 'extensions', 'plugins']);
+  expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI configuration');
+  expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'browser', 'extensions']);
+  expect(document.querySelector('[data-settings-nav-item=plugins]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Plugins');
   expect(browserNavigation.textContent).toBe('Browser and desktop');
   expect(document.querySelector('[data-floe-dialog-header]')?.textContent).toContain('Browser and desktop');
   expect(document.querySelector('[data-settings-nav-item=applications]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Runtime Environment');
@@ -473,8 +503,8 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   if (width < 768) {
     await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
     const options = [...document.querySelectorAll<HTMLElement>('[role=option]')].map(option => option.textContent?.trim());
-    const flower = options.indexOf('Flower');
-    expect(options.slice(flower, flower + 3)).toEqual(['Flower', 'Browser and desktop', 'Extensions']);
+    const flower = options.indexOf('Flower basic settings');
+    expect(options.slice(flower, flower + 4)).toEqual(['Flower basic settings', 'Browser and desktop', 'Extensions', 'Plugin configuration']);
     await page.getByRole('option', { name: 'Browser and desktop', exact: true }).click();
   } else {
     await page.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('computer use');
@@ -596,6 +626,7 @@ it.each([1440, 320])('shows the path of a contextual browser owner without trans
   const header = () => document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
   await expect.poll(() => header().querySelector('[data-settings-resource-path]')?.textContent).toContain('Built-in browser');
   expect(session.target()).toEqual({ section: 'browser', resource: 'context-thread' });
+  await expect.element(page.getByRole('switch', { name: 'Enable computer use' })).not.toBeInTheDocument();
   expect(document.querySelectorAll('[role=dialog]')).toHaveLength(1);
   expect(header().scrollWidth).toBeLessThanOrEqual(header().clientWidth);
   session.open({ section: 'appearance' });

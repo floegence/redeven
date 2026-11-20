@@ -202,7 +202,7 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
     const navigation = dialog.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
     expect(navigation.textContent).toBe(copy.t('flowerSurface.computer.title'));
     expect(categoryTitle).toBe(copy.t('flowerSurface.computer.title'));
-    expect(navigation.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe(copy.t('settings.groups.aiExtensions'));
+    expect(navigation.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe(copy.t('settings.groups.aiConfiguration'));
   }
   if (section === 'appearance') {
     const rail = panel.querySelector<HTMLElement>('.floe-theme-picker__modes')!;

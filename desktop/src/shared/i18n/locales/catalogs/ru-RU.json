@@ -2214,7 +2214,8 @@
     "environmentOnlyLabel": "Только внутри среды",
     "environmentOnlyDescription": "Доступ из браузера ограничен самой средой. Вы по-прежнему можете открыть её через Desktop.",
     "unifiedTitle": "Настройки",
-    "flowerGroup": "Flower"
+    "aiConfiguration": "Настройки ИИ",
+    "flowerBasic": "Основные настройки Flower"
   },
   "shell": {
     "accessibility": {

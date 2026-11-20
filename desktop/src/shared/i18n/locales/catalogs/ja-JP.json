@@ -2189,7 +2189,8 @@
     "environmentOnlyLabel": "環境内部のみ",
     "environmentOnlyDescription": "ブラウザーからのアクセスは環境内部に限定されます。Desktop からは引き続き環境を開けます。",
     "unifiedTitle": "設定",
-    "flowerGroup": "Flower"
+    "aiConfiguration": "AI設定",
+    "flowerBasic": "Flowerの基本設定"
   },
   "shell": {
     "accessibility": {

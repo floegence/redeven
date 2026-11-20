@@ -2189,7 +2189,8 @@
     "environmentOnlyLabel": "Dans l’environnement uniquement",
     "environmentOnlyDescription": "L’accès par navigateur reste limité à l’environnement. Vous pouvez toujours l’ouvrir avec Desktop.",
     "unifiedTitle": "Paramètres",
-    "flowerGroup": "Flower"
+    "aiConfiguration": "Configuration de l’IA",
+    "flowerBasic": "Paramètres de base de Flower"
   },
   "shell": {
     "accessibility": {

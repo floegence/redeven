@@ -359,7 +359,7 @@
       "logging": "Journalisation",
       "codespaces": "Codespaces et outils",
       "permissionPolicy": "Politique d'autorisation",
-      "flower": "Flower",
+      "flower": "Paramètres de base de Flower",
       "skills": "Compétences",
       "debugConsole": "Console de débogage",
       "appearance": "Apparence et langue",
@@ -374,7 +374,8 @@
       "runtimeConfiguration": "Environnement d'exécution",
       "codespacesTooling": "Codespaces et outils",
       "security": "Sécurité",
-      "aiExtensions": "AI et extensions",
+      "aiConfiguration": "Configuration de l’IA",
+      "plugins": "Plugins",
       "diagnostics": "Diagnostics"
     },
     "autoSave": {

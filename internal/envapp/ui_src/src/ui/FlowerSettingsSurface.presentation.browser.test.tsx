@@ -74,10 +74,6 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     const next = { ...snapshot(), defaults: { ...snapshot().defaults, permission_type } };
     setSnapshot(next); return next;
   });
-  const saveComputer = vi.fn(async (computer_use_enabled: boolean) => {
-    const next = { ...snapshot(), defaults: { ...snapshot().defaults, computer_use_enabled } };
-    setSnapshot(next); return next;
-  });
   const saveModelUpdates = vi.fn(async (auto_update_model_catalog: boolean) => {
     const next = { ...snapshot(), defaults: { ...snapshot().defaults, auto_update_model_catalog } };
     setSnapshot(next); return next;
@@ -85,7 +81,6 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
   host = document.createElement('div');
   Object.assign(host.style, { width: `${width}px`, height: '940px' });
   document.body.append(host);
-  const openComputerSettings = vi.fn();
   const saveModel = vi.fn(async (draft: FlowerSettingsDraft) => {
     const next = { ...snapshot(), ...draft }; setSnapshot(next); return next;
   });
@@ -94,13 +89,12 @@ async function mount(locale: RedevenLocale = 'en-US', width = 1000, dark = false
     onMount(() => theme.selectShellTheme(dark ? 'dark' : 'light', dark ? 'porcelain-dark' : 'porcelain-light'));
     return null;
   }
-  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings} computerCopy={copy.computer}
-    onSaveDefaultPermission={savePermission} onSaveComputerUseEnabled={saveComputer}
+  dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><SettingsTheme /><FlowerSettingsSurface snapshot={snapshot()} chatGPTAuth={auth} loadChatGPTAccounts={loadAccounts} copy={copy.settings}
+    onSaveDefaultPermission={savePermission}
     onSaveAutoUpdateModelCatalog={saveModelUpdates}
     onSaveModelProfile={saveModel}
-    onOpenComputerSettings={openComputerSettings}
   /></FloeProvider>, host);
-  return { copy, savePermission, saveComputer, saveModel, openComputerSettings, setSnapshot, saveModelUpdates };
+  return { copy, savePermission, saveModel, setSnapshot, saveModelUpdates };
 }
 
 for (const dark of [false, true]) {
@@ -203,7 +197,7 @@ for (const [locale, dark, width] of [
   ['en-US', false, 320], ['de-DE', true, 390], ['zh-TW', true, 544],
 ] as const) {
   it(`keeps ${locale} settings readable in a ${width}px ${dark ? 'dark' : 'light'} container`, async () => {
-    const { copy, openComputerSettings } = await mount(locale, width, dark);
+    const { copy } = await mount(locale, width, dark);
     const frame = host.querySelector<HTMLElement>('.flower-settings-frame')!;
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
     expect(getComputedStyle(frame.querySelector('.flower-settings-title')!).fontSize).toBe('16px');
@@ -211,7 +205,7 @@ for (const [locale, dark, width] of [
     expect(getComputedStyle(frame.querySelector('.flower-settings-subsection-description')!).fontSize).toBe('12px');
     expect(document.querySelector('.flower-model-selection-dialog')).toBeNull();
     const sections = [...frame.querySelectorAll<HTMLElement>(':scope > section')];
-    expect(sections).toHaveLength(5);
+    expect(sections).toHaveLength(4);
     for (let index = 0; index < sections.length; index++) {
       expect(sections[index].scrollWidth).toBeLessThanOrEqual(sections[index].clientWidth);
       expect(getComputedStyle(sections[index]).borderRadius).toBe('0px');
@@ -286,10 +280,7 @@ for (const [locale, dark, width] of [
       await expect.poll(() => tableScroll.scrollLeft).toBe(0);
     }
     providerDetails.parentElement!.querySelector<HTMLButtonElement>('.flower-settings-provider-disclosure')!.click();
-    const computer = [...frame.querySelectorAll<HTMLButtonElement>('.flower-settings-computer-use-section button')].find(button => button.textContent === copy.computer.title)!;
-    expect(computer.querySelector('input')).toBeNull();
-    computer.click();
-    expect(openComputerSettings).toHaveBeenCalledTimes(1);
+    expect(frame.textContent).not.toContain(copy.computer.title);
     if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
       await page.screenshot({ element: frame, path: `__screenshots__/flower-settings-${locale}-${width}.png` });
       const surface = frame.parentElement!;
@@ -318,7 +309,7 @@ it('aligns section headings separately from controls and discloses provider deta
   const { copy } = await mount();
   const sections = [...host.querySelectorAll<HTMLElement>('.flower-settings-frame > section')];
   expect(sections.map(section => section.getAttribute('aria-label'))).toEqual([
-    copy.settings.currentModel, copy.settings.providersTitle, copy.settings.defaultPermissionTitle, copy.settings.computerUseTitle,
+    copy.settings.currentModel, copy.settings.providersTitle, copy.settings.defaultPermissionTitle,
     copy.settings.modelCatalogAutoUpdateTitle,
   ]);
   const contentEdges = sections.map(section => {
@@ -343,25 +334,14 @@ it('aligns section headings separately from controls and discloses provider deta
   expect(summary.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('saves permission by keyboard and restores the computer switch after a failed save', async () => {
-  const { savePermission, saveComputer } = await mount();
+it('saves permission by keyboard', async () => {
+  const { savePermission } = await mount();
   const selected = host.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]')!;
   selected.focus();
   await userEvent.keyboard('{ArrowLeft}');
   await expect.poll(() => savePermission.mock.calls.length).toBe(1);
   expect(savePermission).toHaveBeenCalledWith('readonly');
   expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
-  const toggle = host.querySelector<HTMLButtonElement>('.flower-settings-computer-group [role="switch"]')!;
-  saveComputer.mockRejectedValueOnce(new Error('Unable to save computer preference'));
-  toggle.focus();
-  await userEvent.keyboard('{Enter}');
-  await expect.poll(() => host.querySelector('[role="alert"]')?.textContent).toContain('Unable to save computer preference');
-  expect(toggle.getAttribute('aria-checked')).toBe('true');
-  expect(toggle.disabled).toBe(false);
-  toggle.focus();
-  await userEvent.keyboard('{Enter}');
-  await expect.poll(() => toggle.getAttribute('aria-checked')).toBe('false');
-  expect(saveComputer).toHaveBeenLastCalledWith(false);
 });
 
 it('keeps the independently portaled provider dialog on the Flower reading scale', async () => {

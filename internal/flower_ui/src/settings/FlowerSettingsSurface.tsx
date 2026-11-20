@@ -1,4 +1,3 @@
-import { computerUseEnUS, type FlowerComputerCopy } from '../computerUseCopy';
 import { flowerProviderAPIKeyOptional, missingFlowerProviderCredential } from '../providerCredentials';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import { FlowerIcon } from '../icons/FlowerIcon';
@@ -7,7 +6,7 @@ import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import type { Component, JSX } from 'solid-js';
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { Check, ChevronDown, ChevronLeft } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronLeft } from '@floegence/floe-webapp-core/icons';
 
 import type { FlowerSettingsCopy } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
@@ -143,10 +142,7 @@ export type FlowerSettingsSurfaceProps = Readonly<{
   providerFocusRequest?: Readonly<{ providerID: string; modelName: string; sequence: number }>;
   onProviderRecoveryFinished?: () => void;
   onSaveDefaultPermission: (permissionType: FlowerPermissionType) => Promise<FlowerSettingsSnapshot>;
-  onSaveComputerUseEnabled?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
   onSaveAutoUpdateModelCatalog?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
-  onOpenComputerSettings?: () => void;
-  computerCopy?: FlowerComputerCopy;
   onSaveModelProfile: (draft: FlowerSettingsDraft) => Promise<FlowerSettingsSnapshot>;
   saveError?: string;
   savedAt?: number | null;
@@ -168,10 +164,6 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
   const [permissionSaving, setPermissionSaving] = createSignal(false);
   const [permissionError, setPermissionError] = createSignal('');
   const [permissionSavedAt, setPermissionSavedAt] = createSignal<number | null>(null);
-  const [computerUseEnabled, setComputerUseEnabled] = createSignal(true);
-  const [computerUseSaving, setComputerUseSaving] = createSignal(false);
-  const [computerUseError, setComputerUseError] = createSignal('');
-  const [computerUseSavedAt, setComputerUseSavedAt] = createSignal<number | null>(null);
   const [autoUpdateModelCatalog, setAutoUpdateModelCatalog] = createSignal(false);
   const [autoUpdateModelCatalogSaving, setAutoUpdateModelCatalogSaving] = createSignal(false);
   const [autoUpdateModelCatalogError, setAutoUpdateModelCatalogError] = createSignal('');
@@ -208,7 +200,6 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     const savedPermission = snapshot.defaults.permission_type ?? 'approval_required';
     setConfirmedPermissionType(savedPermission);
     if (!permissionDirty() && !permissionSaving()) setPermissionType(savedPermission);
-    if (!computerUseSaving()) setComputerUseEnabled(snapshot.defaults.computer_use_enabled !== false);
     if (!autoUpdateModelCatalogSaving()) setAutoUpdateModelCatalog(snapshot.defaults.auto_update_model_catalog === true);
     if (!untrack(dirty)) setLocalError('');
   });
@@ -223,22 +214,6 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
     setPermissionDirty(kind !== confirmedPermissionType());
     setPermissionError('');
     if (focus) focusPermissionType(kind);
-  };
-  const saveComputerUseEnabled = async (enabled: boolean) => {
-    if (!props.onSaveComputerUseEnabled || computerUseSaving()) return;
-    const previous = computerUseEnabled();
-    setComputerUseEnabled(enabled);
-    setComputerUseSaving(true);
-    setComputerUseError('');
-    try {
-      await props.onSaveComputerUseEnabled(enabled);
-      setComputerUseSavedAt(Date.now());
-    } catch (error) {
-      setComputerUseEnabled(previous);
-      setComputerUseError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setComputerUseSaving(false);
-    }
   };
   const persistAutoUpdateModelCatalog = async (enabled: boolean) => {
     if (!props.onSaveAutoUpdateModelCatalog || autoUpdateModelCatalogSaving()) return;
@@ -701,30 +676,6 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             </div>
           </section>
 
-          <Show when={props.onSaveComputerUseEnabled || (computerUseEnabled() && props.onOpenComputerSettings)}>
-            <section class="flower-settings-section flower-settings-computer-use-section" aria-label={copy().computerUseTitle}>
-              <FlowerSubSectionHeader
-                title={copy().computerUseTitle}
-                actions={<FlowerAutoSaveIndicator dirty={computerUseSaving()} copy={copy().autoSave} saving={computerUseSaving()} error={computerUseError()} savedAt={computerUseSavedAt()} />}
-              />
-              <div class="flower-settings-section-content flower-settings-computer-group">
-                <Show when={props.onSaveComputerUseEnabled}>
-                  <button type="button" class="flower-settings-toggle-card" role="switch" aria-checked={computerUseEnabled()}
-                    disabled={computerUseSaving()} onClick={() => void saveComputerUseEnabled(!computerUseEnabled())}>
-                    <span class="flower-settings-toggle-label">{copy().computerUseLabel}</span>
-                    <span class={cn('flower-settings-toggle-track', computerUseEnabled() && 'flower-settings-toggle-track-on')} aria-hidden="true">
-                      <span class="flower-settings-toggle-thumb" />
-                    </span>
-                  </button>
-                  <Show when={computerUseError()}><p role="alert" class="mt-3 text-xs text-destructive">{computerUseError()}</p></Show>
-                </Show>
-                <Show when={computerUseEnabled() && props.onOpenComputerSettings}>
-                  <button type="button" class="flower-settings-computer-action" onClick={() => props.onOpenComputerSettings?.()}><span>{(props.computerCopy ?? computerUseEnUS).title}</span><ChevronDown class="h-4 w-4 -rotate-90" aria-hidden="true" /></button>
-                </Show>
-              </div>
-            </section>
-          </Show>
-
           <Show when={props.onSaveAutoUpdateModelCatalog}>
             <section class="flower-settings-section flower-settings-model-catalog-update-section" aria-label={copy().modelCatalogAutoUpdateTitle}>
               <FlowerSubSectionHeader
@@ -732,7 +683,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
                 description={copy().modelCatalogAutoUpdateDescription}
                 actions={<FlowerAutoSaveIndicator dirty={autoUpdateModelCatalogSaving()} copy={copy().autoSave} saving={autoUpdateModelCatalogSaving()} error={autoUpdateModelCatalogError()} savedAt={autoUpdateModelCatalogSavedAt()} />}
               />
-              <div class="flower-settings-section-content flower-settings-computer-group">
+              <div class="flower-settings-section-content flower-settings-toggle-group">
                 <button type="button" class="flower-settings-toggle-card" role="switch" aria-checked={autoUpdateModelCatalog()}
                   aria-describedby={modelCatalogDisclosureID}
                   disabled={autoUpdateModelCatalogSaving()} onClick={() => void persistAutoUpdateModelCatalog(!autoUpdateModelCatalog())}>
