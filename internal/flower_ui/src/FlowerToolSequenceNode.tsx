@@ -52,12 +52,7 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
   const parts = createMemo(() => {
     const group = props.group, copy = context.copy();
     const warning = 'flower-tool-sequence-failures';
-    if (!props.expanded) {
-      const failed = group.failedCount || group.failedSubagentEventCount;
-      const status = group.uncertainCount ? copy.effectUncertain : failed ? copy.failedShort : group.countsComplete ? copy.completed : '';
-      return [{ text: copy.continuousTools, style: '' }, { text: status, style: group.uncertainCount || failed ? warning : '' }].filter(part => part.text);
-    }
-    if (!group.countsComplete) return [{ text: copy.continuousTools, style: group.failedCount || group.uncertainCount || group.failedSubagentEventCount ? warning : '' }];
+    if (!props.expanded || !group.countsComplete) return [{ text: copy.continuousTools, style: '' }];
     return [
       { text: group.toolCount && copy.toolCalls(group.toolCount), style: '' },
       { text: group.failedCount && copy.failedCalls(group.failedCount), style: warning },
@@ -89,7 +84,7 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
   </button></div>;
 }
 
-export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; children: JSX.Element }>) {
+export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; tool?: boolean; children: JSX.Element }>) {
   const context = useContext(FlowerToolSequenceContext);
   const subscription = createMemo(() => context?.subscribe(props.nodeKey));
   const member = createMemo(() => subscription()?.());
@@ -112,7 +107,7 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; childr
   onMount(() => { const unregister = context?.register(props.nodeKey, { node, slot, body }); onCleanup(() => unregister?.()); });
   return <div class="flower-tool-sequence-slot" data-flower-sequence-owner={member()?.group.key} ref={slot}>
     <div class="flower-tool-sequence-node" ref={node} data-flower-tool-row-identity={props.nodeKey}
-      classList={{ 'flower-activity-inline': Boolean(member()) }} data-flower-sequence={member()?.group.key}
+      classList={{ 'flower-activity-inline': Boolean(member()), 'flower-standalone-tool': props.tool && !member() }} data-flower-sequence={member()?.group.key}
       data-flower-sequence-start={member() && String(member()!.first)} data-flower-sequence-end={member() && String(member()!.last)}
       data-state={expanded() ? 'open' : 'closed'}>
       <Show when={member()?.first}><SequenceHeader group={member()!.group} expanded={expanded()} /></Show>

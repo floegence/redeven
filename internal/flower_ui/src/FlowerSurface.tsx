@@ -12888,7 +12888,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <For each={visibleItemKeys()}>
             {(itemKey) => {
               const visibleItem = createMemo(() => visibleItemsByKey().get(itemKey) ?? null);
-              return <FlowerToolSequenceNode nodeKey={itemKey}>
+              return <FlowerToolSequenceNode nodeKey={itemKey} tool={visibleItem()?.kind === 'tool' || visibleItem()?.kind === 'hosted_tool' || Boolean(preview())}>
                 <Show when={visibleItemKeys()[0] === itemKey}>{sequenceHistoryGap(messageID, viewportScope)}</Show>
                 <Show when={visibleItem()} fallback={<Show when={preview()}>{argumentPreviewRow}</Show>}>
                   {(item) => activityRow(messageID, blockIndex, () => block()!, item, viewportScope, media)}

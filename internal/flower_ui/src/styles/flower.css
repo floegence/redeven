@@ -12970,21 +12970,31 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-chat-shell, .flower-subagent-detail-transcript {
   --flower-sequence-rail-width: 1.5rem;
   --flower-sequence-indent: 2rem;
+  --flower-tool-icon-inset: calc((var(--flower-sequence-indent) - 1rem) / 2);
 }
 .flower-chat-transcript, .flower-chat-bottom-dock,
 .flower-surface-companion .flower-chat-transcript,
 .flower-surface-companion:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock,
 .flower-subagent-detail-timeline { padding-inline-start: max(2rem, calc(var(--flower-sequence-rail-width) + 0.5rem)); }
 .flower-tool-sequence-header + .flower-tool-sequence-body { margin-inline-start: var(--flower-sequence-indent); }
-.flower-tool-sequence-toggle {
-  display: block; box-sizing: border-box; width: 100%; min-height: var(--flower-sequence-row-height, 2rem);
-  padding: 0; border: 0; border-radius: 0.3125rem; background: color-mix(in srgb, var(--foreground) 4%, transparent);
-  color: var(--flower-activity-tool-row-quiet); cursor: pointer; text-align: left; pointer-events: auto;
-  font-family: inherit; font-size: 0.8125rem; font-weight: 400; line-height: 1.125rem;
+.flower-tool-sequence-toggle, .flower-standalone-tool .flower-activity-inline-button {
+  box-sizing: border-box; width: 100%; min-height: var(--flower-sequence-row-height, 2rem);
+  border: 0; border-radius: 0.3125rem; background: color-mix(in srgb, var(--foreground) 4%, transparent);
   transition: background-color 140ms ease-out;
 }
-.flower-tool-sequence-toggle[aria-expanded='true'] { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
-.flower-tool-sequence-toggle:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+.flower-tool-sequence-toggle {
+  display: block; padding: 0;
+  color: var(--flower-activity-tool-row-quiet); cursor: pointer; text-align: left; pointer-events: auto;
+  font-family: inherit; font-size: 0.8125rem; font-weight: 400; line-height: 1.125rem;
+}
+:is(.flower-tool-sequence-toggle, .flower-standalone-tool .flower-activity-inline-button)[aria-expanded='true'] { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+:is(.flower-tool-sequence-toggle, .flower-standalone-tool button.flower-activity-inline-button):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+.flower-standalone-tool .flower-activity-inline-button {
+  padding-inline: var(--flower-tool-icon-inset) 0.625rem;
+}
+.flower-standalone-tool .flower-activity-inline-icon { margin-inline-end: calc(var(--flower-tool-icon-inset) - 0.42rem); }
+.flower-standalone-tool .flower-activity-inline-button:only-child { grid-column: 1 / -1; }
+.flower-standalone-tool .flower-activity-inline-chevron { margin-inline-start: auto; }
 .flower-tool-sequence-summary {
   display: grid; grid-template-columns: var(--flower-sequence-indent) minmax(0, 1fr) auto; align-items: center;
   min-height: var(--flower-sequence-row-height, 2rem); min-width: 0; padding-inline-end: 0.625rem;
@@ -12994,7 +13004,8 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-tool-sequence-current, .flower-tool-sequence-preview {
   display: flex; align-items: center; min-width: 0; overflow: hidden; gap: 0.42rem;
 }
-.flower-tool-sequence-current { padding-inline: 0.5rem; color: var(--foreground); }
+.flower-tool-sequence-current { padding-inline: var(--flower-tool-icon-inset) 0.5rem; color: var(--foreground); }
+.flower-tool-sequence-preview .flower-activity-inline-icon { margin-inline-end: calc(var(--flower-tool-icon-inset) - 0.42rem); }
 .flower-tool-sequence-preview { flex: 0 1 auto; }
 .flower-tool-sequence-preview:not(:only-child) { min-width: min(6rem, 100%); }
 .flower-tool-sequence-preview + .flower-tool-sequence-preview { border-inline-start: 1px solid var(--border); padding-inline-start: 0.5rem; }
@@ -13059,10 +13070,10 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   :root:not([data-floe-hot-interaction]) .flower-tool-sequence-rail { animation: flower-sequence-reveal 150ms ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flower-tool-sequence-toggle, .flower-tool-sequence-chevron, .flower-tool-sequence-rail::before { transition: none; }
+  .flower-tool-sequence-toggle, .flower-standalone-tool .flower-activity-inline-button, .flower-tool-sequence-chevron, .flower-tool-sequence-rail::before { transition: none; }
 }
 @media (forced-colors: active) {
-  .flower-tool-sequence-toggle { color: ButtonText; outline: 1px solid ButtonBorder; outline-offset: -1px; }
+  :is(.flower-tool-sequence-toggle, .flower-standalone-tool .flower-activity-inline-button) { color: ButtonText; outline: 1px solid ButtonBorder; outline-offset: -1px; }
   .flower-tool-sequence-rail::before { opacity: 1; }
 }
 
