@@ -1248,6 +1248,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setRunInputOpen(false);
     closeGrant();
     if (disposed || flow()?.id !== current.id) return;
+    cancelDesignerRequest();
+    setFlowerOpen(false);
     runSelectionSequence++;
     setOpeningRun("");
     setRequirement("");

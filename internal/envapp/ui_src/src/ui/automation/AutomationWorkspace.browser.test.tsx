@@ -917,6 +917,40 @@ it("keeps a floating Flower conversation mounted while hidden and the canvas unc
     .toHaveValue("Retain this draft");
   expect(state.flowerMounts).toBe(1);
 });
+it('closes the designer on run admission and retains its draft for the editor', async () => {
+  state.publishedVersion = state.publishedRevision = 1;
+  await mount(1200, true, false);
+  const designer = page.getByRole('button', { name: 'Design with Flower', exact: true });
+  const composer = page.getByRole('textbox', { name: 'Message Flower', exact: true });
+  await designer.click();
+  await composer.fill('Continue designing after this run');
+  await page.getByRole('button', { name: 'Run now', exact: true }).click();
+  const workflow = page.getByRole('button', { name: 'Open workflow', exact: true });
+  await expect.element(workflow).toBeVisible();
+  await settleFloatingWindows();
+  await expect.element(composer).not.toBeInTheDocument();
+  expect(state.flowerSurface?.engaged).toBe(false);
+  await workflow.click();
+  await expect.element(designer).toBeVisible();
+  await expect.element(composer).not.toBeInTheDocument();
+  await designer.click();
+  await expect.element(composer).toHaveValue('Continue designing after this run');
+  expect(state.flowerMounts).toBe(1);
+});
+
+it('ignores a late designer opening after run admission', async () => {
+  state.publishedVersion = state.publishedRevision = 1;
+  await mount(1200, true, false);
+  let release!: () => void;
+  state.prepareDesigner = () => new Promise(resolve => { release = resolve; });
+  await page.getByRole('button', { name: 'Design with Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Run now', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: 'Open workflow', exact: true })).toBeVisible();
+  release();
+  await settleFloatingWindows();
+  expect(state.flowerMounts).toBe(0);
+});
+
 it("opens the template chooser without persisting a definition", async () => {
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -1761,11 +1795,17 @@ it("reviews configured trigger input before a manual run even without an input s
   state.saved.nodes[0].trigger!.input = ["one", "two"];
   state.publishedVersion = state.publishedRevision = 1;
   await mount(1200, true, false);
+  await page.getByRole('button', { name: 'Design with Flower', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Message Flower', exact: true }).fill('Pending run input');
+  await page.getByRole('button', { name: 'Run now', exact: true }).click();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.getByRole('textbox', { name: 'Message Flower', exact: true })).toHaveValue('Pending run input');
   await page.getByRole("button", { name: "Run now", exact: true }).click();
   await expect.element(page.getByRole("textbox", { name: "Run input", exact: true })).toHaveValue('[\n  "one",\n  "two"\n]');
   expect(state.runRequest).toBeUndefined();
   await page.getByRole("dialog", { name: "Run now", exact: true }).getByRole("button", { name: "Run now", exact: true }).click();
   expect(state.runRequest).toMatchObject({ entry: "start", input: ["one", "two"] });
+  await expect.poll(() => state.flowerSurface?.engaged).toBe(false);
 });
 
 
@@ -2127,8 +2167,10 @@ it("keeps an expired or revoked existing grant rejected without republishing or 
   state.publishedVersion = state.publishedRevision = 1;
   state.runUnauthorized = true;
   await mount(1200, true, false);
+  await page.getByRole('button', { name: 'Design with Flower', exact: true }).click();
   await page.getByRole("button", { name: "Run now", exact: true }).click();
   await expect.element(page.getByText("This version’s authorization has expired or was revoked. Review and publish again before starting a new run.",{exact:true})).toBeVisible();
+  expect(state.flowerSurface?.engaged).toBe(true);
   expect(state.publishBody).toBeUndefined(); expect(state.runRequest).toBeUndefined();
   const intent = localStorage.getItem("acceptance:automation-pending-run:flow");
   expect(intent).toBeNull();

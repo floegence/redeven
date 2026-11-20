@@ -35,7 +35,7 @@ Restore is an explicit write-authorized, revision-bound undoable draft edit. Exp
 
 ## Flower ownership
 
-Opening the designer keeps the canvas, viewport and publication controls in place. Only the Flower launcher indicates pending thread preparation; leaving the editor or losing access invalidates that request. Embedded Flower reads suspend locally, not at the Activity page boundary. Reopening a prepared designer reuses its thread and composer.
+Opening the designer keeps the canvas, viewport and publication controls in place. Only its launcher indicates thread preparation; leaving the editor or losing access cancels it. Entering execution after starting a run closes the designer, preserving its thread and draft for explicit reopening. Canceled input or rejected runs leave it open. Embedded Flower reads suspend locally, not at the Activity page boundary.
 
 Blank flows center Flower with name/settings and secondary dock; steps enable execution controls. First Send moves the same composer into conversation via idempotent owner-bound preparation with canonical attachments. Preserve drafts through manual placement, exit and history restore; transcript scrolls above composer during resize/growth. Transparent readiness/context wrappers follow the canvas tab. Floe owns presence/motion; global companion yields without unmounting drafts. Ask freezes workflow/revision/scope/edge endpoints at menu open and focuses a removable reference; late actions never retarget, and only Send saves/submits.
 
