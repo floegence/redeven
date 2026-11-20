@@ -484,6 +484,21 @@ describe('history layout sections', () => {
     expect(after.flatMap(section => section.entries)).toEqual([...rows, next]);
   });
 
+  it('does not reindex closed partitions when only the active tail grows', () => {
+    let keyReads = 0;
+    const rows = Array.from({ length: 2400 }, (_, index) => {
+      const value = row(index);
+      return { ...value, get key() { keyReads++; return value.key; } };
+    });
+    const before = projectFlowerHistorySections(rows, active);
+    keyReads = 0;
+    const next = row(rows.length);
+    const after = projectFlowerHistorySections([...rows, next], active, before);
+    expect(keyReads).toBeLessThan(200);
+    expect(after.slice(0, -1).every((section, index) => section === before[index])).toBe(true);
+    expect(after.at(-1)?.entries).toEqual([next]);
+  });
+
   it('preserves interleaved turn boundaries', () => {
     const rows = ['a', 'b', 'b', 'a', 'c', 'd', 'c'].map((id, i) => {
       const value = row(i);
