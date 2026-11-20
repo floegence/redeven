@@ -9203,7 +9203,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           >
             <Dynamic component={composerPermissionIcon()} class="flower-permission-icon" aria-hidden="true" />
             <span class="flower-permission-label">{permissionLabel()}</span>
-            <span class="flower-permission-saving-dot" aria-hidden="true" style={{ visibility: permissionPatchPending() ? 'visible' : 'hidden' }} />
+            <span class="flower-permission-saving-dot" aria-hidden="true" />
           </button>
         </Show>
       </div>

@@ -364,11 +364,14 @@ it('keeps the compact permission control steady and shows its saving indicator',
   await waitFor(() => fixture.phase() === 'expanded' && Boolean(fixture.mount.querySelector('button.flower-permission-trigger')));
   const trigger = fixture.mount.querySelector<HTMLButtonElement>('button.flower-permission-trigger')!;
   const width = trigger.offsetWidth;
+  const indicator = trigger.querySelector<HTMLElement>('.flower-permission-saving-dot')!;
+  expect(getComputedStyle(indicator).visibility).toBe('hidden');
+  expect(indicator.getAnimations()).toHaveLength(0);
   await userEvent.click(trigger);
   await userEvent.click(document.querySelector('[role=option][data-permission-type=full_access]')!);
   await expect.poll(() => trigger.disabled).toBe(true);
-  const indicator = trigger.querySelector<HTMLElement>('.flower-permission-saving-dot')!;
   expect(getComputedStyle(indicator).visibility).toBe('visible');
+  expect(indicator.getAnimations().some(animation => animation.playState === 'running')).toBe(true);
   expect(trigger.offsetWidth).toBe(width);
   expect(trigger.title).toBe(trigger.getAttribute('aria-label'));
   expect(indicator.getBoundingClientRect().right).toBeLessThanOrEqual(trigger.getBoundingClientRect().right);
@@ -376,6 +379,8 @@ it('keeps the compact permission control steady and shows its saving indicator',
   saved.resolve();
   await expect.poll(() => trigger.disabled).toBe(false);
   expect(getComputedStyle(indicator).visibility).toBe('hidden');
+  expect(trigger.querySelector('.flower-permission-saving-dot')).toBe(indicator);
+  expect(indicator.getAnimations()).toHaveLength(0);
   expect(trigger.offsetWidth).toBe(width);
   expectFooterInside(fixture.mount);
 });

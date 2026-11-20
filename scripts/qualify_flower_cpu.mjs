@@ -104,13 +104,17 @@ if (process.argv.includes('--build')) {
       if (await ended.count() && await ended.getAttribute('aria-expanded') === 'false') await ended.click();
       await page.locator('[data-flower-subagent-row]').first().click();
       await page.locator(bodySelector + '[data-flower-message-id]').first().waitFor();
-      const resize = page.locator('.flower-subagent-detail-window [data-floe-floating-window-resize-handle="s"]');
+      const dialog = page.getByRole('dialog').filter({ has: page.locator('[data-flower-subagent-detail="open"]') });
+      const initial = await dialog.boundingBox();
+      const resize = dialog.locator('[data-floe-floating-window-resize-handle="s"]');
       const bounds = await resize.boundingBox();
-      assert.ok(bounds, 'Subagent detail resize handle must be visible');
+      assert.ok(initial && bounds, 'Subagent detail and its resize handle must be visible');
       await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
       await page.mouse.down();
       await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 - 320, { steps: 8 });
       await page.mouse.up();
+      const resized = await dialog.boundingBox();
+      assert.ok(resized && resized.height < initial.height, 'Dragging the handle must shrink the child dialog');
       await page.locator('.flower-composer textarea').click({ timeout: 5000 });
     }
     await page.evaluate(({ idle }) => {

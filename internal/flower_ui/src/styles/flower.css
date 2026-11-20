@@ -2583,6 +2583,11 @@
   border-radius: 9999px;
   background: currentColor;
   opacity: 0.72;
+  visibility: hidden;
+}
+
+.flower-permission-selector[data-permission-pending='true'] .flower-permission-saving-dot {
+  visibility: visible;
   animation: flower-permission-saving 0.9s ease-in-out infinite;
 }
 
@@ -4010,10 +4015,6 @@
 .flower-message-assistant-copy-body {
   min-width: 0;
   max-width: 100%;
-}
-
-.flower-message-assistant-copy-body:has(.chat-html-canvas) {
-  flex: 1 1 0%;
 }
 
 .flower-message-bubble-framed.flower-message-bubble-streaming {
