@@ -105,6 +105,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
   let closeTimer: number | undefined;
   let entranceRequest = 0;
   const isWorkbenchPopup = () => props.placement === 'workbench';
+  const contentEnterClass = () => props.mobile || isWorkbenchPopup() ? PLUGIN_ENTER_MOTION_CLASS : undefined;
 
   onCleanup(() => {
     entranceRequest += 1;
@@ -475,8 +476,8 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
                 <For each={visibleTiles()}>
                   {(tile, index) => (
                     <li
-                      class={cn('group relative min-w-0', PLUGIN_ENTER_MOTION_CLASS)}
-                      style={`animation-delay: ${Math.min(index() * 18, 126)}ms`}
+                      class={cn('group relative min-w-0', contentEnterClass())}
+                      style={{ 'animation-delay': contentEnterClass() ? `${Math.min(index() * 18, 126)}ms` : undefined }}
                     >
                       <button
                         type="button"
@@ -531,13 +532,13 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
               </ul>
 
               <Show when={!props.model.loading && !props.model.errorMessage && pluginTiles().length === 0}>
-                <div class={cn('flex min-h-40 flex-col items-center justify-center text-center', PLUGIN_ENTER_MOTION_CLASS)}>
+                <div class={cn('flex min-h-40 flex-col items-center justify-center text-center', contentEnterClass())}>
                   <Package class="h-7 w-7 text-muted-foreground" />
                   <p class="mt-3 max-w-sm text-[length:var(--floe-type-body)] text-muted-foreground">{i18n.t('uiCopy.plugin.noInstalled')}</p>
                 </div>
               </Show>
               <Show when={!props.model.loading && pluginTiles().length > 0 && visibleTiles().length === 0}>
-                <div class={cn('flex min-h-40 flex-col items-center justify-center text-center', PLUGIN_ENTER_MOTION_CLASS)}>
+                <div class={cn('flex min-h-40 flex-col items-center justify-center text-center', contentEnterClass())}>
                   <Search class="h-7 w-7 text-muted-foreground" />
                   <p class="mt-3 text-[length:var(--floe-type-body)] font-medium">{i18n.t('uiCopy.plugin.launcherNoResults')}</p>
                   <button
@@ -592,7 +593,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
               'plugin-panel-surface redeven-plugin-motion flex max-h-[min(380px,calc(100dvh-120px))] w-[min(320px,calc(100vw-24px))] min-h-0 flex-col overflow-hidden text-foreground',
             )}
           >
-            <div data-plugin-panel-content class="redeven-plugin-motion flex min-h-0 flex-1 flex-col">
+            <div data-plugin-panel-content class="plugin-workbench-panel-content redeven-plugin-motion flex min-h-0 flex-1 flex-col">
               {contents}
             </div>
           </WorkbenchDockPopoverSurface>
@@ -624,7 +625,7 @@ export function PluginPanel(props: PluginPanelProps): JSX.Element {
               class="plugin-panel-surface plugin-activity-panel redeven-plugin-motion flex min-h-0 w-full flex-col rounded-2xl border bg-popover text-popover-foreground shadow-2xl"
             >
               <span class="plugin-activity-arrow" aria-hidden="true" />
-              <div data-plugin-panel-content class="redeven-plugin-motion flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
+              <div data-plugin-panel-content class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
                 {contents}
               </div>
             </div>

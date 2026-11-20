@@ -259,16 +259,16 @@ async function expectScreenshotHasPixelVariance(): Promise<void> {
   expect(colorBuckets.size).toBeGreaterThan(4);
 }
 
-function mountPanel(mobile: boolean, model: PluginPanelModel = panelModel): Readonly<{
+function mountPanel(mobile: boolean, model: PluginPanelModel = panelModel, hoverPreview = false): Readonly<{
   host: HTMLElement;
   trigger: () => HTMLButtonElement | undefined;
   setOpen: (open: boolean) => void;
 }> {
   const host = fixedHost();
   const [trigger, setTrigger] = createSignal<HTMLButtonElement>();
-  const [open, setOpen] = createSignal(true);
+  const [open, setOpen] = createSignal(!hoverPreview);
   const renderPanel = () => <PluginPanel id={mobile ? undefined : 'plugin-switcher-browser-test'}
-    open={open()} mobile={mobile} contentOnly={mobile} trigger={trigger()} model={model}
+    open={open()} hoverOpened={hoverPreview} mobile={mobile} contentOnly={mobile} trigger={trigger()} model={model}
     onClose={() => setOpen(false)} onOpenCenter={() => undefined}
     onOpenPluginSurface={() => undefined} onOpenPluginDetails={() => undefined} />;
   const Icon = () => <span />;
@@ -282,7 +282,7 @@ function mountPanel(mobile: boolean, model: PluginPanelModel = panelModel): Read
         onOpenChange: setOpen, trigger: trigger(), class: 'plugin-mobile-launcher-drawer', contentClass: 'min-h-0 flex-1 overflow-hidden',
         children: panel }}><button>Covered page action</button></Shell>
   </CommandProvider></LayoutProvider> : <>
-    <button ref={setTrigger} type="button" data-testid="plugin-switcher-trigger" class="fixed left-3 top-5 h-11 w-11">Plugins</button>
+    <button ref={setTrigger} type="button" data-testid="plugin-switcher-trigger" class="fixed left-3 top-5 h-11 w-11" onPointerEnter={() => { if (hoverPreview) setOpen(true); }}>Plugins</button>
     <button type="button" data-testid="after-plugin-switcher" class="fixed bottom-3 right-3 h-11">After switcher</button>
     {panel}
   </>;
@@ -1007,6 +1007,35 @@ describe('plugin management browser geometry and interaction', () => {
     expect(openCenter).toHaveBeenCalledOnce();
     expect(frame.contentDocument).toBe(retainedDocument);
     expect(frame.contentDocument?.querySelector('input')?.value).toBe('Unsaved plugin edit');
+  });
+
+  it('keeps decoded icons and labels stable on repeated Activity launcher hover', async () => {
+    const iconURL = '/_redeven_proxy/api/plugins/market/plugins/test-hover/icon';
+    const fetchAsset = window.fetch.bind(window);
+    using iconFetch = vi.spyOn(window, 'fetch').mockImplementation((input, init) =>
+      fetchAsset(input === iconURL ? '/logo.png' : input, init));
+    mountPanel(false, { loading: false, tiles: Array.from({ length: 7 }, (_, index) => ({
+      kind: 'plugin', action: 'open_details', item: { ...toolboxItem, iconURL, inventoryKey: `hover:${index}`, displayName: `App ${index}` },
+    })) }, true);
+
+    const trigger = page.getByTestId('plugin-switcher-trigger');
+    for (let opening = 0; opening < 3; opening++) {
+      await trigger.hover();
+      const panel = document.querySelector<HTMLElement>('[data-plugin-panel-motion-kind="activity-popover"]')!;
+      const tiles = [...panel.querySelectorAll('[data-plugin-launcher-grid] > li')];
+      expect(tiles).toHaveLength(7);
+      await Promise.all(tiles.map(async (tile, index) => {
+        await expect.poll(() => tile.querySelector('img')?.naturalWidth ?? 0).toBeGreaterThan(0);
+        expect(tile.textContent).toContain(`App ${index}`);
+      }));
+      expect(tiles.map(tile => getComputedStyle(tile).animationName)).toEqual(tiles.map(() => 'none'));
+      const content = panel.querySelector('[data-plugin-panel-content]')!;
+      expect(getComputedStyle(content).transitionDuration).toBe('0s');
+      expect(getComputedStyle(content).opacity).toBe('1');
+      await page.getByTestId('after-plugin-switcher').hover();
+      expect(panel.isConnected).toBe(false);
+    }
+    expect(iconFetch.mock.calls.filter(([input]) => input === iconURL)).toHaveLength(1);
   });
 
   it('opens the Activity launcher from its trigger and reverses the motion on close', async () => {

@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin Center interaction
 tags: [ui, plugins, plugin-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-19"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Center is a lazy retained Applications page, not a separate rail item or modal. 
 
 All authoring departures await close/persistence. While pending guard repeat activation without dropping focus; cancellation retains route/document/composer. Commit atomically with one history entry. Return focuses visible current-mode entry or content host; ancestors focus heading. Reselect mode returns to its workspace with tab focus; switching modes resizes same plugin content. Escape stays with nested dialogs/details. Preserve canvas/windows/drafts and Center selection/search/scroll without remount/entrance/layout travel. Lock/recovery keeps pages inert; global Settings/confirmation gate input through exit outside Workbench ancestors.
 
-Floe's trigger-anchored portal owns Applications; Workbench keeps Dock material. Hover uses a bidirectional measured corridor, no focus/nav or exit delay. Focus/nested menus retain it; outside click, external iframe entry, blur or hide closes. Click/Enter selects remembered destination (default Center) idempotently; Arrow Down opens keyboard launcher. Touch uses plugin tab or More→Plugins; wait for presence before focus/navigation. No iframe reparenting.
+Floe's trigger-anchored portal owns Applications; Workbench keeps Dock material. The Activity launcher animates as one surface; its content, icons and labels do not fade in separately or stagger on reopen. Hover uses a bidirectional measured corridor, no focus/nav or exit delay. Focus/nested menus retain it; outside click, external iframe entry, blur or hide closes. Click/Enter selects remembered destination (default Center) idempotently; Arrow Down opens keyboard launcher. Touch uses plugin tab or More→Plugins; wait for presence before focus/navigation. No iframe reparenting.
 
 Center owns catalog/install/update/remove; exact configuration opens retained global Settings. Open from Center creates/reuses its owner window in either mode; reads, completion and recovery cannot dismiss Center. Creation Open preserves route/composer/thread/preview in a separate owner window. Stale targets fail in place. Only explicit navigation leaves.
 
