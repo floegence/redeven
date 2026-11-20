@@ -320,6 +320,9 @@ describe('ConnectionRecoveryView rendered layout', () => {
     host.append(alertReference);
     disposers.push(render(() => <AlertCircle />, alertReference));
     const expectAlertIcon = () => {
+      expect(signal.childElementCount).toBe(1);
+      expect(getComputedStyle(signal).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(getComputedStyle(signal).borderTopWidth).toBe('0px');
       expect(signal.querySelector('svg')?.innerHTML).toBe(alertReference.querySelector('svg')!.innerHTML);
       expect(getComputedStyle(signal).color).toBe(getComputedStyle(alertReference).color);
     };
@@ -328,6 +331,9 @@ describe('ConnectionRecoveryView rendered layout', () => {
     expectAlertIcon();
     expect(motion()).toHaveLength(1);
     const trigger = page.getByRole('button', { name: 'Restoring connection' });
+    if (import.meta.env.VITE_CONNECTION_RECOVERY_SCREENSHOTS === '1') {
+      await page.screenshot({ element: trigger.element(), path: '__screenshots__/connection-compact-trigger-dark.png' });
+    }
     await trigger.click();
     const dialog = page.getByRole('dialog');
     await expect.element(dialog).toHaveAttribute('data-floating-presence', 'open');

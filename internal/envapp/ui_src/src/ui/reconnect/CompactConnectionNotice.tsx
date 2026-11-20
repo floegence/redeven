@@ -1,19 +1,19 @@
 import { AlertCircle, Check, ChevronDown, Code, Copy, Monitor, Pause } from '@floegence/floe-webapp-core/icons';
 import { Button, Popover } from '@floegence/floe-webapp-core/ui';
-import { Show, type JSX } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { useI18n } from '../i18n';
 import type { ConnectionIllustrationState } from './ConnectionRecoveryIllustration';
 import type { ConnectionRecoverySnapshot } from './createRuntimeReconnectController';
 
-const connectionIssue = { icon: AlertCircle, tone: 'bg-error/10 text-error' };
+const connectionIssue = { icon: AlertCircle, tone: 'text-error' };
 const statusSignals = {
   waiting: connectionIssue,
   connecting: connectionIssue,
   offline: connectionIssue,
   failed: connectionIssue,
-  paused: { icon: Pause, tone: 'bg-muted text-muted-foreground' },
-  succeeded: { icon: Check, tone: 'bg-success/10 text-success' },
+  paused: { icon: Pause, tone: 'text-muted-foreground' },
+  succeeded: { icon: Check, tone: 'text-success' },
 };
 
 export function CompactConnectionNotice(props: Readonly<{
@@ -35,11 +35,10 @@ export function CompactConnectionNotice(props: Readonly<{
     <span class="sr-only" role="status" aria-atomic="true">{props.title}</span>
     <Popover placement="bottom-center" ariaLabel={props.title} class="w-[22rem] max-h-[min(32rem,calc(100dvh-6rem))] overflow-y-auto overscroll-contain"
       trigger={binding => <button type="button" {...binding} data-floe-surface="floating"
-        class="group inline-flex min-h-10 max-w-[calc(100vw-2rem)] cursor-pointer items-center gap-2.5 rounded-full border border-border bg-popover py-1 pr-3 pl-1.5 text-popover-foreground shadow-[var(--floe-window-shadow)] hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        class="group inline-flex min-h-10 max-w-[calc(100vw-2rem)] cursor-pointer items-center gap-2 rounded-full border border-border bg-popover px-3 py-1 text-popover-foreground shadow-[var(--floe-window-shadow)] hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         <span aria-hidden="true" data-recovery-signal={props.signal}
-          class={`relative grid size-7 shrink-0 place-items-center rounded-full ${statusSignals[props.signal].tone}`}>
-          <Show when={active()}><span class="absolute inset-0 rounded-full border border-current opacity-25 motion-safe:animate-[pulse_2.8s_ease-in-out_infinite]" /></Show>
-          <Dynamic component={statusSignals[props.signal].icon} class="size-3.5" />
+          class={`inline-flex shrink-0 ${statusSignals[props.signal].tone}`}>
+          <Dynamic component={statusSignals[props.signal].icon} class={`size-4 ${active() ? 'motion-safe:animate-[pulse_2.8s_ease-in-out_infinite]' : ''}`} />
         </span>
         <span class="text-left text-[length:var(--floe-type-control)] leading-snug font-medium">{props.title}</span>
         <ChevronDown class="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform group-aria-expanded:rotate-180" />
