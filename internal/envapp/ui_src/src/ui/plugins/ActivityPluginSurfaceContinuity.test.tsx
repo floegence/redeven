@@ -7,7 +7,6 @@ import type { PluginSurfaceResolution } from './PluginSurfaceContainer';
 import type { PluginSurfaceLaunchTarget } from './pluginTypes';
 
 const lifecycle = vi.hoisted(() => ({ opened: vi.fn(), closed: vi.fn() }));
-vi.mock('@floegence/floe-webapp-core', () => ({ useViewActivation: () => ({ active: () => true }) }));
 vi.mock('./PluginSurfaceFrame', () => ({ PluginSurfaceBody: (props: { target: PluginSurfaceLaunchTarget }) => {
   onMount(() => lifecycle.opened(props.target));
   onCleanup(() => lifecycle.closed());
@@ -24,7 +23,7 @@ it('reuses equivalent targets while retiring only authoritative lease changes', 
   const resolveSurface = (): PluginSurfaceResolution => ({ target: allowed() ? target() : null,
     generation: generation(), status: allowed() ? 'ready' : 'permission' });
   const stage = document.createElement('div'); document.body.append(stage);
-  dispose = render(() => <ActivityPluginSurfacePage target={target} resolveSurface={resolveSurface}
+  dispose = render(() => <ActivityPluginSurfacePage target={target} foreground resolveSurface={resolveSurface}
     coordinator={{} as any} confirmationQueue={{} as any} registerClose={vi.fn()} onRetirementError={vi.fn()} />, stage);
   const first = stage.querySelector('iframe');
   for (let i = 0; i < 5; i++) setTarget({ ...initial });
