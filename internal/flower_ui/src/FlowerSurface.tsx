@@ -1238,8 +1238,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let flowerLiveReadyCount = 0;
   const flowerBaseline = createFlowerThreadBaseline();
   let navigationReadController = new AbortController();
+  let selectionWindowRead: { tid: string; sequence: number; epoch: number; revision: number; result: ReturnType<typeof readHistory> } | undefined;
   const [navigationReadRevision, setNavigationReadRevision] = createSignal(0);
   const releaseNavigationReads = () => {
+    selectionWindowRead = undefined;
     interruptLatestReading = undefined;
     navigationReadController.abort();
     for (const controller of preparingBodyReads.values()) controller.abort();
@@ -4928,7 +4930,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const input = foreground && historyReadingThreadID === tid ? historyReadingInput : {};
       // The coalesced demand survives transient attempts until navigation or
       // observation supersedes it. The selection owns cancellation across transport attempts.
-      const read = (readSignal: AbortSignal) => readHistory(tid, input, readSignal, foreground);
+      const read = (readSignal: AbortSignal) => {
+        const opening = selectionWindowRead;
+        if (foreground && opening?.tid === tid && opening.sequence === threadLoadSequence && opening.epoch === liveTransport.connectionEpoch() && opening.revision === historyReadingRevision) {
+          selectionWindowRead = undefined;
+          return opening.result;
+        }
+        return readHistory(tid, input, readSignal, foreground);
+      };
       const live = target.source === 'goal_popup' && !props.adapter.loadHistory
         ? await withFlowerReadDeadline(read, copy().chat.syncTimeout, signal)
         : await recoverHistoryRequest(read, copy().chat.syncTimeout, signal);
@@ -5371,7 +5380,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     ) {
       return;
     }
-    releaseNavigationReads();
+    const started = selectionWindowRead && selectionWindowRead.tid === tid && selectionWindowRead.sequence === claimedSequence
+      && selectionWindowRead.epoch === liveTransport.connectionEpoch() && selectionWindowRead.revision === historyReadingRevision;
+    if (!started) releaseNavigationReads();
     const sequence = claimedSequence ?? ++threadLoadSequence;
     const interruptionRevision = transcriptScroll.userInterruptionRevision();
     const cached = threadCache().views.get(tid);
@@ -5387,7 +5398,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       cancelPresentedSelectionSchedule();
       setPresentedSelection(null);
       const edit = messageEdits().get(tid);
-      resetHistoryReading(tid, edit ? { anchor_id: edit.target.item_id, direction: 'around', limit: 50 } : {});
+      if (!started) resetHistoryReading(tid, edit ? { anchor_id: edit.target.item_id, direction: 'around', limit: 50 } : {});
       setThreadLoadError('');
       transcriptScroll.startFollowing();
       beginSelectedThreadTailReveal(tid, sequence, !refreshNeeded);
@@ -6092,7 +6103,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         // Canonical history is published by the foreground reader only after
         // complete turn preparation. Its ordered live baseline must wait too;
         // otherwise it exposes partial groups while that HTTP read is pending.
-        if (baseline && envelope.window && !envelope.window.leaf_id && threadCache().views.has(baseline.thread_id)) {
+        if (!pendingThreadSelection() && baseline && envelope.window && !envelope.window.leaf_id && threadCache().views.has(baseline.thread_id)) {
           const scroll = childReading ? subagentDetailScroll : transcriptScroll;
           const anchor = visibleHistoryAnchor(scroll);
           if (anchor && !scroll.followingLatest()) scroll.preserveLayoutAnchor(anchor);
@@ -7645,7 +7656,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     cancelThreadSelectionTransaction();
     releaseNavigationReads();
     const claimedSequence = ++threadLoadSequence;
-    if (tid === selectedThreadID() && threadCache().views.has(tid) && !threadLoadError()
+    if (tid === selectedThreadID() && (!props.adapter.loadHistory || historyReadingThreadID === tid) && threadCache().views.has(tid) && !threadLoadError()
       && selectedThreadTailReveal()?.baselineReady !== false) {
       returnToChat();
       if (selectedThreadSummaryNeedsDetail()) {
@@ -7679,6 +7690,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     closeModelMenu(false);
     closeComposerMore(false);
     setPendingThreadSelection(tid);
+    if (props.adapter.loadHistory && computerObserverID() && historyObserverEpoch === liveTransport.connectionEpoch()
+      && !threadCache().summaries.get(tid)?.summary_unavailable && !messageEdits().has(tid)) {
+      resetHistoryReading(tid);
+      const result = readHistory(tid, {}, navigationReadController.signal, true);
+      void result.catch(() => undefined);
+      selectionWindowRead = { tid, sequence: claimedSequence, epoch: liveTransport.connectionEpoch(), revision: historyReadingRevision, result };
+    }
     scheduleThreadSelectionAfterPaint(tid, claimedSequence, focusOwner);
   });
   const [threadListRevealID, setThreadListRevealID] = createSignal('');

@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation selection and detail reads
 tags: [flower, navigation, cancellation, recovery, detail]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Acknowledge navigation before transcript work. One loader owns select/reselect/r
 
 ## Selection and navigation
 Rail feedback precedes commit by two animation callbacks plus a task on first entry. Replacing a displayed transcript allows two additional compositor frames before expensive DOM replacement; hidden documents skip frames. Latest intent supersedes work; summaries cannot bypass it. Reveal the verified, complete, positioned latest reply without waiting for earlier bodies. Without a readable tail, prepare visible bodies before reveal, not overscan. Cached windows renew bounded interest only when needed. Cancellation cannot release newer selection.
+
+An explicit selection with a connected observer starts its bounded tail read during rail feedback. Commit consumes that same request only for the matching thread, selection, observer epoch and reading revision. Navigation cancels superseded reads. Do not fetch on hover, install an obsolete window, or skip authorization on a warm hit.
 
 No smooth initial positioning/timer fallback. One cancellable200ms feedback deadline spans reads/layout without delaying ready/error. Navigation/new chat/disposal cancels feedback; frame/composer persist, body failures retry locally. Cached destinations flush effects and check contentVisibilityAuto. ResizeObserver corrects above-viewport growth before paint; rAF/visibility handles reveal. No polls/per-row observers. Explicit wheel/touch/scrollbar/keyboard pauses follow, not mere scroll events. Two slots prioritize visible/margin bodies, cancel stale demand and reuse ThreadCache immutable content. Growth/refresh/completion preserves text/selection. [Live delivery](flower-live-timeline.md) owns retry. Open Latest; restoration is separate. Sort creation descending then ID ascending.
 

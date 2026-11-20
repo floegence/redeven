@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, deferred, disposeRenderedSurface, readStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, disposeRenderedSurface, liveBootstrap, readStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 async function mount(initialFailures = 0, memberCount = 3) {
   await page.viewport(1280, 900);
@@ -57,6 +57,40 @@ async function mount(initialFailures = 0, memberCount = 3) {
 }
 
 describe('Flower detail history recovery', () => {
+  it('starts the connected window on selection and cancels a rapid reversal without duplicate reads', async () => {
+    await page.viewport(1280, 900);
+    const first = thread({ thread_id: 'first-entry', title: 'First entry' });
+    const second = thread({ thread_id: 'second-entry', title: 'Second entry' });
+    const delayed = deferred<void>();
+    const history = vi.fn(async (id: string, input: FlowerHistoryRequest, signal: AbortSignal) => {
+      if (id === second.thread_id && input.observer_id) await delayed.promise;
+      signal.throwIfAborted();
+      return liveBootstrap(id === first.thread_id ? first : second, 1);
+    });
+    const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [first, second], loadHistory: history,
+      async *connectLiveStream({ signal }) {
+        yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'selection-observer', summaries: [first, second] };
+        if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+      },
+    }, { focusThreadRequest: { request_id: 'open-first', thread_id: first.thread_id } });
+    const selected = () => root.querySelector<HTMLElement>('main')?.dataset.flowerSelectedThreadId;
+    const settled = () => root.querySelector<HTMLElement>('main')?.dataset.flowerSelectedThreadLoading === 'false' && !root.querySelector('[data-flower-tail-preparing=true]');
+    const click = (id: string) => root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] .flower-thread-card-select-button`)!.click();
+    await waitFor(() => selected() === first.thread_id && settled() && history.mock.calls.some(call => call[1].observer_id === 'selection-observer'));
+    history.mockClear();
+    click(second.thread_id);
+    expect(selected()).toBe(first.thread_id);
+    expect(history.mock.calls.map(call => call[0])).toEqual([second.thread_id]);
+    click(first.thread_id);
+    expect(history.mock.calls[0][2].aborted).toBe(true);
+    delayed.resolve();
+    await waitFor(() => selected() === first.thread_id && settled() && !root.querySelector('main[data-flower-pending-thread-id]'));
+    click(second.thread_id);
+    await waitFor(() => selected() === second.thread_id && settled());
+    expect(history.mock.calls.map(call => call[0])).toEqual([second.thread_id, first.thread_id, second.thread_id]);
+    expect(root.querySelector('.flower-thread-load-error,.flower-thread-sync-error')).toBeNull();
+  });
+
   it('opens and settles a partial active turn without fetching its missing prefix', async () => {
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'active-history', status: 'running', active_run_id: 'run', messages: [] });

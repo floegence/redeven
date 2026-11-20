@@ -697,25 +697,40 @@ func TestFlowerHistoryCommittedBaselineSurvivesCanceledWaiter(t *testing.T) {
 func TestFlowerHistoryBackgroundFactsExcludeBodies(t *testing.T) {
 	svc := newSendTurnTestService(t)
 	meta := testSendTurnMeta()
+	thread, err := svc.CreateThread(t.Context(), meta, "Background", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	sub, err := svc.SubscribeFlowerLiveStream(t.Context(), meta, FlowerLiveStreamRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer sub.Close()
 	nextFlowerLiveStreamFrame(t, sub)
-	update := flruntime.ThreadUpdate{ThreadID: "background", TurnID: "turn", RunID: "run", BaseVersion: 1, ViewVersion: 2,
+	update := flruntime.ThreadUpdate{ThreadID: identity.ThreadID(thread.ThreadID), TurnID: "turn", RunID: "run", BaseVersion: 1, ViewVersion: 2,
 		Facts: flruntime.ThreadRuntimeFacts{Activity: flruntime.ThreadActivityIdle}, Items: []flruntime.ThreadItemChange{{Kind: flruntime.ThreadItemAdded, ItemID: "secret", Item: &flruntime.ThreadItem{ID: "secret", TurnID: "turn", RunID: "run", Kind: flruntime.ThreadItemAssistant, Text: strings.Repeat("hidden body", 100000)}}}}
 	svc.broadcastFlowerRuntimeUpdate(meta.EndpointID, "", update)
-	frame := nextFlowerLiveStreamFrame(t, sub)
-	if len(frame.Data) > 4096 || strings.Contains(string(frame.Data), "hidden body") {
-		t.Fatalf("background history leaked: %d bytes", len(frame.Data))
-	}
-	var envelope FlowerLiveStreamEnvelope
-	if err = json.Unmarshal(frame.Data, &envelope); err != nil {
-		t.Fatal(err)
-	}
-	if !envelope.FactsOnly || envelope.Update == nil || len(envelope.Update.Items) != 0 {
-		t.Fatal("background update was not facts-only")
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	for {
+		frame, err := readFlowerLiveStreamEnvelope(ctx, sub)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(frame.Data) > 4096 || strings.Contains(string(frame.Data), "hidden body") {
+			t.Fatalf("background history leaked: %d bytes", len(frame.Data))
+		}
+		var envelope FlowerLiveStreamEnvelope
+		if err = json.Unmarshal(frame.Data, &envelope); err != nil {
+			t.Fatal(err)
+		}
+		if envelope.Kind != FlowerLiveStreamThreadBatch || envelope.ThreadID != thread.ThreadID || envelope.Update == nil {
+			continue
+		}
+		if !envelope.FactsOnly || len(envelope.Update.Items) != 0 {
+			t.Fatal("background update was not facts-only")
+		}
+		return
 	}
 }
 
