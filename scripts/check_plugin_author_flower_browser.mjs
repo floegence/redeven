@@ -5,7 +5,8 @@ import { expect } from '../internal/envapp/ui_src/node_modules/playwright/test.m
 
 const [mode, origin, reportFile] = process.argv.slice(2);
 assert.equal(mode, '--run');
-const browser = await chromium.launch({ headless: true, args: ['--use-mock-keychain', '--password-store=basic'] });
+const headed = process.env.REDEVEN_AUTHOR_FLOWER_HEADED === '1';
+const browser = await chromium.launch({ headless: !headed, chromiumSandbox: true, args: ['--use-mock-keychain', '--password-store=basic', ...(headed && process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : [])] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
 const sdk = JSON.parse(await readFile(new URL('../internal/envapp/ui_src/node_modules/@floegence/redevplugin-ui/package.json', import.meta.url), 'utf8'));
 const report = { passed: false, sdkVersion: sdk.version, scope: 'Author preview and installed instance, published SDK, official Flower view and deterministic provider', assertions: [] };
@@ -19,6 +20,10 @@ const surfaceOpens = [];
 const settleMotion = locator => locator.evaluate(async element => {
   await Promise.all(element.getAnimations({ subtree: true }).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {})));
 });
+const waitForOpenSurface = async locator => {
+  await expect(locator).toHaveAttribute('data-floating-presence', 'open');
+  await settleMotion(locator);
+};
 const configurationAction = async (method, button) => {
   const [response] = await Promise.all([
     page.waitForResponse(response => response.url().includes('/api/plugins/flower/configuration') && response.request().method() === method),
@@ -94,18 +99,21 @@ try {
   await qualifyTemporary(frame);
   report.assertions.push('Author preview opens and remounts a temporary game, invalidates stale handles after close, starts fresh and retains its saved conversation');
   const configurationPanel = page.locator('[data-plugin-flower-configuration]');
+  const configurationDialog = page.getByRole('dialog').filter({ has: configurationPanel });
+  const cancelPanel = configurationDialog.getByRole('button', { name: 'Cancel', exact: true });
   const configure = frame.getByRole('button', { name: 'Configure model', exact: true });
   const writes = [];
   page.on('request', request => { if (request.method() === 'PUT' && request.url().includes('/api/plugins/flower/configuration')) writes.push(request); });
   for (const wait of [false, true]) {
     await configurationAction('GET', configure);
-    await expect(configurationPanel).toBeVisible();
+    await expect(configurationPanel.getByRole('combobox')).toBeEnabled();
+    await waitForOpenSurface(configurationDialog);
     if (wait) await new Promise(resolve => setTimeout(resolve, 31_000)); // Exercise the real default transport deadline.
     await expect(configurationPanel).toBeVisible();
     if (wait) await page.keyboard.press('Escape');
-    else await page.getByRole('dialog').filter({has: configurationPanel}).getByRole('button', {name: 'Cancel', exact: true}).click();
-    await expect(configure).toHaveAttribute('data-review', 'cancelled');
+    else await cancelPanel.click();
     await expect(configurationPanel).toHaveCount(0);
+    await expect(configure).toHaveAttribute('data-review', 'cancelled');
     assert.equal(writes.length, 0);
     assert.deepEqual(errors, []);
   }
@@ -118,10 +126,14 @@ try {
   const selectModel = async () => {
     const label = selectedModel.label || selectedModel.id;
     const selector = configurationPanel.getByRole('combobox');
-    await settleMotion(page.getByRole('dialog').filter({has: configurationPanel}));
+    await waitForOpenSurface(configurationDialog);
     await selector.click();
     await expect(selector).toHaveAttribute('aria-expanded', 'true');
-    await page.getByRole('option', { name: label, exact: true }).click();
+    const listbox = page.getByRole('listbox', { name: 'Model', exact: true });
+    await expect(listbox).toHaveAttribute('id', await selector.getAttribute('aria-controls'));
+    const floating = page.locator('[data-floe-surface="floating"]').filter({ has: listbox });
+    await waitForOpenSurface(floating);
+    await listbox.getByRole('option', { name: label, exact: true }).click();
     await expect(selector).toHaveText(label);
     // The portalled listbox stays mounted during its exit animation.
     await expect(page.locator('[role="listbox"]').filter({hasText: label})).toHaveCount(0);
@@ -153,7 +165,6 @@ try {
   await frame.locator('[data-flower-approval-action-id]').getByRole('button', { name: /^Approve/u }).first().click({ timeout: 30000 });
   await expect(page.locator('[data-plugin-flower-approval]')).toContainText('document.confirmedApply');
   await expect(frame.locator('#value')).toHaveText('browser-document-observed');
-  await settleMotion(page.getByRole('dialog').filter({ has: page.locator('[data-plugin-flower-approval]') }));
   const approvalResponses = [];
   const observeApproval = response => {
     const request = response.request();
@@ -165,17 +176,27 @@ try {
     }
   };
   page.on('response', observeApproval);
+  const approvalDialog = page.getByRole('dialog').filter({ has: page.locator('[data-plugin-flower-approval]') });
+  const approve = approvalDialog.locator('[data-plugin-flower-approve]');
+  await expect(approve).toBeEnabled();
+  await waitForOpenSurface(approvalDialog);
+  const approvalInput = await approve.evaluateHandle(button => {
+    const received = [];
+    for (const type of ['pointerdown', 'pointerup', 'click']) button.addEventListener(type, event => received.push({ type, trusted: event.isTrusted }), { capture: true, once: true });
+    return received;
+  });
   try {
     const [approval] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/api/plugins/flower/approval') && response.request().method() === 'PUT'),
-      page.locator('[data-plugin-flower-approve]').click(),
+      approve.click(),
     ]);
     assert.equal(approval.status(), 200);
     await expect(frame.locator('#value')).toHaveText('preview-approval-verified', { timeout: 30000 });
   } catch (error) {
-    console.error(JSON.stringify({ approvalResponses, alerts: await page.getByRole('alert').count(), dialogs: await page.getByRole('dialog').count(), threadStatus: await frame.locator('[data-flower-selected-thread-status]').getAttribute('data-flower-selected-thread-status') }));
+    console.error(JSON.stringify({ approvalResponses, approvalInput: await approvalInput.jsonValue(), alerts: await approvalDialog.getByRole('alert').allTextContents(), dialogs: await page.getByRole('dialog').count(), threadStatus: await frame.locator('[data-flower-selected-thread-status]').getAttribute('data-flower-selected-thread-status') }));
     throw error;
   } finally {
+    await approvalInput.dispose();
     page.off('response', observeApproval);
   }
   await expect(frame.locator('[data-flower-selected-thread-status]')).not.toHaveAttribute('data-flower-selected-thread-status', 'running', { timeout: 30000 });
@@ -222,16 +243,21 @@ try {
   const installedHost = page.locator(`[data-plugin-surface-host][data-plugin-instance-id]:not([data-plugin-instance-id="${preview.settings_target.pluginInstanceID}"])`);
   const installedFrame = installedHost.frameLocator('iframe');
   await expect(installedFrame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
+  await expect(installedHost).toHaveAttribute('aria-busy', 'false');
+  const installedSurface = installedFrame.locator('main[data-flower-selected-thread-id]');
+  await expect(installedSurface).toHaveAttribute('data-flower-selected-thread-id', /\S/u);
+  await expect(installedSurface).toHaveAttribute('data-flower-selected-thread-loading', 'false');
+  await expect(installedSurface).toHaveAttribute('data-flower-warmup', 'false');
   const installedID = await installedHost.getAttribute('data-plugin-instance-id');
   assert.ok(installedID);
   const toolbarSettings = installedFrame.locator('.flower-chat-header-actions').getByRole('button', { name: 'Flower for this plugin', exact: true });
   const toolbarTools = installedFrame.getByRole('menuitem', { name: 'Tools', exact: true });
-  const cancelPanel = page.getByRole('dialog').filter({ has: configurationPanel }).getByRole('button', { name: 'Cancel', exact: true });
   const beforeDismiss = writes.length;
   await toolbarSettings.click();
   await expect(toolbarTools).toBeVisible();
   await expect(installedFrame.getByRole('menuitem', { name: 'Model', exact: true })).toHaveCount(0);
   await configurationAction('GET', toolbarTools);
+  await waitForOpenSurface(configurationDialog);
   await cancelPanel.click();
   await expect(configurationPanel).toHaveCount(0);
   await toolbarSettings.click();
@@ -244,6 +270,7 @@ try {
   await page.route(configPath, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'fixture unavailable' }) }), { times: 1 });
   assert.equal((await configurationAction('GET', toolbarTools)).status(), 503);
   await expect(configurationPanel.getByRole('alert')).toBeVisible();
+  await waitForOpenSurface(configurationDialog);
   await cancelPanel.click();
   await expect(installedFrame.getByRole('alert')).toContainText('Could not confirm the settings. Reopen the panel to check the current values.');
   assert.equal(writes.length, beforeDismiss);
