@@ -118,6 +118,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 	var ready atomic.Bool
 	var running atomic.Bool
 	var wireBytes atomic.Int64
+	var sseFrames atomic.Int64
 	var readConfirmations atomic.Int64
 	var generations atomic.Int64
 	var hz atomic.Int64
@@ -631,7 +632,6 @@ func TestFlowerCPUQualification(t *testing.T) {
 			}
 			generation := generations.Add(1)
 			produced.Store(0)
-			wireBytes.Store(0)
 			for _, id := range ids[1 : count+1] {
 				if e := send(id, fmt.Sprintf("live-%d-%s", generation, id), makeAgent(gateway), "Generate complete live Markdown evidence."); e != nil {
 					http.Error(w, e.Error(), 500)
@@ -674,7 +674,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 				threadUpdates[id] = evidence[run].index
 			}
 			evidenceMu.Unlock()
-			encode(w, map[string]any{"produced": produced.Load(), "read_confirmations": readConfirmations.Load(), "thread_updates": threadUpdates, "wire_bytes": wireBytes.Load(), "goroutines": runtime.NumGoroutine(), "heap_bytes": memory.HeapAlloc, "alloc_bytes": memory.TotalAlloc, "subscribers": subscribers, "subscription_states": subscriptionStates, "queued_bytes": queued})
+			encode(w, map[string]any{"produced": produced.Load(), "read_confirmations": readConfirmations.Load(), "thread_updates": threadUpdates, "wire_bytes": wireBytes.Load(), "sse_frames": sseFrames.Load(), "live_metrics": service.FlowerLiveMetrics(), "goroutines": runtime.NumGoroutine(), "heap_bytes": memory.HeapAlloc, "alloc_bytes": memory.TotalAlloc, "subscribers": subscribers, "subscription_states": subscriptionStates, "queued_bytes": queued})
 		case "grow_history":
 			configureMu.Lock()
 			defer configureMu.Unlock()
@@ -756,11 +756,14 @@ func TestFlowerCPUQualification(t *testing.T) {
 			if e != nil {
 				return
 			}
-			wireBytes.Add(int64(len(frame.Data)))
 			if _, e = io.WriteString(w, "data: "+string(frame.Data)+"\n\n"); e != nil {
 				return
 			}
-			w.(http.Flusher).Flush()
+			if e = http.NewResponseController(w).Flush(); e != nil {
+				return
+			}
+			wireBytes.Add(int64(len(frame.Data)))
+			sseFrames.Add(1)
 		}
 	})
 	mux.Handle("/", http.FileServer(http.Dir(os.Getenv("REDEVEN_CPU_DIST"))))

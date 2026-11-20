@@ -278,6 +278,7 @@ if (process.argv.includes('--build')) {
       const percentile = (values, p) => values.sort((a,b) => a-b)[Math.min(values.length - 1, Math.floor(values.length * p))] ?? 0;
       evidence = { threads, hz, seconds: elapsed, warmup, setup, before, after, processes, runtimeCPU: 100 * (after.runtime - before.runtime) / elapsed, rendererCPU: processes.filter(item => item.type === 'Tab').reduce((sum, item) => sum + item.percent, 0), appCPU: processes.reduce((sum, item) => sum + item.percent, 0), frames: { count: uiMetrics.frames.length, p95: percentile(uiMetrics.frames, .95) }, input: { count: uiMetrics.inputs.length, p95: percentile(uiMetrics.inputs, .95) }, click: { count: uiMetrics.clicks.length, p95: percentile(uiMetrics.clicks, .95) }, longTasks: uiMetrics.longTasks, errors };
       evidence.streamingDOM = streamingDOM;
+      evidence.sseFrames = after.stats.sse_frames - before.stats.sse_frames;
       evidence.interactionErrors = interactionErrors;
       evidence.auxiliaryCPU = 100 * (after.auxiliary - before.auxiliary) / elapsed;
       evidence.combinedCPU = evidence.runtimeCPU + evidence.appCPU + evidence.auxiliaryCPU;
@@ -342,6 +343,7 @@ if (process.argv.includes('--build')) {
       await writeFile(output, JSON.stringify(evidence, null, 2) + '\n');
       assert.deepEqual(interactionErrors, [], 'every native composer interaction must complete within one second');
       assert.ok(evidence.output.coverage >= .95, 'output latency must observe at least 95% of foreground text markers');
+      assert.ok(Number.isSafeInteger(evidence.sseFrames) && evidence.sseFrames > 0, 'active output must exercise the SSE subscriber');
       if (!childDetail) assert.ok(after.stats.read_confirmations > before.stats.read_confirmations, 'foreground output must exercise real viewer acknowledgments during measurement');
       if (process.argv.includes('--candidate-gates')) {
         // Absolute CPU budgets describe the 40 Hz standard workload. Stress
