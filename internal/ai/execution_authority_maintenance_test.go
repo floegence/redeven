@@ -12,8 +12,8 @@ import (
 )
 
 type executionAuthorityViewResult struct {
-	view flruntime.ThreadView
-	err  error
+	state flruntime.ThreadSchedulingState
+	err   error
 }
 
 type executionAuthorityTestViewer struct {
@@ -21,19 +21,19 @@ type executionAuthorityTestViewer struct {
 	calls   map[string]int
 }
 
-func (viewer *executionAuthorityTestViewer) View(_ context.Context, threadID identity.ThreadID) (flruntime.ThreadView, error) {
+func (viewer *executionAuthorityTestViewer) SchedulingState(_ context.Context, threadID identity.ThreadID) (flruntime.ThreadSchedulingState, error) {
 	if viewer.calls == nil {
 		viewer.calls = make(map[string]int)
 	}
 	viewer.calls[threadID.String()]++
 	result, ok := viewer.results[threadID.String()]
 	if !ok {
-		return flruntime.ThreadView{}, flruntime.ErrThreadNotFound
+		return flruntime.ThreadSchedulingState{}, flruntime.ErrThreadNotFound
 	}
-	return result.view, result.err
+	return result.state, result.err
 }
 
-func TestExecutionAuthorityPruningUsesCanonicalThreadView(t *testing.T) {
+func TestExecutionAuthorityPruningUsesCanonicalSchedulingState(t *testing.T) {
 	store, err := threadstore.Open(filepath.Join(t.TempDir(), "threads.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -43,12 +43,12 @@ func TestExecutionAuthorityPruningUsesCanonicalThreadView(t *testing.T) {
 	failed := flruntime.TurnOutcomeFailed
 	completed := flruntime.TurnOutcomeCompleted
 	viewer := &executionAuthorityTestViewer{results: map[string]executionAuthorityViewResult{
-		"thread_active":   {view: flruntime.ThreadView{ThreadID: "thread_active", TurnID: "turn_active", Activity: flruntime.ThreadActivityActive}},
-		"thread_waiting":  {view: flruntime.ThreadView{ThreadID: "thread_waiting", TurnID: "turn_waiting", Activity: flruntime.ThreadActivityActive, Attention: flruntime.AttentionSummary{InputCount: 1}}},
-		"thread_queued":   {view: flruntime.ThreadView{ThreadID: "thread_queued", Activity: flruntime.ThreadActivityIdle, Queue: []flruntime.QueuedInput{{RequestKey: "request_queued"}}}},
-		"thread_failed":   {view: flruntime.ThreadView{ThreadID: "thread_failed", TurnID: "turn_failed", Activity: flruntime.ThreadActivityIdle, LastOutcome: &failed}},
-		"thread_complete": {view: flruntime.ThreadView{ThreadID: "thread_complete", TurnID: "turn_complete", Activity: flruntime.ThreadActivityIdle, LastOutcome: &completed}},
-		"thread_recent":   {view: flruntime.ThreadView{ThreadID: "thread_recent", TurnID: "turn_recent", Activity: flruntime.ThreadActivityIdle, LastOutcome: &completed}},
+		"thread_active":   {state: flruntime.ThreadSchedulingState{TurnID: "turn_active", Activity: flruntime.ThreadActivityActive}},
+		"thread_waiting":  {state: flruntime.ThreadSchedulingState{TurnID: "turn_waiting", Activity: flruntime.ThreadActivityActive}},
+		"thread_queued":   {state: flruntime.ThreadSchedulingState{Activity: flruntime.ThreadActivityIdle, QueuedRequestKeys: []string{"request_queued"}}},
+		"thread_failed":   {state: flruntime.ThreadSchedulingState{TurnID: "turn_failed", Activity: flruntime.ThreadActivityIdle, LastOutcome: &failed}},
+		"thread_complete": {state: flruntime.ThreadSchedulingState{TurnID: "turn_complete", Activity: flruntime.ThreadActivityIdle, LastOutcome: &completed}},
+		"thread_recent":   {state: flruntime.ThreadSchedulingState{TurnID: "turn_recent", Activity: flruntime.ThreadActivityIdle, LastOutcome: &completed}},
 		"thread_error":    {err: errors.New("canonical store unavailable")},
 		"thread_deleted":  {err: flruntime.ErrThreadDeleted},
 	}}
@@ -100,7 +100,7 @@ func TestExecutionAuthorityPruningUsesCanonicalThreadView(t *testing.T) {
 	}
 	for threadID, calls := range viewer.calls {
 		if calls != 1 {
-			t.Fatalf("View(%q) calls=%d, want one per page-local thread", threadID, calls)
+			t.Fatalf("SchedulingState(%q) calls=%d, want one per page-local thread", threadID, calls)
 		}
 	}
 }

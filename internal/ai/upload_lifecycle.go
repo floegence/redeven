@@ -568,11 +568,7 @@ func (s *Service) pruneTerminalUploadAttempts(ctx context.Context, now time.Time
 	return removed, nil
 }
 
-type executionAuthorityThreadViewer interface {
-	View(context.Context, identity.ThreadID) (flruntime.ThreadView, error)
-}
-
-func executionAuthorityProtected(authority threadstore.ExecutionAuthority, view flruntime.ThreadView) bool {
+func executionAuthorityProtected(authority threadstore.ExecutionAuthority, view flruntime.ThreadSchedulingState) bool {
 	turnID := strings.TrimSpace(authority.TurnID)
 	// Queue promotion is canonical before its effect binds the product record.
 	// Until that binding exists, an active or retryable thread cannot prove this
@@ -588,15 +584,15 @@ func executionAuthorityProtected(authority threadstore.ExecutionAuthority, view 
 			return true
 		}
 	}
-	for _, queued := range view.Queue {
-		if strings.TrimSpace(queued.RequestKey) == strings.TrimSpace(authority.RequestKey) {
+	for _, key := range view.QueuedRequestKeys {
+		if strings.TrimSpace(key) == strings.TrimSpace(authority.RequestKey) {
 			return true
 		}
 	}
 	return false
 }
 
-func pruneExecutionAuthorityPage(ctx context.Context, db *threadstore.Store, runtime executionAuthorityThreadViewer, cursor threadstore.ExecutionAuthorityCursor, cutoffUnixMs int64, limit int) (threadstore.ExecutionAuthorityCursor, int64, error) {
+func pruneExecutionAuthorityPage(ctx context.Context, db *threadstore.Store, runtime flruntime.ThreadSchedulingReader, cursor threadstore.ExecutionAuthorityCursor, cutoffUnixMs int64, limit int) (threadstore.ExecutionAuthorityCursor, int64, error) {
 	if db == nil || runtime == nil {
 		return cursor, 0, errors.New("execution authority maintenance is unavailable")
 	}
@@ -604,7 +600,7 @@ func pruneExecutionAuthorityPage(ctx context.Context, db *threadstore.Store, run
 	if err != nil {
 		return cursor, 0, err
 	}
-	views := make(map[string]flruntime.ThreadView)
+	views := make(map[string]flruntime.ThreadSchedulingState)
 	missing := make(map[string]bool)
 	unavailable := make(map[string]bool)
 	deleteKeys := make([]string, 0, len(authorities))
@@ -612,7 +608,7 @@ func pruneExecutionAuthorityPage(ctx context.Context, db *threadstore.Store, run
 		threadID := strings.TrimSpace(authority.ThreadID)
 		view, loaded := views[threadID]
 		if !loaded && !missing[threadID] && !unavailable[threadID] {
-			view, err = runtime.View(ctxOrBackground(ctx), identity.ThreadID(threadID))
+			view, err = runtime.SchedulingState(ctxOrBackground(ctx), identity.ThreadID(threadID))
 			switch {
 			case err == nil:
 				views[threadID] = view
@@ -650,7 +646,11 @@ func (s *Service) pruneExecutionAuthorities(ctx context.Context, now time.Time) 
 	if db == nil || runtime == nil {
 		return 0, nil
 	}
-	next, removed, err := pruneExecutionAuthorityPage(ctx, db, runtime, cursor, now.Add(-executionAuthorityTTL).UnixMilli(), uploadCleanupBatchSize)
+	reader, ok := runtime.(flruntime.ThreadSchedulingReader)
+	if !ok {
+		return 0, errors.New("thread scheduling reads are unavailable")
+	}
+	next, removed, err := pruneExecutionAuthorityPage(ctx, db, reader, cursor, now.Add(-executionAuthorityTTL).UnixMilli(), uploadCleanupBatchSize)
 	if err != nil {
 		return 0, err
 	}

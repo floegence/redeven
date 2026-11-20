@@ -41,6 +41,8 @@ Migration-only `pendinginputlegacy` decodes historical session/options/context/d
 
 Retain upload claims for all canonical refs including nested Fork and restored input. After activation, page settings with complete descriptors and promote eligible admitted input. Failures keep cleanup gated while other threads recover. Media collection keeps global inventory/write gate/idle requirement. Bounded keyset maintenance and compaction drain with generation.
 
+Execution-authority cleanup reads only canonical scheduling state (current turn, activity, last outcome and queued request keys). It must not activate cold threads or load message bodies. An unavailable read cannot authorize deletion.
+
 # Boundaries
 
 Floret is the sole authority for canonical history, execution and queue semantics. Historical byte interpretation never grants current execution permission.
