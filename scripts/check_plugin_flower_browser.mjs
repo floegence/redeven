@@ -18,11 +18,19 @@ if (mode === '--build-unified' || mode === '--build-business') {
   try {
     const page = await browser.newPage();
     const errors = [];
+    const failedRequests = [];
+    page.on('response', response => {
+      if (response.status() < 400) return;
+      const request = response.request();
+      const payload = request.postDataJSON();
+      failedRequests.push({ path: new URL(request.url()).pathname, method: payload?.method, status: response.status() });
+    });
     page.on('pageerror', error => errors.push(String(error)));
     await page.goto(destination);
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('output').or(frame.locator('[role=alert]')).filter({hasText: /\S/})).toBeVisible({timeout: 60000});
-    assert.equal(await frame.locator('[role=alert]').textContent(), '');
+    const alert = await frame.locator('[role=alert]').textContent();
+    assert.equal(alert, '', JSON.stringify({ alert, failedRequests }));
     if (mode === '--run-unified') {
       await expect(frame.locator('li')).toHaveText('Shared reply');
       await expect(frame.locator('output')).toHaveText('Conversation closed');

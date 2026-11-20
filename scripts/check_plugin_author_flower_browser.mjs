@@ -36,7 +36,13 @@ try {
   const initial = await (await page.request.get(capabilityPath, { headers: { Origin: origin } })).json();
   const preview = initial.data ?? initial;
   assert.equal(preview.state, 'observed');
-  assert.ok(preview.preview.capabilities.bindings[0].methods.every(method => method.missing_permissions.length > 0));
+  for (const method of preview.preview.capabilities.bindings[0].methods) {
+    if (method.declared) assert.ok(method.missing_permissions.length > 0);
+    else {
+      assert.deepEqual(method.blockers, ['method_not_declared']);
+      assert.deepEqual(method.missing_permissions, []);
+    }
+  }
   await expect(page.getByRole('heading', { name: 'Preview needs permission', exact: true })).toBeVisible();
   await expect(page.locator('[data-plugin-surface-error]')).toHaveCount(0);
   assert.equal(surfaceOpens.length, 0);
@@ -72,7 +78,10 @@ try {
     await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   }
   const authorized = await (await page.request.get(capabilityPath, { headers: { Origin: origin } })).json();
-  assert.ok((authorized.data ?? authorized).preview.capabilities.bindings[0].methods.every(method => method.blockers.length === 0));
+  for (const method of (authorized.data ?? authorized).preview.capabilities.bindings[0].methods) {
+    assert.deepEqual(method.blockers, method.declared ? [] : ['method_not_declared']);
+    assert.deepEqual(method.missing_permissions, []);
+  }
   assert.deepEqual(errors, []);
   assert.equal(surfaceOpens.length, 0);
   await page.getByRole('dialog', { name: 'Preview permissions', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();

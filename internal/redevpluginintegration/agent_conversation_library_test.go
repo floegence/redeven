@@ -3,6 +3,7 @@ package redevpluginintegration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redevplugin/v3/pkg/host"
+	"github.com/floegence/redevplugin/v3/pkg/permissions"
 )
 
 func TestInstalledUnifiedFlowerConsumers(t *testing.T) {
@@ -157,9 +159,9 @@ func TestInstalledPluginFlowerLibraryHonorsActualGrantsAndTrustedPick(t *testing
 				if err != nil || len(records) != 1 {
 					t.Fatalf("record after revocation: %v %v", records, err)
 				}
-				openGrantedConversationSurface(t, f, f.platform, records[0])
-				if rows := list(); len(rows) != 0 {
-					t.Fatalf("new window disclosed revoked titles: %+v", rows)
+				_, err = f.platform.OpenSurface(f.ctx, host.OpenSurfaceRequest{PluginInstanceID: f.installed, SurfaceID: "document.view", SurfaceInstanceID: "after-revocation", ExpectedManagementRevision: records[0].ManagementRevision})
+				if !errors.Is(err, permissions.ErrPermissionDenied) {
+					t.Fatalf("opening a window with a revoked required permission: %v", err)
 				}
 				return
 			}

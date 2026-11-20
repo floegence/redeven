@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -196,6 +195,10 @@ type installedConversationOptions struct {
 	legacyContract bool
 }
 
+func conversationFixturePermissions(extra []string) []string {
+	return append([]string{"agent.conversation.read", "agent.conversation.write", "agent.conversation.execute", "agent.conversation.delete", "agent.conversation.manage"}, extra...)
+}
+
 func newInstalledConversationFixture(t *testing.T, provider config.AIProvider, key string, uiSource ...string) *installedConversationFixture {
 	return newInstalledConversationFixtureWith(t, provider, key, installedConversationOptions{uiSource: uiSource})
 }
@@ -266,7 +269,11 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 		contract = contracts[len(contracts)-1]
 	}
 	methods := []any{}
+	permissions := conversationFixturePermissions(fixture.grants)
 	for _, method := range contract.Contract.Methods {
+		if slices.ContainsFunc(method.RequiredPermissions, func(id string) bool { return !slices.Contains(permissions, id) }) {
+			continue
+		}
 		methods = append(methods, map[string]any{"method": method.Name, "route": map[string]any{"kind": "capability", "binding_id": "flower", "target_method": method.Name}})
 	}
 	empty := map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}
@@ -335,7 +342,7 @@ func openConversationSurface(t *testing.T, f *installedConversationFixture, plat
 		t.Fatal("installation missing")
 		return registry.PluginRecord{}
 	}
-	for _, permission := range append([]string{"agent.conversation.read", "agent.conversation.write", "agent.conversation.execute", "agent.conversation.delete", "agent.conversation.manage"}, grants...) {
+	for _, permission := range conversationFixturePermissions(grants) {
 		r := current()
 		if _, err := platform.GrantPermission(ctx, host.GrantPermissionRequest{PluginInstanceID: r.PluginInstanceID, PermissionID: permission, ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch}); err != nil {
 			t.Fatal(err)
@@ -386,8 +393,7 @@ func (f *installedConversationFixture) call(method string, params map[string]any
 	}
 	out, err := f.platform.CallPluginMethod(f.ctx, req)
 	if err != nil {
-		business, _ := host.AsValidatedCapabilityBusinessError(err)
-		return nil, fmt.Errorf("%w (business=%+v request=%t response=%t)", err, business, errors.Is(err, host.ErrMethodRequestContract), errors.Is(err, host.ErrMethodResponseContract))
+		return nil, err
 	}
 	raw, err := json.Marshal(out.Data)
 	if err != nil {
