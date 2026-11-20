@@ -975,7 +975,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		transportOutbox().dispose();
 	});
 	const threads = createMemo<readonly FlowerThreadSnapshot[]>((previous) => retainEqualValue(previous, [...threadCache().summaries.values()].filter(thread => !thread.tessiven_canvas_id)));
-	const selectedThreadID = createFlowerValueSubscription(() => threadCache().selectedId ?? '');
+	const selectedThreadID = createMemo(() => threadCache().selectedId ?? '');
   // The rail may acknowledge navigation before committing the expensive conversation projection.
   const [pendingThreadSelection, setPendingThreadSelection] = createSignal('');
   const activeThreadID = () => pendingThreadSelection() || selectedThreadID();

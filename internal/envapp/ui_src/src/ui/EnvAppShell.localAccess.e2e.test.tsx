@@ -4883,11 +4883,16 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(JSON.parse(capture.dataset.snapshot!).content).toContain('sort: cpu');
       expect(JSON.parse(capture.dataset.snapshot!).content).toContain('show_internal_sessions: false');
       expect(host.querySelector('[data-activity-plugin-surface-page]')).toBe(firstPage);
-      expect(firstPage.closest('[data-testid^="activity-view-"]')?.getAttribute('style')).toContain('display: none');
+      const retained = firstPage.closest<HTMLElement>('[data-activity-document]');
+      expect(retained?.dataset.activityDocument).toBe(activityID);
+      expect(retained?.getAttribute('aria-hidden')).toBe('true');
+      expect(retained?.style.visibility).toBe('hidden');
 
       findActivityButton(host, activityID)!.click();
       await flushUntil(() => sidebarActiveTabValue === activityID);
       expect(host.querySelector('[data-activity-plugin-surface-page]')).toBe(firstPage);
+      expect(retained?.hasAttribute('aria-hidden')).toBe(false);
+      expect(retained?.style.visibility).toBe('visible');
       expect(activityPluginPageState.closeCalls).toBe(0);
 
       const switchMode = async (label: string) => {
