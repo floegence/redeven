@@ -606,7 +606,7 @@ func builtInToolDefinitions() []ToolDef {
 		},
 		{
 			Name:             "terminal_exec",
-			Description:      "Run a PTY shell locally, using this thread's working directory unless cwd is provided. Use file_read/file_read_many for simple text reads and path_find for file discovery; shell remains available for pipelines and specialized formats. Waits 5 seconds by default; yield_ms changes only the initial wait, not the command's runtime. A completed command returns exit_code; if waiting ends first, the command keeps running with status=running and returns process_id for terminal_read/write/terminate. Use terminal_read to observe progress and completion when needed for the task. Completion updates the tool result without starting a new conversation turn. Commands have a 30-minute runtime limit. terminal_terminate and Service shutdown stop owned processes. Cancellation during the initial exec wait stops the command; cancelling a later read does not. Keep long-lived commands in the foreground and use that process_id; do not use nohup, disown, setsid, or shell backgrounding to leave a service running. On macOS/Linux, command exit cleans up its PTY process group; escaping that group is unsupported. For browser previews, discover a managed browser with computer_list_targets, select its candidate with computer_select_target, then use computer_exec.",
+			Description:      "Run a PTY shell locally, using this thread's working directory unless cwd is provided. Use file_read/file_read_many for simple text reads and path_find for file discovery; shell remains available for pipelines and specialized formats. Waits 5 seconds by default; yield_ms changes only the initial wait, not the command's runtime. A completed command returns exit_code; if waiting ends first, the command keeps running with status=running and returns process_id for terminal_read/write/terminate. Use terminal_read to observe progress and completion when needed for the task. Completion updates the tool result without starting a new conversation turn. Commands have a 30-minute runtime limit. terminal_terminate and Service shutdown stop owned processes. Cancellation during the initial exec wait stops the command; cancelling a later read does not. Keep long-lived commands in the foreground and use that process_id; do not use nohup, disown, setsid, or shell backgrounding to leave a service running. On macOS/Linux, command exit cleans up its PTY process group; escaping that group is unsupported.",
 			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"command": map[string]any{"type": "string"}, "stdin": map[string]any{"type": "string", "maxLength": 200000, "description": "Interactive PTY input; does not close stdin or send EOF. Echo alone is not command completion."}, "cwd": map[string]any{"type": "string", "description": "Preferred working-directory field. Relative paths resolve from the run working directory; when cwd and workdir are both omitted or empty, that directory is used. If both are nonempty, they must resolve to the same directory; otherwise no process starts."}, "workdir": map[string]any{"type": "string", "description": "Equivalent working-directory field; prefer cwd. If both are nonempty, they must resolve to the same directory; neither takes precedence."}, "yield_ms": map[string]any{"type": "integer", "minimum": 0, "maximum": 30000, "description": "Initial wait in milliseconds; omitted or 0 uses 5000. This does not set a command runtime timeout."}, "description": map[string]any{"type": "string", "maxLength": 200}}, "required": []string{"command"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
@@ -766,6 +766,10 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 	if err != nil {
 		return err
 	}
+	computerEnabled := r == nil || r.cfg.IsComputerUseEnabled()
+	if r != nil && r.host.computerUseEnabled != nil {
+		computerEnabled = r.host.computerUseEnabled()
+	}
 	for _, def := range builtInToolDefinitions() {
 		if !flowerWorkToolAllowed(work, def.Name) {
 			continue
@@ -773,7 +777,7 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 		if def.Name == "subagent_report" && (r == nil || r.subagentDepth == 0) {
 			continue
 		}
-		if isComputerUseToolName(def.Name) && r != nil && r.cfg != nil && !r.cfg.IsComputerUseEnabled() {
+		if isComputerUseToolName(def.Name) && !computerEnabled {
 			continue
 		}
 		if def.Name == "attachment_materialize" && (r == nil || r.host.openLiveAttachment == nil || r.stateDir == "" || r.threadID == "") {

@@ -5,6 +5,25 @@ import { expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { adapter, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
 
+it('withdraws computer settings actions after disable and restores them on explicit re-enable', async () => {
+  const base = adapter(true);
+  const settings = await base.loadSettings();
+  const runtime = renderSurfaceWithAdapter({ ...base,
+    openComputerSettings: vi.fn(),
+    computerManagement: { listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn() },
+    saveComputerUseEnabled: async enabled => ({ ...settings, defaults: { ...settings.defaults, computer_use_enabled: enabled } }),
+  });
+  await waitFor(() => !!runtime.querySelector('button[aria-label="Flower settings"]'));
+  runtime.querySelector<HTMLButtonElement>('button[aria-label="Flower settings"]')!.click();
+  const toggle = () => document.querySelector<HTMLButtonElement>('.flower-settings-computer-use-section [role="switch"]');
+  const management = () => document.querySelector('.flower-settings-computer-action');
+  await waitFor(() => !!toggle() && !!management());
+  toggle()!.click();
+  await waitFor(() => toggle()?.getAttribute('aria-checked') === 'false' && !toggle()?.disabled && !management());
+  toggle()!.click();
+  await waitFor(() => toggle()?.getAttribute('aria-checked') === 'true' && !!management());
+});
+
 it('opens header settings in a dialog over the retained conversation and restores focus on Escape', async () => {
   await page.viewport(1280, 900);
   const surfaceAdapter = adapter(true);

@@ -6777,7 +6777,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       />
 
       <Show when={unifiedSettingsVisited()}><DesktopSettingsDialog session={unifiedSettings} panels={unifiedPanels()} i18n={i18n()}
-        flowerScope={settingsFlowerOwner() ? JSON.stringify([settingsFlowerOwner()!.id, settingsFlowerOwner()!.runtime_started_at_unix_ms, settingsFlowerOwner()!.open_session_key]) : ''} available={settingsFlowerAvailable()} changed={() => void flowerSettingsChanged()}
+        flowerScope={settingsFlowerOwner() ? JSON.stringify([settingsFlowerOwner()!.id, settingsFlowerOwner()!.runtime_started_at_unix_ms, settingsFlowerOwner()!.open_session_key]) : ''} available={settingsFlowerAvailable()} settingsRevision={flowerModelSettingsRevision()} changed={() => void flowerSettingsChanged()}
         createFlowerAdapter={(signal) => {
           const owner = settingsFlowerOwner();
           const environmentID = owner?.id;

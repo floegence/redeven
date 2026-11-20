@@ -288,7 +288,7 @@ type Server struct {
 	sourceIcons           *flowerIconCache
 	localPermissionPolicy *config.PermissionPolicy
 	localPermissionCap    *config.PermissionSet
-	configUpdateMu        sync.Mutex // Orders settings commits and live AI option publication.
+	configUpdateMu        sync.RWMutex // Orders settings commits and live AI option publication.
 	secrets               *settings.SecretsStore
 	chatGPT               *chatgpt.Client
 	pluginPlatform        http.Handler

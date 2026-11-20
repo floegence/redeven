@@ -373,10 +373,10 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
   const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const kind = trim(value.kind);
   if (value.schema_version !== 3) throw Object.assign(new Error('Flower live stream returned an unsupported schema version. Refresh or upgrade the application.'), { code: 'flower_live_version_error' });
-  if (kind !== 'ready' && kind !== 'summary.batch' && kind !== 'thread.batch' && kind !== 'viewer.read_state' && kind !== 'computer.frame' && kind !== 'computer.status' && kind !== 'model_directory.changed') {
+  if (kind !== 'ready' && kind !== 'summary.batch' && kind !== 'thread.batch' && kind !== 'viewer.read_state' && kind !== 'computer.frame' && kind !== 'computer.status' && kind !== 'model_directory.changed' && kind !== 'settings.changed') {
     throw new Error('Flower live stream returned an unsupported envelope.');
   }
-  if (kind === 'model_directory.changed') {
+  if (kind === 'model_directory.changed' || kind === 'settings.changed') {
     if (Object.keys(value).some(key => key !== 'kind' && key !== 'schema_version' && key !== 'observer_id')) {
       throw new Error('Flower model directory notification is invalid.');
     }

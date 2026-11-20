@@ -3,7 +3,7 @@ type: Product Interaction Contract
 title: Browser and desktop settings
 tags: [ai, computer-use, settings, desktop, envapp]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Both carriers share Browser and desktop settings. Runtime capabilities, thread g
 # Contract
 
 ## Overview and navigation
+Computer use defaults on, including configurations without `computer_use_enabled`. This enables discovery and task-specific setup, not installation or consent. When switched off, only the environment switch and read-only historical evidence remain. New provider requests omit built-in desktop/browser tools and their instructions. The host rejects new operations and cancels and drains active operations and capture before confirming disablement. Plugin grants cannot override the environment. Re-enabling preserves configuration and grants but does not repeat an interrupted action.
+
 Browser and desktop is a separate category beside Flower in Env's AI & Extensions group and Desktop's Flower group. Both carriers use the same explicit localized Computer Use title. Sidebar and narrow navigation share category order; the stable `browser` destination and contextual resource identities remain unchanged. The category covers Computer Use installation, connections, desktop diagnostics and viewer cadence. Host Applications & Desktop remains under Runtime Environment; Web Service and CodeSpace windows keep their independent owners. Installation, profiles and connections remain Runtime resources, independent of per-thread grants and model readiness.
 
 The overview identifies the actual Runtime hostname and platform, followed by one grouped settings list for the built-in browser, browser connections, and desktop/applications. Each entire row is a keyboard-accessible navigation control with aligned plain status text and a chevron. Narrow layouts place status beneath the description without shrinking the hit area. Built-in browser settings consistently use the Chromium mark. Conversation target status, manual page/app selection and its advanced endpoint discovery route are absent. Overview and browser refresh read only the environment; candidates load only for application grants in access settings. Opening or enabling never downloads.

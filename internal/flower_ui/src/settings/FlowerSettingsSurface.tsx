@@ -701,7 +701,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             </div>
           </section>
 
-          <Show when={props.onSaveComputerUseEnabled || props.onOpenComputerSettings}>
+          <Show when={props.onSaveComputerUseEnabled || (computerUseEnabled() && props.onOpenComputerSettings)}>
             <section class="flower-settings-section flower-settings-computer-use-section" aria-label={copy().computerUseTitle}>
               <FlowerSubSectionHeader
                 title={copy().computerUseTitle}
@@ -718,7 +718,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
                   </button>
                   <Show when={computerUseError()}><p role="alert" class="mt-3 text-xs text-destructive">{computerUseError()}</p></Show>
                 </Show>
-                <Show when={props.onOpenComputerSettings}>
+                <Show when={computerUseEnabled() && props.onOpenComputerSettings}>
                   <button type="button" class="flower-settings-computer-action" onClick={() => props.onOpenComputerSettings?.()}><span>{(props.computerCopy ?? computerUseEnUS).title}</span><ChevronDown class="h-4 w-4 -rotate-90" aria-hidden="true" /></button>
                 </Show>
               </div>

@@ -74,6 +74,15 @@ func TestFlowerToolDefinitionBudget(t *testing.T) {
 							t.Error("provider authoring tools do not match project scope")
 						}
 						var compact bytes.Buffer
+						if !fixture.computer {
+							for _, field := range []string{"tools", "messages", "instructions", "input"} {
+								for _, marker := range []string{"computer_list_targets", "computer_select_target", "computer_exec", "Computer Use Runtime"} {
+									if bytes.Contains(body[field], []byte(marker)) {
+										t.Errorf("%s leaks %s", field, marker)
+									}
+								}
+							}
+						}
 						if err := json.Compact(&compact, body["tools"]); err != nil {
 							t.Error(err)
 							return

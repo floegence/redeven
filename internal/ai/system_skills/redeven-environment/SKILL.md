@@ -7,9 +7,6 @@ description: Use when a task requires inspecting or operating a configured Redev
 
 Use this skill for configured Redeven environments. Ordinary local file and shell
 tasks use the current working environment.
-Computer Use and Browser Use setup, connection, permission, and takeover states
-belong to the Computer Use Runtime. Those states must not activate this skill
-or invoke the CLI to create or repair a browser or desktop executor.
 
 ## Core Rules
 

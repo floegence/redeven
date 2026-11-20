@@ -84,6 +84,11 @@ type ComputerBrowserTab struct {
 }
 
 func (s *Service) ComputerBrowserTabs(ctx context.Context, meta *session.Meta, endpoint string) ([]ComputerBrowserTab, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
@@ -157,6 +162,11 @@ func (o *limitedComputerOutput) Write(data []byte) (int, error) {
 }
 
 func (s *Service) DisconnectComputerBrowser(ctx context.Context, meta *session.Meta, targetID string) error {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return err
 	}

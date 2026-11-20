@@ -78,6 +78,7 @@ func builtInComputerToolDefinitions() []ToolDef {
 	for i := range defs {
 		switch defs[i].Name {
 		case "computer_list_targets":
+			defs[i].Description += " For browser previews discover a managed browser, select its candidate, then use computer_exec. Follow the runtime setup or permission action when required; do not repair an executor through the CLI."
 			defs[i].Description += " Set application to an application name or bundle ID to discover installed native applications, including those not running; omit browser_source for this query."
 			var input map[string]any
 			_ = json.Unmarshal(defs[i].InputSchema, &input)

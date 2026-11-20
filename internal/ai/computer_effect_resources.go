@@ -24,6 +24,9 @@ func floretComputerResources(r *run, inv fltools.Invocation[map[string]any]) (re
 			resourceErr = &fltools.PreparationError{Code: string(failure.Code), Message: failure.Message + " Tool execution has not started; no action was executed.", Cause: resourceErr}
 		}
 	}()
+	if r.host.computerUseEnabled != nil && !r.host.computerUseEnabled() {
+		return nil, errComputerUseDisabled
+	}
 	if inv.Name == "computer_list_targets" {
 		return []fltools.ResourceRef{{Kind: "computer_inventory", Value: string(inv.ThreadID)}}, nil
 	}

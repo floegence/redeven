@@ -14,6 +14,11 @@ type computerTargetRevealer interface {
 // Reveal is an authenticated user action on the already bound browser page.
 // It never changes selection, grants, private control, or canonical execution.
 func (s *Service) RevealComputerTarget(ctx context.Context, meta *session.Meta, threadID, targetID string) error {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return err
 	}

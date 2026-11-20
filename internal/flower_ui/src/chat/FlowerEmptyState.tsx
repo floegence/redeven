@@ -24,6 +24,7 @@ function suggestionRows(copy: FlowerEmptyStateCopy): readonly FlowerEmptySuggest
 }
 
 export type FlowerEmptyStateProps = Readonly<{
+  computerUseEnabled?: boolean;
   disabled?: boolean;
   copy?: FlowerEmptyStateCopy;
   showSuggestions?: boolean;
@@ -60,7 +61,7 @@ export const FlowerEmptyState: Component<FlowerEmptyStateProps> = (props) => {
       <Show when={suggestionsVisible()}>
         <p class="flower-empty-suggestion-label"><Sparkles class="h-3.5 w-3.5" />{copy().suggestionsLabel}</p>
         <div class="flower-empty-suggestions" role="group" aria-label={copy().suggestionsLabel}>
-          <For each={suggestionRows(copy())}>
+          <For each={suggestionRows(copy()).filter(item => props.computerUseEnabled !== false || !item.copy.requiresComputerUse)}>
             {(item) => {
               const Icon = item.icon;
               const descriptionID = createUniqueId();

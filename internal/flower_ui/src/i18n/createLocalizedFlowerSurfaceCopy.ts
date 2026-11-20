@@ -943,11 +943,13 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         },
         {
           title: t(i18n, k('emptyState.computerTitle')),
+          requiresComputerUse: true,
           description: t(i18n, k('emptyState.computerDescription')),
           prompt: t(i18n, k('emptyState.computerPrompt')),
         },
         {
           title: t(i18n, k('emptyState.appsTitle')),
+          requiresComputerUse: true,
           description: t(i18n, k('emptyState.appsDescription')),
           prompt: t(i18n, k('emptyState.appsPrompt')),
         },

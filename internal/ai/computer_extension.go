@@ -76,6 +76,11 @@ type computerExtensionClient struct {
 // Initial setup is an explicit local user command. Later Runtime starts restore
 // that registration; neither path binds a tab or creates a thread grant.
 func (s *Service) SetupComputerExtension(ctx context.Context, meta *session.Meta, installation string) (ComputerExtensionSetup, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return ComputerExtensionSetup{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return ComputerExtensionSetup{}, err
 	}
@@ -504,6 +509,11 @@ func (r *ComputerUseRuntime) extensionClient(profileID string) (*computerExtensi
 	return client, nil
 }
 func (s *Service) ComputerExtensionConnectionStatus(ctx context.Context, meta *session.Meta) (ComputerExtensionStatus, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return ComputerExtensionStatus{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return ComputerExtensionStatus{}, err
 	}
@@ -581,6 +591,11 @@ func (r *ComputerUseRuntime) extensionStatus() ComputerExtensionStatus {
 }
 
 func (s *Service) ComputerExtensionTabs(ctx context.Context, meta *session.Meta, profileID string) ([]ComputerBrowserTab, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}

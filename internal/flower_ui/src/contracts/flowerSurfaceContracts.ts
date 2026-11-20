@@ -1221,7 +1221,7 @@ export type FlowerLiveStreamEnvelope = Readonly<{
   reading_revision?: number;
   window?: FlowerHistoryWindow;
   schema_version: number;
-  kind: 'ready' | 'summary.batch' | 'thread.batch' | 'viewer.read_state' | 'computer.frame' | 'computer.status' | 'model_directory.changed';
+  kind: 'ready' | 'summary.batch' | 'thread.batch' | 'viewer.read_state' | 'computer.frame' | 'computer.status' | 'model_directory.changed' | 'settings.changed';
   observer_id?: string;
   thread_id?: string;
   summaries?: readonly FlowerThreadSummary[];

@@ -138,7 +138,7 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 	liveCtx, cancel := context.WithCancel(subscriber.observerContext)
 	subscriber.viewerCancel = cancel
 	s.mu.Unlock()
-	capture := computerLiveRequest{ComputerViewerRequest: request}
+	capture := computerLiveRequest{ComputerViewerRequest: request, begin: s.beginComputerOperation}
 	if request.InteractionID != "" {
 		call, err := s.pendingComputerControl(ctx, meta, request.ThreadID, request.InteractionID)
 		if err != nil {
@@ -206,6 +206,11 @@ func (s *Service) requirePrivateComputerViewer(ctx context.Context, meta *sessio
 }
 
 func (s *Service) ReadPrivateComputerFrame(ctx context.Context, meta *session.Meta, request ComputerPrivateFrameRequest) ([]byte, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	defer finishOperation()
 	if _, err := s.pendingComputerControl(ctx, meta, request.ThreadID, request.InteractionID); err != nil {
 		return nil, err
 	}

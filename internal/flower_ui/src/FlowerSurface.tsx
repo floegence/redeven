@@ -884,6 +884,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [saveError, setSaveError] = createSignal('');
   const [savedAt, setSavedAt] = createSignal<number | null>(null);
   const [snapshot, setSnapshot] = createSignal<FlowerSettingsSnapshot | null>(null);
+  const computerUseEnabled = () => Boolean(snapshot() && snapshot()!.defaults.computer_use_enabled !== false);
   const settingsLoading = () => settingsState().status === 'loading';
   // A preference save notifies every mounted surface. The originating surface
   // already has the authoritative response and must not reload its composer.
@@ -1829,7 +1830,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || (selectedThreadSummary()?.summary_unavailable || selectedThreadLiveStatus() === 'read_only' ? copy().chat.threadReference.unavailable : subagentsCopy().readOnlyComposerLabel)
   ));
   const visibleInputRequest = (thread: FlowerThreadSnapshot | null | undefined): FlowerInputRequest | null => (
-    thread?.status === 'waiting_user' ? thread.input_request ?? null : null
+    thread?.status === 'waiting_user' && (!thread.input_request?.computer_assistance || computerUseEnabled()) ? thread.input_request ?? null : null
   );
   const selectedInputRequest = createMemo(() => {
     const thread = selectedThread();
@@ -1892,10 +1893,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || (thread.approval_actions?.length ?? 0) > 0
       || trimString(thread.error?.message) !== '';
   });
+  const approvalVisible = (action: FlowerApprovalAction) => computerUseEnabled() || !/^(computer_|browser_)/.test(action.tool_name);
   const selectedApprovalActions = createMemo(() => (
-    selectedThread()?.approval_actions?.filter((action) => action.status === 'pending' && action.state === 'requested') ?? []
+    selectedThread()?.approval_actions?.filter((action) => action.status === 'pending' && action.state === 'requested' && approvalVisible(action)) ?? []
   ));
-  const selectedComposerApprovalActions = createMemo(() => flowerPendingApprovalActions(selectedThread()));
+  const selectedComposerApprovalActions = createMemo(() => flowerPendingApprovalActions(selectedThread()).filter(approvalVisible));
   const approvalActionIsDelegated = (action: FlowerApprovalAction): boolean => action.origin === 'delegated_subagent';
   const approvalActionIsPrimarySurface = (action: FlowerApprovalAction): boolean => (
     action.surface_role === 'primary_action'
@@ -6187,6 +6189,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (envelope.kind === 'model_directory.changed') { void refreshDirectory(); void refreshAccounts(); return; }
+    if (envelope.kind === 'settings.changed') { void refreshSettingsForRevision(true).catch(() => undefined); return; }
     if (envelope.kind === 'computer.frame') {
       const frame = envelope.computer_frame;
       if (envelope.thread_id !== selectedThreadID() || !frame || frame.session_id !== computerObserverID()
@@ -6221,6 +6224,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (envelope.kind === 'ready') {
+      if (flowerLiveReadyCount > 0) void refreshSettingsForRevision(true).catch(() => undefined);
       historyBodies.resume();
       setComputerObserverID(envelope.observer_id ?? ''); setComputerLiveFrame(undefined);
       historyObserverEpoch = liveTransport.connectionEpoch();
@@ -7871,6 +7875,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(on(computerDialog, value => { if (value) setSettingsComputerThreadID(trimString(selectedThreadID())); }));
   createEffect(on(selectedThreadID, threadID => { if (computerDialog() && trimString(threadID) !== settingsComputerThreadID()) setComputerDialog(null); }));
   createEffect(on(computerDialog, kind => {
+    if (!computerUseEnabled()) { setComputerDialog(null); return; }
     if (!kind || !props.adapter.openComputerSettings) return;
     const threadID = selectedThreadID(), promptID = selectedInputRequest()?.prompt_id;
     setComputerDialog(null);
@@ -8049,6 +8054,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const computerActivities = createFlowerComputerActivities(selectedTimelineEntries);
   const selectedComputerStage = createMemo<FlowerComputerStageSnapshot | null>(() => {
+    if (!computerUseEnabled()) return null;
     const activities = computerActivities();
     const candidates: FlowerComputerStageSnapshot[] = [];
     for (let index = activities.length - 1; index >= 0; index--) {
@@ -8142,6 +8148,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     previousComputerThread = thread; previousComputerLive = live;
   });
   const computerViewScope = createMemo(() => JSON.stringify([selectedThreadID(), selectedThread()?.active_run_id, selectedComputerStage()?.targetID]));
+  createEffect(() => {
+    if (!computerUseEnabled()) {
+      setComputerDialog(null);
+      setComputerStageOpen(false);
+      setPrivateControlRequested(false);
+    }
+  });
   createEffect(() => {
     computerViewScope();
     // A failed preview pauses this execution only. A later run still waits for
@@ -14246,6 +14259,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? warmupPanel()
       : (
           <FlowerEmptyState
+            computerUseEnabled={computerUseEnabled()}
             copy={copy().emptyState}
             disabled={!readyForChat()}
             showSuggestions={presentation() !== 'companion'}
@@ -15733,7 +15747,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   })[] = [
     { id: 'task-files', visible: () => Boolean(props.adapter.loadTaskFiles && selectedThreadID()), label: () => copy().taskFiles.title,
       icon: () => <Folder class="h-4 w-4" aria-hidden="true" />, run: () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); } },
-    { id: 'connections', visible: () => Boolean(selectedThreadID() && props.adapter.computerManagement),
+    { id: 'connections', visible: () => Boolean(computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
       label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
       run: () => setComputerDialog('settings') },
     { id: 'computer-stage', visible: () => Boolean(computerStageAvailable() && selectedComputerStage()),
@@ -15911,7 +15925,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         onOpenFolder={!props.adapter.openLinkedDirectoryBrowser && props.adapter.listWorkingDirectoryEntries ? path => openQueuedPathPreview(
           { kind: 'directory', label: path, path }, { thread_id: selectedThreadID(), message_id: '' }) : undefined} />
  <Show when={subagentDetailMounted()}><Suspense>{subagentDetailDialog()}</Suspense></Show>
-      <FlowerComputerConnections open={!props.adapter.openComputerSettings && computerDialog() !== null} onOpenChange={open => { if (!open) setComputerDialog(null); }}
+      <FlowerComputerConnections open={computerUseEnabled() && !props.adapter.openComputerSettings && computerDialog() !== null} onOpenChange={open => { if (!open) setComputerDialog(null); }}
         continuationKey={`${activeThreadID()}:${selectedInputRequest()?.prompt_id ?? ''}`}
         desktopSetup={computerDialog() === 'desktop_setup'}
         desktopRepairPending={desktopRepairPending()} onInstallDesktopWithFlower={startDesktopRepair}

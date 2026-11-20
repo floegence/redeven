@@ -541,6 +541,11 @@ func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, co
 	return target, r.registry.Register(target)
 }
 func (s *Service) ManagedBrowserProfiles(ctx context.Context, meta *session.Meta, name string) ([]ComputerManagedProfile, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	defer finishOperation()
 	host, ok := s.targetToolExecutor.(*ComputerUseRuntime)
 	if !ok {
 		return nil, errors.New("computer runtime unavailable")
@@ -601,6 +606,11 @@ func (host *ComputerUseRuntime) ManagedBrowserProfiles(ctx context.Context, meta
 	return append(profiles, profile), nil
 }
 func (s *Service) ManagedBrowserTabs(ctx context.Context, meta *session.Meta, profileID string) ([]ComputerBrowserTab, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	defer finishOperation()
 	host, ok := s.targetToolExecutor.(*ComputerUseRuntime)
 	if !ok {
 		return nil, errors.New("computer runtime unavailable")

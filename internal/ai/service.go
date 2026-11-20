@@ -120,6 +120,8 @@ type Options struct {
 }
 
 type Service struct {
+	computerSettingsMu     sync.Mutex
+	computerOperations     map[chan struct{}]context.CancelFunc
 	globalRulesMu          sync.Mutex
 	automation             *automation.Store
 	automationAuthorize    func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
@@ -262,6 +264,11 @@ type Service struct {
 // ConnectComputerBrowser exposes the explicit user-authorized browser bridge
 // without creating a second executor owner in the HTTP layer.
 func (s *Service) ConnectComputerBrowser(ctx context.Context, meta *session.Meta, connection ComputerBrowserConnection) (TargetDescriptor, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return TargetDescriptor{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return TargetDescriptor{}, err
 	}
@@ -864,15 +871,25 @@ func (s *Service) UpdateConfig(next *config.AIConfig, persist func() error) erro
 		}
 	}
 
+	s.computerSettingsMu.Lock()
+	defer s.computerSettingsMu.Unlock()
 	s.mu.Lock()
 	if err := persist(); err != nil {
 		s.mu.Unlock()
 		return err
 	}
 
+	computerChanged := s.cfg.IsComputerUseEnabled() != next.IsComputerUseEnabled()
 	s.cfg = next
+	draining := s.cancelDisabledComputerOperationsLocked()
 	s.mu.Unlock()
+	for _, done := range draining {
+		<-done
+	}
 	s.modelCatalogs.configure(next)
+	if computerChanged {
+		s.publishComputerSettingChanged()
+	}
 	return nil
 }
 
@@ -954,9 +971,6 @@ func (s *Service) SetDefaultPermissionType(permissionType string, persist func(n
 	return nil
 }
 
-// SetComputerUseEnabled updates whether future Flower turns may use browser
-// and desktop interaction tools. Existing runs keep their admitted tool
-// surface; the setting applies when a new run is prepared.
 func (s *Service) SetComputerUseEnabled(enabled bool, persist func(next *config.AIConfig) error) error {
 	if s == nil {
 		return errors.New("nil service")
@@ -965,6 +979,8 @@ func (s *Service) SetComputerUseEnabled(enabled bool, persist func(next *config.
 		return errors.New("missing persist function")
 	}
 
+	s.computerSettingsMu.Lock()
+	defer s.computerSettingsMu.Unlock()
 	s.mu.Lock()
 	next := config.AIConfig{}
 	if s.cfg != nil {
@@ -980,7 +996,12 @@ func (s *Service) SetComputerUseEnabled(enabled bool, persist func(next *config.
 		return err
 	}
 	s.cfg = &next
+	draining := s.cancelDisabledComputerOperationsLocked()
 	s.mu.Unlock()
+	for _, done := range draining {
+		<-done
+	}
+	s.publishComputerSettingChanged()
 	return nil
 }
 

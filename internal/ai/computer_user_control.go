@@ -65,6 +65,11 @@ func (s *Service) pendingComputerControl(ctx context.Context, meta *session.Meta
 }
 
 func (s *Service) InputComputerControl(ctx context.Context, meta *session.Meta, request ComputerUserInput) error {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	defer finishOperation()
 	call, err := s.pendingComputerControl(ctx, meta, request.ThreadID, request.InteractionID)
 	if err != nil {
 		return err

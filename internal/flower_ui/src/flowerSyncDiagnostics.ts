@@ -25,7 +25,7 @@ export function captureFlowerLiveFailure(error: unknown, envelope: FlowerLiveStr
   const source = update ?? current;
   const changes = Array.isArray(update?.items) ? update.items : [];
   const turns = update?.turns?.value ?? current?.turns;
-  const kinds = ['ready', 'summary.batch', 'thread.batch', 'viewer.read_state', 'computer.frame', 'computer.status', 'model_directory.changed'];
+  const kinds = ['ready', 'summary.batch', 'thread.batch', 'viewer.read_state', 'computer.frame', 'computer.status', 'model_directory.changed', 'settings.changed'];
   const detail: Record<string, string | number | boolean> = {
     ...(count(epoch) ? { failed_connection_epoch: epoch } : {}), envelope_kind: kinds.includes(envelope.kind) ? envelope.kind : 'unknown',
     detail_kind: envelope.subagent_current || envelope.subagent_update ? 'child' : 'root',

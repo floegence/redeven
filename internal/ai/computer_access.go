@@ -11,6 +11,11 @@ import (
 type ComputerAccess = threadstore.ComputerAccess
 
 func (s *Service) ComputerAccess(ctx context.Context, meta *session.Meta, threadID string) (ComputerAccess, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return ComputerAccess{}, admissionErr
+	}
+	defer finishOperation()
 	if meta == nil || !meta.CanRead {
 		return ComputerAccess{}, errors.New("computer access denied")
 	}
@@ -21,6 +26,11 @@ func (s *Service) ComputerAccess(ctx context.Context, meta *session.Meta, thread
 }
 
 func (s *Service) SetComputerAccess(ctx context.Context, meta *session.Meta, threadID string, access ComputerAccess) error {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	defer finishOperation()
 	if meta == nil || !meta.CanRead || !meta.CanWrite || !meta.CanExecute {
 		return errors.New("computer access denied")
 	}

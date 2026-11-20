@@ -639,6 +639,9 @@ func (s *Service) SubmitRequestUserInputResponse(ctx context.Context, meta *sess
 		return SubmitRequestUserInputResponseResponse{}, ErrWaitingPromptChanged
 	}
 	if !inputInteraction.Resolved {
+		if !s.computerUseEnabled() && resolveComputerInputEvidence(view, inputInteraction) != nil {
+			return SubmitRequestUserInputResponseResponse{}, errComputerUseDisabled
+		}
 		authority, err := s.executionAuthorityForRequest(ctx, flruntime.AgentRequest{ThreadID: identity.ThreadID(threadID), TurnID: inputInteraction.TurnID})
 		if err != nil {
 			return SubmitRequestUserInputResponseResponse{}, err

@@ -18,6 +18,11 @@ import (
 // Only explicit UI commands open native applications. Neither model tools nor
 // caller-provided paths, URLs or command arguments reach this boundary.
 func (s *Service) OpenComputerExtension(ctx context.Context, meta *session.Meta, action, installationID string) error {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	defer finishOperation()
 	host, ok := s.targetToolExecutor.(*ComputerUseRuntime)
 	if !ok {
 		return errors.New("computer runtime unavailable")

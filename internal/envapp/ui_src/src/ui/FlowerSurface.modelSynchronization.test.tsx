@@ -8,6 +8,25 @@ const directory: FlowerModelDirectory = { current_model_id: 'openai/gpt-5.2', mo
   id: 'openai/gpt-5.2', label: 'OpenAI / gpt-5.2', source: 'runtime_config', state: 'ready', provider_id: 'openai', model_name: 'gpt-5.2',
 }], sources: [{ id: 'openai', kind: 'runtime_config', state: 'ready' }] };
 
+it('withdraws computer suggestions after another observer disables computer use', async () => {
+  const changed = deferred<void>();
+  const initial = settingsSnapshot();
+  let enabled = true;
+  const loadSettings = vi.fn(async () => ({ ...initial, defaults: { ...initial.defaults, computer_use_enabled: enabled } }));
+  const connectLiveStream = async function* (input: FlowerLiveStreamConnectInput): AsyncIterable<FlowerLiveStreamEnvelope> {
+    yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [] };
+    await changed.promise;
+    yield { schema_version: 3, kind: 'settings.changed' };
+    if (!input.signal.aborted) await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
+  };
+  const surface = renderSurfaceWithAdapterProps({ ...adapter(), loadSettings, connectLiveStream, listThreads: async () => [] }, {});
+  await waitFor(() => !!surface.textContent?.includes('Understand this computer'));
+  enabled = false;
+  changed.resolve();
+  await waitFor(() => !surface.textContent?.includes('Understand this computer'));
+  expect(surface.textContent).toContain('Explore this folder');
+});
+
 it('reacquires settings invalidated while loading and ends model loading with a usable snapshot', async () => {
   const stale = deferred<ReturnType<typeof settingsSnapshot>>();
   const loadSettings = vi.fn().mockReturnValueOnce(stale.promise).mockResolvedValue(settingsSnapshot());

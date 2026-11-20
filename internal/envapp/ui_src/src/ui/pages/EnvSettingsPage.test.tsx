@@ -580,6 +580,8 @@ describe('EnvSettingsPage', () => {
   });
 
   it('renders the settings information architecture metadata and navigable sidebar', async () => {
+    protocolMocks.status.mockReturnValue('connected');
+    settingsResponse = { config_path: 'config.json', connection: {}, runtime: {} };
     render(() => <EnvSettingsPage />, host);
     await flushPage();
 
@@ -644,6 +646,15 @@ describe('EnvSettingsPage', () => {
     expect(host.querySelector('[data-settings-card="Browser Editor"]')).toBeTruthy();
     expect(host.querySelector('[data-settings-nav-item="codespaces"]')?.getAttribute('aria-current')).toBe('page');
     expect(host.querySelector('[data-settings-nav-item="config"]')?.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('removes the browser category and sends its disabled deep link to Flower settings', async () => {
+    protocolMocks.status.mockReturnValue('connected');
+    settingsResponse = { config_path: 'config.json', connection: {}, runtime: {}, ai: {computer_use_enabled: false} };
+    render(() => <EnvSettingsPage initialSection="browser" />, host);
+    await flushPage();
+    expect(host.querySelector('[data-settings-nav-item="browser"]')).toBeNull();
+    expect(host.querySelector('[data-settings-nav-item="ai"]')?.getAttribute('aria-current')).toBe('page');
   });
 
   it('opens unified Settings on Appearance by default', async () => {

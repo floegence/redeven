@@ -21,6 +21,7 @@ type computerLiveImage struct {
 }
 type computerLiveRequest struct {
 	ComputerViewerRequest
+	begin       func(context.Context) (context.Context, func(), error)
 	privateCall TargetToolCall
 	validate    func(context.Context) error
 }
@@ -39,7 +40,7 @@ func computerFrameInterval(fps int) (time.Duration, error) {
 
 // One bounded sampler owns either public observations or observer-private pixels.
 // Input waiters acquire the target before another passive sample can start.
-func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, request computerLiveRequest, publish func(FlowerComputerFrame)) (func(), error) {
+func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, request computerLiveRequest, publish func(FlowerComputerFrame)) (_ func(), startErr error) {
 	if r == nil || publish == nil || request.ThreadID == "" || request.ObserverID == "" || request.TargetID == "" {
 		return nil, errors.New("invalid computer live frame session")
 	}
@@ -48,6 +49,18 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 		return nil, err
 	}
 	private := request.InteractionID != ""
+	var finish func()
+	if request.begin != nil {
+		ctx, finish, err = request.begin(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer func() {
+			if startErr != nil {
+				finish()
+			}
+		}()
+	}
 	call := TargetToolCall{liveFrame: true, ThreadID: request.ThreadID, TargetID: request.TargetID, ToolName: "computer_capture_screenshot"}
 	if private {
 		if request.validate == nil {
@@ -97,6 +110,9 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 	r.mu.Unlock()
 	stop := func() { cancel(); <-sampler.done }
 	go func() {
+		if finish != nil {
+			defer finish()
+		}
 		defer r.liveWG.Done()
 		defer func() {
 			cancel()

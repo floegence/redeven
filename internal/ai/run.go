@@ -2977,6 +2977,14 @@ func (r *run) shouldRouteTargetTool(toolName string) bool {
 }
 
 func (r *run) execTargetTool(ctx context.Context, toolID string, toolName string, args map[string]any) (output any, outputErr error) {
+	if isComputerUseTool(toolName) && r.host.beginComputerOperation != nil {
+		var release func()
+		ctx, release, outputErr = r.host.beginComputerOperation(ctx)
+		if outputErr != nil {
+			return nil, outputErr
+		}
+		defer release()
+	}
 	ctx = withComputerStore(ctx, r.host.computerStore)
 	runID, threadID, turnID := r.floretCanonicalIdentity()
 	if runID == "" || threadID == "" || turnID == "" || strings.TrimSpace(toolID) == "" {

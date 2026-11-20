@@ -77,6 +77,28 @@ func TestRemovedBrowserProductRoutesReturnNotFound(t *testing.T) {
 	}
 }
 
+func TestDisabledComputerRejectsBrowserSetupWithoutStartingAI(t *testing.T) {
+	provider := &controlledAIServiceProvider{snapshot: AIReadinessSnapshot{State: AIReadinessUnavailable}}
+	srv, origin := newAIReadinessTestServer(t, provider, session.Meta{CanRead: true, CanWrite: true, CanExecute: true, UserPublicID: "owner", EndpointID: "environment"})
+	srv.browserRuntime = ai.NewComputerUseRuntime(ai.NewTargetRegistry(), nil, t.TempDir())
+	t.Cleanup(func() { _ = srv.browserRuntime.Close() })
+	_, err := srv.updateConfigLocked(func(cfg *config.Config) error {
+		disabled := false
+		if cfg.AI == nil {
+			cfg.AI = &config.AIConfig{}
+		}
+		cfg.AI.ComputerUseEnabled = &disabled
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := serveAIReadinessTestRequest(srv, origin, http.MethodGet, "/_redeven_proxy/api/browser/extension/status", nil)
+	if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "browser_unavailable") {
+		t.Fatalf("%d %s", response.Code, response.Body.String())
+	}
+}
+
 func TestFlowerBrowserProfileLifecycleValidatesAuthorityAndInput(t *testing.T) {
 	root := t.TempDir()
 	computer := ai.NewComputerUseRuntime(ai.NewTargetRegistry(), map[string]ai.TargetToolExecutor{"browser-main": ai.NewPlaywrightTargetExecutor("/bin/sh", filepath.Join(root, "helper.mjs"), filepath.Join(root, "profiles"))}, root)

@@ -125,7 +125,7 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 	if effect != nil && effect.builder != nil {
 		// Canonical Retry may replay a released primitive call before the new
 		// Turn has a checkpoint. Preserve discovery without restoring authority.
-		if request.RetrySource != "" {
+		if request.RetrySource != "" && service.computerUseEnabled() {
 			names, err := service.retryComputerToolNames(ctx, &pending.meta, request)
 			if err != nil {
 				return nil, err
@@ -142,7 +142,7 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 		}
 		effect.builder.turnID = request.TurnID.String()
 		effect.builder.messageID = request.TurnID.String()
-		if request.InteractionID != "" {
+		if request.InteractionID != "" && service.computerUseEnabled() {
 			view, err := service.threadRuntime.View(ctx, request.ThreadID)
 			if err != nil {
 				return nil, err

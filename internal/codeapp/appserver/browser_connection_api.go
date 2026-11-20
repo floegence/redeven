@@ -22,6 +22,13 @@ func (g *Server) handleBrowserConnectionAPI(w http.ResponseWriter, r *http.Reque
 	if !ok || !g.requireBrowserRuntime(w) {
 		return true
 	}
+	g.configUpdateMu.RLock()
+	defer g.configUpdateMu.RUnlock()
+	cfg, configErr := g.loadConfigLocked()
+	if configErr != nil || !cfg.AI.IsComputerUseEnabled() {
+		writeJSON(w, http.StatusForbidden, apiResp{OK: false, Error: "browser_unavailable"})
+		return true
+	}
 	var data any
 	var err error
 	switch {

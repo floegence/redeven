@@ -1,6 +1,6 @@
 import { createFlowerContextTarget, registerFlowerPageReader } from '../flower/FlowerContextSource';
 import './runtime-settings-compact.css';
-import { For, Show, createMemo, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, onCleanup, onMount, type JSX } from 'solid-js';
 import { cn, createUIFirstSelection } from '@floegence/floe-webapp-core';
 import { ChevronLeft, ChevronRight, Search, X, RefreshIcon } from '@floegence/floe-webapp-core/icons';
 import { Button, Input, Select, SettingsLayout, SettingsNavigation } from '@floegence/floe-webapp-core/ui';
@@ -136,8 +136,15 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
   registerFlowerPageReader(() => ({ section: ctx.activeSection() }));
   const i18n = useI18n();
 
+  const availableItems = createMemo(() => SETTINGS_NAV_ITEMS.filter(item => item.id !== 'browser' || (ctx.settings() && ctx.settings()?.ai?.computer_use_enabled !== false)));
+  createEffect(() => {
+    if (ctx.activeSection() === 'browser' && ctx.settings()?.ai?.computer_use_enabled === false) {
+      ctx.setActiveSection('ai');
+      props.onNavigate?.('ai');
+    }
+  });
   const localizedItems = createMemo(() => (
-    SETTINGS_NAV_ITEMS.map((item) => ({
+    availableItems().map((item) => ({
       ...item,
       label: navLabel(item.id, item.label, i18n.t),
     }))
@@ -246,7 +253,7 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
 
       >
         <div class="redeven-settings-content absolute inset-0">
-          <For each={SETTINGS_NAV_ITEMS}>
+          <For each={availableItems()}>
             {(item) => {
               const Section = props.panels?.[item.id] ?? sectionComponents[item.id];
               return (

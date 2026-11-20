@@ -141,6 +141,11 @@ func (r *ComputerUseRuntime) InstallComputerBrowser(_ context.Context, meta *ses
 }
 
 func (s *Service) ComputerBrowserInstallation(ctx context.Context, meta *session.Meta) (browserinstall.Status, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return browserinstall.Status{}, admissionErr
+	}
+	defer finishOperation()
 	host, ok := s.targetToolExecutor.(*ComputerUseRuntime)
 	if !ok {
 		return browserinstall.Status{}, errors.New("browser installer unavailable")
@@ -149,6 +154,11 @@ func (s *Service) ComputerBrowserInstallation(ctx context.Context, meta *session
 }
 
 func (s *Service) SetComputerBrowserEnabled(ctx context.Context, meta *session.Meta, enabled bool) (browserinstall.Status, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return browserinstall.Status{}, admissionErr
+	}
+	defer finishOperation()
 	host, ok := s.targetToolExecutor.(*ComputerUseRuntime)
 	if !ok {
 		return browserinstall.Status{}, errors.New("browser installer unavailable")
@@ -157,6 +167,11 @@ func (s *Service) SetComputerBrowserEnabled(ctx context.Context, meta *session.M
 }
 
 func (s *Service) InstallComputerBrowser(ctx context.Context, meta *session.Meta, request ComputerBrowserInstallRequest) (browserinstall.Status, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return browserinstall.Status{}, admissionErr
+	}
+	defer finishOperation()
 	host, ok := s.targetToolExecutor.(*ComputerUseRuntime)
 	if !ok {
 		return browserinstall.Status{}, errors.New("browser installer unavailable")

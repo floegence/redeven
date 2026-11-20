@@ -166,6 +166,11 @@ func (r *ComputerUseRuntime) releaseIdleManagedBrowsers(ctx context.Context, now
 // Stop refuses a currently controlled target; the task must first be stopped or
 // handed back through its existing control boundary.
 func (s *Service) ManageBrowserProfile(ctx context.Context, meta *session.Meta, id, action string) ([]ComputerManagedProfile, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	defer finishOperation()
 	host, ok := s.targetToolExecutor.(*ComputerUseRuntime)
 	if !ok {
 		return nil, errors.New("computer runtime unavailable")

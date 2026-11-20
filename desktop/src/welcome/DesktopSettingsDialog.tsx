@@ -16,6 +16,7 @@ export function DesktopSettingsDialog(props: {
   session: ReturnType<typeof createSettingsSession>; panels: readonly SettingsPanelRegistration[];
   i18n: DesktopI18n; createFlowerAdapter: (signal: AbortSignal) => FlowerSurfaceAdapter; flowerScope: string; available: boolean;
   appearance: () => JSX.Element; connections: () => JSX.Element; changed: () => void;
+  settingsRevision?: number;
 }) {
   const [search, setSearch] = createSignal('');
   const [navigationOpen, setNavigationOpen] = createSignal(false);
@@ -28,6 +29,22 @@ export function DesktopSettingsDialog(props: {
   createEffect(() => { if (!props.session.present() || !navigationVisible()) setNavigationOpen(false); });
   const target = props.session.target;
   const copy = createMemo(() => createDesktopFlowerSurfaceCopy(props.i18n));
+  const [computerEnabled, setComputerEnabled] = createSignal<boolean>();
+  createEffect(() => {
+    const scope = props.flowerScope;
+    void props.settingsRevision;
+    if (!props.session.present() || !props.available || !scope) { setComputerEnabled(undefined); return; }
+    const lifetime = new AbortController();
+    onCleanup(() => lifetime.abort());
+    setComputerEnabled(undefined);
+    const adapter = props.createFlowerAdapter(lifetime.signal);
+    void adapter.loadSettings(false, lifetime.signal).then(settings => {
+      if (!lifetime.signal.aborted) setComputerEnabled(settings.defaults.computer_use_enabled !== false);
+    }).catch(() => undefined);
+  });
+  createEffect(() => {
+    if (computerEnabled() === false && target()?.section === 'browser') props.session.open({ section: 'ai' });
+  });
   const ids = ['appearance', 'connection', 'ai', 'browser', 'extensions'] as const;
   const items = () => [
     { id: 'appearance', label: props.i18n.t('settings.interfaceTitle') },
@@ -35,7 +52,7 @@ export function DesktopSettingsDialog(props: {
     { id: 'ai', label: copy().settings.title },
     { id: 'browser', label: copy().computer.title },
     { id: 'extensions', label: copy().extensions.t('title') },
-  ];
+  ].filter(item => item.id !== 'browser' || computerEnabled() === true);
   // IMPORTANT: These are Flower capabilities, not independent Desktop categories.
   // Keep grouping in Floe's published navigation contract, including search.
   const groups = () => [
@@ -70,7 +87,7 @@ export function DesktopSettingsDialog(props: {
       search={<Input value={search()} onInput={event => setSearch(event.currentTarget.value)} aria-label={props.i18n.t('floeControls.searchPlaceholder')} placeholder={props.i18n.t('floeControls.searchPlaceholder')} />}
       groups={groups()} />}>
       <div class="relative h-full min-h-0">
-      <For each={ids}>{id => {
+      <For each={ids.filter(id => id !== 'browser' || computerEnabled() === true)}>{id => {
         const [mounted, setMounted] = createSignal(false);
         const [genericVisited, setGenericVisited] = createSignal(false);
         const registered = () => [...props.panels].reverse().find(entry => target()?.section === id && entry.target.section === id && entry.target.resource === target()?.resource);

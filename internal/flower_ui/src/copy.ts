@@ -61,6 +61,7 @@ export type FlowerWebSearchCopy = Readonly<{
 export type FlowerThreadTimeGroup = 'today' | 'yesterday' | 'this_week' | 'older';
 
 export type FlowerEmptyStateSuggestionCopy = Readonly<{
+  requiresComputerUse?: boolean;
   title: string;
   description: string;
   prompt: string;
@@ -1620,11 +1621,13 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       },
       {
         title: "Understand this computer",
+        requiresComputerUse: true,
         description: "Check its specifications, resource usage, and current operating condition.",
         prompt: "Help me understand the computer I am currently connected to with a brief system health check.\n\nFirst confirm which device you are actually inspecting and whether it is local or remote. Check the operating system, processor, memory, disk capacity and free space, and current CPU, memory, and disk usage. Include graphics hardware and battery information when available.\n\nExplain what these findings mean in everyday language, and list the few processes using the most resources right now. If you find something worth attention, provide the actual measurements, possible impact, and the most useful first step. If a single sample is insufficient to reach a conclusion, say so.\n\nFinish with a concise report covering specifications, current condition, and points to watch. Mark information you cannot obtain, do not invent problems just to fill a recommendations list, and do not change settings or end processes.",
       },
       {
         title: "Discover available apps",
+        requiresComputerUse: true,
         description: "Find installed apps and tools for everyday tasks.",
         prompt: "Take stock of the main applications already installed on the connected device so I can understand what this computer can help me do right away.\n\nStart with the system application list and standard installation locations. Group the apps by their actual uses, such as office work and reading, web browsing and communication, images and design, media, and development tools. Do not turn background components and internal system programs into a long, undifferentiated list.\n\nFor each main application, briefly explain what it can help me do and how to open it. Where several apps serve similar purposes, explain when each is useful. Based on the software you actually find, suggest three to five concrete tasks I could do now, such as editing a PDF, working with a spreadsheet, or trimming a video, and name the app for each.\n\nDistinguish installed apps from apps whose usability you have confirmed, and do not promise features you cannot verify. There is no need to install or launch any software.",
       },

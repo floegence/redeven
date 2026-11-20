@@ -258,7 +258,12 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		if permission == "" {
 			permission = "approval_required"
 		}
-		return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, DefaultModelID: defaultModel, HostTools: grants.HostTools, PermissionType: permission, StorageGeneration: c.service.StorageGeneration(), Preferences: preferences}, nil
+		computerEnabled := c.service.computerUseEnabled()
+		hostTools := grants.HostTools
+		if !computerEnabled {
+			hostTools = slices.DeleteFunc(slices.Clone(hostTools), isComputerUseToolName)
+		}
+		return pluginBindingDescription{Title: profile.Title, Revision: binding.Revision, Models: models, DefaultModelID: defaultModel, HostTools: hostTools, ComputerUseEnabled: computerEnabled, PermissionType: permission, StorageGeneration: c.service.StorageGeneration(), Preferences: preferences}, nil
 	}),
 	"conversation.resolve": pluginOperation("read", func(ctx context.Context, c pluginClientScope, in pluginIDInput) (pluginConversationIdentity, error) {
 		conversation, err := c.service.pluginFlower.Conversation(ctx, c.owner, c.bindingID, in.ID)
@@ -425,14 +430,15 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 }
 
 type pluginBindingDescription struct {
-	DefaultModelID    string                               `json:"default_model_id"`
-	Preferences       pluginflower.ConversationPreferences `json:"conversation_preferences"`
-	Title             string                               `json:"title"`
-	Revision          int64                                `json:"revision"`
-	Models            *ModelsResponse                      `json:"models"`
-	HostTools         []string                             `json:"host_tools"`
-	PermissionType    string                               `json:"permission_type"`
-	StorageGeneration string                               `json:"storage_generation"`
+	ComputerUseEnabled bool                                 `json:"computer_use_enabled"`
+	DefaultModelID     string                               `json:"default_model_id"`
+	Preferences        pluginflower.ConversationPreferences `json:"conversation_preferences"`
+	Title              string                               `json:"title"`
+	Revision           int64                                `json:"revision"`
+	Models             *ModelsResponse                      `json:"models"`
+	HostTools          []string                             `json:"host_tools"`
+	PermissionType     string                               `json:"permission_type"`
+	StorageGeneration  string                               `json:"storage_generation"`
 }
 type pluginConversationIdentity struct {
 	ConversationID string `json:"conversation_id"`

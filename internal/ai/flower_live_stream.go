@@ -61,12 +61,17 @@ const (
 	FlowerLiveStreamComputerFrame         FlowerLiveStreamKind = "computer.frame"
 	FlowerLiveStreamComputerStatus        FlowerLiveStreamKind = "computer.status"
 	FlowerLiveStreamModelDirectoryChanged FlowerLiveStreamKind = "model_directory.changed"
+	FlowerLiveStreamSettingsChanged       FlowerLiveStreamKind = "settings.changed"
 )
 
 // Metadata invalidation carries no provider/account data. Each observer reads
 // its own authorized projection over the existing workspace transport.
 func (s *Service) publishModelDirectoryChanged() {
-	batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamModelDirectoryChanged})
+	s.publishWorkspaceInvalidation(FlowerLiveStreamModelDirectoryChanged)
+}
+
+func (s *Service) publishWorkspaceInvalidation(kind FlowerLiveStreamKind) {
+	batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: kind})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
@@ -195,7 +200,7 @@ func (s *Service) broadcastFlowerComputerStatus(endpointID string, status Flower
 }
 
 func (s *Service) flowerComputerStatusesForCurrent(ctx context.Context, current flruntime.ThreadView, onlyTarget string) []FlowerComputerStatus {
-	if s == nil || current.ThreadID == "" || s.targetResolver == nil {
+	if s == nil || current.ThreadID == "" || s.targetResolver == nil || !s.computerUseEnabled() {
 		return nil
 	}
 	var statuses []FlowerComputerStatus
@@ -723,6 +728,8 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 		batch.mailbox = "read:" + envelope.ThreadID
 	case FlowerLiveStreamModelDirectoryChanged:
 		batch.mailbox = "models"
+	case FlowerLiveStreamSettingsChanged:
+		batch.mailbox = "settings"
 	case FlowerLiveStreamComputerStatus:
 		if status := envelope.ComputerStatus; status != nil {
 			batch.mailbox = "computer:" + status.ThreadID + ":" + status.InteractionID + ":" + status.TargetID

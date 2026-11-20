@@ -13,7 +13,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 
 export type PluginFlowerEffect = 'read' | 'write' | 'execute' | 'delete';
 export type PluginFlowerConversationIdentity = { conversation_id: string; thread_id: string; revision: number };
-type BindingDescription = { conversation_preferences: FlowerConversationPreferences; title: string; revision: number; models: unknown; host_tools: string[] | null; permission_type: FlowerPermissionType; storage_generation: string };
+type BindingDescription = { conversation_preferences: FlowerConversationPreferences; title: string; revision: number; models: unknown; computer_use_enabled: boolean; host_tools: string[] | null; permission_type: FlowerPermissionType; storage_generation: string };
 
 /** Product transport over the released agent.conversation capability. It has no
  * URL, ambient session, provider key, or arbitrary RPC dispatcher. */
@@ -39,6 +39,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
   const [initial, description] = await Promise.all([resolve(options.conversationID), request<BindingDescription>('read', 'binding.describe', {})]);
   options.signal.throwIfAborted();
   const [grantedTools,setGrantedTools]=createSignal(description.host_tools ?? []);
+  const [environmentComputerEnabled, setEnvironmentComputerEnabled] = createSignal(description.computer_use_enabled);
   const media = createPluginFlowerMedia(bridge, options.signal);
   const preferences = createFlowerConversationPreferenceClient({
     load: signal => request('read','preferences.get',{},signal),
@@ -60,10 +61,11 @@ export async function createPluginFlowerSurfaceAdapter(options: {
   const loadSettings: FlowerSurfaceAdapter['loadSettings'] = async (_refresh, signal) => {
     const current = await request<BindingDescription>('read', 'binding.describe', {}, signal);
     setGrantedTools(current.host_tools ?? []);
+    setEnvironmentComputerEnabled(current.computer_use_enabled);
     if (!grantedTools().includes('file_read')) { favorites?.dispose();favorites=undefined; }
     const directory = readFlowerModelDirectory(current.models);
     return withFlowerModelDirectory({
-      defaults: { permission_type: current.permission_type, computer_use_enabled: (current.host_tools ?? []).some(tool => tool.startsWith('computer_') || tool.startsWith('browser_')) },
+      defaults: { permission_type: current.permission_type, computer_use_enabled: current.computer_use_enabled && (current.host_tools ?? []).some(tool => tool.startsWith('computer_') || tool.startsWith('browser_')) },
       conversation_preferences: current.conversation_preferences,
       model_profile: { schema_version: 1, current_model_id: directory.current_model_id, providers: [] }, provider_secrets: [],
     }, directory);
@@ -201,6 +203,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
     },
   });
   return { adapter: { ...adapter,
+    get saveComputerUseEnabled() { return environmentComputerEnabled() ? adapter.saveComputerUseEnabled : undefined; },
     get getWorkingDirectoryPathContext(){return grantedTools().includes('file_read')?adapter.getWorkingDirectoryPathContext:undefined;},
     get listWorkingDirectoryEntries(){return grantedTools().includes('file_read')?adapter.listWorkingDirectoryEntries:undefined;},
     get directoryFavorites(){return grantedTools().includes('file_read')?adapter.directoryFavorites:undefined;},

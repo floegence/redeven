@@ -49,6 +49,11 @@ func computerCapabilityFailure(err error) ComputerCapability {
 }
 
 func (s *Service) ComputerEnvironment(ctx context.Context, meta *session.Meta) (ComputerEnvironment, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return ComputerEnvironment{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return ComputerEnvironment{}, err
 	}
@@ -121,6 +126,11 @@ func (r *ComputerUseRuntime) ComputerEnvironment(ctx context.Context) (ComputerE
 // Verification is an explicit user action. It does not change a conversation's
 // selected target or interrupt a task already using the private desktop.
 func (s *Service) VerifyComputerDesktop(ctx context.Context, meta *session.Meta) (ComputerCapability, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return ComputerCapability{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return ComputerCapability{}, err
 	}
@@ -157,6 +167,11 @@ func (s *Service) VerifyComputerDesktop(ctx context.Context, meta *session.Meta)
 // Advanced discovery uses the same expiring, thread-scoped candidates as all
 // other page selection. Merely entering an endpoint never connects a page.
 func (s *Service) ComputerBrowserCandidates(ctx context.Context, meta *session.Meta, threadID, endpoint string) (ComputerTargetInventory, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return ComputerTargetInventory{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return ComputerTargetInventory{}, err
 	}

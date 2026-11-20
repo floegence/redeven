@@ -69,6 +69,11 @@ func (r *ComputerUseRuntime) ListComputerTargets(ctx context.Context) ([]TargetD
 }
 
 func (s *Service) ListComputerTargets(ctx context.Context, meta *session.Meta) ([]TargetDescriptor, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return nil, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
@@ -80,6 +85,11 @@ func (s *Service) ListComputerTargets(ctx context.Context, meta *session.Meta) (
 }
 
 func (s *Service) SelectComputerTarget(ctx context.Context, meta *session.Meta, threadID, targetID string) error {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return err
 	}
@@ -102,6 +112,11 @@ func (s *Service) SelectComputerTarget(ctx context.Context, meta *session.Meta, 
 }
 
 func (s *Service) ComputerTarget(ctx context.Context, meta *session.Meta, threadID string) (string, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return "", admissionErr
+	}
+	defer finishOperation()
 	if meta == nil || !meta.CanRead {
 		return "", errors.New("computer access denied")
 	}
@@ -112,6 +127,11 @@ func (s *Service) ComputerTarget(ctx context.Context, meta *session.Meta, thread
 }
 
 func (s *Service) ComputerCandidates(ctx context.Context, meta *session.Meta, threadID string) (ComputerTargetInventory, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return ComputerTargetInventory{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return ComputerTargetInventory{}, err
 	}
@@ -126,6 +146,11 @@ func (s *Service) ComputerCandidates(ctx context.Context, meta *session.Meta, th
 }
 
 func (s *Service) SelectComputerCandidate(ctx context.Context, meta *session.Meta, threadID, ref string) (TargetDescriptor, error) {
+	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
+	if admissionErr != nil {
+		return TargetDescriptor{}, admissionErr
+	}
+	defer finishOperation()
 	if err := requireRWX(meta); err != nil {
 		return TargetDescriptor{}, err
 	}

@@ -16,6 +16,8 @@ import (
 // exact root-thread runtime. It intentionally contains no Service, Floret
 // bootstrap, lifecycle coordinator, or capability binder.
 type runHostCapabilities struct {
+	computerUseEnabled       func() bool
+	beginComputerOperation   func(context.Context) (context.Context, func(), error)
 	automation               *automation.Store
 	automationModelValidator func(context.Context, *session.Meta) (automation.ModelValidator, error)
 	automationAuthorize      func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
@@ -103,8 +105,10 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 		computerStore = s.snapshotThreadStore()
 	}
 	return runHostCapabilities{
-		computerStore: computerStore,
-		automation:    s.automation, automationAuthorize: s.automationAuthorize,
+		computerStore:          computerStore,
+		computerUseEnabled:     s.computerUseEnabled,
+		beginComputerOperation: s.beginComputerOperation,
+		automation:             s.automation, automationAuthorize: s.automationAuthorize,
 		automationModelValidator: s.automationModelValidator,
 		tessivenCanvasID:         canvasID,
 		openAIConnections:        s.openAIConnectionPool(),
