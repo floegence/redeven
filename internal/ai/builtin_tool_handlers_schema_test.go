@@ -206,7 +206,7 @@ func TestBuiltInToolDefinitions_ApplyPatchContractIsCanonical(t *testing.T) {
 func TestBuiltInToolDefinitions_TerminalSchemasAreCanonical(t *testing.T) {
 	t.Parallel()
 
-	var terminalExec, terminalRead, terminalTerminate ToolDef
+	var terminalExec, terminalRead, terminalTerminate, computerTargets ToolDef
 	for _, def := range builtInToolDefinitions() {
 		switch def.Name {
 		case "terminal_exec":
@@ -215,6 +215,8 @@ func TestBuiltInToolDefinitions_TerminalSchemasAreCanonical(t *testing.T) {
 			terminalRead = def
 		case "terminal_terminate":
 			terminalTerminate = def
+		case "computer_list_targets":
+			computerTargets = def
 		}
 	}
 	if terminalExec.Name == "" || terminalRead.Name == "" || terminalTerminate.Name == "" {
@@ -253,10 +255,13 @@ func TestBuiltInToolDefinitions_TerminalSchemasAreCanonical(t *testing.T) {
 		t.Fatal("terminal_exec must explain passive completion and explicit observation")
 	}
 	yieldDescription := fmt.Sprint(yieldSchema["description"])
-	for _, phrase := range []string{"foreground", "nohup", "setsid", "PTY process group", "unsupported", "managed browser"} {
+	for _, phrase := range []string{"foreground", "nohup", "setsid", "PTY process group", "unsupported"} {
 		if !strings.Contains(terminalExec.Description, phrase) {
 			t.Fatalf("terminal_exec must explain process ownership: missing %q", phrase)
 		}
+	}
+	if strings.Contains(terminalExec.Description, "managed browser") || !strings.Contains(computerTargets.Description, "managed browser") {
+		t.Fatal("managed browser guidance must belong to computer target discovery, not terminal execution")
 	}
 	if !strings.Contains(yieldDescription, "omitted or 0 uses 5000") || !strings.Contains(yieldDescription, "command runtime timeout") {
 		t.Fatalf("terminal_exec yield_ms description must explain its default and scope: %q", yieldDescription)
