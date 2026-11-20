@@ -125,6 +125,9 @@ describe('ThreadCache', () => {
     const confirmed = baseline.applyReadStatus('a', status);
     expect(confirmed.applyReadStatus('a', status)).toBe(confirmed);
     expect(confirmed.applyReadStatus('a', { ...status, snapshot: { activity_revision: 10 } })).toBe(confirmed);
+    const advanced = confirmed.applyReadStatus('a', { ...status, is_unread: false, snapshot: { activity_revision: 10 }, read_state: { last_seen_activity_revision: 10 } });
+    expect(advanced.summaries.get('a')?.read_status).toEqual({ ...status, read_state: { last_seen_activity_revision: 10 } });
+    expect(advanced.views.get('a')?.contentRevision).toBe(7);
   });
 
   it('publishes viewer receipts only when activity or confirmation advances', () => {
