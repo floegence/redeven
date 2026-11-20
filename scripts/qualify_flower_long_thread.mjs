@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { qualificationCounter } from './qualification_protocol.mjs';
+import { displayClock, sampleFixtureClock } from './qualification_clock.mjs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdtemp, mkdir } from 'node:fs/promises';
@@ -42,17 +43,17 @@ await session.run(async () => {
   }, { kind: 'synthetic-flower-runtime', allowCleanExit: true });
   fixture.stdout.pipe(log, { end: false }); fixture.stderr.pipe(log, { end: false });
   let info;
-  const preparationStarted = Date.now();
+  const preparationStarted = performance.now();
   const deadline = preparationStarted + 1200000;
   let lastPreparationNotice = 0;
   while (!info) {
     try { info = JSON.parse(await readFile(path.join(state, 'fixture.json'), 'utf8')); } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
     if (info) break;
     assert.equal(fixture.exitCode, null, 'Runtime fixture must remain alive; inspect runtime.log');
-    assert.ok(Date.now() < deadline, 'Canonical history preparation deadline');
-    if (Date.now() - lastPreparationNotice >= 30000) {
-      console.log('Preparing 500 canonical history turns: ' + Math.floor((Date.now() - preparationStarted) / 1000) + 's');
-      lastPreparationNotice = Date.now();
+    assert.ok(performance.now() < deadline, 'Canonical history preparation deadline');
+    if (performance.now() - lastPreparationNotice >= 30000) {
+      console.log('Preparing 500 canonical history turns: ' + Math.floor((performance.now() - preparationStarted) / 1000) + 's');
+      lastPreparationNotice = performance.now();
     }
     await sleep(500);
   }
@@ -118,6 +119,7 @@ await session.run(async () => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const box = await titlebar.boundingBox(); assert.ok(box);
     const x = box.x + Math.min(140, box.width / 2), y = box.y + 12;
+    const clockStart = await sampleFixtureClock(page);
     await cdp.send('Tracing.start', { categories: 'devtools.timeline,blink.user_timing,input,cc,benchmark', transferMode: 'ReturnAsStream' });
     const before = await api('stats');
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0, pointerType: 'mouse' });
@@ -126,7 +128,7 @@ await session.run(async () => {
     await page.evaluate(collectDrag);
     const inputErrors = [], pending = new Set();
     let sent = 0;
-    const start = Date.now(), monotonicStart = performance.now();
+    const monotonicStart = performance.now();
     const offer = elapsed => {
       const phase = elapsed / 1000;
       sent++;
@@ -153,8 +155,9 @@ await session.run(async () => {
     try { for (;;) { const part = await cdp.send('IO.read', { handle: stream }); raw += part.data; if (part.eof) break; } }
     finally { await cdp.send('IO.close', { handle: stream }); }
     await writeFile(path.join(output, name + '-trace.json'), raw);
+    const clockEnd = await sampleFixtureClock(page);
     const result = { name, seconds, sent, inputErrors, interruptions: state.interruptions, active: state.hot, visible: state.visible, draftPreserved: state.draftPreserved, focusPreserved: state.focusPreserved, selectionPreserved: state.selectionPreserved,
-      startedAt: start, outputs: state.outputs, commits: state.commits.length, nodes: state.nodes, presented: presentedMouseLatency(JSON.parse(raw).traceEvents), frames: distribution(state.frames.map(item => item.delta).filter(value => value > 0)),
+      startedAt: state.started, endedAt: state.ended, clockStart, clockEnd, outputs: state.outputs, commits: state.commits.length, nodes: state.nodes, presented: presentedMouseLatency(JSON.parse(raw).traceEvents), frames: distribution(state.frames.map(item => item.delta).filter(value => value > 0)),
       longTasks: distribution(state.tasks.map(item => item.duration)), queue: distribution(state.queues.map(item => item.durationMs)), updates: after.produced - before.produced,
       producedBefore: before.produced, generationSeconds: generationStarted ? (monotonicStart - generationStarted) / 1000 : 0 };
     result.readConfirmations = after.readConfirmations - before.readConfirmations;
@@ -182,9 +185,10 @@ await session.run(async () => {
     // Wait for the observed terminal state before navigating folded content.
     await page.locator('main[data-flower-selected-thread-status="success"]').waitFor({ timeout: 60000 });
     for (const measured of samples.filter(item => item.name !== 'idle')) {
-      const expected = [...canonical.text.matchAll(/word(\d{6})/g)].map(match => Number(match[1])).filter(index => canonical.timings[index] >= measured.startedAt && canonical.timings[index] <= measured.startedAt + measured.seconds * 1000 - 250);
+      const clock = displayClock(measured.clockStart, measured.clockEnd);
+      const expected = [...canonical.text.matchAll(/word(\d{6})/g)].map(match => Number(match[1])).filter(index => clock.latest(canonical.timings[index]) >= measured.startedAt && clock.earliest(canonical.timings[index]) <= measured.endedAt - 250);
       const observed = new Map(measured.outputs.map(item => [item.index,item.at]));
-      const delays = expected.filter(index => observed.has(index)).map(index => observed.get(index) - canonical.timings[index]);
+      const delays = expected.filter(index => observed.has(index)).map(index => clock.delay(observed.get(index), canonical.timings[index]));
       measured.output = { ...distribution(delays), expected: expected.length, coverage: expected.length ? delays.length / expected.length : 0 };
     }
     const tools = canonical.items.filter(item => item.kind === 'tool');

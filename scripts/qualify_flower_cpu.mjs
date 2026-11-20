@@ -1,4 +1,5 @@
 import { verifyFlowerRendered } from './qualify_flower_content.mjs';
+import { displayClock, sampleFixtureClock } from './qualification_clock.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -139,7 +140,7 @@ if (process.argv.includes('--build')) {
               lengths.set(value, value.length);
               for (const match of text.matchAll(/word(\d{6})/g)) {
                 const index = Number(match[1]);
-                if (!observed.has(index)) { observed.add(index); window.flowerCPU.outputs.push({ index, at: Date.now() }); }
+                if (!observed.has(index)) { observed.add(index); window.flowerCPU.outputs.push({ index, at: performance.now() }); }
               }
             }
           }
@@ -250,8 +251,9 @@ if (process.argv.includes('--build')) {
       }
       if (!idle) await api('start', '&threads=' + threads);
       await page.waitForTimeout(warmup * 1000);
-      const before = { runtime: runtimeCPU(), auxiliary: auxiliaryCPU(), app: await metrics(), stats: await api('stats'), time: performance.now(), wallTime: Date.now() };
-      await page.evaluate(() => { window.flowerCPU.active = true; });
+      const clockStart = idle ? null : await sampleFixtureClock(page);
+      const before = { runtime: runtimeCPU(), auxiliary: auxiliaryCPU(), app: await metrics(), stats: await api('stats'), time: performance.now(), clock: clockStart };
+      const startedAt = await page.evaluate(() => { window.flowerCPU.active = true; return performance.now(); });
       const deadline = performance.now() + seconds * 1000;
       const interactionErrors = [];
       while (performance.now() < deadline) {
@@ -276,7 +278,8 @@ if (process.argv.includes('--build')) {
         await writeFile(output + '.trace.json', JSON.stringify({ traceEvents: trace }));
       }
       const after = { runtime: runtimeCPU(), auxiliary: auxiliaryCPU(), app: await metrics(), stats: await api('stats'), time: performance.now() };
-      const uiMetrics = await page.evaluate(() => { window.flowerCPU.active = false; return window.flowerCPU; });
+      const uiMetrics = await page.evaluate(() => { window.flowerCPU.active = false; return { ...window.flowerCPU, endedAt: performance.now() }; });
+      after.clock = idle ? null : await sampleFixtureClock(page);
       const streamingDOM = await page.evaluate(() => ({ textChunks: document.querySelectorAll('.flower-chat-md-text-chunk').length, codeChunks: document.querySelectorAll('.flower-chat-md-code-chunk').length, tail: [...document.querySelectorAll('.flower-chat-md-content')].at(-1)?.innerHTML.slice(0, 500) }));
       const elapsed = (after.time - before.time) / 1000;
       const processes = after.app.map(item => ({ ...item, percent: 100 * (item.cpu - (before.app.find(prior => prior.pid === item.pid)?.cpu ?? 0)) / elapsed }));
@@ -304,10 +307,11 @@ if (process.argv.includes('--build')) {
       const canonical = await Promise.all(configured.threads.map(id => api('evidence', '&id=' + encodeURIComponent(id))));
       assert.ok(canonical.every(run => run.exact_text && run.exact_reasoning), 'canonical content must equal every provider delta');
       const visible = canonical[0];
-      const outputDelays = uiMetrics.outputs.flatMap(item => visible.timings[item.index] >= before.wallTime ? [item.at - visible.timings[item.index]] : []);
+      const clock = displayClock(before.clock, after.clock);
+      const outputDelays = uiMetrics.outputs.flatMap(item => clock.latest(visible.timings[item.index]) >= startedAt ? [clock.delay(item.at, visible.timings[item.index])] : []);
       const observedIndices = new Set(uiMetrics.outputs.map(item => item.index));
       const expectedIndices = [...visible.text.matchAll(/word(\d{6})/g)].map(match => Number(match[1]))
-        .filter(index => visible.timings[index] >= before.wallTime && visible.timings[index] <= before.wallTime + elapsed * 1000 - 150);
+        .filter(index => clock.latest(visible.timings[index]) >= startedAt && clock.earliest(visible.timings[index]) <= uiMetrics.endedAt - 150);
       const observedCount = expectedIndices.filter(index => observedIndices.has(index)).length;
       evidence.output = { count: outputDelays.length, p95: percentile(outputDelays, .95), expectedCount: expectedIndices.length, observedCount, coverage: observedCount / expectedIndices.length };
       evidence.display = await page.evaluate(() => ({ textChunks: document.querySelectorAll('.flower-chat-md-text-chunk').length, codeChunks: document.querySelectorAll('.flower-chat-md-code-chunk').length, text: document.querySelector('.flower-transcript-stack')?.textContent?.slice(-2000), selected: document.querySelector('main')?.getAttribute('data-flower-selected-thread-id'), rows: [...document.querySelectorAll('[data-flower-message-id]')].slice(-10).map(node => ({ id: node.getAttribute('data-flower-message-id'), text: node.textContent?.slice(-160) })) }));

@@ -9,6 +9,7 @@ export function createStreamingTextReveal(root: HTMLElement) {
   const preference = window.matchMedia?.('(prefers-reduced-motion: reduce), (forced-colors: active)');
   const supported = typeof Highlight !== 'undefined' && typeof CSS !== 'undefined' && !!CSS.highlights;
   const groups = new Map<number, { ranges: Range[]; born: number; phase: number }>();
+  const phasesUsed = new Set<number>();
   let frame = 0;
   let initialized = false;
   let enabled = false;
@@ -17,7 +18,6 @@ export function createStreamingTextReveal(root: HTMLElement) {
     const highlight = CSS.highlights.get(name(phase));
     if (!highlight) return;
     for (const range of ranges) highlight.delete(range);
-    if (!highlight.size) CSS.highlights.delete(name(phase));
   };
   const attach = (phase: number, ranges: Range[]) => {
     const key = name(phase);
@@ -25,6 +25,7 @@ export function createStreamingTextReveal(root: HTMLElement) {
     const highlight = registered ?? new Highlight();
     for (const range of ranges) highlight.add(range);
     if (!registered) CSS.highlights.set(key, highlight);
+    phasesUsed.add(phase);
   };
   const remove = (slot: number) => {
     const group = groups.get(slot)!;
@@ -33,6 +34,11 @@ export function createStreamingTextReveal(root: HTMLElement) {
   const clear = () => {
     cancelAnimationFrame(frame); frame = 0;
     for (const slot of groups.keys()) remove(slot);
+    for (const phase of phasesUsed) {
+      const key = name(phase);
+      if (CSS.highlights.get(key)?.size === 0) CSS.highlights.delete(key);
+    }
+    phasesUsed.clear();
     preference?.removeEventListener('change', preferenceChanged);
     document.removeEventListener('visibilitychange', preferenceChanged);
   };

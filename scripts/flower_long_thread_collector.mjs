@@ -40,7 +40,7 @@ export function collectDrag() {
           lengths.set(text, text.length);
           for (const match of text.substringData(start, text.length - start).matchAll(/word(\d{6})/g)) {
             const index = Number(match[1]);
-            if (!observed.has(index)) { observed.add(index); state.outputs.push({ index, at: Date.now() }); }
+            if (!observed.has(index)) { observed.add(index); state.outputs.push({ index, at: performance.now() }); }
           }
         }
       }
@@ -80,7 +80,7 @@ export function collectDrag() {
     window.removeEventListener('blur', interrupted);
     document.removeEventListener('pointercancel', interrupted, true);
     document.removeEventListener('visibilitychange', hidden);
-    return { ...state, focusPreserved: focus === document.activeElement, selectionPreserved: selection[0] === draft.selectionStart && selection[1] === draft.selectionEnd };
+    return { ...state, ended: performance.now(), focusPreserved: focus === document.activeElement, selectionPreserved: selection[0] === draft.selectionStart && selection[1] === draft.selectionEnd };
   };
   window.__flowerLongThreadDrag = { state, stop };
 }

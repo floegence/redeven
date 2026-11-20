@@ -36,7 +36,7 @@ export const browserTests = Object.freeze([
   'FlowerSurface.parentEvents.browser.test.tsx', 'FlowerSurface.activityTyping.browser.test.tsx',
 ]);
 export function longThreadAffected(file) {
-  return /^(?:internal\/(?:flower_ui|flower_host_ui|envapp|ai|codeapp|agent)\/|desktop\/|go\.(?:mod|sum)$|\.node-version$|\.githooks\/|scripts\/(?:.*flower.*|local_gate.*|check_final_integration.*|check_quick_ci.*|quick_ci_policy.*|ui_package.*|desktop_test_session.*)|\.github\/workflows\/.*flower.*)/u.test(file);
+  return /^(?:internal\/(?:flower_ui|flower_host_ui|envapp|ai|codeapp|agent)\/|desktop\/|go\.(?:mod|sum)$|\.node-version$|\.githooks\/|scripts\/(?:.*flower.*|qualification_(?:clock|protocol).*|local_gate.*|check_final_integration.*|check_quick_ci.*|quick_ci_policy.*|ui_package.*|desktop_test_session.*)|\.github\/workflows\/.*flower.*)/u.test(file);
 }
 export function distribution(values) {
   if (!Array.isArray(values) || values.some(value => !Number.isFinite(value) || value < 0)) throw new Error('Invalid metric samples');

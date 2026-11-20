@@ -125,6 +125,22 @@ it('registers a shared paint phase only once across synchronous additions', () =
   expect(register).toHaveBeenCalledTimes(1);
 });
 
+it('reuses an empty phase between arrivals until the active burst ends', () => {
+  root = document.createElement('div'); document.body.append(root);
+  let tick: FrameRequestCallback;
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { tick = callback; return 1; });
+  const reveal = createStreamingTextReveal(root); dispose = reveal.dispose;
+  reveal.begin(true, false); reveal.begin(true, false);
+  const register = vi.spyOn(CSS.highlights, 'set');
+  reveal.append(root, 3, () => root.append('one'));
+  tick!(performance.now() + 32);
+  reveal.append(root, 3, () => root.append('two'));
+  expect(register.mock.calls.filter(([name]) => name === 'flower-stream-0')).toHaveLength(1);
+  expect(CSS.highlights.get('flower-stream-0')?.size).toBe(1);
+  reveal.dispose();
+  expect(highlights()).toHaveLength(0);
+});
+
 it('fades smoothly in place, leaves earlier ranges fixed and releases paint state after completion', async () => {
   root = document.createElement('div'); root.className = 'flower-chat-md-content'; root.style.color = 'rgb(35,65,48)'; document.body.append(root);
   root.textContent = 'Stable';
@@ -134,7 +150,7 @@ it('fades smoothly in place, leaves earlier ranges fixed and releases paint stat
   const selected = new Range(); selected.selectNodeContents(text); window.getSelection()!.addRange(selected);
   reveal.append(root, 6, () => text.appendData(' first'));
   const first = [...highlights()[0][1]][0] as Range;
-  const color = () => getComputedStyle(root, '::highlight(' + highlights()[0][0] + ')').color;
+  const color = () => getComputedStyle(root, '::highlight(' + highlights().find(([, phase]) => phase.has(first))![0] + ')').color;
   const initial = color();
   for (let i = 0; i < 4; i++) await frame();
   expect(color()).not.toBe(initial);
@@ -149,7 +165,7 @@ it('fades smoothly in place, leaves earlier ranges fixed and releases paint stat
   expect(root.textContent).toBe('Stable first second');
 });
 
-it('follows the prose palette without synchronously reading styles during animation', () => {
+it('follows the prose palette without synchronously reading styles during animation', async () => {
   root = document.createElement('div'); root.className = 'flower-chat-md-content';
   root.style.cssText = '--foreground: red; color: var(--foreground)'; document.body.append(root);
   const reveal = createStreamingTextReveal(root); dispose = reveal.dispose;
@@ -157,10 +173,11 @@ it('follows the prose palette without synchronously reading styles during animat
   const readStyle = window.getComputedStyle.bind(window);
   const styleReads = vi.spyOn(window, 'getComputedStyle');
   reveal.append(root, 5, () => root.append('Hello'));
-  const phase = '::highlight(' + highlights()[0][0] + ')';
-  expect(readStyle(root, phase).color).toBe('color(srgb 1 0 0 / 0.12)');
+  await frame();
+  const paintedColor = () => readStyle(root, '::highlight(' + highlights().find(([, phase]) => phase.size > 0)![0] + ')').color;
+  expect(paintedColor()).toMatch(/^color\(srgb 1 0 0 \/ /);
   root.style.setProperty('--foreground', 'blue');
-  expect(readStyle(root, phase).color).toBe('color(srgb 0 0 1 / 0.12)');
+  expect(paintedColor()).toMatch(/^color\(srgb 0 0 1 \/ /);
   expect(styleReads).not.toHaveBeenCalled();
   expect(root.textContent).toBe('Hello');
 });

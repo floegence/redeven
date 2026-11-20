@@ -114,6 +114,8 @@ func TestFlowerCPUQualification(t *testing.T) {
 		service.SetWorkloadAdmission(func(runtimeservice.ManagedWorkload) (func(), error) { return func() {}, nil })
 	}
 	meta := testSendTurnMeta()
+	clockOrigin := time.Now()
+	clockMicros := func() int64 { return time.Since(clockOrigin).Microseconds() }
 	var produced atomic.Int64
 	var ready atomic.Bool
 	var running atomic.Bool
@@ -327,7 +329,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 					output.nextAt = output.nextAt.Add(interval)
 					output.index++
 					index := output.index
-					output.timings[index] = time.Now().UnixMilli()
+					output.timings[index] = clockMicros()
 					evidenceMu.Unlock()
 					if mode.Load() == "mixed" && index%toolEvery == 0 {
 						select {
@@ -388,6 +390,8 @@ func TestFlowerCPUQualification(t *testing.T) {
 	}
 	mux.HandleFunc("/fixture", func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("op") {
+		case "clock":
+			encode(w, clockMicros())
 		case "media_candidates", "media_sweep", "media_remaining":
 			if !mediaPressure {
 				http.NotFound(w, r)

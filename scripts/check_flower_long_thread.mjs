@@ -21,7 +21,7 @@ export function runGate({ fast = false, execute = spawnSync, exists = existsSync
     if (result.status !== 0) throw new Error('Long-thread gate failed: ' + args.join(' '));
   };
   for (const file of fastTests) if (!exists(path.join(root, 'internal/flower_ui/src', file))) throw new Error('Missing long-thread regression: ' + file);
-  run(['--test', 'scripts/flower_long_thread_contract.test.mjs', 'scripts/flower_history_qualification_contract.test.mjs']);
+  run(['--test', 'scripts/flower_long_thread_contract.test.mjs', 'scripts/flower_history_qualification_contract.test.mjs', 'scripts/qualification_protocol.test.mjs']);
   run([path.join(ui, 'node_modules/vitest/vitest.mjs'), 'run', '--root', root, '--config', path.join(ui, 'vite.config.ts'), '--environment=node', '--maxWorkers=2', ...fastTests.filter(file => !file.endsWith('.client.test.ts')).map(file => 'internal/flower_ui/src/' + file)]);
   run([path.join(root, 'desktop/node_modules/vitest/vitest.mjs'), 'run', '--config', 'vitest.client.config.mts', ...fastTests.filter(file => file.endsWith('.client.test.ts')).map(file => '../internal/flower_ui/src/' + file)], path.join(root, 'desktop'));
   if (fast) return;
