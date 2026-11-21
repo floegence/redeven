@@ -196,22 +196,25 @@ async function stopRuntime(runtime) {
   }
 }
 
-async function startRuntime(tempDir, { bind = '127.0.0.1:0', accessPassword, processSession } = {}) {
+async function startRuntime(tempDir, { bind = '127.0.0.1:0', accessPassword, processSession, restartCertificate } = {}) {
   const binaryPath = path.join(tempDir, 'redeven');
-  await runCommand('go', ['build', '-tags', 'floeterm_native', '-o', binaryPath, './cmd/redeven'], {
-    env: { ...process.env, GOWORK: 'off', CGO_ENABLED: '1' },
-  });
-  await installReDevPluginRuntimeFixture(tempDir);
+  if (!restartCertificate) {
+    await runCommand('go', ['build', '-tags', 'floeterm_native', '-o', binaryPath, './cmd/redeven'], {
+      env: { ...process.env, GOWORK: 'off', CGO_ENABLED: '1' },
+    });
+    await installReDevPluginRuntimeFixture(tempDir);
+  }
   const homeDir = path.join(tempDir, 'home');
   const stateRoot = path.join(tempDir, 'state');
   const startupReportPath = path.join(tempDir, 'startup.json');
   await mkdir(homeDir, { recursive: true });
-  const authorityResult = await runCommand(binaryPath, [
+  if (restartCertificate) await rm(startupReportPath, { force: true });
+  const authorityResult = restartCertificate ? null : await runCommand(binaryPath, [
     'local-authority', 'device-ca', 'generate', '--state-root', stateRoot,
   ], {
     env: { ...process.env, HOME: homeDir, GOWORK: 'off' },
   });
-  const authorityReport = JSON.parse(authorityResult.stdout);
+  const authorityReport = restartCertificate ? {status: 'generated', certificate_path: restartCertificate} : JSON.parse(authorityResult.stdout);
   if (authorityReport?.status !== 'generated' || typeof authorityReport.certificate_path !== 'string') {
     throw new Error('terminal carrier did not generate an isolated Local UI device CA');
   }

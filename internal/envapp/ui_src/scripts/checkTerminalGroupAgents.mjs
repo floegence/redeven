@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { createServer as createHTTPServer } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { expect } from 'playwright/test';
+import { startRuntime, stopRuntime, readTLSServerSPKIHash, openEnvPage, selectSurface, activateSession, sendTerminalCommand } from './checkSemanticTerminalCarrier.mjs';
+
+const root = await mkdtemp(path.join(process.env.REDEVEN_TERMINAL_SMOKE_ROOT || os.tmpdir(), 'tga-'));
+assert(Buffer.byteLength(path.join(root, 'state/local-environment/runtime/control.sock')) <= 100, 'Set REDEVEN_TERMINAL_SMOKE_ROOT to a shorter test storage path');
+const home = path.join(root, 'home');
+const project = path.join(home, 'Agent project');
+await mkdir(project, { recursive: true });
+for (const [key, value] of Object.entries(process.env)) {
+  if (value && /^(?:ANTHROPIC|OPENAI|CLAUDE|CODEX|PI_|AWS_|GOOGLE_|GEMINI_|AZURE_|OTEL_)/u.test(key)) delete process.env[key];
+}
+Object.assign(process.env, { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.data'), XDG_STATE_HOME: path.join(home, '.state'), XDG_CACHE_HOME: path.join(home, '.cache'), PI_CODING_AGENT_DIR: path.join(home, '.pi'), CODEX_HOME: path.join(home, '.codex'), CLAUDE_CONFIG_DIR: path.join(home, '.claude'), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
+const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), root, ports: [], checks: [] };
+const endpoint = createHTTPServer((request, response) => {
+  request.resume();
+  setTimeout(() => {
+    if (request.url?.endsWith('/chat/completions')) {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      for (const choice of [{delta:{role:'assistant', content:'Local acceptance complete'},finish_reason:null}, {delta:{},finish_reason:'stop'}]) {
+        response.write(`data: ${JSON.stringify({id:'chatcmpl-test', object:'chat.completion.chunk', created:1, model:'test-model', choices:[{index:0,...choice}]})}\n\n`);
+      }
+      response.end('data: [DONE]\n\n');
+      report.localCompletion = true;
+      return;
+    }
+    response.writeHead(400, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'End of local acceptance turn' } }));
+  }, 3500);
+});
+await new Promise(resolve => endpoint.listen(0, '127.0.0.1', resolve));
+const baseURL = `http://127.0.0.1:${endpoint.address().port}`;
+await Promise.all([process.env.PI_CODING_AGENT_DIR, process.env.CODEX_HOME, process.env.CLAUDE_CONFIG_DIR].map(dir => mkdir(dir, { recursive: true })));
+await writeFile(path.join(process.env.PI_CODING_AGENT_DIR, 'models.json'), JSON.stringify({providers: {smoke: {baseUrl: baseURL + '/v1', api: 'openai-completions', apiKey: 'test', models: [{id:'test-model'}]}}}));
+await writeFile(path.join(process.env.PI_CODING_AGENT_DIR, 'settings.json'), JSON.stringify({defaultProvider:'smoke', defaultModel:'test-model'}));
+await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), JSON.stringify({OPENAI_API_KEY:'sk-local-acceptance'}));
+await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `model = "gpt-5.5"\nopenai_base_url = "${baseURL}/v1"\n[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`);
+Object.assign(process.env, { ANTHROPIC_BASE_URL: baseURL, ANTHROPIC_API_KEY: 'sk-ant-local-acceptance', CLAUDE_CODE_MAX_RETRIES: '0' });
+await writeFile(path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), JSON.stringify({hasCompletedOnboarding:true, theme:'dark', customApiKeyResponses:{approved:['sk-ant-local-acceptance'.slice(-20)]}, projects:{[project]:{hasTrustDialogAccepted:true}}}));
+const mark = message => { report.checks.push(message); console.log(message); };
+let runtime, browser, page;
+const start = async restartCertificate => {
+  runtime = await startRuntime(root, { restartCertificate });
+  report.ports.push(Number(new URL(runtime.startup.local_ui_url).port));
+  const hash = await readTLSServerSPKIHash(runtime.startup.local_ui_url, runtime.authorityCertificatePath);
+  browser = await chromium.launch({ headless: true, args: ['--disable-breakpad', '--disable-crash-reporter', `--ignore-certificate-errors-spki-list=${hash}`] });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 920 } });
+  ({ page } = await openEnvPage(context, new URL('_redeven_proxy/env/', runtime.startup.local_ui_url).href));
+};
+const stop = async () => {
+  if (browser) await browser.close();
+  browser = null;
+  if (!runtime) return;
+  await stopRuntime(runtime);
+  assert(runtime.state.exited);
+  const probe = createServer();
+  await new Promise((resolve, reject) => probe.once('error', reject).listen(report.ports.at(-1), '127.0.0.1', resolve));
+  await new Promise(resolve => probe.close(resolve));
+  runtime = null;
+};
+try {
+  await start();
+  let panel = await selectSurface(page, 'panel');
+  const createGroup = async (agent, name) => {
+    await panel.getByTestId('terminal-sidebar-add-group').click();
+    const dialog = page.getByRole('dialog', { name: 'New group', exact: true });
+    await dialog.getByTestId('terminal-group-path-input').fill(project);
+    await dialog.getByRole('textbox').first().fill(name);
+    await dialog.getByRole('combobox').selectOption(agent);
+    await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
+    const header = panel.locator('[data-terminal-group-header]').filter({ hasText: name });
+    await expect(header.getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
+    return header;
+  };
+  const piGroup = await createGroup('pi', 'Pi test');
+  const id = await piGroup.getAttribute('data-terminal-group-header');
+  await piGroup.getByRole('button', { name: /New .* conversation/iu }).click();
+  const row = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id]`);
+  await expect(row).toHaveCount(1);
+  const mounted = panel.locator('[data-terminal-runtime-session]:visible').last();
+  await expect(mounted).toBeVisible();
+  const sessionID = await mounted.getAttribute('data-terminal-runtime-session');
+  await expect(row).toHaveAttribute('data-terminal-session-id', sessionID);
+  const terminal = await activateSession(panel, sessionID);
+  await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveAttribute('data-terminal-conversation-phase','idle', {timeout:20_000});
+  await sendTerminalCommand(page, '/name Product smoke', terminal);
+  await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveText('Product smoke', { timeout: 20_000 });
+  mark('Activity group + starts real Pi; /name updates the same sidebar row');
+  await sendTerminalCommand(page, 'Test local turn', terminal);
+  const busy = panel.locator(`[data-terminal-output-trigger="${sessionID}"][data-terminal-activity-source="semantic"]`);
+  await expect(busy).toBeVisible({ timeout: 10_000 });
+  await expect(busy).toHaveCount(0, { timeout: 30_000 });
+  assert(report.localCompletion);
+  mark('Pi publishes a semantic working indicator and settles after a successful local model reply');
+  await page.reload();
+  panel = await selectSurface(page, 'panel');
+  await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveText('Product smoke');
+  await page.screenshot({ path: path.join(root, 'activity.png') });
+  panel = await selectSurface(page, 'workbench');
+  for (const [agent, name, rename] of [['codex','Codex test','/rename'], ['claude','Claude test','/rename']]) {
+    const header = await createGroup(agent, name);
+    await header.getByRole('button', {name:/New .* conversation/iu}).click();
+    const groupID = await header.getAttribute('data-terminal-group-header');
+    const liveRow = panel.locator(`[data-terminal-group-sessions="${groupID}"] button[data-terminal-session-id^="session-"]`);
+    await expect(liveRow).toHaveCount(1);
+    const chatID = await liveRow.getAttribute('data-terminal-session-id');
+    const chat = await activateSession(panel, chatID);
+    console.log(`Checking ${agent} in ${root} (temporary directory: ${os.tmpdir()})`);
+    const title = panel.locator(`[data-terminal-session-title="${chatID}"]`);
+    if (agent === 'claude') await expect(title).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout:20_000});
+    const send = async text => {
+      if (agent !== 'codex') return sendTerminalCommand(page, text, chat);
+      const input = chat.locator('textarea[data-terminal-input-bridge="semantic"]');
+      await input.focus();
+      await page.keyboard.type(text, {delay:60});
+      await page.keyboard.press('Enter');
+    };
+    await send('Test local turn');
+    const running = panel.locator(`[data-terminal-output-trigger="${chatID}"][data-terminal-activity-source="semantic"]`);
+    await expect(running).toBeVisible({timeout:12_000});
+    await expect(running).toHaveCount(0, {timeout:30_000});
+    await send(`${rename} ${name}`);
+    await expect(title).toHaveText(name, {timeout:20_000});
+    panel = await selectSurface(page, 'panel');
+    await expect(panel.locator(`[data-terminal-session-title="${chatID}"]`)).toHaveText(name);
+    panel = await selectSurface(page, 'workbench');
+    mark(`${name}: real Workbench launch, native rename, working/settled, same chat visible in Activity`);
+  }
+  const cert = runtime.authorityCertificatePath;
+  await stop();
+  await start(cert);
+  panel = await selectSurface(page, 'panel');
+  for (const name of ['Pi test', 'Codex test', 'Claude test']) {
+    await expect(panel.locator('[data-terminal-group-header]').filter({ hasText: name }).getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
+  }
+  mark('A cold restart restores all three bindings');
+  report.status = 'passed';
+} catch (error) {
+  report.status = 'failed';
+  report.error = String(error.stack || error);
+  if (runtime) await writeFile(path.join(root, 'runtime.log'), runtime.state.stderr);
+  if (page && !page.isClosed()) await page.screenshot({ path: path.join(root, 'failure.png') }).catch(() => {});
+  throw error;
+} finally {
+  try { await stop(); } finally {
+    endpoint.closeAllConnections();
+    await new Promise(resolve => endpoint.close(resolve));
+    await writeFile(path.join(root, 'report.json'), JSON.stringify(report, null, 2));
+    console.log(`Report: ${root}/report.json`);
+  }
+}

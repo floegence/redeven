@@ -22,9 +22,10 @@ const (
 )
 
 type workbenchTerminalSessionCreateRequest struct {
-	Name       string `json:"name,omitempty"`
-	WorkingDir string `json:"working_dir,omitempty"`
-	GroupID    string `json:"group_id,omitempty"`
+	Name             string `json:"name,omitempty"`
+	WorkingDir       string `json:"working_dir,omitempty"`
+	GroupID          string `json:"group_id,omitempty"`
+	UseGroupLauncher bool   `json:"use_group_launcher,omitempty"`
 }
 
 type workbenchTerminalSessionCloseFailure struct {
@@ -216,7 +217,7 @@ func (g *Server) handleWorkbenchWidgetStateAPI(w http.ResponseWriter, r *http.Re
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
-		session, err := g.term.CreateSessionInGroup(strings.TrimSpace(body.GroupID), strings.TrimSpace(body.Name), strings.TrimSpace(body.WorkingDir))
+		session, err := g.term.CreateGroupTerminal(strings.TrimSpace(body.GroupID), strings.TrimSpace(body.Name), strings.TrimSpace(body.WorkingDir), body.UseGroupLauncher)
 		if err != nil {
 			writeWorkbenchLayoutError(w, err)
 			return true

@@ -11,6 +11,7 @@ import type {
 } from '@floegence/floeterm-terminal-web/semantic';
 
 export type TerminalSessionInfo = FloetermTerminalSessionInfo & {
+  conversation?: TerminalAgentConversation;
   groupId: string;
   localPathCapability?: {
     workingDir: string;
@@ -18,6 +19,7 @@ export type TerminalSessionInfo = FloetermTerminalSessionInfo & {
 };
 
 export type TerminalSessionCreateRequest = {
+  useGroupLauncher?: boolean;
   name?: string;
   workingDir?: string;
   groupId?: string;
@@ -54,7 +56,10 @@ export type TerminalSessionDeleteResponse = {
   ok: boolean;
 };
 
+export type TerminalGroupLauncher = '' | 'pi' | 'claude' | 'codex';
+export type TerminalAgentConversation = Readonly<{ agent: Exclude<TerminalGroupLauncher, ''>; title: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number }>;
 export type TerminalGroup = Readonly<{
+  launcher?: TerminalGroupLauncher;
   id: string;
   name: string;
   defaultWorkingDir: string;
@@ -71,11 +76,13 @@ export type TerminalGroupCatalogSnapshot = Readonly<{
 }>;
 
 export type TerminalGroupCreateRequest = Readonly<{
+  launcher?: TerminalGroupLauncher;
   name: string;
   defaultWorkingDir: string;
 }>;
 
 export type TerminalGroupUpdateRequest = Readonly<{
+  launcher?: TerminalGroupLauncher;
   groupId: string;
   name?: string;
   defaultWorkingDir?: string;
@@ -136,6 +143,7 @@ export type TerminalExecutionContextUpdateEvent = {
 };
 
 export type TerminalWorkStateUpdateEvent = {
+  conversation?: TerminalAgentConversation;
   sessionId: string;
   workState: TerminalWorkStateInfo;
 };

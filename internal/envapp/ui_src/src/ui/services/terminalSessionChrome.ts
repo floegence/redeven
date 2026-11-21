@@ -70,10 +70,11 @@ export function deriveTerminalSessionChrome(input: Readonly<{
     && canonicalDisplayWorkingDir === localCapabilityWorkingDir;
   const localWorkingDir = canUseLocalPath ? localCapabilityWorkingDir : '';
   const remoteWorkingDir = remote ? compact(location?.workingDirectory) : '';
-  const agentIdentity = application?.kind === 'agent_cli'
+  const conversation = session.conversation;
+  const agentIdentity = conversation?.agent ?? (application?.kind === 'agent_cli'
     ? application.identity as TerminalAgentCliIdentity
-    : null;
-  const agentTitle = agentIdentity ? compact(application?.displayName) : '';
+    : null);
+  const agentTitle = conversation ? conversation.title || session.name : agentIdentity ? compact(application?.displayName) : '';
   const title = agentTitle
     || (remote ? remoteTitle(location) : '')
     || compact(input.foregroundDisplayName)
@@ -97,11 +98,11 @@ export function deriveTerminalSessionChrome(input: Readonly<{
     && !remote
     && application?.kind !== 'agent_cli';
   const workState = session.workState;
-  const workPhase = workState
+  const workPhase = conversation?.phase ?? (workState
     && workState.contextRevision === (session.executionContext?.revision ?? 0)
     && workState.foregroundCommandRevision === (session.foregroundCommand?.revision ?? 0)
       ? workState.phase
-      : 'unknown';
+      : 'unknown');
   const attention = workPhase === 'waiting_user'
     ? 'waiting' as const
     : input.unread
@@ -165,7 +166,7 @@ export function deriveTerminalSessionChrome(input: Readonly<{
       avatar, status: 'wave', statusSource: 'semantic', processRunning, attention, remote, remotePhase,
     };
   }
-  if (workPhase === 'unknown' && (input.outputStreaming || outputPhase === 'streaming')) {
+  if (!conversation && workPhase === 'unknown' && (input.outputStreaming || outputPhase === 'streaming')) {
     return {
       title, subtitle, displayPath, localWorkingDir, canUseLocalPath, subtitleIcon,
       avatar, status: 'wave', statusSource: 'output', processRunning, attention, remote, remotePhase,

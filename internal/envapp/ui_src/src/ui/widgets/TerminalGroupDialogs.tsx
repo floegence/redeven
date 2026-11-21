@@ -2,7 +2,7 @@ import { Button, DirectoryPicker, type PickerPanelProps } from '@floegence/floe-
 import { FolderOpen } from '@floegence/floe-webapp-core/icons';
 import { createEffect, createSignal } from 'solid-js';
 
-import type { TerminalGroup } from '../protocol/redeven_v1/sdk/terminal';
+import type { TerminalGroup, TerminalGroupLauncher } from '../protocol/redeven_v1/sdk/terminal';
 import { useI18n } from '../i18n';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 
@@ -20,17 +20,19 @@ export function TerminalGroupEditorDialog(props: {
   defaultWorkingDir: string;
   pickerProps?: PickerPanelProps;
   onCancel: () => void;
-  onSubmit: (name: string, defaultWorkingDir: string) => void;
+  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher) => void;
 }) {
   const i18n = useI18n();
   const [name, setName] = createSignal('');
   const [workingDir, setWorkingDir] = createSignal('');
+  const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
   const [nameTracksPath, setNameTracksPath] = createSignal(false);
   const [pickerOpen, setPickerOpen] = createSignal(false);
   createEffect(() => {
     if (!props.open) return;
     const initialWorkingDir = props.group?.defaultWorkingDir ?? props.defaultWorkingDir;
     setWorkingDir(initialWorkingDir);
+    setLauncher(props.group?.launcher ?? '');
     setName(props.group?.name ?? defaultTerminalGroupNameFromPath(initialWorkingDir));
     setNameTracksPath(!props.group);
     setPickerOpen(false);
@@ -43,7 +45,7 @@ export function TerminalGroupEditorDialog(props: {
   };
   const submit = () => {
     if (!name().trim() || !workingDir().trim()) return;
-    props.onSubmit(name().trim(), workingDir().trim());
+    props.onSubmit(name().trim(), workingDir().trim(), launcher());
   };
   return (
     <>
@@ -102,6 +104,12 @@ export function TerminalGroupEditorDialog(props: {
             </span>
           </label>
           <p class="text-[11px] leading-4 text-muted-foreground">{i18n.t('terminal.groupDefaultPathHint')}</p>
+          <label class="block text-xs font-medium text-foreground">
+            {i18n.t('terminal.groupLauncher')}
+            <select class="mt-1 h-9 w-full rounded-md border border-border bg-background px-3" value={launcher()} onChange={event => setLauncher(event.currentTarget.value as TerminalGroupLauncher)}>
+              <option value="">Shell</option><option value="pi">Pi</option><option value="codex">Codex</option><option value="claude">Claude Code</option>
+            </select>
+          </label>
         </div>
       </Dialog>
       <DirectoryPicker

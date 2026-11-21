@@ -236,6 +236,7 @@ function normalizeRuntimeTerminalSessionInfo(session: RuntimeWorkbenchTerminalSe
     groupId,
     name: compact(session.name),
     workingDir: normalizeAbsolutePath(session.working_dir),
+    ...(session.conversation ? {conversation: session.conversation} : {}),
     createdAtMs: normalizeRuntimeTerminalTimestamp(session.created_at_ms),
     lastActiveAtMs: normalizeRuntimeTerminalTimestamp(session.last_active_at_ms),
     isActive: Boolean(session.is_active),
@@ -2700,7 +2701,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       const next = updater(current);
       persistLocalTerminalPanelState(normalizedWidgetId, sharedSessionIds, next.activeSessionId);
     },
-    createTerminalSession: async (widgetId, name, workingDir, groupId) => {
+    createTerminalSession: async (widgetId, name, workingDir, groupId, useGroupLauncher) => {
       const normalizedWidgetId = compact(widgetId);
       const normalizedGroupId = compact(groupId);
       const mutationFence = captureTerminalMutationFence();
@@ -2717,6 +2718,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
           name: compact(name) || undefined,
           working_dir: normalizeAbsolutePath(workingDir) || undefined,
           group_id: normalizedGroupId,
+          ...(useGroupLauncher ? {use_group_launcher: true} : {}),
         });
         if (
           !terminalMutationFenceIsCurrent(mutationFence)

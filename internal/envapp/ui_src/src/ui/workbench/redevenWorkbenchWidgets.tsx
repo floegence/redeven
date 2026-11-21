@@ -117,7 +117,7 @@ function TerminalWidget(props: RedevenWorkbenchWidgetBodyProps) {
           workbench.updateTerminalPanelState(props.widgetId, () => next);
         }}
         sessionOperations={{
-          createSession: (name, workingDir, groupId) => workbench.createTerminalSession(props.widgetId, name, workingDir, groupId),
+          createSession: (...args) => workbench.createTerminalSession(props.widgetId, ...args),
           deleteSession: (sessionId) => workbench.deleteTerminalSession(props.widgetId, sessionId),
         }}
         workbenchSelected={props.selected}

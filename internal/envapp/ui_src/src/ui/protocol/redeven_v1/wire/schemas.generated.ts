@@ -4702,6 +4702,61 @@ export const redevenWireSchemas = {
       "session": {
         "kind": "object",
         "properties": {
+          "conversation": {
+            "kind": "object",
+            "properties": {
+              "agent": {
+                "kind": "union",
+                "options": [
+                  {
+                    "kind": "literal",
+                    "value": "pi"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "codex"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "claude"
+                  }
+                ]
+              },
+              "title": {
+                "kind": "string"
+              },
+              "phase": {
+                "kind": "union",
+                "options": [
+                  {
+                    "kind": "literal",
+                    "value": "unknown"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "idle"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "working"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "waiting_user"
+                  }
+                ]
+              },
+              "revision": {
+                "kind": "number"
+              }
+            },
+            "required": [
+              "agent",
+              "phase",
+              "revision",
+              "title"
+            ]
+          },
           "id": {
             "kind": "string"
           },
@@ -5022,6 +5077,61 @@ export const redevenWireSchemas = {
         "item": {
           "kind": "object",
           "properties": {
+            "conversation": {
+              "kind": "object",
+              "properties": {
+                "agent": {
+                  "kind": "union",
+                  "options": [
+                    {
+                      "kind": "literal",
+                      "value": "pi"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "codex"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "claude"
+                    }
+                  ]
+                },
+                "title": {
+                  "kind": "string"
+                },
+                "phase": {
+                  "kind": "union",
+                  "options": [
+                    {
+                      "kind": "literal",
+                      "value": "unknown"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "idle"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "working"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "waiting_user"
+                    }
+                  ]
+                },
+                "revision": {
+                  "kind": "number"
+                }
+              },
+              "required": [
+                "agent",
+                "phase",
+                "revision",
+                "title"
+              ]
+            },
             "id": {
               "kind": "string"
             },
@@ -5618,6 +5728,61 @@ export const redevenWireSchemas = {
   "wire_terminal_work_state_update_notify": {
     "kind": "object",
     "properties": {
+      "conversation": {
+        "kind": "object",
+        "properties": {
+          "agent": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "literal",
+                "value": "pi"
+              },
+              {
+                "kind": "literal",
+                "value": "codex"
+              },
+              {
+                "kind": "literal",
+                "value": "claude"
+              }
+            ]
+          },
+          "title": {
+            "kind": "string"
+          },
+          "phase": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "literal",
+                "value": "unknown"
+              },
+              {
+                "kind": "literal",
+                "value": "idle"
+              },
+              {
+                "kind": "literal",
+                "value": "working"
+              },
+              {
+                "kind": "literal",
+                "value": "waiting_user"
+              }
+            ]
+          },
+          "revision": {
+            "kind": "number"
+          }
+        },
+        "required": [
+          "agent",
+          "phase",
+          "revision",
+          "title"
+        ]
+      },
       "session_id": {
         "kind": "string"
       },
@@ -5839,6 +6004,27 @@ export const redevenWireSchemas = {
         "item": {
           "kind": "object",
           "properties": {
+            "launcher": {
+              "kind": "union",
+              "options": [
+                {
+                  "kind": "literal",
+                  "value": ""
+                },
+                {
+                  "kind": "literal",
+                  "value": "pi"
+                },
+                {
+                  "kind": "literal",
+                  "value": "codex"
+                },
+                {
+                  "kind": "literal",
+                  "value": "claude"
+                }
+              ]
+            },
             "id": {
               "kind": "string"
             },
@@ -5887,6 +6073,27 @@ export const redevenWireSchemas = {
       "group": {
         "kind": "object",
         "properties": {
+          "launcher": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "literal",
+                "value": ""
+              },
+              {
+                "kind": "literal",
+                "value": "pi"
+              },
+              {
+                "kind": "literal",
+                "value": "codex"
+              },
+              {
+                "kind": "literal",
+                "value": "claude"
+              }
+            ]
+          },
           "id": {
             "kind": "string"
           },

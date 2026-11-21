@@ -53,6 +53,87 @@ func TestPersistentGroupCatalogCreatesAndRetainsDefault(t *testing.T) {
 	}
 }
 
+func TestAgentGroupMigratesReleasedCatalogWithoutChangingMembers(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(t.TempDir(), "groups.sqlite")
+	spec := terminalGroupCatalogSchemaSpec(home)
+	spec.CurrentVersion = 1
+	spec.Migrations = spec.Migrations[:1]
+	spec.Initialize = spec.Migrations[0].Apply
+	spec.Verify = nil
+	legacy, err := sqliteutil.Open(path, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(`INSERT INTO terminal_groups VALUES ('existing','Existing',?,1,10,20); UPDATE terminal_group_catalog SET revision=9`, home); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := openPersistentGroupCatalog(path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer catalog.Close()
+	group, ok := catalog.Group("existing")
+	if !ok || group.Launcher != "" || group.DefaultWorkingDir != home || group.CreatedAtMs != 10 || group.UpdatedAtMs != 20 || catalog.Snapshot().Revision != 9 {
+		t.Fatalf("migrated group: %+v", group)
+	}
+}
+
+func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "space ; literal")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	manager := newQuietTestManager(t, home)
+	defer manager.Cleanup()
+	manager.agentCacheDir = t.TempDir()
+	if _, _, err := manager.createGroup("Invalid", dir, "pi --help"); !errors.Is(err, errUnknownLauncher) {
+		t.Fatal(err)
+	}
+	_, group, err := manager.createGroup("Chats", dir, "pi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if _, err := manager.CreateGroupTerminal(group.ID, "missing", home, true); err == nil {
+		t.Fatal("missing CLI created a terminal")
+	}
+	if len(manager.term.ListSessions()) != 0 {
+		t.Fatal("failed launch left a session")
+	}
+	if err := os.Symlink("/bin/sh", filepath.Join(bin, "pi")); err != nil {
+		t.Fatal(err)
+	}
+	chat, err := manager.CreateGroupTerminal(group.ID, "chat", home, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chat.Conversation == nil || chat.Conversation.Agent != "pi" || chat.Conversation.Phase != "unknown" || mustEvalPath(t, chat.WorkingDir) != mustEvalPath(t, dir) {
+		t.Fatalf("agent launch: %+v", chat)
+	}
+	shell, err := manager.CreateSessionInGroup(group.ID, "shell", home)
+	if err != nil || shell.Conversation != nil || mustEvalPath(t, shell.WorkingDir) != mustEvalPath(t, home) {
+		t.Fatalf("legacy launch: %+v %v", shell, err)
+	}
+	observer := manager.agentSessions[chat.ID]
+	manager.updateAgentConversation(chat.ID, observer, " \x1bAPI\u202ereview ", "working")
+	manager.updateAgentConversation(chat.ID, observer, "APIreview", "working")
+	if got := manager.agentConversation(chat.ID); got.Title != "APIreview" || got.Revision != 2 {
+		t.Fatalf("projection: %+v", got)
+	}
+	if err := manager.DeleteSession(chat.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(observer.dir); !os.IsNotExist(err) || manager.agentConversation(chat.ID) != nil {
+		t.Fatal("observer survived session close")
+	}
+}
+
 func TestPersistentGroupCatalogReordersGroupsAtomicallyAndKeepsDefaultPinned(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(t.TempDir(), "groups.sqlite")
@@ -132,7 +213,7 @@ func TestPersistentGroupCatalogRejectsFutureVersionAndDrift(t *testing.T) {
 		{
 			name: "future version",
 			mutate: func(db *sql.DB) error {
-				_, err := db.Exec(`PRAGMA user_version = 2`)
+				_, err := db.Exec(`PRAGMA user_version = 3`)
 				return err
 			},
 			check: func(err error) bool {

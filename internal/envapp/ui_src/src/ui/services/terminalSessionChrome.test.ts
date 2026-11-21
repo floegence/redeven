@@ -38,6 +38,13 @@ const derive = (value: TerminalSessionInfo, extras: Record<string, unknown> = {}
 });
 
 describe('deriveTerminalSessionChrome', () => {
+  it.each([['working', 'wave'], ['waiting_user', 'attention'], ['idle', 'none'], ['unknown', 'none']] as const)(
+    'uses conversation phase %s independently of terminal output', (phase, status) => {
+      expect(derive(session({ conversation: { agent: 'pi', title: 'API review', phase, revision: 3 } }), { outputStreaming: true })).toMatchObject({
+        title: 'API review', avatar: { kind: 'agent', identity: 'pi' }, status,
+      });
+    },
+  );
   it('keeps local idle sessions quiet and allows local path capabilities', () => {
     expect(derive(session())).toMatchObject({
       title: 'redeven',

@@ -14,7 +14,7 @@ import (
 
 const (
 	terminalGroupCatalogSchemaKind           = "terminal_group_catalog"
-	terminalGroupCatalogCurrentSchemaVersion = 1
+	terminalGroupCatalogCurrentSchemaVersion = 2
 )
 
 func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
@@ -25,9 +25,15 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 		Kind:           terminalGroupCatalogSchemaKind,
 		CurrentVersion: terminalGroupCatalogCurrentSchemaVersion,
 		Pragmas:        []string{`PRAGMA journal_mode=WAL;`, `PRAGMA busy_timeout=3000;`},
-		Initialize:     initialize,
+		Initialize: func(tx *sql.Tx) error {
+			if err := initialize(tx); err != nil {
+				return err
+			}
+			return migrateTerminalGroupsLauncher(tx)
+		},
 		Migrations: []sqliteutil.Migration{
 			{FromVersion: 0, ToVersion: 1, Apply: initialize},
+			{FromVersion: 1, ToVersion: 2, Apply: migrateTerminalGroupsLauncher},
 		},
 		Verify: verifyTerminalGroupCatalogSchema,
 	}
@@ -66,6 +72,11 @@ INSERT INTO terminal_group_catalog(singleton_id, revision) VALUES (1, 1);
 	return nil
 }
 
+func migrateTerminalGroupsLauncher(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE terminal_groups ADD COLUMN launcher TEXT NOT NULL DEFAULT '' CHECK (launcher IN ('','pi','codex','claude'))`)
+	return err
+}
+
 func verifyTerminalGroupCatalogSchema(tx *sql.Tx) error {
 	tables, err := sqliteutil.ListUserTablesTx(tx)
 	if err != nil {
@@ -76,7 +87,7 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx) error {
 	}
 	expectedColumns := map[string][]string{
 		"terminal_group_catalog": {"singleton_id", "revision"},
-		"terminal_groups":        {"group_id", "name", "default_working_dir", "sort_order", "created_at_unix_ms", "updated_at_unix_ms"},
+		"terminal_groups":        {"group_id", "name", "default_working_dir", "sort_order", "created_at_unix_ms", "updated_at_unix_ms", "launcher"},
 	}
 	for tableName, expected := range expectedColumns {
 		columns, columnErr := sqliteutil.TableColumnNamesTx(tx, tableName)
@@ -102,7 +113,7 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx) error {
 	if catalogRows != 1 || revision < 1 {
 		return fmt.Errorf("terminal group catalog singleton invariant is invalid")
 	}
-	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms FROM terminal_groups`)
+	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher FROM terminal_groups`)
 	if err != nil {
 		return err
 	}
@@ -110,17 +121,17 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx) error {
 	groupCount := 0
 	defaultCount := 0
 	for rows.Next() {
-		var groupID, name, defaultWorkingDir string
+		var groupID, name, defaultWorkingDir, launcher string
 		var sortOrder int
 		var createdAtMs, updatedAtMs int64
-		if err := rows.Scan(&groupID, &name, &defaultWorkingDir, &sortOrder, &createdAtMs, &updatedAtMs); err != nil {
+		if err := rows.Scan(&groupID, &name, &defaultWorkingDir, &sortOrder, &createdAtMs, &updatedAtMs, &launcher); err != nil {
 			return err
 		}
 		groupCount++
 		if groupID != strings.TrimSpace(groupID) || groupID == "" ||
 			name != strings.TrimSpace(name) || name == "" || utf8.RuneCountInString(name) > 64 ||
 			defaultWorkingDir != strings.TrimSpace(defaultWorkingDir) || !filepath.IsAbs(defaultWorkingDir) ||
-			sortOrder < 0 || createdAtMs <= 0 || updatedAtMs <= 0 {
+			sortOrder < 0 || createdAtMs <= 0 || updatedAtMs <= 0 || !validGroupLauncher(launcher) {
 			return fmt.Errorf("terminal group %q data invariant is invalid", groupID)
 		}
 		if groupID == DefaultTerminalGroupID {

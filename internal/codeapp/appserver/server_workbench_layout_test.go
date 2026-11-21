@@ -58,7 +58,7 @@ type fakeWorkbenchTerminalSessionManager struct {
 	deleteSessionForWidget func(sessionID string, widgetID string) error
 }
 
-func (m fakeWorkbenchTerminalSessionManager) CreateSessionInGroup(string, string, string) (*terminal.SessionInfo, error) {
+func (m fakeWorkbenchTerminalSessionManager) CreateGroupTerminal(string, string, string, bool) (*terminal.SessionInfo, error) {
 	return nil, errors.New("create session not implemented")
 }
 

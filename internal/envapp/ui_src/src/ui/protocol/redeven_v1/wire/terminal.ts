@@ -46,7 +46,9 @@ export type wire_terminal_local_path_capability = {
   working_dir: string;
 };
 
+export type wire_terminal_agent_conversation = { agent: 'pi' | 'codex' | 'claude'; title: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number };
 export type wire_terminal_session_info = {
+  conversation?: wire_terminal_agent_conversation;
   id: string;
   group_id: string;
   name: string;
@@ -62,6 +64,7 @@ export type wire_terminal_session_info = {
 };
 
 export type wire_terminal_session_create_req = {
+  use_group_launcher?: boolean;
   name?: string;
   working_dir?: string;
   group_id?: string;
@@ -99,6 +102,7 @@ export type wire_terminal_execution_context_update_notify = {
 };
 
 export type wire_terminal_work_state_update_notify = {
+  conversation?: wire_terminal_agent_conversation;
   session_id: string;
   work_state: wire_terminal_work_state_info;
 };
@@ -167,6 +171,7 @@ export type wire_terminal_session_delete_resp = {
 };
 
 export type wire_terminal_group = {
+  launcher?: '' | 'pi' | 'claude' | 'codex';
   id: string;
   name: string;
   default_working_dir: string;
@@ -182,11 +187,13 @@ export type wire_terminal_group_list_resp = {
 };
 
 export type wire_terminal_group_create_req = {
+  launcher?: '' | 'pi' | 'claude' | 'codex';
   name: string;
   default_working_dir: string;
 };
 
 export type wire_terminal_group_update_req = {
+  launcher?: '' | 'pi' | 'claude' | 'codex';
   group_id: string;
   name?: string;
   default_working_dir?: string;

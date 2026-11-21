@@ -587,12 +587,16 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     return true;
   };
 
+  const conversations = new Map<string, NonNullable<TerminalSessionInfo['conversation']>>();
+  const observeConversation = (id: string, value: TerminalSessionInfo['conversation']) => {
+    if (value && value.revision > (conversations.get(id)?.revision ?? 0)) conversations.set(id, value);
+  };
   const projectSessionGroups = (
     snapshot: readonly FloetermTerminalSessionInfo[],
   ): TerminalSessionInfo[] => snapshot.flatMap((session) => {
     const pendingMove = pendingSessionGroupMoveById.get(session.id);
     const groupId = pendingMove?.targetGroupId ?? sessionGroupIdById.get(session.id) ?? '';
-    return groupId ? [{ ...session, groupId } as TerminalSessionInfo] : [];
+    return groupId ? [{ ...session, groupId, conversation: conversations.get(session.id) } as TerminalSessionInfo] : [];
   });
 
   const publishProjectedSessions = (authoritative = false) => {
@@ -620,6 +624,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       const groupId = String(session.groupId ?? '').trim();
       if (!sessionId || !groupId) continue;
       listedIds.add(sessionId);
+      observeConversation(sessionId, session.conversation);
       if ((sessionGroupWriteRevisionById.get(sessionId) ?? 0) > fence.membershipRevision) continue;
       sessionGroupIdById.set(sessionId, groupId);
     }
@@ -627,12 +632,14 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       if (listedIds.has(sessionId)) continue;
       if ((sessionGroupWriteRevisionById.get(sessionId) ?? 0) > fence.membershipRevision) continue;
       sessionGroupIdById.delete(sessionId);
+      conversations.delete(sessionId);
       sessionGroupCatalogRevisionById.delete(sessionId);
     }
     publishProjectedSessions();
   };
 
   const observeCreatedSession = (session: TerminalSessionInfo) => {
+    observeConversation(session.id, session.conversation);
     if (!commitSessionGroup(session.id, session.groupId)) return;
     publishProjectedSessions();
   };
@@ -707,6 +714,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     latestGroupOperationByKey.clear();
     setCoordinator(null);
     if (!preserveSnapshot) {
+      conversations.clear();
       removedSessionIds.clear();
       sessionGroupIdById.clear();
       sessionGroupWriteRevisionById.clear();
@@ -824,8 +832,13 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     }
     if (terminalRpc && typeof terminalRpc.onWorkStateUpdate === 'function') {
       unsubscribeWorkState = terminalRpc.onWorkStateUpdate((event) => {
+        if (coordinatorLifecycleRevision !== lifecycleRevision) return;
         const sessionId = String(event.sessionId ?? '').trim();
         if (!sessionId || removedSessionIds.has(sessionId)) return;
+        if (event.conversation && (sessionGroupIdById.has(sessionId) || conversations.size < 256)) {
+          observeConversation(sessionId, event.conversation);
+          publishProjectedSessions();
+        }
         applyWorkState(sessionId, event.workState);
       });
     }
@@ -999,6 +1012,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     const sessionId = String(session.id ?? '').trim();
     removedSessionIds.delete(sessionId);
     commitSessionGroup(sessionId, session.groupId);
+    observeConversation(sessionId, session.conversation);
     const current = getCoordinator();
     if (current) {
       current.upsertSession(terminalRuntimeSession(session));
@@ -1071,6 +1085,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       id: pendingId,
       name: request.name.trim(),
       defaultWorkingDir: request.defaultWorkingDir.trim(),
+      launcher: request.launcher,
       sortOrder: Math.max(0, ...groups().map((group) => group.sortOrder)) + 1,
       createdAtMs: now,
       updatedAtMs: now,

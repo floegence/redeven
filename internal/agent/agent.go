@@ -664,6 +664,9 @@ func (a *Agent) Run(ctx context.Context) error {
 		closeCodeApp = false
 		return errors.New("plugin session maintenance timed out; plugin host left open for process termination")
 	}
+	if a.term != nil {
+		a.term.Cleanup()
+	}
 	return ctx.Err()
 }
 

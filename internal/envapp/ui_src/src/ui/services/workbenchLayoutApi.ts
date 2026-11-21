@@ -258,6 +258,7 @@ export async function createWorkbenchTerminalSession(
     session: {
       id: sessionId,
       group_id: groupId,
+      ...(data.session.conversation ? {conversation: data.session.conversation} : {}),
       name: String(data?.session?.name ?? '').trim(),
       working_dir: String(data?.session?.working_dir ?? '').trim(),
       created_at_ms: Number(data?.session?.created_at_ms ?? 0),

@@ -147,7 +147,7 @@ type PortForwardBackend interface {
 }
 
 type workbenchTerminalSessionManager interface {
-	CreateSessionInGroup(groupID string, name string, workingDir string) (*terminal.SessionInfo, error)
+	CreateGroupTerminal(groupID string, name string, workingDir string, useGroupLauncher bool) (*terminal.SessionInfo, error)
 	DeleteSession(sessionID string) error
 	DeleteSessionForWidget(sessionID string, widgetID string) error
 	AddSessionLifecycleHook(hook terminal.SessionLifecycleHook) func()

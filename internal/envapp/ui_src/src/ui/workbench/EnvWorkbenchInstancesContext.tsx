@@ -30,7 +30,7 @@ export type EnvWorkbenchInstancesContextValue = Readonly<{
       previous: RedevenWorkbenchTerminalPanelState,
     ) => RedevenWorkbenchTerminalPanelState,
   ) => void;
-  createTerminalSession: (widgetId: string, name: string | undefined, workingDir: string, groupId: string) => Promise<TerminalSessionInfo | null>;
+  createTerminalSession: (widgetId: string, name: string | undefined, workingDir: string, groupId: string, useGroupLauncher?: boolean) => Promise<TerminalSessionInfo | null>;
   deleteTerminalSession: (widgetId: string, sessionId: string) => Promise<void>;
   registerTerminalViewport: (
     widgetId: string,

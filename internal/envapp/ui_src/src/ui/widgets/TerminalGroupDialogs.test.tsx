@@ -52,6 +52,21 @@ afterEach(() => {
 });
 
 describe('TerminalGroupEditorDialog', () => {
+  it('keeps the selected launcher when editing and supports an explicit return to Shell', () => {
+    const host = document.createElement('div');
+    const onSubmit = vi.fn();
+    document.body.appendChild(host);
+    const dispose = render(() => <TerminalGroupEditorDialog open
+      group={{ id: 'g', name: 'API', defaultWorkingDir: '/work', launcher: 'claude', isDefault: false, sortOrder: 1, createdAtMs: 1, updatedAtMs: 1 }}
+      defaultWorkingDir="/" onCancel={() => undefined} onSubmit={onSubmit} />, host);
+    const select = host.querySelector('select')!;
+    expect(select.value).toBe('claude');
+    select.value = '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '');
+    dispose();
+  });
   it.each([false, true])('labels the startup directory when editing=%s', (editing) => {
     const host = document.createElement('div');
     document.body.appendChild(host);

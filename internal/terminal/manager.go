@@ -60,9 +60,11 @@ func terminalSemanticHistoryRPCPayloadSize(chunk termgo.SemanticHistoryChunk) (i
 }
 
 type Manager struct {
-	agentHomeAbs string
-	scope        *filesystemscope.Registry
-	log          *slog.Logger
+	agentCacheDir string
+	agentSessions map[string]*groupAgentSession
+	agentHomeAbs  string
+	scope         *filesystemscope.Registry
+	log           *slog.Logger
 
 	term                *termgo.Manager
 	deleteSessionFunc   func(sessionID string) error
@@ -88,6 +90,7 @@ type Manager struct {
 }
 
 type SessionInfo struct {
+	Conversation        *agentConversation       `json:"conversation,omitempty"`
 	ID                  string                   `json:"id"`
 	GroupID             string                   `json:"group_id"`
 	Name                string                   `json:"name"`
@@ -240,6 +243,8 @@ func NewManagerWithScope(shell string, scope *filesystemscope.Registry, shellIni
 	}
 
 	m := &Manager{
+		agentCacheDir:                 filepath.Join(filepath.Dir(shellInitBaseDir), "group-agents"),
+		agentSessions:                 make(map[string]*groupAgentSession),
 		agentHomeAbs:                  scope.HomePathAbs(),
 		scope:                         scope,
 		log:                           log,
@@ -280,12 +285,18 @@ func (m *Manager) CreateSession(name string, workingDir string) (*SessionInfo, e
 }
 
 func (m *Manager) CreateSessionInGroup(groupID string, name string, workingDir string) (*SessionInfo, error) {
-	sess, err := m.createSessionInGroup(strings.TrimSpace(groupID), strings.TrimSpace(name), strings.TrimSpace(workingDir))
+	return m.CreateGroupTerminal(groupID, name, workingDir, false)
+}
+
+func (m *Manager) CreateGroupTerminal(groupID, name, workingDir string, useGroupLauncher bool) (*SessionInfo, error) {
+	sess, err := m.createGroupTerminal(strings.TrimSpace(groupID), strings.TrimSpace(name), strings.TrimSpace(workingDir), useGroupLauncher)
 	if err != nil {
 		return nil, err
 	}
 	info := sess.ToSessionInfo()
-	return toSessionInfo(info, m.validatedLocalPathCapability(info), m.sessionGroupID(info.ID)), nil
+	result := toSessionInfo(info, m.validatedLocalPathCapability(info), m.sessionGroupID(info.ID))
+	result.Conversation = m.agentConversation(info.ID)
+	return result, nil
 }
 
 func (m *Manager) DeleteSession(sessionID string) error {
@@ -315,13 +326,15 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 			req = &terminalCreateReq{}
 		}
 
-		sess, err := m.createSessionInGroup(strings.TrimSpace(req.GroupID), strings.TrimSpace(req.Name), strings.TrimSpace(req.WorkingDir))
+		sess, err := m.createGroupTerminal(strings.TrimSpace(req.GroupID), strings.TrimSpace(req.Name), strings.TrimSpace(req.WorkingDir), req.UseGroupLauncher)
 		if err != nil {
 			return nil, err
 		}
 
 		info := sess.ToSessionInfo()
-		return &terminalCreateResp{Session: toWireSessionInfo(info, m.validatedLocalPathCapability(info), m.sessionGroupID(info.ID))}, nil
+		result := toWireSessionInfo(info, m.validatedLocalPathCapability(info), m.sessionGroupID(info.ID))
+		result.Conversation = m.agentConversation(info.ID)
+		return &terminalCreateResp{Session: result}, nil
 	})
 
 	// List sessions
@@ -337,7 +350,9 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 			if groupID == "" {
 				continue
 			}
-			out = append(out, toWireSessionInfo(s, m.validatedLocalPathCapability(s), groupID))
+			result := toWireSessionInfo(s, m.validatedLocalPathCapability(s), groupID)
+			result.Conversation = m.agentConversation(s.ID)
+			out = append(out, result)
 		}
 		return &terminalListResp{Sessions: out}, nil
 	})
@@ -630,6 +645,15 @@ func (m *Manager) Cleanup() {
 	}
 	m.term.Cleanup()
 	m.mu.Lock()
+	agentIDs := make([]string, 0, len(m.agentSessions))
+	for id := range m.agentSessions {
+		agentIDs = append(agentIDs, id)
+	}
+	m.mu.Unlock()
+	for _, id := range agentIDs {
+		m.closeGroupAgent(id)
+	}
+	m.mu.Lock()
 	for _, record := range m.containerExecSessions {
 		if record != nil && record.timer != nil {
 			record.timer.Stop()
@@ -699,8 +723,9 @@ func (m *Manager) replayCurrentMetadata(writer *controlSink) {
 			{
 				typeID: TypeID_TERMINAL_WORK_STATE_UPDATE,
 				payload: terminalWorkStateUpdatePayload{
-					SessionID: info.ID,
-					WorkState: toWorkStateInfo(info.WorkState),
+					SessionID:    info.ID,
+					WorkState:    toWorkStateInfo(info.WorkState),
+					Conversation: m.agentConversation(info.ID),
 				},
 			},
 		}
@@ -926,6 +951,10 @@ func (m *Manager) createSession(name string, workingDir string) (*termgo.Session
 }
 
 func (m *Manager) createSessionInGroup(groupID string, name string, workingDir string) (*termgo.Session, error) {
+	return m.createGroupTerminal(groupID, name, workingDir, false)
+}
+
+func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroupLauncher bool) (*termgo.Session, error) {
 	if m == nil {
 		return nil, &sessionrpc.Error{Code: 500, Message: "internal error"}
 	}
@@ -944,10 +973,14 @@ func (m *Manager) createSessionInGroup(groupID string, name string, workingDir s
 	if deleting {
 		return nil, &sessionrpc.Error{Code: 409, Message: "terminal group is being deleted"}
 	}
-	if workingDir == "" {
+	if workingDir == "" || useGroupLauncher {
 		workingDir = group.DefaultWorkingDir
 	}
-	sess, err := m.createTerminalSession(name, workingDir)
+	launcher := ""
+	if useGroupLauncher {
+		launcher = group.Launcher
+	}
+	sess, err := m.createTerminalSession(name, workingDir, launcher)
 	if err != nil {
 		return nil, err
 	}
@@ -967,7 +1000,7 @@ func (m *Manager) createSessionInGroup(groupID string, name string, workingDir s
 	return sess, nil
 }
 
-func (m *Manager) createTerminalSession(name string, workingDir string) (*termgo.Session, error) {
+func (m *Manager) createTerminalSession(name string, workingDir string, launcher string) (*termgo.Session, error) {
 	if m == nil {
 		return nil, &sessionrpc.Error{Code: 500, Message: "internal error"}
 	}
@@ -1002,7 +1035,16 @@ func (m *Manager) createTerminalSession(name string, workingDir string) (*termgo
 			release = func() {}
 		}
 	}
-	sess, err := m.term.CreateSession(name, workingDirAbs)
+	var sess *termgo.Session
+	if launcher == "" {
+		sess, err = m.term.CreateSession(name, workingDirAbs)
+	} else {
+		sess, err = m.createAgentTerminal(launcher, name, workingDirAbs)
+		if err != nil {
+			release()
+			return nil, err
+		}
+	}
 	if err != nil {
 		release()
 		m.log.Warn("terminal create failed", "error", err)
@@ -1188,6 +1230,7 @@ func (h *eventHandler) OnTerminalSessionClosed(sessionID string) {
 	if h.m.finalizeContainerExecSession(sessionID) {
 		return
 	}
+	h.m.closeGroupAgent(sessionID)
 	h.m.mu.Lock()
 	release := h.m.workloadReleases[sessionID]
 	delete(h.m.workloadReleases, sessionID)
@@ -1224,6 +1267,7 @@ func (h *eventHandler) OnTerminalError(sessionID string, err error) {
 // --- wire types (snake_case JSON) ---
 
 type terminalSessionInfo struct {
+	Conversation        *agentConversation       `json:"conversation,omitempty"`
 	ID                  string                   `json:"id"`
 	GroupID             string                   `json:"group_id"`
 	Name                string                   `json:"name"`
@@ -1408,9 +1452,10 @@ func toWorkStateInfo(info termgo.TerminalWorkStateInfo) WorkStateInfo {
 }
 
 type terminalCreateReq struct {
-	Name       string `json:"name,omitempty"`
-	WorkingDir string `json:"working_dir,omitempty"`
-	GroupID    string `json:"group_id,omitempty"`
+	UseGroupLauncher bool   `json:"use_group_launcher,omitempty"`
+	Name             string `json:"name,omitempty"`
+	WorkingDir       string `json:"working_dir,omitempty"`
+	GroupID          string `json:"group_id,omitempty"`
 }
 
 type terminalCreateResp struct {
@@ -1446,8 +1491,9 @@ type terminalExecutionContextUpdatePayload struct {
 }
 
 type terminalWorkStateUpdatePayload struct {
-	SessionID string        `json:"session_id"`
-	WorkState WorkStateInfo `json:"work_state"`
+	Conversation *agentConversation `json:"conversation,omitempty"`
+	SessionID    string             `json:"session_id"`
+	WorkState    WorkStateInfo      `json:"work_state"`
 }
 
 type terminalSessionsChangedPayload struct {

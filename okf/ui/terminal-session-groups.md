@@ -3,7 +3,7 @@ type: UI Contract
 title: Terminal session groups
 tags: [ui, terminal, groups, activity, workbench, sqlite]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -22,6 +22,10 @@ Contiguous v1→v2 keeps session in highest-revision view, then newest creation,
 
 ## Projection and UI
 Navigation calls collection Groups. Icon-only plus matches Views with New group tooltip/name; scoped New session in {group} remains. Editors call default path Startup directory; membership never implies cwd.
+
+Each group, including Default, can bind Shell, Pi, Codex or Claude Code. Group catalog v2 migrates existing groups to Shell without changing identity, order or revision. The group plus requests its current program and directory from the Environment. An explicit shell action, a split or an old client still opens a shell. Moving a terminal or editing its group does not relaunch it. Missing executables fail without creating an unrelated shell. The same process permission and directory scope apply on both surfaces.
+
+Agent sessions keep the native interactive CLI. The Environment projects a bounded title, phase and monotonic revision per PTY, using Pi extension events, a session-local Claude module, or the Codex TUI's thread-specific app-server messages. Missing signals remain unknown; output activity is not a conversation state. Agent metadata never grants filesystem access. No global hooks or project configuration are installed. Group bindings survive runtime restart; live PTYs do not. Activity sees environment sessions; each Workbench terminal shows only its placed sessions.
 
 One provider owns membership/order. Sessions/groups/views wait for current-channel Shell access and process permission, not transport/cache alone. Restored access hydrates; retirement fences replies and retains presentation. Late replies cannot undo moves/deletes; unknown groups refresh without reassignment. Deletion closes/hides members first; failures name sessions without guessed success/retry.
 

@@ -174,6 +174,7 @@ export type RuntimeWorkbenchOpenPreviewResponse = Readonly<{
 }>;
 
 export type RuntimeWorkbenchTerminalCreateSessionRequest = Readonly<{
+  use_group_launcher?: boolean;
   name?: string;
   working_dir?: string;
   group_id: string;
@@ -193,6 +194,7 @@ export type RuntimeWorkbenchTerminalOutputActivityInfo = Readonly<{
 }>;
 
 export type RuntimeWorkbenchTerminalSessionInfo = Readonly<{
+  conversation?: import('../protocol/redeven_v1/sdk/terminal').TerminalAgentConversation;
   id: string;
   group_id: string;
   name: string;

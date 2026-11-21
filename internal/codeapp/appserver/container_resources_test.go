@@ -376,7 +376,7 @@ type appserverExecTerminalManager struct {
 	owner   string
 }
 
-func (m *appserverExecTerminalManager) CreateSessionInGroup(string, string, string) (*terminal.SessionInfo, error) {
+func (m *appserverExecTerminalManager) CreateGroupTerminal(string, string, string, bool) (*terminal.SessionInfo, error) {
 	return nil, errors.New("not implemented")
 }
 func (m *appserverExecTerminalManager) DeleteSession(string) error { return nil }

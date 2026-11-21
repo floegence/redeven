@@ -197,6 +197,7 @@ function toTerminalSessionInfo(s: wire_terminal_session_info): TerminalSessionIn
   return {
     id: String(s?.id ?? ''),
     groupId: String(s?.group_id ?? '').trim(),
+    ...(s?.conversation ? { conversation: s.conversation } : {}),
     name: String(s?.name ?? ''),
     workingDir: String(s?.working_dir ?? ''),
     createdAtMs: Number(s?.created_at_ms ?? 0),
@@ -224,6 +225,7 @@ export function toWireTerminalSessionCreateRequest(req: TerminalSessionCreateReq
     ...(name ? { name } : {}),
     ...(workingDir ? { working_dir: workingDir } : {}),
     ...(groupId ? { group_id: groupId } : {}),
+    ...(req.useGroupLauncher ? { use_group_launcher: true } : {}),
   };
 }
 
@@ -259,7 +261,7 @@ function fromWireTerminalGroup(value: wire_terminal_group): TerminalGroup {
     || (isDefault && (name !== 'Default' || sortOrder !== 0))) {
     throw new Error('invalid terminal group');
   }
-  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault };
+  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.launcher ? { launcher: value.launcher } : {}) };
 }
 
 function terminalCatalogRevision(value: unknown): number {
@@ -289,7 +291,7 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
 }
 
 export function toWireTerminalGroupCreateRequest(req: TerminalGroupCreateRequest): wire_terminal_group_create_req {
-  return { name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim() };
+  return { name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}) };
 }
 
 export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest): wire_terminal_group_update_req {
@@ -297,6 +299,7 @@ export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest
     group_id: req.groupId.trim(),
     ...(req.name === undefined ? {} : { name: req.name.trim() }),
     ...(req.defaultWorkingDir === undefined ? {} : { default_working_dir: req.defaultWorkingDir.trim() }),
+    ...(req.launcher === undefined ? {} : { launcher: req.launcher }),
   };
 }
 
@@ -491,7 +494,7 @@ export function fromWireTerminalWorkStateUpdateNotify(
   const sessionId = String(payload?.session_id ?? '').trim();
   if (!sessionId) return null;
   const workState = fromWireTerminalWorkStateInfo(payload?.work_state);
-  return workState ? { sessionId, workState } : null;
+  return workState ? { sessionId, workState, ...(payload.conversation ? {conversation: payload.conversation} : {}) } : null;
 }
 
 export function fromWireTerminalSessionsChangedNotify(payload: wire_terminal_sessions_changed_notify): TerminalSessionsChangedEvent | null {

@@ -24,6 +24,7 @@ export type TerminalSessionFailureKind = 'none' | 'creation' | 'runtime';
 export type TerminalFilesAvailability = 'available' | 'remote' | 'verifying' | 'invalid' | 'permission';
 
 export type TerminalSessionNavigationItem = Readonly<{
+  conversationPhase?: 'unknown' | 'idle' | 'working' | 'waiting_user';
   id: string;
   label: string;
   title: string;
@@ -54,6 +55,7 @@ export type TerminalSessionNavigationItem = Readonly<{
 }>;
 
 export type TerminalSessionNavigationGroup = Readonly<{
+  launcher?: Exclude<import('../protocol/redeven_v1/sdk/terminal').TerminalGroupLauncher, ''>;
   id: string;
   name: string;
   defaultWorkingDir: string;
@@ -1051,12 +1053,13 @@ ${navigationGroup().defaultWorkingDir}`}
                             <ChevronRight class={`h-3 w-3 shrink-0 text-muted-foreground transition-transform ${navigationGroup().expanded ? 'rotate-90' : ''}`} />
                             <Show when={navigationGroup().expanded} fallback={<FolderIcon size={16} />}><FolderOpenIcon size={16} /></Show>
                             <span class="min-w-0 truncate text-[var(--floe-type-control)] font-semibold">{navigationGroup().name}</span>
+                            <Show when={navigationGroup().launcher}>{agent => <img class="h-3.5 w-3.5 shrink-0" src={TERMINAL_AGENT_CLI_PRESENTATIONS[agent()].iconPath} alt={TERMINAL_AGENT_CLI_PRESENTATIONS[agent()].label} />}</Show>
                           </button>
                           <button
                             type="button"
                             class="terminal-group-action flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-sidebar-ring disabled:cursor-not-allowed"
-                            title={i18n.t('terminal.newSessionInGroup', { group: navigationGroup().name })}
-                            aria-label={i18n.t('terminal.newSessionInGroup', { group: navigationGroup().name })}
+                            title={navigationGroup().launcher ? i18n.t('terminal.newAgentChat', {agent: TERMINAL_AGENT_CLI_PRESENTATIONS[navigationGroup().launcher!].label}) : i18n.t('terminal.newSessionInGroup', { group: navigationGroup().name })}
+                            aria-label={navigationGroup().launcher ? i18n.t('terminal.newAgentChat', {agent: TERMINAL_AGENT_CLI_PRESENTATIONS[navigationGroup().launcher!].label}) : i18n.t('terminal.newSessionInGroup', { group: navigationGroup().name })}
                             onClick={() => props.onCreateSessionInGroup?.(navigationGroup().id)}
                             disabled={navigationGroup().pending}
                           >
@@ -1280,6 +1283,7 @@ ${navigationGroup().defaultWorkingDir}`}
                               <span
                                 class="min-w-0 flex-1 truncate text-xs font-medium leading-4"
                                 data-terminal-session-title={sessionId}
+                                data-terminal-conversation-phase={item().conversationPhase}
                               >
                                 {item().title}
                               </span>

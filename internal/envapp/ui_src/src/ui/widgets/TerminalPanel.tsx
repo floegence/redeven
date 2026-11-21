@@ -39,7 +39,8 @@ import {
   type TerminalThemeName,
   type TerminalWorkStateInfo,
 } from '@floegence/floeterm-terminal-web';
-import type { TerminalGroup, TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
+import type { TerminalGroup, TerminalGroupLauncher, TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
+import { TERMINAL_AGENT_CLI_PRESENTATIONS } from './terminalAgentSessionPresentation';
 import {
   createRedevenTerminalLiveBundle,
   createTerminalConnId,
@@ -165,7 +166,7 @@ export type TerminalPanelSessionPlacementState = Readonly<{
 export type TerminalPanelSessionCreateResult = TerminalSessionInfo | string | null;
 
 export type TerminalPanelSessionOperations = Readonly<{
-  createSession: (name: string | undefined, workingDir: string, groupId: string) => Promise<TerminalPanelSessionCreateResult>;
+  createSession: (name: string | undefined, workingDir: string, groupId: string, useGroupLauncher?: boolean) => Promise<TerminalPanelSessionCreateResult>;
   deleteSession: (sessionId: string) => Promise<void>;
 }>;
 
@@ -311,6 +312,7 @@ const MOBILE_TERMINAL_TOUCH_SCROLL_MIN_LINE_HEIGHT_PX = 12;
 type TerminalSessionTabVisualStateMap = Record<string, TerminalTabVisualState>;
 
 type pending_terminal_session = {
+  useGroupLauncher?: boolean;
   id: string;
   operationSequence: number;
   createdAtMs: number;
@@ -631,6 +633,7 @@ function normalizeTerminalSessionInfo(value: TerminalSessionInfo): TerminalSessi
     outputActivity: normalizeTerminalOutputActivity(value?.outputActivity),
     executionContext: normalizeTerminalExecutionContextInfo(value?.executionContext),
     workState: normalizeTerminalWorkStateInfo(value?.workState),
+    conversation: value.conversation,
     ...(localCapabilityWorkingDir
       ? { localPathCapability: { workingDir: localCapabilityWorkingDir } }
       : {}),
@@ -675,6 +678,7 @@ function sameTerminalSessionInfo(a: TerminalSessionInfo | null | undefined, b: T
     && sameTerminalOutputActivity(a.outputActivity, b.outputActivity)
     && sameTerminalExecutionContext(a.executionContext, b.executionContext)
     && sameTerminalWorkState(a.workState, b.workState)
+    && a.conversation?.revision === b.conversation?.revision
     && (a.localPathCapability?.workingDir ?? '') === (b.localPathCapability?.workingDir ?? ''),
   );
 }
@@ -2895,11 +2899,12 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     name: string | undefined,
     workingDir: string,
     groupId: string,
+    useGroupLauncher?: boolean,
   ): Promise<terminal_panel_created_session | null> => {
     const normalizedWorkingDir = normalizeAskFlowerAbsolutePath(String(workingDir ?? '').trim()) || agentHomePathAbs() || '';
     if (props.sessionOperations) {
       return normalizeTerminalPanelSessionCreateResult(
-        await props.sessionOperations.createSession(name, normalizedWorkingDir, groupId),
+        await props.sessionOperations.createSession(name, normalizedWorkingDir, groupId, ...(useGroupLauncher ? [true] as const : [])),
       );
     }
 
@@ -2908,6 +2913,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const response = await rpc.terminal.createSession({
       name: String(name ?? '').trim() || undefined,
       workingDir: normalizedWorkingDir || undefined,
+      ...(useGroupLauncher ? {useGroupLauncher} : {}),
       groupId,
     });
     const session = response.session;
@@ -2915,11 +2921,12 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return normalizeTerminalPanelSessionCreateResult(session);
   };
 
-  const createPendingSession = (name: string | undefined, workingDir: string, groupId: string, activate = true): pending_terminal_session => {
+  const createPendingSession = (name: string | undefined, workingDir: string, groupId: string, activate = true, useGroupLauncher = false): pending_terminal_session => {
     const operationSequence = ++nextCreateOperationSequence;
     const pendingSession: pending_terminal_session = {
       id: createClientId(),
       operationSequence,
+      useGroupLauncher,
       createdAtMs: Date.now(),
       name: String(name ?? '').trim() || i18n.t('terminal.title'),
       workingDir: normalizeAskFlowerAbsolutePath(String(workingDir ?? '').trim()) || agentHomePathAbs() || '',
@@ -3017,10 +3024,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return String(session?.id ?? '').trim() || null;
   };
 
-  const beginCreateSession = async (name: string | undefined, workingDir: string, groupId: string, activate = true, onFailure?: (message: string) => void): Promise<string | null> => {
+  const beginCreateSession = async (name: string | undefined, workingDir: string, groupId: string, activate = true, onFailure?: (message: string) => void, useGroupLauncher = false): Promise<string | null> => {
     const pendingSession = batch(() => {
       if (activate) workspace.leaveView();
-      return createPendingSession(name, workingDir, groupId, activate);
+      return createPendingSession(name, workingDir, groupId, activate, useGroupLauncher);
     });
     terminalCatalog?.getCoordinator();
     const createFence = captureSessionMutationFence();
@@ -3033,7 +3040,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       return null;
     }
     try {
-      const result = await createPanelSession(name, pendingSession.workingDir, pendingSession.groupId ?? 'default');
+      const result = await createPanelSession(name, pendingSession.workingDir, pendingSession.groupId ?? 'default', useGroupLauncher);
       if (!sessionMutationFenceIsCurrent(createFence)) {
         removePendingSession(pendingSession.id);
         return null;
@@ -3094,7 +3101,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       return;
     }
     expandNavigationGroup(group.id);
-    void beginCreateSession(i18n.t('terminal.terminalName', { index: nextIndex }), group.defaultWorkingDir, group.id);
+    const name = group.launcher ? i18n.t('terminal.newAgentChat', {agent: TERMINAL_AGENT_CLI_PRESENTATIONS[group.launcher].label}) : i18n.t('terminal.terminalName', { index: nextIndex });
+    void beginCreateSession(name, group.defaultWorkingDir, group.id, true, undefined, true);
   };
 
   const activeGroupId = createMemo(() => activeSession()?.groupId || 'default');
@@ -3454,6 +3462,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         id: s.id,
         label: fallbackLabel,
         title: chrome.title,
+        conversationPhase: s.conversation?.phase,
         avatarInitial: buildTerminalSidebarAvatarInitial(chrome.title),
         avatarTone: buildTerminalSidebarAvatarTone(`${s.id}:${chrome.displayPath}:${chrome.title}`),
         avatar: chrome.avatar,
@@ -3589,6 +3598,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         id: group.id,
         name: group.name,
         defaultWorkingDir: group.defaultWorkingDir,
+        launcher: group.launcher || undefined,
         isDefault: group.isDefault,
         pending: group.pending,
         expanded: searchRevealsGroup || !collapsedGroupIds().has(group.id),
@@ -3613,15 +3623,16 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setGroupEditorTarget(group);
   };
 
-  const submitGroupEditor = (name: string, defaultWorkingDir: string) => {
+  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher = '') => {
     const target = groupEditorTarget();
     if (!target || !terminalCatalog) return;
     setGroupEditorTarget(null);
     const operation = target === 'create'
-      ? terminalCatalog.createGroup({ name, defaultWorkingDir })
+      ? terminalCatalog.createGroup({ name, defaultWorkingDir, ...(launcher ? {launcher} : {}) })
       : terminalCatalog.updateGroup({
           groupId: target.id,
           ...(target.isDefault ? {} : { name }),
+          ...(launcher !== (target.launcher || '') ? {launcher} : {}),
           defaultWorkingDir,
         });
     void operation.catch((cause) => {
@@ -4407,6 +4418,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       const group = terminalGroups().find((candidate) => candidate.id === menu.groupId);
       if (!group) return [];
       return [
+        ...(group.launcher ? [{id: 'group-open-shell', kind: 'action' as const, label: i18n.t('terminal.openGroupShell'), icon: Plus, onSelect: () => { setTerminalSidebarMenu(null); void beginCreateSession(undefined, group.defaultWorkingDir, group.id); }}] : []),
         {
           id: 'group-copy-path',
           kind: 'action',
@@ -5354,7 +5366,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                                     onClick={() => {
                                       const failedSession = session();
                                       removePendingSession(failedSession.id);
-                                      void beginCreateSession(failedSession.name, failedSession.workingDir, failedSession.groupId ?? 'default');
+                                      void beginCreateSession(failedSession.name, failedSession.workingDir, failedSession.groupId ?? 'default', true, undefined, failedSession.useGroupLauncher);
                                     }}
                                     disabled={!connected()}
                                   >
