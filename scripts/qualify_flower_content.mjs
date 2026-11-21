@@ -11,8 +11,6 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   // Inspect after timing; compare every generated item with full parsing.
   const generatedTurn = visible.items.find(item => item.turn_id)?.turn_id;
   const turnSelector = bodySelector + '.flower-turn-row[data-flower-turn-id=' + JSON.stringify(generatedTurn) + ']';
-  const settleDisclosures = () => page.waitForFunction(selector => [...document.querySelectorAll(selector + ' [data-state]')]
-    .every(node => !['opening', 'closing'].includes(node.getAttribute('data-state'))), turnSelector, { timeout: 15000 });
   // Follow-latest owns programmatic scrolling until a real reading gesture.
   // Enter reading mode before scrolling older controls into view.
   const viewport = page.locator(bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript').first();
@@ -23,21 +21,19 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     { selector: bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript', top: initialTop }, { timeout: 15000 });
   const revealSection = async locator => {
     const section = locator.locator('xpath=ancestor::*[@data-flower-history-section][1]');
-    if (await section.count() && await section.getAttribute('data-flower-history-mounted') !== 'true') {
+    if (await locator.evaluate(node => node.closest('[data-flower-history-section]')?.getAttribute('data-flower-history-mounted') === 'false')) {
       await section.scrollIntoViewIfNeeded();
       await page.waitForFunction(key => [...document.querySelectorAll('[data-flower-history-section]')]
         .some(node => node.getAttribute('data-flower-history-section') === key && node.getAttribute('data-flower-history-mounted') === 'true'),
       await section.getAttribute('data-flower-history-section'), { timeout: 15000 });
     }
-    await locator.scrollIntoViewIfNeeded();
+    await locator.evaluate(node => node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }));
   };
   const summary = page.locator(turnSelector + ' .flower-turn-summary-button').first();
-  await settleDisclosures();
   if (await summary.count() && await summary.getAttribute('aria-expanded') === 'false') {
     await revealSection(summary);
     await summary.click();
   }
-  await settleDisclosures();
   const { createMarkdownParser } = await import(pathToFileURL(path.join(ui, 'node_modules/@floegence/floe-webapp-core/dist/markdown.js')));
   const { JSDOM } = require('jsdom');
   const markdown = createMarkdownParser({ gfm: true, breaks: false, pedantic: false });
@@ -60,10 +56,13 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     }
     await wrapper.waitFor({ state: 'attached', timeout: 15000 });
     await revealSection(wrapper);
-    const viewportID = await wrapper.locator('.flower-turn-row-viewport').getAttribute('id');
-    const disclosure = page.locator(bodySelector + '.flower-turn-summary-button[aria-controls~=' + JSON.stringify(viewportID) + ']').first();
-    if (await disclosure.count() && await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click();
-    await settleDisclosures();
+    const rowViewport = wrapper.locator(':scope > .flower-turn-row-viewport');
+    if (await rowViewport.getAttribute('aria-hidden') === 'true') {
+      const viewportID = await rowViewport.getAttribute('id');
+      const disclosure = page.locator(bodySelector + '.flower-turn-summary-button[aria-controls~=' + JSON.stringify(viewportID) + ']').first();
+      if (await disclosure.count() && await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click();
+    }
+    await wrapper.locator(':scope > .flower-turn-row-viewport[data-state="open"]').waitFor({ state: 'attached', timeout: 15000 });
     // A borrowed row retains its original slot and the owning sequence key.
     // Reveal only that item's parent through the real control. Opening every
     // group first needlessly animates hundreds of unrelated disclosures.
@@ -76,18 +75,16 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
         await revealSection(sequence);
         await sequence.click();
       }
-      await settleDisclosures();
     }
     const row = page.locator(bodySelector + (item.kind === 'thinking'
       ? '[data-flower-thinking-id=' + JSON.stringify(`${item.id}:block:0`) + ']'
       : '[data-flower-message-id=' + JSON.stringify(item.id) + ']')).first();
-    await wrapper.scrollIntoViewIfNeeded();
     try { await row.waitFor({ state: 'attached', timeout: 15000 }); } catch (error) {
       await page.content().then(html => writeFile(output + '.dom.html', html)).catch(() => {});
       await page.screenshot({ path: output + '.png' }).catch(() => {});
       throw error;
     }
-    const sequenceIDs = await row.evaluate(node => [...node.querySelectorAll('.flower-tool-sequence-viewport'), node.closest('.flower-tool-sequence-viewport')]
+    const sequenceIDs = await row.evaluate(node => [...node.querySelectorAll('.flower-tool-sequence-viewport[hidden]'), node.closest('.flower-tool-sequence-viewport[hidden]')]
       .filter(Boolean).map(viewport => viewport.id));
     for (const sequenceID of sequenceIDs) {
       const sequence = page.locator(bodySelector + '.flower-tool-sequence-toggle[aria-controls~=' + JSON.stringify(sequenceID) + ']').first();
@@ -112,11 +109,14 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     }
     const contentSelector = item.kind === 'thinking' ? '.flower-message-plain-text' : '.flower-chat-md-block';
     await row.locator(contentSelector).first().waitFor({ state: 'attached', timeout: 15000 });
-    const actual = await row.locator(contentSelector).evaluateAll(nodes => nodes.map(node => {
-      const clone = node.cloneNode(true);
-      clone.querySelectorAll('.flower-chat-md-code-copy, .flower-chat-md-code-header, .flower-answer-actions').forEach(node => node.remove());
-      return clone.textContent;
-    }).join(''));
+    const { actual, actualCode } = await row.locator(contentSelector).evaluateAll(nodes => ({
+      actual: nodes.map(node => {
+        const clone = node.cloneNode(true);
+        clone.querySelectorAll('.flower-chat-md-code-copy, .flower-chat-md-code-header, .flower-answer-actions').forEach(node => node.remove());
+        return clone.textContent;
+      }).join(''),
+      actualCode: nodes.flatMap(node => Array.from(node.querySelectorAll('pre > code'), code => code.textContent)),
+    }));
     let expected = item.text ?? '';
     if (item.kind !== 'thinking') {
       const dom = new JSDOM(String(markdown.parse(expected)));
@@ -124,7 +124,6 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       dom.window.close();
     }
     const normalize = value => item.kind === 'thinking' ? value : value.replace(/\s+/gu, ' ').trim();
-    const actualCode = await row.locator(contentSelector + ' pre > code').allTextContents();
     const expectedCode = [];
     if (item.kind !== 'thinking') markdown.walkTokens(markdown.lexer(item.text ?? ''), token => { if (token.type === 'code') expectedCode.push(token.text); });
     rendered.push({ id: item.id, kind: item.kind, actual: hash(normalize(actual)), expected: hash(normalize(expected)), exact: normalize(actual) === normalize(expected) && JSON.stringify(actualCode) === JSON.stringify(expectedCode), codeBlocks: actualCode.length });
