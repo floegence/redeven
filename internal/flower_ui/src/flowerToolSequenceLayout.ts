@@ -15,6 +15,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
   const [revision, setRevision] = createSignal(0);
   let disposed = false;
   let scheduled = false;
+  let destinationWaiting = false;
   const owners = new Map<string, { key: string; element: FlowerToolSequenceElement }>();
   const registrations = new Set<string>();
   let placed: FlowerToolSequenceProjection | undefined;
@@ -48,6 +49,10 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
   const place = () => {
     scheduled = false;
     if (disposed) return;
+    if (destinationWaiting) {
+      destinationWaiting = false;
+      outerScroll.measureAfterLayout();
+    }
     const current = untrack(projection);
     // Projection facts are immutable. Status/title updates do not move rows;
     // append, prepend, split and registration affect only their own groups.
@@ -139,7 +144,10 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
   onCleanup(() => { disposed = true; elements.clear(); owners.clear(); reading.clear(); registrations.clear(); placed = undefined; });
   return {
     captureReading,
-    prepareDestination: () => !scheduled,
+    prepareDestination: () => {
+      if (scheduled) destinationWaiting = true;
+      return !scheduled;
+    },
     element: (key: string) => elements.get(key)?.node,
     register: (key: string, element: FlowerToolSequenceElement) => {
       elements.set(key, element);

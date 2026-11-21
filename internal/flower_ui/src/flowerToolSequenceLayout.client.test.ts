@@ -24,9 +24,10 @@ const project = (groups: FlowerToolSequence[]): FlowerToolSequenceProjection => 
 const fixture = (groups: FlowerToolSequence[]) => {
   const [projection, setProjection] = createSignal(project(groups));
   const transferReadingAnchor = vi.fn();
+  const measureAfterLayout = vi.fn();
   let dispose!: () => void;
   const layout = createRoot(stop => { dispose = stop; return createFlowerToolSequenceLayout(projection,
-    { transferReadingAnchor, measureAfterLayout: vi.fn() } as unknown as FlowerScrollTailController); });
+    { transferReadingAnchor, measureAfterLayout } as unknown as FlowerScrollTailController); });
   const elements = new Map<string, FlowerToolSequenceElement>();
   const removals = new Map<string, () => void>();
   const register = (key: string) => {
@@ -38,8 +39,20 @@ const fixture = (groups: FlowerToolSequence[]) => {
     return element;
   };
   for (const value of groups) for (const key of value.nodeKeys) register(key);
-  return { layout, elements, removals, register, dispose, transferReadingAnchor, projection, update: (values: FlowerToolSequence[]) => setProjection(project(values)) };
+  return { layout, elements, removals, register, dispose, transferReadingAnchor, measureAfterLayout, projection, update: (values: FlowerToolSequence[]) => setProjection(project(values)) };
 };
+
+it('wakes a waiting destination even when no registered row needs moving', async () => {
+  const value = fixture([]);
+  try {
+    await Promise.resolve();
+    value.register('standalone');
+    expect(value.layout.prepareDestination()).toBe(false);
+    await Promise.resolve();
+    expect(value.layout.prepareDestination()).toBe(true);
+    expect(value.measureAfterLayout).toHaveBeenCalledTimes(1);
+  } finally { value.dispose(); }
+});
 
 it('places only the arriving group after hundreds of unchanged groups', async () => {
   const groups = Array.from({ length: 600 }, (_, index) => group('group-' + index));
