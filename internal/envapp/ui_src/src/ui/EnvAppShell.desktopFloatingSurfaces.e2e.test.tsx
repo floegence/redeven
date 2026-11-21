@@ -878,7 +878,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
           host.querySelector<HTMLButtonElement>('[data-testid="activity-open-file-flower-launcher"]')!.click();
           await flushAsync();
           host.querySelector<HTMLButtonElement>('[data-testid="flower-turn-launcher-send"]')!.click();
-          await flushAsync();
+          await vi.waitFor(() => expect(host.querySelector('[data-testid="flower-turn-launcher"]')).toBeNull());
           expect(flowerLaunchTurnMock).toHaveBeenCalledWith(expect.objectContaining({
             context_action: expect.objectContaining({
               target: { target_id: 'current', locality: 'auto' },
@@ -891,7 +891,6 @@ describe('EnvAppShell desktop floating surfaces', () => {
             }),
           }));
           expect(window.sessionStorage.getItem('redeven_env_public_id')).toBe(scenario.displayID);
-          expect(host.querySelector('[data-testid="flower-turn-launcher"]')).toBeNull();
           expect(host.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('thread-launched');
         } finally { dispose(); }
       });
