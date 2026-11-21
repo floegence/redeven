@@ -1210,6 +1210,9 @@ describe('continuous history navigation', () => {
     const header = () => viewport.querySelector<HTMLElement>('[data-flower-turn-header="work-' + (count - 1) + '"]')!;
     const initialTop = header().getBoundingClientRect().top;
     const samples: { displacement: number; skeleton: boolean; missing: boolean }[] = [];
+    const wheelInputs: { delta: number; at: number; trusted: boolean }[] = [];
+    const recordWheel = (event: WheelEvent) => wheelInputs.push({ delta: event.deltaY, at: event.timeStamp, trusted: event.isTrusted });
+    if (repeated) viewport.addEventListener('wheel', recordWheel, { passive: true });
     let sampling = true;
     const sample = () => {
       samples.push({ displacement: header() ? header().getBoundingClientRect().top - initialTop : NaN, missing: !header(), skeleton: Boolean(viewport.querySelector('.flower-history-text-loading')) });
@@ -1217,16 +1220,17 @@ describe('continuous history navigation', () => {
     };
     requestAnimationFrame(sample);
     try {
-      const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+      const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number | number[]; preserveScroll: boolean }) => Promise<unknown> };
       if (ended) {
         viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -80, bubbles: true }));
         await waitFor(() => history.mock.calls.length > 1);
         viewport.dispatchEvent(new Event('scrollend'));
         pageHeld.resolve();
-      } else await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -80, preserveScroll: true });
+      } else await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: repeated ? [-80, -40] : -80, preserveScroll: true });
       if (repeated) {
         await waitFor(() => history.mock.calls.length > 1);
-        await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -40, preserveScroll: true });
+        await waitFor(() => wheelInputs.length >= 2);
+        expect(wheelInputs.filter(input => input.trusted).map(input => input.delta), JSON.stringify(wheelInputs)).toEqual([-80, -40]);
         pageHeld.resolve();
       }
       if (interrupt) {
@@ -1270,7 +1274,7 @@ describe('continuous history navigation', () => {
       expect([...viewport.querySelectorAll('.flower-turn-summary-button')].every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
       expect(editor.value).toBe('Preserve the next request');
       expect(document.activeElement).toBe(editor);
-    } finally { sampling = false; held.resolve(); pageHeld.resolve(); media.mockRestore(); }
+    } finally { viewport.removeEventListener('wheel', recordWheel); sampling = false; held.resolve(); pageHeld.resolve(); media.mockRestore(); }
   });
 
   it('bounds collapsed history reads to scroll demand, including input at an immovable edge', async () => {

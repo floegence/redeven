@@ -867,7 +867,7 @@ export default mergeConfig(viteConfig, defineConfig({
           request: Readonly<{
             regionSelector: string;
             targetSelector?: string;
-            deltaY: number;
+            deltaY: number | readonly number[];
             preserveScroll?: boolean;
           }>,
         ) => {
@@ -884,7 +884,9 @@ export default mergeConfig(viteConfig, defineConfig({
             if (!bounds) throw new Error('Wheel target has no visible bounds');
             await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
           } else await target.hover();
-          await page.mouse.wheel(0, request.deltaY);
+          for (const delta of typeof request.deltaY === 'number' ? [request.deltaY] : request.deltaY) {
+            await page.mouse.wheel(0, delta);
+          }
           await page.waitForTimeout(50);
           const after = await region.evaluate((element) => element.scrollTop);
           return { before, after };
