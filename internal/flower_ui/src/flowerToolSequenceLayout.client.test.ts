@@ -56,10 +56,12 @@ it('places only the arriving group after hundreds of unchanged groups', async ()
     expect(value.elements.get('group-0-child')!.node.parentNode).toBe(value.elements.get('group-0')!.body);
     parentReads.mockClear();
     const historyReads = vi.spyOn(value.projection().groups, Symbol.iterator);
+    const selectionReads = vi.spyOn(document, 'getSelection');
     value.register('standalone');
     await Promise.resolve();
     expect(parentReads.mock.calls.length).toBeLessThan(4);
     expect(historyReads).not.toHaveBeenCalled();
+    expect(selectionReads).not.toHaveBeenCalled();
   } finally { value.dispose(); }
 });
 

@@ -18,8 +18,9 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
   const owners = new Map<string, { key: string; element: FlowerToolSequenceElement }>();
   const registrations = new Set<string>();
   let placed: FlowerToolSequenceProjection | undefined;
-  const move = (parent: HTMLElement, node: HTMLElement, before: ChildNode | null) => {
+  const move = (parent: HTMLElement, node: HTMLElement, before: ChildNode | null, beforeMove?: () => void) => {
     if (node.parentNode === parent && node.nextSibling === before) return;
+    beforeMove?.();
     // Native movement retains embedded content and focus, but selection ranges
     // still need explicit restoration when a prepended group adopts old rows.
     const target = parent as HTMLElement & { moveBefore?: (node: Node, before: Node | null) => void };
@@ -71,19 +72,25 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
     }
     placed = current;
     if (!rows.size && !changed.size) return;
-    const selection = document.getSelection();
-    const ranges = selection && !selection.isCollapsed
-      ? Array.from({ length: selection.rangeCount }, (_, index) => {
+    let moved = false;
+    const ranges: { start: Node; startOffset: number; end: Node; endOffset: number }[] = [];
+    const captureSelection = () => {
+      if (moved) return;
+      moved = true;
+      const selection = document.getSelection();
+      if (!selection || selection.isCollapsed) return;
+      for (let index = 0; index < selection.rangeCount; index++) {
         const range = selection.getRangeAt(index);
-        return { start: range.startContainer, startOffset: range.startOffset, end: range.endContainer, endOffset: range.endOffset };
-      }) : [];
+        ranges.push({ start: range.startContainer, startOffset: range.startOffset, end: range.endContainer, endOffset: range.endOffset });
+      }
+    };
 
     // Restore independent rows before grouping; never nest a group in itself.
     for (const key of rows) {
       const element = elements.get(key);
       if (!element) continue;
       const member = current.members.get(key);
-      if (!member || member.first || !elements.has(member.group.nodeKeys[0])) move(element.slot, element.node, null);
+      if (!member || member.first || !elements.has(member.group.nodeKeys[0])) move(element.slot, element.node, null, captureSelection);
     }
     for (const key of changed) {
       const group = current.groups.get(key);
@@ -94,7 +101,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
       for (let index = group.nodeKeys.length - 1; index > 0; index--) {
         const element = elements.get(group.nodeKeys[index]);
         if (!element) continue;
-        move(first.body, element.node, next);
+        move(first.body, element.node, next, captureSelection);
         next = element.node;
       }
       owners.set(key, { key: group.nodeKeys[0], element: first });
@@ -106,18 +113,20 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
       if (saved.anchor?.isConnected) outerScroll.restoreReadingAnchor(saved.anchor, saved.top);
       reading.delete(key);
     }
-    const selectionChanged = ranges.length && selection && (selection.rangeCount !== ranges.length || ranges.some((saved, index) => {
-      const range = selection.getRangeAt(index);
+    if (!moved) return;
+    const currentSelection = ranges.length ? document.getSelection() : null;
+    const selectionChanged = currentSelection && (currentSelection.rangeCount !== ranges.length || ranges.some((saved, index) => {
+      const range = currentSelection.getRangeAt(index);
       return range.startContainer !== saved.start || range.startOffset !== saved.startOffset
         || range.endContainer !== saved.end || range.endOffset !== saved.endOffset;
     }));
-    if (selectionChanged && selection) {
-      selection.removeAllRanges();
+    if (selectionChanged && currentSelection) {
+      currentSelection.removeAllRanges();
       ranges.forEach(saved => {
         const range = document.createRange();
         range.setStart(saved.start, saved.startOffset);
         range.setEnd(saved.end, saved.endOffset);
-        selection.addRange(range);
+        currentSelection.addRange(range);
       });
     }
     outerScroll.measureAfterLayout();

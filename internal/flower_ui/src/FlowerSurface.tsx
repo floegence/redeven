@@ -261,6 +261,7 @@ import {
   threadSnapshotRevision,
   threadSettingsRevision,
   threadSummaryNeedsDetail,
+  type ThreadCache,
   type ThreadView,
   type ThreadObservation,
   type ThreadViewAcceptance,
@@ -890,7 +891,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // A preference save notifies every mounted surface. The originating surface
   // already has the authoritative response and must not reload its composer.
   let localPreferenceRefreshesPending = 0;
-	const [threadCache, setThreadCache] = createSignal(createThreadCache());
+	const [threadCache, publishThreadCache] = createSignal(createThreadCache());
+	const [selectedThreadID, publishSelectedThreadID] = createSignal('');
+	const [selectedThread, publishSelectedThread] = createSignal<FlowerThreadSnapshot | null>(null);
+	const setThreadCache = (update: ThreadCache | ((cache: ThreadCache) => ThreadCache)) => batch(() => {
+		const cache = typeof update === 'function' ? update(untrack(threadCache)) : update;
+		const id = cache.selectedId ?? '';
+		publishSelectedThreadID(id);
+		publishSelectedThread(cache.views.get(id)?.thread ?? null);
+		return publishThreadCache(cache);
+	});
   const outboxExpirationChanged = () => setOutboxRetryTick(tick => tick + 1);
   const [transportOutbox, setTransportOutbox] = createSignal(props.restoredTransportOutbox ?? createTransportOutbox({ onExpired: outboxExpirationChanged }));
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
@@ -975,7 +985,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		transportOutbox().dispose();
 	});
 	const threads = createMemo<readonly FlowerThreadSnapshot[]>((previous) => retainEqualValue(previous, [...threadCache().summaries.values()].filter(thread => !thread.tessiven_canvas_id)));
-	const selectedThreadID = createMemo(() => threadCache().selectedId ?? '');
   // The rail may acknowledge navigation before committing the expensive conversation projection.
   const [pendingThreadSelection, setPendingThreadSelection] = createSignal('');
   const activeThreadID = () => pendingThreadSelection() || selectedThreadID();
@@ -1747,11 +1756,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (pending && selectedThreadID() === pending.threadID) scheduleThreadSelectionContentPresented(pending.threadID);
   };
 
-	const selectedThread = createFlowerValueSubscription(() => {
-		const threadID = trimString(selectedThreadID());
-		if (!threadID) return null;
-		return threadCache().views.get(threadID)?.thread ?? null;
-	});
 	const selectedThreadSummary = createMemo(() => {
 		const threadID = trimString(selectedThreadID());
 		return threadID ? threadCache().summaries.get(threadID) : undefined;
