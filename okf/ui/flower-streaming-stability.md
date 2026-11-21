@@ -23,7 +23,7 @@ Mutation reads no geometry. Nested-tail/disclosure joins existing prepaint pass;
 
 ## Text/layout
 
-Fade new prose currentColor over 320 ms with 20 fixed CSS highlights, not DOM splits/style reads/per-frame writes. History/corrections/links/code/media retain ink. Bound 32 groups per owner and diff 8,192 chars/128 nodes per region; larger or unsupported immediate. Clear on hidden/reset/dispose/reduced-motion/forced-colors, settle on completion or hot drag/resize without losing selection.
+Fade new prose with its theme foreground over 320 ms with 20 fixed CSS highlights, not DOM splits/style reads/per-frame writes. Use the originating element's foreground token: highlight `currentColor` resolves against the highlight tree. History/corrections/links/code/media retain ink. Bound 32 groups per owner and diff 8,192 chars/128 nodes per region; larger or unsupported immediate. Clear on hidden/reset/dispose/reduced-motion/forced-colors, settle on completion or hot drag/resize without losing selection.
 
 Both hosts pin Lightning CSS 1.33.0 (1.32.0 warns on valid `::highlight()`); preserve all phases after optimization/minification, no warning suppression. `scripts/flower_streaming_css.test.mjs` checks both modes with installed plugins. Stage cold sealed bodies across reconnect then reveal final geometry. Dispose font listeners; bounded Unicode companion tail. Offscreen measured sections retain DOM/intrinsic height with `content-visibility:auto`; near/live/focused/selected explicitly visible. Intersection gates measurement, not paint: native jumps paint before callback. One prepaint correction owner.
 

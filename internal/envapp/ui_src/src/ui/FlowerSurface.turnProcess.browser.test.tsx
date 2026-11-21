@@ -1022,7 +1022,9 @@ describe('completed turn process disclosure', () => {
     const top = final.getBoundingClientRect().top;
     live.push({ ...current(true), items: [...content.map((item) => ({ ...item, live: false })), current(true).items!.at(-1)!] });
     await waitFor(() => summary(root)?.getAttribute('aria-expanded') === 'false');
-    await new Promise((resolve) => setTimeout(resolve, 240));
+    await waitFor(() => ['thinking', 'progress', 'tool'].every(id =>
+      messageRow(root, id).querySelector('.flower-turn-row-viewport')?.getAttribute('data-state') === 'closed'));
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     expect(Math.abs(final.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
     expect(message(root, 'final-a')).toBe(final);
   });

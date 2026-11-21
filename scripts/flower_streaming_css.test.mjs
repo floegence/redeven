@@ -25,10 +25,10 @@ for (const [host, manifest] of [
       const output = result.code.toString();
       assert.equal([...output.matchAll(/::highlight\(/gu)].length, rules.length);
       for (const [, phase, declarations] of rules) {
-        const expectedPercentage = Number(declarations.match(/currentColor\s+([\d.]+)%/u)[1]);
+        const expectedPercentage = Number(declarations.match(/\)\s+([\d.]+)%/u)[1]);
         const declaration = output.match(new RegExp(`::highlight\\(flower-stream-${phase}\\)\\s*\\{([^}]+)\\}`, 'u'))?.[1];
         assert.ok(declaration, `missing highlight phase ${phase}`);
-        const color = declaration.match(/color:\s*color-mix\(in srgb,\s*currentColor\s+([\d.]+)%,\s*transparent\)/u);
+        const color = declaration.match(/color:\s*color-mix\(in srgb,\s*var\(--foreground,\s*CanvasText\)\s+([\d.]+)%,\s*transparent\)/iu);
         assert.ok(color, `phase ${phase} must retain inherited text color and transparency`);
         assert.equal(Number(color[1]), expectedPercentage, `phase ${phase} must retain its fade percentage`);
       }

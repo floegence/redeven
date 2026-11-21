@@ -1057,12 +1057,15 @@ vi.mock('./utils/askFlowerPath', async (importOriginal) => ({
 }));
 vi.mock('./utils/windowNavigation', () => ({ reopenEnvironmentPage: vi.fn(), reloadCurrentPage: vi.fn() }));
 vi.mock('./services/desktopShellCommandPalette', () => ({ buildDesktopShellCommandPaletteEntries: () => [] }));
-vi.mock('./services/desktopShellBridge', () => ({
+vi.mock('./services/desktopShellBridge', async importOriginal => ({
+  ...await importOriginal<typeof import('./services/desktopShellBridge')>(),
   desktopShellBridgeAvailable: () => testDesktopBridge,
   desktopShellServiceCanvasWindowOpenAvailable: () => false,
+  desktopShellWebServiceWindowOpenAvailable: () => false,
   desktopShellExternalURLOpenAvailable: () => false,
   openExternalURLInDesktopShell: vi.fn(async () => null),
   openServiceCanvasWindowInDesktopShell: vi.fn(async () => null),
+  openWebServiceWindowInDesktopShell: vi.fn(async () => null),
   prepareDesktopBrowserWindow: vi.fn(async () => false),
   getRuntimeMaintenanceContextFromDesktopShell: vi.fn(async () => null),
   notifyRuntimeMaintenanceStartedInDesktopShell: vi.fn(),
@@ -1098,7 +1101,10 @@ vi.mock('./services/localAccessAuth', () => ({
   clearLocalAccessResumeToken: vi.fn(),
   writeLocalAccessResumeToken: vi.fn(),
 }));
-vi.mock('./services/sandboxWindowRegistry', () => ({ getSandboxWindowInfo: () => null }));
+vi.mock('./services/sandboxWindowRegistry', async importOriginal => ({
+  ...await importOriginal<typeof import('./services/sandboxWindowRegistry')>(),
+  getSandboxWindowInfo: () => null,
+}));
 vi.mock('./services/floeproxyContract', () => ({
   CODE_SPACE_ID_ENV_UI: 'env-ui',
   FLOE_APP_AGENT: 'agent',
@@ -1109,7 +1115,10 @@ vi.mock('./services/desktopTheme', () => ({
   desktopThemeBridge: () => ({ source: () => 'dark' }),
   toggleDesktopTheme: vi.fn(),
 }));
-vi.mock('./services/sandboxOrigins', () => ({ controlPlaneOriginFromSandboxLocation: () => 'https://console.example.com' }));
+vi.mock('./services/sandboxOrigins', async importOriginal => ({
+  ...await importOriginal<typeof import('./services/sandboxOrigins')>(),
+  controlPlaneOriginFromSandboxLocation: () => 'https://console.example.com',
+}));
 vi.mock('./security/localTransportSecurity', () => ({
   resolveLocalTransportSecurityPolicy: () => ({
     policy: true,
