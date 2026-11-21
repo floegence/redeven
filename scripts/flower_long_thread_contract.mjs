@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 
 // Fixed acceptance policy. The runner exposes no workload/threshold overrides.
 export const workload = Object.freeze({ historyTurns: 500, hz: 80, toolEvery: 60, initialBytes: 32768, warmupSeconds: 600, sampleSeconds: 12 });
+export async function offerDragInput(start, duration, offer, now, sleep) {
+  const period = 1000 / 60;
+  let slot = 1;
+  while (true) {
+    const target = Math.min(start + slot * period, start + duration);
+    const delay = target - now();
+    if (delay > 0) await sleep(Math.ceil(delay));
+    const elapsed = now() - start;
+    if (elapsed >= duration) return elapsed / 1000;
+    if (elapsed < slot * period) continue;
+    offer(elapsed);
+    slot = Math.max(slot + 1, Math.floor(elapsed / period) + 1);
+  }
+}
 export const fastTests = Object.freeze([
   'flowerSyncDiagnostics.client.test.ts', 'readingObservationRecovery.test.ts', 'liveTransport.test.ts', 'runtimeThreadRecord.test.ts', 'runtimeThreadRecord.client.test.ts', 'composer/flowerInputHistory.client.test.ts', 'runtimeCurrentView.stability.test.ts', 'flowerTimelineProjection.test.ts', 'flowerLiveFrameQueue.test.ts', 'threadCache.test.ts',
   'historySequenceCompletion.test.ts', 'historyBodyLoader.test.ts', 'historyBodyLayout.client.test.ts', 'historyWindowRetention.test.ts', 'historyReadingWindow.test.ts', 'historyReadingGeometry.client.test.ts', 'flowerTurnDisclosure.test.ts', 'flowerScrollTail.test.ts',

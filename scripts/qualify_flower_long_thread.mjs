@@ -8,7 +8,7 @@ import { tmpdir, cpus, platform, release } from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
-import { workload, distribution, presentedMouseLatency, evaluateLongThread, assertLongThread } from './flower_long_thread_contract.mjs';
+import { workload, distribution, presentedMouseLatency, evaluateLongThread, assertLongThread, offerDragInput } from './flower_long_thread_contract.mjs';
 import { collectDrag } from './flower_long_thread_collector.mjs';
 import { verifyFlowerRendered } from './qualify_flower_content.mjs';
 
@@ -126,22 +126,20 @@ await session.run(async () => {
     const inputErrors = [], pending = new Set();
     let sent = 0;
     const start = Date.now(), monotonicStart = performance.now();
-    const interval = setInterval(() => {
-      const phase = (performance.now() - monotonicStart) / 1000;
+    const offer = elapsed => {
+      const phase = elapsed / 1000;
       sent++;
       // Let Chromium timestamp input on its own monotonic clock. A Node wall
       // clock can drift past renderer processing and corrupt EventLatency spans.
       const request = cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + Math.sin(phase * 2) * 110, y: y + Math.sin(phase * 1.3) * 70, button: 'left', buttons: 1, pointerType: 'mouse' })
         .catch(error => inputErrors.push(String(error))).finally(() => pending.delete(request));
       pending.add(request);
-    }, 1000 / 60);
+    };
     let seconds;
     try {
-      const deadline = monotonicStart + workload.sampleSeconds * 1000;
-      while (performance.now() < deadline) await sleep(deadline - performance.now());
-      seconds = (performance.now() - monotonicStart) / 1000;
+      seconds = await offerDragInput(monotonicStart, workload.sampleSeconds * 1000, offer, () => performance.now(), sleep);
     }
-    finally { clearInterval(interval); await Promise.all(pending); }
+    finally { await Promise.all(pending); }
     const state = await page.evaluate(() => ({ hot: document.documentElement.getAttribute('data-floe-hot-interaction'), visible: document.visibilityState === 'visible',
       draftPreserved: document.querySelector('[aria-label="Preview draft"]')?.value === 'Keep the preview draft' && document.querySelector('.flower-composer textarea')?.value === 'Keep the Flower draft',
       nodes: document.querySelectorAll('*').length, ...window.__flowerLongThreadDrag.stop() }));

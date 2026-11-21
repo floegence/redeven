@@ -2,9 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
 import { readFileSync, existsSync } from 'node:fs';
-import { workload, evaluateLongThread, distribution, presentedMouseLatency, longThreadAffected, fastTests, browserTests } from './flower_long_thread_contract.mjs';
+import { workload, evaluateLongThread, distribution, presentedMouseLatency, longThreadAffected, fastTests, browserTests, offerDragInput } from './flower_long_thread_contract.mjs';
 import { affected, runGate } from './check_flower_long_thread.mjs';
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+test('offers native input on monotonic slots without timer drift or replaying missed moves', async () => {
+  for (const stall of [0, 200]) {
+    let time = 0, interrupted = false;
+    const sent = [];
+    await offerDragInput(0, 12000, elapsed => sent.push(elapsed), () => time, async delay => {
+      time += delay + 2;
+      if (!interrupted && time >= 4000) { time += stall; interrupted = true; }
+    });
+    assert.ok(time >= 12000);
+    assert.ok(sent.every((at, index) => at < 12000 && (!index || at - sent[index - 1] >= 14)));
+    assert.equal(sent.length, 719 - stall * 60 / 1000);
+  }
+});
 test('only the long-thread host isolates native input before showing its visible window', async () => {
   for (const isolated of [false, true]) {
     const calls = [], listeners = new Map(), startup = [];

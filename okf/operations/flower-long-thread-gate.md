@@ -37,6 +37,8 @@ Separately use `--visual-frames` for timestamped compositor JPEGs/geometry and i
 
 ## Responsiveness
 
+The input producer schedules moves against absolute 60 Hz monotonic slots so individual timer delays do not accumulate. Missed slots are skipped, not replayed; only actual CDP dispatches count toward the offered rate.
+
 Measure idle/early/late/repeat on one visible production UI with two PersistentFloatingWindows, >=12 monotonic seconds each, asserting both drafts. Cancel/release/blur/hiding invalidates samples. Nonfocusable Electron uses primary work-area origin/pointer isolation before show, retaining composition/CDP/DOM focus/interruption checks without native keyboard input. Read counters before press. One CDP session sends press/move/release without intervening backend calls; independent 60Hz producer never awaits dispatch. Require >=55 offered events/s, >=45 position commits/s and >=80% idle cadence. Budgets: drag P95<=75ms/work-minus-idle<=25ms; >=95% prose markers/P95<=250ms; frame P95<=25ms; reactive P95<=12ms/max50ms; no main-thread task>=100ms. Pair complete MOUSE_DRAGGED async spans by process/identity/scope to presentation, report coalesced/unpresented separately, require >=30 presented/s. rAF is no input proof. No profiling/screencast during timing or universal/photon claims.
 
 # Boundaries
