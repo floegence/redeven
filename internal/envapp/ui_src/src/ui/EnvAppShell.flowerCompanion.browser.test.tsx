@@ -1065,6 +1065,7 @@ vi.mock('./utils/askFlowerPath', async (importOriginal) => ({
 }));
 vi.mock('./utils/windowNavigation', () => ({ reopenEnvironmentPage: vi.fn(), reloadCurrentPage: vi.fn() }));
 vi.mock('./services/desktopShellCommandPalette', () => ({ buildDesktopShellCommandPaletteEntries: () => [] }));
+vi.mock('./services/webServiceOpening', () => ({ openWebServiceTarget: vi.fn(), requestAddressSession: vi.fn() }));
 vi.mock('./services/desktopShellBridge', async importOriginal => ({
   ...await importOriginal<typeof import('./services/desktopShellBridge')>(),
   desktopShellBridgeAvailable: () => testDesktopBridge,

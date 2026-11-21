@@ -48,6 +48,8 @@ describe('Flower streaming presentation stability', () => {
     // intersection callback. Its retained prose must already be paintable.
     expect(row.querySelector('p')!.checkVisibility({ contentVisibilityAuto: true })).toBe(true);
     await expect.poll(() => sections[0].dataset.flowerHistoryMounted).toBe('true');
+    viewport.scrollTo({ top: 0, behavior: 'instant' });
+    await expect.poll(() => viewport.scrollTop).toBe(0);
     const text = document.createTreeWalker(row.querySelector('p')!, NodeFilter.SHOW_TEXT).nextNode()!;
     const selection = document.getSelection()!;
     const range = document.createRange(); range.setStart(text, 0); range.setEnd(text, 7);
