@@ -322,7 +322,7 @@ import { threadNeedsFileActivityTargets } from './fileActivityTargets';
 import { mapFlowerActivityItem, mapFlowerGoal } from './flowerLiveMapper';
 import { createFlowerScrollTailController, type FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerHistoryRequest } from './contracts/flowerSurfaceContracts';
-import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, historyReadingSelection, historyReadingGaps, measureHistoryReadingHeights, historyGapRequest, historyReadingItemBytes, type HistoryReadingGap } from './historyReadingWindow';
+import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, historyReadingSelection, historyReadingGaps, measureHistoryGapAnchor, measureHistoryReadingHeights, historyGapRequest, historyReadingItemBytes, type HistoryReadingGap } from './historyReadingWindow';
 import { recoverHistoryRequest, recoverableHistoryRead } from './historyReadRecovery';
 import { createReadingObservationRecovery } from './readingObservationRecovery';
 import { basenameFromAbsolutePath, normalizeAbsolutePath } from './filePicker/path';
@@ -4145,26 +4145,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const item = threadCache().runtimeItem(tid, id); return item ? [item] : [];
     });
     const retained = child ? childReadingGaps() : mainReadingGaps();
-    const gapNodes = [...viewport?.querySelectorAll<HTMLElement>('[data-flower-history-gap]') ?? []];
-    const bounds = gapNodes.length ? viewport?.getBoundingClientRect() : undefined;
-    const gapNode = bounds && gapNodes.find(node => {
-      const box = node.getBoundingClientRect(); return box.top <= bounds.top && box.bottom >= bounds.bottom;
-    });
-    const virtualAnchor = gapNode && bounds ? (() => {
-      const first = Number(gapNode.dataset.flowerHistoryGapFirst), last = Number(gapNode.dataset.flowerHistoryGapLast);
-      const box = gapNode.getBoundingClientRect();
-      const ordinal = first + Math.floor((bounds.top - box.top) / box.height * (last - first));
-      const item = current.items?.find(item => item.ordinal === ordinal);
-      return item ? { id: item.id, top: box.top + (ordinal - first) / (last - first) * box.height } : undefined;
-    })() : undefined;
+    const priorGaps = retained.thread === tid ? retained.gaps : [];
+    const virtualAnchor = measureHistoryGapAnchor(viewport, priorGaps, current.items);
     const interruption = scroll.userInterruptionRevision();
     return (cache: ReturnType<typeof createThreadCache>) => {
       const next = cache.readingItemIDs(tid).flatMap(id => { const item = cache.runtimeItem(tid, id); return item ? [item] : []; });
       // receiveThreadDetail owns one batch: membership is accepted, but the
       // old rows remain mounted until this pre-publication measurement ends.
       const heights = measureHistoryReadingHeights(viewport, previous, next);
-      const gaps = historyReadingGaps(previous, next, retained.thread === tid ? retained.gaps : [], heights, current.window?.skipped_range, current.window?.sequence_gaps);
-      (child ? setChildReadingGaps : setMainReadingGaps)({ thread: tid, gaps });
+      const gaps = historyReadingGaps(previous, next, priorGaps, heights, current.window?.skipped_range, current.window?.sequence_gaps);
+      (child ? setChildReadingGaps : setMainReadingGaps)(value => retainEqualValue(value, { thread: tid, gaps }));
       if (virtualAnchor) queueMicrotask(() => {
         if (interruption !== scroll.userInterruptionRevision() || viewport !== scroll.viewport()) return;
         const row = [...viewport!.querySelectorAll<HTMLElement>('[data-flower-row-message-id]')].find(node => node.dataset.flowerRowMessageId === virtualAnchor.id);

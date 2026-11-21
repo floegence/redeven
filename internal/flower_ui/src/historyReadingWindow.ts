@@ -113,6 +113,19 @@ export type HistoryReadingGap = Readonly<{ beforeID: string; afterID: string; fi
 }>;
 type Member = Readonly<{ id: string; ordinal: number }>;
 
+export function measureHistoryGapAnchor(viewport: HTMLElement | undefined, gaps: readonly HistoryReadingGap[], items: readonly Member[] | undefined) {
+  if (!viewport || !gaps.length || !items?.length) return;
+  const bounds = viewport.getBoundingClientRect();
+  for (const node of viewport.querySelectorAll<HTMLElement>('[data-flower-history-gap]')) {
+    const box = node.getBoundingClientRect();
+    if (box.height <= 0 || box.top > bounds.top || box.bottom < bounds.bottom) continue;
+    const first = Number(node.dataset.flowerHistoryGapFirst), last = Number(node.dataset.flowerHistoryGapLast);
+    const ordinal = first + Math.floor((bounds.top - box.top) / box.height * (last - first));
+    const item = items.find(item => item.ordinal === ordinal);
+    return item ? { id: item.id, top: box.top + (ordinal - first) / (last - first) * box.height } : undefined;
+  }
+}
+
 // Measure the space represented by rows before installing new membership.
 export function measureHistoryReadingHeights(viewport: HTMLElement | undefined, previous: readonly Member[], next: readonly Member[]): ReadonlyMap<string, number> {
   const heights = new Map<string, number>();
