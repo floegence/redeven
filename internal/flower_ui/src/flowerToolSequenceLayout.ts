@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import type { FlowerScrollTailController } from './flowerScrollTail';
+import { hasSelectedRange } from './flowerSelection';
 import type { FlowerToolSequenceProjection } from './flowerToolSequences';
 
 export type FlowerToolSequenceElement = Readonly<{
@@ -83,7 +84,7 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
       if (moved) return;
       moved = true;
       const selection = document.getSelection();
-      if (!selection || selection.isCollapsed) return;
+      if (!hasSelectedRange(selection)) return;
       for (let index = 0; index < selection.rangeCount; index++) {
         const range = selection.getRangeAt(index);
         ranges.push({ start: range.startContainer, startOffset: range.startOffset, end: range.endContainer, endOffset: range.endOffset });

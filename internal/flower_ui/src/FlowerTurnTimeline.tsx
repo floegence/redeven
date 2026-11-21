@@ -1,4 +1,5 @@
 import { FlowerTurnHeader } from './FlowerTurnHeader';
+import { hasSelectedRange } from './flowerSelection';
 import { createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerSequenceSubscriptions, createFlowerProcessSubscriptions } from './flowerPresentationSubscriptions';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -53,7 +54,7 @@ function HistorySection(props: Readonly<{ entries: readonly FlowerTimelineEntry[
   let measuredWidth = 0;
   const protectedContent = () => {
     const selection = document.getSelection();
-    return shell.contains(document.activeElement) || Boolean(selection && !selection.isCollapsed
+    return shell.contains(document.activeElement) || Boolean(hasSelectedRange(selection)
       && Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(shell)));
   };
   const live = () => props.entries.some(entry => entry.type === 'message' && entry.message.live)
@@ -165,7 +166,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         if (button.matches('.flower-activity-inline-button') && button.getAttribute('data-flower-manual-open') !== 'true') continue;
         return true;
       }
-      if (selection && !selection.isCollapsed) {
+      if (hasSelectedRange(selection)) {
         for (let i = 0; i < selection.rangeCount; i += 1) {
           if (selection.getRangeAt(i).intersectsNode(row)) return true;
         }

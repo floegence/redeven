@@ -4,6 +4,7 @@ import type { FlowerParentEvent, FlowerParentEventPage, FlowerParentEventQuery }
 import type { FlowerSubagentsCopy } from './copy';
 import { SubagentAvatar } from './SubagentAvatar';
 import { HistoryReadPending } from './FlowerHistoryLoading';
+import { hasSelectedRange } from './flowerSelection';
 import { validateParentEventPage } from './parentEventPage';
 import { createActivityReadQueue } from './activityReadQueue';
 import { FlowerReadDeadlineError, withFlowerReadDeadline } from './requestDeadline';
@@ -130,7 +131,7 @@ export function createParentEventReading(props: Readonly<{
       const rect = row.getBoundingClientRect();
       return bounds && rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom
         || row.contains(document.activeElement)
-        || Boolean(selection && !selection.isCollapsed && Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(row)));
+        || Boolean(hasSelectedRange(selection) && Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(row)));
     }).map(row => row.dataset.parentEvent!);
   };
   const preserve = (change: () => void) => {

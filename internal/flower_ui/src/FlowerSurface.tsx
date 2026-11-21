@@ -1,5 +1,6 @@
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
+import { hasSelectedRange } from './flowerSelection';
 import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/flowerPathPickerMenu';
 import { FlowerGlobalRules } from './settings/FlowerGlobalRules';
 import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory } from './contracts/flowerSurfaceContracts';
@@ -4679,7 +4680,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom
         || element.contains(deepActiveElement(document))
         || element.querySelector('[data-flower-message-editing]') !== null
-        || Boolean(selection && !selection.isCollapsed && Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(element)));
+        || Boolean(hasSelectedRange(selection) && Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(element)));
     }).map(element => element.dataset.flowerMessageId!).filter(Boolean);
   };
   const readingSelection = (tid: string, page: readonly import('./contracts/flowerSurfaceContracts').FlowerRuntimeCurrentItem[], direction: 'before' | 'after', scroll: FlowerScrollTailController) => {

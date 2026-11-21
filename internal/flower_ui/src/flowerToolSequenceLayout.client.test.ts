@@ -60,10 +60,12 @@ it('places only the arriving group after hundreds of unchanged groups', async ()
   try {
     await Promise.resolve();
     const parentReads = vi.spyOn(Node.prototype, 'parentNode', 'get');
+    const selectionGeometry = vi.spyOn(Selection.prototype, 'isCollapsed', 'get');
     const arrived = group('arrived');
     value.update([...groups, arrived]);
     for (const key of arrived.nodeKeys) value.register(key);
     await Promise.resolve();
+    expect(selectionGeometry).not.toHaveBeenCalled();
     expect(parentReads.mock.calls.length).toBeLessThan(16);
     expect(value.elements.get('arrived-child')!.node.parentNode).toBe(value.elements.get('arrived')!.body);
     expect(value.elements.get('group-0-child')!.node.parentNode).toBe(value.elements.get('group-0')!.body);

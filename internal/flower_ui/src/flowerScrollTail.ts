@@ -1,4 +1,5 @@
 import { createSignal, type Accessor } from 'solid-js';
+import { hasSelectedRange } from './flowerSelection';
 
 export const FLOWER_TRANSCRIPT_NEAR_BOTTOM_THRESHOLD_PX = 96;
 export const FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS = 220;
@@ -728,7 +729,7 @@ export function createFlowerScrollTailController(
     const onSelectionChange = () => {
       if (!options.smoothContentGrowth || !followingLatest()) return;
       const selection = document.getSelection();
-      if (!selection || selection.isCollapsed || !node?.contains(selection.anchorNode) && !node?.contains(selection.focusNode)) return;
+      if (!hasSelectedRange(selection) || !node?.contains(selection.anchorNode) && !node?.contains(selection.focusNode)) return;
       clearHistoryWheel();
       stopFollowing();
       const current = gesture();
