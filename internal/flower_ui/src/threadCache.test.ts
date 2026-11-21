@@ -109,6 +109,19 @@ describe('ThreadCache', () => {
     expect(confirmed.applyReadStatus('a', { ...status, snapshot: { activity_revision: 10 } })).toBe(confirmed);
   });
 
+  it('publishes viewer receipts only when activity or confirmation advances', () => {
+    const initial = receive(createThreadCache(), view('a', 7, 'body seven'));
+    const receipt = (activity: number, seen: number) => ({ is_unread: activity > seen,
+      snapshot: { activity_revision: activity }, read_state: { last_seen_activity_revision: seen } });
+    const unread = initial.applyReadStatus('a', receipt(9, 7));
+    expect(unread.summaries.get('a')?.read_status).toEqual(receipt(9, 7));
+    expect(unread.applyReadStatus('a', receipt(8, 6)) === unread).toBe(true);
+    const confirmed = unread.applyReadStatus('a', receipt(9, 9));
+    expect(confirmed.summaries.get('a')?.read_status).toEqual(receipt(9, 9));
+    expect(confirmed.applyReadStatus('a', receipt(9, 9)) === confirmed).toBe(true);
+    expect(confirmed.views.get('a')?.contentRevision).toBe(7);
+  });
+
   it('keeps shared activity independent of interleaved window confirmations', () => {
     let cache = receive(createThreadCache(), view('a', 7, 'body seven'));
     const { read_status: _readStatus, ...shared } = thread('a', 12, 'shared');

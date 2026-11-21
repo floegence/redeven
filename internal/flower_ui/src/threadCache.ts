@@ -620,7 +620,7 @@ function createCache(
       if (current.read_status.snapshot.activity_revision >= status.snapshot.activity_revision
         && current.read_status.read_state.last_seen_activity_revision >= status.read_state.last_seen_activity_revision) return this;
       const next = new Map(summaries);
-      next.set(id, receiveSummary(current, { ...current, read_status: status }));
+      next.set(id, { ...current, read_status: mergeThreadReadStatus(current.read_status, status, current.updated_at_ms) });
       return createCache(selectedId, next, views, clock + 1, reads, retainedIDs);
     },
     evict(id) {
