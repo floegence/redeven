@@ -3601,7 +3601,7 @@ describe('EnvPortForwardsPage', () => {
 
     await waitForAssertion(() => {
       expect(localApiMocks.fetchLocalApiJSON).toHaveBeenCalledWith('/_redeven_proxy/api/forward-sessions', {
-        method: 'POST',
+        method: 'POST', headers: undefined, sessionBound: true,
         body: JSON.stringify({ target: '3000/docs?tab=api' }),
       });
       expect(assign).toHaveBeenCalledWith('https://localhost/pf/temporary-1/docs?tab=api');

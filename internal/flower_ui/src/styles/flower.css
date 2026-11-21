@@ -5477,6 +5477,12 @@ button.flower-composer-context-source:focus-visible,
   color: inherit;
 }
 
+button.flower-chat-md-link {
+  display: inline;
+  max-width: 100%;
+  text-align: inherit;
+}
+
 .flower-message-bubble-assistant .flower-chat-md-link {
   font-weight: 400;
   text-decoration-thickness: 1px;

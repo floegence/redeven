@@ -15599,7 +15599,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-20",
         "tags": [
           "architecture",
           "desktop",
@@ -15610,15 +15610,15 @@
         "title": "Web service browser routing and authorization",
         "type": "Runtime Contract"
       },
-      "body_length": 3223,
+      "body_length": 3741,
       "summary": "Registry access mode selects protected unified proxy or Desktop loopback; current Environment/forward authority governs every handoff. Backend normalization accepts `3000`, `:3000` and absolute/scheme-less HTTP(S) with exact `localhost`, numeric `127.0.0.0/8` or `::1`. Renderer checks are feedback only.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Browser sessions\n- Browser Local UI unified access uses `/pf/\u003cforward_id\u003e/...`; remote sessions use authorized `pf-\u003cforward_id\u003e` origin and one-time entry. [Loopback access](#desktop-loopback) and [Desktop windows](../desktop/web-service-browser-window.md) own Desktop presentation.\n- [Operation progress](managed-service-operation-progress.md) owns per-service feedback. Managed services open through their verified `open-session` result.\n\n## System browser authorization\n- Only private-bridge-header admission can mint entries. Memory-only entries cap at 128; remove expired then evict oldest. Loopback HTTP cookies intentionally omit Secure and contain independent random session authority.\n- One session per bridge authority/forward expires after 12 hours or shutdown. Memory-only sessions cap at 256 with the same cleanup policy.\n- Existing root-mounted forwarding preserves root-relative resources, app-owned `/pf/*`, same-protocol/port redirects, queries, fragments and WebSockets. No new routing rule is added.\n- Desktop derives relative paths only from that exact private origin. Local compatibility disables browser handoff and cannot switch mode.\n\n## Desktop loopback\n- Persisted `port_forwards.access_mode` alone selects mode. System browsers cannot receive Electron credentials, private `pf-*` substitutions or newly minted unified sessions.\n- Bind only `127.0.0.1:0`. Native/placement bridges use canonical numeric-loopback plus exact `/pf/\u003cforward_id\u003e/`; remote routes retain their authorized `pf-*` authority. Keep streaming/oversized replies streaming, not buffered for optional rewriting.\n- Each gateway has an independent random credential. [Managed opening](managed-web-service-opening.md) owns explicit reprepare; failed authentication cannot change mode or dial directly.",
-          "char_count": 1796
+          "body": "## Browser sessions\n- Flower assistant answers in Env App open explicit HTTP(S) loopback links through the same address-session transaction as Web Services. Opening requires current Environment execution permission and user activation; it does not save a service or restart its process. Copy retains the original address. Historical messages need no rewrite. Desktop uses the protected service window; browsers reserve a popup before admission and never navigate to the raw service address. An Environment change fences pending handoffs.\n- Browser Local UI unified access uses `/pf/\u003cforward_id\u003e/...`; remote sessions use authorized `pf-\u003cforward_id\u003e` origin and one-time entry. [Loopback access](#desktop-loopback) and [Desktop windows](../desktop/web-service-browser-window.md) own Desktop presentation.\n- [Operation progress](managed-service-operation-progress.md) owns per-service feedback. Managed services open through their verified `open-session` result.\n\n## System browser authorization\n- Only private-bridge-header admission can mint entries. Memory-only entries cap at 128; remove expired then evict oldest. Loopback HTTP cookies intentionally omit Secure and contain independent random session authority.\n- One session per bridge authority/forward expires after 12 hours or shutdown. Memory-only sessions cap at 256 with the same cleanup policy.\n- Existing root-mounted forwarding preserves root-relative resources, app-owned `/pf/*`, same-protocol/port redirects, queries, fragments and WebSockets. No new routing rule is added.\n- Desktop derives relative paths only from that exact private origin. Local compatibility disables browser handoff and cannot switch mode.\n\n## Desktop loopback\n- Persisted `port_forwards.access_mode` alone selects mode. System browsers cannot receive Electron credentials, private `pf-*` substitutions or newly minted unified sessions.\n- Bind only `127.0.0.1:0`. Native/placement bridges use canonical numeric-loopback plus exact `/pf/\u003cforward_id\u003e/`; remote routes retain their authorized `pf-*` authority. Keep streaming/oversized replies streaming, not buffered for optional rewriting.\n- Each gateway has an independent random credential. [Managed opening](managed-web-service-opening.md) owns explicit reprepare; failed authentication cannot change mode or dial directly.",
+          "char_count": 2314
         },
         {
           "id": "boundaries",
@@ -25889,5 +25889,5 @@
       ]
     }
   ],
-  "source_sha256": "1c19e43d6129829266599505a035993096034335c83574f53d051ad678a5bbcc"
+  "source_sha256": "15d120d968e35a9adccd3093c7031b60f608922875c2bcd2a24840560a5077ee"
 }

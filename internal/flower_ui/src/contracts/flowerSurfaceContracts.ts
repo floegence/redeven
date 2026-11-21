@@ -1852,6 +1852,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   loadMessageAttachment?: (input: Readonly<{ url: string; signal: AbortSignal }>) => Promise<Blob>;
   openMessageFile?: (input: Readonly<{ path: string; action: 'preview' | 'reveal'; kind?: 'file' | 'directory'; signal?: AbortSignal }>) => Promise<void>;
   openMessageURL?: (input: Readonly<{ url: string; signal: AbortSignal }>) => Promise<void>;
+  messageLink?: Readonly<{ matches: (href: string) => boolean; open: (href: string) => Promise<void>; openLabel: string; copyLabel: string }>;
   loadMessageFile?: (input: Readonly<{ path: string; signal: AbortSignal }>) => Promise<Blob>;
   computerFrameRate?: Readonly<{ read: () => number; write: (fps: number) => void; subscribe?: (listener: (fps: number) => void) => () => void }>;
   inputComputerControl?: (input: FlowerComputerUserInput) => Promise<void>;

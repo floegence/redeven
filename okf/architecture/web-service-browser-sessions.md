@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Web service browser routing and authorization
 tags: [architecture, desktop, port-forward, security, ui]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -12,6 +12,7 @@ Registry access mode selects protected unified proxy or Desktop loopback; curren
 # Contract
 
 ## Browser sessions
+- Flower assistant answers in Env App open explicit HTTP(S) loopback links through the same address-session transaction as Web Services. Opening requires current Environment execution permission and user activation; it does not save a service or restart its process. Copy retains the original address. Historical messages need no rewrite. Desktop uses the protected service window; browsers reserve a popup before admission and never navigate to the raw service address. An Environment change fences pending handoffs.
 - Browser Local UI unified access uses `/pf/<forward_id>/...`; remote sessions use authorized `pf-<forward_id>` origin and one-time entry. [Loopback access](#desktop-loopback) and [Desktop windows](../desktop/web-service-browser-window.md) own Desktop presentation.
 - [Operation progress](managed-service-operation-progress.md) owns per-service feedback. Managed services open through their verified `open-session` result.
 

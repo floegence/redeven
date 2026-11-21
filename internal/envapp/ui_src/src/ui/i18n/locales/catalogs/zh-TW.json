@@ -4004,6 +4004,7 @@
       "delete": "刪除",
       "cancel": "取消",
       "openServiceTooltip": "開啟服務",
+      "openEnvironmentService": "在目前環境的 Web 服務中開啟",
       "editServiceTooltip": "編輯服務資訊",
       "deleteServiceTooltip": "刪除服務"
     },

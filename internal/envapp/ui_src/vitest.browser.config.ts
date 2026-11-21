@@ -129,6 +129,25 @@ export default mergeConfig(viteConfig, defineConfig({
         ? { port: configuredBrowserPort }
         : undefined,
       commands: {
+        verifyFlowerServicePopup: async ({ page }) => {
+          const frame = await frameForSelector(page, '[data-flower-message-link]');
+          const link = frame.getByRole('link', { name: 'Service preview' });
+          const raw = await link.getAttribute('data-flower-message-link');
+          if (!raw) throw new Error('Missing service URL');
+          const direct = new URL(raw).origin + '/**';
+          const forwarded = '**/pf/flower-link-test/**';
+          const context = page.context();
+          let directRequests = 0;
+          await context.route(direct, route => { directRequests++; return route.fulfill({ contentType: 'text/plain', body: 'Reader workstation' }); });
+          await context.route(forwarded, route => route.fulfill({ contentType: 'text/plain', body: 'Flower environment' }));
+          try {
+            const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+            try {
+              await popup.waitForURL('**/pf/flower-link-test/docs?view=one#intro');
+              return { content: await popup.locator('body').innerText(), directRequests };
+            } finally { await popup.close(); }
+          } finally { await context.unroute(direct); await context.unroute(forwarded); }
+        },
         movePluginLauncherPointer: async ({ page }, points: readonly { x: number; y: number }[]) => {
           const frame = await frameForSelector(page, '[data-test-plugin-trigger]');
           const frameElement = await frame.frameElement();

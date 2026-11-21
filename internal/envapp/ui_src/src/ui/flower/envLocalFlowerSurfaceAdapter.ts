@@ -115,6 +115,7 @@ type EnvLocalFlowerSurfaceAdapterOptions = Readonly<{
   openMessageFile?: FlowerSurfaceAdapter['openMessageFile'];
   fileNavigation?: (defaults: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>) => Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>;
   openMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
+  messageLink?: FlowerSurfaceAdapter['messageLink'];
   openCanonicalReferenceTarget?: (target: FlowerCanonicalReferenceNavigationTarget) => Promise<void>;
   openLinkedFilePreview?: FlowerSurfaceAdapter['openLinkedFilePreview'];
   openWorkingDirectoryInFileBrowser?: FlowerSurfaceAdapter['openWorkingDirectoryInFileBrowser'];
@@ -1046,6 +1047,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     get missingThreadID() { return copy.missingThreadID; },
     get failedToCreateThread() { return copy.failedToCreateChat; },
     ...(options.openMessageURL ? { openMessageURL: options.openMessageURL } : {}),
+    messageLink: options.messageLink,
     resolveCanonicalReference,
     ...(openCanonicalReference ? { openCanonicalReference } : {}),
     ...(options.openLinkedFilePreview ? { openLinkedFilePreview: options.openLinkedFilePreview } : {}),

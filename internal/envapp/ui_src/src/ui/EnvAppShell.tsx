@@ -3219,6 +3219,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   const createFlowerTurnLauncherAdapter = async (lifetime?: { signal: AbortSignal; isAvailable: () => boolean }) => {
     const { createEnvLocalFlowerSurfaceAdapter } = await import('./flower/envLocalFlowerSurfaceAdapter');
+    const { createFlowerServiceLink } = await import('./flower/flowerServiceLink');
     const browserTransferScope = flowerScopeKey();
     return createEnvLocalFlowerSurfaceAdapter({
       downloadManager,
@@ -3249,6 +3250,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       revealHostApplication,
       openMessageFile: openFlowerMessageFile,
       openMessageURL: openFlowerMessageURL,
+      messageLink: createFlowerServiceLink(i18n, flowerScopeKey, () => resourceCacheAccess().generation, () => resourceCacheAccess().phase === 'ready' && Boolean(env()?.permissions?.can_execute), lifetime?.signal),
       openCanonicalReferenceTarget: openFlowerCanonicalReferenceTarget,
       openLinkedFilePreview: openFlowerLinkedFilePreview,
       openLinkedDirectoryBrowser: openFlowerLinkedDirectoryBrowser,

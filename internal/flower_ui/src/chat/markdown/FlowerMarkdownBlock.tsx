@@ -5,7 +5,7 @@ import type { Component, JSX } from 'solid-js';
 import { render } from 'solid-js/web';
 import { createMarkdownParser, isClosedMarkdownFence } from '@floegence/floe-webapp-core/markdown';
 import { cn } from '@floegence/floe-webapp-core';
-import { Check, Copy } from '@floegence/floe-webapp-core/icons';
+import { Check, Copy, ExternalLink } from '@floegence/floe-webapp-core/icons';
 import { enhanceCodeBlock } from '@floegence/floe-webapp-core/code-highlight';
 import { MarkdownMedia, readMarkdownMediaPlaceholder, type MarkdownMediaLabels, type MarkdownMediaProps } from '@floegence/floe-webapp-core/chat';
 import { markdownMediaKind } from '@floegence/floe-webapp-core/chat-media';
@@ -17,7 +17,8 @@ import { createIncrementalMarkdownDOM } from './incrementalMarkdownDOM';
 import { createIncrementalCitations } from './incrementalCitations';
 import { enhanceFlowerSourceIcons, type FlowerSourceIconResolver } from './flowerSourceIcons';
 import { parseFlowerSourceFence, renderFlowerSourceCards } from './flowerSourceCards';
-import type { FlowerCitationSource, FlowerMessageTextSource } from '../../contracts/flowerSurfaceContracts';
+import type { FlowerCitationSource, FlowerMessageTextSource, FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
+import { FlowerContextMenu } from '../../FlowerContextMenu';
 import {
   decorateFlowerMarkdownCodeBlocks,
   flowerMarkdownCodeTextForCopyButton,
@@ -42,6 +43,7 @@ export interface FlowerMarkdownBlockProps {
   resolveSourceIcon?: FlowerSourceIconResolver;
   resolveMedia?: MarkdownMediaProps['resolve'];
   onOpenMediaLink?: MarkdownMediaProps['onOpenLink'];
+  messageLink?: FlowerSurfaceAdapter['messageLink'];
   onOpenMediaLinkError?: (error: unknown) => void;
   class?: string;
 }
@@ -55,6 +57,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   });
   marked.use({ renderer: createFlowerMarkdownRenderer({
     media: props.mediaEnabled === true,
+    get messageLink() { return props.messageLink; },
     get htmlPreviews() { return props.htmlPreviews; },
     diagrams: !!props.diagramLabels,
     sourceFence: token => {
@@ -69,6 +72,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     sources: () => props.sources ?? [], unavailable: () => props.citationLabels?.unavailable ?? '', streaming: () => props.streaming === true,
   });
   const [remainingSourcesHTML, setRemainingSourcesHTML] = createSignal('');
+  const [linkMenu, setLinkMenu] = createSignal<{ button: HTMLButtonElement; x: number; y: number }>();
   let contentRef!: HTMLDivElement;
   let sourcesRef!: HTMLDivElement;
   let rootRef: HTMLDivElement | undefined;
@@ -118,9 +122,31 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     };
   };
 
+  const linkButton = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLButtonElement>('button[data-flower-message-link]') : null;
+  const openMessageLink = (button: HTMLButtonElement) => {
+    const href = button.dataset.flowerMessageLink;
+    if (!href || !rootRef?.contains(button) || !props.messageLink?.matches(href) || button.ariaBusy === 'true') return;
+    button.ariaBusy = 'true';
+    void props.messageLink.open(href).catch(error => props.onOpenMediaLinkError?.(error)).finally(() => button.removeAttribute('aria-busy'));
+  };
+  const showLinkMenu = (event: MouseEvent | KeyboardEvent) => {
+    const button = linkButton(event.target);
+    if (!button || !props.messageLink) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = button.getBoundingClientRect();
+    const pointer = event instanceof MouseEvent && (event.clientX !== 0 || event.clientY !== 0);
+    setLinkMenu({ button, x: pointer ? event.clientX : bounds.left, y: pointer ? event.clientY : bounds.bottom });
+  };
+  const closeLinkMenu = (restore = true) => {
+    if (restore) linkMenu()?.button.focus({ preventScroll: true });
+    setLinkMenu(undefined);
+  };
   const handleClick = (event: MouseEvent) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const service = linkButton(target);
+    if (service) { event.preventDefault(); event.stopPropagation(); openMessageLink(service); return; }
     const toggle = target.closest<HTMLButtonElement>('button.flower-chat-source-toggle');
     if (toggle && rootRef?.contains(toggle)) {
       const list = toggle.closest('.flower-chat-source-list')?.querySelector<HTMLOListElement>('.flower-chat-source-grid');
@@ -281,7 +307,13 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   };
 
   return (
-    <div ref={(node) => { rootRef = node; }} class={cn('flower-chat-md-block', props.class)} onClick={handleClick}>
+    <div ref={(node) => { rootRef = node; }} class={cn('flower-chat-md-block', props.class)} onClick={handleClick}
+      onAuxClick={event => { if (event.button === 1 && linkButton(event.target)) handleClick(event); }} onContextMenu={showLinkMenu}
+      onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) showLinkMenu(event); }}>
+      <Show when={linkMenu()}>{menu => <FlowerContextMenu x={menu().x} y={menu().y} label={props.messageLink!.openLabel} resolveRestore={() => menu().button} onClose={closeLinkMenu}>
+        <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => { const button = menu().button; closeLinkMenu(); openMessageLink(button); }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{props.messageLink!.openLabel}</button>
+        <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => { const href = menu().button.dataset.flowerMessageLink!; closeLinkMenu(); void writeTextToClipboard(href).catch(error => props.onOpenMediaLinkError?.(error)); }}><Copy class="h-3.5 w-3.5" aria-hidden="true" />{props.messageLink!.copyLabel}</button>
+      </FlowerContextMenu>}</Show>
       <div ref={contentRef} class="flower-chat-md-content" />
       {props.footer}
       <div ref={sourcesRef} class="flower-chat-md-authored-sources" />

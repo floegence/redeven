@@ -27,7 +27,8 @@ import {
 } from '@floegence/floe-webapp-core/ui';
 import { WebServicesHeader, WebServicesListSkeleton } from './WebServicesPresentation';
 import { createManagedServiceSession } from '../services/managedServiceSession';
-import { openWebServiceRoute, resolveWebServiceOpenRoute } from '../services/webServiceWindows';
+import { openWebServiceTarget, requestAddressSession, type ForwardSession } from '../services/webServiceOpening';
+import { parseSupportedWebServiceTarget } from '../services/webServiceAddress';
 export { resolveWebServiceOpenRoute, type WebServiceOpenRoute } from '../services/webServiceWindows';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
 import { createManagedServiceUpdatePreparation } from './managedServiceUpdatePreparation';
@@ -44,12 +45,6 @@ import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 import { ManagedServiceManagementDrawer, managementStatusKey, managementProblemKey, type ManagementAction, type ManagementRequest } from './ManagedServiceManagementDrawer';
 import { EnvAppDrawer } from '../primitives/EnvAppDrawer';
 
-import {
-  getLocalRuntime,
-} from '../services/controlplaneApi';
-import {
-  readDesktopSessionContextSnapshot,
-} from '../services/desktopSessionContext';
 import { fetchLocalApiJSON, LocalApiError } from '../services/localApi';
 import { readUIStorageJSON, removeUIStorageItem } from '../services/uiStorage';
 import { requestContainerResourceNavigation } from '../services/containerResourceNavigation';
@@ -115,13 +110,6 @@ export type PortForward = Readonly<{
   last_opened_at_unix_ms: number;
   access_mode?: WebServiceAccessMode;
   health: Health;
-}>;
-
-type ForwardSession = Readonly<{
-  forward: PortForward;
-  app_path: string;
-  ephemeral: boolean;
-  managed_entrance?: ManagedWebEntranceContext;
 }>;
 
 type ForwardMetadataTarget = Readonly<
@@ -656,28 +644,6 @@ function fmtTime(ms: number, i18n: WebServicesI18n): string {
 
 function compact(value: unknown): string { return String(value ?? '').trim(); }
 
-function parseSupportedWebServiceTarget(raw: string): URL | null {
-  const trimmed = compact(raw);
-  if (!trimmed) return null;
-  const portMatch = trimmed.match(/^(\d{1,5})([/?#].*)?$/u);
-  const shorthand = portMatch ? `localhost:${portMatch[1]}${portMatch[2] ?? ''}` : trimmed.startsWith(':') ? `localhost${trimmed}` : trimmed;
-  const candidate = shorthand.includes('://') ? shorthand : `http://${shorthand}`;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(candidate);
-  } catch {
-    return null;
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-  if (parsed.username || parsed.password) return null;
-  if (!isLoopbackHostname(parsed.hostname)) return null;
-  const port = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
-  if (!Number.isInteger(port) || port <= 0 || port > 65535) return null;
-  return parsed;
-}
-
 export function isSupportedWebServiceTarget(raw: string): boolean {
   return parseSupportedWebServiceTarget(raw) !== null;
 }
@@ -685,19 +651,6 @@ export function isSupportedWebServiceTarget(raw: string): boolean {
 function forwardDefaultURL(forward: PortForward): string {
   const path = forward.default_app_path || '/';
   return path === '/' ? forward.target_url : new URL(path, forward.target_url).toString();
-}
-
-function normalizedHostname(hostname: string): string {
-  return compact(hostname).toLowerCase().replace(/^\[/u, '').replace(/\]$/u, '');
-}
-
-function isLoopbackHostname(hostname: string): boolean {
-  const host = normalizedHostname(hostname);
-  if (host === 'localhost' || host === '::1') return true;
-  const octets = host.split('.');
-  return octets.length === 4
-    && octets[0] === '127'
-    && octets.every((octet) => /^\d{1,3}$/u.test(octet) && Number(octet) <= 255);
 }
 
 // ============================================================================
@@ -3640,41 +3593,6 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     }
   };
 
-  const performOpen = async (
-    f: PortForward,
-    appPath: string,
-    useDesktopWindow: boolean,
-    win: Window | null,
-    setStatus: (status: string) => void,
-    managedEntrance?: ManagedWebEntranceContext,
-  ) => {
-    const accessMode = f.access_mode || 'unified_proxy';
-    if (accessMode === 'desktop_loopback' && !useDesktopWindow) {
-      throw new Error(i18n.t('webServices.errors.desktopLoopbackRequiresDesktop'));
-    }
-    const fid = String(f.forward_id).trim();
-    setStatus(i18n.t('webServices.status.resolvingRoute'));
-    const localRuntime = await getLocalRuntime().catch(() => null);
-    const desktopContext = readDesktopSessionContextSnapshot();
-    const route = resolveWebServiceOpenRoute({
-      forwardID: fid,
-      localRuntime,
-      desktopContext,
-      appPath,
-      desktopWindowAvailable: useDesktopWindow,
-    });
-    await openWebServiceRoute(route, fid, f.target_url, accessMode, appPath, useDesktopWindow, setStatus, {
-      missingEnvContext: i18n.t('webServices.errors.missingEnvContext'),
-      opening: i18n.t('webServices.status.opening'),
-      openingLocalProxy: i18n.t('webServices.status.openingLocalProxy'),
-      requestingEntryTicket: i18n.t('webServices.status.requestingEntryTicket'),
-      updating: i18n.t('webServices.status.updating'),
-      desktopWindowFailed: i18n.t('webServices.errors.desktopWindowFailed'),
-      popupBlocked: i18n.t('webServices.errors.popupBlocked'),
-    }, win, 'browser', undefined, managedEntrance);
-    bumpRefresh();
-  };
-
   const runOpenTransaction = async (
     transactionID: string,
     popupName: string,
@@ -3686,24 +3604,13 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     const finish = () => setOpenRequests((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== transactionID)));
     setStatus(initialStatus);
     setOpenErrors((current) => ({ ...current, [transactionID]: '' }));
-    const useDesktopWindow = desktopShellWebServiceWindowOpenAvailable();
-    const win = useDesktopWindow ? null : window.open('about:blank', popupName);
-    if (!useDesktopWindow && !win) {
-      finish();
-      setOpenErrors((current) => ({ ...current, [transactionID]: i18n.t('webServices.errors.popupBlocked') }));
-      notify.error(i18n.t('webServices.notifications.failedToOpenTitle'), i18n.t('webServices.errors.popupBlocked'));
-      return;
-    }
-
+    const current = forwardResource.captureAuthority();
     try {
-      const target = await resolveTarget();
-      await performOpen(target.forward, target.appPath, useDesktopWindow, win, setStatus, target.managedEntrance);
+      await openWebServiceTarget({ i18n, popupName, setStatus, resolveTarget, assertCurrent: () => {
+        if (!current()) throw new DOMException(i18n.t('webServices.errors.missingEnvContext'), 'AbortError');
+      } });
+      bumpRefresh();
     } catch (e) {
-      try {
-        win?.close();
-      } catch {
-        // ignore
-      }
       const msg = e instanceof Error ? e.message : String(e);
       setOpenErrors((current) => ({ ...current, [transactionID]: msg }));
       notify.error(i18n.t('webServices.notifications.failedToOpenTitle'), msg);
@@ -3740,10 +3647,9 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
       '_blank',
       i18n.t('webServices.status.creatingSession'),
       async () => {
-        const session = await fetchLocalApiJSON<ForwardSession>('/_redeven_proxy/api/forward-sessions', {
-          method: 'POST',
-          body: JSON.stringify({ target }),
-        });
+        const current = forwardResource.captureAuthority();
+        const session = await requestAddressSession(target);
+        if (!current()) throw new DOMException(i18n.t('webServices.errors.missingEnvContext'), 'AbortError');
         setRecentSession(session);
         setAddress(new URL(session.app_path, session.forward.target_url).toString());
         return { forward: session.forward, appPath: session.app_path, managedEntrance:session.managed_entrance };

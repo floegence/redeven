@@ -4004,6 +4004,7 @@
       "delete": "삭제",
       "cancel": "취소",
       "openServiceTooltip": "서비스 열기",
+      "openEnvironmentService": "현재 환경의 웹 서비스에서 열기",
       "editServiceTooltip": "서비스 정보 편집",
       "deleteServiceTooltip": "서비스 삭제"
     },

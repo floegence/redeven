@@ -4004,6 +4004,7 @@
       "delete": "Supprimer",
       "cancel": "Annuler",
       "openServiceTooltip": "Ouvrir le service",
+      "openEnvironmentService": "Ouvrir dans les services web de cet environnement",
       "editServiceTooltip": "Modifier les détails du service",
       "deleteServiceTooltip": "Supprimer le service"
     },

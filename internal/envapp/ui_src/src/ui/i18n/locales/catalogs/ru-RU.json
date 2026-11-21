@@ -4096,6 +4096,7 @@
       "delete": "Удалить",
       "cancel": "Отмена",
       "openServiceTooltip": "Открыть сервис",
+      "openEnvironmentService": "Открыть в веб-сервисах этой среды",
       "editServiceTooltip": "Изменить сведения о сервисе",
       "deleteServiceTooltip": "Удалить сервис"
     },

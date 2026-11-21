@@ -4374,6 +4374,7 @@ export const enUS = defineDictionary({
       delete: 'Delete',
       cancel: 'Cancel',
       openServiceTooltip: 'Open service',
+      openEnvironmentService: 'Open in this environment’s Web Services',
       editServiceTooltip: 'Edit service details',
       deleteServiceTooltip: 'Delete service',
     },

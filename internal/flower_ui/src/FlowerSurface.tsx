@@ -13032,6 +13032,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           streaming={streaming()}
           mediaLabels={message().role === 'assistant' ? copy().chat.media : undefined}
           mediaEnabled={message().role === 'assistant'}
+          messageLink={assistantCopyLayout() ? props.adapter.messageLink : undefined}
           htmlPreviews={props.embeddedConversation?.htmlPreviews}
           resolveSourceIcon={props.adapter.resolveSourceIcon}
           resolveMedia={media().resolve}

@@ -1,4 +1,5 @@
 import { FlowerContextSource, registerFlowerPageReader } from '../flower/FlowerContextSource';
+import { createFlowerServiceLink } from '../flower/flowerServiceLink';
 import { useProtocol } from '@floegence/floe-webapp-protocol';
 import { useDownloadManager } from '../downloads/DownloadContext';
 import { FlowerTaskFilePreviewContent } from '../flower/FlowerTaskFilePreviewContent';
@@ -140,6 +141,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
     openMessageFile: env.openFlowerMessageFile,
     fileNavigation: props.fileNavigation,
     openMessageURL: env.openFlowerMessageURL,
+    messageLink: createFlowerServiceLink(i18n, scopeKey, () => env.resourceCacheAccess?.().generation ?? 0, () => !props.readOnly && accessConfirmed() && Boolean(env.env()?.permissions?.can_execute), signal),
     openCanonicalReferenceTarget: env.openFlowerCanonicalReferenceTarget,
     openLinkedFilePreview: env.openFlowerLinkedFilePreview,
     openLinkedDirectoryBrowser: env.openFlowerLinkedDirectoryBrowser,

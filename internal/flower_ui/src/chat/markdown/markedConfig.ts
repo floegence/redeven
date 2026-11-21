@@ -1,5 +1,6 @@
 import { isClosedMarkdownFence } from '@floegence/floe-webapp-core/markdown';
 import { Renderer, type RendererObject, type Token, type Tokens } from 'marked';
+import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
 import { markdownMediaKind, markdownMediaPlaceholder } from '@floegence/floe-webapp-core/chat-media';
 
 type MarkdownInlineToken = Token & {
@@ -106,7 +107,7 @@ export function isFlowerHTMLPreviewFence(token: Token): token is Tokens.Code {
   return /^\uFEFF?\s*(?:<!doctype\s+html(?:\s+[^>]*)?\s*>\s*)?<html(?:\s|>)/i.test(token.text);
 }
 
-export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; media?: boolean; htmlPreviews?: boolean; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
+export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; media?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
   // Tables retain navigable file references; their rich previews use the full
   // Markdown region below the table rather than inheriting a cell's width.
   let tableMedia: Map<string, string> | undefined;
@@ -137,6 +138,10 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       return escapeFlowerMarkdownHtml(String(token.text ?? token.raw ?? ''));
     },
     link(token: MarkdownLinkToken) {
+      const action = options.messageLink;
+      if (action?.matches(token.href)) {
+        return `<button type="button" role="link" class="flower-chat-md-link" data-flower-message-link="${escapeFlowerMarkdownHtml(token.href)}" title="${escapeFlowerMarkdownHtml(action.openLabel)}">${renderInlineTokens(token.tokens, token.text)}</button>`;
+      }
       const kind = markdownMediaKind(token.href);
       // HTML previews are host-authorized local files. An external HTML page
       // stays a normal link because the isolated media preview cannot load it.

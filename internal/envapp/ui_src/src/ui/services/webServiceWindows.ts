@@ -111,6 +111,7 @@ async function preparePortForwardTunnel(
   appPath: string,
   setStatus: (s: string) => void,
   copy: OpenWebServiceCopy,
+  assertCurrent: () => void,
 ): Promise<Readonly<{ origin: string; url: string }>> {
   const envPublicID = getEnvPublicIDFromSession();
   if (!envPublicID) throw new Error(copy.missingEnvContext);
@@ -119,6 +120,7 @@ async function preparePortForwardTunnel(
   const bootURL = `${origin}/_redeven_boot/?env=${encodeURIComponent(envPublicID)}`;
 
   await touchWebService(forwardID, setStatus, copy);
+  assertCurrent();
   setStatus(copy.requestingEntryTicket);
   const entryTicket = await mintEnvEntryTicketForApp({ envId: envPublicID, floeApp: FLOE_APP_PORT_FORWARD, codeSpaceId: forwardID });
   const init = {
@@ -145,14 +147,17 @@ export async function openWebServiceRoute(
   presentation: ForwardWindowPresentation = 'browser',
   preparationID?: string,
   managedEntrance?: ManagedWebEntranceContext,
+  assertCurrent: () => void = () => {},
 ): Promise<void> {
   let browserTargetURL: string;
   if (route.kind === 'center_application') {
     await touchWebService(forwardID, setStatus, copy);
+    assertCurrent();
     setStatus(copy.opening);
     browserTargetURL = await prepareCenterApplication('pf', forwardID, normalizeAppPath(appPath));
   } else if (route.kind === 'e2ee_tunnel') {
-    const prepared = await preparePortForwardTunnel(forwardID, appPath, setStatus, copy);
+    const prepared = await preparePortForwardTunnel(forwardID, appPath, setStatus, copy, assertCurrent);
+    assertCurrent();
     browserTargetURL = prepared.url;
     if (win) registerSandboxWindow(win, { origin: prepared.origin, floe_app: FLOE_APP_PORT_FORWARD, code_space_id: forwardID, app_path: normalizeAppPath(appPath) });
   } else {
@@ -161,6 +166,7 @@ export async function openWebServiceRoute(
     browserTargetURL = route.url;
   }
 
+  assertCurrent();
   if (win && presentation === 'application') registerSandboxWindow(win, { origin: new URL(browserTargetURL, window.location.href).origin, floe_app: FLOE_APP_PORT_FORWARD, code_space_id: forwardID, app_path: normalizeAppPath(appPath) });
 
   if (useDesktopWindow) {
