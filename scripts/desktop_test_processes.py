@@ -9,6 +9,53 @@ import socket
 import re
 
 
+def darwin_snapshot(selected_pid):
+    class BSDInfo(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint32) for name in ['flags', 'status', 'xstatus', 'pid', 'ppid', 'uid', 'gid', 'ruid', 'rgid', 'svuid', 'svgid', 'rfu']] + [('comm', ctypes.c_char * 16), ('name', ctypes.c_char * 32)] + [(name, ctypes.c_uint32) for name in ['nfiles', 'pgid', 'pjobc', 'tdev', 'tpgid', 'nice']] + [('start_sec', ctypes.c_uint64), ('start_usec', ctypes.c_uint64)]
+
+    lib = ctypes.CDLL('/usr/lib/libproc.dylib', use_errno=True)
+    if selected_pid is not None:
+        pids = [selected_pid]
+    else:
+        capacity = lib.proc_listallpids(None, 0) + 32
+        while True:
+            buffer = (ctypes.c_int * capacity)()
+            count = lib.proc_listallpids(buffer, ctypes.sizeof(buffer))
+            if count <= 0:
+                raise OSError(ctypes.get_errno(), 'proc_listallpids')
+            if count < capacity:
+                pids = buffer[:count]
+                break
+            capacity *= 2
+    result = []
+    for pid in pids:
+        info, executable = BSDInfo(), ctypes.create_string_buffer(4096)
+        if lib.proc_pidinfo(pid, 3, 0, ctypes.byref(info), ctypes.sizeof(info)) != ctypes.sizeof(info) or info.status == 5:
+            continue
+        if lib.proc_pidpath(pid, executable, len(executable)) <= 0:
+            continue
+        filename = os.fsdecode(executable.value)
+        try:
+            metadata = os.stat(filename)
+        except OSError:
+            continue
+        result.append(dict(pid=pid, parent=info.ppid, group=info.pgid, birth=f'{info.start_sec}:{info.start_usec}', executable=filename, device=metadata.st_dev, inode=metadata.st_ino, command=os.fsdecode(info.name or info.comm)))
+    return result
+
+
+def darwin_cpu_seconds(pid):
+    class Usage(ctypes.Structure):
+        _fields_ = [('uuid', ctypes.c_ubyte * 16)] + [(name, ctypes.c_uint64) for name in ['user', 'system', 'idle_wakeups', 'interrupt_wakeups', 'pageins', 'wired', 'resident', 'footprint', 'start', 'exit']]
+
+    lib = ctypes.CDLL('/usr/lib/libSystem.B.dylib', use_errno=True)
+    usage, timebase = Usage(), (ctypes.c_uint32 * 2)()
+    if lib.proc_pid_rusage(pid, 0, ctypes.byref(usage)) != 0:
+        raise OSError(ctypes.get_errno(), 'proc_pid_rusage')
+    if lib.mach_timebase_info(ctypes.byref(timebase)) != 0 or not all(timebase):
+        raise RuntimeError('mach_timebase_info unavailable')
+    return (usage.user + usage.system) * timebase[0] / timebase[1] / 1e9
+
+
 def snapshot(selected_pid=None):
     if sys.platform == 'win32':
         command = 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate,ExecutablePath,CommandLine | ConvertTo-Json -Compress'
@@ -16,11 +63,8 @@ def snapshot(selected_pid=None):
         if isinstance(records, dict):
             records = [records]
         return [dict(pid=row['ProcessId'], parent=row['ParentProcessId'], birth=str(row['CreationDate']), executable=row['ExecutablePath'], command=row['CommandLine'], group=None) for row in records if row['ExecutablePath'] and row['CreationDate']]
-    lib = None
     if sys.platform == 'darwin':
-        class BSDInfo(ctypes.Structure):
-            _fields_ = [(name, ctypes.c_uint32) for name in ['flags', 'status', 'xstatus', 'pid', 'ppid', 'uid', 'gid', 'ruid', 'rgid', 'svuid', 'svgid', 'rfu']] + [('comm', ctypes.c_char * 16), ('name', ctypes.c_char * 32)] + [(name, ctypes.c_uint32) for name in ['nfiles', 'pgid', 'pjobc', 'tdev', 'tpgid', 'nice']] + [('start_sec', ctypes.c_uint64), ('start_usec', ctypes.c_uint64)]
-        lib = ctypes.CDLL('/usr/lib/libproc.dylib')
+        return darwin_snapshot(selected_pid)
     rows = subprocess.check_output(['ps', '-axo', 'pid=,ppid=,pgid=,stat=,command='], text=True).splitlines()
     result = []
     for line in rows:
@@ -31,18 +75,9 @@ def snapshot(selected_pid=None):
         if selected_pid is not None and pid != selected_pid:
             continue
         try:
-            if lib:
-                info, executable = BSDInfo(), ctypes.create_string_buffer(4096)
-                if lib.proc_pidinfo(pid, 3, 0, ctypes.byref(info), ctypes.sizeof(info)) != ctypes.sizeof(info):
-                    continue
-                if lib.proc_pidpath(pid, executable, len(executable)) <= 0:
-                    continue
-                birth = f'{info.start_sec}:{info.start_usec}'
-                filename = executable.value.decode()
-            else:
-                with open(f'/proc/{pid}/stat', encoding='utf8') as handle:
-                    birth = handle.read().rsplit(')', 1)[1].split()[19]
-                filename = os.readlink(f'/proc/{pid}/exe')
+            with open(f'/proc/{pid}/stat', encoding='utf8') as handle:
+                birth = handle.read().rsplit(')', 1)[1].split()[19]
+            filename = os.readlink(f'/proc/{pid}/exe')
             metadata = os.stat(filename)
             result.append(dict(pid=pid, parent=parent, group=group, birth=birth, executable=filename, device=metadata.st_dev, inode=metadata.st_ino, command=fields[4]))
         except (OSError, ValueError):
@@ -98,6 +133,8 @@ def listening_ports(pids):
 
 if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == '--ports':
     print(json.dumps(listening_ports(list(map(int, sys.argv[2:])))))
+elif __name__ == '__main__' and sys.platform == 'darwin' and sys.argv[1:2] == ['--cpu-seconds']:
+    print(darwin_cpu_seconds(int(sys.argv[2])))
 elif __name__ == '__main__':
     records = snapshot(int(sys.argv[1]) if len(sys.argv) > 1 else None)
     print(json.dumps(records if len(sys.argv) == 1 else next((row for row in records if row['pid'] == int(sys.argv[1])), None)))

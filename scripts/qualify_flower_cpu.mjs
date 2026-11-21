@@ -165,6 +165,11 @@ if (process.argv.includes('--build')) {
     const metrics = () => application.evaluate(({ app }) => app.getAppMetrics().map(item => ({ pid: item.pid, type: item.type, cpu: item.cpu.cumulativeCPUUsage })));
     const clockTicks = process.platform === 'linux' ? Number(execFileSync('getconf', ['CLK_TCK'], { encoding: 'utf8' }).trim()) : 0;
     const processCPU = pid => {
+      if (process.platform === 'darwin') {
+        const seconds = JSON.parse(execFileSync('python3', [path.join(root, 'scripts/desktop_test_processes.py'), '--cpu-seconds', String(pid)], { encoding: 'utf8' }));
+        assert.ok(Number.isFinite(seconds) && seconds >= 0);
+        return seconds;
+      }
       if (process.platform === 'linux') {
         const stat = readFileSync('/proc/' + pid + '/stat', 'utf8');
         const fields = stat.slice(stat.lastIndexOf(')') + 2).trim().split(/\s+/);

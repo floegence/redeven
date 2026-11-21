@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,6 +17,20 @@ import net from 'node:net';
 // Scope: acceptance orchestration only. Owner: the supervisor. Acceptance:
 // every outcome is bounded and verified; production quit/runtime semantics stay intact.
 const fixture = new URL('./fixtures/desktop-test-session/scenario.mjs', import.meta.url);
+test('Darwin reads the same cumulative CPU seconds as the measured process', { skip: process.platform !== 'darwin' }, () => {
+  const sample = () => JSON.parse(execFileSync('python3', [path.join(import.meta.dirname, 'desktop_test_processes.py'), '--cpu-seconds', String(process.pid)], { encoding: 'utf8' }));
+  const own = () => {
+    const usage = process.cpuUsage();
+    return (usage.user + usage.system) / 1e6;
+  };
+  const before = own();
+  const first = sample();
+  assert.ok(first >= before - 0.005 && first <= own() + 0.005);
+  while (own() - before < 0.125) Math.sqrt(performance.now());
+  const after = own();
+  const last = sample();
+  assert.ok(last > first && last >= after - 0.005 && last <= own() + 0.005);
+});
 async function scenario(name) {
   const directory = await mkdtemp(path.join(tmpdir(), 'redeven-session-test-'));
   const child = spawn(process.execPath, [fixture.pathname, name, directory], {
