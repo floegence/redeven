@@ -61,6 +61,16 @@ func TestForegroundAdmissionPreemptsMediaSweepAndIdleDrainsBacklog(t *testing.T)
 	case <-time.After(5 * time.Second):
 		t.Fatal("scan did not start")
 	}
+	for range 100 {
+		svc.requestMediaSweep("periodic")
+	}
+	if len(svc.mediaSweepWake) != 0 {
+		t.Fatal("overlapping maintenance ticks queued a second full inventory")
+	}
+	svc.requestMediaSweep("thread_delete")
+	if len(svc.mediaSweepWake) != 1 {
+		t.Fatal("deletion during a scan must schedule fresh inventory")
+	}
 	key, admitted, err := svc.admitAIUserTurn("endpoint", "thread", "request")
 	if err != nil || !admitted {
 		t.Fatalf("admission=%t %v", admitted, err)

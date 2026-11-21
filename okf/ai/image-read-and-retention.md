@@ -3,7 +3,7 @@ type: AI Media Contract
 title: Direct image reading and tool media retention
 tags: [ai, tools, images, media, security]
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-11-20"
 ---
 # Summary
 
@@ -39,6 +39,7 @@ images, not browsers, temporary servers or Base64 result JSON. One in-process me
 ## Maintenance and interactive writes
 
 One lifecycle-owned worker coalesces startup, periodic and deletion requests.
+An in-flight or deferred scan covers periodic ticks; a deletion during an active scan still requests a fresh inventory.
 It checks local candidates before requesting global authority. An admitted
 foreground workload defers collection and can interrupt an existing scan;
 settlement wakes deferred work. Runtime activity observations may also yield a

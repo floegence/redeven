@@ -8689,7 +8689,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-05",
+        "reviewed_at": "2026-11-20",
         "tags": [
           "ai",
           "images",
@@ -8700,15 +8700,15 @@
         "title": "Direct image reading and tool media retention",
         "type": "AI Media Contract"
       },
-      "body_length": 3246,
+      "body_length": 3366,
       "summary": "image_read inspects authorized files/snapshots. File references stay references; results use native\nimages, not browsers, temporary servers or Base64 result JSON. One in-process media gate protects writes and the complete canonical inventory through deletion, following Floret's published retention contract.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "- File mode accepts file_path and optional target_id; locator mode requires a\n  canonical media:v1 locator, excludes file_path/target_id, and reuses original\n  bytes without reopening the source. Default behavior remains unchanged.\n- Every permission mode checks image capability, CanRead, filesystem scope and\n  ToolTargetPolicy. Unavailable explicit targets fail without device fallback.\n- File reads and crop results retain their 10 MiB bound; Computer snapshots retain\n  16 MiB. All reads are bounded to 16384 pixels per side and 32 megapixels. Tool\n  guidance discloses these limits and the width/height/size_bytes result fields.\n- Locator-only crop accepts integer x/y/width/height within original image pixels,\n  never clips, and saves a new lossless PNG with source_crop metadata. It uses\n  fresh canonical authorization. Image pixels differ from CSS action coordinates.\n- image_read stores original snapshots, while every model input (including crops\n  and summaries) uses [default model preparation](computer-use-media.md). Original\n  locators remain available for detail crops; no durable derivative cache exists.\n- Floret preserves every image in ordered summary batches; capacity failures shrink\n  the same unconsumed batch. Current user images remain exact. Tokens and JSON bytes have separate\n  limits; indivisible overflow fails.\n- Switching to a text model preserves all images and presents verified metadata and\n  locators through the [attachment manifest](flower-attachment-resources.md), without\n  blocking selection or claiming that the model has seen pixels.\n- toolMediaStore retains immutable images in computer/keyframes across source\n  changes, Retry, restart, Fork and compaction.\n- Previews check ownership/canonical membership directly. Markdown images stay unchanged.\n\n## Maintenance and interactive writes\n\nOne lifecycle-owned worker coalesces startup, periodic and deletion requests.\nIt checks local candidates before requesting global authority. An admitted\nforeground workload defers collection and can interrupt an existing scan;\nsettlement wakes deferred work. Runtime activity observations may also yield a\nscan, but never authorize deletion. Upload maintenance has a separate budget.\nThe global scan is paced by Floret outside transactions and may finish during\nan uninterrupted idle period without restarting at a fixed wall-time limit.\nMaintenance skips a held gate or queued writers. An interactive write cancels a running\nmaintenance scan and waits for that scan to settle; its own wait honors caller\ncancellation. Partial or failed inventory never authorizes deletion. No second\nmembership ledger, detached scan, speculative unlock or input replay is used.",
-          "char_count": 2698
+          "body": "- File mode accepts file_path and optional target_id; locator mode requires a\n  canonical media:v1 locator, excludes file_path/target_id, and reuses original\n  bytes without reopening the source. Default behavior remains unchanged.\n- Every permission mode checks image capability, CanRead, filesystem scope and\n  ToolTargetPolicy. Unavailable explicit targets fail without device fallback.\n- File reads and crop results retain their 10 MiB bound; Computer snapshots retain\n  16 MiB. All reads are bounded to 16384 pixels per side and 32 megapixels. Tool\n  guidance discloses these limits and the width/height/size_bytes result fields.\n- Locator-only crop accepts integer x/y/width/height within original image pixels,\n  never clips, and saves a new lossless PNG with source_crop metadata. It uses\n  fresh canonical authorization. Image pixels differ from CSS action coordinates.\n- image_read stores original snapshots, while every model input (including crops\n  and summaries) uses [default model preparation](computer-use-media.md). Original\n  locators remain available for detail crops; no durable derivative cache exists.\n- Floret preserves every image in ordered summary batches; capacity failures shrink\n  the same unconsumed batch. Current user images remain exact. Tokens and JSON bytes have separate\n  limits; indivisible overflow fails.\n- Switching to a text model preserves all images and presents verified metadata and\n  locators through the [attachment manifest](flower-attachment-resources.md), without\n  blocking selection or claiming that the model has seen pixels.\n- toolMediaStore retains immutable images in computer/keyframes across source\n  changes, Retry, restart, Fork and compaction.\n- Previews check ownership/canonical membership directly. Markdown images stay unchanged.\n\n## Maintenance and interactive writes\n\nOne lifecycle-owned worker coalesces startup, periodic and deletion requests.\nAn in-flight or deferred scan covers periodic ticks; a deletion during an active scan still requests a fresh inventory.\nIt checks local candidates before requesting global authority. An admitted\nforeground workload defers collection and can interrupt an existing scan;\nsettlement wakes deferred work. Runtime activity observations may also yield a\nscan, but never authorize deletion. Upload maintenance has a separate budget.\nThe global scan is paced by Floret outside transactions and may finish during\nan uninterrupted idle period without restarting at a fixed wall-time limit.\nMaintenance skips a held gate or queued writers. An interactive write cancels a running\nmaintenance scan and waits for that scan to settle; its own wait honors caller\ncancellation. Partial or failed inventory never authorizes deletion. No second\nmembership ledger, detached scan, speculative unlock or input replay is used.",
+          "char_count": 2818
         },
         {
           "id": "boundaries",
@@ -25961,5 +25961,5 @@
       ]
     }
   ],
-  "source_sha256": "a1b3f7c52d6dfabe5988c96c739f6ed383bb2ed94b2830255144f8990e237c31"
+  "source_sha256": "23c2fdd6661d6207136f6a746b516fd8c5b74363650d1070a5a544fa45e8c497"
 }

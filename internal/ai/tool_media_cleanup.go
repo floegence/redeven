@@ -35,6 +35,13 @@ func (s *Service) sweepToolMedia(ctx context.Context, executionDeferred bool) (i
 }
 
 func (s *Service) requestMediaSweep(reason string) {
+	if reason == "periodic" {
+		s.workloadMu.Lock()
+		defer s.workloadMu.Unlock()
+		if s.mediaSweepCancel != nil || s.mediaSweepDeferred {
+			return
+		}
+	}
 	select {
 	case s.mediaSweepWake <- reason:
 	default:
