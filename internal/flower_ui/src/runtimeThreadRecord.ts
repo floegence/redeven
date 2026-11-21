@@ -637,7 +637,8 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
           : record ? runtimeMessages(base, { ...next, items: [record.item] }).map(message => present(record, message)).find(message => message.id === id) : undefined);
       }
       let turns = observedTurns;
-      const turnsChanged = Boolean(update.turns) || structure || (update.items ?? []).some(change => change.kind === 'replace');
+      const turnsChanged = Boolean(update.turns) || (update.items ?? []).some(change =>
+        (change.kind === 'remove' || change.kind === 'replace') && items.get(change.item_id)?.item.kind === 'assistant');
       if (turnsChanged) {
         turns = retainKeyedItems(observedTurns, validateTurns(next, update.base_version, {
           size: nextOrder.length, get: id => read(id)?.item,

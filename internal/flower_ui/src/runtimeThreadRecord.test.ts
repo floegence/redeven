@@ -23,6 +23,24 @@ function append(base = 1, text = '!', offset = 10): FlowerRuntimeUpdate {
 }
 
 describe('runtime item records', () => {
+  it('keeps validated turn references untouched when unrelated rows arrive or change', () => {
+    const { current, initial } = fixture();
+    let reads = 0;
+    const replies = Array.from({ length: 600 }, (_, index) => ({ ...current.items![0], id: 'reply-' + index, ordinal: index,
+      live: false, get text() { reads++; return 'Committed reply'; } }));
+    const turn = { turn_id: 'turn', run_id: 'run', started_at: '2026-11-01T00:00:00Z', elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
+      final_boundary_complete: false, final_item_ids: [], intermediate_item_ids: replies.map(item => item.id) };
+    const baseline = { ...current, turns: [turn], items: replies };
+    const record = createRuntimeThreadRecord(baseline, applyFlowerRuntimeCurrentView(initial, baseline));
+    const thread = record.initializeThread();
+    const next = { ...current.items![0], id: 'thinking', kind: 'thinking' as const, ordinal: replies.length };
+    reads = 0;
+    record.apply(thread, { ...append(), items: [{ kind: 'add', item_id: next.id, item: next }] });
+    record.apply(thread, { ...append(2), items: [{ kind: 'replace', item_id: next.id, item: { ...next, live: false } }] });
+    expect(reads).toBe(0);
+    expect(() => record.apply(thread, { ...append(3), items: [{ kind: 'remove', item_id: replies[0].id }] })).toThrow('invalid canonical turn');
+  });
+
   it('validates a live replacement without rebuilding the retained item index', () => {
     const { current, initial } = fixture();
     let reads = 0;
