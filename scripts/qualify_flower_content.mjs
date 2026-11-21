@@ -22,11 +22,8 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   if (initialTop > 0) await page.waitForFunction(({ selector, top }) => document.querySelector(selector).scrollTop < top,
     { selector: bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript', top: initialTop }, { timeout: 15000 });
   const revealSection = async locator => {
-    // Offscreen history deliberately has content-visibility:hidden. Scroll its
-    // measured shell first so the production IntersectionObserver can admit
-    // layout; scrolling an invisible descendant cannot reveal that section.
     const section = locator.locator('xpath=ancestor::*[@data-flower-history-section][1]');
-    if (await section.count()) {
+    if (await section.count() && await section.getAttribute('data-flower-history-mounted') !== 'true') {
       await section.scrollIntoViewIfNeeded();
       await page.waitForFunction(key => [...document.querySelectorAll('[data-flower-history-section]')]
         .some(node => node.getAttribute('data-flower-history-section') === key && node.getAttribute('data-flower-history-mounted') === 'true'),
@@ -100,8 +97,18 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     const toggle = row.locator('.flower-thinking-toggle');
     if (await toggle.count() && await toggle.getAttribute('aria-expanded') === 'false') {
       await revealSection(toggle);
-      await toggle.click();
-      if (await toggle.getAttribute('aria-expanded') !== 'true') throw new Error('Thinking disclosure did not open: ' + item.id);
+      const input = await toggle.evaluateHandle(button => {
+        const events = [];
+        for (const type of ['pointerdown', 'pointerup', 'click']) document.addEventListener(type, event => {
+          events.push({ type, trusted: event.isTrusted, intended: event.composedPath().includes(button), connected: button.isConnected,
+            row: event.target.closest?.('[data-flower-row-message-id]')?.dataset.flowerRowMessageId });
+        }, { capture: true, once: true });
+        return events;
+      });
+      try {
+        await toggle.click();
+        if (await toggle.getAttribute('aria-expanded') !== 'true') throw new Error(`Thinking disclosure did not open: ${item.id}; input=${JSON.stringify(await input.jsonValue())}`);
+      } finally { await input.dispose(); }
     }
     const contentSelector = item.kind === 'thinking' ? '.flower-message-plain-text' : '.flower-chat-md-block';
     await row.locator(contentSelector).first().waitFor({ state: 'attached', timeout: 15000 });
