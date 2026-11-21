@@ -664,6 +664,9 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         messageStructureChanged = false;
         messageOwnersChanged = false;
         if (readingMembershipChanged) readingOrder = undefined;
+        const substitutions = !readingMembershipChanged && !previews && !previewGrowth && replacements.size
+          && [...replacements].every(([id, message]) => message && messages.has(id))
+          ? new Map<FlowerChatMessage, FlowerChatMessage>() : undefined;
         for (const [id, record] of staged) { if (record) items.set(id, record); else items.delete(id); }
         if (previewGrowth) for (const call of nextPreviews) {
           const message = messages.get('tool:' + call.turn_id + ':' + call.call_id);
@@ -683,8 +686,20 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
           // Structural replacements publish their complete ordered membership once below.
           else if (previous) updateMessage(message, !(structure || update.item_order));
           else makeMessage(message);
+          if (substitutions && previous && message && previous.value !== messages.get(id)!.value) {
+            substitutions.set(readPresentationValue(previous.value), messages.get(id)!.value);
+          }
         }
-        if (messageStructureChanged || messageOwnersChanged || readingMembershipChanged) {
+        if (substitutions && (messageStructureChanged || messageOwnersChanged)) {
+          const priorMembership = readPresentationValue(projectedMessages);
+          const membership = projectedMessages.slice();
+          for (const [before, after] of substitutions) {
+            const index = priorMembership.lastIndexOf(before);
+            if (index < 0) invalid('runtime replacement has no mounted message owner');
+            membership[index] = after;
+          }
+          projectedMessages = membership;
+        } else if (messageStructureChanged || messageOwnersChanged || readingMembershipChanged) {
           const ordered: FlowerChatMessage[] = [];
           for (const id of nextOrder) {
             const record = messages.get(id);

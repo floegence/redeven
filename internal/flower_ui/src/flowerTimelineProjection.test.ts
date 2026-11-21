@@ -9,6 +9,7 @@ import type {
 } from './contracts/flowerSurfaceContracts';
 import {
   buildFlowerTimelineEntries,
+  createFlowerTimelineProjection,
   flowerTimelineHasUserRejectedTool,
 } from './flowerTimelineProjection';
 
@@ -72,6 +73,23 @@ function thread(overrides: Partial<FlowerThreadSnapshot> = {}): FlowerThreadSnap
 }
 
 describe('buildFlowerTimelineEntries', () => {
+  it('reuses verified canonical history while preserving order, duplicates and cursor ownership', () => {
+    const messages = Array.from({ length: 1200 }, (_, index) => ({ id: `row-${index}`, role: 'assistant' as const,
+      content: 'History', status: 'complete' as const, active_cursor: false, created_at_ms: 1, canonical_ordinal: index + 1 }));
+    const project = createFlowerTimelineProjection();
+    const document = (rows: typeof messages) => thread({ messages: rows, status: 'running' });
+    project(document(messages));
+    const tail = { ...messages.at(-1)!, id: 'tail', active_cursor: true, canonical_ordinal: 1201 };
+    const lookups = vi.spyOn(WeakMap.prototype, 'get');
+    let reads: number;
+    try { project(document([...messages, tail])); reads = lookups.mock.calls.length; }
+    finally { lookups.mockRestore(); }
+    expect(reads).toBeLessThan(300);
+    for (const rows of [[...messages, tail, messages[2]], [tail, ...messages], [...messages].reverse(),
+      [{ ...messages[0], active_cursor: true }, ...messages.slice(1)]]) {
+      expect(project(document(rows))).toEqual(buildFlowerTimelineEntries(document([...rows])));
+    }
+  });
   it.each(['before', 'after'] as const)('renders one complete referenced user message with a %s compaction boundary', edge => {
     for (const content of ['Review this clock', '']) {
       const message = { id: 'comment', role: 'user' as const, content, status: 'complete' as const, created_at_ms: 1, canonical_ordinal: 10,

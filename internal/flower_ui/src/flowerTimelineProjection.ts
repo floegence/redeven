@@ -470,7 +470,14 @@ function coalesceGoalActivity(entries: readonly FlowerTimelineEntry[]): readonly
   return replaced.size ? entries.filter(entry => !replaced.has(entry.key)) : entries;
 }
 
-function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | undefined, parentEvents = thread?.parent_events ? thread.parent_events.events : emptyParentEvents): readonly FlowerTimelineEntry[] {
+type TimelinePrefix = {
+  threadID: string; reactive: boolean;
+  rows: { source: FlowerChatMessage; facts: FlowerChatMessage; ordinal: number }[];
+  ids: Set<string>; entries: FlowerTimelineEntry[]; positions: number[];
+};
+
+function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | undefined, parentEvents = thread?.parent_events ? thread.parent_events.events : emptyParentEvents,
+  retained?: { prefix?: TimelinePrefix }): readonly FlowerTimelineEntry[] {
   if (!thread) return [];
   const threadID = thread.thread_id;
   const threadRunning = thread.status === 'running';
@@ -505,9 +512,17 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
     messageDecorations = byMessage;
     decorationsByMessage.set(sourceDecorations, byMessage);
   }
+  const sources = readPresentationValue(thread.messages);
+  const reactiveMembership = sources !== thread.messages;
+  const retainPrefix = retained && threadRunning && !sourceDecorations.length && !parentEvents.length;
+  let prefix = retainPrefix ? retained.prefix : undefined;
+  if (prefix && (prefix.threadID !== threadID || prefix.reactive !== reactiveMembership
+    || prefix.ids.has(activeCursorMessageID)
+    || !prefix.rows.every((row, index) => sources[index] === row.source && row.facts.canonical_ordinal === row.ordinal))) prefix = undefined;
+  if (retained) retained.prefix = prefix;
   const seenMessageIDs = new Set<string>();
-  const positions: number[] = [];
-  let lastPosition = -Infinity;
+  const positions: number[] = prefix?.positions.slice() ?? [];
+  let lastPosition = positions.at(-1) ?? -Infinity;
   let ordered = true;
   const appendEntry = (entry: FlowerTimelineEntry, ordinal?: number) => {
     const position = ordinal ?? Infinity;
@@ -519,19 +534,20 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
   // Membership replacement is the structural boundary. Reuse each cached row
   // from raw source identity without reopening thousands of store proxies.
   // Newly projected rows still receive the reactive message owner for growth.
-  const sources = readPresentationValue(thread.messages);
-  const reactiveMembership = sources !== thread.messages;
   const projections = reactiveMembership ? reactiveMessageProjections : messageProjections;
-  const entries: FlowerTimelineEntry[] = [];
+  const entries: FlowerTimelineEntry[] = prefix?.entries.slice() ?? [];
   let goalActivity = false;
-  for (let index = 0; index < sources.length; index++) {
+  const start = prefix?.rows.length ?? 0;
+  let extending = Boolean(retainPrefix && sources.length - start >= 64);
+  let lastOrdinal = prefix?.rows.at(-1)?.ordinal ?? 0;
+  for (let index = start; index < sources.length; index++) {
     const source = sources[index];
     // A plain snapshot and a store can share raw facts, but only the store
     // projection may own live getters. Solid retains one proxy per raw object.
     const prior = projections.get(source);
     const facts = prior?.facts ?? readPresentationValue(source);
     const messageID = prior?.messageID ?? trimString(facts.id);
-    if (!messageID || seenMessageIDs.has(messageID)) continue;
+    if (!messageID || prefix?.ids.has(messageID) || seenMessageIDs.has(messageID)) { extending = false; continue; }
     seenMessageIDs.add(messageID);
     const activeCursor = messageID === activeCursorMessageID;
     const localDecorations = messageDecorations.get(messageID) ?? emptyDecorations;
@@ -559,6 +575,18 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
         && entry.decoration.anchor.edge === 'after'
         ? entry.decoration.compaction.canonical_ordinal : facts.canonical_ordinal;
       appendEntry(entry, ordinal);
+    }
+    if (extending) {
+      const ordinal = facts.canonical_ordinal;
+      if (!ordinal || ordinal < lastOrdinal || activeCursor || goalActivity || facts.live) extending = false;
+      else {
+        prefix ??= { threadID, reactive: reactiveMembership, rows: [], ids: new Set(), entries: [], positions: [] };
+        prefix.rows.push({ source, facts, ordinal });
+        prefix.ids.add(messageID);
+        for (const entry of messageEntries) { prefix.entries.push(entry); prefix.positions.push(ordinal); }
+        lastOrdinal = ordinal;
+        retained!.prefix = prefix;
+      }
     }
   }
   // Canonical Path positions order messages, their anchored decorations and
@@ -630,11 +658,12 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
 export function createFlowerTimelineProjection() {
   let prior: readonly unknown[] | undefined;
   let entries: readonly FlowerTimelineEntry[] = [];
+  const retained: { prefix?: TimelinePrefix } = {};
   return (thread: FlowerThreadSnapshot | null | undefined, parentEvents = thread?.parent_events?.events ?? emptyParentEvents) => {
     const inputs = [thread?.thread_id, thread?.messages, thread?.status, thread?.timeline_decorations, thread?.queued_turns, thread?.input_request, thread?.error, parentEvents];
     if (prior && inputs.every((value, index) => value === prior![index])) return entries;
     prior = inputs;
-    entries = untrack(() => projectFlowerTimelineEntries(thread, parentEvents));
+    entries = untrack(() => projectFlowerTimelineEntries(thread, parentEvents, retained));
     return entries;
   };
 }

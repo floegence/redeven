@@ -334,10 +334,14 @@ it('preserves retained turn and coverage identities when only an observed tool c
     let turnRuns = 0, coverageRuns = 0;
     createComputed(() => { void thread.turns; turnRuns++; });
     createComputed(() => { void thread.history_window; coverageRuns++; });
+    const archivedID = archivedItem.id;
+    Object.defineProperty(archivedItem, 'id', { configurable: true, get() { archivedReads++; return archivedID; } });
     cache = cache.receiveUpdate({ thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 3, view_version: 4,
       facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
       items: [{ kind: 'replace', item_id: 'tool', item: { ...tool, activity: { ...tool.activity, status: 'success' } } }] }).cache;
     expect(cache.views.get('thread')!.thread).toBe(thread);
+    expect(archivedReads).toBe(0);
+    Object.defineProperty(archivedItem, 'id', { configurable: true, value: archivedID });
     expect(thread.messages.find(message => message.id === 'tool')?.blocks?.[0]).toMatchObject({ type: 'activity-timeline', items: [{ status: 'success' }] });
     expect(thread.turns?.[0].intermediate_item_ids).toEqual(['prose']);
     expect(thread.turns).toBe(turns);

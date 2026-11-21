@@ -103,7 +103,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const sections = createMemo<FlowerHistorySection[]>((previous = []) => projectFlowerHistorySections(props.entries, props.thread, previous));
   const sectionKeys = createMemo(() => sections().map(section => section.key));
   const subscribeSection = createFlowerKeyedSubscriptions(() => new Map(sections().map(section => [section.key, section.entries])), Object.is, true);
-  const subscribeEntry = createFlowerEntrySubscriptions(() => props.entries);
   const failureTurnID = createMemo(() => props.failureNoticeVisible
     ? props.thread?.turns?.at(-1)?.turn_id : undefined);
   const nodes = new Map<string, HTMLElement>();
@@ -466,6 +465,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   return <FlowerActivityTitleRevealContext.Provider value={titleReveal}><FlowerToolSequenceContext.Provider value={sequenceContext}><div class="flower-turn-timeline" ref={timeline}>
     <For each={sectionKeys()}>{sectionKey => {
       const section = subscribeSection(sectionKey);
+      const subscribeEntry = createFlowerEntrySubscriptions(() => section()!);
       const keys = createMemo(() => section()!.map(entry => entry.key));
       return <HistorySection sectionKey={sectionKey} entries={section()!} scroll={props.scroll}><For each={keys()}>{key => {
         const subscribed = subscribeEntry(key);
