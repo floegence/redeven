@@ -76,6 +76,20 @@ for (const surface of ['desktop', 'env'] as const) for (const presentation of ['
   });
 }
 
+it('resolves the shell header reservation only on an open global dialog', async () => {
+  await page.viewport(1100, 500);
+  mount('env', 'dialog');
+  const reservation = '--redeven-dialog-shell-header-height';
+  expect(host.querySelector('[data-floe-shell-slot=top-bar]')).not.toBeNull();
+  expect(getComputedStyle(document.documentElement).getPropertyValue(reservation)).toBe('');
+  await userEvent.click(page.getByRole('button', { name: 'Open settings' }));
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect.element(dialog).toBeVisible();
+  const overlay = dialog.element().closest<HTMLElement>('[data-floe-dialog-overlay-root]')!;
+  expect(getComputedStyle(overlay).getPropertyValue(reservation)).not.toBe('');
+  expect(getComputedStyle(host).getPropertyValue(reservation)).toBe('');
+});
+
 it('keeps surface-local drawers inside their host without applying the header offset twice', async () => {
   await page.viewport(1100, 500);
   mount('desktop', 'side-drawer', true);
