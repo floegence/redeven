@@ -7868,13 +7868,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cache = untrack(threadCache);
     return parentReadingInterval(thread, (threadID, id) => cache.runtimeItem(threadID, id)?.ordinal);
   };
-  const selectedParentReadingInterval = createMemo(() => receiptInterval(selectedThread()));
-  const childParentReadingInterval = createMemo(() => subagentDetailOpen() ? receiptInterval(subagentDetailThread()) : undefined);
   const parentEventReading = createParentEventReading({
     scroll: transcriptScroll,
     get threadID() { return selectedThreadID(); },
     get page() { return selectedThread()?.parent_events; },
-    get interval() { const interval = selectedParentReadingInterval(); return interval && { ...interval, revision: historyAcceptedReadingRevision }; },
+    get interval() { const interval = receiptInterval(selectedThread()); return interval && { ...interval, get revision() { return historyAcceptedReadingRevision; } }; },
     get read() { return props.adapter.readParentEvents; },
     get connectionEpoch() { return liveSyncState().connectionEpoch; },
     get timeoutMessage() { return subagentsCopy().events.readTimeout; },
@@ -8306,8 +8304,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     scroll: subagentDetailScroll,
     get threadID() { return subagentDetailOpen() ? activeSubagentID() : ''; },
     get page() { return subagentDetailOpen() ? subagentDetailThread()?.parent_events : undefined; },
-    get interval() { const interval = childParentReadingInterval();
-      return interval && { ...interval, revision: subagentAcceptedReadingRevision }; },
+    get interval() { const interval = receiptInterval(subagentDetailThread());
+      return interval && { ...interval, get revision() { return subagentAcceptedReadingRevision; } }; },
     get read() { return props.adapter.readParentEvents; },
     get connectionEpoch() { return liveSyncState().connectionEpoch; },
     get timeoutMessage() { return subagentsCopy().events.readTimeout; },

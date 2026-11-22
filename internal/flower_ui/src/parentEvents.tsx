@@ -120,6 +120,8 @@ export function createParentEventReading(props: Readonly<{
   const invalidate = () => { generation++; controller?.abort(); controller = undefined; pendingAlignment = undefined; };
   onCleanup(invalidate);
   const currentPage = createMemo(() => props.page);
+  const hasReceipts = createMemo(() => Boolean(currentPage()?.first_event_id));
+  const readingInterval = createMemo(() => hasReceipts() ? props.interval : undefined);
   const events = createMemo<readonly FlowerParentEvent[]>(previous => retainKeyedItems(previous, retained().map(event => ({
     ...event, ...(bodies()[event.id]?.message !== undefined ? { message: bodies()[event.id].message } : {}),
   })), event => event.id));
@@ -181,7 +183,7 @@ export function createParentEventReading(props: Readonly<{
     for (const event of page.events) combined.set(event.id, event);
     const ordinals = [...combined.values()].every(event => event.canonical_ordinal !== undefined)
       ? new Map([...combined.values()].map(event => [event.id, event.canonical_ordinal!])) : undefined;
-    const selected = reset ? page.events.map(event => event.id) : props.interval && ordinals
+    const selected = reset ? page.events.map(event => event.id) : readingInterval() && ordinals
       ? [...combined.keys()].sort((a, b) => ordinals.get(a)! - ordinals.get(b)!)
       : historyReadingSelection(previous.map(event => event.id), page.events.map(event => event.id), direction, protectedIDs(), 150, ordinals)
       ?? previous.map(event => event.id);
@@ -272,7 +274,7 @@ export function createParentEventReading(props: Readonly<{
         // The active document retains every displayed interval. Keep its
         // receipts as well, so warm scrolling cannot split a tool group.
         const pinned = new Set(protectedIDs());
-        const interval = props.interval;
+        const interval = readingInterval();
         const spans = interval?.spans ?? (interval ? [{ first: interval.first, last: interval.last }] : []);
         preserve(() => {
           setRetained(retained().filter(event => pinned.has(event.id) || event.canonical_ordinal !== undefined && spans.some((span, index) =>
@@ -461,7 +463,7 @@ export function createParentEventReading(props: Readonly<{
       }
     }
     const reader = props.read;
-    const interval = props.interval;
+    const interval = readingInterval();
     const spans = interval?.spans ?? (interval ? [{ first: interval.first, last: interval.last }] : []);
     const intervalKey = interval ? JSON.stringify([spans.map((span, index) => [span.first,
       index === spans.length - 1 && !interval.hasAfter ? null : span.last]), interval.hasAfter]) : '';

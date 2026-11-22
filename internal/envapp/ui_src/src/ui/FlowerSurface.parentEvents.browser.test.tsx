@@ -52,6 +52,30 @@ it('keeps empty receipt coverage stable through live source updates', () => {
   expect({ coverageRuns, eventRuns }).toEqual({ coverageRuns: 1, eventRuns: 1 });
 });
 
+it('reads transcript positions only while the canonical source has receipts', () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const empty = { thread_id: 'parent', leaf_id: 'leaf-0', events: [] };
+  const [source, setSource] = createSignal<FlowerParentEventPage>(empty);
+  const [first, setFirst] = createSignal(1);
+  const interval = vi.fn(() => ({ first: first(), last: 1000, hasAfter: false }));
+  let reading!: ReturnType<typeof createParentEventReading>;
+  const dispose = render(() => {
+    reading = createParentEventReading({ threadID: 'parent', get page() { return source(); }, get interval() { return interval(); } });
+    return null;
+  }, host);
+  onTestFinished(() => { dispose(); host.remove(); });
+  for (let index = 1; index <= 100; index++) setFirst(index);
+  expect(interval).not.toHaveBeenCalled();
+  const early = { ...event('early'), canonical_ordinal: 25 }, late = { ...event('late'), canonical_ordinal: 125 };
+  setSource({ ...empty, leaf_id: 'leaf-1', first_event_id: early.id, last_event_id: late.id, events: [early, late] });
+  expect(reading.events().map(value => value.id)).toEqual([late.id]);
+  expect(interval).toHaveBeenCalled();
+  setSource({ ...empty, leaf_id: 'leaf-2' });
+  expect(reading.events()).toEqual([]);
+  interval.mockClear(); setFirst(250);
+  expect(interval).not.toHaveBeenCalled();
+});
+
 it('aligns receipt reads to the displayed canonical interval instead of the default first page', async () => {
   const host = document.createElement('div'); document.body.append(host);
   const all = Array.from({ length: 1000 }, (_, index) => ({ ...event('position-' + index, 'completed'), canonical_ordinal: index * 10 + 5 }));
