@@ -33,6 +33,8 @@ Search groups/paths/session presentation, temporarily reveal folded matches; vie
 
 Search/refresh replaces Quick switch. Desktop rows32px, larger mobile targets. The editor's Floe select shows the program icon in the field and beside each choice. After the disclosure, a group shows one leading icon: the bound agent's mark, or an open/closed folder for Shell. Rounded fill-selected session tiles, no rail. No view/group count badges; paths tooltip, secondary actions menu. Close visible hover/focus/touch; desktop24px actions/compact gap/indent, empty activity no title width. Reveal without title shift.
 
+Launcher marks take their ink from their own sidebar, field or option, independently of the terminal palette. A brand tint must keep the silhouette legible; forced colors use the system foreground. Browser acceptance measures at least 3:1 contrast against the rendered adjacent surface.
+
 Rows/icons drag separately from buttons. Session preview follows scaled Workbench pointer; group preview stays sidebar. Split changes placement, group target membership/order. Metadata never remounts Runtime.
 
 # Boundaries

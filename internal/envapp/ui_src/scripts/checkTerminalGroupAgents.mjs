@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
+import { PNG } from 'pngjs';
+import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { startRuntime, stopRuntime, readTLSServerSPKIHash, openEnvPage, selectSurface, activateSession, sendTerminalCommand } from './checkSemanticTerminalCarrier.mjs';
 
 const root = await mkdtemp(path.join(process.env.REDEVEN_TERMINAL_SMOKE_ROOT || os.tmpdir(), 'tga-'));
@@ -45,6 +47,21 @@ await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `model = "gpt-
 Object.assign(process.env, { ANTHROPIC_BASE_URL: baseURL, ANTHROPIC_API_KEY: 'sk-ant-local-acceptance', CLAUDE_CODE_MAX_RETRIES: '0' });
 await writeFile(path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), JSON.stringify({hasCompletedOnboarding:true, theme:'dark', customApiKeyResponses:{approved:['sk-ant-local-acceptance'.slice(-20)]}, projects:{[project]:{hasTrustDialogAccepted:true}}}));
 const mark = message => { report.checks.push(message); console.log(message); };
+const checkInk = async (glyph, sample) => {
+  const { data, width, height } = PNG.sync.read(await glyph.screenshot({ animations: 'disabled' }));
+  const luminance = offset => [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+    const value = data[offset + channel] / 255;
+    return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const background = luminance(0);
+  const ratios = Array.from({ length: width * height }, (_, index) => {
+    const ink = luminance(index * 4);
+    return (Math.max(ink, background) + 0.05) / (Math.min(ink, background) + 0.05);
+  }).sort((first, second) => second - first);
+  const contrast = ratios[Math.ceil(ratios.length * 0.05) - 1];
+  (report.iconContrast ??= {})[sample] = Number(contrast.toFixed(2));
+  assert(contrast >= 3, `${sample}: less than 5% of the icon clears 3:1 against its actual background (${contrast.toFixed(2)}:1)`);
+};
 let runtime, browser, page;
 const start = async restartCertificate => {
   runtime = await startRuntime(root, { restartCertificate });
@@ -85,18 +102,18 @@ try {
     const list = page.getByRole('listbox', { name: 'Default program' });
     await expect(list.getByRole('option', { selected: true })).toHaveText('Shell');
     if (agent === 'pi') {
-      for (const colorScheme of ['light', 'dark']) {
-        await page.emulateMedia({ colorScheme });
+      for (const [mode, colorScheme, forcedColors] of [['light', 'light', 'none'], ['dark', 'dark', 'none'], ['high-contrast', 'light', 'active']]) {
+        await page.emulateMedia({ colorScheme, forcedColors });
         await expect.poll(() => page.locator('html').evaluate(root => root.classList.contains('dark'))).toBe(colorScheme === 'dark');
-        await expect(list.getByRole('option', { name: 'Shell' }).locator('svg').last()).toBeVisible();
+        await checkInk(list.getByRole('option', { name: 'Shell' }).locator('svg').last(), `${mode}/selected/shell`);
         for (const [value, label] of Object.entries(programNames)) {
           const glyph = list.getByRole('option', { name: label, exact: true }).locator(`[data-terminal-agent-glyph="${value}"]`);
           await expect(glyph).toBeVisible();
-          if (value === 'claude') await expect.poll(() => glyph.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-          else await expect(glyph.locator('span')).toHaveCSS('mask-image', new RegExp(`${value}\\.svg`));
+          await checkInk(glyph, `${mode}/option/${value}`);
         }
-        await page.screenshot({ path: path.join(root, `launcher-${colorScheme}.png`), animations: 'disabled' });
+        await page.screenshot({ path: path.join(root, `launcher-${mode}.png`), animations: 'disabled' });
       }
+      await page.emulateMedia({ colorScheme: 'light', forcedColors: 'none' });
       await page.keyboard.press('Escape');
       await expect(program).toBeFocused();
       await program.press('ArrowDown');
@@ -108,7 +125,9 @@ try {
       await list.getByRole('option', { name: programNames[agent], exact: true }).click();
     }
     await expect(program).toHaveText(programNames[agent]);
-    await expect(dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`)).toHaveCount(1);
+    const chosen = dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`);
+    await expect(chosen).toHaveCount(1);
+    await checkInk(chosen, `field/${agent}`);
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
     const header = panel.locator('[data-terminal-group-header]').filter({ hasText: name });
     await expect(header.getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
@@ -180,6 +199,26 @@ try {
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass(/\bdark\b/u);
   await page.screenshot({ path: path.join(root, 'group-icons.png'), animations: 'disabled' });
+  const checkSidebarInk = async mode => {
+    for (const agent of Object.keys(programNames)) {
+      const glyph = panel.locator(`[data-terminal-group-drag-handle] [data-terminal-agent-glyph="${agent}"]`);
+      await page.mouse.move(0, 0);
+      await checkInk(glyph, `${mode}/group/${agent}`);
+      await glyph.hover();
+      await checkInk(glyph, `${mode}/hover/${agent}`);
+    }
+  };
+  await checkSidebarInk('dark');
+  const paper = builtInShellThemePresets.find(preset => preset.name === 'paper');
+  const sidebar = panel.locator('.redeven-terminal-session-sidebar');
+  const paperSurface = await page.addStyleTag({ content: `.redeven-terminal-session-sidebar { ${Object.entries(paper.semanticTokens).map(([key, value]) => `${key}: ${value};`).join('\n')} }` });
+  const paperRGB = Buffer.from(paper.preview.sidebar.slice(1), 'hex');
+  await expect(sidebar).toHaveCSS('background-color', `rgb(${[...paperRGB].join(', ')})`);
+  await checkSidebarInk('paper');
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: path.join(root, 'group-icons-paper.png'), animations: 'disabled' });
+  await paperSurface.evaluate(style => style.remove());
+  mark('Program marks retain at least 3:1 rendered contrast in light, dark, forced colors and warm Paper sidebar states');
   const header = panel.locator('[data-terminal-group-header]').filter({ hasText: 'Codex test' });
   await checkGroupIcon(header, 'codex');
   await header.getByRole('button', { name: /Group actions|Actions for/iu }).click();
