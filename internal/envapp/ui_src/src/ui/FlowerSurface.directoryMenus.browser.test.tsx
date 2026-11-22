@@ -29,8 +29,8 @@ describe('Flower conversation directory menus', () => {
     const i18n = createTestI18nHelpers(locale);
     const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
       tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
-    const selected = thread({ thread_id: 'directory-a', title: 'Current conversation', working_dir: '/workspace/a' });
-    const other = thread({ thread_id: 'directory-b', title: 'Other conversation', working_dir: '/workspace/b' });
+    const selected = thread({ thread_id: 'directory-a', title: 'Current conversation', working_dir: '/workspace/a', project_dir: '/workspace/a' });
+    const other = thread({ thread_id: 'directory-b', title: 'Other conversation', working_dir: '/workspace/b', project_dir: '/workspace/b' });
     const onSetFavorite = vi.fn(async () => undefined);
     const openFiles = vi.fn(async () => undefined);
     const openTerminal = vi.fn(async () => undefined);

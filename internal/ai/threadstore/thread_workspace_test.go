@@ -30,7 +30,7 @@ INSERT INTO ai_flower_execution_authority(request_key,thread_id,turn_id,endpoint
 			t.Fatal(err)
 		}
 		settings, err := store.GetThreadSettings(t.Context(), "env", "thread")
-		if err != nil || settings.WorkingDir != "/original/project" || settings.WorkspaceReady || settings.SettingsUpdatedAtUnixMs != 2 {
+		if err != nil || settings.WorkingDir != "/original/project" || settings.WorkingDirBound || settings.WorkspaceReady || settings.SettingsUpdatedAtUnixMs != 2 {
 			t.Fatalf("history changed: %+v %v", settings, err)
 		}
 		authority, err := store.GetExecutionAuthority(t.Context(), "pending")
@@ -42,15 +42,27 @@ INSERT INTO ai_flower_execution_authority(request_key,thread_id,turn_id,endpoint
 }
 
 func TestThreadWorkspaceMigrationRollback(t *testing.T) {
+	for _, edge := range []struct {
+		version int
+		column  string
+	}{{13, "workspace_ready"}, {15, "working_dir_bound"}} {
+		t.Run(fmt.Sprint(edge.version), func(t *testing.T) {
+			testThreadWorkspaceMigrationRollback(t, edge.version, edge.column)
+		})
+	}
+}
+
+func testThreadWorkspaceMigrationRollback(t *testing.T, versionBefore int, addedColumn string) {
 	for _, mode := range []string{"write_failure", "cancel", "panic"} {
 		t.Run(mode, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "history.sqlite")
-			createReviewedVersionDatabaseForTest(t, path, 13)
+			createReviewedVersionDatabaseForTest(t, path, versionBefore)
 			spec := threadstoreSchemaSpec()
 			for i := range spec.Migrations {
-				if spec.Migrations[i].FromVersion == 13 {
+				if spec.Migrations[i].FromVersion == versionBefore {
+					apply := spec.Migrations[i].Apply
 					spec.Migrations[i].Apply = func(tx *sql.Tx) error {
-						if err := migrateThreadstoreV13ToV14(tx); err != nil {
+						if err := apply(tx); err != nil {
 							return err
 						}
 						if mode == "panic" {
@@ -87,10 +99,10 @@ func TestThreadWorkspaceMigrationRollback(t *testing.T) {
 			if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 				t.Fatal(err)
 			}
-			if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('ai_thread_settings') WHERE name='workspace_ready'").Scan(&columns); err != nil {
+			if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('ai_thread_settings') WHERE name=?", addedColumn).Scan(&columns); err != nil {
 				t.Fatal(err)
 			}
-			if version != 13 || columns != 0 {
+			if version != versionBefore || columns != 0 {
 				t.Fatalf("partial migration: version=%d columns=%d", version, columns)
 			}
 			store, err := Open(path)

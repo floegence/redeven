@@ -308,7 +308,7 @@ func (r *run) prepareTaskFilesContext(ctx context.Context) (taskFileSpace, error
 	if err != nil {
 		return taskFileSpace{}, err
 	}
-	if filepath.Clean(r.workingDir) == space.Scratch {
+	if r.taskFiles != nil || filepath.Clean(r.workingDir) == space.Scratch {
 		return existingTaskFiles(r.stateDir, r.threadID)
 	}
 	return prepareTaskFiles(r.stateDir, r.threadID)

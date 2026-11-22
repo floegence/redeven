@@ -25,7 +25,7 @@ def connect(path, mode='ro'):
 def verify_database(db, kind, version):
     actual = db.execute('PRAGMA user_version').fetchone()[0]
     metadata = db.execute('SELECT singleton,db_kind FROM __redeven_db_meta').fetchall()
-    if actual not in ((13, 14, 15) if kind == "ai_threadstore_product_v1" else (version,)) or [tuple(row) for row in metadata] != [(1, kind)]:
+    if actual not in ((13, 14, 15, 16) if kind == "ai_threadstore_product_v1" else (version,)) or [tuple(row) for row in metadata] != [(1, kind)]:
         raise ValueError('unsupported host database identity or schema version')
 
 

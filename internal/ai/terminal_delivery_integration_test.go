@@ -408,7 +408,7 @@ func TestTerminalSIGKILLPreservesUnknownWithoutReplay(t *testing.T) {
 	}
 	// The orphan fixture is bounded; allow it to exit before removing its directory.
 	time.Sleep(3 * time.Second)
-	raw, err := os.ReadFile(filepath.Join(root, "state", "task-files", ready["thread_id"], "scratch", "executions"))
+	raw, err := os.ReadFile(filepath.Join(root, "executions"))
 	if err != nil || string(raw) != "once" {
 		t.Fatalf("effect replayed: %q %v", raw, err)
 	}

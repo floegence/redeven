@@ -269,7 +269,7 @@ const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props)
       <FlowerDirectoryMenuItems
         path={props.workingDirectory}
         copy={props.copy}
-        availability={{ browse: props.directoryActions?.browse }}
+        availability={props.directoryActions}
         onAction={(kind) => props.onAction(kind, { ...props.item, working_dir: props.workingDirectory })}
       />
       <div class="flower-thread-menu-separator" />
@@ -314,6 +314,7 @@ export type FlowerThreadListProps = Readonly<{
   onMenuAction?: (action: FlowerThreadMenuAction, thread: FlowerThreadListItem, restore?: HTMLElement) => void;
   directoryActions?: FlowerDirectoryMenuAvailability;
   visible?: boolean;
+  boundDirectoryActions?: FlowerDirectoryMenuAvailability;
   referenceDisabledReason?: string;
   canFork?: boolean;
   canRename?: boolean;
@@ -701,12 +702,13 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     y: number;
     restoreControl: 'menu' | 'select';
     workingDirectory: string;
+    projectDirectory?: string;
   } | null>(null);
   const menuPresentation = createMemo(() => {
     const state = menu();
     if (!state) return null;
     const item = itemByID().get(state.threadID);
-    return item ? { ...state, item } : null;
+    return item ? { ...state, item: { ...item, project_dir: state.projectDirectory } } : null;
   });
   const warmupRows = [0, 1, 2, 3, 4, 5] as const;
   const showLoadingSkeleton = createMemo(() => (props.warmup === true || props.loading === true) && props.items.length === 0);
@@ -731,7 +733,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     if (event.currentTarget instanceof HTMLButtonElement) {
       restoreControl = event.currentTarget.classList.contains('flower-thread-card-menu-button') ? 'menu' : 'select';
     }
-    setMenu({ threadID: item.thread_id, x, y, restoreControl, workingDirectory: item.working_dir });
+    setMenu({ threadID: item.thread_id, x, y, restoreControl, workingDirectory: item.working_dir, projectDirectory: item.project_dir });
   };
 
   const resolveMenuRestore = (state: NonNullable<ReturnType<typeof menu>>): HTMLElement | undefined => {
@@ -1032,7 +1034,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
           <FlowerThreadContextMenu
             item={state().item}
             workingDirectory={state().workingDirectory}
-            directoryActions={props.directoryActions}
+            directoryActions={menu()?.projectDirectory && menu()?.projectDirectory === menu()?.workingDirectory ? props.boundDirectoryActions : props.directoryActions}
             x={state().x}
             y={state().y}
             copy={copy()}

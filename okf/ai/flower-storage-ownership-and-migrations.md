@@ -3,7 +3,7 @@ type: Storage Contract
 title: Flower storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ Stop freezes exact displayed `turn_id`, `run_id` and `client_request_id` through
 
 ## Thread directories
 
-Product 14→15 removes retired directory mode without changing projects/execution options. [Working files](flower-task-files.md) owns scratch preparation before admission; no Floret change.
+Product 14→15 removed the per-command directory mode. Product 15→16 binds the selected cwd for new ordinary conversations only; existing rows retain their directory and execution options. [Working files](flower-task-files.md) owns scratch preparation; no Floret change.
 
 ## Execution configuration
 

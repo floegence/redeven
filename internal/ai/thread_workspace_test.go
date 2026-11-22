@@ -15,7 +15,7 @@ import (
 	"github.com/floegence/redeven/internal/tessiven"
 )
 
-func TestThreadWorkspaceSeparatesThreadsFromProject(t *testing.T) {
+func TestThreadWorkspaceSelectedDirectoryAndPrivateScratch(t *testing.T) {
 	project := t.TempDir()
 	svc := newWorkingDirTestService(t, project)
 	meta := workingDirTestMeta()
@@ -27,16 +27,53 @@ func TestThreadWorkspaceSeparatesThreadsFromProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.WorkingDir == second.WorkingDir || first.WorkingDir == project {
-		t.Fatalf("threads share project cwd: first=%q second=%q project=%q", first.WorkingDir, second.WorkingDir, project)
+	if first.WorkingDir != project || second.WorkingDir != project {
+		t.Fatalf("unexpected working directories: first=%q second=%q project=%q", first.WorkingDir, second.WorkingDir, project)
 	}
-	for _, dir := range []string{first.WorkingDir, second.WorkingDir} {
-		if !filepath.IsAbs(dir) {
-			t.Fatalf("relative cwd: %q", dir)
+	scratch, err := svc.threadWorkspacePath(first.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for directory, data := range map[string]string{scratch: "private", project: "selected"} {
+		if err := os.WriteFile(filepath.Join(directory, "README.md"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
 		}
-		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-			t.Fatalf("unprepared cwd %q: %v", dir, err)
+	}
+	effect, err := svc.prepareThreadEffect(meta, "read", RunStartRequest{ThreadID: first.ThreadID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := effect.builder
+	read, err := r.toolFileRead(t.Context(), FileReadArgs{FilePath: "./README.md"})
+	if err != nil || read.FilePath != filepath.Join(project, "README.md") || !strings.Contains(read.Content, "selected") {
+		t.Fatalf("read = %+v, %v", read, err)
+	}
+	if _, err := r.toolApplyPatch(t.Context(), "*** Begin Patch\n*** Update File: README.md\n@@\n-selected\n+updated\n*** End Patch"); err != nil {
+		t.Fatal(err)
+	}
+	for directory, expected := range map[string]string{project: "updated", scratch: "private"} {
+		data, err := os.ReadFile(filepath.Join(directory, "README.md"))
+		if err != nil || strings.TrimSpace(string(data)) != expected {
+			t.Fatalf("%s: %q, %v", directory, data, err)
 		}
+	}
+	if err := os.Rename(project, project+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Rename(project+"-moved", project) })
+	snapshot, err := r.collectModelContextSnapshot(t.Context(), r.currentPermissionType(), time.Now)
+	if err != nil || !strings.Contains(modelContextSnapshotText(snapshot), "selected directory is unavailable") {
+		t.Fatalf("missing cwd snapshot: %+v %v", snapshot, err)
+	}
+	if _, err := r.toolFileRead(t.Context(), FileReadArgs{FilePath: "README.md"}); err == nil {
+		t.Fatal("missing cwd resolved a file in scratch")
+	}
+	if err := os.Symlink(project+"-moved", project); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(project) })
+	if _, err := r.toolFileWrite(t.Context(), FileWriteArgs{FilePath: "README.md", Content: "redirected"}); err == nil {
+		t.Fatal("replaced working directory redirected a write")
 	}
 }
 
@@ -192,9 +229,24 @@ func TestThreadWorkspaceUsesOneDirectoryForRetainedAndNewCommands(t *testing.T) 
 	project := t.TempDir()
 	svc := newWorkingDirTestService(t, project)
 	meta := workingDirTestMeta()
-	thread, err := svc.CreateThread(t.Context(), meta, "Historical", "", "", project)
+	current, err := svc.threadRuntime.Create(t.Context(), flruntime.CreateThreadInput{RequestKey: "historical-command"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	old, err := svc.buildThreadCreateSettings(t.Context(), meta, CreateThreadRequest{WorkingDir: &project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.ThreadID, old.WorkingDirBound = current.ThreadID.String(), false
+	if err := svc.prepareThreadWorkspace(&old); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.threadsDB.AdoptCanonicalRootSettings(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "historical-command", WorkingDir: &project})
+	if err != nil || thread.WorkingDir == project || thread.ProjectDir != project {
+		t.Fatalf("historical creation replay: %+v %v", thread, err)
 	}
 	settings, err := svc.threadsDB.GetThreadSettings(t.Context(), meta.EndpointID, thread.ThreadID)
 	if err != nil {

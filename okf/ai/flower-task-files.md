@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Flower working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -13,19 +13,19 @@ Every newly created Flower thread owns independent scratch in runtime state. Scr
 
 ## Placement and authority
 
-`StateDir/task-files/ThreadID/scratch` is the default cwd and disposable workspace for every Flower profile, child and Fork. Workflow execution uses its retained attempt directory. Create prepares before publishing settings; a complete `.workspace-owner` identifies the thread and `workspace_ready` distinguishes first prepare from lost/replaced storage. Missing, foreign or linked roots fail with localized `THREAD_WORKSPACE_UNAVAILABLE` and exact unsent identity, never project/Home/process fallback. Old `staging` entries stay in place as ordinary files; no new staging directory.
+New ordinary conversations use the selected directory for relative file paths and shell commands. Without a selection, the thread's `StateDir/task-files/ThreadID/scratch` is its cwd. In both cases `FLOWER_SCRATCH_DIR` identifies private intermediate storage; cleaning it never cleans the project. An unavailable or redirected selected cwd does not retarget relative operations. Workflow execution uses its retained attempt directory.
 
-`ThreadSettings.WorkingDir` stores selected project (`project_dir`), distinct from actual `working_dir`; no legacy mode flag. Rule discovery, grouping and recents use project identity. Tools use explicit project paths or command cwd. Tessiven does not inherit ordinary project choice; plugin Source and workflow paths remain separate owner-bound targets. Private directory actions use the conversation file panel, not generic terminal navigation.
+`ThreadSettings.WorkingDir` stores project selection; `WorkingDirBound` makes that selection the execution cwd. Rule discovery, grouping and recents retain project identity. Tessiven does not inherit ordinary project choice; plugin Source and workflow paths remain owner-bound. Create prepares scratch before publishing settings; `.workspace-owner` and `workspace_ready` distinguish first preparation from lost or foreign storage. Missing, foreign or linked scratch fails with `THREAD_WORKSPACE_UNAVAILABLE`, never project/Home/process fallback.
 
 Resolve `StateDir` physically for task paths, without changing other owners. Production uses installed assets/embedded skills, not checkout/cwd. Report paths, variables and cleanup, not prescribed artifacts. Children get `FLOWER_SCRATCH_DIR`, never `FLOWER_STAGING_DIR` or `FLOWER_OUTPUT_DIR`; preserve Home/cache/TMPDIR. Scope rejects escaping links, sibling files/runs and DBs. `file_present` accepts authorized regular files outside app state or exact managed automation outputs, not scratch. External historical roots use ordinary policy.
 
 ## Historical admission
 
-Product schema 14→15 removes the obsolete execution-authority directory-mode column. Preserve project selections, request identities, execution options and canonical history. Before live service admission, prepare outstanding thread directories in indexed batches of 100 and publish readiness after complete ownership markers. Repeated startup does not revisit ready workspaces or recreate lost files. Conversation-restore staging never prepares workspaces. All executions, including retained commands and Retry, use the same thread directory; relative paths use that directory, while explicit absolute arguments remain unchanged. No project files move and no tool effect is replayed by migration.
+Product schema 14→15 removed the per-command directory-mode column; 15→16 keeps all existing settings unbound. An existing conversation, its retained commands, Retry and Fork keep their original cwd semantics, even with a selected project. No paths, files or past effects are rewritten. Before live admission, prepare outstanding scratch in indexed batches of 100; repeated startup never recreates lost storage. Restore staging does not prepare workspaces.
 
 ## Fork and recovery
 
-Fork copies current task files even at historical cuts; external finals/projects stay shared. Replace owner/Fork markers and map relative paths to the new copy with bounded ancestor access, never rewriting history. Gate source admission/cleanup; drain or reject unreaped processes. Staged copy preserves executable bits, verifies identity/size/time/tree and rejects escaping links, hard links and special files. Publish by rename only when complete. Canonical retry uses the same ID without recopying edits. Recheck ownership on removal; gated 50-name maintenance batches skip in-flight work and reap unadmitted stages/marked Forks without settings. Cleanup retains markers and descendant files.
+Fork copies current scratch even at historical cuts; external finals/projects stay shared. Replace owner/Fork markers and map scratch-relative paths to the copy with bounded ancestor access, never rewriting history. Gate source admission/cleanup; drain or reject unreaped processes. Staged copy preserves executable bits, verifies identity/size/time/tree and rejects escaping links, hard links and special files. Publish by rename only when complete. Canonical retry uses the same ID without recopying edits. Recheck ownership on removal; gated 50-name maintenance batches skip in-flight work and reap unadmitted stages/marked Forks without settings. Cleanup retains markers and descendant files.
 
 ## Delivery and discovery
 

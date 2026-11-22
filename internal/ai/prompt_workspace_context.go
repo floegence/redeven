@@ -24,9 +24,10 @@ var promptRepoRuleCandidateNames = []string{
 }
 
 type promptWorkspaceContext struct {
-	Environment    promptEnvironmentFacts
-	RepoRules      promptRepoRuleDiscovery
-	RepoRulesError error
+	Environment           promptEnvironmentFacts
+	RepoRules             promptRepoRuleDiscovery
+	RepoRulesError        error
+	WorkingDirUnavailable bool
 }
 
 type promptEnvironmentFacts struct {
@@ -86,6 +87,10 @@ func collectPromptWorkspaceContext(ctx context.Context, r *run, permission Flowe
 		}
 	}
 	if ruleDirectory != "" {
+		if workspace.Environment.WorkingDir == r.projectDir && !r.selectedDirectoryAvailable() {
+			workspace.WorkingDirUnavailable = true
+			return workspace
+		}
 		workspace.RepoRules, workspace.RepoRulesError = r.collectPromptRepoRuleFiles(ctx, ruleDirectory)
 	}
 	return workspace
@@ -244,7 +249,10 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, workspace.RepoRulesError)
 	}
 	runtimeLines := []string{"- Working directory: " + workspace.Environment.WorkingDir}
-	if r.projectDir != "" {
+	if workspace.WorkingDirUnavailable {
+		runtimeLines = append(runtimeLines, "- The selected directory is unavailable. Do not substitute another directory for relative paths. Restore access or select an available directory in a new conversation.")
+	}
+	if r.projectDir != "" && r.projectDir != workspace.Environment.WorkingDir {
 		runtimeLines = append(runtimeLines, "- Project directory: "+r.projectDir+". This is an explicit task target, not the default working directory or a permission grant. Use explicit paths or a command's cwd when working in this project.")
 	}
 	if threadID := strings.TrimSpace(r.threadID); threadID != "" {
@@ -256,7 +264,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 			return nil, fmt.Errorf("%w: task files: %v", flruntime.ErrModelContextUnavailable, err)
 		}
 		runtimeLines = append(runtimeLines,
-			"- Task scratch directory: "+space.Scratch+" (FLOWER_SCRATCH_DIR). Each thread owns its independent directory; relative paths resolve from the working directory above. Historical paths remain historical facts and must not be silently substituted.",
+			"- Task scratch directory: "+space.Scratch+" (FLOWER_SCRATCH_DIR). Use this thread-private directory for intermediate files. Relative paths resolve from the working directory above. Historical paths remain historical facts and must not be silently substituted.",
 			"- Task file lifecycle: scratch files and existing working subdirectories are retained across turns and removed by task-file cleanup or conversation deletion. Files outside the task directories are excluded from this cleanup.",
 		)
 		forkContext, err := taskForkContext(space)

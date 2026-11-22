@@ -58,6 +58,15 @@ class PluginThreadRepairTests(unittest.TestCase):
                 repair.repair(self.state, bindings, True)
             self.assertEqual(self.settings.read_bytes(), before)
 
+    def test_working_directory_binding_is_preserved(self):
+        with sqlite3.connect(self.settings) as db:
+            db.execute('ALTER TABLE ai_thread_settings ADD COLUMN working_dir_bound INTEGER NOT NULL DEFAULT 0')
+            db.execute("UPDATE ai_thread_settings SET working_dir_bound=1 WHERE thread_id='ordinary'")
+            db.execute('PRAGMA user_version=16')
+        self.assertEqual(len(repair.repair(self.state, self.bindings, True)['operations']), 1)
+        with sqlite3.connect(self.settings) as db:
+            self.assertEqual(db.execute('SELECT working_dir,working_dir_bound FROM ai_thread_settings ORDER BY thread_id').fetchall(), [(str(self.source), 0), ('/ordinary', 1)])
+
     def test_live_runtime_lease_blocks_apply(self):
         with (self.state / 'agent.lock').open('w') as lease:
             fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)

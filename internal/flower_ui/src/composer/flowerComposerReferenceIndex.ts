@@ -373,6 +373,23 @@ function sameIdentity(left: SearchIdentity, right: SearchIdentity): boolean {
   return left.cacheKey === right.cacheKey && left.rootPath === right.rootPath;
 }
 
+function workingFileCandidates(root: string, files: readonly { path: string }[]): FlowerComposerReferenceCandidate[] {
+  const candidates = new Map<string, FlowerComposerReferenceCandidate>();
+  for (const file of files) {
+    let path = normalizeFlowerComposerReferencePath(file.path);
+    let kind: FlowerComposerReferenceKind = 'file';
+    while (path !== root && isWithinRoot(path, root) && !candidates.has(path)) {
+      const relative = relativePath(path, root);
+      if (!relative.split('/').some(part => part.startsWith('.') || DEFAULT_SKIP_DIRECTORY_NAMES.has(part))) {
+        candidates.set(path, { kind, path, label: pathName(path), relativeParent: parentPath(relative) });
+      }
+      path = parentPath(path);
+      kind = 'directory';
+    }
+  }
+  return Array.from(candidates.values());
+}
+
 function searchInputIdentity(input: FlowerComposerReferenceSearchInput): SearchIdentity {
   return {
     cacheKey: input.cacheKey,
@@ -381,6 +398,7 @@ function searchInputIdentity(input: FlowerComposerReferenceSearchInput): SearchI
 }
 
 export function createFlowerComposerReferenceIndex(args: {
+  listWorkingFiles?: (root: string) => Promise<readonly { path: string }[]> | undefined;
   listDirectory: (
     path: string,
   ) => Promise<readonly FlowerComposerReferenceDirectoryEntry[]>;
@@ -425,7 +443,8 @@ export function createFlowerComposerReferenceIndex(args: {
       rootPath: normalizeFlowerComposerReferencePath(input.rootPath),
     };
     const identity = searchInputIdentity(normalizedInput);
-    if (activeIdentity && !sameIdentity(activeIdentity, identity)) abortInflight();
+    const sameRoot = activeIdentity && sameIdentity(activeIdentity, identity);
+    if (!sameRoot) abortInflight();
     activeIdentity = identity;
 
     const id = cacheID(identity);
@@ -450,18 +469,20 @@ export function createFlowerComposerReferenceIndex(args: {
       status: 'loading',
       generation: requestGeneration,
       input: normalizedInput,
-      candidates: state.status !== 'idle' ? state.candidates : [],
+      candidates: sameRoot && state.status !== 'idle' ? state.candidates : [],
     });
 
     if (!inflight || !sameIdentity(inflight.identity, identity)) {
       const control: ScanControl = { aborted: false };
-      const promise = scanReferenceCandidates({
+      const workingFiles = args.listWorkingFiles?.(identity.rootPath);
+      const scan = workingFiles ? workingFiles.then(files => workingFileCandidates(identity.rootPath, files)) : scanReferenceCandidates({
         rootPath: identity.rootPath,
         listDirectory: args.listDirectory,
         limits,
         skipDirectoryNames,
         control,
-      }).then((candidates) => {
+      });
+      const promise = scan.then((candidates) => {
         if (!control.aborted) {
           cache.set(id, { candidates, expiresAt: now() + ttlMs });
         }

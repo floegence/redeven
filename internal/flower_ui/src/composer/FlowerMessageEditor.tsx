@@ -26,6 +26,7 @@ export function FlowerMessageEditor(props: {
   copy: FlowerSurfaceCopy;
   adapter: FlowerSurfaceAdapter;
   workingDirectory: string;
+  listWorkingFiles?: (root: string) => Promise<readonly { path: string }[]> | undefined;
   capability: FlowerAttachmentCapability | null;
   readOnly: boolean;
   reducedMotion: boolean;
@@ -148,6 +149,7 @@ export function FlowerMessageEditor(props: {
     })();
   };
   const index = props.adapter.listWorkingDirectoryEntries ? createFlowerComposerReferenceIndex({
+    listWorkingFiles: root => props.listWorkingFiles?.(root),
     listDirectory: path => props.adapter.listWorkingDirectoryEntries!({ path, showHidden: false }), onStateChange: setSearch,
   }) : null;
   onCleanup(() => index?.dispose());

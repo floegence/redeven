@@ -3400,6 +3400,14 @@ func (r *run) workingDirAbs() (string, error) {
 	return scope.WorkingDirAbs, nil
 }
 
+func (r *run) selectedDirectoryAvailable() bool {
+	if r.scope == nil {
+		return false
+	}
+	resolved, err := r.scope.Resolve(r.workingDir, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true})
+	return err == nil && resolved.RealAbs == r.workingDir
+}
+
 type runPathScope struct {
 	Registry      *filesystemscope.Registry
 	WorkingDirAbs string
@@ -3498,7 +3506,7 @@ func (r *run) runPathScope() (runPathScope, error) {
 		}
 	}
 	resolved, err := registry.Resolve(workingDir, filesystemscope.ResolveOptions{RequireExisting: true, RequireDir: true})
-	if err != nil {
+	if err != nil || resolved.RealAbs != workingDir && workingDir == r.projectDir {
 		return runPathScope{}, errInvalidWorkingDir
 	}
 	return runPathScope{Registry: registry, WorkingDirAbs: resolved.RealAbs}, nil

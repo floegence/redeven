@@ -65,7 +65,7 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 	case err == nil:
 		if existing.ThreadID == settings.ThreadID && existing.EndpointID == settings.EndpointID && existing.NamespacePublicID == settings.NamespacePublicID &&
 			existing.ModelID == settings.ModelID && existing.ReasoningSelectionJSON == settings.ReasoningSelectionJSON &&
-			existing.PermissionType == settings.PermissionType && existing.WorkingDir == settings.WorkingDir {
+			existing.PermissionType == settings.PermissionType && existing.WorkingDir == settings.WorkingDir && existing.WorkingDirBound == settings.WorkingDirBound {
 			if err := bindUploadsToRefTx(ctx, tx, settings.EndpointID, settings.ThreadID, UploadRefKindThread, settings.ThreadID, uploadIDs, "", "", ""); err != nil {
 				return err
 			}
@@ -77,10 +77,10 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 	}
 	now := time.Now().UnixMilli()
 	_, err = tx.ExecContext(ctx, `INSERT INTO ai_thread_settings(
-		thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready,
+		thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready, working_dir_bound,
 		pinned_at_unix_ms, settings_created_at_unix_ms, settings_updated_at_unix_ms
-	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
-		settings.NamespacePublicID, settings.ModelID, settings.ReasoningSelectionJSON, settings.PermissionType, settings.WorkingDir, settings.WorkspaceReady,
+	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
+		settings.NamespacePublicID, settings.ModelID, settings.ReasoningSelectionJSON, settings.PermissionType, settings.WorkingDir, settings.WorkspaceReady, settings.WorkingDirBound,
 		now, now)
 	if err != nil {
 		return err

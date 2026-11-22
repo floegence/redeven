@@ -60,6 +60,21 @@ func migrateThreadstoreV14ToV15(tx *sql.Tx) error {
 	return verifyProductSchemaVersion(tx, 15)
 }
 
+func addWorkingDirBindingTx(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE ai_thread_settings ADD COLUMN working_dir_bound INTEGER NOT NULL DEFAULT 0 CHECK (working_dir_bound = 0 OR (working_dir_bound = 1 AND working_dir <> ''))`)
+	return err
+}
+
+func migrateThreadstoreV15ToV16(tx *sql.Tx) error {
+	if err := verifyProductSchemaVersion(tx, 15); err != nil {
+		return err
+	}
+	if err := addWorkingDirBindingTx(tx); err != nil {
+		return err
+	}
+	return verifyProductSchemaVersion(tx, 16)
+}
+
 // UnpreparedWorkspaces returns only outstanding one-time directory preparation.
 func (s *Store) UnpreparedWorkspaces(ctx context.Context) ([]ThreadSettings, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT endpoint_id, thread_id FROM ai_thread_settings WHERE workspace_ready = 0 ORDER BY thread_id LIMIT 100`)

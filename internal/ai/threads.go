@@ -81,6 +81,7 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 		return ThreadView{}, err
 	}
 	projectDir := th.WorkingDir
+	workingDir = th.EffectiveWorkingDir(workingDir)
 	w, _, err := workspaceForAutomationThread(ctx, s.automation, th.ThreadID)
 	if err != nil {
 		return ThreadView{}, err
@@ -812,6 +813,7 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 	return threadstore.ThreadSettings{
 		EndpointID: strings.TrimSpace(meta.EndpointID), NamespacePublicID: strings.TrimSpace(meta.NamespacePublicID),
 		ModelID: modelID, ReasoningSelectionJSON: reasoningSelectionJSON, PermissionType: permissionTypeString(permissionType), WorkingDir: workingDir,
+		WorkingDirBound:         workingDir != "" && req.automationWork == nil && req.pluginDraftID == "" && req.managedSource == nil && req.pluginConversationID == "",
 		SettingsCreatedAtUnixMs: now, SettingsUpdatedAtUnixMs: now,
 	}, nil
 }
@@ -938,6 +940,7 @@ func (s *Service) CreateThreadWithOptions(ctx context.Context, meta *session.Met
 		}
 	} else {
 		t.WorkspaceReady = existingWorkspace.WorkspaceReady
+		t.WorkingDirBound = existingWorkspace.WorkingDirBound
 	}
 	if err := db.AdoptCanonicalRootSettings(ctxOrBackground(ctx), t); err != nil {
 		return nil, err

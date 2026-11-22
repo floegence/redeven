@@ -12,7 +12,6 @@ import (
 
 var ErrPluginWorkspaceUnavailable = errors.New("plugin workspace source directory is unavailable")
 
-// Every execution uses its thread-owned directory; projects remain explicit targets.
 func (s *Service) executionWorkingDir(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings, requestKeys ...string) (string, error) {
 	if settings == nil {
 		return "", ErrThreadWorkspaceUnavailable
@@ -31,7 +30,11 @@ func (s *Service) executionWorkingDir(ctx context.Context, meta *session.Meta, s
 	if _, err := s.executionProjectDir(ctx, meta, settings); err != nil {
 		return "", err
 	}
-	return s.requireThreadWorkspace(ctx, settings)
+	scratch, err := s.requireThreadWorkspace(ctx, settings)
+	if err != nil {
+		return "", err
+	}
+	return settings.EffectiveWorkingDir(scratch), nil
 }
 
 func (s *Service) executionProjectDir(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings) (string, error) {

@@ -16,6 +16,11 @@ import (
 )
 
 func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
+	t.Run("cleared", func(t *testing.T) { testWorkingDirectoryExecutionRestartAndFork(t, false) })
+	t.Run("selected", func(t *testing.T) { testWorkingDirectoryExecutionRestartAndFork(t, true) })
+}
+
+func testWorkingDirectoryExecutionRestartAndFork(t *testing.T, selected bool) {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	if err := os.Mkdir(home, 0700); err != nil {
@@ -23,6 +28,7 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 	}
 	home, _ = filepath.EvalSymlinks(home)
 	var calls atomic.Int32
+	var expectedCwd atomic.Value
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var body struct {
 			Input json.RawMessage   `json:"input"`
@@ -39,7 +45,13 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 			return
 		}
 		if calls.Add(1) == 1 {
+			if !strings.Contains(string(body.Input), "Working directory: "+expectedCwd.Load().(string)) || !strings.Contains(string(body.Input), "FLOWER_SCRATCH_DIR") {
+				t.Error("provider did not receive effective working directory and scratch")
+			}
 			command := `test "$PWD" = "$FLOWER_SCRATCH_DIR" && test -z "${FLOWER_STAGING_DIR+x}" && printf scratch-cwd-confirmed > relative.txt && cat relative.txt`
+			if selected {
+				command = `test "$PWD" != "$FLOWER_SCRATCH_DIR" && printf intermediate > "$FLOWER_SCRATCH_DIR/notes.txt" && printf scratch-cwd-confirmed > relative.txt && cat relative.txt`
+			}
 			args, _ := json.Marshal(map[string]any{"command": command, "description": "Verify scratch working directory", "yield_ms": 5000})
 			item := map[string]any{"type": "function_call", "id": "scratch-shell", "call_id": "scratch-shell", "name": "terminal_exec", "arguments": string(args)}
 			writeOpenAISSEJSON(w, flush, map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item})
@@ -47,7 +59,7 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 			writeAskUserIntegrationCompletedResponse(w, flush, "scratch-shell")
 			return
 		}
-		if !strings.Contains(string(body.Input), "scratch-cwd-confirmed") {
+		if !strings.Contains(string(body.Input), `\"output\":\"scratch-cwd-confirmed`) && !strings.Contains(string(body.Input), `\\\"output\\\":\\\"scratch-cwd-confirmed`) {
 			t.Error("confirmed terminal output did not reach provider")
 		}
 		writeAskUserIntegrationTextResponse(w, flush, "done", "Scratch execution confirmed.")
@@ -69,13 +81,18 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 		t.Fatal(err)
 	}
 	inherited, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "inherit-project"})
-	if err != nil || inherited.ProjectDir != home {
+	if err != nil || inherited.ProjectDir != home || inherited.WorkingDir != home {
 		t.Fatalf("omitted directory did not inherit: %+v %v", inherited, err)
 	}
-	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "scratch-thread", WorkingDir: new(""), PermissionType: config.AIPermissionFullAccess})
-	if err != nil || thread.WorkingDir == "" || thread.ProjectDir != "" {
-		t.Fatalf("clear did not select scratch: %+v %v", thread, err)
+	choice := ""
+	if selected {
+		choice = home
 	}
+	thread, err := svc.CreateThreadWithOptions(t.Context(), meta, CreateThreadRequest{ClientRequestID: "scratch-thread", WorkingDir: &choice, PermissionType: config.AIPermissionFullAccess})
+	if err != nil || thread.WorkingDir == "" || thread.ProjectDir != choice || selected && thread.WorkingDir != choice {
+		t.Fatalf("incorrect directory selection: %+v %v", thread, err)
+	}
+	expectedCwd.Store(thread.WorkingDir)
 	terminal, err := runTypedTurnForTest(t, t.Context(), svc, meta, "scratch-execute", RunStartRequest{ThreadID: thread.ThreadID, Model: thread.ModelID, Input: RunInput{Text: "Verify the working directory and write a relative file."}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess}})
 	if err != nil || terminal.Failure != nil || calls.Load() != 2 {
 		t.Fatalf("execution: %+v %v calls=%d", terminal, err, calls.Load())
@@ -84,8 +101,12 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 	if content, err := os.ReadFile(path); err != nil || string(content) != "scratch-cwd-confirmed" {
 		t.Fatalf("relative write: %s %v", content, err)
 	}
-	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
-		t.Fatalf("scratch execution wrote into Home: %v %v", entries, err)
+	expectedEntries := 0
+	if selected {
+		expectedEntries = 1
+	}
+	if entries, err := os.ReadDir(home); err != nil || len(entries) != expectedEntries {
+		t.Fatalf("unexpected project contents: %v %v", entries, err)
 	}
 	revision = 1
 	if _, err := svc.PatchConversationPreferences(t.Context(), meta, ConversationPreferencePatch{ExpectedRevision: &revision, WorkingDir: new("")}); err != nil {
@@ -104,11 +125,20 @@ func TestScratchWorkingDirectoryExecutionRestartAndFork(t *testing.T) {
 		t.Fatalf("restart view: %+v %v", view, err)
 	}
 	fork, err := svc.ForkThread(t.Context(), meta, thread.ThreadID, "Scratch fork")
-	if err != nil || fork.WorkingDir == "" || fork.WorkingDir == thread.WorkingDir {
+	if err != nil || fork.WorkingDir == "" || (fork.WorkingDir == thread.WorkingDir) != selected {
 		t.Fatalf("fork: %+v %v", fork, err)
 	}
 	copied := filepath.Join(fork.WorkingDir, "relative.txt")
-	if content, err := os.ReadFile(copied); err != nil || string(content) != "scratch-cwd-confirmed" {
+	expectedContent := "scratch-cwd-confirmed"
+	if selected {
+		forkScratch, err := svc.threadWorkspacePath(fork.ThreadID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		copied = filepath.Join(forkScratch, "notes.txt")
+		expectedContent = "intermediate"
+	}
+	if content, err := os.ReadFile(copied); err != nil || string(content) != expectedContent {
 		t.Fatalf("fork content: %s %v", content, err)
 	}
 	if err := svc.CleanTaskFiles(t.Context(), meta, fork.ThreadID); err != nil {
