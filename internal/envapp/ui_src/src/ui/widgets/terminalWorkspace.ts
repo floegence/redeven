@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, on, untrack, type Accessor } from 'solid-js';
-import { isSplitWorkspaceLayout, mapSplitWorkspace, measureSplitWorkspace, createSplitWorkspaceArrangements, reconcileSplitWorkspace, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
+import { isSplitWorkspaceLayout, mapSplitWorkspace, measureSplitWorkspace, createSplitWorkspaceArrangements, reconcileSplitWorkspace, removeSplitWorkspaceItem, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { emptyViewSlots, viewSessionIds, vacateViewSessions, type TerminalViewLayout } from '../services/terminalViewLayout';
 import type { TerminalViewCatalog } from '../services/terminalViewCatalog';
 import { readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
@@ -196,9 +196,10 @@ export function createTerminalWorkspace(options: {
     const ids = displayedPaneIds();
     if (!ids.includes(options.activeId() ?? '')) options.select(ids[0] ?? null);
   });
-  const releaseSession = (id: string) => {
-    const view = catalog?.ownerOf(id);
-    if (view) catalog?.put({ ...view, layout: vacateViewSessions(view.layout, new Set([id])) });
+  const removeVacancy = (slotId: string) => {
+    const current = displayedLayout();
+    if (!catalog?.ready() || !activeViewId() || !options.hydrated() || current?.type !== 'split' || !vacantPaneIds().includes(slotId)) return;
+    commit(removeSplitWorkspaceItem(current, slotId));
   };
-  return { layout, displayedLayout, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, releaseSession, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
+  return { layout, displayedLayout, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, removeVacancy, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
 }

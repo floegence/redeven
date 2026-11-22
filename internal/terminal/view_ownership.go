@@ -18,6 +18,21 @@ type viewLayoutNode struct {
 	Second *viewLayoutNode `json:"second,omitempty"`
 }
 
+func mapViewPanes(node *viewLayoutNode, transform func(*viewLayoutNode) *viewLayoutNode) *viewLayoutNode {
+	if node.Type == "pane" {
+		return transform(node)
+	}
+	node.First = mapViewPanes(node.First, transform)
+	node.Second = mapViewPanes(node.Second, transform)
+	if node.First == nil {
+		return node.Second
+	}
+	if node.Second == nil {
+		return node.First
+	}
+	return node
+}
+
 func viewSessionIDs(layout string) []string {
 	var root viewLayoutNode
 	_ = json.Unmarshal([]byte(layout), &root)
@@ -100,27 +115,14 @@ func migrateViewOwnership(tx *sql.Tx) error {
 			return err
 		}
 		duplicate := false
-		var prune func(*viewLayoutNode) *viewLayoutNode
-		prune = func(node *viewLayoutNode) *viewLayoutNode {
-			if node.Type == "pane" {
-				if seen[node.ID] {
-					duplicate = true
-					return nil
-				}
-				seen[node.ID] = true
-				return node
+		next := mapViewPanes(&root, func(node *viewLayoutNode) *viewLayoutNode {
+			if seen[node.ID] {
+				duplicate = true
+				return nil
 			}
-			node.First = prune(node.First)
-			node.Second = prune(node.Second)
-			if node.First == nil {
-				return node.Second
-			}
-			if node.Second == nil {
-				return node.First
-			}
+			seen[node.ID] = true
 			return node
-		}
-		next := prune(&root)
+		})
 		if !duplicate {
 			continue
 		}

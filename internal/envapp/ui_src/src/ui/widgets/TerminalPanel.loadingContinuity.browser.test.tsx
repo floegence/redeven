@@ -1,6 +1,7 @@
 import '../../index.css';
 
 import { createSignal } from 'solid-js';
+import { removeSplitWorkspaceItem, splitWorkspaceItems } from '@floegence/floe-webapp-core/layout';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,7 @@ const rpcState = vi.hoisted(() => ({
   sessions: [] as any[],
   views: [] as any[],
   viewRevision: 1,
+  viewListeners: new Set<(snapshot: { revision: number; views: any[] }) => void>(),
 }));
 const runtimeState = vi.hoisted(() => ({
   propsBySession: new Map<string, any>(),
@@ -76,7 +78,10 @@ vi.mock('../protocol/redeven_v1', () => ({
         }
         return { revision, views: [...rpcState.views] };
       }),
-      onViewsChanged: vi.fn(() => () => undefined),
+      onViewsChanged: vi.fn(listener => {
+        rpcState.viewListeners.add(listener);
+        return () => rpcState.viewListeners.delete(listener);
+      }),
       listSessions: vi.fn(async () => ({ sessions: rpcState.sessions })),
       listGroups: vi.fn(async () => ({
         groups: [{
@@ -200,7 +205,15 @@ function renderCreateFlow(createSession: TerminalPanelSessionOperations['createS
           workingDir: '/workspace',
           preferredName: 'Workspace',
         }}
-        sessionOperations={{ createSession, deleteSession }}
+        sessionOperations={{ createSession, deleteSession: async id => {
+          await deleteSession(id);
+          const view = rpcState.views.find(item => splitWorkspaceItems(item.layout).includes(id));
+          if (!view) return;
+          const layout = removeSplitWorkspaceItem(view.layout, id) ?? { type: 'pane', id: crypto.randomUUID(), empty: true };
+          const revision = ++rpcState.viewRevision;
+          rpcState.views = rpcState.views.map(item => item === view ? { ...view, layout, revision } : item);
+          for (const notify of rpcState.viewListeners) notify({ revision, views: rpcState.views });
+        } }}
       />
     </TerminalSessionCatalogProvider>
   ), host);
@@ -326,7 +339,7 @@ describe('TerminalPanel loading continuity', () => {
     expect(host.querySelectorAll('[data-terminal-session-id]')).toHaveLength(4);
   });
 
-  it('closes sessions without collapsing slots and fills them without remounting other sessions', async () => {
+  it('collapses a closed split without remounting the other sessions', async () => {
     await page.viewport(1280, 800);
     let sequence = 0;
     const create = vi.fn(async () => ({ ...createdSession('split-session-' + ++sequence), name: 'Shell ' + sequence }));
@@ -354,25 +367,10 @@ describe('TerminalPanel loading continuity', () => {
     second.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
     expect(runtimeState.propsBySession.get('split-session-2').active()).toBe(true);
     expect(host.querySelector('[aria-label="Maximize pane"], [aria-label="Restore panes"]')).toBeNull();
-    const before = [second.offsetLeft, second.offsetTop, second.offsetWidth, second.offsetHeight];
     await userEvent.click(second.querySelector<HTMLButtonElement>('[aria-label="Close"]')!);
     await expect.poll(() => host.querySelector('[data-terminal-session-id="split-session-2"]')).toBeNull();
-    await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(1);
-    expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(4);
-    const vacant = host.querySelector<HTMLElement>('[data-terminal-vacant-slot]')!;
-    const after = vacant.closest<HTMLElement>('[data-floe-split-pane]')!;
-    expect([after.offsetLeft, after.offsetTop, after.offsetWidth, after.offsetHeight]).toEqual(before);
+    await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(3);
     expect(host.querySelector('[data-terminal-runtime-session="split-session-1"]')).toBe(original);
-    await expect.poll(() => rpcState.views.length).toBe(1);
-    expect(rpcState.views[0].layout.type).toBe('split');
-    await expect.poll(() => host.querySelector<HTMLButtonElement>('[data-terminal-vacant-slot] button')?.disabled).toBe(false);
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-terminal-vacant-slot] button')!);
-    await expect.poll(() => create.mock.calls.length).toBe(5);
-    // No local cwd capability was verified in this fixture; use the group directory.
-    expect(create).toHaveBeenLastCalledWith(undefined, '/', 'default');
-    await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').map(pane => pane.getAttribute('data-floe-split-pane'))).toContain('split-session-5');
-    expect(visibleElements(host, '[data-floe-split-pane]').map(pane => pane.getAttribute('data-floe-split-pane'))).not.toContain('split-session-2');
-    expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(4);
     expect(host.querySelector('[data-terminal-vacant-slot]')).toBeNull();
     await page.screenshot({ element: host, path: '../../../node_modules/.cache/terminal-workspace/desktop.png' });
   });
@@ -392,8 +390,8 @@ describe('TerminalPanel loading continuity', () => {
       await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="' + id + '"] [aria-label="Close"]')!);
       await expect.poll(() => host.querySelector('[data-terminal-session-id="' + id + '"]')).toBeNull();
     }
-    await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(2);
-    await expect.poll(() => rpcState.views[0].layout.first.empty && rpcState.views[0].layout.second.empty).toBe(true);
+    await expect.poll(() => rpcState.views[0].layout.empty).toBe(true);
+    expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(1);
     expect(remove.mock.calls.map(call => call[0])).toEqual(['recover-1', 'recover-2']);
     expect(host.querySelector('[data-terminal-view-id="' + viewId + '"][aria-pressed="true"]')).not.toBeNull();
     expect(host.textContent).not.toContain('No terminal sessions');
@@ -405,8 +403,8 @@ describe('TerminalPanel loading continuity', () => {
     expect(button.disabled).toBe(false);
     expect(host.querySelector('[data-terminal-session-id]')).toBeNull();
     await userEvent.click(button);
-    await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(1);
-    expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(2);
+    await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(0);
+    expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(1);
     expect(host.querySelector('[data-terminal-vacant-slot] [role="alert"]')).toBeNull();
     expect(host.querySelector('[data-terminal-view-id="' + viewId + '"][aria-pressed="true"]')).not.toBeNull();
   });
@@ -429,9 +427,9 @@ describe('TerminalPanel loading continuity', () => {
     expect(getComputedStyle(close).opacity).toBe('1');
     await userEvent.click(close);
     await expect.poll(() => remove.mock.calls.length).toBe(2);
-    await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(1);
+    await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(1);
     expect(remove.mock.calls.map(call => call[0])).toEqual(['close-1', 'close-1']);
-    expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(2);
+    expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(0);
   });
 
   it('fills an exact vacant slot by native dragging and leaves the source slot recoverable', async () => {
@@ -475,10 +473,10 @@ describe('TerminalPanel loading continuity', () => {
     expect(tabs).toHaveLength(2);
     await userEvent.click(tabs[1]);
     await expect.poll(panes).toEqual(['slot-b']);
-    expect(visibleElements(host, '[data-terminal-vacant-slot] button')).toHaveLength(1);
-    expect((visibleElements(host, '[data-terminal-vacant-slot] button')[0] as HTMLButtonElement).disabled).toBe(false);
-    await userEvent.click(tabs[0]);
+    await userEvent.click(page.getByRole('button', { name: 'Remove from view', exact: true }));
     await expect.poll(panes).toEqual(['slot-a']);
+    await expect.poll(() => rpcState.views[0].layout).toEqual({ type: 'pane', id: 'slot-a', empty: true });
+    expect(host.querySelector('nav[aria-label="Terminal panes"]')).toBeNull();
     expect(host.querySelector('[data-floe-split-pane="unrelated"]')?.getAttribute('hidden')).not.toBeNull();
   });
 
@@ -773,7 +771,7 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => runtimeState.propsBySession.get('new-view-2').active()).toBe(true);
     expect(visibleElements(host, '[data-floe-split-pane]').map(node => node.getAttribute('data-floe-split-pane'))).toEqual(['new-view-1', 'new-view-2']);
     await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="new-view-1"] [aria-label="Close"]')!);
-    await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(1);
+    await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').map(node => node.getAttribute('data-floe-split-pane'))).toEqual(['new-view-2']);
     await userEvent.click(host.querySelector<HTMLButtonElement>('.terminal-navigation-footer [aria-label="More options"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'New session', exact: true }));
     await expect.poll(() => create.mock.calls.length).toBe(5);

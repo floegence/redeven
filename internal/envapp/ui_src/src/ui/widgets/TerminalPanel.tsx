@@ -1696,6 +1696,13 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setActiveSessionId(id);
   };
   const splitUnavailable = () => workspaceBusy() || !connected() || Boolean(terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready());
+  const closeUnavailable = (id: string) => !connected() || optimisticClosingSessionIds().has(id) || terminalCatalog?.viewCatalog.pendingSessionIds().has(id);
+  const vacancyRemoveButton = (slotId: string) => <Show when={workspace.displayedLayout()?.type === 'split'}>
+    <Button size="sm" variant="ghost" class={isMobileLayout() ? 'absolute right-1 top-1 h-11 w-11 p-0' : 'h-6 w-6 shrink-0 p-0'}
+      aria-label={i18n.t('terminalWorkspace.closePane')} title={i18n.t('terminalWorkspace.closePane')}
+      disabled={splitUnavailable() || !sessionsHydrated() || optimisticClosingSessionIds().has(slotId)}
+      onClick={() => workspace.removeVacancy(slotId)}><X class="h-3.5 w-3.5" /></Button>
+  </Show>;
   const splitDirections = () => [
     { id: 'left', label: i18n.t('terminalWorkspace.left'), icon: ArrowLeft },
     { id: 'right', label: i18n.t('terminalWorkspace.right'), icon: ArrowRight },
@@ -3241,7 +3248,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           removePendingSession(normalizedSessionId);
           return;
         }
-        if (!connected() || optimisticClosingSessionIds().has(normalizedSessionId)) return;
+        if (closeUnavailable(normalizedSessionId)) return;
         setError(null);
         removeTerminalCreationTransitionBySessionId(normalizedSessionId);
         terminalCatalog?.getCoordinator();
@@ -3270,7 +3277,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
             setOptimisticSessionClosing(normalizedSessionId, false);
             return;
           }
-          workspace.releaseSession(normalizedSessionId);
           terminalCatalog?.removeSession(normalizedSessionId);
         } else {
           const sessionCoordinator = terminalCatalog?.getCoordinator() ?? fallbackSessionsCoordinator;
@@ -3514,7 +3520,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 : 'available' as const,
         canClear: true,
         canDuplicate: chrome.canUseLocalPath && Boolean(chrome.localWorkingDir),
-        closable: true,
+        closable: !closeUnavailable(s.id),
       };
     });
     const pendingItems = visiblePendingTerminalSessions().map((session) => {
@@ -5249,12 +5255,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                   <SplitWorkspace
                     itemIds={sessionPanelIds()} layout={workspace.displayedLayout()} activeId={workspace.activePaneId() ?? activeDisplaySessionId()}
                     compact={isMobileLayout()}
-                    showHeaders={!isMobileLayout()}
+                    showHeaders={!isMobileLayout() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0)}
                     resizeLabel={i18n.t('terminalWorkspace.resize')}
                     onLayoutChange={commitWorkspaceLayout} onActivate={selectWorkspacePane}
                     externalDragType={terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready() ? undefined : "application/x-redeven-terminal-session"}
                     resolveExternalDrag={event => event.dataTransfer?.getData('application/x-redeven-terminal-session') || null}
-                    renderHeader={sessionId => <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<span class="text-xs text-muted-foreground">{i18n.t('terminal.newSession')}</span>}>
+                    renderHeader={sessionId => <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
+                      <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{i18n.t('terminal.newSession')}</span>
+                      {vacancyRemoveButton(sessionId)}
+                    </>}>
                       <span class="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden" title={sessionListItemById().get(sessionId)?.fullPath}>
                         <TerminalSessionChromeIcon avatar={sessionListItemById().get(sessionId)?.avatar ?? { kind: 'initial' }} class="h-3 w-3 shrink-0" />
                         <span class="truncate text-xs font-medium">{sessionListItemById().get(sessionId)?.title}</span>
@@ -5270,7 +5279,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       <Dropdown align="end" disabled={splitUnavailable()} trigger={<Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminalWorkspace.split')} disabled={splitUnavailable()}><Plus class="h-3 w-3" /></Button>}
                         items={splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, icon: () => <Icon class="h-3.5 w-3.5" /> }))}
                         onSelect={edge => void splitWorkspaceSession(sessionId, edge as SplitWorkspaceEdge)} />
-                      <Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminal.close')} title={i18n.t('terminal.close')} disabled={!connected() || optimisticClosingSessionIds().has(sessionId)} onClick={() => closeSession(sessionId)}><X class="h-3 w-3" /></Button>
+                      <Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminal.close')} title={i18n.t('terminal.close')} disabled={closeUnavailable(sessionId)} onClick={() => closeSession(sessionId)}><X class="h-3 w-3" /></Button>
                     </Show>}
                     renderItem={(sessionId, visible) => {
                       const sessionForId = createMemo(() => renderableSessions().find((session) => session.id === sessionId) ?? null);
@@ -5279,7 +5288,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       ));
                       return (
                         <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={
-                          <div class="terminal-vacant-slot" data-terminal-vacant-slot={sessionId} aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
+                          <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
+                            <Show when={isMobileLayout()}>{vacancyRemoveButton(sessionId)}</Show>
                             <Show when={slotCreation()?.viewId === workspace.activeViewId() && slotCreation()?.slotId === sessionId && slotCreation()?.error}>{message => <p role="alert" class="max-w-xs px-4 text-center text-xs text-destructive">{message()}</p>}</Show>
                             <Button variant="outline" size="sm" disabled={!connected() || workspaceBusy() || optimisticClosingSessionIds().has(sessionId) || !terminalCatalog?.viewCatalog.ready()}
                               onClick={() => void addSessionToEmptyView(sessionId)}><Show when={workspaceBusy() && slotCreation()?.slotId === sessionId} fallback={<Plus class="h-3.5 w-3.5" />}><Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /></Show>{i18n.t('terminal.newSession')}</Button>

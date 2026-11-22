@@ -30,6 +30,16 @@ export function createTerminalViewCatalog(options: {
     return result;
   };
   const views = createMemo(() => project(snapshot(), drafts()));
+  const pendingSessionIds = createMemo(() => {
+    const ids = new Set<string>();
+    for (const [viewId, draft] of drafts()) {
+      const saved = snapshot().views.find(view => view.id === viewId);
+      for (const layout of [saved?.layout, draft?.layout]) {
+        if (layout) for (const id of viewSessionIds(layout)) ids.add(id);
+      }
+    }
+    return ids;
+  });
   const accept = (next: TerminalViewSnapshot, discardDrafts = false) => {
     const owners = new Set<string>();
     const views = next.views.map(view => {
@@ -121,7 +131,7 @@ export function createTerminalViewCatalog(options: {
   });
   onCleanup(() => { disposed = true; generation++; if (timer) clearTimeout(timer); });
   return {
-    views, ready, saving, pending: () => drafts().size > 0, error, reload,
+    views, ready, saving, pending: () => drafts().size > 0, pendingSessionIds, error, reload,
     ownerOf: (sessionId: string) => views().find(view => viewSessionIds(view.layout).includes(sessionId)),
     put: (draft: ViewDraft) => {
       if (!ready() || options.enabled?.() === false) return;

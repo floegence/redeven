@@ -1239,14 +1239,14 @@ func (h *eventHandler) OnTerminalSessionClosed(sessionID string) {
 		release()
 	}
 
-	snapshot, changed, err := h.m.viewCatalog.VacateSession(sessionID)
+	reason := h.m.finalizeSessionClosed(sessionID)
+	snapshot, changed, err := h.m.viewCatalog.closeSessionPane(sessionID, reason == "deleted")
 	if err != nil {
 		h.m.log.Error("failed to release terminal view occupancy", "session_id", sessionID, "error", err)
 	}
 	if changed {
 		h.m.broadcastTerminalMetadata(TypeID_TERMINAL_VIEWS_CHANGED, snapshot)
 	}
-	reason := h.m.finalizeSessionClosed(sessionID)
 	payload := terminalSessionsChangedPayload{
 		Reason:      reason,
 		SessionID:   sessionID,

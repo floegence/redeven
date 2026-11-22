@@ -66,6 +66,25 @@ it('recovers initial loading on reconnect and removes metadata when access is re
   expect(catalog.views()).toEqual([]); expect(catalog.ready()).toBe(false);
   expect(unsubscribe).toHaveBeenCalled();
 });
+
+it('fences close only for members of unsaved views, including members being removed', async () => {
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  const other = { ...view, id: 'other', layout: { type: 'pane' as const, id: 'outside' } };
+  const replacement = { ...view, layout: { type: 'pane' as const, id: 'replacement' } };
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {
+      listViews: async () => ({ revision: 2, views: [view, other] }),
+      updateViews: async () => ({ revision: 3, views: [{ ...replacement, revision: 3 }, other] }),
+      onViewsChanged: () => () => undefined,
+    } });
+    return <div />;
+  }, document.body);
+  await expect.poll(catalog.ready).toBe(true);
+  catalog.put(replacement);
+  expect(catalog.pendingSessionIds()).toEqual(new Set(['a', 'replacement']));
+  await expect.poll(catalog.pending).toBe(false);
+  expect(catalog.pendingSessionIds().size).toBe(0);
+});
 it('retains failed drafts until an explicit successful reload', async () => {
   const listViews = vi.fn().mockResolvedValueOnce({ revision: 2, views: [view] }).mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValue({ revision: 3, views: [{ ...view, name: 'Remote', revision: 3 }] });

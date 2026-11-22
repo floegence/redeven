@@ -225,7 +225,7 @@ func TestTerminalViewVacanciesPersistWithoutOwningSessions(t *testing.T) {
 	}
 }
 
-func TestTerminalSessionClosePreservesViewGeometryAndVacancyAfterReopen(t *testing.T) {
+func TestTerminalSessionCloseCollapsesSplitAndPreservesNamedViewAfterReopen(t *testing.T) {
 	m := newQuietTestManager(t, t.TempDir())
 	t.Cleanup(m.Cleanup)
 	path := filepath.Join(t.TempDir(), "views.sqlite")
@@ -247,10 +247,15 @@ func TestTerminalSessionClosePreservesViewGeometryAndVacancyAfterReopen(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{a.ID, b.ID} {
-		if err := m.DeleteSession(id); err != nil {
-			t.Fatal(err)
-		}
+	if err := m.DeleteSession(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	var remaining viewLayoutNode
+	if err := json.Unmarshal([]byte(m.viewCatalog.Snapshot().Views[0].LayoutJSON), &remaining); err != nil || remaining != *root.Second {
+		t.Fatalf("expected surviving pane to fill the view: %#v, %v", remaining, err)
+	}
+	if err := m.DeleteSession(b.ID); err != nil {
+		t.Fatal(err)
 	}
 	got := m.viewCatalog.Snapshot()
 	if len(got.Views) != 1 || got.Views[0].Name != original.Name || got.Views[0].CreatedAtMs != original.CreatedAtMs {
@@ -260,13 +265,10 @@ func TestTerminalSessionClosePreservesViewGeometryAndVacancyAfterReopen(t *testi
 	if err := json.Unmarshal([]byte(got.Views[0].LayoutJSON), &layout); err != nil {
 		t.Fatal(err)
 	}
-	if layout.ID != root.ID || layout.Axis != root.Axis || layout.Ratio != root.Ratio || !layout.First.Empty || !layout.Second.Empty {
-		t.Fatalf("close changed geometry or failed to vacate: %#v", layout)
+	if layout.Type != "pane" || !layout.Empty || layout.ID == b.ID {
+		t.Fatalf("expected an unoccupied view without splits: %#v", layout)
 	}
-	if layout.First.ID == a.ID || layout.Second.ID == b.ID || layout.First.ID == layout.Second.ID {
-		t.Fatal("vacancy reused a runtime identity")
-	}
-	unchanged, changed, err := m.viewCatalog.VacateSession(a.ID)
+	unchanged, changed, err := m.viewCatalog.closeSessionPane(a.ID, true)
 	if err != nil || changed || !reflect.DeepEqual(unchanged, got) {
 		t.Fatal("repeated closure was not idempotent", err)
 	}
@@ -277,6 +279,38 @@ func TestTerminalSessionClosePreservesViewGeometryAndVacancyAfterReopen(t *testi
 	defer reopened.Close()
 	if !reflect.DeepEqual(got, reopened.Snapshot()) {
 		t.Fatal("empty slots did not persist")
+	}
+}
+
+func TestTerminalViewNestedClosePreservesUnaffectedGeometry(t *testing.T) {
+	catalog := newMemoryViewCatalog()
+	root := viewLayoutNode{Type: "split", ID: "outer", Axis: "x", Ratio: 0.37,
+		First: &viewLayoutNode{Type: "split", ID: "inner", Axis: "y", Ratio: 0.65,
+			First: &viewLayoutNode{Type: "pane", ID: "target"}, Second: &viewLayoutNode{Type: "pane", ID: "survivor"}},
+		Second: &viewLayoutNode{Type: "pane", ID: "vacancy", Empty: true}}
+	raw, _ := json.Marshal(root)
+	if _, err := catalog.Put(TerminalView{ID: "nested", Name: "Nested", LayoutJSON: string(raw)}, 0); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, changed, err := catalog.closeSessionPane("target", true)
+	if err != nil || !changed {
+		t.Fatal("requested close did not change the catalog", err)
+	}
+	var layout viewLayoutNode
+	root.First = root.First.Second
+	if err := json.Unmarshal([]byte(snapshot.Views[0].LayoutJSON), &layout); err != nil || !reflect.DeepEqual(layout, root) {
+		t.Fatalf("closed pane disturbed the surviving tree: %#v, %v", layout, err)
+	}
+	snapshot, changed, err = catalog.closeSessionPane("survivor", false)
+	if err != nil || !changed {
+		t.Fatal("unrequested closure did not release the session", err)
+	}
+	if err := json.Unmarshal([]byte(snapshot.Views[0].LayoutJSON), &layout); err != nil || !layout.First.Empty || layout.First.ID == "survivor" {
+		t.Fatalf("unrequested closure did not preserve the slot: %#v, %v", layout, err)
+	}
+	root.First = layout.First
+	if !reflect.DeepEqual(layout, root) {
+		t.Fatal("unrequested closure changed the surrounding geometry")
 	}
 }
 

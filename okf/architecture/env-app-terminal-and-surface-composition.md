@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Floeterm owns presets/rendering. `.terminal-theme.json` v1 has `kind: terminal`,
 ## Placement
 Published SplitWorkspace owns splits/adaptive layouts/docking/swaps/accessible resize. Split creates backend view; subsequent placement edits update it. Named independent views have thumbnails, layout/rename/delete controls and creation above Groups.
 
-Cross-view drag atomically moves membership, leaving vacancy. Pane/sidebar close terminates named session without deleting view/collapsing geometry. Only Delete view releases members without stopping them. New views create fresh sessions.
+Cross-view drag atomically moves membership, leaving a vacancy. Pane/sidebar close terminates the named session and removes its pane once the Runtime confirms deletion. The sibling subtree fills the space without remounting other terminals. Removing an empty split pane edits only the layout. Neither action deletes the named view; closing its sole terminal leaves an unsplit New session surface. Delete view releases its members without stopping them. New views create fresh sessions.
 
 Footer targets current view; row picker targets its view without activation. Preserve members/unavailable sessions/vacancies/order/selection. Published options deduplicate balanced layouts for 2–32 slots; disable standalone/single-slot. Adjust layout offers accessible names/selection/keyboard. Apply to latest membership. Add only by explicit split/drag/vacancy creation. Split uses target group and verified local cwd or its startup directory; group/cwd stay independent.
 
@@ -32,7 +32,7 @@ Pane chrome uses terminal foreground/background, not ANSI blue; sidebar shell to
 ## Projection
 One environment provider atomically checks source/destination revisions. Retain edits through ACK or conflict with explicit reload/discard. Catalog/edits await shell-confirmed access/current transport. Reconnect pauses requests, retains drafts and reloads on access; retired connections cannot publish. One lifecycle resets changed environment/permissions, preserving readiness/drafts when unchanged.
 
-Active view is panel-local. Import unowned legacyv1 local splits once, clearing only after backend acknowledgement. Missing sessions become vacancies without pruning geometry; close persists fresh vacancy IDs and keeps even empty view selected. Each vacancy offers localized creation/exact drag target. Within-view moves leave vacancy. Local progress/errors preserve failed-close session; empty selection never chooses unrelated session. Views never restart PTYs.
+Active view is panel-local. Import unowned legacyv1 local splits once, clearing only after backend acknowledgement. Missing sessions alone never prune geometry. Vacancies accept creation or an exact drop; in a split, each also has a labeled removal button on desktop and mobile. Within-view moves leave a vacancy. A failed close leaves the layout intact; an empty view stays selected rather than choosing an unrelated session. Views never restart PTYs.
 
 # Boundaries
 

@@ -113,8 +113,7 @@ func registerTerminalViewRPCs(m *Manager, r *sessionrpc.Router, meta *session.Me
 	})
 }
 
-// Release occupancy, never the slot or split geometry, after a PTY closes.
-func (c *viewCatalog) VacateSession(sessionID string) (TerminalViewSnapshot, bool, error) {
+func (c *viewCatalog) closeSessionPane(sessionID string, removeSplit bool) (TerminalViewSnapshot, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var changes []terminalViewChange
@@ -124,27 +123,20 @@ func (c *viewCatalog) VacateSession(sessionID string) (TerminalViewSnapshot, boo
 			return TerminalViewSnapshot{}, false, err
 		}
 		changed := false
-		var visit func(*viewLayoutNode)
-		visit = func(node *viewLayoutNode) {
-			if node == nil {
-				return
+		next := mapViewPanes(&root, func(pane *viewLayoutNode) *viewLayoutNode {
+			if pane.ID != sessionID || pane.Empty {
+				return pane
 			}
-			if node.Type == "pane" {
-				if node.ID == sessionID && !node.Empty {
-					node.ID = "vacant-" + rand.Text()
-					node.Empty = true
-					changed = true
-				}
-				return
+			changed = true
+			if removeSplit && root.Type == "split" {
+				return nil
 			}
-			visit(node.First)
-			visit(node.Second)
-		}
-		visit(&root)
+			return &viewLayoutNode{Type: "pane", ID: "vacant-" + rand.Text(), Empty: true}
+		})
 		if !changed {
 			continue
 		}
-		raw, err := json.Marshal(root)
+		raw, err := json.Marshal(next)
 		if err != nil {
 			return TerminalViewSnapshot{}, false, err
 		}
