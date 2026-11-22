@@ -1,6 +1,12 @@
 /* Product geometry follows the approved workspace; colors follow the selected terminal. */
 .terminal-work-area { color: var(--foreground); background: var(--background); }
-.terminal-work-area [data-terminal-semantic-surface] { top: 14px; left: 24px; right: 16px; }
+.terminal-work-area [data-terminal-semantic-surface] { top: 14px; left: 24px; right: 0; }
+[data-floeterm-scrollbar] { opacity: 0; transition: opacity 120ms ease; }
+[data-floeterm-scrollbar]:is(:hover, :focus-visible, [data-dragging='true'], [data-scrolling='true']) { opacity: 1; }
+[data-floeterm-scrollbar-thumb] { background: color-mix(in srgb, var(--foreground) 65%, var(--background)); box-shadow: 0 0 0 1px var(--background); }
+@media (prefers-reduced-motion: reduce) { [data-floeterm-scrollbar] { transition: none; } }
+@media (pointer: coarse) { [data-floeterm-scrollbar] { pointer-events: none; } }
+@media (forced-colors: active) { [data-floeterm-scrollbar-thumb] { background: CanvasText; forced-color-adjust: none; } }
 .terminal-workspace-toolbar { height: 48px; padding-inline: 16px; }
 .terminal-workspace-context { display: flex; align-items: center; gap: 12px; }
 .terminal-workspace-context-path { font-family: var(--font-mono); font-size: var(--floe-type-caption); }

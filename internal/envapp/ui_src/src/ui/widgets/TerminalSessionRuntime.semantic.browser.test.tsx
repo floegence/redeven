@@ -159,7 +159,8 @@ function harness(options: Readonly<{
   let controllerEpoch = 1;
   let latestWidth = 80;
   const sendInput = vi.fn(async (_sessionId: string, _data: string) => undefined);
-  const sendWheel = vi.fn(async () => undefined);
+  const sendWheel = vi.fn<NonNullable<RedevenTerminalTransport['sendWheel']>>(async () => undefined);
+  const sendPointer = vi.fn<NonNullable<RedevenTerminalTransport['sendPointer']>>(async () => undefined);
   const sendInputIntent = vi.fn(async (_sessionId: string, _intent: TerminalKeyInputIntent) => undefined);
   const sendPaste = vi.fn(async (_sessionId: string, _data: string) => undefined);
   const interactInput = vi.fn(async (_sessionId: string, _cols: number, _rows: number, _data: string) => undefined);
@@ -252,6 +253,7 @@ function harness(options: Readonly<{
     activate,
     sendInput,
     sendWheel,
+    sendPointer,
     sendInputIntent,
     sendPaste,
     interactInput,
@@ -373,6 +375,7 @@ function harness(options: Readonly<{
     statuses,
     sendInput,
     sendWheel,
+    sendPointer,
     sendInputIntent,
     sendPaste,
     interactInput,
@@ -448,11 +451,38 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.sendWheel).toHaveBeenCalledWith(SESSION.id, expect.objectContaining({ generation: 4, controllerEpoch: 1, modifiers: 4, steps: -2 }));
     expect(runtime.getViewport()?.getTouchScrollRuntime().scrollLines(3, { clientX: 60, clientY: 40 })).toBe(true);
     expect(runtime.sendWheel).toHaveBeenLastCalledWith(SESSION.id, expect.objectContaining({ generation: 4, steps: 3, modifiers: 0 }));
+    const touch = runtime.getViewport()!.getTouchScrollRuntime();
+    touch.resetGesture();
+    for (const pixels of [4, -4]) touch.scrollPixels(pixels, { clientX: 60, clientY: 40 });
+    expect(runtime.sendWheel).toHaveBeenCalledTimes(2);
+    surface.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -80, deltaMode: 1 }));
+    expect(runtime.sendWheel.mock.calls.slice(2).map(call => call[1].steps)).toEqual([-32, -32, -16]);
     runtime.emitController({ epoch: 2, isController: false, sessionId: SESSION.id });
     wheel();
-    expect(runtime.sendWheel).toHaveBeenCalledTimes(2);
+    expect(runtime.sendWheel).toHaveBeenCalledTimes(5);
     expect(runtime.activate).not.toHaveBeenCalled();
     expect(runtime.sendInput).not.toHaveBeenCalled();
+  });
+
+  it('forwards primary drags only for a reporting application and leaves Shift selection local', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    const live = presentation(1, 'application');
+    runtime.emitPresentation({ ...live, frame: { ...live.frame, bufferKind: 'alternate', wheelGeneration: 4, pointerReporting: true } });
+    await waitForHistoryAttachment(runtime);
+    const canvas = runtime.root.querySelector<HTMLCanvasElement>('canvas')!;
+    canvas.setPointerCapture = vi.fn();
+    const dispatch = (type: string, shiftKey = false) => canvas.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 11, button: 0,
+      buttons: type === 'pointerup' ? 0 : 1, clientX: 30, clientY: 20, shiftKey,
+    }));
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) dispatch(type);
+    expect(runtime.sendPointer.mock.calls.map(([, intent]) => intent.action)).toEqual(['press', 'motion', 'release']);
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) dispatch(type, true);
+    runtime.emitController({ epoch: 2, isController: false, sessionId: SESSION.id });
+    dispatch('pointerdown');
+    dispatch('pointerup');
+    expect(runtime.sendPointer).toHaveBeenCalledTimes(3);
   });
 
   afterEach(() => {

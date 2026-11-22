@@ -884,7 +884,7 @@ describe('TerminalPanel loading continuity', () => {
       readBufferLine, getVisibleScreenText: () => screen,
       getSelectionText: () => selection, hasSelection: () => Boolean(selection),
       copySelection: vi.fn(async () => ({ copied: false, reason: 'empty_selection', source: 'command' } as const)),
-      getTouchScrollRuntime: () => ({ scrollLines: vi.fn(() => true) }),
+      getTouchScrollRuntime: () => ({ scrollLines: vi.fn(() => true), scrollPixels: vi.fn(() => true), resetGesture: vi.fn() }),
       setSearchResultsCallback: vi.fn(), clearSearch: vi.fn(), findNext: vi.fn(), findPrevious: vi.fn(),
       getPresentation: () => null,
     };

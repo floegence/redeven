@@ -308,8 +308,6 @@ function buildLogger(): Logger {
 const MAX_INLINE_TERMINAL_CONTEXT_CHARS = 10_000;
 
 const TERMINAL_INPUT_SELECTOR = 'textarea[aria-label="Terminal input"], textarea';
-const MOBILE_TERMINAL_TOUCH_SCROLL_LINE_HEIGHT_FALLBACK_PX = 20;
-const MOBILE_TERMINAL_TOUCH_SCROLL_MIN_LINE_HEIGHT_PX = 12;
 type TerminalSessionTabVisualStateMap = Record<string, TerminalTabVisualState>;
 
 type pending_terminal_session = {
@@ -3779,19 +3777,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return resolveTerminalInputElement(getActiveSurfaceElement());
   };
 
-  const getTerminalTouchScrollLineHeightPx = (
-    surface: HTMLDivElement,
-    viewport: SemanticTerminalViewportHandle,
-  ) => {
-    const rows = Math.max(1, viewport.getDimensions().rows);
-    const height = surface.getBoundingClientRect().height;
-    if (!Number.isFinite(height) || height <= 0) {
-      return MOBILE_TERMINAL_TOUCH_SCROLL_LINE_HEIGHT_FALLBACK_PX;
-    }
-
-    return Math.max(MOBILE_TERMINAL_TOUCH_SCROLL_MIN_LINE_HEIGHT_PX, height / rows);
-  };
-
   const recordMobileKeyboardHistory = (sessionId: string, command: string) => {
     setMobileKeyboardHistoryBySession((prev) => {
       const current = prev[sessionId] ?? [];
@@ -3902,7 +3887,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
     let pointerId: number | null = null;
     let lastY = 0;
-    let accumulatedPx = 0;
 
     const resetGesture = () => {
       if (pointerId === null) return;
@@ -3916,7 +3900,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
       pointerId = null;
       lastY = 0;
-      accumulatedPx = 0;
+      resolveTerminalTouchScrollTarget(viewport)?.resetGesture();
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -3924,7 +3908,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
       pointerId = event.pointerId;
       lastY = event.clientY;
-      accumulatedPx = 0;
+      resolveTerminalTouchScrollTarget(viewport)?.resetGesture();
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -3932,19 +3916,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
       const deltaY = event.clientY - lastY;
       lastY = event.clientY;
-      accumulatedPx += deltaY;
-
-      const lineHeightPx = getTerminalTouchScrollLineHeightPx(surface, viewport);
-      const rawLineDelta = -accumulatedPx / lineHeightPx;
-      const wholeLineDelta = rawLineDelta > 0 ? Math.floor(rawLineDelta) : Math.ceil(rawLineDelta);
-      if (wholeLineDelta === 0) return;
-
-      if (!resolveTerminalTouchScrollTarget(viewport)?.scrollLines(wholeLineDelta, event)) {
-        accumulatedPx = 0;
-        return;
-      }
-
-      accumulatedPx += wholeLineDelta * lineHeightPx;
+      if (!resolveTerminalTouchScrollTarget(viewport)?.scrollPixels(-deltaY, event)) return;
       if (typeof surface.setPointerCapture === 'function') {
         try {
           surface.setPointerCapture(event.pointerId);

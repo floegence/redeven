@@ -21,7 +21,7 @@ IME marked text is underlined at the focused live view's cursor using the termin
 Clear is actor semantic reset, never canvas erasure/Ctrl-L/recreation/detach. Stale generations do nothing. Close/delete removes catalog/attachments/capabilities; late events cannot resurrect sessions.
 
 ## History
-Published HistoryScrollbar owns capture, frame-coalesced navigation, minimum thumb, cursors, track paging and Arrow/Page/Home/End. Redeven adds a 16 CSS-pixel rail, localized name/focus style and input focus restoration. History controller alone owns offset; cancel/capture-loss/blur/disposal release dragging.
+Published HistoryScrollbar owns capture, frame-coalesced navigation, minimum thumb, track paging and Arrow/Page/Home/End. Its theme-aware overlay appears during history scrolling, hover, dragging or keyboard focus without reserving columns. Only real history is seekable. Mouse-reporting applications receive primary-button gestures through the active controller; Shift preserves local text selection. Touch browses without clicking application controls. History controller alone owns offset; cancel/capture-loss/blur/disposal release dragging.
 
 Accepted text/paste/pressed or repeated keys return live through Floeterm input-follow by default; release-only, preedit, selection/copy, modifiers/background output do not. Persisted terminal:follow_input can disable it across Activity/Workbench/container surfaces. Return clears search/errors/stale retry/trace; old replies cannot restore browsing.
 

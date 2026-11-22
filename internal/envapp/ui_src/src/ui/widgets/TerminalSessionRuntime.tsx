@@ -14,6 +14,7 @@ import {
   HistorySearchController,
   HistoryViewportController,
   WheelRouter,
+  bindApplicationPointer,
   HistoryScrollbar,
   presentationAdvances,
   RendererSurface,
@@ -1027,13 +1028,9 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     hasSelection: () => renderer?.hasSelection() ?? false,
     copySelection: (source) => copySelection(source) as Promise<SemanticTerminalCopyResult>,
     getTouchScrollRuntime: () => ({
-      scrollLines: (lines, point) => {
-        const route = routeWheel(lines, 1, point, 0);
-        if (route === 'application') return true;
-        if (route !== 'history' || (!historyProjected() && !latestPresentation?.frame.history.screenStartOffset)) return false;
-        scrollHistoryByRows(lines);
-        return true;
-      },
+      scrollLines: (lines, point) => routeTouch(lines, 1, point),
+      scrollPixels: (pixels, point) => routeTouch(pixels, 0, point),
+      resetGesture: () => wheelRouter.reset(),
     }),
     setSearchResultsCallback: (callback) => {
       searchCallback = callback;
@@ -1139,6 +1136,9 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       },
     );
     renderer.setVisible((props.visible?.() ?? props.active()) && props.viewVisible());
+    if (props.transport.sendPointer) onCleanup(bindApplicationPointer(canvas, () => ({
+      frame: latestPresentation?.frame, epoch: historyProjected() ? 0 : writableWheelEpoch(), grid: renderer?.getGridClientRect(),
+    }), intent => { void props.transport.sendPointer?.(sessionId, intent).catch(() => undefined); }, () => inputBridge?.focus({ preventScroll: true })));
     renderer.setPalette(resolvedPalette());
     applyTypography(props.fontSize(), props.fontFamily());
     historyController = new HistoryViewportController({
@@ -1422,27 +1422,35 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     return true;
   };
 
-  function routeWheel(delta: number, mode: number, point: { clientX: number; clientY: number }, modifiers: number) {
-    if (!canvas || !delta) return 'none';
-    const writable = attached && isController && props.connected() && props.active() && props.viewActive();
-    return wheelRouter.route(latestPresentation?.frame, historyProjected(), writable ? controllerEpoch : 0,
-      canvas.getBoundingClientRect(), point, delta, mode, modifiers,
-      intent => { void props.transport.sendWheel?.(sessionId, intent).catch(() => undefined); });
+  function writableWheelEpoch() {
+    return attached && isController && props.connected() && props.active() && props.viewActive() ? controllerEpoch : 0;
+  }
+  function routeTouch(delta: number, mode: number, point: { clientX: number; clientY: number }) {
+    const hasHistory = historyProjected() || Boolean(latestPresentation?.frame.history.screenStartOffset);
+    const route = routeWheel(delta, mode, point, 0, rows => {
+      if (hasHistory) { historyScrollbar?.flash(); scrollHistoryByRows(rows); }
+    });
+    return route === 'application' || (route === 'history' && hasHistory);
+  }
+  function routeWheel(delta: number, mode: number, point: { clientX: number; clientY: number }, modifiers: number, history: (rows: number) => void) {
+    const grid = renderer?.getGridClientRect();
+    if (!grid || !delta) return 'none';
+    return wheelRouter.route(latestPresentation?.frame, historyProjected(), writableWheelEpoch(), grid, point, delta, mode, modifiers,
+      intent => { void props.transport.sendWheel?.(sessionId, intent).catch(() => undefined); }, history);
   }
 
   const handleHistoryWheel = (event: WheelEvent) => {
     const route = routeWheel(event.deltaY, event.deltaMode, event,
-      Number(event.shiftKey) | Number(event.ctrlKey) << 1 | Number(event.altKey) << 2 | Number(event.metaKey) << 3);
+      Number(event.shiftKey) | Number(event.ctrlKey) << 1 | Number(event.altKey) << 2 | Number(event.metaKey) << 3, rows => {
+        resetSearch();
+        historyScrollbar?.flash();
+        lastWheelAt = performance.now();
+        wheelSequence += 1;
+        emitTerminalDebugTrace({ kind: 'wheel', at: lastWheelAt, delta: event.deltaY, deltaMode: event.deltaMode });
+        runHistoryIntent(() => historyController?.handleWheel(rows, 1));
+      });
     if (route === 'none') return;
     event.preventDefault();
-    if (route === 'application') return;
-    resetSearch();
-    const delta = event.deltaY;
-    const deltaMode = event.deltaMode;
-    lastWheelAt = performance.now();
-    wheelSequence += 1;
-    emitTerminalDebugTrace({ kind: 'wheel', at: lastWheelAt, delta, deltaMode });
-    runHistoryIntent(() => historyController?.handleWheel(delta, deltaMode));
   };
 
   return (
@@ -1493,7 +1501,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
         }}
         {...REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS}
         id={semanticSurfaceId}
-        class="absolute top-2 left-2 right-4 bottom-0 redeven-terminal-surface"
+        class="absolute top-2 left-2 right-0 bottom-0 redeven-terminal-surface"
         data-terminal-semantic-surface="true"
         onClick={(event) => {
           if (!activateSemanticLink(event)) props.onSurfaceClick?.(event);
@@ -1563,11 +1571,10 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
         onWheel={handleHistoryWheel}
         {...REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS}
         class="absolute right-0 top-2 bottom-0 z-[3] w-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-        style={{ bottom: 'var(--terminal-bottom-inset)', background: 'color-mix(in srgb, ' + terminalForeground() + ' 8%, transparent)' }}
+        style={{ bottom: 'var(--terminal-bottom-inset)' }}
       >
         <div ref={historyThumb} data-floeterm-scrollbar-thumb=""
-          class="absolute left-0 right-0 box-border border-x-4 border-transparent bg-clip-padding rounded-sm"
-          style={{ 'background-color': 'color-mix(in srgb, ' + terminalForeground() + ' 45%, transparent)' }} />
+          class="absolute right-0.5 w-1.5 rounded-full" />
       </div>
 
       <RedevenLoadingCurtain

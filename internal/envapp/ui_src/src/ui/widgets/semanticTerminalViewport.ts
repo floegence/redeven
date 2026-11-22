@@ -21,6 +21,8 @@ export type SemanticTerminalCopyResult =
 
 export type SemanticTerminalTouchScrollRuntime = Readonly<{
   scrollLines(lines: number, point: { clientX: number; clientY: number }): boolean;
+  scrollPixels(pixels: number, point: { clientX: number; clientY: number }): boolean;
+  resetGesture(): void;
 }>;
 
 export type SemanticTerminalSearchResult = Readonly<{
