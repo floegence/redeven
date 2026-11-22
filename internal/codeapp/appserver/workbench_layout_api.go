@@ -54,7 +54,7 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 			return true
 		}
 		var body workbenchlayout.OpenGitDiffRequest
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil {
+		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -70,7 +70,7 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 			return true
 		}
 		var body workbenchlayout.OpenPluginRequest
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil {
+		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -89,7 +89,7 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 		var body struct {
 			PluginInstanceID string `json:"plugin_instance_id"`
 		}
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil {
+		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -118,7 +118,7 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 			return true
 		}
 		var body workbenchlayout.OpenPreviewRequest
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil {
+		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -142,7 +142,7 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 			return true
 		}
 		var body workbenchlayout.PutLayoutRequest
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil {
+		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -176,7 +176,7 @@ func (g *Server) handleWorkbenchWidgetStateAPI(w http.ResponseWriter, r *http.Re
 			return true
 		}
 		var body workbenchlayout.OpenGitDiffRequest
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil {
+		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -192,7 +192,7 @@ func (g *Server) handleWorkbenchWidgetStateAPI(w http.ResponseWriter, r *http.Re
 			return true
 		}
 		var body workbenchlayout.PutWidgetStateRequest
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil {
+		if err := decodeStrictJSON(r.Body, &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -213,7 +213,7 @@ func (g *Server) handleWorkbenchWidgetStateAPI(w http.ResponseWriter, r *http.Re
 			return true
 		}
 		var body workbenchTerminalSessionCreateRequest
-		if err := decodeWorkbenchLayoutJSON(r.Body, &body); err != nil && !errors.Is(err, io.EOF) {
+		if err := decodeStrictJSON(r.Body, &body); err != nil && !errors.Is(err, io.EOF) {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}
@@ -388,18 +388,6 @@ func writeWorkbenchLayoutError(w http.ResponseWriter, err error) {
 	}
 
 	writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: err.Error()})
-}
-
-func decodeWorkbenchLayoutJSON(body io.Reader, out any) error {
-	dec := json.NewDecoder(body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(out); err != nil {
-		return err
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return errors.New("invalid json")
-	}
-	return nil
 }
 
 func (g *Server) handleWorkbenchLayoutEventStream(w http.ResponseWriter, r *http.Request) {

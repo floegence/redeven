@@ -104,7 +104,7 @@ for (const file of ['internal/envapp/ui_src/src/ui/EnvAppThemePicker.tsx', 'desk
   assert.doesNotMatch(read(file), /TopBarIconButton|createFloatingPresence|DesktopAnchoredOverlaySurface|role="radio"/);
 }
 assert.doesNotMatch(shell, /<EnvAppThemePicker|<ThemeToggle/);
-const headerActions = shell.slice(shell.indexOf('const HeaderActions ='), shell.indexOf('const renderNotesOverlay ='));
+const headerActions = shell.slice(shell.indexOf('const HeaderActions ='), shell.indexOf('const recordActivitySelectionEvent ='));
 assert.ok(headerActions.includes('<DownloadTaskButton'));
 assert.doesNotMatch(headerActions, /openSettings|ActivityBarSettingsIcon|ThemePicker|ThemeToggle/);
 const activitySettings = shell.slice(shell.indexOf('const activityBottomItems ='), shell.indexOf('const environmentName ='));

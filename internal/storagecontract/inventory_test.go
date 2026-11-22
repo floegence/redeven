@@ -57,18 +57,18 @@ func TestInventoryCountsNestedLinksWithoutReadingTheirTargets(t *testing.T) {
 		if entry.ID == "flower" && (entry.Bytes != int64(6+len(external)) || !entry.Complete || !entry.Present) {
 			t.Fatalf("%+v", entry)
 		}
-		if entry.ID == "notes" && (!entry.Complete || entry.Present) {
+		if entry.ID == "workbench" && (!entry.Complete || entry.Present) {
 			t.Fatalf("%+v", entry)
 		}
 	}
 }
 func TestInventoryNeverFollowsSymlinkedAncestor(t *testing.T) {
 	root, external := t.TempDir(), t.TempDir()
-	os.MkdirAll(filepath.Join(external, "notes"), 0700)
-	os.WriteFile(filepath.Join(external, "notes", "private"), []byte("secret"), 0600)
+	os.MkdirAll(filepath.Join(external, "workbench"), 0700)
+	os.WriteFile(filepath.Join(external, "workbench", "private"), []byte("secret"), 0600)
 	os.Symlink(external, filepath.Join(root, "apps"))
 	for _, entry := range Inventory(context.Background(), root) {
-		if entry.ID == "notes" && (entry.Bytes != 0 || entry.Complete) {
+		if entry.ID == "workbench" && (entry.Bytes != 0 || entry.Complete) {
 			t.Fatalf("escaped root: %+v", entry)
 		}
 	}
@@ -105,7 +105,7 @@ func TestInventoryUnreadableLocationHasNoPartialBytes(t *testing.T) {
 		if entry.ID == "flower" && (entry.Complete || entry.Bytes != 0 || entry.Files != 0 || len(entry.Parts) != 0 || !entry.Present) {
 			t.Fatalf("unreadable location exposed a partial size: %+v", entry)
 		}
-		if entry.ID == "notes" && !entry.Complete {
+		if entry.ID == "workbench" && !entry.Complete {
 			t.Fatalf("unreadable location starved a later owner: %+v", entry)
 		}
 	}

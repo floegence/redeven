@@ -71,7 +71,7 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 		Value    json.RawMessage `json:"value"`
 	}
 	if r.Method == http.MethodPut {
-		if decodeNotesJSON(http.MaxBytesReader(w, r.Body, 15<<20), &patch) != nil || patch.Revision == nil || *patch.Revision < 0 || len(patch.Value) == 0 || patch.Value[0] != '{' {
+		if decodeStrictJSON(http.MaxBytesReader(w, r.Body, 15<<20), &patch) != nil || patch.Revision == nil || *patch.Revision < 0 || len(patch.Value) == 0 || patch.Value[0] != '{' {
 			http.Error(w, "invalid personal UI update", 400)
 			return
 		}
@@ -86,7 +86,7 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 				Order  []string `json:"order"`
 				Pins   []string `json:"pins"`
 			}
-			if decodeNotesJSON(bytes.NewReader(patch.Value), &bar) != nil || !validBarIDs(bar.Hidden, false) || !validBarIDs(bar.Order, false) || !validBarIDs(bar.Pins, true) {
+			if decodeStrictJSON(bytes.NewReader(patch.Value), &bar) != nil || !validBarIDs(bar.Hidden, false) || !validBarIDs(bar.Order, false) || !validBarIDs(bar.Pins, true) {
 				http.Error(w, "invalid navigation placement", 400)
 				return
 			}

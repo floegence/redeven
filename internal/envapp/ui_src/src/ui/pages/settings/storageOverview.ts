@@ -34,7 +34,7 @@ export function storageDestination(entry: StorageEntry): StorageDestination | un
     case 'favorites': return { kind: 'surface', surface: 'files' };
     case 'automation': return { kind: 'automation' };
     case 'tessiven': return { kind: 'canvas' };
-    case 'notes': case 'workbench': return { kind: 'workbench' };
+    case 'workbench': return { kind: 'workbench' };
     // Mixed caches, audit and coordination stores have no single cleanup UI.
     default: return undefined;
   }

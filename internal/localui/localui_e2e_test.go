@@ -146,12 +146,12 @@ func TestServer_E2E_HTTPSLocalhostConnectsDirectSessionOverWSS(t *testing.T) {
 	// The real TLS session admits 16 persistent observers while preserving
 	// ordinary HTTP and RPC capacity. The next observer fails without queuing.
 	for range 16 {
-		response := localSessionProxyRequest(t, connectCtx, current, "/_redeven_proxy/api/notes/events", true)
+		response := localSessionProxyRequest(t, connectCtx, current, "/_redeven_proxy/api/workbench/layout/events", true)
 		if response.Status != http.StatusOK {
 			t.Fatalf("event response = %+v", response)
 		}
 	}
-	excess := localSessionProxyRequest(t, connectCtx, current, "/_redeven_proxy/api/notes/events", true)
+	excess := localSessionProxyRequest(t, connectCtx, current, "/_redeven_proxy/api/workbench/layout/events", true)
 	if excess.OK || excess.Error.Code != "resource_exhausted" {
 		t.Fatalf("excess observer = %+v", excess)
 	}
@@ -230,7 +230,7 @@ func TestServer_E2E_HTTPSLocalhostConnectsDirectSessionOverWSS(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		event := localSessionProxyRequest(t, connectCtx, second, "/_redeven_proxy/api/notes/events", true)
+		event := localSessionProxyRequest(t, connectCtx, second, "/_redeven_proxy/api/workbench/layout/events", true)
 		if event.Status != http.StatusOK {
 			t.Fatalf("second tab event response = %+v", event)
 		}

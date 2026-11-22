@@ -10,7 +10,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-func TestPluginProxyFailureKeepsRuntimeAndNotesAvailable(t *testing.T) {
+func TestPluginProxyFailureKeepsRuntimeAndWorkbenchAvailable(t *testing.T) {
 	for _, test := range []struct{ name, proxy string }{
 		{"unavailable", "http://127.0.0.1:1"},
 		{"invalid", "http://bad proxy:8080"},
@@ -41,7 +41,7 @@ func testPluginProxyFailure(t *testing.T, proxy string) {
 	if service.pluginIntegration == nil {
 		t.Fatal("offline network policy rejected plugin initialization")
 	}
-	if _, err := service.notes.Snapshot(t.Context()); err != nil {
+	if _, err := service.layouts.Snapshot(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
@@ -49,8 +49,8 @@ func testPluginProxyFailure(t *testing.T, proxy string) {
 	if _, err := service.pluginIntegration.RefreshMarket(ctx); err == nil {
 		t.Fatal("unavailable proxy unexpectedly refreshed market")
 	}
-	if _, err := service.notes.Snapshot(t.Context()); err != nil {
-		t.Fatalf("plugin network error disabled Notes: %v", err)
+	if _, err := service.layouts.Snapshot(t.Context()); err != nil {
+		t.Fatalf("plugin network error disabled Workbench: %v", err)
 	}
 	if service.AppServerURL() == "" || service.reg == nil || service.pf == nil {
 		t.Fatal("core service lost after network failure")

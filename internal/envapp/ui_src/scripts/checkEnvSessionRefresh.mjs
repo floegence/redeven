@@ -16,7 +16,7 @@ const option = (name) => args.includes(name) ? args[args.indexOf(name) + 1] : un
 const binary = option('--binary');
 const reportPath = option('--report');
 if (!binary || !reportPath) throw new Error('Required: --binary <runtime> --report <output.json>');
-const temp = await mkdtemp(path.join(os.homedir(), '.redeven-session-refresh-'));
+const temp = await mkdtemp(path.join(os.tmpdir(), 'sr-'));
 const marker = randomUUID();
 const report = {
   commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
@@ -37,15 +37,23 @@ async function until(read, timeout = 30000) {
   }
   throw new Error('Owned runtime readiness timed out');
 }
-async function openNotes(page) {
-  await page.getByRole('button', { name: 'Notes overlay', exact: true }).click();
-  await page.getByRole('button', { name: 'Close notes overlay', exact: true }).waitFor();
+async function openWorkbench(page) {
+  await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+  await page.locator('[data-floe-workbench-widget-id="widget-initial-files"]').waitFor();
 }
-async function createTopic(page, name) {
-  const status = await page.evaluate(async (name) => (await fetch('/_redeven_proxy/api/notes/topics', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
-  })).status, name);
-  assert.equal(status, 200);
+async function publishCanvasLabel(page, text) {
+  await page.evaluate(async (text) => {
+    const path = '/_redeven_proxy/api/workbench/layout';
+    const snapshot = await fetch(`${path}/snapshot`);
+    if (!snapshot.ok) throw new Error(`Workbench snapshot: ${snapshot.status}`);
+    const { revision, widgets, sticky_notes, annotations, background_layers } = (await snapshot.json()).data;
+    const title = annotations.find(item => item.id === 'annotation-initial-welcome-title');
+    if (!title) throw new Error('Missing welcome canvas title');
+    title.text = text;
+    const response = await fetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base_revision: revision, widgets, sticky_notes, annotations, background_layers }) });
+    if (!response.ok) throw new Error(`Workbench update: ${response.status}`);
+  }, text);
 }
 try {
   await mkdir(path.dirname(path.resolve(reportPath)), { recursive: true });
@@ -74,10 +82,10 @@ try {
     });
     page.on('websocket', () => { report.sessionConnections += 1; });
     await page.goto(startup.local_ui_url);
-    await openNotes(page);
+    await openWorkbench(page);
     pages.push(page);
   }
-  await createTopic(pages[0], 'Initial shared event');
+  await publishCanvasLabel(pages[0], 'Initial shared event');
   await Promise.all(pages.map((page) => page.getByText('Initial shared event', { exact: true }).waitFor()));
   report.initialSharedObservation = 'received by all eight documents';
   assert.equal(report.sessionConnections, 8);
@@ -88,9 +96,9 @@ try {
     const response = await page.reload({ waitUntil: 'commit', timeout: 2000 });
     const responseMs = performance.now() - started;
     assert.equal(response?.status(), 200);
-    await openNotes(page);
+    await openWorkbench(page);
     const name = `Refresh event ${index + 1}`;
-    await createTopic(pages[(index + 1) % pages.length], name);
+    await publishCanvasLabel(pages[(index + 1) % pages.length], name);
     await Promise.all(pages.map((observer) => observer.getByText(name, { exact: true }).waitFor()));
     const interactiveMs = performance.now() - started;
     report.refreshes.push({ index: index + 1, responseMs, interactiveMs });
@@ -99,7 +107,6 @@ try {
   }
   report.refreshFinishedAtUnixMs = Date.now();
   const terminalPage = pages[0];
-  await terminalPage.getByRole('button', { name: 'Close notes overlay', exact: true }).click();
   const terminalPanel = await selectSurface(terminalPage, 'activity');
   const { runtime: terminalRuntime } = await createSession(terminalPage, terminalPanel);
   const beforeOutput = await runtimeTrace(terminalRuntime);

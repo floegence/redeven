@@ -92,8 +92,8 @@ func TestPluginInitializationFailureKeepsProductAvailable(t *testing.T) {
 			if svc.pluginIntegration != nil {
 				t.Fatal("failed plugin subsystem retained execution authority")
 			}
-			if _, err := svc.notes.Snapshot(t.Context()); err != nil {
-				t.Fatalf("Notes unavailable: %v", err)
+			if _, err := svc.layouts.Snapshot(t.Context()); err != nil {
+				t.Fatalf("Workbench unavailable: %v", err)
 			}
 			if svc.AppServerURL() == "" || svc.reg == nil || svc.pf == nil {
 				t.Fatal("core product services unavailable")

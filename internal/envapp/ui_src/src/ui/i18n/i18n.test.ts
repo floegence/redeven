@@ -133,19 +133,6 @@ function sameSet(left: Set<string>, right: Set<string>): boolean {
   return true;
 }
 
-const EMPTY_LEAF_EXCEPTIONS = new Map<string, string>([
-  ['de-DE:notesOverlay.liveNotesSuffix', 'German count wording does not append a suffix to the singular noun.'],
-  ['ja-JP:notesOverlay.liveNotesSuffix', 'Japanese nouns do not take a count suffix here.'],
-  ['ja-JP:notesOverlay.deletedNotesSuffix', 'Japanese nouns do not take a count suffix here.'],
-  ['ko-KR:notesOverlay.liveNotesSuffix', 'Korean nouns do not take a count suffix here.'],
-  ['ko-KR:notesOverlay.deletedNotesSuffix', 'Korean nouns do not take a count suffix here.'],
-  ['ru-RU:notesOverlay.liveNotesSuffix', 'Russian count wording is complete without a concatenated suffix.'],
-  ['ru-RU:notesOverlay.deletedNotesSuffix', 'Russian count wording is complete without a concatenated suffix.'],
-  ['zh-CN:notesOverlay.liveNotesSuffix', 'Chinese nouns do not take a count suffix here.'],
-  ['zh-CN:notesOverlay.deletedNotesSuffix', 'Chinese nouns do not take a count suffix here.'],
-  ['zh-TW:notesOverlay.liveNotesSuffix', 'Chinese nouns do not take a count suffix here.'],
-  ['zh-TW:notesOverlay.deletedNotesSuffix', 'Chinese nouns do not take a count suffix here.'],
-]);
 
 function listSourceFiles(root: string): readonly string[] {
   const entries = fs.readdirSync(root, { withFileTypes: true });
@@ -554,25 +541,16 @@ describe('Env App i18n dictionaries', () => {
     }
   });
 
-  it('rejects empty translation leaves except for explicit grammatical suffixes', () => {
-    const observedExceptions = new Set<string>();
+  it('rejects empty translation leaves', () => {
     const violations: string[] = [];
     for (const locale of SUPPORTED_LOCALES) {
       for (const [key, leaf] of Object.entries(collectLeaves(dictionaries[locale]))) {
         for (const message of stringsForLeaf(leaf)) {
-          if (message.trim().length > 0) continue;
-          const exceptionKey = `${locale}:${key}`;
-          if (EMPTY_LEAF_EXCEPTIONS.has(exceptionKey)) {
-            observedExceptions.add(exceptionKey);
-          } else {
-            violations.push(exceptionKey);
-          }
+          if (!message.trim()) violations.push(`${locale}:${key}`);
         }
       }
     }
     expect(violations).toEqual([]);
-    expect([...observedExceptions].sort()).toEqual([...EMPTY_LEAF_EXCEPTIONS.keys()].sort());
-    expect([...EMPTY_LEAF_EXCEPTIONS.values()].every((reason) => reason.trim().length > 0)).toBe(true);
   });
 
   it('rejects generic English product concepts and translation-generator markers', () => {
@@ -718,7 +696,6 @@ describe('Env App i18n dictionaries', () => {
     expect(zhCN.t('filePreview.saveFile')).toBe('保存文件');
     expect(zhCN.t('shell.nav.terminal')).toBe('终端');
     expect(zhCN.t('shell.nav.webServices')).toBe('Web服务');
-    expect(zhCN.t('shell.topbar.notesOverlay')).toBe('便签');
     expect(zhCN.t('workbench.widgets.terminal.label')).toBe('终端');
     expect(zhCN.t('workbench.widgets.ports.label')).toBe('Web服务');
     expect(zhCN.t('workbench.contextMenu.addWidget', { label: '终端' })).toBe('添加 终端');

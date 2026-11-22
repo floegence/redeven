@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,6 +24,50 @@ import (
 
 	_ "modernc.org/sqlite"
 )
+
+func TestStandaloneNotesRetirement(t *testing.T) {
+	for _, scenario := range []string{"fresh", "existing"} {
+		t.Run(scenario, func(t *testing.T) {
+			root := t.TempDir()
+			directory := filepath.Join(root, "apps", "notes")
+			database := filepath.Join(directory, "notes.sqlite")
+			const previous = "existing user data"
+			if scenario == "existing" {
+				if err := os.MkdirAll(directory, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(database, []byte(previous), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			svc, err := New(t.Context(), Options{
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: root, StateRoot: root,
+				ConfigPath: testCodeappConfigPath(t, root), PermissionPolicy: testCodeappPermissionPolicy(t),
+				ReDevPluginRuntimePath: testReDevPluginRuntimePath(t, root), AgentHomeDir: root, Shell: "/bin/sh",
+				ResolveSessionMeta: func(string) (*session.Meta, bool) { return nil, false },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer svc.Close()
+			for _, route := range []struct{ method, path string }{{"GET", "snapshot"}, {"GET", "events"}, {"POST", "topics"}, {"DELETE", "items/old"}} {
+				response := httptest.NewRecorder()
+				request := httptest.NewRequest(route.method, "/_redeven_proxy/api/notes/"+route.path, nil)
+				svc.appSrv.ServeHTTP(response, appserver.WithLocalUIEnvRoute(request))
+				if response.Code != http.StatusNotFound {
+					t.Fatalf("%s %s: got %d, want 404", route.method, route.path, response.Code)
+				}
+			}
+			if scenario == "fresh" {
+				if _, err := os.Stat(directory); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("retired directory stat: %v", err)
+				}
+			} else if data, err := os.ReadFile(database); err != nil || string(data) != previous {
+				t.Fatalf("retired database changed: %q, %v", data, err)
+			}
+		})
+	}
+}
 
 func TestAppServerThreadReadStatePathMigratesLegacyStore(t *testing.T) {
 	t.Parallel()

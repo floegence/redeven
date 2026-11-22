@@ -1344,27 +1344,6 @@
       "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
     },
     {
-      "path": "internal/codeapp/appserver/notes_api.go",
-      "sha256": "9fd93d28f6925ba385f01d62e8076e982ba107eed25c7b28182540f2071b3440",
-      "sink_kinds": [
-        "file",
-        "json_file"
-      ],
-      "review_status": "reviewed",
-      "owner": "redeven app server transport",
-      "authority": "product_resource",
-      "data_classes": [
-        "HTTP and event-stream transport output"
-      ],
-      "codecs": [
-        "encoding/json.Marshal"
-      ],
-      "dtos": [
-        "event"
-      ],
-      "review_note": "Writes response transport bytes only; it is not durable conversation storage."
-    },
-    {
       "path": "internal/codeapp/appserver/server.go",
       "sha256": "af6bda5cd01aa95a59b6dd87e07955402a3651b8f1a48f2eed71773311123661",
       "sink_kinds": [
@@ -1860,52 +1839,6 @@
       "authority": "product_configuration",
       "data_classes": [
         "product-owned state"
-      ],
-      "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
-    },
-    {
-      "path": "internal/notes/schema.go",
-      "sha256": "2e16f0c48cca6106277195cb8ebf9f813be65f46f4c808ebb2405a5ef17261b8",
-      "sink_kinds": [
-        "sqlite"
-      ],
-      "review_status": "reviewed",
-      "owner": "redeven",
-      "authority": "product_configuration",
-      "data_classes": [
-        "product-owned state"
-      ],
-      "tables": [
-        "notes_events",
-        "notes_items",
-        "notes_items_v1",
-        "notes_topics"
-      ],
-      "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
-    },
-    {
-      "path": "internal/notes/service.go",
-      "sha256": "2bc52e26f4825e5de322ee53f4cdc49ec59226f5845e5c5467a18087a4cded77",
-      "sink_kinds": [
-        "sqlite"
-      ],
-      "review_status": "reviewed",
-      "owner": "redeven",
-      "authority": "product_configuration",
-      "data_classes": [
-        "product-owned state"
-      ],
-      "tables": [
-        "notes_events",
-        "notes_items",
-        "notes_topics"
-      ],
-      "codecs": [
-        "encoding/json.Marshal"
-      ],
-      "dtos": [
-        "deletedSnapshot{\n\tTopicID:\t\ttopic.TopicID,\n\tTopicName:\t\ttopic.Name,\n\tTopicIconKey:\t\ttopic.IconKey,\n\tTopicIconAccent:\ttopic.IconAccent,\n\tTopicSortOrder:\t\ttopic.SortOrder,\n\tX:\t\t\titem.X,\n\tY:\t\t\titem.Y,\n\tZIndex:\t\t\titem.ZIndex,\n\tStyleVersion:\t\titem.StyleVersion,\n\tColorToken:\t\titem.ColorToken,\n\tSizeBucket:\t\titem.SizeBucket,\n}",
-        "env.Payload"
       ],
       "review_note": "Reviewed durable product state; canonical Agent lifecycle data is excluded."
     },

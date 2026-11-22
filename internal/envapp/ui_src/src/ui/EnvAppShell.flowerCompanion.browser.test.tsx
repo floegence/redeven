@@ -997,7 +997,6 @@ vi.mock('./flower/envLocalFlowerSurfaceAdapter', () => ({
     getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: '/home', homePathAbs: '/home', defaultRootId: 'home', roots: [] }),
   }),
 }));
-vi.mock('./notes/NotesOverlay', () => ({ NotesOverlay: () => <div /> }));
 vi.mock('./pages/EnvSettingsPage', () => ({ EnvSettingsPage: () => <div /> }));
 vi.mock('./pages/settings/EnvSettingsDialog', async () => {
   const { SettingsDialog } = await import('../../../../settings_ui/src/SettingsDialog');

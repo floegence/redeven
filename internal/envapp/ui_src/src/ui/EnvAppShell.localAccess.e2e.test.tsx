@@ -52,14 +52,6 @@ const commandState = vi.hoisted(() => ({
   open: vi.fn(),
   commands: [] as Array<Record<string, unknown>>,
 }));
-const notesOverlayState = vi.hoisted(() => ({
-  lastProps: null as null | {
-    open: boolean;
-    onClose: () => void;
-    viewportHosts?: readonly HTMLElement[];
-    toggleKeybind?: string;
-  },
-}));
 const settingsPresenceState = vi.hoisted(() => ({ holdExit: false, finishExit: undefined as (() => void) | undefined }));
 const settingsPageState = vi.hoisted(() => ({
   focusSeq: 0,
@@ -495,7 +487,6 @@ vi.mock('@floegence/floe-webapp-core', async () => {
   deferAfterPaint: (fn: () => void) => setTimeout(fn, 0),
   useCommand: () => ({
     open: commandState.open,
-    getKeybindDisplay: (keybind: string) => (keybind === 'mod+.' ? '⌘.' : keybind),
     registerAll: (commands: Array<Record<string, unknown>>) => {
       commandState.commands = commands;
       return () => {
@@ -957,12 +948,6 @@ vi.mock('./TopBarBrandButton', () => ({
   ),
 }));
 
-vi.mock('./notes/NotesOverlay', () => ({
-  NotesOverlay: (props: any) => {
-    notesOverlayState.lastProps = props;
-    return <div data-testid="notes-overlay" data-open={String(props.open)} />;
-  },
-}));
 
 vi.mock('./plugins/PluginSurfaceFrame', () => ({
   PluginSurfaceFrame: (props: any) => {
@@ -1653,7 +1638,6 @@ beforeEach(async () => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   commandState.commands = [];
-  notesOverlayState.lastProps = null;
   settingsPageState.focusSeq = 0;
   settingsPageState.focusSection = null;
   registeredComponentsState.components = [];
@@ -5885,7 +5869,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   });
 
-  it('keeps desktop top bar tooltips enabled for the remaining shared icon actions', async () => {
+  it('omits the retired notes launcher, command and shortcut from the shell', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
 
@@ -5898,10 +5882,9 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
 
-      const notesButton = host.querySelector('button[aria-label="Notes overlay"]');
-
-      expect(notesButton).toBeTruthy();
-      expect(notesButton?.getAttribute('data-tooltip')).toBe('Notes overlay (⌘.)');
+      expect(host.querySelector('button[aria-label="Notes overlay"]')).toBeNull();
+      expect(commandState.commands.some(command => command.id === 'redeven.env.openCommandPalette')).toBe(true);
+      expect(commandState.commands.some(command => command.id === 'redeven.env.toggleNotesOverlay' || command.keybind === 'mod+.')).toBe(false);
       expect(host.querySelector('button[aria-label="Command palette"]')).toBeNull();
       expect(host.querySelector('[data-envapp-theme-trigger]')).toBeNull();
       expect(host.querySelector('button[aria-label="Change appearance"]')).toBeNull();
@@ -5933,7 +5916,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   });
 
-  it('keeps the notes entry available on mobile while disabling top bar tooltips', async () => {
+  it('omits retired and redundant mobile header actions', async () => {
     layoutIsMobile = true;
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -5947,14 +5930,8 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
 
-      const notesButton = host.querySelector('button[aria-label="Notes overlay"]') as HTMLButtonElement | null;
+      expect(host.querySelector('button[aria-label="Notes overlay"]')).toBeNull();
       expect(host.querySelector('button[aria-label="Command palette"]')).toBeNull();
-      expect(notesButton).toBeTruthy();
-      expect(notesButton?.getAttribute('data-tooltip')).toBeNull();
-      expect(notesOverlayState.lastProps).toBeNull();
-
-      notesButton?.click();
-      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
 
       expect(host.querySelector('[data-envapp-theme-trigger]')).toBeNull();
       expect(host.querySelector('button[aria-label="Change appearance"]')).toBeNull();
@@ -5964,104 +5941,8 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   });
 
-  it('toggles the notes overlay from the top bar and shared close callback', async () => {
-    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
-    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
 
-    const host = document.createElement('div');
-    document.body.appendChild(host);
 
-    const { EnvAppShell } = await import('./EnvAppShell');
-    const dispose = render(() => <EnvAppShell />, host);
-
-    try {
-      await flushAsync();
-
-      const notesButton = host.querySelector('button[aria-label="Notes overlay"]') as HTMLButtonElement | null;
-      const displayModeShell = host.querySelector('[data-testid="display-mode-page-shell"]') as HTMLElement | null;
-      expect(notesButton).toBeTruthy();
-      expect(notesOverlayState.lastProps).toBeNull();
-
-      notesButton?.click();
-      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
-      const mountedOverlay = host.querySelector('[data-testid="notes-overlay"]');
-      expect(mountedOverlay).toBeTruthy();
-      expect(notesOverlayState.lastProps?.viewportHosts).toHaveLength(1);
-      expect(displayModeShell?.contains(notesOverlayState.lastProps?.viewportHosts?.[0] ?? null)).toBe(true);
-
-      notesOverlayState.lastProps?.onClose();
-      await flushAsync();
-      expect(notesOverlayState.lastProps?.open).toBe(false);
-      notesButton?.click();
-      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
-      expect(host.querySelector('[data-testid="notes-overlay"]')).toBe(mountedOverlay);
-    } finally {
-      dispose();
-    }
-  });
-
-  it('binds Notes to the full-page display shell viewport while workbench mode is active', async () => {
-    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
-    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
-
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-
-    const { EnvAppShell } = await import('./EnvAppShell');
-    const dispose = render(() => <EnvAppShell />, host);
-
-    try {
-      await flushAsync();
-
-      const displayModeShell = host.querySelector('[data-testid="display-mode-page-shell"]') as HTMLElement | null;
-
-      expect(displayModeShell).toBeTruthy();
-      host.querySelector<HTMLButtonElement>('button[aria-label="Notes overlay"]')!.click();
-      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
-      expect(notesOverlayState.lastProps?.viewportHosts).toHaveLength(1);
-      expect(displayModeShell?.contains(notesOverlayState.lastProps?.viewportHosts?.[0] ?? null)).toBe(true);
-    } finally {
-      dispose();
-    }
-  });
-
-  it('registers a typing-safe notes toggle command', async () => {
-    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
-    getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
-
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-
-    const { EnvAppShell } = await import('./EnvAppShell');
-    const dispose = render(() => <EnvAppShell />, host);
-
-    try {
-      await flushAsync();
-
-      const notesCommand = commandState.commands.find((command) => command.id === 'redeven.env.toggleNotesOverlay') as
-        | undefined
-        | {
-            keybind?: string;
-            allowWhileTyping?: boolean;
-            execute: () => void;
-          };
-
-      expect(notesCommand).toBeTruthy();
-      expect(notesCommand?.keybind).toBe('mod+.');
-      expect(notesCommand?.allowWhileTyping).toBe(true);
-      expect(notesOverlayState.lastProps).toBeNull();
-
-      notesCommand?.execute();
-      await vi.waitFor(() => expect(notesOverlayState.lastProps?.open).toBe(true));
-      expect(notesOverlayState.lastProps?.toggleKeybind).toBe('mod+.');
-
-      notesCommand?.execute();
-      await flushAsync();
-      expect(notesOverlayState.lastProps?.open).toBe(false);
-    } finally {
-      dispose();
-    }
-  });
 
   it('reports an interactive Desktop access gate after the shell paint boundary', async () => {
     installDesktopSessionContext({

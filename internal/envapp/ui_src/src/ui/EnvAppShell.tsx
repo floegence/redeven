@@ -33,7 +33,6 @@ import { ErrorBoundary, For, Show, Suspense, batch, createEffect, createMemo, cr
 import { Portal } from 'solid-js/web';
 import { createUIFirstSelection, deferAfterPaint, type FloeComponent, type UIFirstSelectionEvent, useCommand, useLayout, useNotification, useTheme } from '@floegence/floe-webapp-core';
 import { ActivityAppsMain, FloeRegistryContributions, FloeRegistryRuntime } from '@floegence/floe-webapp-core/app';
-import { NotesOverlayIcon } from '@floegence/floe-webapp-core/notes';
 import {
   Activity,
   Code,
@@ -75,7 +74,6 @@ import {
   DisplayModePageShell,
   KeepAliveStack,
   Shell,
-  TopBarIconButton,
   type ActivityBarItem,
   type BarItemContextMenuRequest,
   type BottomBarCompanionDismissReason,
@@ -187,7 +185,6 @@ import { createDebugConsoleController } from './debugConsole/createDebugConsoleC
 import { TopBarBrandButton } from './TopBarBrandButton';
 import { handleMobileToolsEscape, type MobileToolsPage } from './mobileToolsNavigation';
 import { Tooltip } from './primitives/Tooltip';
-import { resolveNotesOverlayViewportHosts } from './notes/notesOverlayShellViewport';
 import { createFileBrowserSurfaceController } from './widgets/createFileBrowserSurfaceController';
 import type { RuntimeWorkbenchGitDiffTarget } from './workbench/runtimeWorkbenchLayout';
 import { createFilePreviewWorkspace } from './widgets/createFilePreviewWorkspace';
@@ -337,7 +334,6 @@ const EMPTY_FLOWER_COMPANION_PRESENCE: FlowerCompanionPresenceProjection = {
 const DESKTOP_VIEW_MODE_STORAGE_KEY = 'redeven_envapp_desktop_view_mode';
 const ACCESS_RESUME_TIMEOUT_MS = 15_000;
 const WORKBENCH_HANDOFF_ANCHOR_MAX_AGE_MS = 1_500;
-const NOTES_OVERLAY_KEYBIND = 'mod+.';
 
 const PLUGIN_ACTIVITY_COMPONENT_PREFIX = 'redeven.plugin.activity:';
 
@@ -345,7 +341,6 @@ function pluginActivityComponentID(inventoryKey: string): string {
   return `${PLUGIN_ACTIVITY_COMPONENT_PREFIX}${encodeURIComponent(inventoryKey)}`;
 }
 const MobileShellTools = lazy(() => import('./MobileShellTools').then(module => ({ default: module.MobileShellTools })));
-const NotesOverlay = lazy(() => import('./notes/NotesOverlay').then(module => ({ default: module.NotesOverlay })));
 // IMPORTANT: Plugin management loads only after its independent drawer is first
 // opened. Keep Suspense inside the retained drawer so loading cannot suspend
 // the work surface or replace the modal placement owner.
@@ -798,7 +793,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   type ProtocolConnectConfig = Parameters<typeof protocol.connect>[0];
   const topBarTooltip = (label: string): string | false => (layout.isMobile() ? false : label);
-  const notesOverlayShortcutLabel = createMemo(() => cmd.getKeybindDisplay(NOTES_OVERLAY_KEYBIND));
   const headerLogoSrc = createMemo(() =>
     `${import.meta.env.BASE_URL}${theme.resolvedTheme() === 'dark' ? 'logo-dark.svg' : 'logo.svg'}`,
   );
@@ -1249,9 +1243,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [flowerTurnLauncherIntent, setFlowerTurnLauncherIntent] = createSignal<FlowerTurnLauncherIntent | null>(null);
   const [flowerTurnLauncherAnchor, setFlowerTurnLauncherAnchor] = createSignal<FlowerTurnLauncherAnchor | null>(null);
   const [flowerTurnLauncherHandoff, setFlowerTurnLauncherHandoff] = createSignal<EnvFlowerTurnHandoffContext | null>(null);
-  const [notesOverlayOpen, setNotesOverlayOpen] = createSignal(false);
-  const [notesOverlayRequested, setNotesOverlayRequested] = createSignal(false);
-  const [activityNotesViewportAnchor, setActivityNotesViewportAnchor] = createSignal<HTMLElement | null>(null);
+  const [activityContentHost, setActivityContentHost] = createSignal<HTMLElement | null>(null);
   const [activityDocumentHost, setActivityDocumentHost] = createSignal<HTMLDivElement>();
   const activityDocumentVisible = (page: string) => viewMode() === 'activity' && workspaceActivityTab() === page && !pluginPageOpen();
   const ActivityDocument = (props: { page: string; children: JSX.Element }) => (
@@ -1261,18 +1253,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       </RetainedPanel>
     </Portal>}</Show>
   );
-  const [workbenchNotesViewportAnchor, setWorkbenchNotesViewportAnchor] = createSignal<HTMLElement | null>(null);
-  const notesViewportAnchor = createMemo(() => (
-    viewMode() === 'workbench' ? workbenchNotesViewportAnchor() : activityNotesViewportAnchor()
+  const [workbenchContentHost, setWorkbenchContentHost] = createSignal<HTMLElement | null>(null);
+  const activeContentHost = createMemo(() => (
+    viewMode() === 'workbench' ? workbenchContentHost() : activityContentHost()
   ));
-  const [notesViewportHosts, setNotesViewportHosts] = createSignal<readonly HTMLElement[]>([]);
-  let notesViewportHostsRevision = 0;
-  const openNotesOverlay = () => batch(() => {
-    setNotesOverlayRequested(true);
-    setNotesOverlayOpen(true);
-  });
-  const closeNotesOverlay = () => setNotesOverlayOpen(false);
-  const toggleNotesOverlay = () => notesOverlayOpen() ? closeNotesOverlay() : openNotesOverlay();
   const [revealHostApplicationRequest, setRevealHostApplicationRequest] = createSignal<import('./pages/EnvContext').RevealHostApplicationRequest | null>(null);
   const revealHostApplication = (applicationID: string) => {
     setRevealHostApplicationRequest({ requestId: crypto.randomUUID(), applicationID, environmentID: envId() });
@@ -1609,22 +1593,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   onCleanup(() => {
     window.removeEventListener('pointerdown', recordWorkbenchPointerAnchor, true);
     window.removeEventListener('contextmenu', recordWorkbenchPointerAnchor, true);
-  });
-
-  createEffect(() => {
-    const anchor = notesViewportAnchor();
-    notesViewportHostsRevision += 1;
-    const revision = notesViewportHostsRevision;
-
-    if (!anchor) {
-      setNotesViewportHosts([]);
-      return;
-    }
-
-    deferAfterPaint(() => {
-      if (notesViewportHostsRevision !== revision) return;
-      setNotesViewportHosts(resolveNotesOverlayViewportHosts(anchor));
-    });
   });
 
   // IMPORTANT: Settings is an overlay, never an Activity or Workbench destination.
@@ -2254,7 +2222,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     queueMicrotask(() => {
       const trigger = layout.isMobile() ? pluginsPanelTrigger() : pluginEntryBindings.get(viewMode())?.button;
       const target = trigger?.isConnected && trigger.getClientRects().length && !trigger.closest('[inert], [aria-hidden="true"]')
-        ? trigger : notesViewportAnchor();
+        ? trigger : activeContentHost();
       target?.focus({ preventScroll: true });
     });
   };
@@ -2910,7 +2878,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const capturedAnchor = anchor ?? capturePromptCardAnchor();
     const capturedMode = viewMode();
     if (flowerProductPanelRef?.contains(document.activeElement)) {
-      activityNotesViewportAnchor()?.focus({ preventScroll: true });
+      activityContentHost()?.focus({ preventScroll: true });
     }
     const contextualIntent = withFlowerTurnExecutionContext(intent);
     setFlowerTurnLauncherIntent(flowerTurnLauncherOpen() ? { ...contextualIntent, id: flowerTurnLauncherIntent()?.id ?? intent.id } : contextualIntent);
@@ -3967,7 +3935,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   );
   const dismissActivityFlowerCompanion = (reason: BottomBarCompanionDismissReason) => {
     if (reason === 'outside-pointer' && flowerProductPanelRef?.contains(document.activeElement)) {
-      activityNotesViewportAnchor()?.focus({ preventScroll: true });
+      activityContentHost()?.focus({ preventScroll: true });
     }
     collapseActivityFlowerCompanion(reason === 'escape');
   };
@@ -3980,10 +3948,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   createRenderEffect(() => {
     const visible = flowerSurfaceVisible();
     if (flowerWasVisible && !visible && flowerProductPanelRef?.contains(document.activeElement)) {
-      const neutralOwner = viewMode() === 'workbench'
-        ? workbenchNotesViewportAnchor()
-        : activityNotesViewportAnchor();
-      neutralOwner?.focus({ preventScroll: true });
+      activeContentHost()?.focus({ preventScroll: true });
     }
     flowerWasVisible = visible;
   });
@@ -5297,16 +5262,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         },
       },
       {
-        id: 'redeven.env.toggleNotesOverlay',
-        title: i18n.t('shell.commandPalette.toggleNotesOverlayTitle'),
-        description: i18n.t('shell.commandPalette.toggleNotesOverlayDescription'),
-        category: generalCategory,
-        keybind: NOTES_OVERLAY_KEYBIND,
-        allowWhileTyping: true,
-        icon: NotesOverlayIcon,
-        execute: () => (notesOverlayOpen() ? closeNotesOverlay() : openNotesOverlay()),
-      },
-      {
         id: 'redeven.env.openCommandPalette',
         title: i18n.t('shell.commandPalette.openCommandPaletteTitle'),
         description: i18n.t('shell.commandPalette.openCommandPaletteDescription'),
@@ -5437,30 +5392,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           }}
         />
       </Show>
-      <TopBarIconButton
-        label={i18n.t('shell.topbar.notesOverlay')}
-        tooltip={topBarTooltip(i18n.t('shell.topbar.notesOverlayWithShortcut', { shortcut: notesOverlayShortcutLabel() }))}
-        onClick={toggleNotesOverlay}
-      >
-        <NotesOverlayIcon class="w-4 h-4" />
-      </TopBarIconButton>
       <DownloadTaskButton tooltip={topBarTooltip(i18n.t('shell.topbar.downloads'))} />
     </div>
   );
-
-  const renderNotesOverlay = () => (
-    <Show when={notesOverlayRequested()}>
-      <Suspense>
-        <NotesOverlay
-          open={notesOverlayOpen()}
-          onClose={closeNotesOverlay}
-          viewportHosts={notesViewportHosts()}
-          toggleKeybind={NOTES_OVERLAY_KEYBIND}
-        />
-      </Suspense>
-    </Show>
-  );
-
 
   const recordActivitySelectionEvent = createUIPresentationEventRecorder<string, EnvActivitySelectionMetadata>({
     surface: 'activity',
@@ -5478,7 +5412,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           class="flower-activity-companion-icon-button"
           aria-label={i18n.t('shell.flowerCompanion.collapse')}
           onClick={() => {
-            activityNotesViewportAnchor()?.focus({ preventScroll: true });
+            activityContentHost()?.focus({ preventScroll: true });
             collapseActivityFlowerCompanion(false);
           }}
         >
@@ -5634,7 +5568,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       <Suspense fallback={<ActivityPageLoading />}><MobileShellTools page={mobilePanelDisplayPage() as MobileToolsPage}
         onPageChange={openMobileTools} onClose={() => closeMobileNavigation(true)}
         onSearch={() => runAfterMobileNavigation(() => cmd.open())}
-        onNotes={() => runAfterMobileNavigation(toggleNotesOverlay)}
         onDashboard={() => runAfterMobileNavigation(() => { void openDashboard(); })}
         onSettings={() => runAfterMobileNavigation(() => openSettings('appearance'))}
         onPlugins={() => updatePluginPanel({ open: true, hover: false, trigger: mobileMoreTrigger, placement: 'activity' })}
@@ -5693,7 +5626,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       <div class="h-full min-h-0 overflow-hidden flex flex-col">
         <PageAssetRecoveryNotice reason={viewMode() === 'activity' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
         <div
-          ref={setActivityNotesViewportAnchor}
+          ref={setActivityContentHost}
           class="flex-1 min-h-0 overflow-hidden relative outline-none"
           data-plugin-creation-content-host="activity"
           tabindex={-1}
@@ -5749,7 +5682,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const renderWorkbenchContent = () => (
-    <div ref={setWorkbenchNotesViewportAnchor} class="relative h-full min-h-0 overflow-hidden outline-none" tabindex={-1} data-plugin-creation-content-host="workbench">
+    <div ref={setWorkbenchContentHost} class="relative h-full min-h-0 overflow-hidden outline-none" tabindex={-1} data-plugin-creation-content-host="workbench">
       <div
         class={`h-full min-h-0 ${recoveryBlocking() ? 'pointer-events-none' : ''}`}
         style={{ visibility: pluginPageOpen() ? 'hidden' : undefined }}
@@ -5905,7 +5838,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             ]}
           />
           <Show when={pluginPagesVisited()}>
-            <Suspense><PluginPageViewport host={pluginPageBoundsHost()} content={notesViewportAnchor()}
+            <Suspense><PluginPageViewport host={pluginPageBoundsHost()} content={activeContentHost()}
               visible={pluginPageOpen() && !recoveryBlocking()} blocked={mobilePluginModalOpen() || recoveryBlocking()}>
               <PluginWorkspaceNavigation mode={viewMode()} page={pluginCreationOpen() ? pluginCreationOwner() === 'library' ? 'history' : 'creation' : 'center'}
                 active={pluginPageOpen() && !mobilePluginModalOpen() && !settingsSession.present() && !recoveryBlocking()}
@@ -5932,7 +5865,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         </div>
         <Show when={canUseFlower()}>{renderActivityFlowerAnchor()}</Show>
       </AppViewport>
-      {renderNotesOverlay()}
       </div>
       <For each={activityPluginWindows()}>
         {(window) => (

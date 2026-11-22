@@ -28,7 +28,6 @@ func TestRedevenOwnedSQLiteOpeningsUseMigrationEngine(t *testing.T) {
 		"internal/containerresource/store.go":       {},
 		"internal/localui/authorization_store.go":   {},
 		"internal/tessiven/store.go":                {},
-		"internal/notes/service.go":                 {},
 		"internal/portforward/registry/registry.go": {},
 		"internal/marketstats/store.go":             {}, // Product first-adoption identity and outbox.
 		"internal/plugincreation/store.go":          {}, // Product drafts; upstream author stores remain opaque.

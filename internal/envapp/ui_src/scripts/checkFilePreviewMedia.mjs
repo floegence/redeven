@@ -229,24 +229,6 @@ await session.run(async () => {
     }
     await media.waitFor({ state: 'hidden' });
   }
-  async function openNotesObserver(page) {
-    if (await page.locator('.notes-overlay').isVisible()) return;
-    // The controller can finish its snapshot while the window is changing focus.
-    // The visible overlay is the lifecycle boundary; the later topic assertion
-    // proves that its session event observation is live.
-    const snapshot = page
-      .waitForResponse((response) => response.url().includes('/api/notes/snapshot') && response.ok(), { timeout: 5000 })
-      .catch(() => undefined);
-    // Activity surfaces may hide the toolbar affordance while keeping the
-    // shell command mounted; invoke that existing control without adding a
-    // second Notes entry point to the product.
-    await page
-      .getByRole('button', { name: 'Notes overlay', exact: true })
-      .last()
-      .evaluate((button) => button.click());
-    await page.locator('.notes-overlay').waitFor({ state: 'visible' });
-    await snapshot;
-  }
   async function verify(page, url, name, suppliedObserver) {
     page.setDefaultTimeout(10000);
     const output = { name, media: [], streams: [], sessionConnections: 0 };
@@ -291,8 +273,7 @@ await session.run(async () => {
     const observer = suppliedObserver ?? (await page.context().newPage());
     await observer.bringToFront();
     await observer.goto(url);
-    await observer.getByRole('tab', { name: 'Activity', exact: true }).click();
-    await openNotesObserver(observer);
+    await observer.getByRole('tab', { name: 'Workbench', exact: true }).click();
     await page.bringToFront();
     await page.getByRole('tab', { name: 'Activity', exact: true }).click();
     await page.getByRole('button', { name: 'File Browser', exact: true }).filter({ visible: true }).last().click();
@@ -310,24 +291,7 @@ await session.run(async () => {
       await checkMedia(page, 'audio', files[1], output, surface, observer);
       if (option('--local-video')) await checkMedia(page, 'video', path.resolve(option('--local-video')), output, surface, observer);
     }
-    // Workbench owns the observer window while shared widget changes are checked;
-    // return it to Activity before opening Notes because its control is Activity-scoped.
-    await observer.bringToFront();
-    await observer.getByRole('tab', { name: 'Activity', exact: true }).click();
-    await openNotesObserver(observer);
-    await page.bringToFront();
-    const topic = `Media acceptance ${name}`;
-    const result = await page.evaluate(async (topic) => {
-      const response = await fetch('/_redeven_proxy/api/notes/topics', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: topic }),
-      });
-      return response.status;
-    }, topic);
-    assert.equal(result, 200);
-    await observer.getByText(topic, { exact: true }).waitFor();
-    output.notesObservation = 'received';
+    assert.equal(output.workbenchSharedUpdates, option('--local-video') ? 4 : 3);
     output.streams = [...streams.values()];
     assert.equal(output.streams.length, 0, 'Env App must not open native HTTP event subscriptions');
     assert.equal(output.sessionConnections, 1, 'media and events share one Flowersec session');

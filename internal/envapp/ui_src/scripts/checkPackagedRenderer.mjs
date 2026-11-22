@@ -857,6 +857,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       const topBar = page.getByRole('banner', { name: mode === 'Workbench' ? 'Display mode top bar' : 'Redeven environment toolbar', exact: true });
       await topBar.waitFor({ state: 'visible' });
       await topBar.getByRole('tab', { name: mode, exact: true, selected: true }).waitFor({ state: 'visible' });
+      assert.equal(await topBar.getByRole('button', { name: 'Notes overlay', exact: true }).count(), 0);
       assert.equal(await topBar.getByRole('button', { name: /^(Settings|Runtime Settings|Appearance|Theme)/i }).count(), 0);
     }
     await page.getByRole('button', { name: 'Runtime Settings', exact: true }).click();

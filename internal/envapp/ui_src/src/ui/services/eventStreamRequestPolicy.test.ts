@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./controlplaneApi', () => ({ getLocalRuntime: async () => ({ mode: 'local' }) }));
 
-import { connectNotesEventStream } from './notesApi';
 import { connectWorkbenchLayoutEventStream } from './workbenchLayoutApi';
 import { connectDiagnosticsStream } from './diagnosticsApi';
 import { subscribeContainerOperation, subscribeContainerOperationEvents } from './containerResourcesApi';
@@ -19,8 +18,6 @@ const operation: ManagedOperation = {
 const terminal = { ...operation, state: 'succeeded' };
 type Listener = (event: any) => void;
 const adapters = [
-  { name: 'notes', path: '/notes/events?after_seq=6', event: 'message', payload: { seq: 7, type: 'topic.updated' },
-    connect: (signal: AbortSignal, onEvent: Listener) => connectNotesEventStream({ afterSeq: 6, signal, onEvent }) },
   { name: 'workbench', path: '/workbench/layout/events?after_seq=6', event: 'message', payload: { seq: 7, type: 'layout.updated', payload: {} },
     connect: (signal: AbortSignal, onEvent: Listener) => connectWorkbenchLayoutEventStream({ afterSeq: 6, signal, onEvent }) },
   { name: 'diagnostics', path: '/debug/diagnostics/stream?limit=200', event: 'diagnostics_event', payload: { key: 'evt-7', event: { trace_id: 'trace-7' } },

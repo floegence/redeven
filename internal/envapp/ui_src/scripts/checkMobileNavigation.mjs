@@ -385,6 +385,7 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
             await more.tap(); await tools.waitFor({ state: 'detached' });
             stage = 'search handoff';
             await more.tap(); await tools.waitFor();
+            assert.equal(await tools.locator('[data-mobile-tool="notes"]').count(), 0);
             await page.locator('[data-mobile-tool="search"]').tap();
             await tools.waitFor({ state: 'detached' });
             const commandInput = page.locator('.floe-floating-dialog-panel input:visible');
@@ -392,14 +393,6 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
             await page.waitForFunction(() => document.activeElement?.matches('.floe-floating-dialog-panel input'));
             await commandInput.press('Escape');
             await commandInput.waitFor({ state: 'detached' });
-            stage = 'notes handoff';
-            await more.tap(); await tools.waitFor();
-            await page.locator('[data-mobile-tool="notes"]').tap();
-            await tools.waitFor({ state: 'detached' });
-            const notes = page.locator('.notes-overlay');
-            await notes.waitFor();
-            await notes.locator('[data-floe-overlay-close="true"]').tap();
-            await notes.waitFor({ state: 'detached' });
             stage = 'plugin focus restoration';
             await plugins.tap(); await pluginDrawer.waitFor();
             assert.ok(Math.abs((await geometry(more)).x - moreBounds.x) < 1, 'More stays fixed while tabs scroll');

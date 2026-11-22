@@ -1,6 +1,5 @@
 import { For, Show, Suspense, lazy, createEffect, type Component } from 'solid-js';
 import { ArrowLeft, Download, Globe, Highlighter, LayoutDashboard, Search, X, ChevronRight, Package } from '@floegence/floe-webapp-core/icons';
-import { NotesOverlayIcon } from '@floegence/floe-webapp-core/notes';
 import { localeDisplayName } from './i18n/localeMeta';
 import { useI18n } from './i18n';
 import type { DownloadManager } from './downloads/types';
@@ -15,7 +14,6 @@ export function MobileShellTools(props: {
   onPageChange: (page: MobileToolsPage) => void;
   onClose: () => void;
   onSearch: () => void;
-  onNotes: () => void;
   onDashboard: () => void;
   onSettings: () => void;
   onPlugins?: () => void;
@@ -36,7 +34,6 @@ export function MobileShellTools(props: {
   const entries = (): { id: string; label: string; icon: Component<{ class?: string }>; onClick: () => void; detail?: string | number }[] => [
     { id: 'search', label: i18n.t('shell.mobileTools.search'), icon: Search, onClick: props.onSearch },
     ...(props.onPlugins ? [{ id: 'plugins', label: i18n.t('uiCopy.plugin.panelTitle'), icon: Package, onClick: props.onPlugins }] : []),
-    { id: 'notes', label: i18n.t('shell.topbar.notesOverlay'), icon: NotesOverlayIcon, onClick: props.onNotes },
     { id: 'downloads', label: i18n.t('uiCopy.downloads.title'), icon: Download, onClick: () => props.onPageChange('downloads'), detail: badge() },
     ...(i18n.source() === 'browser' ? [{ id: 'language', label: i18n.t('language.label'), icon: Globe,
       onClick: props.onSettings, detail: localeDisplayName(i18n.locale()) }] : []),

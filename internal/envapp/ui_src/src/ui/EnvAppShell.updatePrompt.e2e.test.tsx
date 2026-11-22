@@ -183,9 +183,6 @@ vi.mock('./TopBarBrandButton', () => ({
   ),
 }));
 
-vi.mock('./notes/NotesOverlay', () => ({
-  NotesOverlay: () => <div data-testid="notes-overlay" />,
-}));
 
 vi.mock('@floegence/floe-webapp-core/icons', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@floegence/floe-webapp-core/icons')>();

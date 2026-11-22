@@ -34,7 +34,7 @@ func (g *Server) handleDirectoryFavoritesAPI(w http.ResponseWriter, r *http.Requ
 		var body struct {
 			Path string `json:"path"`
 		}
-		if err = decodeNotesJSON(http.MaxBytesReader(w, r.Body, 64<<10), &body); err != nil {
+		if err = decodeStrictJSON(http.MaxBytesReader(w, r.Body, 64<<10), &body); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 			return true
 		}

@@ -45,7 +45,6 @@ import (
 	"github.com/floegence/redeven/internal/gitruntime"
 	"github.com/floegence/redeven/internal/hostapps"
 	"github.com/floegence/redeven/internal/managedwebservice"
-	"github.com/floegence/redeven/internal/notes"
 	"github.com/floegence/redeven/internal/pathutil"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
@@ -82,7 +81,6 @@ type Options struct {
 	AIServiceProvider    AIServiceProvider
 	BrowserRuntime       *ai.ComputerUseRuntime
 	DirectoryFavorites   *directoryfavorites.Store
-	Notes                *notes.Service
 	WorkbenchLayout      *workbenchlayout.Service
 	Automation           *automation.Store
 	AutomationSchedules  *automation.Schedules
@@ -269,7 +267,6 @@ type Server struct {
 	aiProvider         AIServiceProvider
 	browserRuntime     *ai.ComputerUseRuntime
 	directoryFavorites *directoryfavorites.Store
-	notes              *notes.Service
 	layouts            *workbenchlayout.Service
 	pluginCreation     *plugincreation.Service
 	tessiven           *tessiven.Service
@@ -482,7 +479,6 @@ func New(opts Options) (*Server, error) {
 		aiProvider:            opts.AIServiceProvider,
 		browserRuntime:        opts.BrowserRuntime,
 		directoryFavorites:    opts.DirectoryFavorites,
-		notes:                 opts.Notes,
 		layouts:               opts.WorkbenchLayout,
 		automation:            opts.Automation,
 		automationSchedules:   opts.AutomationSchedules,
@@ -1596,6 +1592,18 @@ type settingsLoggingView struct {
 type settingsCodespacesView struct {
 	CodeServerPortMin int `json:"code_server_port_min"`
 	CodeServerPortMax int `json:"code_server_port_max"`
+}
+
+func decodeStrictJSON(body io.Reader, out any) error {
+	decoder := json.NewDecoder(body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(out); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return errors.New("invalid json")
+	}
+	return nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -2792,9 +2800,6 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == personalUIPath || strings.HasPrefix(r.URL.Path, personalUIPath+"/client/") {
 		g.handlePersonalUI(w, r)
-		return
-	}
-	if g.handleNotesAPI(w, r) {
 		return
 	}
 	if g.handleManagedWebServicesAPI(w, r) {

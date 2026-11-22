@@ -30,7 +30,6 @@ import (
 	"github.com/floegence/redeven/internal/gitruntime"
 	"github.com/floegence/redeven/internal/hostapps"
 	"github.com/floegence/redeven/internal/managedwebservice"
-	"github.com/floegence/redeven/internal/notes"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/pluginmarket"
@@ -123,7 +122,6 @@ type Service struct {
 	runner                  *codeserver.Runner
 	runtime                 *codeserver.RuntimeManager
 	directoryFavorites      *directoryfavorites.Store
-	notes                   *notes.Service
 	layouts                 *workbenchlayout.Service
 	automationStore         *automation.Store
 	automationController    *automation.Controller
@@ -409,19 +407,10 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		InteractionSafetyGate: opts.InteractionSafetyGate,
 	}, opts.newAIService, opts.closeAIService)
 
-	notesPath := filepath.Join(storagecontract.LocationPath(stateAbs, "notes"), "notes.sqlite")
-	notesSvc, err := notes.Open(notesPath)
-	if err != nil {
-		_ = reg.Close()
-		_ = pfSvc.Close()
-		_ = aiReady.Close()
-		return nil, err
-	}
 	directoryFavorites, err := directoryfavorites.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "favorites"), "directory-favorites.sqlite"))
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
-		_ = notesSvc.Close()
 		_ = aiReady.Close()
 		return nil, err
 	}
@@ -436,14 +425,12 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	if err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
-		_ = notesSvc.Close()
 		_ = aiReady.Close()
 		return nil, err
 	}
 	if err := reconcileWorkbenchTerminalSessions(ctx, logger, workbenchLayoutSvc, opts.Terminal); err != nil {
 		_ = reg.Close()
 		_ = pfSvc.Close()
-		_ = notesSvc.Close()
 		_ = workbenchLayoutSvc.Close()
 		_ = aiReady.Close()
 		return nil, err
@@ -494,7 +481,6 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		terminalLayoutCleanup()
 		_ = reg.Close()
 		_ = pfSvc.Close()
-		_ = notesSvc.Close()
 		_ = workbenchLayoutSvc.Close()
 		_ = aiReady.Close()
 		return nil, err
@@ -525,7 +511,6 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		AIServiceProvider:             aiReady,
 		BrowserRuntime:                browserRuntime,
 		DirectoryFavorites:            directoryFavorites,
-		Notes:                         notesSvc,
 		WorkbenchLayout:               workbenchLayoutSvc,
 		PluginCreation:                pluginCreation,
 		Automation:                    automationStore,
@@ -557,7 +542,6 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		terminalLayoutCleanup()
 		_ = reg.Close()
 		_ = pfSvc.Close()
-		_ = notesSvc.Close()
 		_ = workbenchLayoutSvc.Close()
 		_ = aiReady.Close()
 		return nil, err
@@ -567,7 +551,6 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		terminalLayoutCleanup()
 		_ = reg.Close()
 		_ = pfSvc.Close()
-		_ = notesSvc.Close()
 		_ = workbenchLayoutSvc.Close()
 		_ = aiReady.Close()
 		return nil, err
@@ -578,7 +561,6 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	svc.appSrv = appSrv
 	svc.directoryFavorites = directoryFavorites
 	favoritesOwned = false
-	svc.notes = notesSvc
 	svc.layouts = workbenchLayoutSvc
 	svc.pluginDrafts = draftStore
 	draftStoreOwned = false
@@ -661,9 +643,6 @@ func (s *Service) Close() error {
 	}
 	if s.directoryFavorites != nil {
 		_ = s.directoryFavorites.Close()
-	}
-	if s.notes != nil {
-		_ = s.notes.Close()
 	}
 	if s.terminalLayoutCleanup != nil {
 		s.terminalLayoutCleanup()

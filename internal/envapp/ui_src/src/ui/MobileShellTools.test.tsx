@@ -25,12 +25,12 @@ function mountTools() {
     enqueue: vi.fn(), cancel: vi.fn(), retry: vi.fn(),
     reveal: vi.fn(), open: vi.fn(), clearFinished: vi.fn(),
   };
-  const actions = { search: vi.fn(), notes: vi.fn(), dashboard: vi.fn(), close: vi.fn(), settings: vi.fn() };
+  const actions = { search: vi.fn(), dashboard: vi.fn(), close: vi.fn(), settings: vi.fn() };
   const host = document.createElement('div');
   document.body.appendChild(host);
   disposers.push(render(() => <div onKeyDown={event => handleMobileToolsEscape(event, page(), () => setPage('more'))}>
     <MobileShellTools page={page()} onPageChange={setPage}
-    onSearch={actions.search} onNotes={actions.notes} onDashboard={actions.dashboard} onClose={actions.close}
+    onSearch={actions.search} onDashboard={actions.dashboard} onClose={actions.close}
     manager={manager} onSettings={actions.settings} /></div>, host));
   const click = (id: string) => host.querySelector<HTMLButtonElement>(`[data-mobile-tool="${id}"]`)!.click();
   return { host, page, setPage, setTasks, setActiveCount, actions, click };
@@ -46,8 +46,8 @@ describe('MobileShellTools', () => {
   });
   it('hands commands to the shell and returns from every subpage before closing', () => {
     const tools = mountTools();
-    expect(tools.host.querySelectorAll('[data-mobile-tool]')).toHaveLength(6);
-    for (const id of ['search', 'notes', 'dashboard'] as const) {
+    expect(tools.host.querySelector('[data-mobile-tool="notes"]')).toBeNull();
+    for (const id of ['search', 'dashboard'] as const) {
       tools.click(id);
       expect(tools.actions[id]).toHaveBeenCalledOnce();
     }
