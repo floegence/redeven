@@ -83,7 +83,13 @@ it('classifies mounted titles once without subscribing arrivals to whole-sequenc
       expect(historicalReads).toBe(600);
       expect(visibilityReads).toBe(0);
       const tail = row('tail');
-      setEntries([...history, tail]);
+      const writes = vi.spyOn(Map.prototype, 'set');
+      let retainedWrites: number;
+      try {
+        setEntries([...history, tail]);
+        retainedWrites = writes.mock.calls.filter(([key]) => typeof key === 'string' && key.includes('"history-')).length;
+      } finally { writes.mockRestore(); }
+      expect(retainedWrites).toBe(0);
       expect(visibilityReads).toBe(1);
       historicalReads = 0;
       // A fresh title remains unclaimed while sequence membership advances.
@@ -98,10 +104,14 @@ it('classifies mounted titles once without subscribing arrivals to whole-sequenc
       expect(visibilityReads).toBe(1);
       setEntries([...history, tail, row('next')]);
       expect(visibilityReads).toBe(2);
+      setEntries([...history, row('next')]);
+      expect(visibilityReads).toBe(2);
+      setEntries([tail, ...history]);
+      expect(visibilityReads).toBe(3);
       setEntries([]); historicalReads = 0;
       setSequenceRevision(101);
       expect(historicalReads).toBe(0);
-      expect(visibilityReads).toBe(2);
+      expect(visibilityReads).toBe(3);
     } finally { dispose(); }
   });
 });

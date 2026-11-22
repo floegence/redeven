@@ -23,7 +23,10 @@ export function createFlowerActivityTitleReveal(options: {
   let wasLive = false;
   let wasRunning = false;
   let restoration = options.restoration();
-  let known = new Map<string, { deadline: number; entryKey: string }>();
+  type TitleEntry = { threadID?: string; turnID?: string; runID?: string; entryKey: string; keys: string[] };
+  const added: TitleEntry[] = [], removed: TitleEntry[] = [];
+  let currentTurn: string | undefined, currentRun: string | undefined;
+  const known = new Map<string, { deadline: number; entryKey: string; owners: number }>();
   const [revision, setRevision] = createSignal(0);
   const animations = new Map<string, {
     entryKey: string;
@@ -54,7 +57,11 @@ export function createFlowerActivityTitleReveal(options: {
           itemID: item.kind === 'tool' && item.tool_id ? item.tool_id : item.item_id }));
       }
     }
-    return { threadID: message.thread_id, turnID: message.turn_id, runID: message.run_id, entryKey: entry.key, keys };
+    if (!keys.length) return undefined;
+    const title = { threadID: message.thread_id, turnID: message.turn_id, runID: message.run_id, entryKey: entry.key, keys };
+    added.push(title);
+    onCleanup(() => removed.push(title));
+    return title;
   });
   const arrivals = createMemo(() => {
     const thread = options.thread();
@@ -64,28 +71,40 @@ export function createFlowerActivityTitleReveal(options: {
     restoration = options.restoration();
     const currentThreadID = thread?.thread_id;
     const sameThread = Boolean(threadID && threadID === currentThreadID);
-    if (!sameThread || !live || restored) { finishAll(); known.clear(); }
+    const reset = !sameThread || !live || restored;
+    if (reset) { finishAll(); known.clear(); }
     const execution = thread?.current_execution;
     const turnID = execution?.turn_id, runID = execution?.run_id;
     const now = performance.now();
-    const next = new Map<string, { deadline: number; entryKey: string }>();
+    const rebuild = reset || turnID !== currentTurn || runID !== currentRun;
     const fresh = !restored && sameThread && wasLive && live && !document.hidden && (thread?.status === 'running' || wasRunning);
-    for (const entry of entries) {
-      if (!entry || !execution || entry.threadID !== currentThreadID
-        || entry.turnID !== turnID || entry.runID !== runID) continue;
+    const matches = (entry: TitleEntry | undefined): entry is TitleEntry => Boolean(entry && execution && entry.threadID === currentThreadID
+      && entry.turnID === turnID && entry.runID === runID);
+    const unowned: string[] = [];
+    if (rebuild) {
+      for (const [key, arrival] of known) { arrival.owners = 0; unowned.push(key); }
+    } else for (const entry of removed) {
+      if (!matches(entry)) continue;
+      for (const key of entry.keys) if (--known.get(key)!.owners === 0) unowned.push(key);
+    }
+    for (const entry of rebuild ? entries : added) {
+      if (!matches(entry)) continue;
       for (const key of entry.keys) {
-        const prior = sameThread && live ? known.get(key) : undefined;
+        const prior = known.get(key);
         // Visibility is checked at admission and again against the real node
         // when claimed. It is not a dependency of every historical arrival.
-        const arrival = prior ?? { entryKey: entry.entryKey, deadline: fresh && untrack(() => options.isVisible(key)) ? now + FRESH_WINDOW_MS : 0 };
-        next.set(key, arrival);
+        if (prior) prior.owners++;
+        else known.set(key, { entryKey: entry.entryKey, owners: 1, deadline: fresh && untrack(() => options.isVisible(key)) ? now + FRESH_WINDOW_MS : 0 });
       }
     }
+    for (const key of unowned) if (!known.get(key)?.owners) known.delete(key);
+    added.length = removed.length = 0;
+    currentTurn = turnID;
+    currentRun = runID;
     threadID = currentThreadID;
     wasLive = live;
     wasRunning = thread?.status === 'running';
-    known = next;
-    return next;
+    return known;
   });
   onMount(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
