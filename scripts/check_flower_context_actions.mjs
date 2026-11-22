@@ -35,7 +35,12 @@ await session.run(async () => {
     app.setPath('userData', process.env.FLOWER_CONTEXT_PROFILE);
     let saved;
     let restored = false;
-    const restore = async () => { if (saved && !restored) { await clipboard.write(saved); restored = true; } };
+    const restore = async () => {
+      if (!saved || restored) return;
+      if (saved.length) await clipboard.write(saved);
+      else clipboard.clear();
+      restored = true;
+    };
     app.on('before-quit', event => { if (saved && !restored) { event.preventDefault(); void restore().then(() => app.quit()); } });
     app.on('window-all-closed', () => app.quit());
     app.whenReady().then(async () => {
@@ -43,7 +48,18 @@ await session.run(async () => {
       win.setIgnoreMouseEvents(true);
       win.showInactive();
       const nativePopup = Menu.prototype.popup;
-      const evidence = { menu: null, items: [], openings: 0, nativeShown: false, win, restore, backup: async () => { saved = await Promise.all((await clipboard.read()).map(async item => new ClipboardItem(Object.fromEntries(await Promise.all(item.types.map(async type => [type, await item.getType(type)])))))); } };
+      const backup = async () => {
+        const items = await clipboard.read();
+        if (items.length === 1 && !items[0].types.length) {
+          if (await clipboard.readText()) throw new Error('Cannot back up untyped clipboard text');
+          saved = [];
+          return;
+        }
+        saved = await Promise.all(items.map(async item => new ClipboardItem(Object.fromEntries(
+          await Promise.all(item.types.map(async type => [type, await item.getType(type)])),
+        ))));
+      };
+      const evidence = { menu: null, items: [], openings: 0, nativeShown: false, win, restore, backup };
       globalThis.contextAcceptance = evidence;
       Menu.prototype.popup = function(options) {
         evidence.menu = this; evidence.openings++;
@@ -55,7 +71,7 @@ await session.run(async () => {
     }).catch(error => { console.error(error); app.quit(); });` }, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], outfile: entry });
   const electronEnv = { ...process.env };
   delete electronEnv.ELECTRON_RUN_AS_NODE;
-  const app = await session.launchElectron(_electron, { executablePath: requireDesktop('electron'), args: [entry], cwd: root,
+  const app = await session.launchElectron(_electron, { chromiumSandbox: true, executablePath: requireDesktop('electron'), args: [entry], cwd: root,
     env: { ...electronEnv, FLOWER_CONTEXT_PROFILE: path.join(temporary, 'profile'), FLOWER_CONTEXT_URL: server.resolvedUrls.local[0] } });
   app.process().stderr.on('data', value => process.stderr.write(value));
   const page = await app.firstWindow();
