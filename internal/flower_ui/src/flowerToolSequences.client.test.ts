@@ -1,8 +1,39 @@
 import { createComputed, createMemo, createRoot, createSignal, getListener } from 'solid-js';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createStore } from 'solid-js/store';
 import { createFlowerSequenceTokens, createFlowerSequenceTurns, projectFlowerToolSequences } from './flowerToolSequences';
 import type { FlowerTimelineEntry, FlowerRenderableMessageBlock } from './flowerTimelineProjection';
+
+it('does not reindex retained message tokens on tail admission or reorder', () => createRoot(dispose => {
+  try {
+    type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
+    const row = (id: string): Message => ({ type: 'message', key: id,
+      message: { id, turn_id: 'turn', role: 'assistant', content: id, status: 'complete', created_at_ms: 1 },
+      blocks: [{ type: 'content', key: id, block_index: 0, block_type: 'markdown', content: id }] });
+    const history = Array.from({ length: 600 }, (_, index) => row('history-' + index));
+    const retained = new Set(history);
+    const next = row('arrival');
+    const [entries, setEntries] = createSignal<readonly Message[]>(history);
+    const tokens = createFlowerSequenceTokens(entries);
+    const first = tokens().get(history[0]);
+    const writes = vi.spyOn(Map.prototype, 'set');
+    let retainedWrites: number;
+    try {
+      setEntries([...history, next]);
+      expect(tokens().get(next)).toEqual([null]);
+      setEntries([next, ...history.slice().reverse()]);
+      expect(tokens().get(history[0])).toBe(first);
+      retainedWrites = writes.mock.calls.filter(([key, value]) => retained.has(key) && typeof value !== 'number').length;
+    } finally { writes.mockRestore(); }
+    expect(retainedWrites).toBe(0);
+    setEntries([next, next]);
+    expect(tokens().get(history[0])).toBeUndefined();
+    setEntries([next]);
+    expect(tokens().get(next)).toEqual([null]);
+    setEntries([]);
+    expect(tokens().get(next)).toBeUndefined();
+  } finally { dispose(); }
+}));
 
 it('reuses proven prose-delimited groups and invalidates changed prefix facts', () => createRoot(dispose => {
   try {

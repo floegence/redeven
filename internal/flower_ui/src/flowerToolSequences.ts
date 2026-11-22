@@ -1,6 +1,6 @@
 import { historicalToolName } from './historicalToolName';
 import { isPresentedToolFailure } from './computerActivityOutcome';
-import { createComputed, createMemo, createSignal, mapArray, untrack, type Accessor } from 'solid-js';
+import { createComputed, createMemo, createSignal, mapArray, onCleanup, untrack, type Accessor } from 'solid-js';
 import { readPresentationValue } from './presentationIdentity';
 import type { FlowerContextCompaction, FlowerRuntimeTurn } from './contracts/flowerSurfaceContracts';
 import type { HistoryReadingGap } from './historyReadingWindow';
@@ -175,7 +175,7 @@ export function projectFlowerToolSequences(
   coverage: Readonly<{ hasBefore: boolean; hasAfter: boolean; missingEvents?: readonly Readonly<{ after: number; before: number }>[];
     sequenceGaps?: ReadonlyMap<string, HistoryReadingGap>; compactions?: readonly FlowerContextCompaction[];
     workingExecution?: Pick<SequenceTurn, 'turn_id' | 'run_id'> }> = { hasBefore: false, hasAfter: false },
-  messageTokens?: ReadonlyMap<MessageEntry, readonly SequenceToken[]>,
+  messageTokens?: Pick<ReadonlyMap<MessageEntry, readonly SequenceToken[]>, 'get'>,
 ): FlowerToolSequenceProjection {
   // Read the mounted token snapshot once. Subscribing to a memo per retained
   // entry rebuilds thousands of Solid dependency edges on every new row.
@@ -390,26 +390,30 @@ export function projectFlowerToolSequences(
 // again. mapArray disposes subscriptions as entries leave the reading document.
 export function createFlowerSequenceTokens(entries: Accessor<readonly FlowerTimelineEntry[]>) {
   const [revision, setRevision] = createSignal(0);
+  const mounted = new Map<MessageEntry, { users: number; tokens: readonly SequenceToken[] }>();
+  const lookup = { get: (entry: MessageEntry) => mounted.get(entry)?.tokens };
   const records = mapArray(entries, entry => {
     if (entry.type !== 'message') return undefined;
     const content = new Map(entry.blocks.flatMap(block => block.type === 'content' && block.block_type !== 'thinking'
       ? [[block, createMemo(() => Boolean(block.content.trim()))] as const] : []));
     const tokens = createMemo(() => messageSequenceTokens(entry, block => content.get(block)!()));
-    const record = { entry, tokens: untrack(tokens) };
+    let previous = untrack(tokens);
+    const record = mounted.get(entry) ?? { users: 0, tokens: previous };
+    if (record.users === 0) mounted.set(entry, record);
+    record.users++;
+    onCleanup(() => { if (--record.users === 0) mounted.delete(entry); });
     // The mounted entry owns mutable boundaries. Notify the ordered snapshot
     // only when its facts change; membership already publishes initial facts.
     createComputed(() => {
       const next = tokens();
-      if (next === record.tokens) return;
-      record.tokens = next;
+      if (next === previous) return;
+      record.tokens = previous = next;
       setRevision(value => value + 1);
     });
-    return record;
   });
   return createMemo(() => {
+    records();
     revision();
-    const result = new Map<MessageEntry, readonly SequenceToken[]>();
-    for (const value of records()) if (value) result.set(value.entry, value.tokens);
-    return result;
-  });
+    return lookup;
+  }, undefined, { equals: false });
 }

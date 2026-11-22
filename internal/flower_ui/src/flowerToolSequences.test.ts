@@ -78,7 +78,8 @@ describe('consecutive tool presentation', () => {
   });
   it('reuses unchanged sequence summaries while a long active turn adds groups', () => {
     const entries: Message[] = [];
-    const tokens = new Map<Message, NonNullable<Parameters<typeof projectFlowerToolSequences>[6]> extends ReadonlyMap<Message, infer T> ? T : never>();
+    type Lookup = NonNullable<Parameters<typeof projectFlowerToolSequences>[6]>;
+    const tokens = new Map<Message, NonNullable<ReturnType<Lookup['get']>>>();
     const append = (index: number) => {
       const thinking = text('thinking-' + index, true), call = tool('call-' + index), prose = text('prose-' + index);
       entries.push(thinking, call, prose);
