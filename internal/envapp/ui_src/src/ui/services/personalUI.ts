@@ -1,10 +1,11 @@
 import { batch, createSignal } from 'solid-js';
 import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 import type { ThemeLibrary } from '../../../../../../desktop/src/shared/customShellThemes';
+import { AppearanceError, type AppearanceChoice } from '../../../../../../desktop/src/shared/appearanceChoice';
 import type { TerminalThemeDocument } from './terminalThemeDocument';
 import { fetchSessionHTTP } from './sessionHTTP';
 import { readApiJSONResponse } from './localApi';
-import { readUIStorageJSON, writeUIStorageJSON } from './uiStorage';
+import { localStorageBridge, looksLikeElectronRenderer, readUIStorageJSON, writeUIStorageJSON } from './uiStorage';
 import { desktopThemeBridge } from './desktopTheme';
 import { createClientId } from '../utils/clientId';
 
@@ -21,13 +22,15 @@ const defaults: Values = {
   activity:{hidden:['codespaces','tessiven','containers'], order:[], pins:[]}, workbench:{hidden:[],order:[],pins:[]},
 };
 function appearanceClient() {
-  if (desktopThemeBridge()) return Promise.resolve('environment');
+  if (desktopThemeBridge() || looksLikeElectronRenderer()) return Promise.resolve('environment');
   const key = 'redeven.appearance-client';
   const load = () => {
-    const prior = localStorage.getItem(key);
+    const storage = localStorageBridge();
+    if (!storage) throw new AppearanceError('unavailable');
+    const prior = storage.getItem(key);
     if (prior) return prior;
     const client = createClientId();
-    localStorage.setItem(key, client);
+    storage.setItem(key, client);
     return client;
   };
   return navigator.locks ? navigator.locks.request(key, load) : Promise.resolve().then(load);
@@ -36,7 +39,7 @@ const [snapshot, setSnapshot] = createSignal<Snapshot>({});
 const [pendingBars, setPendingBars] = createSignal<Partial<Record<'activity'|'workbench',Bar>>>({});
 const [available, setAvailable] = createSignal(false);
 export const personalUIAvailable = available;
-let owner: { controller: AbortController; key:string; path:string; ready:boolean; etag:string; generation:number; request:typeof fetchSessionHTTP; refresh:()=>Promise<void> } | undefined;
+let owner: { controller: AbortController; key:string; path:string; ready:boolean; etag:string; generation:number; request:typeof fetchSessionHTTP; refresh:(fresh?:boolean)=>Promise<void> } | undefined;
 
 export function personalWriteOwner() { return owner?.ready ? owner.controller.signal : undefined; }
 
@@ -56,31 +59,34 @@ export function personalValue<Key extends Section>(section:Key):Values[Key] {
 export function bindPersonalUI(scope:string, report:(error:unknown)=>void, request = fetchSessionHTTP) {
   setSnapshot({}); setAvailable(false);
   const controller = new AbortController();
-  let reading = false;
+  let reading:Promise<void> | undefined;
   let reported = false;
   const session = {controller, key:'', path:'', ready:false, etag:'', generation:0, request, refresh};
   owner = session;
-  async function refresh() {
-    if (reading || controller.signal.aborted) return;
-    reading = true;
-    try {
-      if (!session.path) {
-        const client = await appearanceClient();
-        if (owner !== session || controller.signal.aborted) return;
-        session.path = `/_redeven_proxy/api/personal-ui/client/${encodeURIComponent(client)}`;
-        session.key = `redeven.personal-ui:${scope}:${client}`;
-        const cache = readUIStorageJSON<Snapshot | null>(session.key,null);
-        if (cache) { setSnapshot(cache); setAvailable(true); }
-      }
-      const prior = session.etag;
-      const generation = session.generation;
-      const response = await request(session.path,{method:'GET',signal:controller.signal,headers:prior ? {'If-None-Match':prior} : {}});
-      if (response.status === 304) { session.ready = true; reported = false; return; }
-      const {data} = await readApiJSONResponse<Snapshot>(response);
-      if (owner !== session || session.generation !== generation) return;
-      session.etag = response.headers.get('ETag') ?? ''; session.ready = true; reported = false;
-      setSnapshot(data); setAvailable(true); writeUIStorageJSON(session.key,data);
-    } finally { reading = false; }
+  async function refresh(fresh = false):Promise<void> {
+    if (fresh && reading) await reading.catch(() => {});
+    if (controller.signal.aborted) return Promise.resolve();
+    if (fresh) session.etag = '';
+    return reading ??= read().finally(() => { reading = undefined; });
+  }
+  async function read() {
+    if (!session.path) {
+      const client = await appearanceClient();
+      if (owner !== session || controller.signal.aborted) return;
+      session.path = `/_redeven_proxy/api/personal-ui/client/${encodeURIComponent(client)}`;
+      session.key = `redeven.personal-ui:${scope}:${client}`;
+      const cache = readUIStorageJSON<Snapshot | null>(session.key,null);
+      if (cache) { setSnapshot(cache); setAvailable(true); }
+    }
+    const prior = session.etag;
+    const generation = session.generation;
+    const response = await request(session.path,{method:'GET',signal:controller.signal,headers:prior ? {'If-None-Match':prior} : {}});
+    if (owner !== session || session.generation !== generation) return;
+    if (prior && response.status === 304) { session.ready = true; reported = false; return; }
+    const {data} = await readApiJSONResponse<Snapshot>(response);
+    if (owner !== session || session.generation !== generation) return;
+    session.etag = response.headers.get('ETag') ?? ''; session.ready = true; reported = false;
+    setSnapshot(data); setAvailable(true); writeUIStorageJSON(session.key,data);
   }
   const update = () => { if (!document.hidden) void refresh().catch(error => {
     if (controller.signal.aborted) return;
@@ -100,19 +106,29 @@ export function bindPersonalUI(scope:string, report:(error:unknown)=>void, reque
 }
 
 export async function changePersonalUI<Key extends Section>(section:Key, update:(current:Values[Key])=>Values[Key]) {
+  return writePersonalUI(section, update);
+}
+
+async function writePersonalUI<Key extends Section>(section:Key, update:((current:Values[Key])=>Values[Key]) | AppearanceChoice) {
   const session=owner;
-  if (!session?.ready) throw new Error('Personal preferences unavailable');
+  const choice = typeof update !== 'function' ? update : undefined;
+  if (section === 'shell' && (desktopThemeBridge() || looksLikeElectronRenderer())) throw new AppearanceError('unavailable');
+  if (choice && session && !session.ready) {
+    try { await session.refresh(); } catch { throw new AppearanceError('unavailable'); }
+  }
+  if (!session?.ready || owner !== session) throw new AppearanceError('unavailable');
   const prior = snapshot()[section];
-  const value = update(prior?.value ?? defaults[section]);
+  const value = typeof update === 'function' ? update(prior?.value ?? defaults[section]) : undefined;
   const bar = barSection(section);
   if (bar && pendingBars()[bar]) throw new Error('Navigation update pending');
   if (bar) setPendingBars(current => ({...current,[bar]:value}));
   try {
     const response = await session.request(session.path, {
       method: 'PUT', signal: session.controller.signal, headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({section, revision: prior?.revision ?? 0, value}),
+      body: JSON.stringify({section, revision: prior?.revision ?? 0, value, selection:choice}),
     });
     if (!response.ok) {
+      if (choice && response.status === 409) throw new AppearanceError('changed');
       throw new Error(`Personal preferences not saved (${response.status})`);
     }
     const {data} = await readApiJSONResponse<Snapshot>(response);
@@ -126,8 +142,17 @@ export async function changePersonalUI<Key extends Section>(section:Key, update:
       setSnapshot(next);
       writeUIStorageJSON(session.key,next);
     }
+    if (choice && personalValue('shell')[choice.field] !== choice.name) throw new AppearanceError('changed');
   } catch (error) {
-    if (owner === session) await session.refresh().catch(() => { session.ready = false; });
+    if (owner === session) {
+      if (choice) {
+        try {
+          await session.refresh(true);
+          if (owner === session && !(error instanceof AppearanceError) && personalValue('shell')[choice.field] === choice.name) return;
+        } catch { session.ready = false; }
+        if (!(error instanceof AppearanceError)) throw new AppearanceError('unconfirmed');
+      } else await session.refresh().catch(() => { session.ready = false; });
+    }
     throw error;
   } finally {
     if (bar && session === owner) setPendingBars(current => ({...current,[bar]:undefined}));
@@ -136,12 +161,12 @@ export async function changePersonalUI<Key extends Section>(section:Key, update:
 
 export async function selectClientSource(source:'system'|'light'|'dark') {
   const desktop = desktopThemeBridge();
-  if (desktop) await desktop.setSource(source);
-  else await changePersonalUI('shell', current => ({...current,source}));
+  if (desktop) { if ((await desktop.setSource(source)).source !== source) throw new AppearanceError('changed'); }
+  else await writePersonalUI('shell', {field:'source',name:source});
 }
 
 export async function selectClientPreset(mode:'light'|'dark', presetName:string) {
   const desktop = desktopThemeBridge();
-  if (desktop) await desktop.setShellTheme(mode,presetName);
-  else await changePersonalUI('shell', current => ({...current,[mode]:presetName}));
+  if (desktop) { if ((await desktop.setShellTheme(mode,presetName)).shellThemes?.[mode] !== presetName) throw new AppearanceError('changed'); }
+  else await writePersonalUI('shell', {field:mode,name:presetName});
 }

@@ -50,7 +50,7 @@ function listBrowserStorageKeys(storage: Storage): string[] {
   });
 }
 
-function localStorageBridge(): DesktopStateStorageBridge | null {
+export function localStorageBridge(): DesktopStateStorageBridge | null {
   try {
     if (typeof localStorage === 'undefined' || !isStorageLike(localStorage)) {
       return null;
@@ -81,7 +81,7 @@ function desktopBridge(): DesktopStateStorageBridge | null {
   return candidate;
 }
 
-function looksLikeElectronRenderer(): boolean {
+export function looksLikeElectronRenderer(): boolean {
   if (typeof navigator === 'undefined') {
     return false;
   }

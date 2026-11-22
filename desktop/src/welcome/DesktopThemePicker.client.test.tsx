@@ -37,13 +37,14 @@ describe('Desktop appearance', () => {
     expect(preset('nord').getAttribute('aria-busy')).toBe('true');
     expect(preset('porcelain-dark').getAttribute('aria-checked')).toBe('true');
     expect(view.onShellThemeChange).not.toHaveBeenCalled();
-    expect(document.querySelector('[role=status]')?.textContent).toContain('Switching appearance');
+    expect(document.querySelector('[role=status]')?.textContent).toBe('');
+    await vi.waitFor(() => expect(document.querySelector('[role=status]')?.textContent).toContain('Switching appearance'));
     await vi.waitFor(() => expect(view.onShellThemeChange).toHaveBeenCalledTimes(1));
-    view.reject(new Error('offline'));
-    await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('Could not update'));
+    view.reject(new Error('appearance:unavailable'));
+    await vi.waitFor(() => expect(preset('nord').querySelector('[role="alert"]')?.textContent).toContain('Runtime disconnected'));
     expect(preset('porcelain-dark').getAttribute('aria-checked')).toBe('true');
     view.setActive(false); view.setActive(true);
-    expect(document.querySelector('[role=alert]')?.textContent).toContain('Could not update');
+    expect(document.querySelector('[role=alert]')?.textContent).toContain('Runtime disconnected');
     preset('nord').click();
     await vi.waitFor(() => expect(view.onShellThemeChange).toHaveBeenCalledTimes(2));
     view.accept({ ...view.snapshot(), shellThemes: { light: 'porcelain-light', dark: 'nord' } });

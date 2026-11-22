@@ -168,7 +168,9 @@ function updateDesktopWindowChromeSnapshot(snapshot: DesktopWindowChromeSnapshot
 
 async function requestDesktopThemeUpdate(channel: string, ...args: unknown[]): Promise<DesktopRendererThemeSnapshot> {
   const before = currentSnapshot;
-  const next = normalizeDesktopThemeSnapshot(await ipcRenderer.invoke(channel, ...args));
+  const reply = await ipcRenderer.invoke(channel, ...args);
+  if (reply?.appearanceFailure) throw new Error(`appearance:${reply.appearanceFailure}`);
+  const next = normalizeDesktopThemeSnapshot(reply);
   if (!next) throw new Error('Invalid Desktop theme response');
   // Broadcasts are authoritative. A delayed reply must not undo a newer
   // selection from this window, another window, or the operating system.

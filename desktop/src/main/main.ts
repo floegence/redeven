@@ -264,6 +264,7 @@ import {
 } from './gatewayLifecycleManager';
 import type { GatewayServiceDeepProbe } from './gatewayServiceHost';
 import { isProtectedAppearanceKey, DesktopThemeState, type AppearanceRequest } from './desktopThemeState';
+import { AppearanceError } from '../shared/appearanceChoice';
 import {
   buildCodespaceLoadingDocumentURL,
   type CodespaceLoadingWindowCopy,
@@ -11645,13 +11646,15 @@ async function localAppearanceTarget():Promise<RuntimeFlowerTarget | null> {
 
 const requestLocalAppearance: AppearanceRequest = async (update, expectedOwner) => {
   const target = await localAppearanceTarget();
-  if (!target || (expectedOwner && target.record !== expectedOwner)) throw new Error('Local appearance Runtime unavailable');
+  if (!target) throw new AppearanceError('unavailable');
+  if (expectedOwner && target.record !== expectedOwner) throw new AppearanceError('changed');
   const path = '/_redeven_proxy/api/personal-ui/client/desktop';
   const base = runtimeFlowerBaseURL(target.record);
   const headers = await runtimeFlowerAccessHeaders(target.record,target.local_environment);
-  if ((await localAppearanceTarget())?.record !== target.record) throw new Error('Local appearance Runtime changed');
+  if ((await localAppearanceTarget())?.record !== target.record) throw new AppearanceError('changed');
   const response = await runtimeFlowerRequestHTTP(new URL(path,base), {method:update ? 'PUT' : 'GET',path,body:update}, {headers,timeoutMs:15_000,maxBytes:16 << 20});
   invalidateRuntimeFlowerAccessOnStatus(runtimeFlowerAccessCookies, base, response.status);
+  if (response.status === 409) throw new AppearanceError('changed');
   if (response.status !== 200 || (await localAppearanceTarget())?.record !== target.record) throw new Error(`Local appearance not confirmed (${response.status})`);
   const result = JSON.parse(response.body);
   if (result?.ok !== true || !result.data || typeof result.data !== 'object' || Array.isArray(result.data)) throw new Error('Invalid Runtime appearance response');
@@ -19666,8 +19669,12 @@ if (!app.requestSingleInstanceLock()) {
     if (!trusted || event.senderFrame !== event.sender.mainFrame) throw new Error('Desktop appearance requires a product window');
     return desktopThemeState();
   };
-  ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, async (event, source) => desktopRendererThemeSnapshot(await appearanceForSender(event).setSource(source)));
-  ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, async (event, mode, presetName) => desktopRendererThemeSnapshot(await appearanceForSender(event).setShellTheme(mode,presetName)));
+  const choiceReply = async (request:ReturnType<DesktopThemeState['setSource']>) => {
+    try { return desktopRendererThemeSnapshot(await request); }
+    catch (error) { if (error instanceof AppearanceError) return {appearanceFailure:error.reason}; throw error; }
+  };
+  ipcMain.handle(DESKTOP_THEME_SET_SOURCE_CHANNEL, (event, source) => choiceReply(appearanceForSender(event).setSource(source)));
+  ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, (event, mode, presetName) => choiceReply(appearanceForSender(event).setShellTheme(mode,presetName)));
   ipcMain.handle(DESKTOP_THEME_SAVE_CUSTOM_CHANNEL, async (event, document, existingID) => desktopRendererThemeSnapshot(await appearanceForSender(event).saveCustomTheme(document,existingID)));
   ipcMain.handle(DESKTOP_THEME_REMOVE_CUSTOM_CHANNEL, async (event, id) => desktopRendererThemeSnapshot(await appearanceForSender(event).removeCustomTheme(id)));
   ipcMain.on(DESKTOP_LANGUAGE_GET_SNAPSHOT_CHANNEL, (event) => {

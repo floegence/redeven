@@ -3,13 +3,15 @@ type: Desktop Contract
 title: Desktop shell theme state
 tags: [desktop, themes, ui, electron]
 lifecycle: contract
-reviewed_at: "2026-11-20"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
 Shell appearance belongs to the viewing client. Desktop Welcome, local and remote Env Apps, detached previews and native chrome project one confirmed record from the running local Runtime. A browser uses its current authenticated Runtime and a site/profile-scoped client ID shared by its tabs. Only system mode follows the viewing device's OS. Resolve presets, file reading roles and portable documents through published Floe `/themes`; never copy palettes.
 
 # Contract
+
+Mode and preset choices submit one field against the observed revision. Runtime checks the published preset catalog or the mode of an installed document under the same lock as the write; only library mutations need full document validation. A first click can await the initial authenticated read, never rebuild from the presentation cache. A lost reply triggers a same-owner read, not another write. Show a matching authoritative selection as applied; otherwise distinguish a conflict, unavailable owner and unconfirmed outcome. Keep the confirmed check, normal pointer and keyboard focus while waiting; only slow saves show progress at the chosen control.
 
 The authenticated namespace, endpoint and user own personal UI. The shell record adds the client ID and holds the source, both preset selections and complete library, including unused documents. Terminal and navigation retain their original Environment scope. GET requires read; PUT requires write and the observed section revision. Runtime validates using the published theme readers and atomically commits import, edit or deletion with its selection. Conflicts or lost confirmations do not replay a mutation. A cache is presentation data, not an installation receipt.
 

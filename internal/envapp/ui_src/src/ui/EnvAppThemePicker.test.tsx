@@ -85,7 +85,8 @@ describe('EnvAppThemePicker', () => {
     const target = preset('paper'); target.click(); target.click();
     expect(view.onShellThemeChange).not.toHaveBeenCalled();
     expect(target.getAttribute('aria-busy')).toBe('true'); expect(target.getAttribute('aria-checked')).toBe('false');
-    expect(host.querySelector('[role=status]')?.textContent).toContain('Switching appearance');
+    expect(host.querySelector('[role=status]')?.textContent).toBe('');
+    await vi.waitFor(() => expect(host.querySelector('[role=status]')?.textContent).toContain('Switching appearance'));
     await vi.waitFor(() => expect(view.onShellThemeChange).toHaveBeenCalledTimes(1));
     view.setActive(false); finish(false);
     await vi.waitFor(() => expect(target.getAttribute('aria-busy')).toBe('false'));

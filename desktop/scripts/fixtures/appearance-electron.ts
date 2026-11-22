@@ -66,12 +66,13 @@ void app.whenReady().then(async () => {
       const immediate = target.getAttribute('aria-busy');
       await new Promise(requestAnimationFrame);
       const status = document.querySelector('[role="status"]');
-      return { immediate, elapsed: performance.now() - start, pending: target.getAttribute('aria-busy'), checked: target.getAttribute('aria-checked'), loading: status.textContent, feedbackVisibility: getComputedStyle(status).visibility };
+      return { immediate, elapsed: performance.now() - start, pending: target.getAttribute('aria-busy'), checked: target.getAttribute('aria-checked'), loading: status.textContent, cursor: getComputedStyle(target).cursor };
     })()`);
     assert.equal(feedback.immediate, 'true'); assert.equal(feedback.pending, 'true'); assert.equal(feedback.checked, 'false');
     assert.ok(feedback.elapsed < 150, `Feedback took ${feedback.elapsed}ms`);
-    assert.ok(feedback.loading.includes('正在切换外观'));
-    assert.equal(feedback.feedbackVisibility, 'visible', 'The pending status must be visible');
+    assert.equal(feedback.loading, '');
+    assert.equal(feedback.cursor, 'pointer');
+    await waitFor(first, `document.querySelector('[data-theme-preset="nord"][data-progress]') && document.querySelector('[role="status"]').textContent.includes('正在切换外观')`);
     metrics.push({ feedback });
     await writeFile(path.join(output, 'switching.png'), (await first.webContents.capturePage()).toPNG());
     await read(first, `document.querySelector('[data-close-theme]').click()`);

@@ -1,7 +1,7 @@
 import { Show, Suspense, createMemo, createSignal, lazy, onCleanup, type JSX } from 'solid-js';
 import { getShellThemePresetsForMode, deferAfterPaint, useTheme, type FloeShellThemeMode, type FloeThemePreset, type ThemeType } from '@floegence/floe-webapp-core';
 import { exportShellTheme, type PortableShellTheme } from '@floegence/floe-webapp-core/themes';
-import { themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
+import { themeChoiceError, themeStudioLabel } from '../../../../settings_ui/src/themeStudioLocale';
 import { ThemePreview } from '../../../../settings_ui/src/ThemePreview';
 import { themeStudioEntries, themeStudioSelection } from '../../../../settings_ui/src/themeStudio';
 import { ThemeCardGallery } from '../../../../settings_ui/src/ThemeCardGallery';
@@ -81,7 +81,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
     }}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}
   </Show>;
 
-  const showUpdateFailure = () => setError(i18n.t('shell.themePicker.changeFailed'));
+  const showUpdateFailure = (error?:unknown) => setError(themeChoiceError(i18n.locale(),error,i18n.t('shell.themePicker.changeFailed')));
   const selectSource = async (source: ThemeType) => {
     const admission = presentation();
     if (!admission || pending()) return;
@@ -99,8 +99,8 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
         return;
       }
       setError('');
-    } catch {
-      if (!disposed) showUpdateFailure();
+    } catch (error) {
+      if (!disposed) showUpdateFailure(error);
     } finally {
       if (!disposed) setPending('');
     }
@@ -123,8 +123,8 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
         return;
       }
       setError('');
-    } catch {
-      if (!disposed) showUpdateFailure();
+    } catch (error) {
+      if (!disposed) showUpdateFailure(error);
     } finally {
       if (!disposed) setPending('');
     }

@@ -21,7 +21,7 @@ const relevant = changed.some((name) => inputs.has(name)
   || name.startsWith(`${packageRoot}/src/ui/i18n/`)
   || name.startsWith('internal/flower_ui/src/i18n/')
   || ['host_application_viewer', 'remote_desktop_viewer'].some((viewer) =>
-    path.posix.dirname(name) === `internal/codeapp/appserver/${viewer}` && /\.generated\.(js|css)$/.test(name)));
+    path.posix.dirname(name) === `internal/codeapp/appserver/${viewer}` && /\.generated\.(js|css|json)$/.test(name)));
 
 if (!relevant) {
   console.log('[INFO] Viewer assets: no staged inputs changed');

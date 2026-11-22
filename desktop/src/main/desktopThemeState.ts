@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { AppearanceError, type AppearanceChoice } from '../shared/appearanceChoice';
 import { customShellPreset, putCustomShellTheme, withoutCustomTheme, type ThemeLibrary } from '../shared/customShellThemes';
 
 import {
@@ -16,8 +17,6 @@ import {
   normalizeDesktopShellThemeSelection,
   normalizeDesktopThemeSource,
   sameDesktopThemeSnapshot,
-  type DesktopDarkShellThemePreset,
-  type DesktopLightShellThemePreset,
   type DesktopResolvedTheme,
   type DesktopShellThemeSelection,
   type DesktopThemeSnapshot,
@@ -39,8 +38,9 @@ export const appearanceCacheKey = 'desktop:confirmed-appearance';
 export function isProtectedAppearanceKey(key:string) {
   return key === appearanceCacheKey || key === DESKTOP_THEME_SOURCE_STATE_KEY || key === DESKTOP_SHELL_THEME_SELECTION_STATE_KEY;
 }
-type Appearance = {source:DesktopThemeSource; light:string; dark:string; library:ThemeLibrary};
-export type AppearanceUpdate = {section:'shell'; revision:number; value:Appearance};
+export type Appearance = {source:DesktopThemeSource; light:string; dark:string; library:ThemeLibrary};
+type Mutation = {value:Appearance} | {selection:AppearanceChoice};
+export type AppearanceUpdate = {section:'shell'; revision:number} & Mutation;
 type Entry = {revision:number; value:Appearance};
 export type AppearanceRequest = (update?:AppearanceUpdate, expectedOwner?:object) => Promise<{owner:object; entry?:Entry}>;
 
@@ -167,9 +167,10 @@ export class DesktopThemeState {
     return this.reading;
   }
 
-  private async readRuntime() {
+  private async readRuntime(expectedOwner?:object) {
     const request = this.request!;
-    const result = await request();
+    const result = await request(undefined,expectedOwner);
+    if (expectedOwner && result.owner !== expectedOwner) throw new AppearanceError('changed');
     const owner = result.owner;
     let entry = result.entry;
     const seed = this.seed;
@@ -185,26 +186,16 @@ export class DesktopThemeState {
 
   async setSource(source: unknown) {
     if (source !== 'light' && source !== 'dark' && source !== 'system') throw new Error('Invalid theme source');
-    return this.commit({...this.appearance(),source});
+    return this.commit({selection:{field:'source',name:source}});
   }
 
   async setShellTheme(mode: unknown, presetName: unknown) {
 
-    if ((mode !== 'light' && mode !== 'dark')
-      || !isDesktopShellThemePresetForMode(presetName, mode, this.shellThemes.custom)) {
+    if ((mode !== 'light' && mode !== 'dark') || typeof presetName !== 'string') {
       throw new Error('Invalid shell theme');
     }
 
-    const nextSelection = mode === 'light'
-      ? {
-          ...this.shellThemes,
-          light: presetName as DesktopLightShellThemePreset,
-        }
-      : {
-          ...this.shellThemes,
-          dark: presetName as DesktopDarkShellThemePreset,
-        };
-    return this.commitSelection(nextSelection);
+    return this.commit({selection:{field:mode,name:presetName}});
   }
 
   async saveCustomTheme(document: unknown, existingID?: string) {
@@ -220,23 +211,38 @@ export class DesktopThemeState {
   }
 
   private commitSelection(selection: DesktopShellThemeSelection) {
-    return this.commit({source:this.source,light:selection.light,dark:selection.dark,library:selection.custom ?? []});
+    return this.commit({value:{source:this.source,light:selection.light,dark:selection.dark,library:selection.custom ?? []}});
   }
 
-  private async commit(value:Appearance) {
+  private async commit(mutation:Mutation) {
+    const observed = this.confirmed;
+    const choice = 'selection' in mutation ? mutation.selection : undefined;
+    if (!this.request || (!observed && !choice)) throw new AppearanceError('unavailable');
+    if (this.writing) throw new AppearanceError('changed');
+    try {
+      if (this.reading) await this.reading;
+      else if (!observed) await this.refresh();
+    } catch { throw new AppearanceError('unavailable'); }
     const prior = this.confirmed;
-    if (this.reading) await this.reading;
-    if (!this.request || !prior || prior.owner !== this.confirmed?.owner || prior.revision !== this.confirmed.revision || this.writing) throw new Error('Local Runtime appearance unavailable or changed');
+    if (!prior) throw new AppearanceError('unavailable');
+    if (this.writing || (observed && (observed.owner !== prior.owner || observed.revision !== prior.revision))) throw new AppearanceError('changed');
+    if (choice && choice.field !== 'source' && !isDesktopShellThemePresetForMode(choice.name,choice.field,this.shellThemes.custom)) throw new Error('Invalid shell theme');
+    if (choice && this.appearance()[choice.field] === choice.name) return this.snapshot;
     this.writing = true;
     try {
-      const result = await this.request({section:'shell',revision:prior.revision,value},prior.owner);
+      const result = await this.request({section:'shell',revision:prior.revision,...mutation},prior.owner);
       if (result.owner !== prior.owner || result.entry?.revision !== prior.revision+1) throw new Error('Missing Runtime appearance confirmation');
       this.accept(result.owner,result.entry);
+      if (choice && result.entry.value[choice.field] !== choice.name) throw new AppearanceError('changed');
       return this.snapshot;
     } catch (error) {
       this.confirmed = undefined;
-      this.writing = false;
-      await this.refresh().catch(() => {});
+      try { await this.readRuntime(prior.owner); } catch { /* No same-owner confirmation. */ }
+      if (error instanceof AppearanceError) throw error;
+      if (choice) {
+        if (this.confirmed && this.appearance()[choice.field] === choice.name) return this.snapshot;
+        throw new AppearanceError('unconfirmed');
+      }
       throw error;
     } finally { this.writing = false; }
   }

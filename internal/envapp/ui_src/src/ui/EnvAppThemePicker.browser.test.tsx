@@ -57,6 +57,10 @@ it('paints feedback, retains drafts and completes the accepted preference after 
   const draft = host.querySelector('textarea')!; draft.value = 'Keep this unsaved draft'; draft.setSelectionRange(2, 6);
   const target = host.querySelector<HTMLButtonElement>('[data-theme-preset=nord]')!; target.click(); target.click();
   expect(writes).toBe(0); expect(target.getAttribute('aria-busy')).toBe('true'); expect(target.getAttribute('aria-checked')).toBe('false');
+  expect(target.hasAttribute('data-progress')).toBe(false);
+  expect(getComputedStyle(target).cursor).toBe('pointer');
+  await expect.poll(() => target.hasAttribute('data-progress')).toBe(true);
+  expect(host.querySelectorAll('[data-progress]')).toHaveLength(1);
   await expect.element(page.elementLocator(host.querySelector<HTMLElement>('[role=status]')!)).toBeVisible();
   await expect.poll(() => writes).toBe(1);
   setActive(false); draft.focus(); complete();

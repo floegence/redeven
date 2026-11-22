@@ -4,6 +4,7 @@ import { ThemePicker } from '@floegence/floe-webapp-core/ui';
 import type { DesktopI18n, DesktopTranslationKey } from '../shared/i18n';
 import type { DesktopThemeSource } from '../shared/desktopTheme';
 import { themeStudioPresets } from '../../../internal/settings_ui/src/themeStudio';
+import { themeChoiceError } from '../../../internal/settings_ui/src/themeStudioLocale';
 
 export type DesktopThemePickerSnapshot = Readonly<{
   source: DesktopThemeSource;
@@ -81,8 +82,8 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
   const presets = createMemo(() => [...themeStudioPresets().filter(preset => preset.mode === activeMode()), ...desktopThemePresetsForMode(activeMode())]);
   const selectedPresetName = createMemo(() => props.snapshot.shellThemes[activeMode()]);
 
-  const showUpdateFailure = () => {
-    setError(props.i18n.t(translationKey('shell.themePicker.changeFailed')));
+  const showUpdateFailure = (error?:unknown) => {
+    setError(themeChoiceError(props.i18n.locale,error,props.i18n.t(translationKey('shell.themePicker.changeFailed'))));
   };
 
   const selectSource = async (source: DesktopThemeSource) => {
@@ -103,8 +104,8 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
         return;
       }
       setError('');
-    } catch {
-      if (!disposed) showUpdateFailure();
+    } catch (error) {
+      if (!disposed) showUpdateFailure(error);
     } finally {
       if (!disposed) setPending('');
     }
@@ -129,8 +130,8 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
         return;
       }
       setError('');
-    } catch {
-      if (!disposed) showUpdateFailure();
+    } catch (error) {
+      if (!disposed) showUpdateFailure(error);
     } finally {
       if (!disposed) setPending('');
     }

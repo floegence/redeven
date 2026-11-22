@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +26,70 @@ var browserAppearanceID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]
 type personalUIEntry struct {
 	Revision int64           `json:"revision"`
 	Value    json.RawMessage `json:"value"`
+}
+
+//go:embed host_application_viewer/shell-presets.generated.json
+var shellPresetsJSON []byte
+
+var shellPresets = func() (catalog struct {
+	Defaults map[string]string
+	Themes   map[string]string
+}) {
+	if err := json.Unmarshal(shellPresetsJSON, &catalog); err != nil {
+		panic(err)
+	}
+	return
+}()
+
+type shellChoice struct {
+	Field string `json:"field"`
+	Name  string `json:"name"`
+}
+
+func applyShellChoice(value json.RawMessage, choice shellChoice) (json.RawMessage, error) {
+	state := map[string]json.RawMessage{}
+	if len(value) == 0 {
+		for field, preset := range shellPresets.Defaults {
+			state[field], _ = json.Marshal(preset)
+		}
+		state["source"], state["library"] = json.RawMessage(`"system"`), json.RawMessage(`[]`)
+	} else if err := json.Unmarshal(value, &state); err != nil || state == nil {
+		return nil, errors.New("invalid stored appearance")
+	}
+	valid := false
+	switch choice.Field {
+	case "source":
+		valid = choice.Name == "light" || choice.Name == "dark" || choice.Name == "system"
+	case "light", "dark":
+		valid = shellPresets.Themes[choice.Name] == choice.Field
+		if !valid {
+			var entries []struct {
+				ID       string
+				Document struct {
+					Mode, Base string
+					Version    int
+				}
+			}
+			if err := json.Unmarshal(state["library"], &entries); err != nil {
+				return nil, err
+			}
+			for _, entry := range entries {
+				mode := entry.Document.Mode
+				if entry.Document.Version == 1 {
+					mode = shellPresets.Themes[entry.Document.Base]
+				}
+				if entry.ID == choice.Name && mode == choice.Field {
+					valid = true
+					break
+				}
+			}
+		}
+	}
+	if !valid {
+		return nil, errors.New("invalid shell selection")
+	}
+	state[choice.Field], _ = json.Marshal(choice.Name)
+	return json.Marshal(state)
 }
 
 func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
@@ -66,12 +131,13 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var patch struct {
-		Section  string          `json:"section"`
-		Revision *int64          `json:"revision"`
-		Value    json.RawMessage `json:"value"`
+		Section   string          `json:"section"`
+		Revision  *int64          `json:"revision"`
+		Value     json.RawMessage `json:"value"`
+		Selection *shellChoice    `json:"selection"`
 	}
 	if r.Method == http.MethodPut {
-		if decodeStrictJSON(http.MaxBytesReader(w, r.Body, 15<<20), &patch) != nil || patch.Revision == nil || *patch.Revision < 0 || len(patch.Value) == 0 || patch.Value[0] != '{' {
+		if decodeStrictJSON(http.MaxBytesReader(w, r.Body, 15<<20), &patch) != nil || patch.Revision == nil || *patch.Revision < 0 || (patch.Selection == nil && (len(patch.Value) == 0 || patch.Value[0] != '{')) || (patch.Selection != nil && (patch.Section != "shell" || client == "" || len(patch.Value) != 0)) {
 			http.Error(w, "invalid personal UI update", 400)
 			return
 		}
@@ -94,6 +160,9 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 			if client == "environment" && patch.Section == "shell" {
 				http.Error(w, "shell appearance is client-owned", 400)
 				return
+			}
+			if patch.Selection != nil {
+				break
 			}
 			if g.themeCommandRuntime == nil {
 				http.Error(w, "theme validator unavailable", 503)
@@ -151,6 +220,13 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 		if state[patch.Section].Revision != *patch.Revision {
 			http.Error(w, "personal UI settings changed", 409)
 			return
+		}
+		if patch.Selection != nil {
+			patch.Value, err = applyShellChoice(state[patch.Section].Value, *patch.Selection)
+			if err != nil {
+				http.Error(w, "invalid shell selection", 422)
+				return
+			}
 		}
 		state[patch.Section] = personalUIEntry{*patch.Revision + 1, patch.Value}
 		stored[patch.Section] = state[patch.Section]

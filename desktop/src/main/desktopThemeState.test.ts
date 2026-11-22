@@ -1,12 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { appearanceCacheKey, DesktopThemeState, type AppearanceRequest, type AppearanceUpdate } from './desktopThemeState';
+import { appearanceCacheKey, DesktopThemeState, type AppearanceRequest, type Appearance } from './desktopThemeState';
+import { AppearanceError } from '../shared/appearanceChoice';
 import { DESKTOP_SHELL_THEME_SELECTION_STATE_KEY, DESKTOP_THEME_SOURCE_STATE_KEY } from '../shared/desktopTheme';
 import { DESKTOP_THEME_UPDATED_CHANNEL, desktopRendererThemeSnapshot } from '../shared/desktopThemeIPC';
 
-const defaults:AppearanceUpdate['value'] = {source:'system',light:'mist',dark:'forest',library:[]};
+const defaults:Appearance = {source:'system',light:'mist',dark:'forest',library:[]};
 
-function fixture(initial?:AppearanceUpdate['value']) {
+function fixture(initial?:Appearance) {
   let entry = initial && {revision:1,value:initial};
   const owner = {};
   const items = new Map<string,string>();
@@ -14,14 +15,14 @@ function fixture(initial?:AppearanceUpdate['value']) {
   const request = vi.fn<AppearanceRequest>(async (update, expected) => {
     if (update) {
       expect(expected).toBe(owner);
-      if (update.revision !== (entry?.revision ?? 0)) throw new Error('Conflict');
-      entry = {revision:update.revision+1,value:update.value};
+      if (update.revision !== (entry?.revision ?? 0)) throw new AppearanceError('changed');
+      entry = {revision:update.revision+1,value:'value' in update ? update.value : {...entry?.value ?? defaults,[update.selection.field]:update.selection.name}};
     }
     return {entry,owner};
   });
   const native = Object.assign(new EventEmitter(),{shouldUseDarkColors:false,themeSource:'system'});
   const open = () => new DesktopThemeState(store,native,'linux',undefined,request);
-  return {open,items,native,request,entry:() => entry,external:(value:AppearanceUpdate['value']) => { entry = {revision:(entry?.revision ?? 0)+1,value}; }};
+  return {open,owner,items,native,request,entry:() => entry,external:(value:Appearance) => { entry = {revision:(entry?.revision ?? 0)+1,value}; }};
 }
 
 function windowFixture() {
@@ -87,18 +88,48 @@ describe('Desktop local Runtime appearance', () => {
     const local = fixture(defaults), state = local.open();
     await state.refresh();
     local.external({...defaults,source:'dark'});
-    await expect(state.setShellTheme('light','classic-light')).rejects.toThrow('Conflict');
+    await expect(state.setShellTheme('light','classic-light')).rejects.toThrow('appearance:changed');
     expect(state.getSnapshot()).toMatchObject({source:'dark',shellThemes:{light:'mist'}});
     const prior = state.getSnapshot();
     local.request.mockRejectedValueOnce(new Error('Disconnected')).mockRejectedValueOnce(new Error('Offline'));
-    await expect(state.setSource('light')).rejects.toThrow('Disconnected');
+    await expect(state.setSource('light')).rejects.toThrow('appearance:unconfirmed');
     expect(state.getSnapshot()).toBe(prior);
     expect(JSON.parse(local.items.get(appearanceCacheKey)!)).toMatchObject({source:'dark'});
     const restart = local.open();
     expect(restart.getSnapshot()).toEqual(prior);
+    local.request.mockRejectedValueOnce(new Error('Offline'));
     await expect(restart.setSource('light')).rejects.toThrow('unavailable');
     const calls = local.request.mock.calls.length;
     await restart.refresh();
-    expect(local.request.mock.calls.slice(calls)).toEqual([[]]);
+    expect(local.request.mock.calls.slice(calls).filter(([update]) => update)).toHaveLength(0);
+  });
+
+  it('admits one intent after the first read without rebuilding settings from the startup cache',async () => {
+    const local = fixture({...defaults,dark:'ink'}), state = local.open();
+    local.items.set(appearanceCacheKey,JSON.stringify(defaults));
+    let release!: (value:Awaited<ReturnType<AppearanceRequest>>) => void;
+    local.request.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    const read = state.refresh();
+    const click = state.setShellTheme('light','paper');
+    expect(local.request).toHaveBeenCalledTimes(1);
+    release({owner:local.owner,entry:local.entry()});
+    await read;
+    await expect(click).resolves.toMatchObject({shellThemes:{light:'paper',dark:'ink'}});
+    expect(local.request).toHaveBeenCalledTimes(2);
+    expect(local.request).toHaveBeenLastCalledWith({section:'shell',revision:1,selection:{field:'light',name:'paper'}},local.owner);
+  });
+
+  it('accepts a matching readback after a lost reply without replaying or trusting another owner',async () => {
+    for (const sameOwner of [true,false]) {
+      const local = fixture(defaults), state = local.open();
+      await state.refresh();
+      local.request.mockImplementationOnce(async () => { local.external({...defaults,source:'dark'}); throw new Error('Lost reply'); });
+      if (!sameOwner) local.request.mockImplementationOnce(async () => ({owner:{},entry:local.entry()}));
+      const click = state.setSource('dark');
+      if (sameOwner) await expect(click).resolves.toMatchObject({source:'dark'});
+      else await expect(click).rejects.toThrow('appearance:unconfirmed');
+      expect(local.request.mock.calls.filter(([update]) => update)).toHaveLength(1);
+      expect(local.request).toHaveBeenLastCalledWith(undefined,local.owner);
+    }
   });
 });

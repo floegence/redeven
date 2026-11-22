@@ -152,7 +152,8 @@ describe('DesktopThemePicker', () => {
     expect(pickerSource).toContain("props.i18n.t(translationKey('shell.themePicker.changeFailed'))");
     expect(pickerSource).toContain('if (result.source !== source)');
     expect(pickerSource).toContain('if (result.shellThemes[mode] !== preset.name)');
-    expect((pickerSource.match(/showUpdateFailure\(\);/gu) ?? []).length).toBeGreaterThanOrEqual(4);
+    expect((pickerSource.match(/showUpdateFailure\(\);/gu) ?? []).length).toBe(2);
+    expect((pickerSource.match(/showUpdateFailure\(error\);/gu) ?? []).length).toBe(2);
     expect(pickerSource).toContain('error={error()}');
     expect(pickerSource).not.toContain('setThemeSnapshot');
   });

@@ -1,0 +1,36 @@
+{
+  "defaults": {
+    "light": "classic-light",
+    "dark": "classic-dark"
+  },
+  "themes": {
+    "porcelain-light": "light",
+    "cloud-white": "light",
+    "classic-light": "light",
+    "paper": "light",
+    "mist": "light",
+    "meadow": "light",
+    "citrus": "light",
+    "lilac": "light",
+    "light-plus": "light",
+    "quiet-light": "light",
+    "solarized-light": "light",
+    "github-light": "light",
+    "hc-light": "light",
+    "porcelain-dark": "dark",
+    "soft-black": "dark",
+    "classic-dark": "dark",
+    "ink": "dark",
+    "slate": "dark",
+    "forest": "dark",
+    "ember": "dark",
+    "ocean": "dark",
+    "dark-plus": "dark",
+    "monokai": "dark",
+    "nord": "dark",
+    "dracula": "dark",
+    "abyss": "dark",
+    "studio": "dark",
+    "graphite": "dark"
+  }
+}

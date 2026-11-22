@@ -1,4 +1,4 @@
-import { bindPersonalUI, personalUIAvailable } from '../ui/services/personalUI';
+import { bindPersonalUI, personalUIAvailable, personalValue } from '../ui/services/personalUI';
 import { vi } from 'vitest';
 
 export async function personalUIFixture(scope:string) {
@@ -8,9 +8,9 @@ export async function personalUIFixture(scope:string) {
     const dispose = bindPersonalUI(scope, error => { throw error; }, async (_url, init) => {
       if (init?.method === 'PUT') {
         if (failure) return new Response(null,{status:503});
-        const {section,revision,value} = JSON.parse(String(init.body));
+        const {section,revision,value,selection} = JSON.parse(String(init.body));
         if (revision !== (state[section]?.revision ?? 0)) return new Response(null,{status:409});
-        state[section] = {revision:revision+1,value};
+        state[section] = {revision:revision+1,value:selection ? {...personalValue('shell'),[selection.field]:selection.name} : value};
       }
       return Response.json({ok:true,data:state});
     });

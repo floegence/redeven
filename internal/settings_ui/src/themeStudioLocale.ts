@@ -1,4 +1,23 @@
 import type { RedevenLocale } from '../../../desktop/src/shared/i18n/localeMeta';
+import { appearanceFailureReason, type AppearanceFailure } from '../../../desktop/src/shared/appearanceChoice';
+
+const choiceErrors = {
+  'en-US': {unavailable:'Runtime disconnected. Appearance was not changed.',changed:'Appearance changed. Check the current selection.',unconfirmed:'Could not confirm whether your choice was saved.'},
+  'zh-CN': {unavailable:'Runtime 未连接，主题未更改。',changed:'外观设置已变化，请查看当前选择。',unconfirmed:'无法确认所选主题是否已保存。'},
+  'zh-TW': {unavailable:'Runtime 未連線，佈景主題未變更。',changed:'外觀設定已變更，請確認目前的選項。',unconfirmed:'無法確認所選的佈景主題是否已儲存。'},
+  'ja-JP': {unavailable:'Runtime が未接続のため、外観は変更されていません。',changed:'外観設定が変わりました。現在の選択を確認してください。',unconfirmed:'選択が保存されたか確認できませんでした。'},
+  'ko-KR': {unavailable:'Runtime에 연결되지 않아 테마가 변경되지 않았습니다.',changed:'화면 설정이 변경되었습니다. 현재 선택을 확인하세요.',unconfirmed:'선택한 테마가 저장되었는지 확인할 수 없습니다.'},
+  'de-DE': {unavailable:'Keine Verbindung zur Runtime. Die Darstellung wurde nicht geändert.',changed:'Die Darstellung hat sich geändert. Prüfen Sie die aktuelle Auswahl.',unconfirmed:'Es ist unklar, ob Ihre Auswahl gespeichert wurde.'},
+  'fr-FR': {unavailable:'Runtime déconnecté. L’apparence n’a pas été modifiée.',changed:'L’apparence a changé. Vérifiez la sélection actuelle.',unconfirmed:'Impossible de confirmer l’enregistrement de votre choix.'},
+  'es-ES': {unavailable:'Runtime desconectado. No se ha modificado la apariencia.',changed:'La apariencia ha cambiado. Comprueba la selección actual.',unconfirmed:'No se ha podido confirmar si se guardó la selección.'},
+  'pt-BR': {unavailable:'Runtime desconectado. A aparência não foi alterada.',changed:'A aparência mudou. Confira a seleção atual.',unconfirmed:'Não foi possível confirmar se a seleção foi salva.'},
+  'ru-RU': {unavailable:'Нет подключения к Runtime. Оформление не изменено.',changed:'Оформление изменилось. Проверьте текущий выбор.',unconfirmed:'Не удалось подтвердить сохранение выбранной темы.'},
+} satisfies Record<RedevenLocale,Record<AppearanceFailure,string>>;
+
+export function themeChoiceError(locale:RedevenLocale, error:unknown, fallback:string) {
+  const reason = appearanceFailureReason(error);
+  return reason ? choiceErrors[locale][reason] : fallback;
+}
 
 export const filePreviewLabels = {
   'en-US': ['File preview', 'Reading background', 'Body text', '## Field notes\n\nThe [trail](#trail) follows the river.\n\n> Pause at the old bridge.'],

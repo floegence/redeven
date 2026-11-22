@@ -46,6 +46,19 @@ func TestPersonalUIStorage(t *testing.T) {
 		t.Fatal("missing pin after restart")
 	}
 	request("PUT", update, 409)
+	path += "/client/00000000-0000-4000-8000-000000000003"
+	const choice = `{"section":"shell","revision":0,"selection":{"field":"light","name":"paper"}}`
+	request("PUT", choice, 200)
+	request("PUT", choice, 409)
+	request("PUT", `{"section":"shell","revision":1,"selection":{"field":"light","name":"forest"}}`, 422)
+	request("PUT", `{"section":"shell","revision":1,"selection":{"field":"source","name":"dark"},"value":{}}`, 400)
+	srv = open()
+	if result := request("GET", "", 200); !bytes.Contains([]byte(result), []byte(`"light":"paper"`)) || !bytes.Contains([]byte(result), []byte(`"revision":1`)) {
+		t.Fatal(result)
+	}
+	path = personalUIPath + "/client/environment"
+	request("PUT", choice, 400)
+	path = personalUIPath
 	path += "/client/00000000-0000-4000-8000-000000000001"
 	if !bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
 		t.Fatal("client scope must preserve shared navigation")
@@ -94,7 +107,9 @@ func TestPersonalUIStorage(t *testing.T) {
 			request("PUT", `{"section":"`+section+`","revision":1,"value":{"library":[]}}`, 422)
 			if section == "shell" {
 				path += "/client/00000000-0000-4000-8000-000000000001"
-				request("PUT", `{"section":"shell","revision":0,"value":{"source":"dark","light":"mist","dark":"forest","library":[]}}`, 200)
+				request("PUT", `{"section":"shell","revision":0,"selection":{"field":"light","name":"`+id+`"}}`, 200)
+				request("PUT", `{"section":"shell","revision":1,"selection":{"field":"dark","name":"`+id+`"}}`, 422)
+				request("PUT", `{"section":"shell","revision":1,"value":{"source":"dark","light":"mist","dark":"forest","library":[]}}`, 200)
 				request("PUT", string(body), 409)
 				srv = open()
 				if !bytes.Contains([]byte(request("GET", "", 200)), []byte(`"forest"`)) {

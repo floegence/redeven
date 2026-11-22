@@ -44,7 +44,7 @@ afterEach(() => {
 it('projects Desktop into an Env App and routes edits only through the Desktop owner',async () => {
   const remote = personalValue('shell');
   const snapshot:DesktopThemeSnapshot = {source:'dark',resolvedTheme:'dark',activeShellTheme:'forest',shellThemes:{version:1,light:'mist',dark:'forest'},window:{backgroundColor:'#0b1a17',symbolColor:'#edf6f1'}};
-  const bridge = {getSnapshot:() => snapshot, subscribe:vi.fn(() => () => {}), setSource:vi.fn(),setShellTheme:vi.fn(),saveCustomTheme:vi.fn(),removeCustomTheme:vi.fn()};
+  const bridge = {getSnapshot:() => snapshot, subscribe:vi.fn(() => () => {}), setSource:vi.fn().mockResolvedValue({...snapshot,source:'system'}),setShellTheme:vi.fn().mockResolvedValue(snapshot),saveCustomTheme:vi.fn(),removeCustomTheme:vi.fn()};
   vi.stubGlobal('redevenDesktopTheme',bridge);
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => <FloeProvider config={{storage:{namespace},theme:{shellPresets:builtInShellThemePresets,additionalShellPresets:themeStudioPresets}}}><DesktopThemeSync/></FloeProvider>,host);
