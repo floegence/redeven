@@ -34,6 +34,10 @@ describe('Runtime monitor chart paint ownership', () => {
       configurable: true,
       value: () => 80,
     });
+    Object.defineProperty(SVGElement.prototype, 'getBBox', {
+      configurable: true,
+      value: () => new DOMRect(0, 0, 28, 12),
+    });
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
       callback(0);
       return 1;
