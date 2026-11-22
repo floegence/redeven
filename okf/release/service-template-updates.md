@@ -7,6 +7,8 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
+The template publisher qualifies a changed Host recommendation on a separate read-only runner using the exact staged spec and a pinned compatible Redeven runtime. Only the qualified candidate proceeds to publication. This is a recommendation gate, not a restriction on user-selected preview versions.
+
 The template repository publishes immutable recommendations. Redeven daily/manual adoption pins public Go checksums, regenerates notices/OKF and passes normal integration checks. Failure retains published main and uncertain push requires ref inspection.
 
 # Contract

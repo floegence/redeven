@@ -26,6 +26,8 @@ Final install immediately closes the template drawer, clears collection filters 
 A missing receipt proves no rejection. Accepted work uses existing lifecycle retry, not new creation. Fresh reviews remain permission-generation fenced; accepted work follows environment ownership. Unknown install receipts reconcile in the background. Earlier callbacks cannot close a replacement drawer.
 
 ## Execution panel
+Host npm updates prepare the verified Node runtime and install the application before switching away from the old version. A tracked launch exiting before readiness ends the health wait without waiting out the HTTP deadline. Update failure detail records the requested and previous versions, failing stage, cause and recovery outcome; an exit status is included only when observed. A failed rollback retains both errors. Recovery describes the runtime, not reversal of application data writes. Row availability follows the observed service; the operation panel reports the failed attempt. Copyable diagnostics exclude raw process output and private startup URLs.
+
 Published Floe planes, ink, LinearProgress, StableText and presence compose a connected rail and fixed-height panel. Narrow rail reveals its current step without scrolling the page. Open details show commands/output immediately in one scrolling transcript; no secondary disclosure. Logs/transfer/stage changes preserve neighboring geometry and existing output nodes. Preserve canonical interleaved output order; follow only while already at the end.
 
 Restrained transitions retain progress identity. Reduced motion is static. Open is natively disabled during operations with its ordinary icon and keyboard/touch/hover action-stage tooltip.

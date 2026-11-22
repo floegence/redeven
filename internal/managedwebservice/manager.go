@@ -1090,6 +1090,7 @@ func (m *Manager) run(ctx context.Context, service pfregistry.ManagedService, op
 		return
 	}
 	ctx = context.WithValue(ctx, skipManagementHooksKey{}, inputs.SkipHooks)
+	ctx = context.WithValue(ctx, hostLaunchKey{}, new(hostProcess))
 	err = nil
 	switch OperationAction(op.Action) {
 	case ActionInstall, ActionRetryInstall:
@@ -1263,7 +1264,7 @@ func (m *Manager) runInstall(ctx context.Context, service *pfregistry.ManagedSer
 			return context.Canceled
 		}
 		_ = driver.Stop(context.Background(), service)
-		return serviceError("HEALTH_CHECK_FAILED", "The managed Web Service did not become healthy on its loopback port.", 502, true, err)
+		return readinessFailure(err)
 	}
 	running, blank := "running", ""
 	service.DesiredState, service.ObservedState = running, running
@@ -1323,7 +1324,7 @@ func (m *Manager) runStart(ctx context.Context, service *pfregistry.ManagedServi
 			return context.Canceled
 		}
 		_ = driver.Stop(context.Background(), service)
-		return serviceError("HEALTH_CHECK_FAILED", "The managed Web Service did not become healthy on its loopback port.", 502, true, err)
+		return readinessFailure(err)
 	}
 	blank := ""
 	service.RuntimeSpecSHA256 = resolved.RuntimeSpecSHA256
@@ -1397,9 +1398,18 @@ func (m *Manager) finishUpdateFailure(service *pfregistry.ManagedService, op *pf
 	var updateErr *updateExecutionError
 	if errors.As(err, &updateErr) {
 		cause, rollbackErr = updateErr.Cause, updateErr.RollbackErr
+		if failure := updateErr.HostFailure; failure != nil {
+			failure.Stage = op.Stage
+			failure.CauseCode, _, _, _ = ErrorDetails(cause)
+			if rollbackErr != nil {
+				failure.Recovery = "failed"
+				failure.RecoveryCode, _, _, _ = ErrorDetails(rollbackErr)
+			}
+			ensureOperationProgressDetail(op).UpdateFailure = failure
+		}
 	}
 	if errors.Is(cause, context.Canceled) {
-		message := "The update was cancelled and the previous runtime was restored."
+		message := "The update was cancelled."
 		op.State, op.Stage, op.ErrorCode, op.ErrorMessage = "cancelled", "cancelled", "OPERATION_CANCELLED", message
 	} else {
 		op.State, op.Stage = "failed", "failed"
@@ -1775,6 +1785,22 @@ func reserveLoopbackPort() (int, error) {
 	defer listener.Close()
 	return listener.Addr().(*net.TCPAddr).Port, nil
 }
+
+type hostLaunchKey struct{}
+
+func launchFromContext(ctx context.Context) *hostProcess {
+	launch, _ := ctx.Value(hostLaunchKey{}).(*hostProcess)
+	return launch
+}
+
+func readinessFailure(err error) error {
+	var managed *Error
+	if errors.As(err, &managed) || errors.Is(err, context.Canceled) {
+		return err
+	}
+	return serviceError("HEALTH_CHECK_FAILED", "The managed Web Service did not become healthy on its loopback port.", 502, true, err)
+}
+
 func (m *Manager) waitHealthy(ctx context.Context, service *pfregistry.ManagedService) error {
 	if m.healthCheck != nil {
 		return m.healthCheck(ctx, service)
@@ -1798,17 +1824,37 @@ func (m *Manager) waitHealthy(ctx context.Context, service *pfregistry.ManagedSe
 	deadline := time.Now().Add(time.Duration(endpoint.StartupTimeout) * time.Second)
 	client := &http.Client{Timeout: 2 * time.Second}
 	target := fmt.Sprintf("%s://127.0.0.1:%d%s", endpoint.Scheme, service.RuntimePort, endpoint.HealthPath)
+	launch := launchFromContext(ctx)
+	var exited <-chan struct{}
+	if launch != nil && launch.identity == service.RuntimeIdentity {
+		exited = launch.done
+	}
+	exitFailure := func() error {
+		return serviceError("HOST_EXITED_BEFORE_READY", "The Host process exited before the service was ready.", 502, false, nil)
+	}
 	for time.Now().Before(deadline) {
+		select {
+		case <-exited:
+			return exitFailure()
+		default:
+		}
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 		if resp, err := client.Do(req); err == nil {
 			_ = resp.Body.Close()
 			if resp.StatusCode >= 200 && resp.StatusCode < 500 {
-				return nil
+				select {
+				case <-exited:
+					return exitFailure()
+				default:
+					return nil
+				}
 			}
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-exited:
+			return exitFailure()
 		case <-time.After(350 * time.Millisecond):
 		}
 	}

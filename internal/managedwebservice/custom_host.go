@@ -217,6 +217,9 @@ exec /bin/sh -eu -c "$1"`, "managed-host-launch", spec.Host.StartScript)
 	d.processMu.Lock()
 	d.processes[service.ServiceID] = current
 	d.processMu.Unlock()
+	if serviceLaunch := launchFromContext(ctx); serviceLaunch != nil {
+		*serviceLaunch = current
+	}
 	serviceID := service.ServiceID
 	go func() {
 		_ = cmd.Wait()

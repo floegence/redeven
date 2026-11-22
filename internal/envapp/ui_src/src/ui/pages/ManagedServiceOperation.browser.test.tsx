@@ -48,7 +48,7 @@ it.each([
     forward_id: 'forward', runtime_port: 3000, release_status: { schema_version: 2, current_release: { schema_version: 1, kind: 'npm', version: '2.0.0' }, check_status: 'pending' },
     actions: { retry: { available: false }, start: { available: false }, open: { available: true }, stop: { available: true }, inspect: { available: true }, restart: { available: true } },
   };
-  const [operation, setOperation] = createSignal<ManagedOperation>({ operation_id: 'update', service_id: base.service_id, action: 'update', state: 'running', stage: 'downloading', progress_current: 2, progress_total: 7,
+  const [operation, setOperation] = createSignal<ManagedOperation>({ operation_id: 'update', service_id: base.service_id, action: 'update', state: 'running', stage: 'node_runtime', progress_current: 2, progress_total: 7,
     progress_detail: { schema_version: 2, stage_started_at_unix_ms: Date.now() - 10000, transfer: { artifact_reference: 'node-v24.19.0-darwin-arm64.tar.gz', downloaded_bytes: 26000000, total_bytes: 52000000, bytes_per_second: 5200000 } },
   });
   const [expanded, setExpanded] = createSignal(true);
@@ -151,6 +151,28 @@ it.each([
   await userEvent.click(open); expect(opened).toHaveBeenCalledTimes(1);
   expect(host.querySelector('[data-testid="managed-service-notice"]')?.getAttribute('aria-hidden')).toBe('true');
   if (reduced) expect(getComputedStyle(host.querySelector('.service-operation')!).transitionDuration).toBe('0s');
+  setDeployment('host');
+  setOperation({operation_id: 'failed-update', service_id: base.service_id, action: 'update', state: 'failed', stage: 'failed', progress_current: 6, progress_total: 7,
+    error_code: 'HOST_EXITED_BEFORE_READY', error_message: '/private/path?token=hidden', progress_detail: {schema_version: 2,
+      update_failure: { target_version: '3.0.0', previous_version: '2.0.0', cause_code: 'HOST_EXITED_BEFORE_READY', stage: 'health_check', recovery: 'restored', exit_code: 17 }}});
+  await settle();
+  const alert = host.querySelector('[role="alert"]')!;
+  expect(alert.textContent).toContain('3.0.0');
+  expect(alert.textContent).toContain('2.0.0');
+  expect(alert.textContent).not.toContain('hidden');
+  expect(open.disabled).toBe(false);
+  if (locale === 'en-US') {
+    expect(alert.textContent).toContain('Version 2.0.0 is running again.');
+    expect(host.querySelector('[data-testid="managed-service-status"]')?.textContent).toBe('Running');
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    try {
+      await userEvent.click(host.querySelector<HTMLButtonElement>('.web-service-operation-error button')!);
+      expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({operation_id: 'failed-update', exit_code: 17, recovery: 'restored'});
+      expect(write.mock.calls[0][0]).not.toContain('hidden');
+    } finally { write.mockRestore(); }
+  }
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  await page.screenshot({path: '__screenshots__/host-update-failure-' + locale + '.png', element: host});
   setExpanded(false);
   await settle();
   if (!reduced) expect(host.querySelector('[data-presentation-state="exiting"]')).toBeTruthy();

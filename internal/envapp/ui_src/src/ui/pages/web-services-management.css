@@ -167,7 +167,7 @@
   .service-operation-details, [data-drawer] .service-operation-details { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-inline: 12px; }
   [data-drawer] .service-operation-details { padding-inline: 0; }
   .service-operation-timeline { display: flex; overflow-x: auto; overflow-y: hidden; padding: 4px; scrollbar-width: thin; }
-  .service-operation-timeline > li { flex: 0 0 auto; max-width: 12rem; min-height: 38px; padding-inline: 10px 14px; }
+  .service-operation-timeline > li { flex: 0 0 auto; white-space: nowrap; min-height: 38px; padding-inline: 10px 14px; }
   .service-operation-timeline > li:not(:last-child)::after { display: none; }
   .service-operation-stage-title, .service-operation-console-bar { padding-inline: 12px; }
   .service-operation-transfer, .service-operation-output { padding-inline: 12px; }

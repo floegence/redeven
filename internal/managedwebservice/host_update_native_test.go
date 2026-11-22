@@ -26,12 +26,35 @@ func TestHostUpdateHTTPHelper(t *testing.T) {
 	if os.Getenv("UPDATE_HTTP_HELPER") != "1" {
 		return
 	}
+	time.Sleep(400 * time.Millisecond)
 	listener, err := net.Listen("tcp", "127.0.0.1:"+os.Getenv("REDEVEN_SERVICE_PORT"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := http.Serve(listener, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "healthy") })); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestExitedHostDoesNotWaitForEndpointTimeout(t *testing.T) {
+	spec := TemplateSpec{SchemaVersion: templateSpecSchemaVersion, Kind: DeploymentHost, Endpoint: WebEndpointSpec{Scheme: "http", HealthPath: "/", StartupTimeout: 10}, Host: &HostTemplateSpec{StartScript: "exit 17"}}
+	manager, service := hostTestService(t, t.TempDir(), spec)
+	driver := &hostScriptDriver{manager: manager, processes: map[string]hostProcess{}}
+	manager.host = driver
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	launch := new(hostProcess)
+	ctx = context.WithValue(ctx, hostLaunchKey{}, launch)
+	if _, err := driver.Start(ctx, service); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = driver.Stop(context.Background(), service) })
+	err := manager.waitHealthy(ctx, service)
+	if code, _, _, _ := ErrorDetails(err); code != "HOST_EXITED_BEFORE_READY" {
+		t.Fatalf("wanted process exit before readiness, got %s: %v", code, err)
+	}
+	if launch.cmd.ProcessState.ExitCode() != 17 {
+		t.Fatal("incorrect exit status")
 	}
 }
 

@@ -106,6 +106,7 @@ const emptyManagedOperationProgressDetailJSON = `{"schema_version":2}`
 const managedOperationSelectColumns = "operation_id,service_id,request_id,request_fingerprint,retry_of_operation_id,action,delete_data,delete_workspace,state,stage,progress_current,progress_total,cancel_requested,error_code,error_message,created_at_unix_ms,updated_at_unix_ms,finished_at_unix_ms,progress_detail_json"
 
 type ManagedOperationProgressDetail struct {
+	UpdateFailure        *ManagedUpdateFailure             `json:"update_failure,omitempty"`
 	SchemaVersion        int                               `json:"schema_version"`
 	StageStartedAtUnixMs int64                             `json:"stage_started_at_unix_ms,omitempty"`
 	UpdatedAtUnixMs      int64                             `json:"updated_at_unix_ms,omitempty"`
@@ -113,6 +114,16 @@ type ManagedOperationProgressDetail struct {
 	Commands             []ManagedOperationCommand         `json:"commands,omitempty"`
 	Output               []ManagedOperationOutputLine      `json:"output,omitempty"`
 	OutputTruncated      bool                              `json:"output_truncated,omitempty"`
+}
+
+type ManagedUpdateFailure struct {
+	TargetVersion   string `json:"target_version"`
+	PreviousVersion string `json:"previous_version"`
+	Stage           string `json:"stage"`
+	CauseCode       string `json:"cause_code"`
+	ExitCode        *int   `json:"exit_code,omitempty"`
+	Recovery        string `json:"recovery"`
+	RecoveryCode    string `json:"recovery_code,omitempty"`
 }
 
 type ManagedOperationCommand struct {
@@ -151,6 +162,23 @@ func canonicalManagedOperationProgressDetail(detail ManagedOperationProgressDeta
 	}
 	if detail.StageStartedAtUnixMs < 0 || detail.UpdatedAtUnixMs < 0 {
 		return ManagedOperationProgressDetail{}, "", errors.New("progress detail timestamps must not be negative")
+	}
+	if failure := detail.UpdateFailure; failure != nil {
+		if !validProgressText(failure.TargetVersion, 256) || !validProgressText(failure.PreviousVersion, 256) || !validProgressText(failure.Stage, 128) || !validProgressText(failure.CauseCode, 128) || (failure.ExitCode != nil && (*failure.ExitCode < 0 || *failure.ExitCode > 255)) {
+			return ManagedOperationProgressDetail{}, "", errors.New("invalid update failure detail")
+		}
+		switch failure.Recovery {
+		case "unchanged", "restored", "stopped", "unconfirmed":
+			if failure.RecoveryCode != "" {
+				return ManagedOperationProgressDetail{}, "", errors.New("unexpected update recovery error")
+			}
+		case "failed":
+			if !validProgressText(failure.RecoveryCode, 128) {
+				return ManagedOperationProgressDetail{}, "", errors.New("invalid update recovery error")
+			}
+		default:
+			return ManagedOperationProgressDetail{}, "", errors.New("invalid update recovery outcome")
+		}
 	}
 	if transfer := detail.Transfer; transfer != nil {
 		if transfer.ArtifactIndex < 0 || transfer.ArtifactTotal < 0 || transfer.DownloadedBytes < 0 || transfer.TotalBytes < 0 || transfer.BytesPerSecond < 0 || transfer.CompletedLayers < 0 || transfer.TotalLayers < 0 {

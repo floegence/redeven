@@ -59,6 +59,7 @@ type containerUpdateDriver interface {
 type updateExecutionError struct {
 	Cause       error
 	RollbackErr error
+	HostFailure *pfregistry.ManagedUpdateFailure
 }
 
 func updateReleaseFromService(service pfregistry.ManagedService) containerUpdateRelease {
@@ -111,6 +112,11 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 		Old: updateReleaseFromService(*service), Target: updateReleaseFromService(targetService),
 	}
 	journalPersisted, committed := false, false
+	previous, err := decodeReleaseIdentity(service.ReleaseIdentityJSON, service.ReleaseIdentitySHA256)
+	if err != nil {
+		return err
+	}
+	failure := &pfregistry.ManagedUpdateFailure{PreviousVersion: previous.Version, TargetVersion: candidate.Identity.Version, Recovery: "unchanged"}
 	defer func() {
 		if m.isClosing() {
 			return
@@ -118,8 +124,22 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 		if runErr == nil || committed || !journalPersisted {
 			return
 		}
+		if journal.Old.DesiredState == "stopped" {
+			failure.Recovery = "stopped"
+		} else if phaseAtLeast(journal.Phase, updatePhaseOldStopped) {
+			failure.Recovery = "restored"
+		}
+		if launch := launchFromContext(ctx); launch != nil && launch.cmd != nil && launch.identity == journal.Target.RuntimeIdentity {
+			select {
+			case <-launch.done:
+				if code := launch.cmd.ProcessState.ExitCode(); code >= 0 {
+					failure.ExitCode = &code
+				}
+			default:
+			}
+		}
 		rollbackErr := m.rollbackHostReleaseUpdate(context.Background(), service, journal, driver)
-		runErr = &updateExecutionError{Cause: runErr, RollbackErr: rollbackErr}
+		runErr = &updateExecutionError{Cause: runErr, RollbackErr: rollbackErr, HostFailure: failure}
 	}()
 	m.progress(op, "update_preparing", 1)
 	if err := m.writeContainerUpdateJournal(ctx, service.ServiceID, journal); err != nil {
@@ -127,8 +147,14 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 	}
 	journalPersisted = true
 	targetService.ArtifactReference = ""
-	m.progress(op, "downloading", 2)
-	_, artifact, err := driver.Install(ctx, &targetService, m.operationProgress(op))
+	m.progress(op, "node_runtime", 2)
+	_, artifact, err := driver.Install(ctx, &targetService, func(stage string, _ int64, transfer ...pfregistry.ManagedOperationTransferProgress) {
+		if stage == "installing" {
+			m.progress(op, "npm_application", 3)
+		} else {
+			m.progress(op, "node_runtime", 2, transfer...)
+		}
+	})
 	if err != nil {
 		return err
 	}
@@ -153,9 +179,10 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	m.progress(op, "stopping", 3)
+	m.progress(op, "switch_release", 4)
 	if journal.Old.DesiredState == "running" {
 		if err := driver.Stop(ctx, service); err != nil {
+			failure.Recovery = "unconfirmed"
 			return err
 		}
 	}
@@ -163,7 +190,6 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 	if err := m.writeContainerUpdateJournal(ctx, service.ServiceID, journal); err != nil {
 		return err
 	}
-	m.progress(op, "installing", 4)
 	journal.Phase = updatePhaseTargetCreating
 	if err := m.writeContainerUpdateJournal(ctx, service.ServiceID, journal); err != nil {
 		return err
@@ -180,7 +206,7 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 	}
 	m.progress(op, "health_check", 6)
 	if err := m.waitHealthy(ctx, &targetService); err != nil {
-		return serviceError("HEALTH_CHECK_FAILED", "The updated managed Web Service did not become healthy on its loopback port.", 502, true, err)
+		return readinessFailure(err)
 	}
 	if journal.Old.DesiredState == "stopped" {
 		if err := driver.Stop(ctx, &targetService); err != nil {
@@ -200,6 +226,7 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 }
 
 func (m *Manager) rollbackHostReleaseUpdate(ctx context.Context, service *pfregistry.ManagedService, journal containerUpdateJournal, driver deploymentDriver) error {
+	ctx = context.WithValue(ctx, hostLaunchKey{}, new(hostProcess))
 	target := serviceFromUpdateRelease(*service, journal.Target)
 	if target.RuntimeIdentity != "" {
 		if err := driver.Stop(ctx, &target); err != nil {

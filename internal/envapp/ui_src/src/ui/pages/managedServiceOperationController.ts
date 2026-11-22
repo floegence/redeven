@@ -19,6 +19,7 @@ export type ManagedOperation = Readonly<{
   finished_at_unix_ms?: number;
   progress_detail?: Readonly<{
     schema_version: 2;
+    update_failure?: Readonly<{ target_version: string; previous_version: string; cause_code: string; stage: string; recovery: string; recovery_code?: string; exit_code?: number }>;
     stage_started_at_unix_ms?: number;
     updated_at_unix_ms?: number;
     transfer?: Readonly<{

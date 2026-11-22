@@ -47,6 +47,7 @@ import { EnvAppDrawer } from '../primitives/EnvAppDrawer';
 
 import { fetchLocalApiJSON, LocalApiError } from '../services/localApi';
 import { readUIStorageJSON, removeUIStorageItem } from '../services/uiStorage';
+import { writeTextToClipboard } from '../utils/clipboard';
 import { requestContainerResourceNavigation } from '../services/containerResourceNavigation';
 import { Tooltip } from '../primitives/Tooltip';
 import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
@@ -875,6 +876,9 @@ function managedStageLabel(stage: string, i18n: WebServicesI18n): string {
     case 'release_validation': return i18n.t('webServices.managed.stages.releaseValidation');
     case 'environment_check': return i18n.t('webServices.managed.stages.environmentCheck');
     case 'downloading': return i18n.t('webServices.managed.stages.downloading');
+    case 'node_runtime': return i18n.t('webServices.managed.nodeRuntime');
+    case 'npm_application': return i18n.t('webServices.managed.npmApplication');
+    case 'switch_release': return i18n.t('webServices.managed.switchRelease');
     case 'pulling': return i18n.t('webServices.managed.stages.pulling');
     case 'verifying': return i18n.t('webServices.managed.stages.verifying');
     case 'installing': return i18n.t('webServices.managed.stages.installing');
@@ -928,6 +932,12 @@ function managedActionFailureTitle(action: ManagedOperation['action'], i18n: Web
 }
 
 function managedOperationFailureMessage(operation: ManagedOperation, i18n: WebServicesI18n): string {
+  const failure = operation.progress_detail?.update_failure;
+  if (failure) {
+    const cause = managedFailureMessage(failure.cause_code, i18n);
+    const outcome = failure.recovery === 'restored' ? 'restoredVersion' : failure.recovery === 'unchanged' ? 'unchangedVersion' : failure.recovery === 'stopped' ? 'stoppedVersion' : 'unconfirmedVersion';
+    return `${failure.target_version}: ${cause} ${i18n.t(`webServices.managed.${outcome}`, { version: failure.previous_version })}`;
+  }
   return managedFailureMessage(operation.error_code || '', i18n);
 }
 
@@ -936,6 +946,8 @@ function managedFailureMessage(errorCode: string, i18n: WebServicesI18n): string
   const releaseReasons = new Set(['NODE_RANGE_UNSUPPORTED', 'NODE_VERSION_UNAVAILABLE', 'PLATFORM_UNAVAILABLE', 'RELEASE_IDENTITY_UNVERIFIABLE', 'RELEASE_NOT_FOUND']);
   if (releaseReasons.has(errorCode)) return i18n.t(`webServices.managed.releaseReason.${errorCode}` as EnvAppTranslationKey);
   switch (errorCode) {
+    case 'HOST_EXITED_BEFORE_READY': return i18n.t('webServices.managed.exitedBeforeReady');
+    case 'HEALTH_CHECK_FAILED': return i18n.t('webServices.managed.readinessFailed');
     case 'TEMPLATE_SOURCE_REVIEW_STALE': return i18n.t('webServices.sources.stale');
     case 'STOP_SCRIPT_FAILED':
     case 'STOP_SCRIPT_UNAVAILABLE':
@@ -1021,7 +1033,7 @@ function managedOperationStages(operation: ManagedOperation, deployment: Managed
     case 'start': return ['starting', 'health_check', 'completed'];
     case 'stop': return ['stopping', 'completed'];
     case 'restart': return ['stopping', 'starting', 'health_check', 'completed'];
-    case 'update': return ['update_preparing', deployment === 'host' ? 'downloading' : 'pulling', 'stopping', 'installing', 'starting', 'health_check', 'completed'];
+    case 'update': return deployment === 'host' ? ['update_preparing', 'node_runtime', 'npm_application', 'switch_release', 'starting', 'health_check', 'completed'] : ['update_preparing', 'pulling', 'stopping', 'installing', 'starting', 'health_check', 'completed'];
     case 'reconfigure': return ['reconfigure_preflight', 'removing_runtime', 'rebuilding_runtime', 'verifying_runtime', 'completed'];
     case 'uninstall': return ['stopping', 'uninstalling', 'completed'];
     default:
@@ -1112,6 +1124,17 @@ function ManagedOperationDisclosure(props: Readonly<{
     terminal() ? props.operation.finished_at_unix_ms ?? props.operation.updated_at_unix_ms ?? props.operation.progress_detail?.updated_at_unix_ms : currentTimeUnixMs(),
   );
   const commands = () => props.operation.progress_detail?.commands ?? [];
+  const [copyFeedback, setCopyFeedback] = createSignal('');
+  const copyFailure = async () => {
+    const op = props.operation;
+    const failure = op.progress_detail?.update_failure;
+    try {
+      await writeTextToClipboard(JSON.stringify({ operation_id: op.operation_id, service_id: op.service_id, error_code: op.error_code,
+        stage: failure?.stage ?? steps()[op.progress_current - 1], target_version: failure?.target_version, previous_version: failure?.previous_version,
+        cause_code: failure?.cause_code, exit_code: failure?.exit_code, recovery: failure?.recovery, recovery_code: failure?.recovery_code }, null, 2));
+      setCopyFeedback(i18n.t('webServices.managed.failureDiagnosticCopied'));
+    } catch { setCopyFeedback(i18n.t('webServices.managed.failureDiagnosticCopyFailedMessage')); }
+  };
   const output = () => props.operation.progress_detail?.output ?? [];
   const transcript = createMemo(() => {
     const entries = new Map<string, { command?: NonNullable<NonNullable<ManagedOperation['progress_detail']>['commands']>[number]; line?: NonNullable<NonNullable<ManagedOperation['progress_detail']>['output']>[number] }>();
@@ -1190,7 +1213,7 @@ function ManagedOperationDisclosure(props: Readonly<{
           </div>
         </Show>
         <Show when={props.operation.state === 'failed' || props.operation.state === 'interrupted'}>
-          <p class="web-service-operation-error" role="alert">{managedOperationFailureMessage(props.operation, i18n)}</p>
+          <div class="web-service-operation-error"><p role="alert">{managedOperationFailureMessage(props.operation, i18n)}</p><button type="button" class="underline" onClick={() => void copyFailure()}>{i18n.t('webServices.managed.copyFailureDiagnostic')}</button><span class="ml-2" role="status">{copyFeedback()}</span></div>
         </Show>
         <Show when={props.detailsOnly || (!props.drawer && props.expanded)}>
         <div id={detailsID()} class="service-operation-details" data-testid="managed-service-operation-details">
@@ -1710,7 +1733,7 @@ export function ManagedServiceRow(props: { service: ManagedService; selected?: b
     if (props.service.pending_changes) messages.push(i18n.t('webServices.managed.pendingChanges'));
     return [...new Set(messages)];
   });
-  const operationFailed = () => operation()?.state === 'failed' || operation()?.state === 'interrupted';
+  const operationFailed = () => operation()?.action !== 'update' && (operation()?.state === 'failed' || operation()?.state === 'interrupted');
   const primaryCapability = (): ManagedActionCapability => primaryAction() === 'inspect' || primaryAction() === 'recover' ? props.service.actions?.inspect ?? { available: true } : actionCapability(primaryAction() as ManagedAction);
   const openAvailable = () => !activeOperation() && Boolean(props.service.actions?.open?.available) && props.canOpen;
   const startIsPrimary = () => !archived() && !openAvailable() && primaryAction() === 'start' && primaryCapability().available && props.canManage;
@@ -1800,7 +1823,7 @@ export function ManagedServiceRow(props: { service: ManagedService; selected?: b
           <Tooltip content={[operation() ? managedOperationActivityLabel(operation()!, i18n) : '', ...notices()].filter(Boolean).join('\n') || statusLabel()}
             placement="top" anchorClass="web-service-status-anchor" delay={0} clickToToggle={!operation() && notices().length > 0}>
             <button type="button" class="web-service-status-trigger" aria-expanded={operation() ? props.operationExpanded : undefined}
-              aria-label={operation() ? managedOperationActivityLabel(operation()!, i18n) : undefined}
+              aria-label={operation() ? operation()!.action === 'update' && !activeOperation() ? `${statusLabel()}: ${managedOperationActivityLabel(operation()!, i18n)}` : managedOperationActivityLabel(operation()!, i18n) : undefined}
               onClick={() => { const current = operation(); if (current) props.onOperationExpandedChange(current.operation_id, !props.operationExpanded); }}>
               <ServiceStatusIndicator label={operationFailed() ? managedOperationActivityLabel(operation()!, i18n) : statusLabel()} tone={operationFailed() ? 'error' : activeOperation() ? 'neutral' : notices().length ? 'warning' : managedStatusTone(props.service.status ?? props.service.observed_state)} />
               <Show when={operation()}><ChevronDown class="h-3 w-3 shrink-0" aria-hidden="true" /></Show>
