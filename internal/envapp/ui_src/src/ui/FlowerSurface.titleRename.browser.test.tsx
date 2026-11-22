@@ -175,9 +175,11 @@ describe('Flower title rename shortcut', () => {
     expect(triggerBounds.width).toBeGreaterThanOrEqual(44);
     expect(triggerBounds.height).toBeGreaterThanOrEqual(44);
     expect(triggerBounds.right).toBeLessThanOrEqual(header.getBoundingClientRect().right);
-    expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(triggerBounds.left);
+    const pencil = trigger.querySelector('svg')!;
+    expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(pencil.getBoundingClientRect().left);
+    expect(getComputedStyle(pencil).opacity).toBe('1');
     expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
-    await userEvent.click(trigger);
+    await userEvent.click(title);
     const input = runtime.querySelector<HTMLInputElement>('.flower-chat-header-title-input')!;
     expect(input.value).toBe(initial.title.trim());
     expect(input.getBoundingClientRect().width).toBeGreaterThan(120);

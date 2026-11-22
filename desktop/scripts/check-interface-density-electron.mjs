@@ -178,7 +178,7 @@ await session.run(async () => {
           assert.equal(metrics.overflow, false);
           assert.equal(metrics.controlsContained, true);
           if (zoom === 1) {
-            assert.equal(metrics.header, 40);
+            assert.equal(metrics.header, 32);
             assert.equal(metrics.composer, 84);
           }
         }

@@ -30,7 +30,8 @@ export async function configureComputerTask({ page, request, threadID, origin, t
   const targets = await request('GET', '/_redeven_proxy/api/ai/computer/targets');
   const target = targets.find(item => item.id === targetID);
   assert(target, 'explicit qualification target is unavailable');
-  await page.getByRole('button', { name: 'Browser and desktop', exact: true }).click();
+  await page.locator('.flower-chat-header').getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Browser and desktop', exact: true }).click();
   const dialog = page.locator('[role="dialog"].flower-computer-dialog');
   // Target IDs remain unambiguous when multiple tabs share the same title.
   await dialog.getByRole('button', { name: 'Choose page or app manually', exact: true }).click();

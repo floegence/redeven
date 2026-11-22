@@ -465,8 +465,9 @@ describe('FlowerSurface navigation', () => {
     await flush();
 
     (runtime.querySelector('[data-thread-id="thread-1"] button') as HTMLButtonElement).click();
-    await waitFor(() => Boolean(runtime.querySelector('.flower-chat-shell')));
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    await waitFor(() => Boolean(runtime.querySelector('.flower-chat-header [data-floe-dropdown-trigger]')));
+    runtime.querySelector<HTMLElement>('.flower-chat-header [data-floe-dropdown-trigger]')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent === 'Flower settings')!.click();
     await flush();
 
     const newChat = runtime.querySelector('button[aria-label="New chat"]') as HTMLButtonElement | null;

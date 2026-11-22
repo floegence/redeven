@@ -423,7 +423,8 @@ it('closes the connection guide when its conversation changes during a connectio
 
 it('opens management without resuming a conversation that is waiting for Chrome', async () => {
   const s = await setup('connection', 'full_access');
-  s.surface.querySelector<HTMLButtonElement>('button[aria-label="Browser and desktop"]')!.click();
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Browser and desktop', exact: true }).click();
   await new Promise(resolve => requestAnimationFrame(resolve));
   expect(document.querySelector('[data-flower-computer-panel="overview"]')).not.toBeNull();
   expect(s.loadExtensionStatus).not.toHaveBeenCalled();

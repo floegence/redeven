@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-21"
 ---
 # Summary
 
@@ -14,8 +14,10 @@ Shared Desktop/Env rows are ThreadID-owned, pins endpoint-owned and details cano
 ## Resizing
 One220–380CSSpx desktop preference updates grid at most once/frame; overlay/mobile/companion/embedded sizes remain separate. Primary-pointer gesture settles on release/cancel/capture loss/blur/layout/unmount, cleans resources and saves once; keyboard saves immediately. Storage failure cannot break input or reparse Markdown/history.
 
-## Rename from the conversation header
-Pencil edits existing ThreadID during loading/execution with selected canonical title. Header/sidebar share save/cache ownership.
+## Conversation header
+The full-page desktop header uses a 32px row, 12px title and 28px action targets; touch retains 44px targets. Selecting the title edits the existing ThreadID during loading or execution. The pencil appears on hover or keyboard focus and remains visible on touch. Header and sidebar share save/cache ownership.
+
+Conversation files and [subagents](flower-subagent-detail.md) open directly, including when the child list is empty. More contains only available connection management and settings actions for the selected conversation. The computer viewer or assistance entry remains direct. A new conversation keeps its settings shortcut; companion and embedded hosts retain their own action layout.
 
 ## Selection and detail reads
 [Selection](flower-thread-selection.md) owns commitment/bounded reads/cancellation; sidebar reserves feedback, ThreadCache owns committed detail.

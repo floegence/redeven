@@ -351,7 +351,8 @@ try {
     threadID = await createComputerTask({ page, request, ownedThreads });
     // The isolated Runtime starts without browser state. Prepare it through
     // the product's visible consent path before asking the real model to act.
-    await page.getByRole('button', { name: 'Browser and desktop', exact: true }).click();
+    await page.locator('.flower-chat-header').getByRole('button', { name: 'More actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Browser and desktop', exact: true }).click();
     await page.getByRole('dialog', { name: 'Browser and desktop', exact: true }).getByRole('button', { name: 'Browser settings', exact: true }).click();
     const browserSetup = page.getByRole('dialog', { name: 'Built-in headless browser', exact: true });
     // Read-only preflight exposes transport failures before waiting on UI copy.
@@ -615,7 +616,8 @@ try {
   await page.locator('.flower-computer-stage').waitFor({ state: 'detached' });
   const settingsDialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   const openComputerSettings = async () => {
-    await page.getByRole('button', { name: 'Flower settings', exact: true }).click();
+    await page.locator('.flower-chat-header').getByRole('button', { name: 'More actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Flower settings', exact: true }).click();
     await settingsDialog.getByRole('button', { name: 'Browser and desktop', exact: true }).click();
   };
   await openComputerSettings();

@@ -1310,6 +1310,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let renameInputRef: HTMLInputElement | undefined;
   let renameRestoreRef: HTMLElement | undefined;
   let headerRenameTriggerRef: HTMLButtonElement | undefined;
+  const headerTitleID = createUniqueId();
   let threadSwitcherTriggerRef: HTMLButtonElement | undefined;
   let threadSwitcherRef: HTMLDivElement | undefined;
   let threadSwitcherPanelRef: HTMLDivElement | undefined;
@@ -15777,6 +15778,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     finally { release(); if (tid === selectedThreadID()) setHistoryBusy(false); }
   };
 
+  const connectionAction = { id: 'connections', visible: () => Boolean(computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
+    label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
+    run: () => setComputerDialog('settings') };
+  const settingsAction = { id: 'settings', visible: () => props.modelManagement !== false, label: () => copy().chat.settingsLabel,
+    icon: () => <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings };
+  const headerMoreActions = createMemo(() => presentation() === 'full' && selectedThreadID() && !props.embeddedConversation
+    ? [connectionAction, settingsAction].filter(action => action.visible()) : []);
   const headerActionDefinitions: readonly (Omit<FlowerConversationAction, 'label' | 'disabled'> & {
     visible: Accessor<boolean>;
     label: Accessor<string>;
@@ -15784,9 +15792,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   })[] = [
     { id: 'task-files', visible: () => Boolean(props.adapter.loadTaskFiles && selectedThreadID()), label: () => copy().taskFiles.title,
       icon: () => <Folder class="h-4 w-4" aria-hidden="true" />, run: () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); } },
-    { id: 'connections', visible: () => Boolean(computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
-      label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
-      run: () => setComputerDialog('settings') },
+    connectionAction,
     { id: 'computer-stage', visible: () => Boolean(computerStageAvailable() && selectedComputerStage()),
       label: computerHeaderLabel, icon: () => <MonitorPointer size={15} aria-hidden="true" />,
       run: source => {
@@ -15800,8 +15806,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     { id: 'subagents', visible: () => true, label: subagentHeaderLabel,
       icon: () => <FlowerSubagentIcon class="h-4 w-4" />,
       run: source => { subagentTriggerRef = source; openSubagents(); } },
-    { id: 'settings', visible: () => props.modelManagement !== false, label: () => copy().chat.settingsLabel,
-      icon: () => <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings },
+    settingsAction,
   ];
   const conversationHeaderActions = createMemo<readonly FlowerConversationAction[]>(() => headerActionDefinitions
     .filter(action => action.visible()).map(action => ({
@@ -15823,7 +15828,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 void browseWorkingDirectory({ path, ...(threadID ? { thread_id: threadID } : {}) }, event.currentTarget);
               }}
             /></Show>
-            <For each={headerActionDefinitions}>{action => <Show when={action.visible()}><Switch fallback={
+            <For each={headerActionDefinitions}>{action => <Show when={action.visible() && !headerMoreActions().some(item => item === action)}><Switch fallback={
               <button type="button" class="flower-header-icon-button" aria-label={action.label()} title={action.label()}
                 disabled={action.disabled?.()} aria-haspopup={action.id === 'connections' ? 'dialog' : undefined}
                 aria-expanded={action.id === 'connections' ? computerDialog() !== null : undefined}
@@ -15862,6 +15867,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </div>
               </Match>
             </Switch></Show>}</For>
+            <Show when={headerMoreActions().length > 0}>
+              <Dropdown align="end" triggerClass="flower-header-icon-button" triggerAriaLabel={copy().chat.media.more}
+                trigger={<span class="inline-flex" title={copy().chat.media.more}><MoreHorizontal aria-hidden="true" /></span>}
+                items={() => headerMoreActions().map(action => ({ id: action.id, label: action.label(), icon: action.icon }))}
+                onSelect={id => headerMoreActions().find(action => action.id === id)?.run()} />
+            </Show>
             {subagentDropdown()}
             <Show when={sidePanel() === 'chat'}>{props.headerTrailingActions}</Show>
           </div>
@@ -15872,6 +15883,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show when={!props.embeddedConversation}>
       <div
         class="flower-chat-header border-b border-border/80"
+        data-quiet={presentation() === 'full' ? '' : undefined}
         aria-hidden={companionCollapsed() ? 'true' : undefined}
         inert={companionCollapsed()}
       >
@@ -15879,7 +15891,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show
             when={presentation() === 'companion'}
             fallback={(
-              <div class="flex min-w-0 items-center gap-3">
+              <div class="flex min-w-0 items-center gap-1.5">
                 <Show when={historyNavigation()}><button
                   type="button"
                   class="flower-mobile-navigation-button flower-header-icon-button"
@@ -15895,7 +15907,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 >
                   <span aria-hidden="true"><Menu class="h-5 w-5" /></span>
                 </button></Show>
-                <FlowerIcon class="h-5 w-5 text-primary" />
+                <FlowerIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
                 <div class="flower-chat-header-identity min-w-0" data-editing={headerTitleEditing() ? 'true' : undefined}
                   onFocusOut={(event) => {
                     if (!headerTitleEditing() || renameSaving() || event.currentTarget.contains(event.relatedTarget as Node | null)) return;
@@ -15903,7 +15915,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     else void submitRename(false);
                   }}
                 >
-                  <Show when={headerTitleEditing()} fallback={<div class="flower-chat-header-title truncate" title={selectedThreadTitle()}>{selectedThreadTitle()}</div>}>
+                  <Show when={headerTitleEditing()}>
                     <div class="flower-chat-header-title-field" aria-busy={renameSaving() ? 'true' : undefined}>
                       <input ref={renameInputRef} class="flower-chat-header-title-input"
                         aria-label={copy().threadList.renameTitle}
@@ -15920,12 +15932,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       <Show when={renameError()}>{message => <p id="flower-header-rename-error" class="flower-chat-header-title-error" role="alert">{message()}</p>}</Show>
                     </div>
                   </Show>
-                  <Show when={props.adapter.renameThread && selectedThreadID()}>
+                  <Show when={props.adapter.renameThread && selectedThreadID()} fallback={<div class="flower-chat-header-title truncate" title={selectedThreadTitle()}>{selectedThreadTitle()}</div>}>
                     <button
                       ref={headerRenameTriggerRef}
                       type="button"
                       class="flower-chat-header-rename flower-header-icon-button"
                       aria-label={headerTitleEditing() ? (renameSaving() ? copy().threadList.saving : copy().threadList.save) : copy().threadList.renameTitle}
+                      aria-describedby={headerTitleEditing() ? undefined : headerTitleID}
                       title={headerTitleEditing() ? copy().threadList.save : copy().threadList.renameTitle}
                       aria-disabled={headerTitleEditing() && (renameSaving() || !trimString(renameDraft())) ? 'true' : undefined}
                       onClick={(event) => headerTitleEditing() ? void submitRename() : openRename(
@@ -15935,7 +15948,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         'header',
                       )}
                     >
-                      <Show when={headerTitleEditing()} fallback={<Pencil class="h-3.5 w-3.5" aria-hidden="true" />}>
+                      <Show when={headerTitleEditing()} fallback={<><span id={headerTitleID} class="flower-chat-header-title truncate" title={selectedThreadTitle()}>{selectedThreadTitle()}</span><Pencil class="h-3 w-3 shrink-0" aria-hidden="true" /></>}>
                         <Show when={renameSaving()} fallback={<Check class="h-3.5 w-3.5" aria-hidden="true" />}>
                           <Refresh class="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />
                         </Show>

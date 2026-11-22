@@ -58,10 +58,9 @@ describe('Flower computer stage', () => {
       }, { focusThreadRequest: { request_id: 'focus-surface-viewer', thread_id: threadID }, layout: true });
       runtime.style.cssText = 'width: 1200px; height: 800px; margin: 32px;';
       await waitFor(() => Boolean(runtime.querySelector('.flower-computer-entry')));
-      const management = runtime.querySelector<HTMLButtonElement>('.flower-chat-header-actions [aria-label="Browser and desktop"]')!;
       const viewerEntry = runtime.querySelector<HTMLButtonElement>('.flower-computer-entry')!;
-      expect(management).not.toBeNull();
-      expect.soft(management.querySelector('svg')!.innerHTML).not.toBe(viewerEntry.querySelector('svg')!.innerHTML);
+      const more = page.getByRole('button', { name: 'More actions', exact: true });
+      expect(runtime.querySelector('.flower-chat-header-actions [aria-label="Browser and desktop"]')).toBeNull();
       viewerEntry.click();
       await waitFor(() => document.querySelector<HTMLImageElement>('.flower-computer-stage img')?.naturalWidth === 1);
       const exercise = commands as unknown as { exerciseComputerViewerSurface: (scenario: string) => Promise<{ crossesTranscript: boolean }> };
@@ -69,10 +68,11 @@ describe('Flower computer stage', () => {
       document.querySelector<HTMLButtonElement>('[data-floe-floating-window-control="close"]')!.click();
       await waitFor(() => !document.querySelector('.flower-computer-stage'));
       expect(document.activeElement).toBe(viewerEntry);
-      management.click();
+      await more.click();
+      await page.getByRole('menuitem', { name: 'Browser and desktop', exact: true }).click();
       await waitFor(() => !!document.querySelector('[data-flower-computer-panel="overview"]'));
       expect(listCandidates).not.toHaveBeenCalled();
-      expect(management.getAttribute('aria-expanded')).toBe('true');
+      expect(more.element().getAttribute('aria-expanded')).toBe('false');
       expect(document.querySelector('[role="dialog"]')).not.toBeNull();
       expect(document.querySelector('.flower-computer-stage')).toBeNull();
     });

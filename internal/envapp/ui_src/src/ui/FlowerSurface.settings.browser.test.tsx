@@ -5,6 +5,30 @@ import { expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { adapter, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
 
+it('keeps files and subagents direct and returns keyboard focus from settings to More', async () => {
+  await page.viewport(1280, 900);
+  const runtime = renderSurfaceWithAdapter({ ...adapter(true), loadTaskFiles: vi.fn() });
+  await page.getByRole('button', { name: 'Deploy plan', exact: false }).first().click();
+  const bar = runtime.querySelector<HTMLElement>('.flower-chat-header')!;
+  const more = page.getByRole('button', { name: 'More actions', exact: true });
+  await expect.element(more).toBeVisible();
+  expect(bar.getBoundingClientRect().height).toBe(32);
+  for (const label of ['Conversation files', 'Open subagents', 'More actions']) {
+    const trigger = bar.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+    expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(28);
+    expect(trigger.querySelector('svg')!.getBoundingClientRect().width).toBe(13);
+  }
+  more.element().focus();
+  await userEvent.keyboard('{ArrowDown}');
+  const settings = page.getByRole('menuitem', { name: 'Flower settings', exact: true });
+  await expect.element(settings).toHaveFocus();
+  expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByRole('dialog', { name: 'Flower Settings', exact: true })).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(more).toHaveFocus();
+});
+
 it('keeps the environment switch and duplicate browser entry out of basic settings', async () => {
   const runtime = renderSurfaceWithAdapter({ ...adapter(true),
     openComputerSettings: vi.fn(),

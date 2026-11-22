@@ -76,7 +76,7 @@ it('fits eighteen ordinary rows and preserves a readable attention title without
   expect.soft(Math.abs(title.getBoundingClientRect().width - before)).toBeLessThanOrEqual(1);
 });
 
-it('keeps the existing 14px composer at 85px and the header at 40px', async () => {
+it('keeps the existing 14px composer at 85px and the quiet header at 32px', async () => {
   await page.viewport(1280, 900);
   const selected = thread({ messages: [] });
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected) },
@@ -84,9 +84,9 @@ it('keeps the existing 14px composer at 85px and the header at 40px', async () =
   Object.assign(runtime.style, { width: '1200px', height: '800px' });
   await waitFor(() => Boolean(runtime.querySelector('.flower-composer')));
   await document.fonts.ready; await frame();
-  expect.soft(getComputedStyle(runtime.querySelector('.flower-chat-header-title')!).fontSize).toBe('13px');
+  expect.soft(getComputedStyle(runtime.querySelector('.flower-chat-header-title')!).fontSize).toBe('12px');
   expect.soft(getComputedStyle(runtime.querySelector('.flower-composer textarea')!).fontSize).toBe('14px');
-  expect.soft(runtime.querySelector('.flower-chat-header')!.getBoundingClientRect().height).toBe(40);
+  expect.soft(runtime.querySelector('.flower-chat-header')!.getBoundingClientRect().height).toBe(32);
   expect.soft(runtime.querySelector('.flower-composer')!.getBoundingClientRect().height).toBe(85);
   expect(runtime.querySelector('.flower-composer textarea')?.getAttribute('aria-label')).toBeTruthy();
   // This semantic change preserves the existing timestamp colors. Track the
