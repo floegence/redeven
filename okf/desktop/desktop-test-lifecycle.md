@@ -3,13 +3,20 @@ type: Development Contract
 title: Desktop qualification lifecycle
 tags: [desktop, testing, lifecycle, qualification]
 lifecycle: contract
-reviewed_at: "2026-10-22"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
 Desktop supervisor owns scenario/resource/cleanup deadlines. Acceptance leaves no owned processes, bridges or fixtures; preserve production Quit and independent Runtime. Names/ports grant no stop authority. Timeout/interruption/forced cleanup/residue fails with retained manifest evidence.
 
 # Contract
+
+## Choosing a launch path
+Start with `scripts/dev_desktop.sh --dry-run` in a task-owned profile through the configured test runner. Check where the profile, temporary files, caches, logs and evidence will live. For services outside the runner, verify their data directories before launch. An unsuitable host service rules out that launch path, not necessarily the test.
+
+If the feature does not depend on a platform-specific API, try the real dev Desktop in a task-owned graphical environment on approved storage, such as a Linux VM whose disk and logs are on that volume. Do not move user data, change permissions or use another task's running profile. For a native-only feature, retain the native requirement and identify the exact assertion that remains blocked.
+
+Exercise the user action in the actual product window and record the observable result and platform. A dry run, self-test, browser mock or working graphical session alone does not qualify the feature. Linux coverage does not certify macOS-specific behavior. When blocked, record the failing step and the applicable alternatives tried.
 
 ## One lifecycle owner
 Maintained Electron and mixed browser launch entries use `scripts/desktop_test_session.mjs`. Normal completion, assertion failure, scenario deadline, SIGINT, SIGTERM, and worker failure enter the same idempotent cleanup promise.

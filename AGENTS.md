@@ -39,7 +39,7 @@ Canonical repository rules. Keep this file within 100 lines, including headings 
 - During development and after conflict resolution, run focused checks for affected behavior and contracts; fix failures with the smallest corresponding check first.
 - Pre-commit stays fast and staged-source-only. Main pre-push runs `scripts/check_final_integration.sh` once for the exact base and tip; earlier or pre-rebase evidence does not certify a changed tip.
 - Ordinary CI stays bounded. Flower correctness and responsiveness, including the fixed ultra-long-thread opening/switching gate, remain product requirements; [long-thread qualification](okf/operations/flower-long-thread-gate.md) runs explicitly for acceptance, outside unified commit, integration and CI gates. Broad UI, Desktop, Docker, stress, packaging and native qualification also remain explicit.
-- Use isolated task-owned ports, state, and processes for local debugging; identify the actual product target and verify cleanup before reporting successful qualification.
+- Use isolated task-owned ports, state, and processes for local debugging; identify the actual product target and verify cleanup. Follow [Desktop qualification](okf/desktop/desktop-test-lifecycle.md#choosing-a-launch-path) before declaring a Desktop test blocked or passed.
 - `.node-version` is the single source of truth for the first-party Node.js toolchain; `go.mod` owns the Go toolchain. Do not add older-version fallbacks.
 
 ## Storage Paths
