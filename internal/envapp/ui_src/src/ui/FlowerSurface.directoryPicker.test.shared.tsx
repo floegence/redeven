@@ -201,10 +201,14 @@ describe('Flower published absolute directory picker', () => {
     expect(f.a.launchTurn).toHaveBeenCalledWith(expect.objectContaining({ working_dir: home }));
   });
   it('commits an external path to the draft only on confirmation, and reopens at that path', async () => {
-    const f = await setup(); await f.open(); await f.navigate(target);
+    const f = await setup();
+    expect(f.a.getWorkingDirectoryPathContext).not.toHaveBeenCalled();
+    await f.open(); await f.navigate(target);
+    expect(f.a.getWorkingDirectoryPathContext).toHaveBeenCalledTimes(1);
     button('Cancel').click(); await flush();
     expect(f.host.querySelector<HTMLElement>('.flower-working-directory-select')?.title).toContain(home);
     await f.open(); await f.navigate(target); button('Select').click(); await flush();
+    expect(f.a.getWorkingDirectoryPathContext).toHaveBeenCalledTimes(2);
     expect(f.host.querySelector<HTMLElement>('.flower-working-directory-select')?.title).toContain(target);
     f.host.querySelector<HTMLButtonElement>('.flower-working-directory-browse')!.click();
     await flush();
@@ -212,7 +216,7 @@ describe('Flower published absolute directory picker', () => {
     await f.open();
     expect(f.a.listWorkingDirectoryEntries).toHaveBeenLastCalledWith({ path: target, showHidden: false });
     expect(f.a.listWorkingDirectoryEntries.mock.calls.some(([input]) => input.path.includes('/Users/alice/Volumes'))).toBe(false);
-    expect(f.a.getWorkingDirectoryPathContext).toHaveBeenCalledTimes(4);
+    expect(f.a.getWorkingDirectoryPathContext).toHaveBeenCalledTimes(3);
     button('Cancel').click(); await flush(); await f.send();
     expect(f.a.launchTurn).toHaveBeenCalledWith(expect.objectContaining({ working_dir: target }));
   });
