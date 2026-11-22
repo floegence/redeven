@@ -235,16 +235,21 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
     if (prior) {
       const { text_source: _source, ...presentation } = readPresentationValue(prior.value);
       const fields = [...new Set([...Object.keys(presentation), ...Object.keys(message)])];
-      const equal = fields.every(name => {
+      const differs = (name: string) => {
         const key = name as keyof typeof presentation;
-        return retainEqualValue(presentation[key], message[key]) === presentation[key];
-      });
-      if (equal || advanceMessage(prior, message)) {
-        messageStructureChanged ||= fields.some(name => {
-          if (name === 'content' || name === 'text_source') return false;
-          const key = name as keyof typeof presentation;
-          return retainEqualValue(presentation[key], message[key]) !== presentation[key];
-        });
+        return retainEqualValue(presentation[key], message[key]) !== presentation[key];
+      };
+      const beforeBlock = presentation.blocks?.[0], nextBlock = message.blocks?.[0];
+      if (presentation.live && message.live
+        && presentation.blocks?.length === 1 && message.blocks?.length === 1 && beforeBlock?.type === 'thinking' && nextBlock?.type === 'thinking'
+        && beforeBlock.content !== nextBlock.content && !fields.some(name => name !== 'blocks' && differs(name))
+        && retainEqualValue(beforeBlock, { ...nextBlock, content: beforeBlock.content }) === beforeBlock) {
+        prior.set('blocks', 0, { content: nextBlock.content });
+        messages.set(message.id, prior);
+        return prior;
+      }
+      if (!fields.some(differs) || advanceMessage(prior, message)) {
+        messageStructureChanged ||= fields.some(name => name !== 'content' && name !== 'text_source' && differs(name));
         messages.set(message.id, prior);
         return prior;
       }

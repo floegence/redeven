@@ -289,6 +289,24 @@ it('keeps thinking text growth local to its content subscriber', () => createRoo
     expect(structures).toBe(1);
     expect(message.blocks).toBe(blocks);
     expect(message.blocks?.[0]).toBe(block);
+    record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 101, view_version: 102,
+      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
+      items: [{ kind: 'replace', item_id: 'thinking', item: { ...current.items![0], text: 'Revised plan' } }] });
+    expect(structures).toBe(1);
+    expect(contents).toBe(102);
+    expect(thread.messages[0].blocks?.[0]).toBe(block);
+    expect(block).toMatchObject({ content: 'Revised plan' });
+    const timed = { ...current.items![0], text: 'Timed plan', output_started_at: '2026-11-01T00:00:00Z' };
+    record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 102, view_version: 103,
+      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, items: [{ kind: 'replace', item_id: 'thinking', item: timed }] });
+    expect(structures).toBe(2);
+    expect(thread.messages[0].thinking_timing).toMatchObject({ source: 'runtime', started_at_ms: Date.parse(timed.output_started_at) });
+    record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 103, view_version: 104,
+      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, items: [{ kind: 'replace', item_id: 'thinking',
+        item: { ...timed, live: false, text: '', output_ended_at: '2026-11-01T00:00:02Z' } }] });
+    expect(structures).toBe(3);
+    expect(thread.messages[0].live).toBeFalsy();
+    expect(thread.messages[0].blocks?.[0]).toMatchObject({ type: 'thinking', content: '' });
   } finally { dispose(); }
 }));
 
