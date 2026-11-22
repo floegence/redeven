@@ -1297,10 +1297,12 @@ describe('completed turn process disclosure', () => {
   it('uses a quiet inline label and trailing chevron with native keyboard disclosure', async () => {
     const { root } = await mount(current(true));
     const button = summary(root)!;
-    const label = button.querySelector('span')!;
+    const text = button.querySelector('.flower-turn-header-text')!;
     const chevron = button.querySelector('.flower-turn-summary-chevron')!;
     expect(chevron.querySelector('path')).not.toBeNull();
-    expect(chevron.getBoundingClientRect().left).toBeGreaterThanOrEqual(label.getBoundingClientRect().right);
+    const gap = chevron.getBoundingClientRect().left - text.getBoundingClientRect().right;
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThanOrEqual(8);
     expect(getComputedStyle(button).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(parseFloat(getComputedStyle(button).borderTopWidth)).toBe(0);
     expect(getComputedStyle(button).boxShadow).toBe('none');
