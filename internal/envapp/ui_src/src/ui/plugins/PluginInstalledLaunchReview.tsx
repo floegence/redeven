@@ -1,6 +1,10 @@
 import { Show, createEffect, createSignal, onCleanup, type JSX } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { LockKeyhole, CircleCheck, ShieldBan, Power, Package } from 'lucide-solid';
+import CircleCheck from 'lucide-solid/icons/circle-check';
+import LockKeyhole from 'lucide-solid/icons/lock-keyhole';
+import Package from 'lucide-solid/icons/package';
+import Power from 'lucide-solid/icons/power';
+import ShieldBan from 'lucide-solid/icons/shield-ban';
 import { pluginMutationOutcome } from '@floegence/redevplugin-ui';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';

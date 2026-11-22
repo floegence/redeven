@@ -4,7 +4,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, 
 import { Portal } from 'solid-js/web';
 import { cn } from '@floegence/floe-webapp-core';
 import { Filter, Package, Plus, Search, X } from '@floegence/floe-webapp-core/icons';
-import { History } from 'lucide-solid';
+import History from 'lucide-solid/icons/history';
 import { SurfaceAnchoredLayer } from '@floegence/floe-webapp-core/ui';
 import type { BarItemContextMenuRequest } from '@floegence/floe-webapp-core/layout';
 import { WorkbenchDockPopoverSurface, type WorkbenchCanvasWidgetPlacement, type WorkbenchExternalDockDragController } from '@floegence/floe-webapp-core/workbench';
