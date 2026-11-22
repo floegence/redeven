@@ -4979,7 +4979,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       // Read failure preserves the installed interest. Navigation owns release;
       // only explicit live continuity failure invalidates the connection.
       reportThreadDetailDiagnostic(tid, 'request_or_mapping', target.source as ThreadDetailSource, error);
-      if (target.source !== 'goal_popup' && selectedThreadID() === tid && !pendingThreadSelection()) setThreadLoadError(threadDetailUserError(error));
+      if (target.source !== 'goal_popup' && selectedThreadID() === tid && !pendingThreadSelection()) {
+        batch(() => {
+          setThreadLoadError(threadDetailUserError(error));
+          if (selectedThreadTailPreparing()) cancelSelectedThreadTailReveal();
+        });
+      }
     },
     onLoading: (tid, loading, target) => setThreadDetailLoading(tid, loading && target?.source !== 'goal_popup'),
   });
