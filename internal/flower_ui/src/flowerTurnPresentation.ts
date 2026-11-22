@@ -78,14 +78,26 @@ function classifyProcessRow(entry: FlowerTimelineEntry): ProcessRowFacts {
   return value;
 }
 
+const turnMembership = new WeakMap<readonly string[], ReadonlySet<string>>();
+const emptyMembership: ReadonlySet<string> = new Set();
+function membershipIndex(ids: readonly string[] | undefined) {
+  if (!ids?.length) return emptyMembership;
+  let index = turnMembership.get(ids);
+  if (!index) {
+    index = new Set(ids);
+    turnMembership.set(ids, index);
+  }
+  return index;
+}
+
 export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[], turns: readonly FlowerRuntimeTurn[] = [], pendingTurnIDs: readonly string[] = [], previous?: FlowerTurnProcessProjection,
   coverage: Readonly<{ hasBefore: boolean; hasAfter: boolean; readingBreaks?: ReadonlySet<string>; missingEvents?: readonly Readonly<{ after: number; before: number }>[] }> = { hasBefore: false, hasAfter: false }): FlowerTurnProcessProjection {
   // Turns and activity blocks are replaced atomically by RuntimeThreadRecord.
   // Track structural membership at the caller, without
   // subscribing the projector to every immutable historical property.
   turns = readPresentationValue(turns);
-  const facts = new Map<string, { turn: FlowerRuntimeTurn; final: Set<string>; intermediate: Set<string> }>();
-  for (const turn of turns) facts.set(turn.turn_id, { turn, final: new Set(turn.final_item_ids), intermediate: new Set(turn.intermediate_item_ids) });
+  const facts = new Map<string, { turn: FlowerRuntimeTurn; final: ReadonlySet<string>; intermediate: ReadonlySet<string> }>();
+  for (const turn of turns) facts.set(turn.turn_id, { turn, final: membershipIndex(turn.final_item_ids), intermediate: membershipIndex(turn.intermediate_item_ids) });
   type WorkingTurn = {
     first: number; last: number; firstBreak: number; lastBreak: number;
     processKeys: string[]; responses: number[]; firstProcess: number; lastProcess: number;

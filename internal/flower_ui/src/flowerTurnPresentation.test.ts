@@ -96,16 +96,24 @@ describe('canonical turn process presentation', () => {
     expect(reads).toBeLessThanOrEqual(rows.length + 4);
   });
 
-  it('reads canonical membership once when projecting a long turn', () => {
+  it('reads canonical membership once across growth and reclassifies replaced membership', () => {
     const rows = Array.from({ length: 600 }, (_, index) => entry('part-' + index));
     let reads = 0;
     const members = new Proxy(rows.map(row => row.message.id), { get(target, key, receiver) {
       if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
       return Reflect.get(target, key, receiver);
     } });
-    const projected = projectFlowerTurnProcess(rows, [turn({ intermediate_item_ids: members, final_item_ids: [] })]);
+    const original = turn({ intermediate_item_ids: members, final_item_ids: [] });
+    const projected = projectFlowerTurnProcess(rows, [original]);
     expect(projected.groups.get('turn')?.processKeys).toEqual(rows.map(row => row.key));
     expect(reads).toBeLessThanOrEqual(rows.length);
+    reads = 0;
+    const added = [...rows, entry('next')];
+    const growing = projectFlowerTurnProcess(added, [{ ...original, final_item_ids: ['next'] }], [], projected);
+    expect(reads).toBe(0);
+    expect(growing.groups.get('turn')?.processKeys).toEqual(rows.map(row => row.key));
+    const settled = projectFlowerTurnProcess(added, [{ ...original, intermediate_item_ids: ['next'], final_item_ids: [rows[0].key] }], [], growing);
+    expect(settled.groups.get('turn')?.processKeys).toEqual(['next']);
   });
 
   it('retains the complete projection through content-only updates', () => {
