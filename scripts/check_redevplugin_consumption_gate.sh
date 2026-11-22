@@ -136,7 +136,7 @@ scan_root() {
       redeven_darwin_arm64.tar.gz) target="darwin/arm64" ;;
       *) die "Redeven runtime archive has no closed target identity: $archive" ;;
     esac
-    extract_parent=$(mktemp -d)
+    extract_parent=$(mktemp -d "${TMPDIR:-/tmp}/redeven-plugin-consumption.XXXXXX")
     extracted="$extract_parent/payload"
     goos=${target%/*}
     goarch=${target#*/}

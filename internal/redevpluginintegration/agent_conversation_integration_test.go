@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,7 +24,6 @@ import (
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/session"
-	"github.com/floegence/redevplugin/v3/pkg/agentconversation"
 	"github.com/floegence/redevplugin/v3/pkg/bridge"
 	"github.com/floegence/redevplugin/v3/pkg/execution"
 	"github.com/floegence/redevplugin/v3/pkg/host"
@@ -35,6 +35,20 @@ import (
 type conversationServiceProvider struct {
 	mu      sync.RWMutex
 	service *ai.Service
+}
+
+func TestFlowerRegistersOnlyImplementedConversationContracts(t *testing.T) {
+	contracts, err := supportedFlowerConversationContracts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var versions []string
+	for _, contract := range contracts {
+		versions = append(versions, contract.Pin.ContractVersion)
+	}
+	if !slices.Equal(versions, []string{"1.3.0", "1.2.0", "1.1.0", "1.0.0"}) {
+		t.Fatalf("registered Flower contracts: %v", versions)
+	}
 }
 
 func TestInstalledPluginFlowerHeadlessObserverPublishesContractSnapshot(t *testing.T) {
@@ -241,16 +255,13 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 	resolved.CanRead = true
 	resolved.CanWrite = true
 	ctx := sessionctx.WithContext(context.WithValue(t.Context(), trustedOriginContextKey{}, "https://env.example.test"), resolved)
-	contract, err := agentconversation.Contract()
-	if fixture.legacyContract {
-		contracts, e := agentconversation.SupportedContracts()
-		if e != nil {
-			t.Fatal(e)
-		}
-		contract = contracts[len(contracts)-1] // exact 1.0 client
-	}
+	contracts, err := supportedFlowerConversationContracts()
 	if err != nil {
 		t.Fatal(err)
+	}
+	contract := contracts[0]
+	if fixture.legacyContract {
+		contract = contracts[len(contracts)-1]
 	}
 	methods := []any{}
 	for _, method := range contract.Contract.Methods {
