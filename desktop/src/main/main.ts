@@ -263,7 +263,8 @@ import {
   type GatewayStartPolicy,
 } from './gatewayLifecycleManager';
 import type { GatewayServiceDeepProbe } from './gatewayServiceHost';
-import { isProtectedAppearanceKey, DesktopThemeState, type AppearanceRequest } from './desktopThemeState';
+import { isProtectedAppearanceKey, DesktopThemeState } from './desktopThemeState';
+import { createLocalAppearanceRequest } from './localAppearanceRequest';
 import { AppearanceError } from '../shared/appearanceChoice';
 import {
   buildCodespaceLoadingDocumentURL,
@@ -11644,22 +11645,11 @@ async function localAppearanceTarget():Promise<RuntimeFlowerTarget | null> {
   return record?.session.host_access.kind === 'wsl_host' && record.environment_id === selected.id ? {record,local_environment:null} : null;
 }
 
-const requestLocalAppearance: AppearanceRequest = async (update, expectedOwner) => {
-  const target = await localAppearanceTarget();
-  if (!target) throw new AppearanceError('unavailable');
-  if (expectedOwner && target.record !== expectedOwner) throw new AppearanceError('changed');
-  const path = '/_redeven_proxy/api/personal-ui/client/desktop';
-  const base = runtimeFlowerBaseURL(target.record);
-  const headers = await runtimeFlowerAccessHeaders(target.record,target.local_environment);
-  if ((await localAppearanceTarget())?.record !== target.record) throw new AppearanceError('changed');
-  const response = await runtimeFlowerRequestHTTP(new URL(path,base), {method:update ? 'PUT' : 'GET',path,body:update}, {headers,timeoutMs:15_000,maxBytes:16 << 20});
-  invalidateRuntimeFlowerAccessOnStatus(runtimeFlowerAccessCookies, base, response.status);
-  if (response.status === 409) throw new AppearanceError('changed');
-  if (response.status !== 200 || (await localAppearanceTarget())?.record !== target.record) throw new Error(`Local appearance not confirmed (${response.status})`);
-  const result = JSON.parse(response.body);
-  if (result?.ok !== true || !result.data || typeof result.data !== 'object' || Array.isArray(result.data)) throw new Error('Invalid Runtime appearance response');
-  return {owner:target.record,entry:result.data.shell};
-};
+const requestLocalAppearance = createLocalAppearanceRequest(
+  localAppearanceTarget,
+  target => runtimeFlowerAccessHeaders(target.record, target.local_environment),
+  runtimeFlowerAccessCookies,
+);
 
 async function retainRuntimeFlowerTarget(target: RuntimeFlowerTarget, owner: string, prepareModels = true): Promise<RuntimePlacementBridgeLease | undefined> {
   if (!('session' in target.record)) return undefined;

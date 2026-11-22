@@ -139,11 +139,12 @@ export function DesktopThemePicker(props: DesktopThemePickerProps) {
 
   // IMPORTANT: Welcome and Env consume the same published appearance surface.
   // This adapter owns only native theme persistence and pending validation.
-  return <ThemePicker mode={props.snapshot.source}
+  return <><ThemePicker mode={props.snapshot.source}
     modes={THEME_SOURCE_OPTIONS.map(value => ({ value, label: props.i18n.t(sourceLabelKey(value)) }))}
     modeLabel={props.i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()}
     presetLabel={preset => desktopThemePresetLabel(props.i18n, preset)} presetsLabel={props.i18n.t('shell.themePicker.themesLabel')}
-    pending={pending()} pendingLabel={props.i18n.t('shell.themePicker.switching')} error={error()}
-    onModeChange={value => void selectSource(value as DesktopThemeSource)} onPresetChange={preset => void selectPreset(preset)} />;
+    pending={pending()} pendingLabel={props.i18n.t('shell.themePicker.switching')}
+    onModeChange={value => void selectSource(value as DesktopThemeSource)} onPresetChange={preset => void selectPreset(preset)} />
+    <span class="sr-only" role="alert" aria-atomic="true">{error()}</span></>;
 
 }

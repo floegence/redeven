@@ -41,7 +41,8 @@ describe('Desktop appearance', () => {
     await vi.waitFor(() => expect(document.querySelector('[role=status]')?.textContent).toContain('Switching appearance'));
     await vi.waitFor(() => expect(view.onShellThemeChange).toHaveBeenCalledTimes(1));
     view.reject(new Error('appearance:unavailable'));
-    await vi.waitFor(() => expect(preset('nord').querySelector('[role="alert"]')?.textContent).toContain('Runtime disconnected'));
+    await vi.waitFor(() => expect(document.querySelector('.sr-only[role=alert]')?.textContent).toContain('Runtime disconnected'));
+    expect(preset('nord').textContent).toBe('Nord');
     expect(preset('porcelain-dark').getAttribute('aria-checked')).toBe('true');
     view.setActive(false); view.setActive(true);
     expect(document.querySelector('[role=alert]')?.textContent).toContain('Runtime disconnected');
@@ -65,7 +66,8 @@ describe('Desktop appearance', () => {
     expect(light.getAttribute('aria-checked')).toBe('false');
     await vi.waitFor(() => expect(view.onSourceChange).toHaveBeenCalledWith('light'));
     view.accept({ ...view.snapshot(), source: 'system' });
-    await vi.waitFor(() => expect(document.querySelector('[role=alert]')).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('.sr-only[role=alert]')?.textContent).toContain('Could not update appearance'));
+    expect(light.textContent).toBe('Light');
     light.click();
     await vi.waitFor(() => expect(view.onSourceChange).toHaveBeenCalledTimes(2));
     view.accept({ ...view.snapshot(), source: 'light', resolvedTheme: 'light' });

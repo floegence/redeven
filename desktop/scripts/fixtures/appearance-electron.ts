@@ -82,7 +82,7 @@ void app.whenReady().then(async () => {
     assert.equal(requests - beforeRequests, 1, 'Rapid repeated clicks make one write');
     await openPicker(); rejectNext = true;
     await read(first, `document.querySelector('[data-theme-preset="graphite"]').click()`);
-    await waitFor(first, `document.querySelector('[role="alert"]')`);
+    await waitFor(first, `document.querySelector('.sr-only[role="alert"]')?.textContent`);
     assert.equal(state.getSnapshot().activeShellTheme, 'nord');
     assert.equal(await read(first, `document.querySelector('[data-theme-preset="nord"]').getAttribute('aria-checked')`), 'true');
     await read(first, `document.querySelector('[data-theme-preset="graphite"]').click()`);

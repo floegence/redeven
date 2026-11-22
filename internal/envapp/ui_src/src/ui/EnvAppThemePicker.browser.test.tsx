@@ -41,6 +41,33 @@ it.each([
   expect(checks[0].closest('[data-theme-preset]')?.getAttribute('aria-checked')).toBe('true');
 });
 
+it.each([320, 1100])('keeps every theme card and its label in place on rejection at %i px', async width => {
+  await page.viewport(width, 800); writeStoredLanguagePreference('zh-CN');
+  const host = document.createElement('div'); document.body.append(host);
+  let finish!: (accepted: boolean) => void;
+  const result = new Promise<boolean>(resolve => { finish = resolve; });
+  dispose = render(() => <I18nProvider><FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}>
+    <EnvAppThemePicker onSourceChange={() => false} onShellThemeChange={() => result} />
+  </FloeProvider></I18nProvider>, host);
+  await document.fonts.ready;
+  const cards = () => [...host.querySelectorAll<HTMLButtonElement>('[data-theme-preset]')].map(node => [node.textContent, node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]);
+  const initial = cards();
+  const target = host.querySelector<HTMLButtonElement>('[data-theme-preset=nord]')!;
+  target.focus(); target.click();
+  await expect.poll(() => target.hasAttribute('data-progress')).toBe(true);
+  expect(cards()).toEqual(initial);
+  expect(getComputedStyle(target).cursor).toBe('pointer');
+  finish(false);
+  const alert = host.querySelector<HTMLElement>('[role=alert]')!;
+  await expect.poll(() => alert.textContent).toBeTruthy();
+  expect(alert.closest('[role=radio]')).toBeNull();
+  expect(getComputedStyle(alert).position).toBe('absolute');
+  expect(alert.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+  expect(cards()).toEqual(initial);
+  expect(document.activeElement).toBe(target);
+  expect(target.getAttribute('aria-checked')).toBe('false');
+});
+
 it('paints feedback, retains drafts and completes the accepted preference after the category hides', async () => {
   await page.viewport(1100, 800);
   const host = document.createElement('div'); document.body.appendChild(host);

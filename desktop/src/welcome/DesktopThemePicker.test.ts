@@ -146,7 +146,7 @@ describe('DesktopThemePicker', () => {
     expect(pickerSource).not.toContain('selectSource(mode)');
   });
 
-  it('surfaces bridge failures inline without inventing a successful local selection', () => {
+  it('announces bridge failures without inventing a successful local selection', () => {
     const pickerSource = readPickerSource();
 
     expect(pickerSource).toContain("props.i18n.t(translationKey('shell.themePicker.changeFailed'))");
@@ -154,7 +154,7 @@ describe('DesktopThemePicker', () => {
     expect(pickerSource).toContain('if (result.shellThemes[mode] !== preset.name)');
     expect((pickerSource.match(/showUpdateFailure\(\);/gu) ?? []).length).toBe(2);
     expect((pickerSource.match(/showUpdateFailure\(error\);/gu) ?? []).length).toBe(2);
-    expect(pickerSource).toContain('error={error()}');
+    expect(pickerSource).not.toContain('error={error()}');
     expect(pickerSource).not.toContain('setThemeSnapshot');
   });
 

@@ -149,9 +149,10 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
             } };
         })()}
         modeLabel={i18n.t('shell.themePicker.modeLabel')} presets={presets()} selectedPreset={selectedPresetName()} presetLabel={preset => presetLabel(i18n, preset)}
-        presetsLabel={i18n.t('shell.themePicker.themesLabel')} pending={pending()} pendingLabel={i18n.t('shell.themePicker.switching')} error={error()}
+        presetsLabel={i18n.t('shell.themePicker.themesLabel')} pending={pending()} pendingLabel={i18n.t('shell.themePicker.switching')}
         onModeChange={value => void selectSource(value as ThemeType)} onPresetChange={preset => void selectPreset(preset)} />
       </ThemeCardGallery>
+      <span class="sr-only" role="alert" aria-atomic="true">{error()}</span>
     </div>
     </SettingsSection>
   );
