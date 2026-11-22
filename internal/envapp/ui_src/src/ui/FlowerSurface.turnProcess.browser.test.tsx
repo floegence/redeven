@@ -1406,10 +1406,17 @@ describe('completed turn process disclosure', () => {
     const worked = copy.chat.turnProcess.completed + ' · ' + copy.chat.turnProcess.total(`${copy.chat.turnProcess.minute(2)} ${copy.chat.turnProcess.second(38)}`);
     expect(button.textContent).toBe(worked + ' · ' + copy.chat.turnProcess.subtaskUpdates(11));
     expect(button.getAttribute('aria-label')).toContain(copy.chat.turnProcess.expand);
+    const chevron = button.querySelector<SVGSVGElement>('.flower-turn-summary-chevron')!;
+    const iconWidth = chevron.getBoundingClientRect().width;
     button.click();
     await waitFor(() => button.getAttribute('aria-expanded') === 'true');
     expect(button.getAttribute('aria-label')).toContain(copy.chat.turnProcess.collapse);
     expect(button.parentElement?.children).toHaveLength(1);
+    const rotation = chevron.getAnimations({ subtree: true }).find(effect => effect instanceof CSSTransition && effect.transitionProperty === 'transform');
+    expect(rotation).toBeDefined();
+    rotation!.pause();
+    rotation!.currentTime = Number(rotation!.effect!.getTiming().duration) / 2;
+    expect(chevron.getBoundingClientRect().width).toBe(iconWidth);
     expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
     expect(root.textContent).not.toContain('flowerSurface.chat.turnProcess');
   });

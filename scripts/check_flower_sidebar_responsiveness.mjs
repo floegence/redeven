@@ -66,7 +66,7 @@ await session.run(async () => {
   await session.defer('sidebar fixture server', () => new Promise(resolve => server.close(resolve)));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   await session.port(server.address().port);
-  const app = await session.launchElectron(_electron, { executablePath: requireDesktop('electron'),
+  const app = await session.launchElectron(_electron, { chromiumSandbox: true, executablePath: requireDesktop('electron'),
     args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs')],
     env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'),
       FLOWER_PERF_URL: 'http://127.0.0.1:' + server.address().port },

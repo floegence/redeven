@@ -103,6 +103,8 @@ await session.run(async () => {
   assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'Flower');
   await app.evaluate(({ clipboard }) => clipboard.writeText('Native paste'));
   await page.evaluate(() => { window.contextPasteCount = 0; document.querySelector('.flower-composer textarea').addEventListener('paste', () => window.contextPasteCount++); });
+  await composer.click({ button: 'right', position: { x: 18, y: 12 } });
+  assert.equal((await readMenu()).openings, first.openings + 1);
   await invoke('paste');
   await page.waitForFunction(() => document.querySelector('.flower-composer textarea').value === 'Native paste native clipboard');
   assert.equal(await page.evaluate(() => window.contextPasteCount), 1, 'Native menu paste reaches the existing composer paste handler');
