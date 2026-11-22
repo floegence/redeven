@@ -108,6 +108,32 @@ function browserMotionPlatform(): FlowerActivityDisclosureMotionPlatform {
   };
 }
 
+const browserPlatform = browserMotionPlatform();
+type OpeningMeasure = () => (() => void) | undefined;
+const openingFrames = new WeakMap<FlowerActivityDisclosureMotionPlatform, { handle: number; reads: Set<OpeningMeasure> }>();
+
+function scheduleOpeningRead(platform: FlowerActivityDisclosureMotionPlatform, read: OpeningMeasure) {
+  let frame = openingFrames.get(platform);
+  if (!frame) {
+    const reads = new Set<OpeningMeasure>();
+    const handle = platform.requestAnimationFrame(() => {
+      openingFrames.delete(platform);
+      const writes = Array.from(reads, measure => measure());
+      for (const write of writes) write?.();
+    });
+    frame = { handle, reads };
+    openingFrames.set(platform, frame);
+  }
+  frame.reads.add(read);
+  return () => {
+    frame.reads.delete(read);
+    if (!frame.reads.size && openingFrames.get(platform) === frame) {
+      platform.cancelAnimationFrame(frame.handle);
+      openingFrames.delete(platform);
+    }
+  };
+}
+
 export function createFlowerActivityDisclosureMotion(
   open: Accessor<boolean>,
   options: FlowerActivityDisclosureMotionOptions = {},
@@ -115,21 +141,21 @@ export function createFlowerActivityDisclosureMotion(
   const reducedMotion = options.reducedMotion ?? prefersReducedMotion;
   const openDurationMs = Math.max(0, options.openDurationMs ?? FLOWER_ACTIVITY_OPEN_DURATION_MS);
   const closeDurationMs = Math.max(0, options.closeDurationMs ?? FLOWER_ACTIVITY_CLOSE_DURATION_MS);
-  const platform = options.platform ?? browserMotionPlatform();
+  const platform = options.platform ?? browserPlatform;
   const [mounted, setMounted] = createSignal(options.initialOpen ?? false);
   const [state, setState] = createSignal<FlowerActivityDisclosureState>(options.initialOpen ? 'open' : 'closed');
   const [height, setHeight] = createSignal(options.initialOpen ? 'auto' : '0px');
   let viewport: HTMLDivElement | undefined;
   let content: HTMLDivElement | undefined;
   let disconnectResize: (() => void) | undefined;
-  let measureFrame: number | undefined;
+  let cancelMeasure: (() => void) | undefined;
   let animation: FlowerActivityDisclosureAnimation | undefined;
   let openingDeadline = 0;
   let openingStart: FlowerActivityDisclosurePresentation | undefined;
 
   const stopMeasuring = () => {
-    if (measureFrame !== undefined) platform.cancelAnimationFrame(measureFrame);
-    measureFrame = undefined;
+    cancelMeasure?.();
+    cancelMeasure = undefined;
     disconnectResize?.();
     disconnectResize = undefined;
   };
@@ -172,18 +198,22 @@ export function createFlowerActivityDisclosureMotion(
     }, () => undefined);
   };
   const scheduleOpeningMeasure = () => {
-    if (measureFrame !== undefined || state() !== 'opening') return;
-    measureFrame = platform.requestAnimationFrame(() => {
-      measureFrame = undefined;
-      if (!open() || !content || state() !== 'opening') return;
+    if (cancelMeasure || state() !== 'opening') return;
+    const cancel = scheduleOpeningRead(platform, () => {
+      if (!open() || !content || state() !== 'opening') { cancelMeasure = undefined; return; }
       const nextHeight = Math.max(0, content.getBoundingClientRect().height);
-      if (animation && Math.abs(nextHeight - Number.parseFloat(height())) <= 0.5) return;
+      if (animation && Math.abs(nextHeight - Number.parseFloat(height())) <= 0.5) { cancelMeasure = undefined; return; }
       const start = openingStart ?? presentation();
       openingStart = undefined;
       // Retargeting consumes the remaining time of this interaction. Streaming
       // content cannot extend the deadline or animate a settled open panel.
-      animate(start, nextHeight, Math.max(0, openingDeadline - platform.now()), false);
+      return () => {
+        if (cancelMeasure !== cancel) return;
+        cancelMeasure = undefined;
+        animate(start, nextHeight, Math.max(0, openingDeadline - platform.now()), false);
+      };
     });
+    cancelMeasure = cancel;
   };
   const observeOpening = () => {
     disconnectResize?.();

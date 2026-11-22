@@ -213,7 +213,7 @@ type MotionHarness = Readonly<{
   platform: ReturnType<typeof createMotionPlatformHarness>;
 }>;
 
-function createMotionHarness(initialOpen = false, initialReducedMotion = false, options: FlowerActivityDisclosureMotionOptions = {}): MotionHarness {
+function createMotionHarness(initialOpen = false, initialReducedMotion = false, options: FlowerActivityDisclosureMotionOptions = {}, platform = createMotionPlatformHarness()): MotionHarness {
   const [open, setOpen] = createSignal(initialOpen);
   const [reducedMotion, setReducedMotion] = createSignal(initialReducedMotion);
   const viewport = document.createElement('div');
@@ -221,7 +221,6 @@ function createMotionHarness(initialOpen = false, initialReducedMotion = false, 
   viewport.appendChild(content);
   document.body.appendChild(viewport);
   let contentHeight = 120;
-  const platform = createMotionPlatformHarness();
   let dispose: () => void = () => undefined;
   let motion!: FlowerActivityDisclosureMotion;
 
@@ -262,6 +261,26 @@ function createMotionHarness(initialOpen = false, initialReducedMotion = false, 
 }
 
 describe('createFlowerActivityDisclosureMotion', () => {
+  it('measures all opening rows before writing any heights in the same frame', () => {
+    const platform = createMotionPlatformHarness();
+    const rows = Array.from({ length: 24 }, () => createMotionHarness(false, false, {}, platform));
+    const writesBeforeMeasurement: number[] = [];
+    try {
+      for (const row of rows) {
+        const measure = row.content.getBoundingClientRect;
+        row.content.getBoundingClientRect = () => {
+          writesBeforeMeasurement.push(platform.animations.length);
+          return measure();
+        };
+        row.setOpen(true);
+      }
+      rows[0].dispose();
+      while (platform.pendingFrames()) platform.flushFrame();
+      expect(writesBeforeMeasurement).toEqual(Array(rows.length - 1).fill(0));
+      expect(platform.animations).toHaveLength(rows.length - 1);
+    } finally { for (const row of rows.slice(1)) row.dispose(); }
+  });
+
   it('uses the calm motion timing contract', () => {
     expect(FLOWER_ACTIVITY_OPEN_DURATION_MS).toBe(180);
     expect(FLOWER_ACTIVITY_CLOSE_DURATION_MS).toBe(140);
