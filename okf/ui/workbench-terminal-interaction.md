@@ -25,6 +25,8 @@ Published HistoryScrollbar owns capture, frame-coalesced navigation, minimum thu
 
 Accepted text/paste/pressed or repeated keys return live through Floeterm input-follow by default; release-only, preedit, selection/copy, modifiers/background output do not. Persisted terminal:follow_input can disable it across Activity/Workbench/container surfaces. Return clears search/errors/stale retry/trace; old replies cannot restore browsing.
 
+Wheel and touch scrolling follow the current VT mode, not the group launcher. The live controller sends bounded wheel intents only when Floeterm advertises application scrolling. Other primary-screen views and historical projections browse local history; an unsupported alternate screen sends no input. Scrolling never transfers control. Hide the terminal history counter while the application owns scrolling.
+
 Settings separate new-session Runtime defaults from explicit current-session apply. Blank uses native defaults; zero grants no history budget. Rows and bytes (MiB display) jointly constrain page-granular storage, excluding live screen; neither means character count/screen dimensions. Only admins save defaults. Current-session apply needs interaction permission and confirmation for irreversible pruning; process/live screen/canonical geometry remain.
 
 Fence reads/confirmation to selected session. Late defaults save refreshes visible defaults after selection changes. Unknown mutation blocks changes until explicit read-only reload, never replay. Old runtimes show unavailable; all shipped locales cover labels/feedback/confirmation.

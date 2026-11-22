@@ -1360,7 +1360,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return true;
   };
 
-  const [historyRowsBySession, setHistoryRowsBySession] = createSignal<Readonly<Record<string, number>>>({});
+  const [historyRowsBySession, setHistoryRowsBySession] = createSignal<Readonly<Record<string, number | 'application'>>>({});
 
   const viewportRegistry = new Map<string, SemanticTerminalViewportHandle>();
   const surfaceRegistry = new Map<string, HTMLDivElement>();
@@ -1982,8 +1982,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const handleHistorySummary = (
     id: string,
     summary: Readonly<{ totalRows: number; screenStartOffset: number }>,
+    applicationScroll: boolean,
   ) => {
-    const totalRows = Math.max(0, Math.floor(Number(summary.screenStartOffset) || 0));
+    const totalRows = applicationScroll ? 'application' : Math.max(0, Math.floor(Number(summary.screenStartOffset) || 0));
     setHistoryRowsBySession((current) => (
       current[id] === totalRows ? current : { ...current, [id]: totalRows }
     ));
@@ -3791,31 +3792,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return Math.max(MOBILE_TERMINAL_TOUCH_SCROLL_MIN_LINE_HEIGHT_PX, height / rows);
   };
 
-  const applyTerminalTouchScrollLines = (
-    sessionId: string,
-    viewport: SemanticTerminalViewportHandle,
-    lineDelta: number,
-  ): boolean => {
-    if (lineDelta === 0) return false;
-
-    const target = resolveTerminalTouchScrollTarget(viewport);
-    if (!target) return false;
-
-    if (target.isAlternateScreen?.()) {
-      const sequence = (lineDelta > 0 ? '\x1B[B' : '\x1B[A').repeat(Math.abs(lineDelta));
-      if (!sequence) return false;
-
-      target.sendAlternateScreenInput(sequence);
-      return true;
-    }
-
-    if ((target.getScrollbackLength?.() ?? 0) <= 0) return false;
-    if (typeof target.scrollLines !== 'function') return false;
-
-    target.scrollLines(lineDelta);
-    return true;
-  };
-
   const recordMobileKeyboardHistory = (sessionId: string, command: string) => {
     setMobileKeyboardHistoryBySession((prev) => {
       const current = prev[sessionId] ?? [];
@@ -3963,7 +3939,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       const wholeLineDelta = rawLineDelta > 0 ? Math.floor(rawLineDelta) : Math.ceil(rawLineDelta);
       if (wholeLineDelta === 0) return;
 
-      if (!applyTerminalTouchScrollLines(sid, viewport, wholeLineDelta)) {
+      if (!resolveTerminalTouchScrollTarget(viewport)?.scrollLines(wholeLineDelta, event)) {
         accumulatedPx = 0;
         return;
       }
@@ -5552,9 +5528,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                   <span
                     data-terminal-history-rows={activeHistoryRows() === null ? '' : String(activeHistoryRows())}
                     class="terminal-shared-geometry-history ml-auto shrink-0"
-                    classList={{ hidden: useMobileRecoveryStatusBar() || !activeDisplaySessionId() }}
+                    classList={{ hidden: activeHistoryRows() === 'application' || useMobileRecoveryStatusBar() || !activeDisplaySessionId() }}
                   >
-                    {i18n.t('terminal.statusHistory')}: {activeHistoryRows() === null ? '-' : activeHistoryRows()}
+                    <Show when={activeHistoryRows() !== 'application'}>
+                      {i18n.t('terminal.statusHistory')}: {activeHistoryRows() ?? '-'}
+                    </Show>
                   </span>
                   <Show when={activeRuntimeStatus().state === 'degraded' || activeRuntimeStatus().state === 'blocking'}>
                     <div

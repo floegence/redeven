@@ -6,6 +6,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { terminalSettingsResource } from '../services/terminalSettingsTargets';
+import { personalUIFixture } from '../../test/personalUIFixture';
 
 const layoutState = vi.hoisted(() => ({ mobile: false, active: (() => true) as () => boolean }));
 const protocolState = vi.hoisted(() => ({
@@ -800,6 +801,22 @@ describe('TerminalPanel loading continuity', () => {
     expect(host.querySelector('[data-terminal-runtime-session="steady-a"]')).toBe(original);
   });
 
+  it('hides only the history count while an application owns scrolling and restores it for the shell', async () => {
+    const host = renderCreateFlow(vi.fn(async () => createdSession()));
+    await vi.waitFor(() => expect(runtimeState.propsBySession.has('created-session')).toBe(true));
+    const runtime = runtimeState.propsBySession.get('created-session');
+    runtime.onInteractive('created-session');
+    const bar = host.querySelector<HTMLElement>('[data-testid="terminal-status-bar"]')!;
+    const count = bar.querySelector<HTMLElement>('[data-terminal-history-rows]')!;
+    const summary = { revision: 1, totalRows: 100, screenStartOffset: 75 };
+    runtime.onHistorySummary('created-session', summary, true);
+    expect(getComputedStyle(count).display).toBe('none');
+    expect(bar.innerText).toContain('Session:');
+    runtime.onHistorySummary('created-session', summary, false);
+    expect(getComputedStyle(count).display).not.toBe('none');
+    expect(count.innerText).toContain('75');
+  });
+
   it('keeps headers, dividers and buttons within the selected terminal palette across shell themes', async () => {
     let sequence = 0;
     const host = renderCreateFlow(vi.fn(async () => createdSession('palette-' + ++sequence)));
@@ -811,17 +828,18 @@ describe('TerminalPanel loading continuity', () => {
     const preferences = useTerminalPreferences();
     const originalTheme = preferences.userTheme();
     const htmlClass = document.documentElement.className;
+    const appearance = await personalUIFixture('terminal-panel-palette');
     try {
       const doc = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
       doc.colors = {...doc.colors, foreground:'#849ec2', brightRed:'#bb4149'};
       const originalNode = host.querySelector('[data-terminal-runtime-session="palette-1"]');
-      installTerminalTheme(doc);
+      await installTerminalTheme(doc);
       expect(runtimeState.propsBySession.get('palette-1').themeColors()).toEqual(doc.colors);
       expect(runtimeState.propsBySession.get('palette-2').themeColors()).toEqual(doc.colors);
       expect(host.querySelector('[data-terminal-runtime-session="palette-1"]')).toBe(originalNode);
       for (const terminalTheme of ['light', 'dark', 'solarizedDark'] as const) {
         document.documentElement.className = terminalTheme === 'light' ? 'dark' : 'light';
-        preferences.setUserTheme(terminalTheme);
+        await preferences.setUserTheme(terminalTheme);
         const area = host.querySelector<HTMLElement>('[data-terminal-work-area]')!;
         const colors = runtimeState.propsBySession.get('palette-1').themeColors();
         expect(area.style.getPropertyValue('--background')).toBe(colors.background);
@@ -848,7 +866,7 @@ describe('TerminalPanel loading continuity', () => {
         target.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
         expect(host.querySelector('[data-floe-split-drop]')).toBeNull();
       }
-    } finally { preferences.setUserTheme(originalTheme); document.documentElement.className = htmlClass; }
+    } finally { await preferences.setUserTheme(originalTheme); appearance.dispose(); document.documentElement.className = htmlClass; }
   });
 
   it('captures the active displayed screen for page references and right-click Ask Flower without reading scrollback', async () => {
@@ -866,8 +884,7 @@ describe('TerminalPanel loading continuity', () => {
       readBufferLine, getVisibleScreenText: () => screen,
       getSelectionText: () => selection, hasSelection: () => Boolean(selection),
       copySelection: vi.fn(async () => ({ copied: false, reason: 'empty_selection', source: 'command' } as const)),
-      getTouchScrollRuntime: () => ({ isAlternateScreen: () => false, getScrollbackLength: () => 976,
-        scrollLines: vi.fn(), sendAlternateScreenInput: vi.fn() }),
+      getTouchScrollRuntime: () => ({ scrollLines: vi.fn(() => true) }),
       setSearchResultsCallback: vi.fn(), clearSearch: vi.fn(), findNext: vi.fn(), findPrevious: vi.fn(),
       getPresentation: () => null,
     };

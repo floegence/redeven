@@ -13,6 +13,7 @@ import {
   getThemeColors,
   HistorySearchController,
   HistoryViewportController,
+  WheelRouter,
   HistoryScrollbar,
   presentationAdvances,
   RendererSurface,
@@ -190,6 +191,7 @@ export type TerminalSessionRuntimeProps = Readonly<{
   onHistorySummary?: (
     sessionId: string,
     summary: Readonly<{ revision: number; totalRows: number; screenStartOffset: number }>,
+    applicationScroll: boolean,
   ) => void;
   onPendingOutputReset?: (sessionId: string, opts?: { preserveUnread?: boolean }) => void;
   onSurfaceClick?: (event: MouseEvent) => void;
@@ -245,6 +247,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   let inputElement: HTMLTextAreaElement | null = null;
   let renderer: RendererSurface | null = null;
   let historyController: HistoryViewportController | null = null;
+  const wheelRouter = new WheelRouter();
   let historyScrollbar: HistoryScrollbar | null = null;
   let historyTrack: HTMLDivElement | undefined;
   let historyThumb: HTMLDivElement | undefined;
@@ -414,6 +417,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   };
 
   const resetController = () => {
+    wheelRouter.reset();
     controllerEpoch = 0;
     isController = false;
     setControllerRevision((value) => value + 1);
@@ -1023,13 +1027,13 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     hasSelection: () => renderer?.hasSelection() ?? false,
     copySelection: (source) => copySelection(source) as Promise<SemanticTerminalCopyResult>,
     getTouchScrollRuntime: () => ({
-      isAlternateScreen: () => latestPresentation?.frame.bufferKind === 'alternate',
-      getScrollbackLength: () => latestPresentation?.frame.history.screenStartOffset ?? 0,
-      scrollLines: (lines) => {
-        if (lines === 0) return;
+      scrollLines: (lines, point) => {
+        const route = routeWheel(lines, 1, point, 0);
+        if (route === 'application') return true;
+        if (route !== 'history' || (!historyProjected() && !latestPresentation?.frame.history.screenStartOffset)) return false;
         scrollHistoryByRows(lines);
+        return true;
       },
-      sendAlternateScreenInput: sendInput,
     }),
     setSearchResultsCallback: (callback) => {
       searchCallback = callback;
@@ -1109,7 +1113,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       attachGeneration: runtimeAttachGeneration,
       coveredThroughSequence: presentation.sequence,
     });
-    props.onHistorySummary?.(sessionId, presentation.frame.history);
+    props.onHistorySummary?.(sessionId, presentation.frame.history, Boolean(presentation.frame.wheelGeneration));
     if ((presentation.state.bell ?? 0) > lastBell) props.onBell?.(sessionId);
     lastBell = presentation.state.bell ?? lastBell;
     props.onInteractive?.(sessionId);
@@ -1300,7 +1304,10 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     const active = props.active() && props.viewActive();
     historyController?.setVisible((props.visible?.() ?? props.active()) && props.viewVisible());
     if (active) inputBridge?.syncGeometry();
-    if (!active || !props.connected()) renderer?.setPreeditText('');
+    if (!active || !props.connected()) {
+      wheelRouter.reset();
+      renderer?.setPreeditText('');
+    }
   });
 
   createEffect(() => {
@@ -1415,9 +1422,20 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     return true;
   };
 
+  function routeWheel(delta: number, mode: number, point: { clientX: number; clientY: number }, modifiers: number) {
+    if (!canvas || !delta) return 'none';
+    const writable = attached && isController && props.connected() && props.active() && props.viewActive();
+    return wheelRouter.route(latestPresentation?.frame, historyProjected(), writable ? controllerEpoch : 0,
+      canvas.getBoundingClientRect(), point, delta, mode, modifiers,
+      intent => { void props.transport.sendWheel?.(sessionId, intent).catch(() => undefined); });
+  }
+
   const handleHistoryWheel = (event: WheelEvent) => {
-    if (latestPresentation?.frame.bufferKind === 'alternate' || event.deltaY === 0) return;
+    const route = routeWheel(event.deltaY, event.deltaMode, event,
+      Number(event.shiftKey) | Number(event.ctrlKey) << 1 | Number(event.altKey) << 2 | Number(event.metaKey) << 3);
+    if (route === 'none') return;
     event.preventDefault();
+    if (route === 'application') return;
     resetSearch();
     const delta = event.deltaY;
     const deltaMode = event.deltaMode;

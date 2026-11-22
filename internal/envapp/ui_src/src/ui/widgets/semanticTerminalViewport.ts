@@ -20,10 +20,7 @@ export type SemanticTerminalCopyResult =
   | Readonly<{ copied: false; reason: 'empty_selection' | 'clipboard_unavailable'; source: 'shortcut' | 'command' }>;
 
 export type SemanticTerminalTouchScrollRuntime = Readonly<{
-  isAlternateScreen(): boolean;
-  getScrollbackLength(): number;
-  scrollLines(lines: number): void;
-  sendAlternateScreenInput(data: string): void;
+  scrollLines(lines: number, point: { clientX: number; clientY: number }): boolean;
 }>;
 
 export type SemanticTerminalSearchResult = Readonly<{

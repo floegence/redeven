@@ -159,6 +159,7 @@ function harness(options: Readonly<{
   let controllerEpoch = 1;
   let latestWidth = 80;
   const sendInput = vi.fn(async (_sessionId: string, _data: string) => undefined);
+  const sendWheel = vi.fn(async () => undefined);
   const sendInputIntent = vi.fn(async (_sessionId: string, _intent: TerminalKeyInputIntent) => undefined);
   const sendPaste = vi.fn(async (_sessionId: string, _data: string) => undefined);
   const interactInput = vi.fn(async (_sessionId: string, _cols: number, _rows: number, _data: string) => undefined);
@@ -250,6 +251,7 @@ function harness(options: Readonly<{
     resizeWithEffectiveGeometry,
     activate,
     sendInput,
+    sendWheel,
     sendInputIntent,
     sendPaste,
     interactInput,
@@ -370,6 +372,7 @@ function harness(options: Readonly<{
     activate,
     statuses,
     sendInput,
+    sendWheel,
     sendInputIntent,
     sendPaste,
     interactInput,
@@ -432,6 +435,25 @@ function recordFixedTerminalPerformanceMetric(
 
 describe('TerminalSessionRuntime semantic-only surface', () => {
   const mounted: Array<ReturnType<typeof harness>> = [];
+
+  it('routes desktop and touch scrolling only to the current live application controller', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    const live = presentation(1, 'application');
+    runtime.emitPresentation({ ...live, frame: { ...live.frame, bufferKind: 'alternate', wheelGeneration: 4 } });
+    await waitForHistoryAttachment(runtime);
+    const surface = runtime.root.querySelector<HTMLElement>('[data-terminal-semantic-surface]')!;
+    const wheel = () => surface.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -2, deltaMode: 1, altKey: true }));
+    wheel();
+    expect(runtime.sendWheel).toHaveBeenCalledWith(SESSION.id, expect.objectContaining({ generation: 4, controllerEpoch: 1, modifiers: 4, steps: -2 }));
+    expect(runtime.getViewport()?.getTouchScrollRuntime().scrollLines(3, { clientX: 60, clientY: 40 })).toBe(true);
+    expect(runtime.sendWheel).toHaveBeenLastCalledWith(SESSION.id, expect.objectContaining({ generation: 4, steps: 3, modifiers: 0 }));
+    runtime.emitController({ epoch: 2, isController: false, sessionId: SESSION.id });
+    wheel();
+    expect(runtime.sendWheel).toHaveBeenCalledTimes(2);
+    expect(runtime.activate).not.toHaveBeenCalled();
+    expect(runtime.sendInput).not.toHaveBeenCalled();
+  });
 
   afterEach(() => {
     for (const item of mounted.splice(0)) item.dispose();
@@ -1562,7 +1584,7 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.getViewport()?.getVisibleScreenText()).toContain('old-history-marker');
 
     const callsBeforeTouch = runtime.semanticHistory.mock.calls.length;
-    runtime.getViewport()?.getTouchScrollRuntime().scrollLines(3);
+    runtime.getViewport()?.getTouchScrollRuntime().scrollLines(3, { clientX: 20, clientY: 40 });
     await vi.waitFor(() => expect(runtime.semanticHistory.mock.calls.length).toBeGreaterThan(callsBeforeTouch));
     expect(runtime.getViewport()?.getPresentation()?.sequence).toBe(1);
   });
