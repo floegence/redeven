@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 )
 
 const maxComputerFrameBytes = 16 << 20
@@ -20,10 +21,11 @@ const maxComputerFrameBytes = 16 << 20
 type toolMediaStore struct {
 	directory string
 	writes    *toolMediaGate
+	checked   *atomic.Pointer[checkedImageSnapshot]
 }
 
 func newToolMediaStore(directory string) toolMediaStore {
-	return toolMediaStore{directory: directory, writes: newToolMediaGate()}
+	return toolMediaStore{directory: directory, writes: newToolMediaGate(), checked: new(atomic.Pointer[checkedImageSnapshot])}
 }
 
 func (s toolMediaStore) path(ref string) (string, error) {
@@ -84,7 +86,7 @@ func (s toolMediaStore) put(ctx context.Context, attachment TargetToolAttachment
 	if err != nil {
 		return err
 	}
-	if err := validateToolMedia(attachment, body); err != nil {
+	if _, err := s.validateToolMedia(attachment, body); err != nil {
 		return err
 	}
 	if _, err := os.Stat(destination); err == nil {
@@ -119,29 +121,35 @@ func (s toolMediaStore) put(ctx context.Context, attachment TargetToolAttachment
 }
 
 func (s toolMediaStore) read(ctx context.Context, ref string) ([]byte, error) {
+	body, _, err := s.readChecked(ctx, ref)
+	return body, err
+}
+
+func (s toolMediaStore) readChecked(ctx context.Context, ref string) ([]byte, *checkedImageSnapshot, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	path, err := s.path(ref)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer file.Close()
 	body, err := io.ReadAll(io.LimitReader(file, maxComputerFrameBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	attachment := toolMediaDescriptor(ref)
 	attachment.SizeBytes = int64(len(body))
-	if err := validateToolMedia(attachment, body); err != nil {
-		return nil, err
+	checked, err := s.validateToolMedia(attachment, body)
+	if err != nil {
+		return nil, nil, err
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return body, nil
+	return body, checked, nil
 }

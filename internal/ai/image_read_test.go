@@ -134,6 +134,52 @@ func TestImageReadRejectsDeniedUnsupportedCorruptAndOutOfScopeInputs(t *testing.
 	}
 }
 
+func TestImageSnapshotReadChecksFileBeforeReusingPixelValidation(t *testing.T) {
+	store := newToolMediaStore(t.TempDir())
+	attachment, _, body, err := imageSnapshot(imageReadFixture(t, "png"), "source")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.put(t.Context(), attachment, body); err != nil {
+		t.Fatal(err)
+	}
+	reopened := newToolMediaStore(store.directory)
+	if reopened.checked.Load() != nil {
+		t.Fatal("reopened store inherited pixel validation")
+	}
+	first, checked, err := reopened.readChecked(t.Context(), attachment.ResourceRef)
+	if err != nil || !bytes.Equal(first, body) || checked == nil || checked.width != 8 || checked.height != 6 {
+		t.Fatalf("cold read: %v %v", checked, err)
+	}
+	first[0] ^= 1
+	second, again, err := reopened.readChecked(t.Context(), attachment.ResourceRef)
+	if err != nil || !bytes.Equal(second, body) || again != checked {
+		t.Fatalf("repeated read: %v", err)
+	}
+	file, err := reopened.path(attachment.ResourceRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, first, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.read(t.Context(), attachment.ResourceRef); err == nil {
+		t.Fatal("changed bytes at verified path accepted")
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.read(t.Context(), attachment.ResourceRef); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing original: %v", err)
+	}
+	damaged := body[:len(body)-12]
+	hash := fmt.Sprintf("%x", sha256.Sum256(damaged))
+	invalid := TargetToolAttachment{ResourceRef: "image://" + hash + "/png", MIMEType: "image/png", SHA256: hash, SizeBytes: int64(len(damaged))}
+	if err := reopened.put(t.Context(), invalid, damaged); err == nil || reopened.checked.Load() != checked {
+		t.Fatalf("damaged pixels with matching descriptor: %v", err)
+	}
+}
+
 func TestImageReadUsesExplicitTargetWithoutLocalFallback(t *testing.T) {
 	workspace := t.TempDir()
 	if err := os.WriteFile(filepath.Join(workspace, "source.png"), imageReadFixture(t, "png"), 0600); err != nil {

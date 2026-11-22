@@ -46,26 +46,40 @@ func toolMediaDescriptor(ref string) TargetToolAttachment {
 	return out
 }
 
-func validateToolMedia(attachment TargetToolAttachment, body []byte) error {
+type checkedImageSnapshot struct {
+	ref           string
+	width, height int
+}
+
+func (s toolMediaStore) validateToolMedia(attachment TargetToolAttachment, body []byte) (*checkedImageSnapshot, error) {
 	if computerFrameResourcePattern.MatchString(attachment.ResourceRef) {
-		return validateComputerFrame(attachment, body)
+		return nil, validateComputerFrame(attachment, body)
 	}
 	expected := toolMediaDescriptor(attachment.ResourceRef)
 	if !imageSnapshotResourcePattern.MatchString(attachment.ResourceRef) || attachment.MIMEType != expected.MIMEType || attachment.SHA256 != expected.SHA256 || attachment.SizeBytes != int64(len(body)) {
-		return errors.New("invalid image snapshot descriptor")
+		return nil, errors.New("invalid image snapshot descriptor")
 	}
 	sum := sha256.Sum256(body)
 	if hex.EncodeToString(sum[:]) != attachment.SHA256 {
-		return errors.New("image snapshot content changed")
+		return nil, errors.New("image snapshot content changed")
 	}
-	_, format, _, err := decodeBoundedImage(body)
+	if s.checked != nil {
+		if prior := s.checked.Load(); prior != nil && prior.ref == attachment.ResourceRef {
+			return prior, nil
+		}
+	}
+	_, format, dimensions, err := decodeBoundedImage(body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if "image/"+format != expected.MIMEType {
-		return errors.New("image snapshot format changed")
+		return nil, errors.New("image snapshot format changed")
 	}
-	return nil
+	checked := &checkedImageSnapshot{ref: attachment.ResourceRef, width: dimensions.Width, height: dimensions.Height}
+	if s.checked != nil {
+		s.checked.Store(checked)
+	}
+	return checked, nil
 }
 
 func decodeBoundedImage(body []byte) (image.Image, string, image.Config, error) {

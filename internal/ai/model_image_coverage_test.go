@@ -211,7 +211,8 @@ func TestMCPImageExtractionPrecedesDisplayLimitAndRetainsCompletedEffect(t *test
 	saved := 0
 	r := &run{mcpManager: manager, host: runHostCapabilities{saveToolMedia: func(ctx context.Context, a TargetToolAttachment, b []byte) error {
 		saved++
-		return validateToolMedia(a, b)
+		_, err := (toolMediaStore{}).validateToolMedia(a, b)
+		return err
 	}}}
 	value, err := r.callMCPWithImages(t.Context(), manager.Tools()[0].Name, map[string]any{})
 	if err != nil {

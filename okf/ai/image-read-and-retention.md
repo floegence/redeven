@@ -34,6 +34,9 @@ images, not browsers, temporary servers or Base64 result JSON. One in-process me
   blocking selection or claiming that the model has seen pixels.
 - toolMediaStore retains immutable images in computer/keyframes across source
   changes, Retry, restart, Fork and compaction.
+- The image snapshot store rereads and hashes the file on every access. It can
+  reuse dimensions and full pixel validation for its last matching content
+  reference. Restart discards this in-memory result; it never proves membership.
 - Previews check ownership/canonical membership directly. Markdown images stay unchanged.
 
 ## Maintenance and interactive writes

@@ -57,7 +57,18 @@ func (s *Service) readCanonicalThreadImage(ctx context.Context, meta *session.Me
 	}
 	var body []byte
 	var expected string
-	if isToolMediaRef(attachment.ResourceRef) {
+	if imageSnapshotResourcePattern.MatchString(attachment.ResourceRef) {
+		body, checked, err := s.toolMedia.readChecked(ctx, attachment.ResourceRef)
+		if err != nil {
+			return canonicalImageSnapshot{}, err
+		}
+		descriptor := toolMediaDescriptor(attachment.ResourceRef)
+		if checked == nil || descriptor.MIMEType != attachment.MIMEType || int64(len(body)) != attachment.SizeBytes {
+			return canonicalImageSnapshot{}, errors.New("canonical image descriptor differs from verified snapshot")
+		}
+		return canonicalImageSnapshot{Attachment: attachment, Body: body, SHA256: descriptor.SHA256, Width: checked.width, Height: checked.height}, nil
+	}
+	if computerFrameResourcePattern.MatchString(attachment.ResourceRef) {
 		body, err = s.resolveToolMedia(ctx, attachment.ResourceRef)
 		expected = toolMediaDescriptor(attachment.ResourceRef).SHA256
 	} else {
