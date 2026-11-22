@@ -18,6 +18,7 @@ import (
 )
 
 type floretProviderAdapter struct {
+	images   modelImageMemo
 	base     ModelGateway
 	identity flprovider.Identity
 
@@ -661,7 +662,7 @@ func (p *floretProviderAdapter) floretMessagesToFlowerWithResolver(ctx context.C
 			if err := p.validateResolvedAttachment(part); err != nil {
 				return nil, err
 			}
-			part, notice, err := prepareModelImage(ctx, part)
+			part, notice, err := p.images.prepare(ctx, part)
 			if err != nil {
 				return nil, providerTransportFailure(err, p.providerType)
 			}

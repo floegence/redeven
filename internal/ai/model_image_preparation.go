@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"image"
 	"strings"
+	"sync/atomic"
 
 	flprovider "github.com/floegence/floret/v7/provider"
 )
@@ -60,7 +61,24 @@ func (e *modelImagePreparationError) ProviderRetryAdvice() flprovider.RetryAdvic
 	return flprovider.RetryAdvice{Category: flprovider.RetryPermanent}
 }
 
-func prepareModelImage(ctx context.Context, part ContentPart) (out ContentPart, notice string, resultErr error) {
+type preparedImageMemo struct {
+	source     [sha256.Size]byte
+	sourceMIME string
+	uri        string
+	mime       string
+	info       modelImageRepresentation
+	notice     string
+}
+
+type modelImageMemo struct {
+	last atomic.Pointer[preparedImageMemo]
+}
+
+func prepareModelImage(ctx context.Context, part ContentPart) (ContentPart, string, error) {
+	return (*modelImageMemo)(nil).prepare(ctx, part)
+}
+
+func (memo *modelImageMemo) prepare(ctx context.Context, part ContentPart) (out ContentPart, notice string, resultErr error) {
 	defer func() {
 		if resultErr != nil && !errors.Is(resultErr, context.Canceled) && !errors.Is(resultErr, context.DeadlineExceeded) {
 			resultErr = &modelImagePreparationError{cause: resultErr}
@@ -87,6 +105,19 @@ func prepareModelImage(ctx context.Context, part ContentPart) (out ContentPart, 
 		}
 		return part, "", nil
 	}
+	sourceMIME := part.MimeType
+	var digest [sha256.Size]byte
+	if memo != nil {
+		digest = sha256.Sum256(body)
+		if cached := memo.last.Load(); cached != nil && cached.source == digest && cached.sourceMIME == sourceMIME {
+			if err := ctx.Err(); err != nil {
+				return ContentPart{}, "", err
+			}
+			info := cached.info
+			part.FileURI, part.MimeType, part.ModelImage = cached.uri, cached.mime, &info
+			return part, cached.notice, nil
+		}
+	}
 	prepared, err := flprovider.PrepareModelImage(ctx, body, flprovider.ModelImageOptions{JPEGQuality: 85, MaxDimension: flowerModelImageMaxDimension, MaxSourceBytes: maxComputerFrameBytes, MaxPixels: 32 << 20})
 	if err != nil {
 		return ContentPart{}, "", err
@@ -98,6 +129,9 @@ func prepareModelImage(ctx context.Context, part ContentPart) (out ContentPart, 
 	part.FileURI = "data:" + prepared.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(prepared.Bytes)
 	part.ModelImage = &modelImageRepresentation{Policy: flowerModelImagePolicy, SHA256: prepared.SHA256, SourceSHA256: prepared.SourceSHA256, SourceWidth: prepared.SourceWidth, SourceHeight: prepared.SourceHeight, Width: prepared.Width, Height: prepared.Height, Orientation: prepared.Orientation}
 	notice = fmt.Sprintf("Model image: %dx%d; original: %dx%d; original_bytes=%d model_bytes=%d. Original-backed crops use original coordinates. Computer image handles use model_pixels; image_pixels and native/CSS coordinates retain their original units. Use an original-backed crop for fine text.", prepared.Width, prepared.Height, prepared.SourceWidth, prepared.SourceHeight, prepared.SourceBytes, len(prepared.Bytes))
+	if memo != nil && len(prepared.Bytes) <= maxComputerFrameBytes {
+		memo.last.Store(&preparedImageMemo{source: digest, sourceMIME: sourceMIME, uri: part.FileURI, mime: part.MimeType, info: *part.ModelImage, notice: notice})
+	}
 	return part, notice, nil
 }
 func detectedImageFormat(body []byte) string {

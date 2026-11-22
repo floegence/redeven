@@ -28,7 +28,10 @@ lifetimes; tool success does not prove delivery. Each controller holds one model
   through an original-backed crop. Preparation never fetches arbitrary URLs.
 - Preparation precedes estimation/freezing. Transport retries reuse exact bytes;
   Desktop RPC carries validated derived metadata to prevent lossy recompression.
-  Encoding revisions invalidate provider state. No durable derivative cache exists.
+  The run's provider adapter retains at most one bounded representation. Every
+  attachment occurrence still resolves independently; only freshly read bytes
+  with the same digest and MIME type reuse the conversion. Encoding revisions
+  invalidate provider state. No durable derivative cache exists.
 - Flower caps JSON/base64 at 32 MiB independently of tokens: product policy,
   not a provider limit. Remote DTOs share the cap; services own final rendering.
 - Media dimension/count/byte failures retain typed actual/limit/stage through

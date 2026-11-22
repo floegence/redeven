@@ -15,12 +15,60 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/session"
 )
+
+func TestModelImageMemoUsesAuthorizedBytesAndIsolatesResults(t *testing.T) {
+	_, _, original := screenshotPreparationFixture(t)
+	var memo modelImageMemo
+	first, notice, err := memo.prepare(t.Context(), original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := memo.last.Load()
+	if entry == nil || first.ModelImage == nil || notice == "" {
+		t.Fatal("expected a bounded prepared representation")
+	}
+	first.ModelImage.Policy = "changed by recipient"
+	original.Text = "second occurrence"
+	second, again, err := memo.prepare(t.Context(), original)
+	if err != nil || memo.last.Load() != entry || second.FileURI != first.FileURI || second.ModelImage.Policy != flowerModelImagePolicy || second.Text != original.Text || again != notice {
+		t.Fatalf("invalid reuse: error=%v", err)
+	}
+	bad := original
+	bad.MimeType = "image/jpeg"
+	bad.FileURI = strings.Replace(bad.FileURI, "image/png", "image/jpeg", 1)
+	if _, _, err := memo.prepare(t.Context(), bad); err == nil {
+		t.Fatal("matched source digest with different MIME")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, _, err := memo.prepare(ctx, original); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled hit: %v", err)
+	}
+	other := original
+	other.FileURI = testModelImageURI(t)
+	if _, _, err := memo.prepare(t.Context(), other); err != nil || memo.last.Load() == entry {
+		t.Fatalf("changed source did not replace the prior representation: %v", err)
+	}
+	var workers sync.WaitGroup
+	for _, input := range []ContentPart{original, other, original, other} {
+		workers.Go(func() {
+			result, _, err := memo.prepare(t.Context(), input)
+			if err != nil || result.ModelImage == nil || (result.FileURI == first.FileURI) != (input.FileURI == original.FileURI) {
+				t.Errorf("concurrent conversion returned the wrong image: %v", err)
+				return
+			}
+			result.ModelImage.Policy = "private to this recipient"
+		})
+	}
+	workers.Wait()
+}
 
 func screenshotPreparationFixture(t *testing.T) ([]byte, flprovider.Attachment, ContentPart) {
 	t.Helper()
@@ -52,7 +100,12 @@ func TestModelScreenshotPreparationAndOriginalRead(t *testing.T) {
 		t.Fatal("default image preparation differs", err)
 	}
 	adapter := &floretProviderAdapter{supportsImageInput: true, providerType: "deepseek", modelName: "deepseek-flash"}
-	resolver := func(context.Context, flprovider.Attachment) (ContentPart, error) { return part, nil }
+	resolutions := 0
+	var resolutionErr error
+	resolver := func(context.Context, flprovider.Attachment) (ContentPart, error) {
+		resolutions++
+		return part, resolutionErr
+	}
 	messages := []flprovider.Message{{Role: flprovider.RoleTool, ToolResult: &flprovider.ToolResult{CallID: "capture", ToolName: "computer_exec", Attachments: []flprovider.Attachment{a, a, a, a, a, a}}}}
 	mapped, err := adapter.floretMessagesToFlowerWithResolver(t.Context(), messages, resolver)
 	if err != nil {
@@ -67,8 +120,8 @@ func TestModelScreenshotPreparationAndOriginalRead(t *testing.T) {
 			}
 		}
 	}
-	if count != 6 {
-		t.Fatal("image lost", count)
+	if count != 6 || resolutions != 6 {
+		t.Fatalf("attachment occurrences=%d resolutions=%d", count, resolutions)
 	}
 	messages[0].ToolResult.ToolName = "image_read"
 	mapped, err = adapter.floretMessagesToFlowerWithResolver(t.Context(), messages, resolver)
@@ -79,6 +132,11 @@ func TestModelScreenshotPreparationAndOriginalRead(t *testing.T) {
 		if p.Type == "image" && p.FileURI == part.FileURI {
 			t.Fatal("image_read bypassed default preparation")
 		}
+	}
+	resolutionErr = errors.New("permission revoked")
+	mapped, err = adapter.floretMessagesToFlowerWithResolver(t.Context(), messages, resolver)
+	if !errors.Is(err, resolutionErr) || resolutions != 13 || mapped != nil {
+		t.Fatalf("revoked source resolution: resolutions=%d error=%v", resolutions, err)
 	}
 }
 func TestCanonicalCropPreservesOriginalPixelsAndAuthority(t *testing.T) {
