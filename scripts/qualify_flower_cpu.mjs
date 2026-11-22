@@ -73,6 +73,7 @@ if (process.argv.includes('--build')) {
   await session.run(async () => {
     const profile = output + '.profile';
     const application = await session.launchElectron(electron, {
+      chromiumSandbox: true,
       executablePath: desktopRequire('electron'),
       args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=flower-cpu'],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: profile, FLOWER_PERF_URL: url + '/?cpu=1&live-read-state&thread=' + (childDetail ? configured.parent_thread : configured.threads[0]) },

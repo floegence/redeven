@@ -266,7 +266,6 @@ import {
   threadSnapshotRevision,
   threadSettingsRevision,
   threadSummaryNeedsDetail,
-  type ThreadCache,
   type ThreadView,
   type ThreadObservation,
   type ThreadViewAcceptance,
