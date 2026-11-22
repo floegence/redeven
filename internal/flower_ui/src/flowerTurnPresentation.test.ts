@@ -172,6 +172,25 @@ describe('canonical turn process presentation', () => {
     expect(settled.groups.get('turn')?.processKeys).toEqual(['next']);
   });
 
+  it('reuses unchanged turn memberships across arrivals but respects replacement lists', () => {
+    const rows = Array.from({ length: 600 }, (_, index) => entry('part-' + index));
+    let reads = 0;
+    const membership = (ids: string[]) => new Proxy(ids, { get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+      return Reflect.get(target, key, receiver);
+    } });
+    const facts = turn({ intermediate_item_ids: membership(rows.slice(0, -1).map(row => row.key)), final_item_ids: membership([rows.at(-1)!.key]) });
+    const before = projectFlowerTurnProcess(rows, [facts]);
+    expect(before.groups.get('turn')?.processKeys).toHaveLength(599);
+    reads = 0;
+    const grown = [...rows, entry('new')];
+    const after = projectFlowerTurnProcess(grown, [{ ...facts }], [], before);
+    expect(reads).toBe(0);
+    expect(after.rows.has('new')).toBe(true);
+    const corrected = projectFlowerTurnProcess(grown, [{ ...facts, intermediate_item_ids: ['new', 'part-599'], final_item_ids: ['part-0'] }], [], after);
+    expect(corrected.groups.get('turn')?.processKeys).toEqual(['part-599', 'new']);
+  });
+
   it('retains the complete projection through content-only updates', () => {
     const facts = [turn()];
     const first = projectFlowerTurnProcess(entries, facts);
