@@ -4,6 +4,7 @@ import { DirectoryFavoriteButton } from '@floegence/floe-webapp-core/ui';
 import { Show, createUniqueId, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { cn, useFileBrowserDrag, useResizeObserver } from '@floegence/floe-webapp-core';
 import { Files as FilesIcon, Search, ArrowUp } from '@floegence/floe-webapp-core/icons';
+import { LocateFixed } from 'lucide-solid';
 import {
   FileBrowserDragPreview,
   FileBrowserProvider,
@@ -95,6 +96,7 @@ export interface FileBrowserWorkspaceProps {
 }
 
 interface FileWorkspaceHeaderProps {
+  onLocate: () => void;
   favoriteDisabled?: boolean;
   initializing?: boolean;
   showMobileSidebarButton?: boolean;
@@ -158,6 +160,9 @@ function FileWorkspaceHeader(props: FileWorkspaceHeaderProps) {
             </Button>
           </Show>
 
+          <Button size="icon" variant="ghost" class="size-8" {...REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS}
+            title={i18n.t('files.locateCurrentDirectory')} aria-label={i18n.t('files.locateCurrentDirectory')}
+            disabled={props.initializing} onClick={props.onLocate}><LocateFixed size={15} /></Button>
           <Button size="sm" variant="ghost" icon={ArrowUp} {...REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS} onClick={browser.navigateUp} disabled={props.initializing || !canNavigateUp()}>
             {i18n.t('files.up')}
           </Button>
@@ -310,6 +315,7 @@ function FileBrowserWorkspaceInner(props: Omit<FileBrowserWorkspaceProps, 'files
   let contentScrollEl: HTMLDivElement | null = null;
   let treeScrollEl: HTMLDivElement | null = null;
   const [treeViewport, setTreeViewport] = createSignal<HTMLDivElement>();
+  const [locatePath, setLocatePath] = createSignal<string>();
   let workspaceRootEl: HTMLDivElement | null = null;
   let filterInputEl: HTMLInputElement | null = null;
   let pathInputEl: HTMLInputElement | null = null;
@@ -479,11 +485,8 @@ function FileBrowserWorkspaceInner(props: Omit<FileBrowserWorkspaceProps, 'files
         />
       )}
       sidebarBody={(
-        <div class="flex h-full min-h-0 flex-col gap-1.5">
+        <div class="flex h-full min-h-0 flex-col gap-1">
           <Show when={(props.roots?.length ?? 0) > 0 || favoritePicker.directoryFavorites}>
-            <div class="flex min-h-[18px] items-center px-0.5 text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground/60">
-              {i18n.t('files.quickAccess')}
-            </div>
             <FileBrowserQuickAccess
               roots={props.roots}
               favorites={favoritePicker.directoryFavorites}
@@ -504,6 +507,7 @@ function FileBrowserWorkspaceInner(props: Omit<FileBrowserWorkspaceProps, 'files
             {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS}
             data-floe-reload-omit
             data-testid="file-tree-scroll-region"
+            role="region" aria-label={i18n.t('files.directoryTree')} tabindex={-1}
             class="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable] [-webkit-overflow-scrolling:touch] [touch-action:pan-x_pan-y_pinch-zoom]"
           >
             <Show when={!props.initializing}>
@@ -513,6 +517,7 @@ function FileBrowserWorkspaceInner(props: Omit<FileBrowserWorkspaceProps, 'files
                 sidebarOpen={props.open}
                 scrollContainer={() => treeScrollEl}
                 pendingNavigationPath={props.pendingNavigationPath}
+                locatePath={locatePath()} onLocated={() => setLocatePath(undefined)}
                 class="min-h-full min-w-full w-max"
               />
             </Show>
@@ -529,6 +534,11 @@ function FileBrowserWorkspaceInner(props: Omit<FileBrowserWorkspaceProps, 'files
           class={cn('flex h-full min-h-0 flex-col focus:outline-none', redevenSurfaceRoleClass('main'))}
         >
           <FileWorkspaceHeader
+            onLocate={() => {
+              if (navigation.overlay()) { if (!navigation.open()) navigation.toggle(); }
+              else if (props.open === false) props.onToggleSidebar?.();
+              setLocatePath(browser.currentPath());
+            }}
             favoriteDisabled={props.contentUnavailable}
             initializing={props.initializing}
             showMobileSidebarButton={navigation.overlay() || props.showMobileSidebarButton}

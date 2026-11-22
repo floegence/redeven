@@ -33,6 +33,16 @@ export function expectClearSelection(element: HTMLElement, context: string) {
   expect.soft(contrast(face, background(element.parentElement)), `${label} face`).toBeGreaterThanOrEqual(3);
 }
 
+export function expectClearTreeMarker(button: HTMLElement, context: string) {
+  const { rgba, mix, background, contrast } = selectionColors();
+  const row = button.parentElement!;
+  const face = background(row);
+  const marker = getComputedStyle(row, '::before');
+  expect(marker.width).toBe('3px');
+  expect.soft(contrast(mix(rgba(getComputedStyle(button).color), face), face), `${context} text`).toBeGreaterThanOrEqual(4.5);
+  expect.soft(contrast(mix(rgba(marker.backgroundColor), face), face), `${context} marker`).toBeGreaterThanOrEqual(3);
+}
+
 export function expectClearRadioSelection(element: HTMLElement, indicator: HTMLElement, context: string) {
   const { rgba, mix, background, contrast } = selectionColors();
   const face = background(element);

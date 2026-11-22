@@ -1,0 +1,87 @@
+.file-navigation-shortcuts {
+  container: file-navigation / inline-size;
+  max-height: min(18rem, 45%);
+  background-color: color-mix(in srgb, var(--sidebar) 65%, var(--background));
+  border-color: color-mix(in srgb, var(--sidebar-foreground) 25%, var(--sidebar));
+}
+
+.file-navigation-shortcuts:has(.file-navigation-roots) {
+  max-height: min(18rem, max(8.75rem, 45%));
+}
+
+.file-navigation-roots {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.file-navigation-roots:has(+ div) {
+  border-bottom: 1px solid var(--sidebar-border);
+  padding-bottom: 2px;
+}
+
+.file-navigation-roots:has(> :nth-child(3)) {
+  max-height: 4.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@container file-navigation (max-width: 11rem) {
+  .file-shortcut-button { gap: 2px; padding-inline: 3px; }
+}
+
+.file-favorite-label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.file-favorite-label [data-directory-favorite-parent] {
+  display: none;
+  font-size: 0.6875rem;
+  text-align: end;
+}
+
+.file-favorite-label[data-duplicate] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .82fr);
+  gap: 4px;
+}
+
+.file-favorite-label[data-duplicate] [data-directory-favorite-parent] { display: block; }
+
+@container file-navigation (min-width: 16.5rem) {
+  .file-favorite-label {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .82fr);
+    gap: 6px;
+  }
+  .file-favorite-label [data-directory-favorite-parent] { display: block; }
+}
+
+@container file-navigation (min-width: 20.5rem) {
+  .file-navigation-roots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .file-navigation-roots > :nth-child(even) { border-inline-start: 1px solid var(--sidebar-border); }
+}
+
+.file-tree-row { position: relative; }
+.file-tree-row[data-current]:not([data-drop-target]) {
+  background-color: color-mix(in srgb, var(--sidebar-primary) 18%, var(--sidebar));
+}
+.file-tree-row[data-current] [data-tree-row-path] { color: color-mix(in srgb, var(--sidebar-foreground) 75%, CanvasText); }
+.file-tree-row[data-current]::before {
+  content: '';
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sidebar-primary) 65%, var(--sidebar-foreground));
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .file-tree-row:not([data-current]) { transition: background-color 120ms ease-out; }
+}
+@media (forced-colors: active) {
+  .file-tree-row[data-current]::before { background: Highlight; forced-color-adjust: none; }
+}

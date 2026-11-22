@@ -29,14 +29,14 @@ const home = '/Users/test';
 beforeEach(() => { localStorage.removeItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY); favorites.paths = [longPath]; favorites.loading = false; favorites.error = undefined; favorites.onRefresh.mockClear(); });
 afterEach(() => { cleanups.splice(0).forEach(dispose => dispose()); document.body.replaceChildren(); document.documentElement.classList.remove('dark'); });
 async function settle() { await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); }
-function mountFiles(width = 240, scale = 1, height = 560, folderCount = 0, surfaceWidth = 1000) {
+function mountFiles(width = 240, scale = 1, height = 560, folderCount = 0, surfaceWidth = 1000, currentPath = longPath) {
   const host = document.createElement('div'); document.body.append(host);
   const navigate = vi.fn(); const menu = vi.fn();
   cleanups.push(render(() => <FloeConfigProvider><LayoutProvider>
     <div style={{ width: surfaceWidth + 'px', height: height + 'px', transform: 'scale(' + scale + ')', 'transform-origin': 'top left' }}>
       <FileBrowserWorkspace mode="files" onModeChange={() => {}}
         files={Array.from({ length: folderCount }, (_, index) => ({ id: 'folder-' + index, name: 'Folder-' + index, path: '/Folder-' + index, type: 'folder' as const }))}
-        currentPath={longPath} initialPath={longPath}
+        currentPath={currentPath} initialPath={currentPath}
         homePath={home} instanceId="favorite-locations" resetKey={0} width={width} open
         roots={[
           { id: 'home', kind: 'home', label: 'Home', pathAbs: home, permissions: { read: true, write: true }, system: true },
@@ -49,6 +49,31 @@ function mountFiles(width = 240, scale = 1, height = 560, folderCount = 0, surfa
 }
 
 describe('favorite directory locations', () => {
+  it.each([180, 240, 353, 520])('uses the actual %ipx sidebar width for roots and path context without adding a tree heading', async width => {
+    await page.viewport(1400, 720);
+    favorites.paths = [longPath, '/lab/assets', '/work/assets'];
+    document.documentElement.classList.toggle('dark', width === 180 || width === 520);
+    const { host } = mountFiles(width, 1, 600, 20, 1250, '/Folder-2'); await settle();
+    const section = host.querySelector<HTMLElement>('[data-filesystem-locations]')!;
+    const roots = [...section.querySelectorAll<HTMLElement>('[data-filesystem-root-id]')];
+    const saved = [...section.querySelectorAll<HTMLElement>('[data-directory-favorite-path]')];
+    expect(roots[0].offsetTop === roots[1].offsetTop).toBe(width >= 353);
+    for (const root of roots) {
+      const label = root.querySelector<HTMLElement>('[data-file-shortcut-label]')!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      expect(root.querySelector('button:last-child')!.getBoundingClientRect().height).toBe(32);
+    }
+    expect(saved[1].offsetTop - saved[0].offsetTop).toBe(32);
+    expect(saved[2].offsetTop - saved[1].offsetTop).toBe(32);
+    for (const [index, row] of saved.entries()) {
+      const parent = row.querySelector<HTMLElement>('[data-directory-favorite-parent]')!;
+      expect(getComputedStyle(parent).display !== 'none').toBe(index > 0 || width >= 353);
+      if (index === 0 && width >= 353) expect(parent.scrollWidth).toBeGreaterThan(parent.clientWidth);
+    }
+    const tree = host.querySelector<HTMLElement>('[data-testid="file-tree-scroll-region"]')!;
+    expect(tree.getBoundingClientRect().top - section.getBoundingClientRect().bottom).toBe(4);
+    await page.screenshot({ element: host.querySelector('aside')!, path: '../../../node_modules/.cache/directory-favorites/layout-' + width + '.png' });
+  });
   it.each([[240, 1], [180, 0.7]])('makes the whole shortcut row clickable except its separate menu at %ipx and scale %s', async (width, scale) => {
     await page.viewport(1100, 650);
     const { host, navigate, menu } = mountFiles(width, scale); await settle();
@@ -105,13 +130,11 @@ describe('favorite directory locations', () => {
     expect(favorite.closest('[data-testid="file-tree-scroll-region"]')).toBeNull();
     expect(favorite.getBoundingClientRect().top).toBeGreaterThanOrEqual(root.getBoundingClientRect().bottom);
     expect(Math.abs(favorite.getBoundingClientRect().height - root.getBoundingClientRect().height)).toBeLessThanOrEqual(scale);
-    expect([...favorite.querySelector('svg')!.querySelectorAll('path')].map(path => path.getAttribute('d')))
-      .toEqual([...root.querySelector('svg')!.querySelectorAll('path')].map(path => path.getAttribute('d')));
+    expect(favorite.querySelector('svg')!.innerHTML).not.toBe(root.querySelector('svg')!.innerHTML);
     const parent = favorite.querySelector<HTMLElement>('[data-directory-favorite-parent]')!;
     const name = favorite.querySelector<HTMLElement>('[data-directory-favorite-name]')!;
-    expect(parent.scrollWidth).toBeGreaterThan(parent.clientWidth);
-    expect(getComputedStyle(parent).textOverflow).toBe('ellipsis');
-    expect(name.textContent).toBe('/ExampleDrive');
+    expect(getComputedStyle(parent).display).toBe('none');
+    expect(name.textContent).toBe('ExampleDrive');
     expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
     expect(favorite.scrollWidth).toBeLessThanOrEqual(favorite.clientWidth);
     expect(name.getBoundingClientRect().height).toBeLessThan(favorite.getBoundingClientRect().height);
@@ -163,11 +186,12 @@ describe('favorite directory locations', () => {
     expect(document.activeElement).toBe(last);
     expect(viewport.scrollTop).toBeGreaterThan(0);
     expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1);
+    await userEvent.click(section.querySelector<HTMLButtonElement>('[data-filter-favorites]')!);
     await userEvent.fill(section.querySelector<HTMLInputElement>('input')!, 'Disk-19');
     expect(section.querySelectorAll('[data-directory-favorite-path]')).toHaveLength(1);
   });
 
-  it.each([[560, 1], [280, 1], [400, 0.7]])('keeps root rows and favorites in one viewport with independent wheel scrolling at height %i and scale %s', async (height, scale) => {
+  it.each([[560, 1], [280, 1], [400, 0.7]])('pins roots above independently scrolling favorites at height %i and scale %s', async (height, scale) => {
     await page.viewport(1100, 650);
     favorites.paths = Array.from({ length: 80 }, (_, index) => '/Volumes/Disk-' + index);
     const { host } = mountFiles(180, scale, height, 40); await settle();
@@ -177,7 +201,8 @@ describe('favorite directory locations', () => {
     const tree = host.querySelector<HTMLElement>(treeSelector)!;
     const section = host.querySelector<HTMLElement>('[data-filesystem-locations]')!;
     const bounds = section.getBoundingClientRect();
-    expect(bounds.height).toBeLessThanOrEqual(section.parentElement!.getBoundingClientRect().height * 0.45 + 1);
+    expect(bounds.height).toBeLessThanOrEqual(Math.max(140 * scale, section.parentElement!.getBoundingClientRect().height * 0.45) + 1);
+    expect(shortcuts.clientHeight).toBeGreaterThanOrEqual(32);
     expect(tree.clientHeight).toBeGreaterThan(shortcuts.clientHeight);
     expect(shortcuts.scrollHeight).toBeGreaterThan(shortcuts.clientHeight);
     expect(tree.scrollHeight).toBeGreaterThan(tree.clientHeight);
@@ -185,15 +210,15 @@ describe('favorite directory locations', () => {
       for (const [attribute, value] of Object.entries(REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS)) expect(viewport.getAttribute(attribute)).toBe(value);
     }
     const wheel = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; deltaY: number; preserveScroll?: boolean }) => Promise<{ before: number; after: number }> };
-    const root = shortcuts.querySelector<HTMLElement>('[data-filesystem-root-id="home"]')!;
+    const root = section.querySelector<HTMLElement>('[data-filesystem-root-id="home"]')!;
     const rootTop = root.getBoundingClientRect().top;
     const first = await wheel.wheelScrollRegion({ regionSelector: shortcutsSelector, deltaY: 240, preserveScroll: true });
-    expect(first.after).toBeGreaterThan(first.before);
-    expect(root.getBoundingClientRect().top).toBeLessThan(rootTop);
+    await expect.poll(() => shortcuts.scrollTop).toBeGreaterThan(first.before);
+    expect(root.getBoundingClientRect().top).toBe(rootTop);
     expect(tree.scrollTop).toBe(0);
     const shortcutOffset = shortcuts.scrollTop;
     const second = await wheel.wheelScrollRegion({ regionSelector: treeSelector, deltaY: 200, preserveScroll: true });
-    expect(second.after).toBeGreaterThan(second.before);
+    await expect.poll(() => tree.scrollTop).toBeGreaterThan(second.before);
     expect(shortcuts.scrollTop).toBe(shortcutOffset);
     expect(section.getBoundingClientRect().top).toBe(bounds.top);
     const treeOffset = tree.scrollTop;
@@ -224,9 +249,11 @@ describe('favorite directory locations', () => {
     expect(section.checkVisibility({ visibilityProperty: true })).toBe(true);
     const outer = host.querySelector<HTMLElement>('aside')!.firstElementChild!;
     expect(outer.scrollWidth).toBe(outer.clientWidth);
+    await userEvent.click(section.querySelector<HTMLButtonElement>('[data-filter-favorites]')!);
     const filter = section.querySelector<HTMLInputElement>('input')!;
+    expect(document.activeElement).toBe(filter);
     await userEvent.fill(filter, 'Computer');
-    expect(section.querySelectorAll('[data-file-shortcut-path]')).toHaveLength(1);
+    expect(section.querySelectorAll('[data-file-shortcut-path]')).toHaveLength(2);
     await userEvent.click(section.querySelector<HTMLButtonElement>('[aria-label="Computer"]')!);
     expect(navigate).toHaveBeenCalledWith('/');
     expect(filter.value).toBe('Computer');
@@ -261,7 +288,7 @@ it('owns shortcut wheel and keyboard navigation inside a scaled Workbench surfac
   const result = await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: 200 });
   expect(result.after).toBeGreaterThan(result.before);
   expect(state().viewport).toEqual(canvas);
-  const root = viewport.querySelector<HTMLButtonElement>('[aria-label="Computer"]')!;
+  const root = host.querySelector<HTMLButtonElement>('[aria-label="Computer"]')!;
   root.focus({ preventScroll: true }); root.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
   await settle();
   expect(document.activeElement?.getAttribute('aria-label')).toBe('/Volumes/Disk-79');
@@ -269,7 +296,7 @@ it('owns shortcut wheel and keyboard navigation inside a scaled Workbench surfac
   expect(state().viewport).toEqual(canvas);
 });
 
-it.each([240, 180])('fits the shared Git sidebar inside its published %ipx outer shell', async width => {
+it.each([240, 180])('fits the Git workbench in its existing shell with a %ipx rail', async width => {
   await page.viewport(1100, 650);
   const host = document.createElement('div'); document.body.append(host);
   host.style.cssText = 'width:1000px;height:500px';
@@ -277,7 +304,7 @@ it.each([240, 180])('fits the shared Git sidebar inside its published %ipx outer
     subview="changes" onSubviewChange={() => {}} currentPath="/workspace" width={width} open />
   </ProtocolProvider></NotificationProvider></LayoutProvider></FloeConfigProvider>, host));
   await settle();
-  const outer = host.querySelector<HTMLElement>('aside')!.firstElementChild!;
+  const outer = host.querySelector<HTMLElement>('[data-git-workspace]')!;
   expect(outer.scrollWidth).toBe(outer.clientWidth);
   expect(outer.scrollHeight).toBe(outer.clientHeight);
 });
@@ -293,7 +320,7 @@ it('shrinks short lists and holds the tree position while filtering, refreshing 
   await settle();
   const tree = host.querySelector<HTMLElement>('[data-following-tree]')!;
   const section = host.querySelector<HTMLElement>('section')!;
-  expect(section.clientHeight).toBeLessThan(50);
+  expect(section.clientHeight).toBeLessThan(70);
   const paths = Array.from({ length: 20 }, (_, index) => '/Volumes/Disk-' + index);
   setState({ paths, loading: false }); await settle();
   const top = tree.getBoundingClientRect().top;
@@ -303,6 +330,7 @@ it('shrinks short lists and holds the tree position while filtering, refreshing 
   expect(tree.getBoundingClientRect().top).toBeCloseTo(top, 1);
   const viewport = host.querySelector<HTMLElement>('[data-testid="file-shortcuts-scroll-region"]')!;
   viewport.scrollTop = 120;
+  await userEvent.click(section.querySelector<HTMLButtonElement>('[data-filter-favorites]')!);
   const filter = host.querySelector<HTMLInputElement>('input')!;
   await userEvent.fill(filter, 'Disk-19'); await settle();
   expect(tree.getBoundingClientRect().top).toBeCloseTo(top, 1);
@@ -320,7 +348,7 @@ it('shrinks short lists and holds the tree position while filtering, refreshing 
   expect(tree.clientHeight).toBeGreaterThan(section.clientHeight);
   setState({ paths: ['/short'], loading: false });
   await userEvent.keyboard('{Escape}'); await settle();
-  expect(section.clientHeight).toBeLessThan(50);
+  expect(section.clientHeight).toBeLessThan(70);
 });
 
 it('keeps root geometry stable while refreshing a successfully empty favorites list', async () => {
@@ -353,14 +381,15 @@ it('keeps translated quick access usable in every shipped locale at narrow width
     copy={{ ...filesystemPickerEnUS, selectedCount: count => String(count) }} onNavigate={() => {}} onContextMenu={() => {}} />
     </I18nProvider></FloeConfigProvider>, host));
   await settle();
+  await userEvent.click(host.querySelector<HTMLButtonElement>('[data-filter-favorites]')!);
   for (const locale of SUPPORTED_LOCALES) {
     await i18n!.setLocalePreference(locale); await settle();
     const section = host.querySelector<HTMLElement>('section')!;
     const filter = section.querySelector<HTMLInputElement>('input')!;
     expect(section.getAttribute('aria-label')).toBe(dictionaries[locale].files.quickAccess);
-    expect(filter.getAttribute('aria-label')).toBe(dictionaries[locale].files.filterLocations);
+    expect(filter.getAttribute('aria-label')).toBe(dictionaries[locale].files.filterFavorites);
     await userEvent.fill(filter, 'unmatched');
-    expect(section.querySelector('[role="status"]')?.textContent).toBe(dictionaries[locale].files.noMatchingLocations);
+    expect(section.querySelector('[role="status"]')?.textContent).toBe(dictionaries[locale].files.noMatchingFavorites);
     expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth);
     await userEvent.keyboard('{Escape}');
   }

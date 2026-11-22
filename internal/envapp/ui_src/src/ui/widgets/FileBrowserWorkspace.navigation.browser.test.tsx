@@ -5,12 +5,73 @@ import { batch, createSignal } from 'solid-js';
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { FileBrowserWorkspace } from './FileBrowserWorkspace';
+import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
+import { expectClearTreeMarker } from '../../styles/selectionContrast.test-support';
 
 const cleanups: (() => void)[] = [];
 const paint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 afterEach(() => { cleanups.splice(0).forEach((cleanup) => cleanup()); document.body.replaceChildren(); });
+
+it.each([1000, 640, 390])('reveals and focuses the exact current directory without navigating at %ipx', async width => {
+  await page.viewport(width === 390 ? 390 : 1280, 750);
+  const host = document.createElement('div'); document.body.append(host);
+  host.style.cssText = `width:${width}px;height:400px`;
+  const [open, setOpen] = createSignal(width !== 390);
+  const path = '/workspace/folder-39';
+  const [current, setCurrent] = createSignal(path);
+  const onNavigate = vi.fn();
+  cleanups.push(render(() => <FloeConfigProvider><LayoutProvider><FileBrowserWorkspace mode="files" onModeChange={() => {}}
+    files={[{ id: 'workspace', name: 'workspace', path: '/workspace', type: 'folder', children: Array.from({ length: 40 }, (_, index) => ({
+      id: String(index), name: 'folder-' + index, path: '/workspace/folder-' + index, type: 'folder' as const,
+    })) }]} currentPath={current()} initialPath={path} instanceId="locate-tree" resetKey={0} width={240} open={open()}
+    roots={[{ id: 'computer', pathAbs: '/', label: 'Computer', kind: 'computer', permissions: { read: true, write: true } }]}
+    onToggleSidebar={() => setOpen(value => !value)} onRootSelect={onNavigate} onNavigate={onNavigate} />
+  </LayoutProvider></FloeConfigProvider>, host));
+  await paint();
+  const locate = host.querySelector<HTMLButtonElement>('[aria-label="Locate current directory"]')!;
+  if (width === 1000) {
+    host.querySelector<HTMLButtonElement>('[data-tree-row-path="/workspace"]')!.parentElement!.querySelector<HTMLButtonElement>('[aria-expanded]')!.click();
+    expect(host.querySelector(`[data-tree-row-path="${path}"]`)).toBeNull();
+  }
+  onNavigate.mockClear();
+  await userEvent.click(locate);
+  await expect.poll(() => document.activeElement?.getAttribute('data-tree-row-path')).toBe(path);
+  const viewport = host.querySelector<HTMLElement>('[data-testid="file-tree-scroll-region"]')!;
+  expect(document.activeElement!.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1);
+  expect(onNavigate).not.toHaveBeenCalled();
+  if (width === 1000) {
+    setCurrent('/'); await paint();
+    await userEvent.click(locate);
+    await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Computer');
+  }
+});
+
+it('keeps the current folder text and marker legible in each published theme without requiring motion', async () => {
+  await page.viewport(1100, 750);
+  const host = document.createElement('div'); document.body.append(host);
+  host.style.cssText = 'width:900px;height:400px';
+  const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: string; forcedColors: string }) => Promise<void> };
+  cleanups.push(render(() => <FloeConfigProvider><LayoutProvider><FileBrowserWorkspace mode="files" onModeChange={() => {}}
+    files={[{ id: 'docs', path: '/docs', name: 'docs', type: 'folder' }]} currentPath="/docs" initialPath="/docs" resetKey={0} instanceId="theme-tree" />
+  </LayoutProvider></FloeConfigProvider>, host));
+  const html = document.documentElement;
+  try {
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce', forcedColors: 'none' });
+    const row = host.querySelector<HTMLElement>('[data-tree-row-path="/docs"]')!;
+    for (const preset of builtInShellThemePresets) {
+      html.dataset.floeShellTheme = preset.name;
+      html.classList.toggle('dark', preset.mode === 'dark');
+      html.classList.toggle('light', preset.mode === 'light');
+      expectClearTreeMarker(row, preset.name);
+      expect(getComputedStyle(row.parentElement!).transitionDuration).toBe('0s');
+    }
+  } finally {
+    delete html.dataset.floeShellTheme; html.classList.remove('dark', 'light');
+    await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' });
+  }
+});
 
 it('keeps tree typography stable and reveals a destination once across cache revalidation', async () => {
   await page.viewport(1280, 850);

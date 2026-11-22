@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, onCleanup } from 'solid-js';
+import { For, Show, createEffect, createMemo, onCleanup, untrack } from 'solid-js';
 import { cn, useFileBrowserDrag } from '@floegence/floe-webapp-core';
 import { ChevronRight } from '@floegence/floe-webapp-core/icons';
 import { FileItemIcon, createLongPressContextMenuHandlers, useFileBrowser, type FileItem } from '@floegence/floe-webapp-core/file-browser';
@@ -8,7 +8,7 @@ import { showDirectoryMenu, isMenuKey } from './fileBrowserDirectoryMenu';
 
 const TREE_ROW_BASE_PADDING = 8;
 const TREE_ROW_DEPTH_STEP = 12;
-const FILE_TREE_ROW_CLASS = 'group flex items-center rounded-md py-0.5 text-xs font-normal';
+const FILE_TREE_ROW_CLASS = 'file-tree-row group flex items-center rounded-md py-0.5 text-xs font-normal';
 const FILE_TREE_ITEM_CLASS = 'flex min-w-0 flex-1 items-center gap-1 rounded py-0.5 pl-1 pr-1.5 text-left text-xs';
 const treeRowPadding = (depth: number) => `${TREE_ROW_BASE_PADDING + depth * TREE_ROW_DEPTH_STEP}px`;
 
@@ -40,6 +40,8 @@ export interface FileBrowserSidebarTreeProps {
   sidebarOpen?: boolean;
   scrollContainer?: () => HTMLElement | null;
   pendingNavigationPath?: string;
+  locatePath?: string;
+  onLocated?: () => void;
   class?: string;
 }
 
@@ -120,9 +122,11 @@ function FileBrowserSidebarTreeRow(props: FileBrowserSidebarTreeRowProps) {
     <div class="flex flex-col">
       <div
         {...REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS}
+        data-current={isCurrent() || undefined}
+        data-drop-target={isDropTarget() || undefined}
         class={cn(
           FILE_TREE_ROW_CLASS,
-          isCurrent() ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'hover:bg-sidebar-accent/60',
+          !isCurrent() && 'hover:bg-sidebar-accent/60',
           isDropTarget() && canAcceptDrop() && 'bg-primary/15 outline outline-2 outline-primary/60 shadow-sm shadow-primary/10',
           isDropTarget() && !canAcceptDrop() && 'bg-error/10 outline outline-2 outline-dashed outline-error/50',
         )}
@@ -138,7 +142,7 @@ function FileBrowserSidebarTreeRow(props: FileBrowserSidebarTreeRowProps) {
             aria-expanded={isExpanded()}
             onClick={handleToggleExpand}
           >
-            <ChevronRight class={cn('h-3 w-3 opacity-50 transition-transform duration-150', isExpanded() && 'rotate-90')} />
+            <ChevronRight class={cn('h-3 w-3 opacity-50 motion-safe:transition-transform duration-150', isExpanded() && 'rotate-90')} />
           </button>
         </Show>
 
@@ -161,7 +165,7 @@ function FileBrowserSidebarTreeRow(props: FileBrowserSidebarTreeRowProps) {
           onPointerCancel={longPress.onPointerCancel}
         >
           <span class={cn('flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground', isCurrent() && 'text-sidebar-accent-foreground')}>
-            <Show when={hasChildren() && isExpanded()} fallback={<FileItemIcon size={14} item={props.item} class="h-3.5 w-3.5" />}>
+            <Show when={isCurrent() || hasChildren() && isExpanded()} fallback={<FileItemIcon size={14} item={props.item} class="h-3.5 w-3.5" />}>
               <FileItemIcon size={14} item={props.item} open class="h-3.5 w-3.5" />
             </Show>
           </span>
@@ -263,14 +267,24 @@ export function FileBrowserSidebarTree(props: FileBrowserSidebarTreeProps) {
   createEffect(() => {
     const currentPath = browser.currentPath();
     const index = folderIndex();
-    if (currentPath === '/' || index.size === 0) return;
-
-    for (const ancestorPath of getAncestorPaths(currentPath)) {
-      if (!index.has(ancestorPath)) continue;
-      if (!browser.isExpanded(ancestorPath)) {
-        browser.toggleFolder(ancestorPath);
+    const locatePath = props.locatePath;
+    untrack(() => {
+      for (const ancestorPath of getAncestorPaths(currentPath)) {
+        if (index.has(ancestorPath) && !browser.isExpanded(ancestorPath)) browser.toggleFolder(ancestorPath);
       }
-    }
+    });
+    if (!locatePath) return;
+    const frame = requestAnimationFrame(() => {
+      const container = props.scrollContainer?.();
+      if (container?.isConnected && currentPath === locatePath) {
+        const root = container.parentElement?.querySelector<HTMLButtonElement>(`[data-filesystem-root-path="${CSS.escape(locatePath)}"] button`);
+        const target = rowRefs.get(locatePath) ?? root ?? container;
+        target.focus({ preventScroll: true });
+        if (target !== container) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      props.onLocated?.();
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
   });
 
   createEffect(() => {

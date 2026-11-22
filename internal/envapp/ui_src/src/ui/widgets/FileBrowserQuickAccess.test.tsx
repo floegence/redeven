@@ -26,7 +26,7 @@ describe('directory favorites sidebar', () => {
     } finally { dispose(); }
   });
 
-  it('deduplicates roots and favorites while filtering the same ordered list by label and path', () => {
+  it('keeps roots directly available while filtering and collapsing ordered favorites', () => {
     const navigate = vi.fn();
     const host = document.createElement('div');
     document.body.append(host);
@@ -41,18 +41,18 @@ describe('directory favorites sidebar', () => {
     try {
       const list = () => [...host.querySelectorAll('[data-file-shortcut-path]')].map(row => row.getAttribute('data-file-shortcut-path'));
       expect(list()).toEqual(['/Users/test', '/', '/alpha', '/beta', '/gamma', '/delta']);
+      host.querySelector<HTMLButtonElement>('[data-filter-favorites]')!.click();
       const filter = host.querySelector<HTMLInputElement>('input')!;
       const input = (value: string) => { filter.value = value; filter.dispatchEvent(new Event('input', { bubbles: true })); };
-      input('COMPUTER');
-      expect(list()).toEqual(['/']);
-      expect(host.querySelector('[data-filesystem-root-write-badge]')?.textContent).toBe('RO');
+      input('BETA');
+      expect(list()).toEqual(['/Users/test', '/', '/beta']);
+      expect(host.querySelector('[data-filesystem-root-write-badge="computer"]')?.textContent).toBe('RO');
       filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
       expect(navigate).not.toHaveBeenCalled();
       filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-      expect(navigate).toHaveBeenCalledWith('/');
-      input('/USERS/'); expect(list()).toEqual(['/Users/test']);
-      input('missing'); expect(list()).toEqual([]);
-      expect(host.querySelector('[role="status"]')?.textContent).toBe('No matching locations');
+      expect(navigate).toHaveBeenCalledWith('/beta');
+      input('missing'); expect(list()).toEqual(['/Users/test', '/']);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe('No matching favorites');
       filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       expect(list()).toHaveLength(6);
       const home = host.querySelector<HTMLButtonElement>('[aria-label="Home"]')!;
@@ -60,6 +60,9 @@ describe('directory favorites sidebar', () => {
       expect(document.activeElement?.getAttribute('aria-label')).toBe('Computer');
       document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
       expect(document.activeElement?.getAttribute('aria-label')).toBe('/alpha');
+      host.querySelector<HTMLButtonElement>('[data-filter-favorites]')!.click();
+      host.querySelector<HTMLButtonElement>('[data-toggle-favorites]')!.click();
+      expect(list()).toEqual(['/Users/test', '/']);
     } finally { dispose(); host.remove(); }
   });
 
@@ -86,10 +89,10 @@ describe('directory favorites sidebar', () => {
       copy={{ ...filesystemPickerEnUS, selectedCount: (count) => `Selected: ${count}` }}
       onNavigate={vi.fn()} onContextMenu={vi.fn()} />, host);
     try {
-      const row = host.querySelector('button')!;
-      expect(row.textContent).toBe(path);
+      const row = host.querySelector('[data-file-shortcut-path] button')!;
+      expect(row.getAttribute('title')).toBe(path);
       expect(row.getAttribute('aria-label')).toBe(path);
-      expect(row.querySelector('[data-directory-favorite-name]')?.textContent).toBe(path.slice(path.lastIndexOf('/')));
+      expect(row.querySelector('[data-directory-favorite-name]')?.textContent).toBe(path.slice(path.lastIndexOf('/') + 1) || '/');
     } finally { dispose(); }
   });
 
@@ -104,11 +107,11 @@ describe('directory favorites sidebar', () => {
       onNavigate={navigate} onContextMenu={contextMenu} />, host);
     try {
       const row = host.querySelector<HTMLButtonElement>('[aria-label="/Volumes/ExampleDrive"]')!;
-      expect(row.textContent).toBe(path);
-      expect(row.querySelector('[data-directory-favorite-parent]')?.textContent).toBe('/Volumes');
-      expect(row.querySelector('[data-directory-favorite-name]')?.textContent).toBe('/ExampleDrive');
+      expect(row.title).toBe(path);
+      expect(row.querySelector('[data-directory-favorite-parent]')?.textContent).toBe('/Volumes/');
+      expect(row.querySelector('[data-directory-favorite-name]')?.textContent).toBe('ExampleDrive');
       expect(host.querySelector('[data-redeven-tooltip-anchor]')).not.toBeNull();
-      expect(host.textContent).not.toContain('Favorites');
+      expect(host.querySelector('[data-toggle-favorites]')?.getAttribute('aria-expanded')).toBe('true');
       const menu = host.querySelector<HTMLButtonElement>('[data-directory-favorite-menu]')!;
       expect(menu).not.toBeNull();
       menu.click();
@@ -127,6 +130,7 @@ describe('directory favorites sidebar', () => {
       favorites={{ get paths() { return paths(); } }} copy={{ ...filesystemPickerEnUS, selectedCount: (count) => `Selected: ${count}` }}
       onNavigate={vi.fn()} onContextMenu={vi.fn()} />, host);
     try {
+      host.querySelector<HTMLButtonElement>('[data-filter-favorites]')!.click();
       const filter = host.querySelector<HTMLInputElement>('input')!;
       filter.value = 'beta'; filter.dispatchEvent(new Event('input', { bubbles: true }));
       const beta = host.querySelector<HTMLButtonElement>('[aria-label="/beta"]')!;
