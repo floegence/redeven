@@ -54,6 +54,27 @@ describe('runtime item records', () => {
     expect(reads).toBe(0);
   });
 
+  it('appends ordered live rows without reading every older ordinal, and honors explicit reordering', () => {
+    const { current, initial } = fixture();
+    let reads = 0;
+    const history = Array.from({ length: 600 }, (_, index) => ({ ...current.items![0], id: `old-${index}`, live: false,
+      get ordinal() { reads++; return index; } }));
+    const view = { ...current, items: history };
+    const record = createRuntimeThreadRecord(view, applyFlowerRuntimeCurrentView(initial, view));
+    const thread = record.initializeThread();
+    const add = (ordinal: number) => ({ kind: 'add' as const, item_id: `new-${ordinal}`, item: { ...current.items![0], id: `new-${ordinal}`, ordinal } });
+    reads = 0;
+    record.apply(thread, { ...append(), items: [add(610), add(615)] });
+    expect(reads).toBeLessThan(5);
+    const ids = thread.messages.map(message => message.id);
+    expect(ids).toEqual([...history.map(item => item.id), 'new-610', 'new-615']);
+    const reversed = [...ids].reverse();
+    record.apply(thread, { ...append(2), items: [], item_order: { value: reversed } });
+    expect(thread.messages.map(message => message.id)).toEqual(reversed);
+    record.apply(thread, { ...append(3), items: [add(605)] });
+    expect(thread.messages.map(message => message.id)).toEqual([...history.map(item => item.id), 'new-605', 'new-610', 'new-615']);
+  });
+
   it('refreshes and clears the matching running tool argument preview', () => {
     const { current, initial } = fixture();
     const tool = { id: 'tool', kind: 'tool' as const, ordinal: 2, turn_id: 'turn', run_id: 'run',
