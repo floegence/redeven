@@ -58,14 +58,11 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     }
     await wrapper.waitFor({ state: 'attached', timeout: 15000 });
     await revealSection(wrapper);
-    const rowViewport = wrapper.locator(':scope > .flower-turn-row-viewport');
-    if (await rowViewport.getAttribute('aria-hidden') === 'true') {
-      const viewportID = await rowViewport.getAttribute('id');
-      const disclosure = locate(bodySelector + '.flower-turn-summary-button[aria-controls~=' + JSON.stringify(viewportID) + ']').first();
-      if (await disclosure.count() && await disclosure.getAttribute('aria-expanded') === 'false') {
-        await disclosure.click();
-        await settleDisclosures();
-      }
+    const closedViewport = await wrapper.evaluate(node => node.querySelector(':scope > .flower-turn-row-viewport[inert]')?.id);
+    if (closedViewport) {
+      const disclosure = locate(bodySelector + '.flower-turn-summary-button[aria-expanded="false"][aria-controls~=' + JSON.stringify(closedViewport) + ']').first();
+      await disclosure.click();
+      await settleDisclosures();
     }
     await wrapper.locator(':scope > .flower-turn-row-viewport[data-state="open"]').waitFor({ state: 'attached', timeout: 15000 });
     // A borrowed row retains its original slot and the owning sequence key.
