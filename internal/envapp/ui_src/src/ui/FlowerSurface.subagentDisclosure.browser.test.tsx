@@ -227,7 +227,7 @@ describe('Subagent inline capsules', () => {
     }));
     const messages = [
       ...Array.from({ length: 16 }, (_, index) => operation('earlier-' + index, 'spawn', 1)),
-      ...pending.map((_, index) => operation('batch-' + index, 'spawn', 1, { payload: undefined,
+      ...[2, 3, 0, 1].map(index => operation('batch-' + index, 'spawn', 1, { payload: undefined,
         field_summary: { version: 'batch-v1', renderer: 'subagent_operation', fields: [
           { path: '/payload/action', kind: 'string', bytes: 5 },
           { path: '/payload/requested_count', kind: 'scalar', value: 1 },
@@ -270,7 +270,15 @@ describe('Subagent inline capsules', () => {
       const rect = row(runtime, 'batch-' + index).getBoundingClientRect();
       return { top: rect.top, height: rect.height };
     });
-    for (const index of [0, 1, 2, 3]) {
+    const requestedTargets = () => loadActivityValue.mock.calls.filter(([, request]) => request.path === '/payload/targets/0');
+    const released = new Set<string>();
+    for (let count = 0; count < pending.length; count++) {
+      await waitFor(() => requestedTargets().length > count);
+      const { item_id: itemID } = requestedTargets()[count]![1];
+      expect(released.has(itemID)).toBe(false);
+      released.add(itemID);
+      const index = pending.findIndex((_, position) => itemID === 'batch-' + position);
+      expect(index).toBeGreaterThanOrEqual(0);
       pending[index]!.resolve(targets[index]!);
       await waitFor(() => Boolean(row(runtime, 'batch-' + index).querySelector('[data-flower-subagent-capsule]')));
       expect(body.scrollTop).toBe(scrollTop);
