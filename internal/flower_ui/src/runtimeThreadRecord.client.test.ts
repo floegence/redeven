@@ -231,9 +231,13 @@ it('does not reproject completed tools when unrelated argument previews arrive o
     record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 1, view_version: 2,
       facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, tool_call_previews: { value: [call] } });
     expect(thread.messages.at(-1)?.blocks?.[0]).toMatchObject({ type: 'tool-call-preview', call });
+    const tool = { ...items[0], id: 'tool:turn:new-call', ordinal: 601,
+      activity: { item_id: 'tool:turn:new-call', tool_id: call.call_id, tool_name: 'write', kind: 'tool', status: 'success', severity: 'normal' } };
     record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 2, view_version: 3,
-      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, tool_call_previews: { value: [] } });
-    expect(thread.messages).toHaveLength(600);
+      facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } }, tool_call_previews: { value: [] },
+      items: [{ kind: 'add', item_id: tool.id, item: tool }] });
+    expect(thread.messages).toHaveLength(601);
+    expect(thread.messages.at(-1)?.blocks?.[0]?.type).toBe('activity-timeline');
     expect(activityReads).toBe(0);
   } finally { dispose(); }
 }));
@@ -355,6 +359,53 @@ it('preserves retained turn and coverage identities when only an observed tool c
     expect(cache.views.get('thread')!.thread.turns?.[0].intermediate_item_ids).toEqual(['prose', 'new-prose']);
     expect(thread.history_window?.last_item_id).toBe('new-prose');
     expect({ turnRuns, coverageRuns }).toEqual({ turnRuns: 2, coverageRuns: 2 });
+  } finally { dispose(); }
+}));
+
+it('extends a retained document at the tail without inspecting archived items or blocks', () => createRoot(dispose => {
+  try {
+    const items = Array.from({ length: 600 }, (_, index) => ({ id: 'item-' + index, ordinal: index + 1,
+      kind: 'thinking' as const, turn_id: 'turn', run_id: 'run', text: 'Completed reasoning' }));
+    const current: FlowerRuntimeCurrentView = { thread_id: 'thread', view_version: 1, activity: 'active', turn_id: 'turn', run_id: 'run',
+      run_progress: { phase: 'streaming' }, items,
+      window: { leaf_id: 'leaf', first_item_id: items[0].id, last_item_id: items.at(-1)!.id, has_before: false, has_after: false } };
+    const base = { thread_id: 'thread', title: '', title_status: 'unset', title_generation: 0, created_at_ms: 1, updated_at_ms: 1,
+      model_id: 'model', working_dir: '/', settings_revision: 0, status: 'running', source_label: '', target_labels: [], messages: [],
+      read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } } } satisfies FlowerThreadSnapshot;
+    const original = createRuntimeThreadRecord(current, applyFlowerRuntimeCurrentView(base, current));
+    const narrow = { ...current, view_version: 2, items: items.slice(-2), window: { ...current.window!, first_item_id: 'item-598', has_before: true } };
+    const record = createRuntimeThreadRecord(narrow, applyFlowerRuntimeCurrentView(base, narrow), original);
+    const thread = record.initializeThread(), historical = thread.messages[200];
+    const item = record.item(historical.id)!, owner = readPresentationValue(historical);
+    const ordinal = item.ordinal, blocks = owner.blocks;
+    let ordinalReads = 0, blockReads = 0;
+    Object.defineProperty(item, 'ordinal', { configurable: true, get() { ordinalReads++; return ordinal; } });
+    Object.defineProperty(owner, 'blocks', { configurable: true, get() { blockReads++; return blocks; } });
+    try {
+      const tail = { ...items.at(-1)!, id: 'new', ordinal: 601, live: true };
+      record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 2, view_version: 3,
+        facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
+        items: [{ kind: 'add', item_id: tail.id, item: tail }] });
+      expect({ ordinalReads, blockReads }).toEqual({ ordinalReads: 0, blockReads: 0 });
+      expect(thread.messages[200]).toBe(historical);
+      expect(thread.messages.at(-1)?.id).toBe('new');
+      expect(thread.history_window).toEqual({ ...current.window, last_item_id: 'new' });
+      expect(record.readingItemIDs()).toEqual([...items.map(value => value.id), 'new']);
+      const facts = { activity: 'active' as const, queue_count: 0, run_progress: { phase: 'streaming' as const } };
+      const change = { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 3, view_version: 4, facts };
+      expect(() => record.apply(thread, { ...change, item_order: { value: [tail.id] } })).toThrow('order is incomplete');
+      expect(record.version).toBe(3);
+      record.apply(thread, { ...change, items: [{ kind: 'replace', item_id: tail.id, item: { ...tail, ordinal: 0 } }],
+        item_order: { value: [tail.id, 'item-598', 'item-599'] } });
+      expect(thread.messages[0].id).toBe(tail.id);
+      expect(thread.history_window?.first_item_id).toBe(tail.id);
+      record.apply(thread, { ...change, base_version: 4, view_version: 5, items: [{ kind: 'remove', item_id: tail.id }] });
+      expect(thread.messages[200]).toBe(historical);
+      expect(thread.history_window).toEqual(current.window);
+    } finally {
+      Object.defineProperty(item, 'ordinal', { configurable: true, writable: true, value: ordinal });
+      Object.defineProperty(owner, 'blocks', { configurable: true, writable: true, value: blocks });
+    }
   } finally { dispose(); }
 }));
 

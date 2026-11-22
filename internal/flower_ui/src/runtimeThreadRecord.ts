@@ -106,6 +106,8 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
     items.set(item.id, retained ?? { item, bytes: utf8.encode(item.text ?? '').length, retained: Boolean(item.live) });
   }
   let order = [...items.keys()];
+  const strictlyOrdered = (ids: readonly string[]) => ids.every((id, index) => !index || items.get(id)!.item.ordinal > items.get(ids[index - 1])!.item.ordinal);
+  let ordinalOrder = strictlyOrdered(order);
   let priorReading = previous?.readingState();
   const priorWindow = priorReading?.window;
   const priorTurns = new Map(readPresentationValue(priorReading?.turns ?? []).map(turn => {
@@ -144,7 +146,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
     if (source.timeline_decorations !== undefined) {
       for (const [id, value] of decorations) if (!archive.has(value.anchor.message_id)) decorations.delete(id);
     }
-    if (source.context_compactions !== undefined) {
+    if (compactions.size && source.context_compactions !== undefined) {
       const archivedTurns = new Set([...archive.values()].map(record => record.item.turn_id));
       for (const [id, value] of compactions) if (!archivedTurns.has(value.turn_id)) compactions.delete(id);
     }
@@ -159,15 +161,14 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
     };
   };
   let readingOrder: string[] | undefined;
-  const readingRecords = () => {
-    readingOrder ??= [...new Set([...archive.keys(), ...items.keys()])].sort((a, b) =>
+  const readingIDs = () => readingOrder ??= [...new Set([...archive.keys(), ...items.keys()])].sort((a, b) =>
       (items.get(a) ?? archive.get(a))!.item.ordinal - (items.get(b) ?? archive.get(b))!.item.ordinal);
-    return readingOrder.map(id => (items.get(id) ?? archive.get(id))!);
-  };
+  const readingRecords = () => readingIDs().map(id => (items.get(id) ?? archive.get(id))!);
   const readingWindow = (window: FlowerHistoryWindow | undefined) => {
     if (!window || !archive.size) return window;
-    const records = readingRecords();
-    return historyWindowForItems(window, retainedWindows, records.map(record => record.item));
+    const ids = readingIDs();
+    const edges = [ids[0], ids.at(-1)].flatMap(id => id ? [(items.get(id) ?? archive.get(id))!.item] : []);
+    return historyWindowForItems(window, retainedWindows, edges);
   };
   const mergeTurns = (turns: readonly FlowerRuntimeTurn[] | undefined, previous?: readonly FlowerRuntimeTurn[]) => {
     const retain = (next: readonly FlowerRuntimeTurn[] | undefined) => next
@@ -259,8 +260,8 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
   const withReadingMessages = (observed: readonly FlowerChatMessage[]) => {
     if (!archive.size) return observed;
     const result: FlowerChatMessage[] = [];
-    for (const record of readingRecords()) {
-      const message = messages.get(record.item.id);
+    for (const id of readingIDs()) {
+      const message = messages.get(id);
       if (message) result.push(message.value);
     }
     for (const source of readPresentationValue(observed)) {
@@ -273,7 +274,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
   const presentation = previous?.runID === current.run_id ? previous?.presentation ?? createStore<MutableThread>({ ...initial })
     : createStore<MutableThread>({ ...initial });
   const [thread, setThread] = presentation;
-  const nextPresentation = { ...initial, ...readingDecorations(initial), messages: projectedMessages, turns: mergeTurns(initial.turns), history_window: readingWindow(current.window) };
+  const nextPresentation: MutableThread = { ...initial, ...readingDecorations(initial), messages: projectedMessages.slice(), turns: mergeTurns(initial.turns), history_window: readingWindow(current.window) };
   // A refreshed observation replaces runtime facts, not the mounted document.
   // Keep this thread's reactive owner and equal collections so all retained
   // rows do not rebind their scroll/layout controllers on a new baseline.
@@ -290,14 +291,12 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
     }
   });
   previous = undefined;
-  projectedMessages = thread.messages;
   const updateMessage = (message: FlowerChatMessage, rebuildMembership = true) => {
     const prior = messages.get(message.id);
     const value = makeMessage(message).value;
     if (value === prior?.value || !rebuildMembership) return;
     projectedMessages = projectedMessages.map(previous => previous.id === value.id ? value : previous);
-    setThread('messages', projectedMessages);
-    projectedMessages = thread.messages;
+    setThread('messages', projectedMessages.slice());
   };
 
   return {
@@ -355,7 +354,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
       items.clear();
       for (const [id, record] of nextItems) { items.set(id, record); archive.delete(id); }
       components = { ...incoming, items: undefined };
-      order = [...nextItems.keys()]; observedTurns = nextTurns;
+      order = [...nextItems.keys()]; ordinalOrder = strictlyOrdered(order); observedTurns = nextTurns;
       retainedWindows.splice(0, retainedWindows.length, ...(nextWindow ? [nextWindow] : []));
       const retainedWindow = retainEqualValue(oldWindow, nextWindow);
       if (retainedWindow !== oldWindow) setThread('history_window', retainedWindow);
@@ -408,9 +407,8 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
           retainedWindows.splice(0, retainedWindows.length, ...[before, after].filter((value): value is FlowerHistoryWindow => Boolean(value)));
         }
         projectedMessages = withReadingMessages(projectedMessages);
-        setThread({ messages: projectedMessages, turns: mergeTurns(components.turns ?? [], thread.turns),
+        setThread({ messages: projectedMessages.slice(), turns: mergeTurns(components.turns ?? [], thread.turns),
           history_window: retainEqualValue(readPresentationValue(thread).history_window, readingWindow(components.window)) });
-        projectedMessages = thread.messages;
       });
       return true;
     },
@@ -558,7 +556,21 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         } else invalid('unknown runtime item change');
       }
       let nextOrder = order;
-      if (structure || update.item_order) {
+      let addedTail: string[] | undefined;
+      if (structure && ordinalOrder && !update.item_order) {
+        let lastOrdinal = items.get(order.at(-1) ?? '')?.item.ordinal ?? -1;
+        const suffix: string[] = [];
+        if (update.items?.every(change => {
+          if (change.kind === 'replace') return items.get(change.item_id)?.item.ordinal === change.item?.ordinal
+            && items.get(change.item_id)?.item.turn_id === change.item?.turn_id;
+          if (change.kind !== 'add' || !change.item || change.item.ordinal <= lastOrdinal || archive.has(change.item_id)) return false;
+          lastOrdinal = change.item.ordinal;
+          suffix.push(change.item_id);
+          return true;
+        }) && suffix.length) addedTail = suffix;
+      }
+      if (addedTail) nextOrder = order.concat(addedTail);
+      else if (structure || update.item_order) {
         const all = new Map(items);
         for (const [id, record] of staged) { if (record) all.set(id, record); else all.delete(id); }
         nextOrder = update.item_order ? [...update.item_order.value] : [...all].sort((a, b) => a[1].item.ordinal - b[1].item.ordinal).map(([id]) => id);
@@ -654,22 +666,35 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         const item = read(id)!.item;
         return item.kind === 'tool' && item.turn_id === message.turn_id && item.run_id === message.run_id && `tool:${item.turn_id}:${item.activity?.tool_id}` === message.id;
       })) : undefined;
+      const mountedPreviews: FlowerChatMessage[] = [];
+      for (let index = projectedMessages.length - 1; index >= 0; index--) {
+        const message = projectedMessages[index];
+        if (readPresentationValue(message).blocks?.[0]?.type !== 'tool-call-preview') break;
+        mountedPreviews.push(message);
+      }
+      mountedPreviews.reverse();
       if (previews) {
-        for (const source of readPresentationValue(projectedMessages)) {
-          const message = readPresentationValue(source);
-          if (message.blocks?.[0]?.type === 'tool-call-preview') replacements.set(message.id, undefined);
-        }
+        for (const message of mountedPreviews) if (!replacements.has(message.id)) replacements.set(message.id, undefined);
         for (const message of previews) replacements.set(message.id, message);
       }
       const readingMembershipChanged = structure || Boolean(update.item_order);
+      const readingTail = readingOrder?.at(-1);
+      const readingSuffix = addedTail && (!archive.size || readingTail && read(addedTail[0])!.item.ordinal > (items.get(readingTail) ?? archive.get(readingTail))!.item.ordinal) ? addedTail : undefined;
+      const retainsTurns = readingSuffix?.every(id => {
+        const turnID = read(id)!.item.turn_id;
+        return !turnID || !priorTurns.has(turnID) || turns?.some(turn => turn.turn_id === turnID);
+      });
       structure ||= (update.items ?? []).some(change => change.kind === 'replace') || Boolean(previews) || [...replacements].some(([id, message]) => Boolean(messages.has(id)) !== Boolean(message));
       let result!: FlowerThreadSnapshot;
       batch(() => {
         messageStructureChanged = false;
         messageOwnersChanged = false;
-        if (readingMembershipChanged) readingOrder = undefined;
-        const substitutions = !readingMembershipChanged && !previews && !previewGrowth && replacements.size
-          && [...replacements].every(([id, message]) => message && messages.has(id))
+        const previousMembership = projectedMessages;
+        if (readingSuffix) readingOrder?.push(...readingSuffix);
+        else if (readingMembershipChanged) readingOrder = undefined;
+        const appendMembers = readingSuffix && !mountedPreviews.length && !previews?.length ? new Set(readingSuffix) : undefined;
+        const substitutions = (!readingMembershipChanged && !previews || appendMembers) && !previewGrowth && replacements.size
+          && [...replacements].every(([id, message]) => appendMembers?.has(id) ? !messages.has(id) : message && messages.has(id))
           ? new Map<FlowerChatMessage, FlowerChatMessage>() : undefined;
         for (const [id, record] of staged) { if (record) items.set(id, record); else items.delete(id); }
         if (previewGrowth) for (const call of nextPreviews) {
@@ -691,16 +716,19 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
           else if (previous) updateMessage(message, !(structure || update.item_order));
           else makeMessage(message);
           if (substitutions && previous && message && previous.value !== messages.get(id)!.value) {
-            substitutions.set(readPresentationValue(previous.value), messages.get(id)!.value);
+            substitutions.set(previous.value, messages.get(id)!.value);
           }
         }
         if (substitutions && (messageStructureChanged || messageOwnersChanged)) {
-          const priorMembership = readPresentationValue(projectedMessages);
           const membership = projectedMessages.slice();
           for (const [before, after] of substitutions) {
-            const index = priorMembership.lastIndexOf(before);
+            const index = projectedMessages.lastIndexOf(before);
             if (index < 0) invalid('runtime replacement has no mounted message owner');
             membership[index] = after;
+          }
+          for (const id of appendMembers ?? []) {
+            const message = messages.get(id);
+            if (message) membership.push(message.value);
           }
           projectedMessages = membership;
         } else if (messageStructureChanged || messageOwnersChanged || readingMembershipChanged) {
@@ -709,22 +737,21 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
             const record = messages.get(id);
             if (record) ordered.push(record.value);
           }
-          for (const value of previews ?? readPresentationValue(projectedMessages)) {
-            const source = readPresentationValue(value);
-            if (!previews && source.blocks?.[0]?.type !== 'tool-call-preview') continue;
-            const record = messages.get(source.id);
+          for (const value of previews ?? mountedPreviews) {
+            if (items.has(value.id) || archive.has(value.id)) continue;
+            const record = messages.get(value.id);
             if (record) ordered.push(record.value);
           }
           const membership = withReadingMessages(ordered);
           // Protocol boundaries can replace an equal item or clear an already
           // empty preview. Keep the mounted timeline when its ordered owners
           // are unchanged; mutable message fields have their own subscribers.
-          const priorMembership = readPresentationValue(projectedMessages);
-          if (messageStructureChanged || membership.length !== priorMembership.length || membership.some((message, index) => readPresentationValue(message) !== readPresentationValue(priorMembership[index]))) {
+          if (messageStructureChanged || membership.length !== projectedMessages.length || membership.some((message, index) => message !== projectedMessages[index])) {
             projectedMessages = membership;
           }
         }
         components = next; order = nextOrder; acceptedVersion = update.view_version;
+        if (readingMembershipChanged && !addedTail) ordinalOrder = strictlyOrdered(order);
         // Historical membership, metadata and turn boundaries do not depend on
         // text growth. Preserve their identities so an append neither sorts the
         // retained document nor invalidates every completed timeline section.
@@ -732,12 +759,12 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
           ...(readingMembershipChanged || update.context ? readingDecorations(projected) : {}),
           history_window: readingMembershipChanged
             ? retainEqualValue(readPresentationValue(thread).history_window, readingWindow(next.window)) : thread.history_window,
-          messages: projectedMessages, turns: turns !== observedTurns || readingMembershipChanged ? mergeTurns(turns, thread.turns) : thread.turns };
+          messages: projectedMessages === previousMembership ? thread.messages : projectedMessages.slice(),
+          turns: turns !== observedTurns || readingMembershipChanged && !retainsTurns ? mergeTurns(turns, thread.turns) : thread.turns };
         observedTurns = turns;
         for (const key of Object.keys(incoming) as (keyof FlowerThreadSnapshot)[]) {
           if (!Object.is(thread[key], incoming[key])) setThread({ [key]: incoming[key] });
         }
-        projectedMessages = thread.messages;
         result = thread;
       });
       return { thread: result, changedIDs: affected, structure, loadedTailRevision, observation: { ...next, items: [...staged.values()].flatMap(record => record ? [record.item] : []) } };
