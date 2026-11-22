@@ -197,6 +197,10 @@ function button(label: string): HTMLButtonElement {
   return found;
 }
 
+function sourceAction(): HTMLButtonElement {
+  return button(document.querySelector('input[type="file"]') ? 'Review package' : 'Get package');
+}
+
 function inputWithPlaceholder(placeholder: string): HTMLInputElement {
   const found = document.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`);
   if (!found) throw new Error(`Input not found: ${placeholder}`);
@@ -218,7 +222,7 @@ describe('ExternalPluginInstallDialog', () => {
     const inspected = { ...inspection(), grantable_permissions: ['agent.conversation.execute', 'workspace.read'] };
     const props = renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click(); await flush();
+    sourceAction().click(); await flush();
     const choices = Array.from(document.querySelectorAll<HTMLInputElement>('[data-install-permission-choices] input'));
     expect(choices.map(choice => [choice.value, choice.checked])).toEqual(inspected.grantable_permissions.map(id => [id, true]));
     choices[1]!.click(); if (!keepFlower) choices[0]!.click();
@@ -226,12 +230,16 @@ describe('ExternalPluginInstallDialog', () => {
     button(keepFlower ? 'Install and allow' : 'Install plugin').click(); await flush();
     expect(props.onCommit).toHaveBeenCalledExactlyOnceWith(inspected, expect.any(AbortSignal), keepFlower ? ['agent.conversation.execute'] : []);
   });
-  it('passes the exact market source and digests to platform inspection', async () => {
+  it('previews the market metadata without fetching until the user requests the exact package', async () => {
     const catalog = { ...OFFICIAL_PLUGIN_CATALOG_SEED[0]!, sourceKind: 'community' as const };
     const item = { inventoryKey: 'catalog:test', pluginID: catalog.pluginID, displayName: catalog.displayName, officialCatalog: catalog } as PluginInventoryItem;
     const onCommit = vi.fn();
     const props = renderDialog({ updateItem: item, sourcePreset: catalog.distribution.installSource, onCommit });
     await flush();
+    expect(props.onInspect).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-plugin-download-preview]')?.textContent).toContain(catalog.installPreview!.release.version);
+    button('Get package').click(); await flush();
+    expect(props.onInspect).toHaveBeenCalledOnce();
     expect(props.onInspect).toHaveBeenCalledWith(expect.objectContaining({ expected: expect.objectContaining({ release: expect.objectContaining({ plugin_id: 'github.repo.1289352675.metrics' }) }) }), expect.any(AbortSignal));
     expect(onCommit).not.toHaveBeenCalled();
   });
@@ -241,7 +249,7 @@ describe('ExternalPluginInstallDialog', () => {
     inspected.security_summary.network = [{ connector_id: 'forecast', configurable: false, surface_access: [], transport: 'http', scope: 'user', destinations: ['https://api.open-meteo.com'], auth_declared: false, tls_declared: true, method_access: [] }];
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/weather.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     const identity = document.querySelector<HTMLElement>('[data-external-plugin-identity]')!;
     expect(controlText(identity)).toContain('Weather');
@@ -268,7 +276,7 @@ describe('ExternalPluginInstallDialog', () => {
     ];
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/editor.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     const highlights = controlText(document.querySelector('[data-external-plugin-review-highlights]'));
     expect(highlights).not.toContain('Editor cache clear');
@@ -288,7 +296,7 @@ describe('ExternalPluginInstallDialog', () => {
     }];
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/editor.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(document.querySelector('[data-external-plugin-review-highlights]')).toBeNull();
@@ -301,7 +309,7 @@ describe('ExternalPluginInstallDialog', () => {
     inspected.presentation = { default_locale: 'en-US', locales: [{ locale: 'en-US', plugin_name: 'Weather', publisher_name: 'Redeven Official', summary: 'Weather', description: ['Weather'], highlights: [], keywords: ['Weather'], surfaces: [], settings: [] }] };
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/weather.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     expect(controlText(document.querySelector('[data-external-plugin-identity]'))).toContain('Weather');
     expect(document.querySelector('[data-external-plugin-report]')).not.toBeNull();
@@ -316,7 +324,7 @@ describe('ExternalPluginInstallDialog', () => {
     }));
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/weather.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     const access = controlText(document.querySelector('[data-external-plugin-access-summary]')) ?? '';
     expect(access.match(/Connect to/g)).toHaveLength(1);
@@ -335,7 +343,7 @@ describe('ExternalPluginInstallDialog', () => {
     inspected.security_summary.background = { worker_id: 'sync', strategy: 'on_demand' };
     renderDialog({ updateItem: externalUpdateItem(previous), sourcePreset: { sourceKind: 'package_url', url: 'https://plugins.example.com/toolbox.redevplugin' }, onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     const access = document.querySelector('[data-external-plugin-access-summary]')!;
     expect(controlText(access).match(/Added/g)).toHaveLength(3);
@@ -350,7 +358,7 @@ describe('ExternalPluginInstallDialog', () => {
     inspected.security_summary.surfaces = [surface];
     const props = renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/preferences.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     expect(controlText(document.querySelector('[data-external-plugin-access-summary]'))).toContain('Use its own saved data');
     expect(controlText(document.body)).toContain('settings=get, patch');
@@ -367,7 +375,7 @@ describe('ExternalPluginInstallDialog', () => {
     inspected.security_summary.surfaces = [{ ...surface, storage: [{ store_id: 'notes', operations: ['get', 'put'] }] }];
     renderDialog({ updateItem: externalUpdateItem(previous), sourcePreset: { sourceKind: 'package_url', url: 'https://plugins.example.com/notes.redevplugin' }, onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/notes.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     const access = controlText(document.querySelector('[data-external-plugin-access-summary]'));
     expect(access).toContain('Use its own saved data');
@@ -413,7 +421,7 @@ describe('ExternalPluginInstallDialog', () => {
     const props = renderDialog();
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), ' https://plugins.example.com/toolbox.redevplugin ');
 
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(props.onInspect).toHaveBeenCalledWith({
@@ -429,7 +437,7 @@ describe('ExternalPluginInstallDialog', () => {
     typeInto(packageURL, 'http://plugins.example.com/toolbox.redevplugin');
     packageURL.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
     expect(packageURL.getAttribute('aria-invalid')).toBe('true');
-    expect(button('Review package').disabled).toBe(true);
+    expect(sourceAction().disabled).toBe(true);
     expect(controlText(document.body)).toContain('Enter a valid HTTPS package URL');
 
     document.querySelector<HTMLElement>('#external-plugin-source-tab-github_repository')!.click();
@@ -438,7 +446,7 @@ describe('ExternalPluginInstallDialog', () => {
     typeInto(githubURL, 'https://github.com/example/toolbox/releases');
     githubURL.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
     expect(githubURL.getAttribute('aria-invalid')).toBe('true');
-    expect(button('Review package').disabled).toBe(true);
+    expect(sourceAction().disabled).toBe(true);
   });
 
   it('shows repository slugs while inspecting the exact selected generated identity', async () => {
@@ -450,7 +458,7 @@ describe('ExternalPluginInstallDialog', () => {
     document.querySelector<HTMLElement>('#external-plugin-source-tab-github_repository')!.click();
     await vi.waitFor(() => expect(document.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe('external-plugin-source-tab-github_repository'));
     typeInto(inputWithPlaceholder('https://github.com/owner/repository'), 'https://github.com/example/plugins');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     const select = document.querySelector<HTMLSelectElement>('select')!;
     expect([...select.options].slice(1).map(option => [option.textContent, option.value])).toEqual([
@@ -460,7 +468,7 @@ describe('ExternalPluginInstallDialog', () => {
     expect(props.onInspect).not.toHaveBeenCalled();
     select.value = 'github.repo.42.weather';
     select.dispatchEvent(new Event('change', { bubbles: true }));
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     expect(props.onInspect).toHaveBeenCalledWith(expect.objectContaining({
       sourceKind: 'github_repository',
@@ -477,7 +485,7 @@ describe('ExternalPluginInstallDialog', () => {
     typeInto(inputWithPlaceholder('https://github.com/owner/repository'), 'https://github.com/example/toolbox');
     typeInto(inputWithPlaceholder('Latest eligible release'), ' v1.2.3 ');
 
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(props.onInspect).toHaveBeenCalledWith({
@@ -510,7 +518,7 @@ describe('ExternalPluginInstallDialog', () => {
   ] as const)('preserves safe inspection error evidence and gives a recovery action', async (inspectionError, code, recovery) => {
     renderDialog({ onInspect: vi.fn(async () => { throw inspectionError; }) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     const copy = controlText(document.body) ?? '';
@@ -527,24 +535,24 @@ describe('ExternalPluginInstallDialog', () => {
     const props = renderDialog();
     document.querySelector<HTMLElement>('#external-plugin-source-tab-package_upload')!.click();
     await vi.waitFor(() => expect(document.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe('external-plugin-source-tab-package_upload'));
-    expect(button('Review package').disabled).toBe(true);
+    expect(sourceAction().disabled).toBe(true);
 
     const upload = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     const file = new File(['package'], 'toolbox.redevplugin', { type: 'application/vnd.redevplugin.package+zip' });
     Object.defineProperty(upload, 'files', { configurable: true, value: [file] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(button('Review package').disabled).toBe(false);
+    expect(sourceAction().disabled).toBe(false);
     expect(controlText(document.querySelector('[data-external-plugin-selected-file]'))).toContain('toolbox.redevplugin');
     expect(controlText(document.querySelector('[data-external-plugin-selected-file]'))).toContain('7 B');
 
     const remove = document.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!;
     remove.click();
-    expect(button('Review package').disabled).toBe(true);
+    expect(sourceAction().disabled).toBe(true);
 
     Object.defineProperty(upload, 'files', { configurable: true, value: [file] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
 
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(props.onInspect).toHaveBeenCalledWith({
@@ -563,7 +571,7 @@ describe('ExternalPluginInstallDialog', () => {
         onCommit: vi.fn(async () => committedResult(inspected)),
       });
       typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-      button('Review package').click();
+      sourceAction().click();
       await flush();
 
       const install = button('Install plugin');
@@ -589,7 +597,7 @@ describe('ExternalPluginInstallDialog', () => {
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
 
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     const trustReview = document.querySelector<HTMLElement>('[data-external-plugin-review]')!;
@@ -624,7 +632,7 @@ describe('ExternalPluginInstallDialog', () => {
       const inspected = inspection('automatic', approvalState);
       renderDialog({ onInspect: vi.fn(async () => inspected) });
       typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-      button('Review package').click();
+      sourceAction().click();
       await flush();
 
       expect(document.querySelector('[data-external-plugin-confirmation]')).not.toBeNull();
@@ -657,7 +665,7 @@ describe('ExternalPluginInstallDialog', () => {
     ];
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     const summary = document.querySelector<HTMLElement>('[data-external-plugin-access-summary]')!;
@@ -679,7 +687,7 @@ describe('ExternalPluginInstallDialog', () => {
   it('distinguishes no declarations from standard declarations without claiming safety', async () => {
     renderDialog({ onInspect: vi.fn(async () => inspection('manual')) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/empty.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     expect(controlText(document.querySelector('[data-external-plugin-review-highlights]')))
       .toContain('declares no plugin capabilities or access');
@@ -690,7 +698,7 @@ describe('ExternalPluginInstallDialog', () => {
     standard.security_summary.permissions = [{ permission_id: 'workspace.read', methods: ['workspace.list'], required: true, effects: ['read'] }];
     renderDialog({ onInspect: vi.fn(async () => standard) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/standard.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     const highlights = controlText(document.querySelector('[data-external-plugin-review-highlights]')) ?? '';
     expect(highlights).toContain('Workspace read');
@@ -717,7 +725,7 @@ describe('ExternalPluginInstallDialog', () => {
     const file = new File(['new package'], 'toolbox-1.2.4.redevplugin');
     Object.defineProperty(upload, 'files', { configurable: true, value: [file] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     const requestedPermissions = document.querySelector<HTMLElement>('[data-external-plugin-requested-permissions]')!;
@@ -828,7 +836,7 @@ describe('ExternalPluginInstallDialog', () => {
     } satisfies PluginInventoryItem;
     renderDialog({ updateItem, onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     const copy = controlText(document.body) ?? '';
@@ -890,7 +898,7 @@ describe('ExternalPluginInstallDialog', () => {
     };
     renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     const highlights = document.querySelector<HTMLElement>('[data-external-plugin-review-highlights]')!;
@@ -920,7 +928,7 @@ describe('ExternalPluginInstallDialog', () => {
     }
     const props = renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(document.querySelector<HTMLInputElement>('input[type="checkbox"]')).toBeNull();
@@ -946,7 +954,7 @@ describe('ExternalPluginInstallDialog', () => {
     const onOpenChange = vi.fn();
     renderDialog({ onInspect: vi.fn(async () => inspected), onCommit, onOpenChange });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     button('Install plugin').click();
@@ -970,7 +978,7 @@ describe('ExternalPluginInstallDialog', () => {
     });
     renderDialog({ onInspect: vi.fn(async () => inspected), onCommit });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     button('Install plugin').click();
@@ -990,7 +998,7 @@ describe('ExternalPluginInstallDialog', () => {
     const onCommitted = vi.fn(async () => undefined);
     renderDialog({ onInspect: vi.fn(async () => inspected), onCommit, onOpenChange, onCommitted });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     button('Install plugin').click();
@@ -1019,7 +1027,7 @@ describe('ExternalPluginInstallDialog', () => {
       .mockResolvedValueOnce(undefined);
     renderDialog({ onInspect: vi.fn(async () => inspected), onCommit, onCommitted });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     button('Install plugin').click();
@@ -1046,14 +1054,14 @@ describe('ExternalPluginInstallDialog', () => {
     });
     renderDialog({ onInspect: vi.fn(async () => inspected), onCommit });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     button('Install plugin').click();
     await flush();
 
     expect(onCommit).toHaveBeenCalledOnce();
-    expect(button('Review package').disabled).toBe(false);
+    expect(sourceAction().disabled).toBe(false);
     expect([...document.querySelectorAll('button')]
       .some((candidate) => controlText(candidate)?.trim() === 'Install plugin')).toBe(false);
     expect(document.querySelector<HTMLInputElement>('input[type="checkbox"]')).toBeNull();
@@ -1079,14 +1087,14 @@ describe('ExternalPluginInstallDialog', () => {
     });
 
     expect(document.querySelector<HTMLInputElement>('input[type="file"]')?.files).toHaveLength(0);
-    expect(button('Review package').disabled).toBe(true);
+    expect(sourceAction().disabled).toBe(true);
     expect(controlText(document.body)).not.toContain(confirmationDigest);
 
     const upload = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     const file = new File(['new package'], 'toolbox-1.2.4.redevplugin');
     Object.defineProperty(upload, 'files', { configurable: true, value: [file] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(props.onInspect).toHaveBeenCalledWith({
@@ -1131,7 +1139,7 @@ describe('ExternalPluginInstallDialog', () => {
     const upload = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(upload, 'files', { configurable: true, value: [new File(['update'], 'toolbox-1.2.4.redevplugin')] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     button('Update plugin').click();
@@ -1164,7 +1172,7 @@ describe('ExternalPluginInstallDialog', () => {
     const upload = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(upload, 'files', { configurable: true, value: [new File(['same'], 'toolbox-1.2.3.redevplugin')] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(controlText(document.querySelector('[data-external-plugin-identity]'))).toContain('This exact package is already installed; no update is needed · v1.2.3');
@@ -1188,7 +1196,7 @@ describe('ExternalPluginInstallDialog', () => {
     const upload = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(upload, 'files', { configurable: true, value: [new File(['different'], 'toolbox-1.2.3.redevplugin')] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(controlText(document.querySelector('[data-external-plugin-identity]'))).toContain('Same version, different package · v1.2.3');
@@ -1206,7 +1214,7 @@ describe('ExternalPluginInstallDialog', () => {
     };
     renderDialog({ updateItem, onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/plugin.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     expect(controlText(document.querySelector('[data-external-plugin-identity]'))).toContain('Same version, package match unknown · v1.2.3');
@@ -1228,7 +1236,7 @@ describe('ExternalPluginInstallDialog', () => {
     const upload = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(upload, 'files', { configurable: true, value: [new File(['update'], 'toolbox-1.2.4.redevplugin')] });
     upload.dispatchEvent(new Event('change', { bubbles: true }));
-    button('Review package').click();
+    sourceAction().click();
     await flush();
 
     const reviewFacts = document.querySelector<HTMLElement>('[data-external-plugin-install-outcome]')!;
@@ -1283,7 +1291,7 @@ describe('ExternalPluginInstallDialog', () => {
 
     expect(inputWithPlaceholder('https://github.com/owner/repository').value).toBe('https://github.com/example/toolbox');
     expect(inputWithPlaceholder('Latest eligible release').value).toBe('');
-    button('Review package').click();
+    sourceAction().click();
     await flush();
     expect(props.onInspect).toHaveBeenCalledWith(expect.objectContaining({
       sourceKind: 'github_repository',
@@ -1327,7 +1335,7 @@ describe('ExternalPluginInstallDialog', () => {
     renderDialog({ updateItem });
 
     expect(inputWithPlaceholder('https://example.com/plugin.redevplugin').value).toBe('');
-    expect(button('Review package').disabled).toBe(true);
+    expect(sourceAction().disabled).toBe(true);
     expect(controlText(document.body)).not.toContain('version=1.2.4');
   });
 });

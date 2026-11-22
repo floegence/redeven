@@ -149,6 +149,8 @@ test('packaged renderer fixture uses repository-bound inspection and durable ins
     assert.equal(preview.release_ref, undefined);
     const request = {
       intent: { action: 'install' },
+      transfer_id: '00000000-0000-4000-8000-000000000002',
+      expected_archive_sha256: preview.release.asset.sha256,
       expected_plugin_id: plugin.plugin_id,
       expected_publisher_id: plugin.publisher_id,
       expected_version: preview.release.version,

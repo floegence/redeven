@@ -1,15 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { startPluginAutomaticUpdates } from './pluginAutomaticUpdates';
 import { exampleInspection } from './examplePluginPackage.test-fixture';
-import type { ReDevPluginRecord } from './pluginTypes';
+import type { ReDevPluginRecord, ExternalPluginInspection } from './pluginTypes';
 const controllers: AbortController[] = [];
 afterEach(() => { controllers.splice(0).forEach((controller) => controller.abort()); vi.useRealTimers(); });
 function harness() {
   vi.useFakeTimers();
   const signal = new AbortController(); controllers.push(signal);
-  const plugin = { plugin_instance_id: 'instance-1', management_revision: 3, automatic_updates: true, enable_state: 'enabled', package_hash: 'sha256:' + 'd'.repeat(64), source_provenance: { kind: 'package_url' } } as ReDevPluginRecord;
+  const plugin = { plugin_instance_id: 'instance-1', version: '4.4.8', management_revision: 3, automatic_updates: true, enable_state: 'enabled', package_hash: 'sha256:' + 'd'.repeat(64), source_provenance: { kind: 'github_repository' } } as ReDevPluginRecord;
   const inspection = exampleInspection({ update_eligibility: { state: 'automatic_eligible', reason_codes: [], assessed_at: '2026-11-05T00:00:00Z' } });
-  const lifecycle = { listInstalledPlugins: vi.fn(async () => [plugin]), inspectExternalPackage: vi.fn(async () => inspection), listInspectedInstalls: vi.fn(async (): Promise<import("@floegence/redevplugin-ui").PluginInspectedInstallOperation[]> => []) };
+  inspection.source_provenance = { ...plugin.source_provenance, kind: 'github_repository', asset_id: '22' } as ExternalPluginInspection['source_provenance'];
+  const lifecycle = { listInstalledPlugins: vi.fn(async () => [plugin]), previewInstalledUpdate: vi.fn(async (): Promise<{ kind: 'github_repository'; version?: string; asset_id?: string }> => ({ kind: 'github_repository', version: inspection.version, asset_id: '22' })), inspectExternalPackage: vi.fn(async () => inspection), listInspectedInstalls: vi.fn(async (): Promise<import("@floegence/redevplugin-ui").PluginInspectedInstallOperation[]> => []) };
   const commit = vi.fn(async () => ({ plugin, operation: {} }) as never);
   const onReviewRequired = vi.fn();
   const onSettled = vi.fn(async () => undefined);
@@ -20,6 +21,11 @@ it('uses the original-source inspection and same commit path once per candidate'
   const h = harness(); await vi.advanceTimersByTimeAsync(201);
   expect(h.lifecycle.inspectExternalPackage).toHaveBeenCalledWith({ sourceKind: 'installed_source', pluginInstanceID: 'instance-1', expectedManagementRevision: 3 }, expect.anything());
   expect(h.commit).toHaveBeenCalledExactlyOnceWith(h.inspection, h.signal.signal);
+});
+it.each([undefined, '4.4.8', '3.0.0'])('does not download a package for preview version %s', async version => {
+  const h = harness(); h.lifecycle.previewInstalledUpdate.mockResolvedValue({ kind: 'github_repository', version });
+  await vi.advanceTimersByTimeAsync(201);
+  expect(h.lifecycle.previewInstalledUpdate).toHaveBeenCalled(); expect(h.lifecycle.inspectExternalPackage).not.toHaveBeenCalled(); expect(h.commit).not.toHaveBeenCalled();
 });
 it('leaves changed capabilities for review', async () => {
   const h = harness(); h.inspection.update_eligibility.state = 'manual_only';
@@ -42,6 +48,7 @@ it('does not resubmit an unknown operation after restarting the scheduler', asyn
   const h = harness();
   h.lifecycle.listInspectedInstalls.mockResolvedValue([{ plugin_id: 'example.metrics', package_sha256: h.inspection.inspected_hashes.package_sha256, mutation_outcome: 'unknown', execution: { plugin_instance_id: 'instance-1', status: 'orphaned' } }] as never);
   await vi.advanceTimersByTimeAsync(201);
+  expect(h.lifecycle.inspectExternalPackage).not.toHaveBeenCalled();
   expect(h.commit).not.toHaveBeenCalled();
   expect(h.onSettled).toHaveBeenCalled();
 });

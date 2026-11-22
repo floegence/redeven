@@ -4377,7 +4377,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             await pluginInstallCoordinator?.resume();
           }}
           onCommand={handlePluginCenterCommand}
-          onInspectExternal={(request, signal) => pluginLifecycle.inspectExternalPackage(request, { signal })}
+          onInspectExternal={(request, signal, progress) => pluginLifecycle.inspectExternalPackage(request, { signal }, progress)}
+          onPreviewUpdate={(instance, revision, signal) => pluginLifecycle.previewInstalledUpdate(instance, revision, { signal })}
           onListRepository={(url, signal) => pluginLifecycle.listRepositoryPlugins(url, { signal })}
           onSetAutomaticUpdates={async (item, enabled) => {
             if (!item.pluginInstanceID || item.managementRevision === undefined) return;

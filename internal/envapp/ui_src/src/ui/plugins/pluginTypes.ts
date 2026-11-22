@@ -350,6 +350,12 @@ export type PluginCenterModel = {
 
 export type ExternalPluginSourceKind = 'package_url' | 'github_repository' | 'package_upload';
 
+export type PluginDownloadProgress = Readonly<{
+  stage: 'connecting' | 'downloading' | 'verifying' | 'review' | 'failed';
+  received: number;
+  total?: number;
+}>;
+
 export type ExternalPluginSourcePreset =
   | { sourceKind: 'package_url'; url: string }
   | { sourceKind: 'github_repository'; url: string; tag?: string; pluginID?: string; repositoryID?: string; releaseID?: string; assetID?: string; expected?: PluginMarketInstallPreview };

@@ -2,6 +2,7 @@ import compareSemVer from 'semver/functions/compare.js';
 import validSemVer from 'semver/functions/valid.js';
 import { backgroundScheduleLabel } from './PluginBackgroundStatus';
 import { StableText, Button, Input, Tabs } from '@floegence/floe-webapp-core/ui';
+import { DownloadStatus, formatBytes } from './PluginInstallStatus';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import {
@@ -38,6 +39,7 @@ import type {
   ExternalPluginSourceKind,
   PluginExternalPackageSecuritySummary,
   PluginInventoryItem,
+  PluginDownloadProgress,
 } from './pluginTypes';
 import {
   securityCategoryOrder,
@@ -54,7 +56,10 @@ type ExternalPluginInstallDialogProps = {
   updateItem?: PluginInventoryItem;
   sourcePreset?: ExternalPluginSourcePreset;
   onOpenChange: (open: boolean) => void;
-  onInspect: (request: ExternalPluginInspectionRequest, signal: AbortSignal) => Promise<ExternalPluginInspection>;
+  onInspect: (request: ExternalPluginInspectionRequest, signal: AbortSignal, onProgress?: (progress: PluginDownloadProgress) => void) => Promise<ExternalPluginInspection>;
+  retainDownload?: boolean;
+  onProgress?: (progress?: PluginDownloadProgress) => void;
+  onDismiss?: () => void;
   onListRepository?: (url: string, signal: AbortSignal) => Promise<readonly { slug: string; plugin_id: string }[]>;
   onCommit: (inspection: ExternalPluginInspection, signal: AbortSignal, permissions: readonly string[]) => Promise<ExternalPluginCommitResult>;
   onCommitted: (result: ExternalPluginCommitResult) => Promise<unknown> | unknown;
@@ -85,6 +90,13 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
   const [confirmed, setConfirmed] = createSignal(false);
   const access = createInstallPermissionChoices();
   const [pending, setPending] = createSignal(false);
+  const [progress, setProgress] = createSignal<PluginDownloadProgress>();
+  const report = (value?: PluginDownloadProgress) => {
+    setProgress(value);
+    props.onProgress?.(value);
+  };
+  const downloading = () => stage() === 'source' && pending() && Boolean(progress());
+  let initialized = false;
   const [error, setError] = createSignal<PluginInstallError | null>(null);
   const [commitNeedsReconciliation, setCommitNeedsReconciliation] = createSignal(false);
   const [refreshPending, setRefreshPending] = createSignal(false);
@@ -94,6 +106,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
   let reviewHeading: HTMLElement | undefined;
 
   const isUpdate = () => Boolean(props.updateItem?.pluginInstanceID);
+  const marketPreview = () => props.sourcePreset?.sourceKind === 'github_repository' ? props.sourcePreset.expected : undefined;
   const reviewOperation = createMemo<ExternalReviewOperation>(() => resolveReviewOperation(props.updateItem));
   const dialogTitle = () => {
     const plugin = props.updateItem?.displayName ?? '';
@@ -104,7 +117,8 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
   };
 
   createEffect(() => {
-    if (!props.open) return;
+    if (!props.open || props.retainDownload && initialized) return;
+    initialized = true;
     operation?.abort('External plugin dialog reset');
     const provenance = props.updateItem?.externalPackage?.sourceProvenance;
     const preset = props.sourcePreset;
@@ -126,7 +140,6 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
     setCommitNeedsReconciliation(false);
     setRefreshPending(false);
     setRefreshFailed(false);
-    if (preset?.sourceKind === 'github_repository' && preset.expected) queueMicrotask(() => { void inspect(); });
   });
 
   onCleanup(() => operation?.abort('External plugin dialog disposed'));
@@ -169,16 +182,22 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
         : sourceKind() === 'github_repository'
           ? { ...(props.sourcePreset?.sourceKind === 'github_repository' && props.sourcePreset.url === url().trim() && (props.sourcePreset.tag ?? '') === tag().trim() && props.sourcePreset.pluginID === pluginID ? props.sourcePreset : {}), sourceKind: 'github_repository', url: url().trim(), tag: tag().trim() || undefined, pluginID: pluginID || undefined, intent }
           : { sourceKind: 'package_url', url: url().trim(), intent };
-      const next = await props.onInspect(request, controller.signal);
+      const trackDownload = props.retainDownload && request.sourceKind !== 'package_upload';
+      if (trackDownload) report({ stage: 'connecting', received: 0 });
+      const next = trackDownload ? await props.onInspect(request, controller.signal, (value) => { if (!controller.signal.aborted) report(value); }) : await props.onInspect(request, controller.signal);
       if (controller.signal.aborted) return;
       setInspection(next);
       access.review(next.grantable_permissions ?? [], isUpdate(), props.updateItem);
       setConfirmed(false);
       setCommitNeedsReconciliation(false);
       setStage('review');
+      if (trackDownload) report({ stage: 'review', received: 0 });
       queueMicrotask(() => reviewHeading?.focus({ preventScroll: true }));
     } catch (error) {
-      if (!controller.signal.aborted) setError(inspectErrorFromUnknown(error, i18n));
+      if (!controller.signal.aborted) {
+        if (progress()) report({ stage: 'failed', received: progress()!.received });
+        setError(inspectErrorFromUnknown(error, i18n));
+      }
     } finally {
       if (operation === controller) {
         operation = undefined;
@@ -245,6 +264,10 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
 
   const close = () => {
     if (stage() === 'committing' || commitNeedsReconciliation()) return;
+    if (downloading() && props.onDismiss) {
+      props.onDismiss();
+      return;
+    }
     operation?.abort('External plugin dialog closed');
     props.onOpenChange(false);
   };
@@ -261,6 +284,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
   });
 
   const returnToSource = () => {
+    report(undefined);
     setStage('source');
     queueMicrotask(() => {
       dialogContent
@@ -301,7 +325,11 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
               </Button>
             </Show>
             <Show when={stage() !== 'committing' && !commitNeedsReconciliation()}>
-              <Button type="button" variant="secondary" class="min-h-[46px] sm:min-h-9" onClick={close}>
+              <Button type="button" variant="secondary" class="min-h-[46px] sm:min-h-9" onClick={() => {
+                if (!downloading()) return close();
+                operation?.abort('Package download canceled');
+                props.onOpenChange(false);
+              }}>
                 {stage() === 'complete' ? i18n.t('common.actions.close') : i18n.t('common.actions.cancel')}
               </Button>
             </Show>
@@ -323,9 +351,14 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
                 </Show>
               )}
             </Show>
-            <Show when={stage() === 'source'}>
+            <Show when={downloading() && props.onDismiss}>
+              <Button type="button" data-plugin-download-hide variant="primary" class="min-h-[46px] sm:min-h-9" onClick={close}>{i18n.t('common.actions.close')}</Button>
+            </Show>
+            <Show when={stage() === 'source' && !downloading()}>
               <Button data-external-plugin-inspect type="button" variant="primary" class="min-h-[46px] sm:min-h-9" disabled={!canInspect()} onClick={() => void inspect()}>
-                <StableText reserve={[i18n.t('uiCopy.plugin.external.inspecting'), i18n.t('uiCopy.plugin.external.inspect')]}>{pending() ? i18n.t('uiCopy.plugin.external.inspecting') : i18n.t('uiCopy.plugin.external.inspect')}</StableText>
+                <Show when={sourceKind() !== 'package_upload'} fallback={<StableText reserve={[i18n.t('uiCopy.plugin.external.inspecting'), i18n.t('uiCopy.plugin.external.inspect')]}>{pending() ? i18n.t('uiCopy.plugin.external.inspecting') : i18n.t('uiCopy.plugin.external.inspect')}</StableText>}>
+                  {i18n.t(pending() ? 'uiCopy.plugin.installOperation.stageStatus.download' : 'uiCopy.plugin.installOperation.stage.download')}
+                </Show>
               </Button>
             </Show>
             <Show when={stage() === 'review' && !reviewBlocked()}>
@@ -341,6 +374,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
     >
       <div ref={dialogContent} data-external-plugin-dialog class="space-y-4 overflow-hidden">
         <InstallProgress stage={stage()} operation={reviewOperation()} />
+        <Show when={pending() && progress()}>{(value) => <DownloadStatus progress={value()} />}</Show>
         <Show when={error()}>
           {(currentError) => (
             <div role="alert" class="flex gap-2 rounded-md border border-destructive bg-background px-3 py-2.5 text-[length:var(--floe-type-body)] text-destructive animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
@@ -366,6 +400,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
           )}
         </Show>
         <Show when={stage() === 'source'}>
+          <Show when={marketPreview()} fallback={
           <SourceForm
             sourceKind={sourceKind()}
             url={url()}
@@ -377,6 +412,16 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
             onTag={setTag}
             onFile={setFile}
           />
+          }>{(preview) => (
+            <section data-plugin-download-preview class="min-w-0 space-y-3 break-words">
+              <div class="font-semibold">{props.updateItem?.displayName ?? preview().release.plugin_id}</div>
+              <p class="text-sm text-muted-foreground">v{preview().release.version} · {formatBytes(preview().release.asset.size, i18n.locale())}</p>
+              <h3 class="text-sm font-medium">{i18n.t('uiCopy.plugin.external.permissions')} · {preview().security_summary.permissions.length}</h3>
+              <Show when={preview().security_summary.permissions.length}>
+                <ul class="space-y-1 text-sm"><For each={preview().security_summary.permissions}>{(permission) => <li>{capabilityPermissionCopy(permission.permission_id, i18n)?.label ?? humanizeTechnicalIdentifier(permission.permission_id)}</li>}</For></ul>
+              </Show>
+            </section>
+          )}</Show>
           <Show when={repositoryPlugins().length > 1}>
             <label class="mt-4 block space-y-2 text-sm">
               <span>{i18n.t('uiCopy.plugin.distribution.choosePlugin')}</span>

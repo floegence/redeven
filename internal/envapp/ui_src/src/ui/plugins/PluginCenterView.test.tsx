@@ -16,6 +16,8 @@ import {
 import type {
   ExternalPluginCommitResult,
   ExternalPluginInspection,
+  ExternalPluginInspectionRequest,
+  PluginDownloadProgress,
   PluginInventoryProjection,
   PluginMarketDetail,
 } from './pluginTypes';
@@ -211,6 +213,46 @@ function externalCommitForCenter(source: ExternalPluginInspection): ExternalPlug
 }
 
 describe('PluginCenterView', () => {
+  it.each(['market', 'url'])('keeps one %s transfer on its card until canceled, with or without a known size', async source => {
+    let publish!: (value: PluginDownloadProgress) => void;
+    const inspect = vi.fn((_request: ExternalPluginInspectionRequest, signal: AbortSignal, progress?: typeof publish) => {
+      publish = progress!;
+      return new Promise<ExternalPluginInspection>((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    });
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => <PluginCenterView projection={{ items: [metricsPlugin] }} loading={false} canManagePlugins canOpenPluginSurfaces={false}
+      onCommand={vi.fn()} onRefresh={vi.fn()} onInspectExternal={inspect} />, mount);
+    if (source === 'market') mount.querySelector<HTMLButtonElement>('[data-plugin-center-install]')!.click();
+    else {
+      mount.querySelector<HTMLElement>('[data-plugin-center-install-external]')!.click();
+      (await vi.waitFor(() => findDocumentButton('Install from source'))).click();
+      const input = await vi.waitFor(() => {
+        const sourceURL = document.querySelector<HTMLInputElement>('[data-external-plugin-source-input]');
+        expect(sourceURL).not.toBeNull();
+        return sourceURL!;
+      });
+      input.value = 'https://example.com/plugin.redevplugin';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }
+    expect(inspect).not.toHaveBeenCalled();
+    (await vi.waitFor(() => findDocumentButton('Get package'))).click();
+    publish({ stage: 'downloading', received: 512 });
+    const meter = () => document.querySelector<HTMLProgressElement>('[role="dialog"] progress')!;
+    expect(meter().hasAttribute('value')).toBe(false);
+    document.querySelector<HTMLButtonElement>('[data-plugin-download-hide]')!.click();
+    const card = mount.querySelector<HTMLButtonElement>('[data-plugin-transfer-open]')!;
+    publish({ stage: 'downloading', received: 1024, total: 2048 });
+    expect(card.textContent).toContain('50%');
+    card.click();
+    await vi.waitFor(() => expect(meter()).not.toBeNull());
+    expect(meter().value).toBe(0.5);
+    expect(inspect).toHaveBeenCalledOnce();
+    findDocumentButton('Cancel').click();
+    expect(inspect.mock.calls[0]![1].aborted).toBe(true);
+    expect(mount.querySelector('[data-plugin-transfer-open]')).toBeNull();
+    expect(mount.querySelector('[data-plugin-center-install]')).not.toBeNull();
+  });
   it('shows a durable first install even without an inventory or market row', () => {
     const mount = document.createElement('div');
     document.body.append(mount);
@@ -2617,7 +2659,7 @@ describe('PluginCenterView', () => {
     const source = document.querySelector<HTMLInputElement>('[data-external-plugin-dialog] input[type="url"]')!;
     source.value = 'https://plugins.example.com/toolbox.redevplugin';
     source.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    findDocumentButton('Review package').click();
+    findDocumentButton('Get package').click();
     await Promise.resolve();
     await Promise.resolve();
     document.querySelector<HTMLInputElement>('[data-external-plugin-confirmation] input[type="checkbox"]')!.click();

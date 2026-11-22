@@ -6,7 +6,7 @@ import type { PluginInstallProgressEvent } from '@floegence/redevplugin-ui';
 
 import { useI18n, type I18nHelpers } from '../i18n';
 import { pluginFailureCategory } from './pluginInstallFailure';
-import type { PluginInstallExecutionProjection } from './pluginTypes';
+import type { PluginDownloadProgress, PluginInstallExecutionProjection } from './pluginTypes';
 import { PLUGIN_ENTER_MOTION_CLASS, PLUGIN_PRESS_MOTION_CLASS } from './pluginPresentation';
 
 type InstallStage = PluginInstallProgressEvent['stage'];
@@ -371,7 +371,29 @@ function installFailureLabel(code: string, i18n: I18nHelpers): string {
   }
 }
 
-function formatBytes(value: number, locale: string): string {
+export function DownloadStatus(props: { progress: PluginDownloadProgress }): JSX.Element {
+  const i18n = useI18n();
+  const label = () => {
+    switch (props.progress.stage) {
+      case 'failed': return i18n.t('common.actions.retry');
+      case 'review': return i18n.t('uiCopy.plugin.external.inspect');
+      case 'verifying': return i18n.t('uiCopy.plugin.installOperation.stageStatus.verify');
+      default: return i18n.t('uiCopy.plugin.installOperation.stageStatus.download');
+    }
+  };
+  const fraction = () => props.progress.total && props.progress.stage === 'downloading' ? Math.min(1, props.progress.received / props.progress.total) : undefined;
+  return <div data-plugin-transfer-status class="min-w-0 space-y-1 text-xs tabular-nums">
+    <span>{label()}</span>
+    <Show when={props.progress.stage === 'downloading'}>
+      <span class="ms-2">{formatBytes(props.progress.received, i18n.locale())}<Show when={props.progress.total}>{(total) => <> / {formatBytes(total(), i18n.locale())} · {new Intl.NumberFormat(i18n.locale(), { style: 'percent' }).format(fraction() ?? 0)}</>}</Show></span>
+      <Show when={fraction() !== undefined} fallback={<progress aria-label={label()} class="block h-1 w-full accent-primary" />}>
+        <progress aria-label={label()} class="block h-1 w-full accent-primary" max={1} value={fraction()} />
+      </Show>
+    </Show>
+  </div>;
+}
+
+export function formatBytes(value: number, locale: string): string {
   const bounded = Number.isFinite(value) ? Math.max(0, value) : 0;
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
   let amount = bounded;

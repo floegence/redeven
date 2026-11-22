@@ -22,6 +22,7 @@ import type {
   ExternalPluginInspection,
   ExternalPluginInspectionRequest,
   ExternalPluginSourcePreset,
+  PluginDownloadProgress,
   PluginCenterTab,
   PluginInstallExecutionProjection,
   PluginInventoryItem,
@@ -80,8 +81,9 @@ export type PluginCenterViewProps = {
   onCommand: (command: PluginLifecycleCommand, signal: AbortSignal) => Promise<unknown> | unknown;
   installOperations?: readonly PluginInstallExecutionProjection[];
   onRetryInstall?: (pluginInstanceID: string) => Promise<unknown> | unknown;
-  onInspectExternal?: (request: ExternalPluginInspectionRequest, signal: AbortSignal) => Promise<ExternalPluginInspection>;
+  onInspectExternal?: (request: ExternalPluginInspectionRequest, signal: AbortSignal, onProgress?: (progress: PluginDownloadProgress) => void) => Promise<ExternalPluginInspection>;
   onListRepository?: (url: string, signal: AbortSignal) => Promise<readonly { slug: string; plugin_id: string }[]>;
+  onPreviewUpdate?: (instance: string, revision: number, signal: AbortSignal) => Promise<{ version?: string; size?: number }>;
   onSetAutomaticUpdates?: (item: PluginInventoryItem, enabled: boolean) => Promise<unknown>;
   onCommitExternal?: (inspection: ExternalPluginInspection, signal: AbortSignal, permissions: readonly string[]) => Promise<ExternalPluginCommitResult>;
   onLoadMarketDetail?: (pluginID: string, generation: number, signal?: AbortSignal) => Promise<PluginMarketDetail>;
@@ -138,10 +140,22 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
   };
   const [connectionsKey, setConnectionsKey] = createSignal<string>();
   const connectionItem = () => props.projection.items.find((item) => item.inventoryKey === connectionsKey());
-  const [externalUpdateItem, setExternalUpdateItem] = createSignal<PluginInventoryItem | undefined>();
-  const [externalSourcePreset, setExternalSourcePreset] = createSignal<ExternalPluginSourcePreset | undefined>();
-  const [updateReviewItem, setUpdateReviewItem] = createSignal<PluginInventoryItem>();
-  const [updateReviewOpen, setUpdateReviewOpen] = createSignal(false);
+  type DownloadSession = { key: string; item?: PluginInventoryItem; preset?: ExternalPluginSourcePreset };
+  const [downloadSessions, setDownloadSessions] = createSignal<DownloadSession[]>([]);
+  const [currentDownload, setCurrentDownload] = createSignal<DownloadSession>();
+  const [updateSessions, setUpdateSessions] = createSignal<string[]>([]);
+  const [activeUpdate, setActiveUpdate] = createSignal<string>();
+  const [downloadProgress, setDownloadProgress] = createStore<Record<string, PluginDownloadProgress | undefined>>({});
+  createEffect(() => {
+    void props.pluginOwnerScope;
+    void props.canManagePlugins;
+    setDownloadSessions([]);
+    setDownloadProgress(reconcile({}));
+    setExternalDialogOpen(false);
+    setCurrentDownload(undefined);
+    setUpdateSessions([]);
+    setActiveUpdate(undefined);
+  });
   const [updateSuccess, setUpdateSuccess] = createSignal(false);
   const [permissionsFocusRequest, setPermissionsFocusRequest] = createSignal<{ id: number; inventoryKey: string }>();
   const [permissionsFocusTarget, setPermissionsFocusTarget] = createSignal<HTMLElement>();
@@ -199,7 +213,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
     }
     setDataRecoveryOpen(false);
     setExternalDialogOpen(false);
-    setUpdateReviewOpen(false);
+    setActiveUpdate(undefined);
     setUninstallChoiceFor(null);
   });
 
@@ -461,24 +475,24 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
   };
 
   const openExternalDialog = (item?: PluginInventoryItem, sourcePreset?: ExternalPluginSourcePreset) => {
-    setExternalUpdateItem(item);
-    setExternalSourcePreset(sourcePreset);
+    const key = item?.inventoryKey ?? 'external-source';
+    let session = downloadSessions().find((entry) => entry.key === key);
+    if (!session) {
+      session = { key, item, preset: sourcePreset };
+      setDownloadSessions([...downloadSessions(), session]);
+    }
+    setCurrentDownload(session);
     setExternalDialogOpen(true);
   };
   const requestUpdate = (item: PluginInventoryItem) => {
     setUpdateSuccess(false);
-    setUpdateReviewItem(item);
-    setUpdateReviewOpen(true);
+    if (!updateSessions().includes(item.inventoryKey)) setUpdateSessions([...updateSessions(), item.inventoryKey]);
+    setActiveUpdate(item.inventoryKey);
   };
   const installItem = (item: PluginInventoryItem) => {
     if (item.pluginInstanceID) return;
     openExternalDialog(item, item.officialCatalog?.distribution.installSource);
   };
-  const currentUpdateReviewItem = createMemo(() => {
-    const reviewed = updateReviewItem();
-    if (!reviewed) return undefined;
-    return allItems().find((item) => item.inventoryKey === reviewed.inventoryKey);
-  });
 
   const runCommand = async (command: PluginLifecycleCommand) => {
     if (command.type === 'open_surface' ? pendingCommand() : managementPending()) {
@@ -711,6 +725,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
                     managementDisabled={loading() || itemManagementPending(item())}
                     commandPendingType={pendingCommandTypeForItem(item())}
                     installOperation={installOperationForItem(item())}
+                    downloadProgress={downloadProgress[item().inventoryKey]}
                     announceInstallStatus={selectedInventoryKey() !== item().inventoryKey}
                     onOpenDetails={(target) => openDetails(item().inventoryKey, target)}
                     onInstall={() => installItem(item())}
@@ -753,7 +768,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
               }}
             </For>
             <Show when={showAddCard()}>
-              <PluginAddCard onCreate={props.onCreatePlugin} onMarket={() => { clearAllFilters(); selectTab('discover'); }} onInstall={() => openExternalDialog()} />
+              <PluginAddCard progress={downloadProgress['external-source']} onCreate={props.onCreatePlugin} onMarket={() => { clearAllFilters(); selectTab('discover'); }} onInstall={() => openExternalDialog()} />
             </Show>
             <Show when={!loading() && !errorMessage() && visibleItems().length === 0 && !showAddCard()}>
               <div class={cn('col-span-full flex min-h-52 flex-col items-center justify-center px-4 py-10 text-center text-[length:var(--floe-type-body)] text-muted-foreground', PLUGIN_ENTER_MOTION_CLASS)}>
@@ -836,15 +851,19 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
           }}
         />
       )}</Show>
-      <ExternalPluginInstallDialog
-        open={externalDialogOpen()}
-        updateItem={externalUpdateItem()}
-        sourcePreset={externalSourcePreset()}
+      <For each={downloadSessions()}>{(session) => <ExternalPluginInstallDialog
+        retainDownload
+        open={externalDialogOpen() && currentDownload() === session}
+        updateItem={session.item}
+        sourcePreset={session.preset}
+        onProgress={(value) => setDownloadProgress(session.key, value)}
+        onDismiss={() => setExternalDialogOpen(false)}
         onOpenChange={(open) => {
           setExternalDialogOpen(open);
           if (!open) {
-            setExternalUpdateItem(undefined);
-            setExternalSourcePreset(undefined);
+            setDownloadSessions((all) => all.filter((entry) => entry !== session));
+            setDownloadProgress(session.key, undefined);
+            setCurrentDownload(undefined);
           }
         }}
         onInspect={props.onInspectExternal ?? (async () => {
@@ -861,14 +880,24 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
           setSelectedInventoryKey(inventoryKey);
           tabSelection.commitNow('installed');
         }}
-      />
-      <PluginUpdateReviewDialog
-        open={updateReviewOpen()}
-        item={currentUpdateReviewItem()}
+      />}</For>
+      <For each={updateSessions()}>{(key) => {
+        const currentItem = () => allItems().find(item => item.inventoryKey === key);
+        const remove = () => {
+          setUpdateSessions(all => all.filter(entry => entry !== key));
+          setDownloadProgress(key, undefined);
+          if (activeUpdate() === key) setActiveUpdate(undefined);
+        };
+        return <PluginUpdateReviewDialog
+        onPreview={props.onPreviewUpdate}
+        open={activeUpdate() === key}
+        item={currentItem()}
+        onDismiss={() => setActiveUpdate(undefined)}
+        onProgress={value => setDownloadProgress(key, value)}
         canManage={canManage()}
         onOpenChange={(open) => {
           if (!open) {
-            setUpdateReviewOpen(false);
+            remove();
             clearDetailSelection();
           }
         }}
@@ -883,21 +912,22 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
         }}
         onCommitted={() => setUpdateSuccess(true)}
         onOpenSurface={() => {
-          const item = currentUpdateReviewItem();
+          const item = currentItem();
           if (item) openItemSurface(item);
-          setUpdateReviewOpen(false);
+          remove();
         }}
         onViewPermissions={() => {
-          const item = currentUpdateReviewItem();
+          const item = currentItem();
           if (item) {
             setSelectedInventoryKey(item.inventoryKey);
 
             nextPermissionsFocusRequest += 1;
             setPermissionsFocusRequest({ id: nextPermissionsFocusRequest, inventoryKey: item.inventoryKey });
           }
-          setUpdateReviewOpen(false);
+          remove();
         }}
-      />
+      />;
+      }}</For>
     </PluginCenterShell>
   );
 }

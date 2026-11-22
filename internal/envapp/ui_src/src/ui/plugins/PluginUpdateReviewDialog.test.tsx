@@ -30,10 +30,22 @@ function mount(options: Partial<Parameters<typeof PluginUpdateReviewDialog>[0]> 
   dispose = render(() => <PluginUpdateReviewDialog {...props} open={open()} item={current()} />, host);
   return { setCurrent, setOpen, props };
 }
-async function ready() { await vi.waitFor(() => expect(document.querySelector('[data-plugin-update-submit]')).not.toBeNull()); }
+async function download() {
+  const action = await vi.waitFor(() => {
+    const button = document.querySelector<HTMLButtonElement>('[data-plugin-update-download]');
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  action.click();
+}
+async function ready() { await download(); await vi.waitFor(() => expect(document.querySelector('[data-plugin-update-submit]')).not.toBeNull()); }
 it('checks the original source before presenting any update', async () => {
-  const { props } = mount(); await ready();
-  expect(props.onInspect).toHaveBeenCalledWith({ sourceKind: 'installed_source', pluginInstanceID: 'metrics', expectedManagementRevision: 3 }, expect.any(AbortSignal));
+  const onPreview = vi.fn(async () => ({ version: '4.4.9', size: 512 }));
+  const { props } = mount({ onPreview });
+  await vi.waitFor(() => expect(document.querySelector('[data-plugin-update-preview]')?.textContent).toContain('4.4.9'));
+  expect(props.onInspect).not.toHaveBeenCalled();
+  await ready();
+  expect(props.onInspect).toHaveBeenCalledWith({ sourceKind: 'installed_source', pluginInstanceID: 'metrics', expectedManagementRevision: 3 }, expect.any(AbortSignal), expect.any(Function));
   expect(props.onRefresh).not.toHaveBeenCalled();
   expect(props.onCommitExternal).not.toHaveBeenCalled();
 });
@@ -76,9 +88,27 @@ it('discards an inspection response after the review is canceled', async () => {
   let resolve!: (value: ExternalPluginInspection) => void;
   const onInspect = vi.fn((_request, _signal: AbortSignal) => new Promise<ExternalPluginInspection>((done) => { resolve = done; }));
   const { setOpen } = mount({ onInspect });
+  await download();
   await Promise.resolve(); setOpen(false); resolve(inspection); await Promise.resolve();
   expect(onInspect.mock.calls[0]![1].aborted).toBe(true);
   expect(document.querySelector('[data-plugin-update-submit]')).toBeNull();
+});
+it('reopens the same update transfer and aborts it only on cancel', async () => {
+  const onDismiss = vi.fn(() => setOpen(false));
+  const onInspect = vi.fn<Parameters<typeof PluginUpdateReviewDialog>[0]['onInspect']>((_request, _signal, report) => {
+    report?.({ stage: 'downloading', received: 500, total: 1000 });
+    return new Promise(() => {});
+  });
+  const { setOpen } = mount({ onDismiss, onInspect });
+  await download();
+  expect(document.querySelector('progress')?.value).toBe(0.5);
+  document.querySelector<HTMLButtonElement>('[data-plugin-update-hide]')!.click();
+  expect(onInspect.mock.calls[0]![1].aborted).toBe(false);
+  setOpen(true);
+  await vi.waitFor(() => expect(document.querySelector('progress')?.value).toBe(0.5));
+  expect(onInspect).toHaveBeenCalledOnce();
+  document.querySelector<HTMLButtonElement>('[data-plugin-update-cancel]')!.click();
+  expect(onInspect.mock.calls[0]![1].aborted).toBe(true);
 });
 it('reconciles unknown effects without replaying the update', async () => {
   const onCommitExternal = vi.fn().mockRejectedValueOnce(new PluginPlatformRequestError('PLUGIN_INVALID_REQUEST', 'lost response', {}, 'unknown')).mockResolvedValue(undefined);

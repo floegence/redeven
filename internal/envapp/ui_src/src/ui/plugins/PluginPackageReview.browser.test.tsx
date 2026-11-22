@@ -48,6 +48,7 @@ it.each([{ width: 1440, height: 1024 }, { width: 390, height: 540 }])('scrolls o
   const grants = Array.from({ length: 24 }, (_, i) => `fixture.read.${i}`);
   dispose = render(() => <PluginUpdateReviewDialog open item={item} canManage onOpenChange={vi.fn()} onInspect={async () => ({...inspection, grantable_permissions: grants})}
     onCommitExternal={vi.fn()} onRefresh={vi.fn()} onCommitted={vi.fn()} onOpenSurface={vi.fn()} onViewPermissions={vi.fn()} />, host());
+  await page.getByRole('button', { name: 'Get package', exact: true }).click();
   await expect.poll(() => document.querySelectorAll('[data-install-permission-choices] input:checked').length).toBe(grants.length);
   await settled();
   const panel = geometry('[role="dialog"]', Math.min(height - 31, 609));
@@ -79,6 +80,8 @@ it.each([320, 390, 1180].flatMap(width => ['light', 'dark'].map(theme => ({ widt
     dispose = render(() => <PluginUpdateReviewDialog open item={current()} canManage onOpenChange={vi.fn()}
       onInspect={onInspect} onCommitExternal={onCommitExternal} onRefresh={onRefresh}
       onCommitted={vi.fn()} onOpenSurface={vi.fn()} onViewPermissions={vi.fn()} />, host());
+    expect(onInspect).not.toHaveBeenCalled();
+    await page.getByRole('button', { name: 'Get package', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-plugin-update-submit]')).not.toBeNull();
     await settled(); geometry('[role="dialog"]'); geometry('[data-plugin-update-footer]');
     expect(onInspect).toHaveBeenCalledTimes(1); expect(onRefresh).not.toHaveBeenCalled();
@@ -99,6 +102,7 @@ it.each([320, 390, 1180])('contains inspection loading and failure at %i px', as
   let reject!: (error: Error) => void;
   const onInspect = vi.fn(() => new Promise<ExternalPluginInspection>((_resolve, fail) => { reject = fail; }));
   dispose = render(() => <PluginUpdateReviewDialog open item={item} canManage onOpenChange={vi.fn()} onInspect={onInspect} onCommitExternal={vi.fn()} onRefresh={vi.fn()} onCommitted={vi.fn()} onOpenSurface={vi.fn()} onViewPermissions={vi.fn()} />, host());
+  await page.getByRole('button', { name: 'Get package', exact: true }).click();
   await settled(); geometry('[role="dialog"]'); await capture('update-loading-' + width);
   reject(new Error('offline'));
   await expect.poll(() => document.querySelector('[data-plugin-update-retry]')).not.toBeNull();
@@ -115,6 +119,9 @@ it.each(['official', 'community'] as const)('uses one exact package review for %
   dispose = render(() => <PluginCenterView projection={projection} loading={false} canManagePlugins canOpenPluginSurfaces={false}
     onCommand={vi.fn()} onRefresh={vi.fn()} onInspectExternal={onInspect} onCommitExternal={onCommit} onRefreshInstalled={onCommitted} />, host());
   await userEvent.click(document.querySelector<HTMLButtonElement>('[data-plugin-center-install]')!);
+  await expect.poll(() => document.querySelector('[data-plugin-download-preview]')).not.toBeNull();
+  expect(onInspect).not.toHaveBeenCalled();
+  await page.getByRole('button', { name: 'Get package', exact: true }).click();
   await expect.poll(() => document.querySelector('[data-external-plugin-confirmation]')).not.toBeNull();
   expect(onInspect).toHaveBeenCalledOnce();
   expect(onInspect.mock.calls[0]?.[0]).toMatchObject({ sourceKind: 'github_repository', expected: official.installPreview });
@@ -142,6 +149,7 @@ it.each([{ width: 390, theme: 'dark' }, { width: 1180, theme: 'light' }])('keeps
     onCommand={vi.fn()} onRefresh={vi.fn()} onInspectExternal={async () => reviewed} onCommitExternal={onCommit} /></I18nProvider>, host());
   await expect.poll(() => document.querySelector('[data-plugin-center-install]')).not.toBeNull();
   await userEvent.click(document.querySelector<HTMLButtonElement>('[data-plugin-center-install]')!);
+  await userEvent.click(document.querySelector<HTMLButtonElement>('[data-external-plugin-inspect]')!);
   await expect.element(page.getByRole('checkbox', { name: '运行 Flower', exact: true })).toBeChecked();
   await expect.element(page.getByRole('button', { name: '安装并允许', exact: true })).toBeVisible();
   geometry('[role="dialog"]'); geometry('[data-external-plugin-footer]');

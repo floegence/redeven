@@ -1,9 +1,11 @@
 import type { PluginLifecycleAPI } from './pluginApi';
+import gt from 'semver/functions/gt.js';
+import valid from 'semver/functions/valid.js';
 import type { ExternalPluginCommitResult, ExternalPluginInspection } from './pluginTypes';
 
 /** Product scheduling uses the current authenticated client and the platform lifecycle. */
 export function startPluginAutomaticUpdates(options: {
-  lifecycle: Pick<PluginLifecycleAPI, 'listInstalledPlugins' | 'inspectExternalPackage' | 'listInspectedInstalls'>;
+  lifecycle: Pick<PluginLifecycleAPI, 'listInstalledPlugins' | 'previewInstalledUpdate' | 'inspectExternalPackage' | 'listInspectedInstalls'>;
   commit: (inspection: ExternalPluginInspection, signal: AbortSignal) => Promise<ExternalPluginCommitResult>;
   onReviewRequired: (pluginInstanceID: string) => void;
   onSettled: () => Promise<unknown>;
@@ -27,19 +29,22 @@ export function startPluginAutomaticUpdates(options: {
         if (stopped || options.signal.aborted) return;
         if (!plugin.automatic_updates || plugin.enable_state !== 'enabled' || plugin.source_provenance?.kind === 'package_upload') continue;
         try {
+          const prior = receipts.filter((receipt) => receipt.execution.plugin_instance_id === plugin.plugin_instance_id);
+          if (prior.some((receipt) => receipt.mutation_outcome === 'unknown' || !['completed', 'failed', 'canceled', 'orphaned'].includes(receipt.execution.status))) {
+            await options.onSettled();
+            continue;
+          }
+          const preview = await options.lifecycle.previewInstalledUpdate(plugin.plugin_instance_id, plugin.management_revision, { signal: options.signal });
+          if (stopped || options.signal.aborted || !preview.version || !valid(preview.version) || !valid(plugin.version) || !gt(preview.version, plugin.version)) continue;
+          const key = `${plugin.plugin_instance_id}:${plugin.management_revision}:${preview.version}:${preview.asset_id}`;
+          if (attempted.has(key)) continue;
           const inspection = await options.lifecycle.inspectExternalPackage({
             sourceKind: 'installed_source', pluginInstanceID: plugin.plugin_instance_id,
             expectedManagementRevision: plugin.management_revision,
           }, { signal: options.signal });
           if (stopped || options.signal.aborted) return;
           if (inspection.inspected_hashes.package_sha256 === plugin.package_hash) continue;
-          const key = `${plugin.plugin_instance_id}:${plugin.management_revision}:${inspection.inspected_hashes.package_sha256}`;
-          if (attempted.has(key)) continue;
-          const prior = receipts.filter((receipt) => receipt.execution.plugin_instance_id === plugin.plugin_instance_id);
-          if (prior.some((receipt) => receipt.mutation_outcome === 'unknown' || !['completed', 'failed', 'canceled', 'orphaned'].includes(receipt.execution.status))) {
-            await options.onSettled();
-            continue;
-          }
+          if (inspection.version !== preview.version || inspection.source_provenance.kind !== 'github_repository' || inspection.source_provenance.asset_id !== preview.asset_id) continue;
           attempted.add(key);
           if (prior.some((receipt) => receipt.package_sha256 === inspection.inspected_hashes.package_sha256)) {
             // A prior attempt requires explicit review, including a known failure.

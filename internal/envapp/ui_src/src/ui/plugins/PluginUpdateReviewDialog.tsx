@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle, ChevronDown, Loader2, Shield } from '@floeg
 import { pluginMutationOutcome } from '@floegence/redevplugin-ui';
 
 import { useI18n } from '../i18n';
+import { DownloadStatus, formatBytes } from './PluginInstallStatus';
 import { createInstallPermissionChoices, InstallPermissionChoices } from './InstallPermissionChoices';
 import { ExternalPackageInspectionTerminalError } from './pluginApi';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -21,18 +22,22 @@ import type {
   ExternalPluginInspection,
   ExternalPluginInspectionRequest,
   ExternalPluginSourceKind,
+  PluginDownloadProgress,
   PluginInventoryItem,
   PluginUpdateCandidate,
 } from './pluginTypes';
 
-type UpdateStage = 'source_required' | 'loading_review' | 'review' | 'committing' | 'reconciling' | 'complete';
+type UpdateStage = 'source_required' | 'preview' | 'loading_review' | 'review' | 'committing' | 'reconciling' | 'complete';
 
 export type PluginUpdateReviewDialogProps = {
   open: boolean;
   item?: PluginInventoryItem;
   canManage: boolean;
   onOpenChange: (open: boolean) => void;
-  onInspect: (request: ExternalPluginInspectionRequest, signal: AbortSignal) => Promise<ExternalPluginInspection>;
+  onPreview?: (instance: string, revision: number, signal: AbortSignal) => Promise<{ version?: string; size?: number }>;
+  onInspect: (request: ExternalPluginInspectionRequest, signal: AbortSignal, onProgress?: (progress: PluginDownloadProgress) => void) => Promise<ExternalPluginInspection>;
+  onDismiss?: () => void;
+  onProgress?: (progress?: PluginDownloadProgress) => void;
   onCommitExternal: (inspection: ExternalPluginInspection, signal: AbortSignal, permissions: readonly string[]) => Promise<ExternalPluginCommitResult>;
   onRefresh: () => Promise<unknown> | unknown;
   onCommitted: () => void;
@@ -44,6 +49,12 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
   const i18n = useI18n();
   const [stage, setStage] = createSignal<UpdateStage>('loading_review');
   const [candidate, setCandidate] = createSignal<PluginUpdateCandidate>();
+  const [preview, setPreview] = createSignal<{ version?: string; size?: number }>();
+  const [progress, setProgress] = createSignal<PluginDownloadProgress>();
+  const report = (value?: PluginDownloadProgress) => {
+    setProgress(value);
+    props.onProgress?.(value);
+  };
   const [error, setError] = createSignal<string>();
   const [refreshFailed, setRefreshFailed] = createSignal(false);
   const [refreshPending, setRefreshPending] = createSignal(false);
@@ -82,9 +93,21 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     return samePackageIdentity(item.installedPackage, current.target) ? item : undefined;
   });
   const completedLaunchTarget = createMemo(() => completedInventoryItem()?.defaultLaunchTarget);
+  const previewSource = () => {
+    const source = props.item?.externalPackage?.sourceProvenance;
+    return source?.kind === 'package_url' ? source.source_origin : url();
+  };
+
+  const downloadInstalledSource = () => {
+    const item = props.item;
+    if (item?.pluginInstanceID && item.managementRevision !== undefined) {
+      void inspectRequest(item, { sourceKind: 'installed_source', pluginInstanceID: item.pluginInstanceID, expectedManagementRevision: item.managementRevision });
+    }
+  };
 
   createEffect(() => {
     if (!props.open) {
+      if (props.onDismiss) return;
       initializedInventoryKey = undefined;
       operation?.abort('Update review closed');
       return;
@@ -95,6 +118,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     completionReported = false;
     operation?.abort('Update review target changed');
     setCandidate(undefined);
+    setPreview(undefined);
     setError(undefined);
     setRefreshFailed(false);
     setConfirmedRisk(false);
@@ -105,7 +129,14 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     setFile(undefined);
     setAllowSourceChange(false);
     if ((provenance?.kind === 'github_repository' || provenance?.kind === 'package_url') && item.pluginInstanceID && item.managementRevision !== undefined) {
-      void inspectRequest(item, { sourceKind: 'installed_source', pluginInstanceID: item.pluginInstanceID, expectedManagementRevision: item.managementRevision });
+      setStage('preview');
+      if (props.onPreview) {
+        const controller = new AbortController();
+        operation = controller;
+        void props.onPreview(item.pluginInstanceID, item.managementRevision, controller.signal).then(value => {
+          if (!controller.signal.aborted) setPreview(value);
+        }).catch(() => { if (!controller.signal.aborted) setError(i18n.t('uiCopy.plugin.external.inspectFailed')); });
+      }
     } else setStage('source_required');
   });
 
@@ -138,8 +169,12 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     operation = controller;
     setStage('loading_review');
     setError(undefined);
+    const remote = request.sourceKind !== 'package_upload';
+    if (remote) report({ stage: 'connecting', received: 0 });
     try {
-      const inspection = await props.onInspect(request, controller.signal);
+      const inspection = remote
+        ? await props.onInspect(request, controller.signal, value => { if (!controller.signal.aborted) report(value); })
+        : await props.onInspect(request, controller.signal);
       if (controller.signal.aborted) return;
       const current = props.item;
       if (current?.inventoryKey !== item.inventoryKey || current.managementRevision !== item.managementRevision) {
@@ -149,8 +184,10 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
       access.review(inspection.grantable_permissions ?? [], true, item);
       setConfirmedRisk(false);
       setStage('review');
+      if (remote) report({ stage: 'review', received: progress()?.received ?? 0 });
     } catch (caught) {
       if (!controller.signal.aborted) {
+        if (remote) report({ stage: 'failed', received: progress()?.received ?? 0 });
         setError(messageFromUnknown(caught));
         setStage(request.sourceKind === 'installed_source' ? 'review' : 'source_required');
       }
@@ -171,6 +208,7 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     const controller = new AbortController();
     operation = controller;
     setStage('committing');
+    report(undefined);
     setError(undefined);
     try {
       await props.onCommitExternal(current.reviewEvidence.inspection, controller.signal, access.selected());
@@ -254,11 +292,13 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
     props.onCommitted();
   }
 
-  const close = () => {
+  const cancel = () => {
     if (closeBlocked()) return;
     operation?.abort('Update review closed');
+    report(undefined);
     props.onOpenChange(false);
   };
+  const close = () => stage() === 'loading_review' && progress() && props.onDismiss ? props.onDismiss() : cancel();
 
   return (
     <Dialog
@@ -282,23 +322,26 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
           </Show>
           <div class="flex flex-wrap justify-end gap-2">
             <Show when={!closeBlocked()}>
-              <Button data-plugin-update-cancel type="button" variant="secondary" class={actionButtonClass} onClick={close}>
+              <Button data-plugin-update-cancel type="button" variant="secondary" class={actionButtonClass} onClick={cancel}>
                 {stage() === 'complete' ? i18n.t('uiCopy.plugin.updateReview.done') : i18n.t('common.actions.cancel')}
               </Button>
             </Show>
+            <Show when={stage() === 'loading_review' && progress() && props.onDismiss}>
+              <Button data-plugin-update-hide type="button" variant="primary" class={actionButtonClass} onClick={close}>{i18n.t('common.actions.close')}</Button>
+            </Show>
             <Show when={stage() === 'source_required'}>
               <Button data-plugin-update-inspect type="button" variant="primary" class={actionButtonClass} onClick={() => void inspectSource()}>
-                {i18n.t('uiCopy.plugin.updateReview.reviewPackage')}
+                {i18n.t(sourceKind() === 'package_upload' ? 'uiCopy.plugin.updateReview.reviewPackage' : 'uiCopy.plugin.installOperation.stage.download')}
               </Button>
+            </Show>
+            <Show when={stage() === 'preview' && props.canManage}>
+              <Button type="button" data-plugin-update-download variant="primary" class={actionButtonClass} onClick={downloadInstalledSource}>{i18n.t('uiCopy.plugin.installOperation.stage.download')}</Button>
             </Show>
             <Show when={stage() === 'review' && props.canManage}>
               <Button type="button" variant="secondary" class={actionButtonClass} onClick={() => { setCandidate(undefined); setConfirmedRisk(false); setError(undefined); setStage('source_required'); }}>{i18n.t('uiCopy.plugin.external.source')}</Button>
             </Show>
             <Show when={stage() === 'review' && !candidate() && hasInstalledSource()}>
-              <Button data-plugin-update-retry type="button" variant="primary" class={actionButtonClass} onClick={() => {
-                const item = props.item;
-                if (item?.pluginInstanceID && item.managementRevision !== undefined) void inspectRequest(item, { sourceKind: 'installed_source', pluginInstanceID: item.pluginInstanceID, expectedManagementRevision: item.managementRevision });
-              }}>
+              <Button data-plugin-update-retry type="button" variant="primary" class={actionButtonClass} onClick={downloadInstalledSource}>
                 {i18n.t('common.actions.retry')}
               </Button>
             </Show>
@@ -345,7 +388,8 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
         <Show when={error()}>
           {(message) => <div role="alert" class="flex gap-2 rounded-md border border-destructive px-3 py-2.5 text-[length:var(--floe-type-body)] text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" /><span>{message()}</span></div>}
         </Show>
-        <Show when={stage() === 'loading_review' || stage() === 'committing' || stage() === 'reconciling'}>
+        <Show when={stage() === 'loading_review' && progress()}>{(value) => <DownloadStatus progress={value()} />}</Show>
+        <Show when={(stage() === 'loading_review' && !progress()) || stage() === 'committing' || stage() === 'reconciling'}>
           <div role="status" class="flex items-center gap-3 border-t pt-4 text-[length:var(--floe-type-body)] text-muted-foreground">
             <Loader2 class="h-5 w-5 animate-spin motion-reduce:animate-none" />
             <span>{stage() === 'loading_review' ? i18n.t('uiCopy.plugin.updateReview.loading') : stage() === 'committing' ? i18n.t('uiCopy.plugin.updateReview.committing') : i18n.t('uiCopy.plugin.updateReview.reconciling')}</span>
@@ -353,6 +397,12 @@ export function PluginUpdateReviewDialog(props: PluginUpdateReviewDialogProps): 
         </Show>
         <Show when={stage() === 'source_required'}>
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" checked={allowSourceChange()} onChange={(event) => setAllowSourceChange(event.currentTarget.checked)} /><span>{i18n.t('uiCopy.plugin.distribution.allowSourceChange')}</span></label><UpdateSourceForm kind={sourceKind()} url={url()} tag={tag()} onKind={setSourceKind} onURL={setURL} onTag={setTag} onFile={setFile} /></Show>
+        <Show when={stage() === 'preview'}>
+          <div data-plugin-update-preview class="break-words text-sm text-muted-foreground">
+            <Show when={preview()?.version} fallback={previewSource()}>{(version) => `v${version()}`}</Show>
+            <Show when={preview()?.size}>{(size) => <> · {formatBytes(size(), i18n.locale())}</>}</Show>
+          </div>
+        </Show>
         <Show when={stage() === 'review' && candidate()}>{(current) => <UpdateReview candidate={current()} item={props.item!} />}</Show>
         <Show when={stage() === 'review' && candidate() && candidate()!.kind !== 'noop' && candidate()!.kind !== 'blocked' && candidate()!.reviewEvidence.inspection.execution_approval.state !== 'policy_blocked'}><InstallPermissionChoices permissions={access.permissions()} selected={access.selected()} onChange={access.setSelected} disabled={!props.canManage} /></Show>
         <Show when={stage() === 'complete' && candidate()}>

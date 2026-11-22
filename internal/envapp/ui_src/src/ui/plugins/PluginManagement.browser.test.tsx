@@ -856,6 +856,9 @@ describe('plugin management browser geometry and interaction', () => {
     disposers.push(render(() => <PluginCenterView projection={{ items: [item] }} loading={false} canManagePlugins canOpenPluginSurfaces onRefresh={() => undefined} onCommand={onCommand} onInspectExternal={onInspectExternal} onCommitExternal={onCommitExternal} />, host));
     await settle();
     host.querySelector<HTMLButtonElement>('[data-plugin-center-install="catalog:upgrade"]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-plugin-download-preview]')).not.toBeNull());
+    expect(onInspectExternal).not.toHaveBeenCalled();
+    document.querySelector<HTMLButtonElement>('[data-external-plugin-inspect]')!.click();
     await vi.waitFor(() => expect(document.querySelector('[data-external-plugin-report]')).not.toBeNull());
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     const details = dialog.querySelector<HTMLDetailsElement>('[data-external-plugin-report]')!;
@@ -921,6 +924,8 @@ describe('plugin management browser geometry and interaction', () => {
   it('cancels and aborts an update review while update content is loading', async () => {
     const mounted = mountLoadingUpdateReviewDialog();
     await settle();
+    expect(mounted.signal()).toBeUndefined();
+    await page.getByRole('button', { name: 'Get package', exact: true }).click();
 
     const close = document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')!;
     const cancel = document.querySelector<HTMLButtonElement>('[data-plugin-update-cancel]')!;

@@ -11,7 +11,7 @@ import { pluginPendingActionLabels, pluginPendingCommandLabel, presentPlugin } f
 import { PluginIcon, PluginProcessStatusBadge, PluginStatusBadge, PluginSourceBadge } from './PluginPresentationPrimitives';
 import { resolveAuthorPresentation, resolvePluginPresentation } from './officialPluginCatalog';
 import { PluginPinButton } from './PluginPinButton';
-import { PluginInstallSummary } from './PluginInstallStatus';
+import { DownloadStatus, PluginInstallSummary } from './PluginInstallStatus';
 
 export function PluginCenterItem(props: {
   item: PluginInventoryItem;
@@ -24,6 +24,7 @@ export function PluginCenterItem(props: {
   managementDisabled: boolean;
   commandPendingType?: PluginPendingCommandType;
   installOperation?: PluginInstallExecutionProjection;
+  downloadProgress?: import('./pluginTypes').PluginDownloadProgress;
   announceInstallStatus?: boolean;
   onOpenDetails: (target: HTMLElement) => void;
   onInstall: () => void;
@@ -161,6 +162,12 @@ function PluginDirectoryCard(props: Parameters<typeof PluginCenterItem>[0]): JSX
         </span>
       </button>
       <div class="flex min-w-0 items-center gap-1.5" data-plugin-center-card-actions>
+        <Show when={props.downloadProgress}>{(value) => (
+          <button type="button" data-plugin-transfer-open={props.item.inventoryKey} class="min-h-11 min-w-0 flex-1 text-start sm:min-h-9" onClick={() => props.item.pluginInstanceID ? props.onUpdate() : props.onInstall()}>
+            <DownloadStatus progress={value()} />
+          </button>
+        )}</Show>
+        <Show when={!props.downloadProgress}>
         <Show when={installSummary()} fallback={(
           <Button
             type="button"
@@ -197,6 +204,7 @@ function PluginDirectoryCard(props: Parameters<typeof PluginCenterItem>[0]): JSX
               onReviewAgain={props.onReviewInstall}
             />
           )}
+        </Show>
         </Show>
         <Show when={!installSummary() && runtimeRecovery()?.state === 'failed' && props.onRetryRuntimeRecovery}>
           <Button variant="ghost" size="icon" data-plugin-runtime-recovery-retry={props.item.pluginInstanceID} class="h-11 w-11 shrink-0 sm:h-8 sm:w-8" aria-label={i18n.t('common.actions.retry')} title={i18n.t('common.actions.retry')} onClick={() => void props.onRetryRuntimeRecovery?.()}>

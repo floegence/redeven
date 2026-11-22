@@ -25,6 +25,7 @@ import type {
   PluginMarketSnapshot,
   PluginMarketDetail,
   PluginProcessStatus,
+  PluginDownloadProgress,
 } from './pluginTypes';
 
 const INVENTORY_MARKET_TIMEOUT_MS = 5_000;
@@ -216,27 +217,42 @@ export function createPluginLifecycleAPI(
   const inspectExternalPackage = async (
     request: ExternalPluginInspectionRequest,
     options: PluginRequestOptions = {},
+    report?: (progress: PluginDownloadProgress) => void,
   ): Promise<ExternalPluginInspection> => {
-    if (request.sourceKind === 'installed_source') {
-      return client.inspectPluginUpdate({ plugin_instance_id: request.pluginInstanceID, expected_management_revision: request.expectedManagementRevision }, options);
-    }
     if (request.sourceKind === 'package_upload') {
       return client.inspectUploadedExternalPackage(request.intent, request.file, options);
     }
-    return client.inspectExternalPackage({
+    const transfer = report ? crypto.randomUUID() : undefined;
+    const query = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observe = async () => {
+      if (!transfer || !report || query.signal.aborted) return;
+      try {
+        const status = await client.getPackageTransferProgress({ transfer_id: transfer }, { signal: query.signal });
+        if (!query.signal.aborted && status.stage !== 'inactive') report({ stage: status.stage, received: status.received_bytes, total: status.total_bytes });
+      } catch { /* A lost progress sample does not decide the download outcome. */ }
+      if (!query.signal.aborted) timer = setTimeout(() => void observe(), 400);
+    };
+    const download = () => request.sourceKind === 'installed_source' ? client.inspectPluginUpdate({
+      plugin_instance_id: request.pluginInstanceID,
+      expected_management_revision: request.expectedManagementRevision,
+      ...(transfer ? { transfer_id: transfer } : {}),
+    }, options) : client.inspectExternalPackage({
       intent: request.intent,
+      ...(transfer ? { transfer_id: transfer } : {}),
       ...(request.sourceKind === 'github_repository' && request.expected ? {
         expected_plugin_id: request.expected.release.plugin_id,
         expected_publisher_id: request.expected.release.publisher_id,
         expected_version: request.expected.release.version,
+        expected_archive_sha256: request.expected.release.asset.sha256,
         expected_package_sha256: `sha256:${request.expected.release.package_sha256}`,
         expected_security_summary_sha256: request.expected.summary_sha256,
         expected_contract_set_sha256: request.expected.contract_set_sha256,
       } : {}),
       source: request.sourceKind === 'package_url'
-        ? { kind: 'package_url', url: request.url }
+        ? { kind: 'package_url' as const, url: request.url }
         : {
-            kind: 'github_repository',
+            kind: 'github_repository' as const,
             url: request.url,
             host: 'redeven',
             ...(request.tag?.trim() ? { tag: request.tag.trim() } : {}),
@@ -246,6 +262,17 @@ export function createPluginLifecycleAPI(
             ...(request.assetID ? { asset_id: request.assetID } : {}),
           },
     }, options);
+    const cancel = () => { if (transfer) void client.cancelPackageTransfer({ transfer_id: transfer }).catch(() => undefined); };
+    options.signal?.throwIfAborted();
+    options.signal?.addEventListener('abort', cancel, { once: true });
+    if (transfer) timer = setTimeout(() => void observe(), 150);
+    try {
+      return await download();
+    } finally {
+      query.abort();
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', cancel);
+    }
   };
 
   const requestByInspection = new Map<string, { id: string; permissions: string[]; automatic: boolean }>();
@@ -420,6 +447,7 @@ export function createPluginLifecycleAPI(
     loadInventoryProjection,
     loadMarketDetail: loadPluginMarketDetail,
     inspectExternalPackage,
+    previewInstalledUpdate: (pluginInstanceID: string, revision: number, options: PluginRequestOptions) => client.previewExternalPackage({ plugin_instance_id: pluginInstanceID, expected_management_revision: revision }, options),
     installExternalPackage,
     startInspectedInstall,
     listInspectedInstalls,

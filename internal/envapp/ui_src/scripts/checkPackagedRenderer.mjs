@@ -55,6 +55,7 @@ const builtPluginInstallPreview = {
 };
 const builtPluginInspectRequest = {
   intent: { action: 'install' },
+  expected_archive_sha256: builtPluginRelease.asset.sha256,
   expected_plugin_id: builtPluginRelease.plugin_id, expected_publisher_id: builtPluginRelease.publisher_id,
   expected_version: builtPluginRelease.version, expected_package_sha256: builtPluginPackageHashes.package_sha256,
   expected_security_summary_sha256: builtPluginSummarySHA256, expected_contract_set_sha256: builtPluginContractSetSHA256,
@@ -718,7 +719,9 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
         return;
       }
       if (pluginInstallFlow && requestURL.pathname === '/_redevplugin/api/plugins/external-packages/inspect') {
-        assert.deepEqual(pluginPayload, builtPluginInspectRequest);
+        const { transfer_id, ...selection } = pluginPayload;
+        assert.match(transfer_id, /^[0-9a-f-]{36}$/u);
+        assert.deepEqual(selection, builtPluginInspectRequest);
         inspectedPlugin = true;
         jsonResponse(response, { ok: true, data: builtPluginInspection });
         return;
@@ -1564,6 +1567,9 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
       })}`, { cause: error });
     }
     const installDialog = page.locator('[role="dialog"]').filter({ has: installReview });
+    await installDialog.locator('[data-plugin-download-preview]').waitFor();
+    assert.ok(!pluginRequests.some((request) => request.path.endsWith('/external-packages/inspect')));
+    await installDialog.getByRole('button', { name: 'Get package', exact: true }).click();
     await installDialog.locator('[data-external-plugin-confirmation]').check();
     await installDialog.getByRole('button', { name: 'Install plugin', exact: true }).click();
     // Finish the shared package review before checking installed inventory.
@@ -1604,6 +1610,11 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
         && /^[0-9a-f-]{36}$/u.test(request.payload.request_id)
         ? { ...request.payload, request_id: ':requestID' }
         : request.payload;
+      if (request.path.endsWith('/external-packages/inspect') && payload?.transfer_id) {
+        const { transfer_id, ...selection } = payload;
+        assert.match(transfer_id, /^[0-9a-f-]{36}$/u);
+        return { ...request, payload: selection };
+      }
       return { ...request, payload };
     });
     // Inventory and runtime recovery have independent startup owners. Both must

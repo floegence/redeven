@@ -48,7 +48,9 @@ function createClientHarness() {
       required_permissions: [],
       contracts: [],
     })),
-    inspectExternalPackage: vi.fn(async () => ({})),
+    inspectExternalPackage: vi.fn(async (_request: Parameters<PluginPlatformClient['inspectExternalPackage']>[0]) => ({})),
+    getPackageTransferProgress: vi.fn(async () => ({ stage: 'downloading', received_bytes: 128 })),
+    cancelPackageTransfer: vi.fn(async () => ({})),
     inspectUploadedExternalPackage: vi.fn(async () => ({})),
     recoverEnabled: vi.fn(async (): ReturnType<PluginPlatformClient['recoverEnabled']> => ({ revision: 1, complete: true, results: [] })),
     retryRecovery: vi.fn(async () => ({ plugin_instance_id: examplePlugin.pluginInstanceID, active_fingerprint: generatedMetricsRecord.active_fingerprint, installed_at: generatedMetricsRecord.installed_at, management_revision: generatedMetricsRecord.management_revision, status: 'ready' as const })),
@@ -804,6 +806,33 @@ describe('plugin lifecycle client integration', () => {
       },
       source: { kind: 'github_repository', host: 'redeven', url: 'https://github.com/example/toolbox', tag: 'v1.2.3' },
     }, { signal });
+  });
+
+  it('queries and cancels only the active download without restarting inspection', async () => {
+    vi.useFakeTimers();
+    try {
+      const { lifecycle, mocks } = createClientHarness();
+      const controller = new AbortController();
+      let finish!: (value: object) => void;
+      mocks.inspectExternalPackage.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+      const report = vi.fn();
+      const inspection = lifecycle.inspectExternalPackage({ sourceKind: 'package_url', url: 'https://example.com/plugin', intent: { action: 'install' } }, { signal: controller.signal }, report);
+      const selection = mocks.inspectExternalPackage.mock.calls[0]![0];
+      const transfer = { transfer_id: expect.any(String) };
+      expect(selection).toMatchObject(transfer);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(mocks.getPackageTransferProgress).toHaveBeenCalledWith({ transfer_id: Reflect.get(selection, 'transfer_id') }, { signal: expect.any(AbortSignal) });
+      expect(report).toHaveBeenCalledWith({ stage: 'downloading', received: 128, total: undefined });
+      controller.abort();
+      expect(mocks.cancelPackageTransfer).toHaveBeenCalledWith({ transfer_id: Reflect.get(selection, 'transfer_id') });
+      finish({});
+      await inspection;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(mocks.getPackageTransferProgress).toHaveBeenCalledOnce();
+      expect(mocks.inspectExternalPackage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('passes uploaded packages through the dedicated binary inspection API', async () => {
