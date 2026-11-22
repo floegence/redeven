@@ -762,6 +762,40 @@ it('samples the native offset once before an unchanged tail layout', () => {
   controller.dispose();
 });
 
+it('uses a single native offset sample when first laying out a viewport', () => {
+  const { controller } = createController();
+  const metrics = createViewport();
+  const offset = vi.fn(metrics.scrollTop);
+  Object.defineProperty(metrics.viewport, 'scrollTop', { get: offset, set: metrics.setScrollTop });
+  controller.bind(metrics.viewport);
+  controller.flushLayout();
+  expect(offset).toHaveBeenCalledTimes(1);
+  controller.dispose();
+});
+
+it('shares the native reading sample and the clamped anchor write receipt', () => {
+  const { controller } = createController();
+  const metrics = createViewport(1000);
+  const offset = vi.fn(metrics.scrollTop);
+  let contentTop = 412;
+  const title = { isConnected: true, closest: () => null,
+    getBoundingClientRect: () => ({ top: contentTop - metrics.scrollTop(), height: 20 }) } as unknown as HTMLElement;
+  Object.assign(metrics.viewport, { contains: () => true });
+  Object.defineProperty(metrics.viewport, 'scrollTop', { get: offset, set: (value: number) => metrics.setScrollTop(Math.round(value)) });
+  controller.bind(metrics.viewport); controller.flushLayout();
+  metrics.setScrollTop(400);
+  controller.onWheel({ target: metrics.viewport, deltaY: -80 } as unknown as WheelEvent);
+  controller.onScroll(); controller.preserveLayoutAnchor(title);
+  metrics.setScrollTop(390); contentTop += 12.75;
+  offset.mockClear();
+  controller.flushLayout(false);
+  expect(metrics.scrollTop()).toBe(403);
+  expect(offset).toHaveBeenCalledTimes(2);
+  expect(controller.onScroll()).toBeUndefined();
+  expect(controller.followingLatest()).toBe(false);
+  controller.dispose();
+});
+
 it('reads each viewport metric once on a settled scroll event', () => {
   const { controller } = createController();
   const metrics = createViewport();

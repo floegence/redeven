@@ -256,7 +256,7 @@ export function createFlowerScrollTailController(
     knownScrollTop = target.scrollTop;
     measuredViewport = true;
     // Our own position writes cannot count as user scrolling.
-    if (userScroll) userScroll.top = target.scrollTop;
+    if (userScroll) userScroll.top = knownScrollTop;
   };
   const advanceReadingAnchor = (delta: number) => {
     if (!anchor?.reading || !delta) return;
@@ -264,9 +264,8 @@ export function createFlowerScrollTailController(
     anchor.top -= delta;
     for (const fallback of anchor.fallbacks ?? []) fallback.top -= delta;
   };
-  const acceptNativeReadingScroll = (sampledTop?: number) => {
+  const acceptNativeReadingScroll = (scrollTop: number) => {
     if (!node || !userScroll || !anchor?.reading) return;
-    const scrollTop = sampledTop ?? node.scrollTop;
     const delta = scrollTop - knownScrollTop;
     // Scroll and before-paint layout may arrive in either order. Consume native
     // movement before either updates the baseline, even when offscreen content
@@ -328,12 +327,12 @@ export function createFlowerScrollTailController(
     if (notify) layoutNotificationPending = false;
     const target = node;
     if (!target) return;
-    if (!measuredViewport) { knownScrollTop = target.scrollTop; measuredViewport = true; }
     if (options.preparing?.()) { clearAutomaticFold(); setReadingTailSpace(0); }
     if (gesture() && !gesture()!.target.isConnected) finishGesture();
-    acceptNativeReadingScroll();
-    restoreConnectedAnchor();
     const scrollTop = target.scrollTop;
+    if (!measuredViewport) { knownScrollTop = scrollTop; measuredViewport = true; }
+    acceptNativeReadingScroll(scrollTop);
+    restoreConnectedAnchor();
     let scrollHeight = target.scrollHeight;
     const viewportHeight = target.clientHeight;
     const anchorDelta = anchor ? anchor.title.getBoundingClientRect().top - anchor.top : 0;
