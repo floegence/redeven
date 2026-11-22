@@ -2320,6 +2320,7 @@
     "selectGroupPath": "그룹 경로 선택",
     "groupDefaultPathHint": "새 세션은 여기에서 시작합니다. 세션 안에서 디렉터리를 변경해도 이 기본값은 바뀌지 않습니다.",
     "groupLauncher": "기본 실행 프로그램",
+    "agentLabels": "새 세션에 대화 제목 또는 첫 메시지 표시",
     "newAgentChat": "{agent}와 새 대화",
     "openGroupShell": "이 디렉터리에서 셸 열기",
     "groupActions": "{group} 작업",

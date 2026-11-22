@@ -57,8 +57,9 @@ export type TerminalSessionDeleteResponse = {
 };
 
 export type TerminalGroupLauncher = '' | 'pi' | 'claude' | 'codex';
-export type TerminalAgentConversation = Readonly<{ agent: Exclude<TerminalGroupLauncher, ''>; title: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number }>;
+export type TerminalAgentConversation = Readonly<{ agent: Exclude<TerminalGroupLauncher, ''>; title: string; preview?: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number }>;
 export type TerminalGroup = Readonly<{
+  agentLabels?: boolean;
   launcher?: TerminalGroupLauncher;
   id: string;
   name: string;
@@ -76,12 +77,14 @@ export type TerminalGroupCatalogSnapshot = Readonly<{
 }>;
 
 export type TerminalGroupCreateRequest = Readonly<{
+  agentLabels?: boolean;
   launcher?: TerminalGroupLauncher;
   name: string;
   defaultWorkingDir: string;
 }>;
 
 export type TerminalGroupUpdateRequest = Readonly<{
+  agentLabels?: boolean;
   launcher?: TerminalGroupLauncher;
   groupId: string;
   name?: string;

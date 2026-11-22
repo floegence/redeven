@@ -656,6 +656,7 @@ export const enUSWidgetChrome = defineDictionary({
     groupDefaultPath: 'Startup directory',
     groupLauncher: 'Default program',
     newAgentChat: 'New {agent} conversation',
+    agentLabels: 'Show conversation titles or first messages in new sessions',
     openGroupShell: 'Open shell in this directory',
     browseGroupPath: 'Choose path',
     selectGroupPath: 'Select group path',

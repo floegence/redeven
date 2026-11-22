@@ -1086,6 +1086,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       name: request.name.trim(),
       defaultWorkingDir: request.defaultWorkingDir.trim(),
       launcher: request.launcher,
+      agentLabels: request.agentLabels,
       sortOrder: Math.max(0, ...groups().map((group) => group.sortOrder)) + 1,
       createdAtMs: now,
       updatedAtMs: now,

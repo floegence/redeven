@@ -3,7 +3,7 @@ type: UI Contract
 title: Terminal session groups
 tags: [ui, terminal, groups, activity, workbench, sqlite]
 lifecycle: contract
-reviewed_at: "2026-11-21"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -25,7 +25,9 @@ Navigation calls collection Groups. Icon-only plus matches Views with New group 
 
 Each group, including Default, can bind Shell, Pi, Codex or Claude Code. Group catalog v2 migrates existing groups to Shell without changing identity, order or revision. The group plus requests its current program and directory from the Environment. An explicit shell action, a split or an old client still opens a shell. Moving a terminal or editing its group does not relaunch it. Missing executables fail without creating an unrelated shell. The same process permission and directory scope apply on both surfaces.
 
-Agent sessions keep the native interactive CLI. The Environment projects a bounded title, phase and monotonic revision per PTY, using Pi extension events, a session-local Claude module, or the Codex TUI's thread-specific app-server messages. Missing signals remain unknown; output activity is not a conversation state. Agent metadata never grants filesystem access. No global hooks or project configuration are installed. Group bindings survive runtime restart; live PTYs do not. Activity sees environment sessions; each Workbench terminal shows only its placed sessions.
+Group catalog v3 adds an opt-in conversation label for new PTYs (off for migrated groups). Activity and Workbench share the same projection: native name, then first-message preview if supplied, then the session's stable short name. A group edit never restarts a live CLI. The Environment starts one native process without a model proxy. Qualified Pi installations can publish bounded asynchronous session snapshots; qualified Codex installations can publish run state and thread title through their native window title setting for that launch only. Claude's process-scoped record is used only when identity and freshness can be verified. Unsupported signals stay unknown. Never infer a session from screen text, shared-directory timing or private thread history. Metadata has no filesystem authority; no global hooks or project configuration are installed. Bindings survive runtime restart; PTYs do not.
+
+Pi 1.5.2 supplies the explicit session name or, separately, a first-message preview. With labels off it reads neither and publishes only session identity and phase. Codex 0.153.4 supplies the current window's thread title; an untitled thread UUID is not a label. Claude Code 2.1.330 supplies verified names after native rename, not a process-derived name; older or incomplete records may supply nothing. Launcher setup has a 150 ms budget; if it expires the unmodified CLI launches once. Loss of readable metadata clears stale presentation without restarting the PTY.
 
 One provider owns membership/order. Sessions/groups/views wait for current-channel Shell access and process permission, not transport/cache alone. Restored access hydrates; retirement fences replies and retains presentation. Late replies cannot undo moves/deletes; unknown groups refresh without reassignment. Deletion closes/hides members first; failures name sessions without guessed success/retry.
 

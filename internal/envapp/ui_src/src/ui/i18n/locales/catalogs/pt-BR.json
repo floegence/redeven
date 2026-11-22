@@ -2320,6 +2320,7 @@
     "selectGroupPath": "Selecionar caminho do grupo",
     "groupDefaultPathHint": "As novas sessões começam aqui. Mudar de diretório dentro de uma sessão não altera esse padrão.",
     "groupLauncher": "Programa padrão",
+    "agentLabels": "Mostrar o título ou a primeira mensagem nas novas sessões",
     "newAgentChat": "Nova conversa com {agent}",
     "openGroupShell": "Abrir um shell neste diretório",
     "groupActions": "Ações para {group}",

@@ -3,6 +3,7 @@ package terminal
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -91,10 +92,10 @@ func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
 	manager := newQuietTestManager(t, home)
 	defer manager.Cleanup()
 	manager.agentCacheDir = t.TempDir()
-	if _, _, err := manager.createGroup("Invalid", dir, "pi --help"); !errors.Is(err, errUnknownLauncher) {
+	if _, _, err := manager.createGroup("Invalid", dir, "pi --help", false); !errors.Is(err, errUnknownLauncher) {
 		t.Fatal(err)
 	}
-	_, group, err := manager.createGroup("Chats", dir, "pi")
+	_, group, err := manager.createGroup("Chats", dir, "pi", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,8 +122,9 @@ func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
 		t.Fatalf("legacy launch: %+v %v", shell, err)
 	}
 	observer := manager.agentSessions[chat.ID]
-	manager.updateAgentConversation(chat.ID, observer, " \x1bAPI\u202ereview ", "working")
-	manager.updateAgentConversation(chat.ID, observer, "APIreview", "working")
+	label := " \x1bAPI\u202ereview "
+	manager.applyAgentUpdate(chat.ID, observer, agentUpdate{Title: &label, Phase: "working"})
+	manager.applyAgentUpdate(chat.ID, observer, agentUpdate{Phase: "working"})
 	if got := manager.agentConversation(chat.ID); got.Title != "APIreview" || got.Revision != 2 {
 		t.Fatalf("projection: %+v", got)
 	}
@@ -131,6 +133,37 @@ func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
 	}
 	if _, err := os.Stat(observer.dir); !os.IsNotExist(err) || manager.agentConversation(chat.ID) != nil {
 		t.Fatal("observer survived session close")
+	}
+}
+
+func TestAgentLabelsSurviveReopenAndLegacyGroupEdits(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "groups.sqlite")
+	catalog, err := openPersistentGroupCatalog(path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, group, err := catalog.create("Agent", home, "pi", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.Close(); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err = openPersistentGroupCatalog(path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer catalog.Close()
+	name := "Renamed"
+	_, group, err = catalog.Update(group.ID, &name, nil)
+	if err != nil || !group.AgentLabels {
+		t.Fatalf("legacy update: %+v, %v", group, err)
+	}
+	shell := ""
+	_, group, err = catalog.update(group.ID, nil, nil, &shell, nil)
+	if err != nil || group.AgentLabels {
+		t.Fatalf("shell update: %+v, %v", group, err)
 	}
 }
 
@@ -213,7 +246,7 @@ func TestPersistentGroupCatalogRejectsFutureVersionAndDrift(t *testing.T) {
 		{
 			name: "future version",
 			mutate: func(db *sql.DB) error {
-				_, err := db.Exec(`PRAGMA user_version = 3`)
+				_, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, terminalGroupCatalogCurrentSchemaVersion+1))
 				return err
 			},
 			check: func(err error) bool {

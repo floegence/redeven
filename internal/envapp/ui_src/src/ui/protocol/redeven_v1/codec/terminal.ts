@@ -261,7 +261,7 @@ function fromWireTerminalGroup(value: wire_terminal_group): TerminalGroup {
     || (isDefault && (name !== 'Default' || sortOrder !== 0))) {
     throw new Error('invalid terminal group');
   }
-  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.launcher ? { launcher: value.launcher } : {}) };
+  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.launcher ? { launcher: value.launcher } : {}), ...(value.agent_labels === true ? {agentLabels: true} : {}) };
 }
 
 function terminalCatalogRevision(value: unknown): number {
@@ -291,7 +291,7 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
 }
 
 export function toWireTerminalGroupCreateRequest(req: TerminalGroupCreateRequest): wire_terminal_group_create_req {
-  return { name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}) };
+  return { name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
 }
 
 export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest): wire_terminal_group_update_req {
@@ -300,6 +300,7 @@ export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest
     ...(req.name === undefined ? {} : { name: req.name.trim() }),
     ...(req.defaultWorkingDir === undefined ? {} : { default_working_dir: req.defaultWorkingDir.trim() }),
     ...(req.launcher === undefined ? {} : { launcher: req.launcher }),
+    ...(req.agentLabels === undefined ? {} : { agent_labels: req.agentLabels }),
   };
 }
 

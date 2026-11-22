@@ -449,7 +449,7 @@ func TestFloeWebappDependenciesUsePublishedSecurityRelease(t *testing.T) {
 			"@floegence/flowersec-core | " + flowersecCoreVersion,
 		},
 		"okf/architecture/runtime-transport-dependencies.md": {
-			"terminal-go v0.20.0",
+			"terminal-go v0.21.0",
 			"Flowersec Go " + flowersecGoVersion,
 			"Env App and Desktop consume Flowersec TypeScript v" + flowersecCoreVersion,
 		},

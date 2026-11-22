@@ -1,4 +1,4 @@
-import { Button, DirectoryPicker, Select, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
+import { Button, Checkbox, DirectoryPicker, Select, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
 import { FolderOpen, Terminal } from '@floegence/floe-webapp-core/icons';
 import { Show, createEffect, createSignal, createUniqueId } from 'solid-js';
 
@@ -33,13 +33,14 @@ export function TerminalGroupEditorDialog(props: {
   defaultWorkingDir: string;
   pickerProps?: PickerPanelProps;
   onCancel: () => void;
-  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher) => void;
+  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean) => void;
 }) {
   const i18n = useI18n();
   const launcherId = createUniqueId();
   const [name, setName] = createSignal('');
   const [workingDir, setWorkingDir] = createSignal('');
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
+  const [agentLabels, setAgentLabels] = createSignal(false);
   const [nameTracksPath, setNameTracksPath] = createSignal(false);
   const [pickerOpen, setPickerOpen] = createSignal(false);
   createEffect(() => {
@@ -47,6 +48,7 @@ export function TerminalGroupEditorDialog(props: {
     const initialWorkingDir = props.group?.defaultWorkingDir ?? props.defaultWorkingDir;
     setWorkingDir(initialWorkingDir);
     setLauncher(props.group?.launcher ?? '');
+    setAgentLabels(props.group?.agentLabels === true);
     setName(props.group?.name ?? defaultTerminalGroupNameFromPath(initialWorkingDir));
     setNameTracksPath(!props.group);
     setPickerOpen(false);
@@ -59,7 +61,7 @@ export function TerminalGroupEditorDialog(props: {
   };
   const submit = () => {
     if (!name().trim() || !workingDir().trim()) return;
-    props.onSubmit(name().trim(), workingDir().trim(), launcher());
+    props.onSubmit(name().trim(), workingDir().trim(), launcher(), Boolean(launcher()) && agentLabels());
   };
   return (
     <>
@@ -131,6 +133,9 @@ export function TerminalGroupEditorDialog(props: {
                 <LauncherIcon value={launcher()} />
               </span>
             </div>
+            <Show when={launcher()}>
+              <Checkbox class="mt-3" checked={agentLabels()} onChange={setAgentLabels} label={i18n.t('terminal.agentLabels')} />
+            </Show>
           </div>
         </div>
       </Dialog>

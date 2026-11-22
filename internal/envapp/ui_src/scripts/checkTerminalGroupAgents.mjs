@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createServer as createHTTPServer } from 'node:http';
 import os from 'node:os';
@@ -20,10 +20,45 @@ for (const [key, value] of Object.entries(process.env)) {
   if (value && /^(?:ANTHROPIC|OPENAI|CLAUDE|CODEX|PI_|AWS_|GOOGLE_|GEMINI_|AZURE_|OTEL_)/u.test(key)) delete process.env[key];
 }
 Object.assign(process.env, { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.data'), XDG_STATE_HOME: path.join(home, '.state'), XDG_CACHE_HOME: path.join(home, '.cache'), PI_CODING_AGENT_DIR: path.join(home, '.pi'), CODEX_HOME: path.join(home, '.codex'), CLAUDE_CONFIG_DIR: path.join(home, '.claude'), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
-const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), root, ports: [], checks: [] };
-const endpoint = createHTTPServer((request, response) => {
-  request.resume();
+const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), root, project, ports: [], releasedPorts: [], checks: [] };
+report.versions = Object.fromEntries(['codex', 'claude', 'pi'].map(agent => [agent, execFileSync(agent, ['--version'], {cwd: project, encoding: 'utf8', timeout: 15_000}).trim()]));
+const endpoint = createHTTPServer(async (request, response) => {
+  if (request.method !== 'POST') { response.writeHead(404).end(); return; }
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const route = request.url?.split('?')[0];
+  const reply = 'Local acceptance complete';
+  const sendEvents = frames => {
+    response.writeHead(200, { 'content-type': 'text/event-stream' });
+    for (const [index, [type, fields]] of frames.entries()) response.write(`event: ${type}\ndata: ${JSON.stringify({type, ...(type.startsWith('response.') ? {sequence_number: index} : {}), ...fields})}\n\n`);
+    response.end();
+  };
   setTimeout(() => {
+    if (route?.endsWith('/responses')) {
+      const message = { type: 'message', id: 'msg_local', role: 'assistant', content: [{type: 'output_text', text: reply, annotations: []}], status: 'completed' };
+      const data = {id: 'resp_local', object: 'response', model: 'gpt-5.5', status: 'in_progress', output: []};
+      sendEvents([
+        ['response.created', {response: data}], ['response.output_item.added', {output_index: 0, item: {...message, status: 'in_progress', content: []}}],
+        ['response.output_text.delta', {output_index: 0, content_index: 0, item_id: message.id, delta: reply}], ['response.output_item.done', {output_index: 0, item: message}],
+        ['response.completed', {response: {...data, status: 'completed', output: [message], usage: {input_tokens: 10, output_tokens: 5, total_tokens: 15}}}],
+      ]);
+      report.codexCompletion = true;
+      return;
+    }
+    if (route?.endsWith('/messages')) {
+      const payload = JSON.parse(Buffer.concat(chunks));
+      const data = {id: 'msg_local', type: 'message', role: 'assistant', model: payload.model, content: [], stop_reason: null, stop_sequence: null, usage: {input_tokens: 12, output_tokens: 0}};
+      if (!payload.stream) {
+        response.writeHead(200, {'content-type': 'application/json'});
+        response.end(JSON.stringify({...data, content: [{type: 'text', text: reply}], stop_reason: 'end_turn'}));
+        return;
+      }
+      sendEvents([['message_start', {message: data}], ['content_block_start', {index: 0, content_block: {type: 'text', text: ''}}],
+        ['content_block_delta', {index: 0, delta: {type: 'text_delta', text: reply}}], ['content_block_stop', {index: 0}],
+        ['message_delta', {delta: {stop_reason: 'end_turn', stop_sequence: null}, usage: {output_tokens: 5}}], ['message_stop', {}]]);
+      report.claudeCompletion = true;
+      return;
+    }
     if (request.url?.endsWith('/chat/completions')) {
       response.writeHead(200, { 'content-type': 'text/event-stream' });
       for (const choice of [{delta:{role:'assistant', content:'Local acceptance complete'},finish_reason:null}, {delta:{},finish_reason:'stop'}]) {
@@ -31,14 +66,17 @@ const endpoint = createHTTPServer((request, response) => {
       }
       response.end('data: [DONE]\n\n');
       report.localCompletion = true;
+      report.piReplies = (report.piReplies ?? 0) + 1;
       return;
     }
     response.writeHead(400, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'End of local acceptance turn' } }));
   }, 3500);
 });
+endpoint.on('upgrade', (_request, socket) => socket.end('HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'));
 await new Promise(resolve => endpoint.listen(0, '127.0.0.1', resolve));
 const baseURL = `http://127.0.0.1:${endpoint.address().port}`;
+report.providerPort = endpoint.address().port;
 await Promise.all([process.env.PI_CODING_AGENT_DIR, process.env.CODEX_HOME, process.env.CLAUDE_CONFIG_DIR].map(dir => mkdir(dir, { recursive: true })));
 await writeFile(path.join(process.env.PI_CODING_AGENT_DIR, 'models.json'), JSON.stringify({providers: {smoke: {baseUrl: baseURL + '/v1', api: 'openai-completions', apiKey: 'test', models: [{id:'test-model'}]}}}));
 await writeFile(path.join(process.env.PI_CODING_AGENT_DIR, 'settings.json'), JSON.stringify({defaultProvider:'smoke', defaultModel:'test-model'}));
@@ -63,6 +101,12 @@ const checkInk = async (glyph, sample) => {
   assert(contrast >= 3, `${sample}: less than 5% of the icon clears 3:1 against its actual background (${contrast.toFixed(2)}:1)`);
 };
 let runtime, browser, page;
+const verifyPortReleased = async port => {
+  const probe = createServer();
+  await new Promise((resolve, reject) => probe.once('error', reject).listen(port, '127.0.0.1', resolve));
+  await new Promise(resolve => probe.close(resolve));
+  report.releasedPorts.push(port);
+};
 const start = async restartCertificate => {
   runtime = await startRuntime(root, { restartCertificate });
   report.ports.push(Number(new URL(runtime.startup.local_ui_url).port));
@@ -77,9 +121,7 @@ const stop = async () => {
   if (!runtime) return;
   await stopRuntime(runtime);
   assert(runtime.state.exited);
-  const probe = createServer();
-  await new Promise((resolve, reject) => probe.once('error', reject).listen(report.ports.at(-1), '127.0.0.1', resolve));
-  await new Promise(resolve => probe.close(resolve));
+  await verifyPortReleased(report.ports.at(-1));
   runtime = null;
 };
 try {
@@ -125,6 +167,10 @@ try {
       await list.getByRole('option', { name: programNames[agent], exact: true }).click();
     }
     await expect(program).toHaveText(programNames[agent]);
+    const labels = dialog.getByRole('checkbox', {name: /Show conversation titles/iu});
+    await expect(labels).not.toBeChecked();
+    await dialog.locator('label[data-floe-checkbox-target]').click();
+    await expect(labels).toBeChecked();
     const chosen = dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`);
     await expect(chosen).toHaveCount(1);
     await checkInk(chosen, `field/${agent}`);
@@ -145,14 +191,27 @@ try {
   await expect(row).toHaveAttribute('data-terminal-session-id', sessionID);
   const terminal = await activateSession(panel, sessionID);
   await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveAttribute('data-terminal-conversation-phase','idle', {timeout:20_000});
-  await sendTerminalCommand(page, '/name Product smoke', terminal);
-  await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveText('Product smoke', { timeout: 20_000 });
-  mark('Activity group + starts real Pi; /name updates the same sidebar row');
   await sendTerminalCommand(page, 'Test local turn', terminal);
   const busy = panel.locator(`[data-terminal-output-trigger="${sessionID}"][data-terminal-activity-source="semantic"]`);
   await expect(busy).toBeVisible({ timeout: 10_000 });
   await expect(busy).toHaveCount(0, { timeout: 30_000 });
   assert(report.localCompletion);
+  await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveText('Test local turn');
+  await sendTerminalCommand(page, '/name Product smoke', terminal);
+  await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveText('Product smoke', {timeout:20_000});
+  await piGroup.getByRole('button', {name:/New .* conversation/iu}).click();
+  const secondRow = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id^="session-"]:not([data-terminal-session-id="${sessionID}"])`);
+  await expect(secondRow).toHaveCount(1);
+  const secondId = await secondRow.getAttribute('data-terminal-session-id');
+  const secondTerminal = await activateSession(panel, secondId);
+  const secondTitle = panel.locator(`[data-terminal-session-title="${secondId}"]`);
+  await expect(secondTitle).toHaveAttribute('data-terminal-conversation-phase','idle',{timeout:20_000});
+  await sendTerminalCommand(page, 'Independent conversation', secondTerminal);
+  await expect(secondTitle).toHaveText('Independent conversation',{timeout:20_000});
+  await sendTerminalCommand(page, '/new', secondTerminal);
+  await expect(secondTitle).toHaveText(/^Pi.*·/u,{timeout:20_000});
+  await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveText('Product smoke');
+  mark('Pi previews unnamed first turns, follows rename and /new without mixing concurrent same-directory sessions');
   mark('Pi publishes a semantic working indicator and settles after a successful local model reply');
   await page.reload();
   panel = await selectSurface(page, 'panel');
@@ -181,6 +240,7 @@ try {
     const running = panel.locator(`[data-terminal-output-trigger="${chatID}"][data-terminal-activity-source="semantic"]`);
     await expect(running).toBeVisible({timeout:12_000});
     await expect(running).toHaveCount(0, {timeout:30_000});
+    assert(report[`${agent}Completion`]);
     await send(`${rename} ${name}`);
     await expect(title).toHaveText(name, {timeout:20_000});
     panel = await selectSurface(page, 'panel');
@@ -196,6 +256,43 @@ try {
     await expect(panel.locator('[data-terminal-group-header]').filter({ hasText: name }).getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
   }
   mark('A cold restart restores all three bindings');
+  const restoredPi = panel.locator('[data-terminal-group-header]').filter({ hasText: 'Pi test' });
+  await restoredPi.getByRole('button', { name: /Group actions|Actions for/iu }).click();
+  await page.getByRole('menuitem', { name: 'Edit group' }).click();
+  const piEditor = page.getByRole('dialog', { name: 'Edit group' });
+  await expect(piEditor.getByRole('checkbox')).toBeChecked();
+  await piEditor.locator('label[data-floe-checkbox-target]').click();
+  await piEditor.getByRole('button', { name: 'Confirm' }).click();
+  await restoredPi.getByRole('button', {name:/New .* conversation/iu}).click();
+  const privateRow = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id^="session-"]`);
+  await expect(privateRow).toHaveCount(1);
+  const privateId = await privateRow.getAttribute('data-terminal-session-id');
+  const privateChat = await activateSession(panel, privateId);
+  const privateTitle = panel.locator(`[data-terminal-session-title="${privateId}"]`);
+  await expect(privateTitle).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout:20_000});
+  await sendTerminalCommand(page, 'Private first message', privateChat);
+  await expect(privateTitle).toHaveAttribute('data-terminal-conversation-phase', 'working');
+  await expect(privateTitle).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout:20_000});
+  await expect(privateTitle).toHaveText(/^Pi.*·/u);
+  const observers = path.join(runtime.stateRoot, 'local-environment/cache/terminal/group-agents');
+  const entries = await readdir(observers);
+  assert.equal(entries.length, 1);
+  const observer = path.join(observers, entries[0]);
+  const state = JSON.parse(await readFile(path.join(observer, 'state.json'), 'utf8'));
+  assert.deepEqual(Object.keys(state).sort(), ['identity', 'phase']);
+  await rename(observer, path.join(root, 'disconnected-observer'));
+  await expect(privateTitle).toHaveAttribute('data-terminal-conversation-phase', 'unknown');
+  const replies = report.piReplies;
+  await sendTerminalCommand(page, 'Continue without observer', privateChat);
+  await expect.poll(() => report.piReplies, {timeout:20_000}).toBe(replies + 1);
+  const sessions = path.join(process.env.PI_CODING_AGENT_DIR, 'sessions');
+  await expect.poll(async () => {
+    const file = (await readdir(sessions, {recursive:true})).find(file => file.endsWith(`${state.identity}.jsonl`));
+    if (!file) return false;
+    const messages = (await readFile(path.join(sessions, file), 'utf8')).trimEnd().split('\n').map(line => JSON.parse(line)).filter(entry => entry.type === 'message');
+    return messages.at(-1)?.message.role === 'assistant' && JSON.stringify(messages.at(-1)).includes('Local acceptance complete') && JSON.stringify(messages.at(-2)).includes('Continue without observer');
+  }, {timeout:15_000}).toBe(true);
+  mark('Labels off retains only identity and phase; the same real Pi session completes another turn after loss of the observer directory');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveClass(/\bdark\b/u);
   await page.screenshot({ path: path.join(root, 'group-icons.png'), animations: 'disabled' });
@@ -249,6 +346,7 @@ try {
   try { await stop(); } finally {
     endpoint.closeAllConnections();
     await new Promise(resolve => endpoint.close(resolve));
+    await verifyPortReleased(report.providerPort);
     await writeFile(path.join(root, 'report.json'), JSON.stringify(report, null, 2));
     console.log(`Report: ${root}/report.json`);
   }

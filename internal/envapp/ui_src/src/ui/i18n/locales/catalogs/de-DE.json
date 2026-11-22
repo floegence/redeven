@@ -2320,6 +2320,7 @@
     "selectGroupPath": "Gruppenpfad auswählen",
     "groupDefaultPathHint": "Neue Sitzungen starten hier. Ein Verzeichniswechsel innerhalb einer Sitzung ändert diesen Standardwert nicht.",
     "groupLauncher": "Standardprogramm",
+    "agentLabels": "Gesprächstitel oder erste Nachricht in neuen Sitzungen anzeigen",
     "newAgentChat": "Neue Unterhaltung mit {agent}",
     "openGroupShell": "Shell in diesem Verzeichnis öffnen",
     "groupActions": "Aktionen für {group}",

@@ -3113,7 +3113,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       return;
     }
     expandNavigationGroup(group.id);
-    const name = group.launcher ? i18n.t('terminal.newAgentChat', {agent: TERMINAL_AGENT_CLI_PRESENTATIONS[group.launcher].label}) : i18n.t('terminal.terminalName', { index: nextIndex });
+    const name = group.launcher ? `${TERMINAL_AGENT_CLI_PRESENTATIONS[group.launcher].label} · ${nextIndex}` : i18n.t('terminal.terminalName', { index: nextIndex });
     void beginCreateSession(name, group.defaultWorkingDir, group.id, true, undefined, true);
   };
 
@@ -3635,16 +3635,17 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setGroupEditorTarget(group);
   };
 
-  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher = '') => {
+  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean) => {
     const target = groupEditorTarget();
     if (!target || !terminalCatalog) return;
     setGroupEditorTarget(null);
     const operation = target === 'create'
-      ? terminalCatalog.createGroup({ name, defaultWorkingDir, ...(launcher ? {launcher} : {}) })
+      ? terminalCatalog.createGroup({ name, defaultWorkingDir, ...(launcher ? {launcher, agentLabels} : {}) })
       : terminalCatalog.updateGroup({
           groupId: target.id,
           ...(target.isDefault ? {} : { name }),
           ...(launcher !== (target.launcher || '') ? {launcher} : {}),
+          ...(agentLabels !== Boolean(target.agentLabels) ? {agentLabels} : {}),
           defaultWorkingDir,
         });
     void operation.catch((cause) => {

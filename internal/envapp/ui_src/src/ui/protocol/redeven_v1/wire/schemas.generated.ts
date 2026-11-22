@@ -4725,6 +4725,9 @@ export const redevenWireSchemas = {
               "title": {
                 "kind": "string"
               },
+              "preview": {
+                "kind": "string"
+              },
               "phase": {
                 "kind": "union",
                 "options": [
@@ -5098,6 +5101,9 @@ export const redevenWireSchemas = {
                   ]
                 },
                 "title": {
+                  "kind": "string"
+                },
+                "preview": {
                   "kind": "string"
                 },
                 "phase": {
@@ -5751,6 +5757,9 @@ export const redevenWireSchemas = {
           "title": {
             "kind": "string"
           },
+          "preview": {
+            "kind": "string"
+          },
           "phase": {
             "kind": "union",
             "options": [
@@ -6025,6 +6034,19 @@ export const redevenWireSchemas = {
                 }
               ]
             },
+            "agent_labels": {
+              "kind": "union",
+              "options": [
+                {
+                  "kind": "literal",
+                  "value": false
+                },
+                {
+                  "kind": "literal",
+                  "value": true
+                }
+              ]
+            },
             "id": {
               "kind": "string"
             },
@@ -6091,6 +6113,19 @@ export const redevenWireSchemas = {
               {
                 "kind": "literal",
                 "value": "claude"
+              }
+            ]
+          },
+          "agent_labels": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "literal",
+                "value": false
+              },
+              {
+                "kind": "literal",
+                "value": true
               }
             ]
           },

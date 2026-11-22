@@ -38,6 +38,11 @@ const derive = (value: TerminalSessionInfo, extras: Record<string, unknown> = {}
 });
 
 describe('deriveTerminalSessionChrome', () => {
+  it.each([['Native name', 'First message', 'Native name'], ['', 'First message', 'First message'], ['', '', 'Pi · 2']])(
+    'projects native title %j and preview %j as %j', (title, preview, expected) => {
+      expect(derive(session({ name: 'Pi · 2', conversation: { agent: 'pi', title, preview, phase: 'unknown', revision: 1 } })).title).toBe(expected);
+    },
+  );
   it.each([['working', 'wave'], ['waiting_user', 'attention'], ['idle', 'none'], ['unknown', 'none']] as const)(
     'uses conversation phase %s independently of terminal output', (phase, status) => {
       expect(derive(session({ conversation: { agent: 'pi', title: 'API review', phase, revision: 3 } }), { outputStreaming: true })).toMatchObject({
