@@ -105,7 +105,8 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
     summaryKey: string; terminalKey?: string; onlyProcess?: FlowerTimelineEntry;
   };
   const groups = new Map<string, WorkingTurn>();
-  const rowTurns = new Map<string, string>();
+  const rowKeys: string[] = [];
+  const rowOwners: string[] = [];
   let breaks = 0;
   // Classify and count each row in one traversal. A growing turn must not
   // rebuild parallel position, membership and count indexes on every frame.
@@ -123,7 +124,8 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
     }
     group.last = index;
     group.lastBreak = breaks;
-    rowTurns.set(entry.key, id);
+    rowKeys.push(entry.key);
+    rowOwners.push(id);
     let process = row.process;
     group.parentEventCount += row.parentEventCount;
     if (entry.type === 'message') {
@@ -183,13 +185,13 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
       interleavedInputs, countsComplete, inputResponseCount, toolCallCount, failedCallCount, summaryKey, terminalKey, disclosure });
   }
   const rows = new Map<string, FlowerTurnProcess>();
-  let unchanged = Boolean(previous && projected.size === previous.groups.size && rowTurns.size === previous.rows.size);
-  for (const [key, turnID] of rowTurns) {
-    const group = projected.get(turnID)!;
+  let unchanged = Boolean(previous && projected.size === previous.groups.size && rowKeys.length === previous.rows.size);
+  for (let index = 0; index < rowKeys.length; index++) {
+    const key = rowKeys[index], group = projected.get(rowOwners[index])!;
     rows.set(key, group);
-    if (previous?.rows.get(key) !== group) unchanged = false;
+    if (unchanged && previous!.rows.get(key) !== group) unchanged = false;
   }
-  return unchanged ? previous! : { groups: projected, rows };
+  return unchanged && rows.size === previous!.rows.size ? previous! : { groups: projected, rows };
 }
 
 export type FlowerDurationPart = Readonly<{ unit: 'hour' | 'minute' | 'second'; count: number }>;

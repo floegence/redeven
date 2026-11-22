@@ -50,8 +50,10 @@ describe('canonical turn process presentation', () => {
     const facts = [turn({ intermediate_item_ids: [], final_item_ids: [], outcome: undefined, ended_at: undefined })];
     const before = projectFlowerTurnProcess(rows, facts, ['turn']);
     reads = 0;
+    const priorLookup = vi.spyOn(before.rows, 'get');
     const after = projectFlowerTurnProcess([...rows, toolEntry('arrived', 'error')], facts, ['turn'], before);
     expect(reads).toBe(0);
+    expect(priorLookup).not.toHaveBeenCalled();
     expect(after.groups.get('turn')).toMatchObject({ toolCallCount: 601, failedCallCount: 1, disclosure: 'none' });
   });
 

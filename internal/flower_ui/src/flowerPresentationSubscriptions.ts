@@ -19,9 +19,15 @@ export function createFlowerValueSubscription<T>(source: Accessor<T>): Accessor<
 // only changed keyed values: a memo over a whole map still marks every descendant
 // pending before equality is known, including all retained offscreen Markdown.
 export function createFlowerKeyedSubscriptions<T>(source: Accessor<ReadonlyMap<string, T>>, equals: (a: T | undefined, b: T | undefined) => boolean = Object.is, retainRemoved = false) {
-  const listeners = new Map<string, { read: Accessor<T | undefined>; write: (value: T | undefined) => void; users: number }>();
+  return createProjectedSubscriptions<T, T>(source, (_key, value) => value, equals, retainRemoved);
+}
+
+function createProjectedSubscriptions<Input, T>(source: Accessor<ReadonlyMap<string, Input>>,
+  project: (key: string, value: Input | undefined, previous: T | undefined) => T | undefined,
+  equals: (before: T | undefined, after: T | undefined) => boolean = Object.is, retainRemoved = false) {
+  const listeners = new Map<string, { read: Accessor<T | undefined>; write: (value: Input | undefined) => void; users: number }>();
   const current = createMemo(source);
-  let previous: ReadonlyMap<string, T> = new Map();
+  let previous: ReadonlyMap<string, Input> = new Map();
   createComputed(() => {
     const values = current();
     untrack(() => batch(() => {
@@ -40,11 +46,15 @@ export function createFlowerKeyedSubscriptions<T>(source: Accessor<ReadonlyMap<s
     let listener = listeners.get(key);
     if (!listener) {
       const [read, set] = createSignal<T | undefined>(undefined, { equals: false });
+      let input: Input | undefined;
       let published: T | undefined;
       listener = { read, write: value => {
-        if (equals(published, value)) return;
-        published = value;
-        set(() => value);
+        if (Object.is(input, value)) return;
+        input = value;
+        const next = project(key, value, published);
+        if (equals(published, next)) return;
+        published = next;
+        set(() => next);
       }, users: 0 };
       listener.write(untrack(current).get(key));
       listeners.set(key, listener);
@@ -90,22 +100,16 @@ type ProcessRow = Readonly<{
   summary?: FlowerTurnProcess;
 }>;
 export function createFlowerProcessSubscriptions(projection: Accessor<FlowerTurnProcessProjection>) {
-  let previous = new Map<string, ProcessRow>();
-  return createFlowerKeyedSubscriptions<ProcessRow>(() => {
-    const next = new Map<string, ProcessRow>();
-    for (const [key, group] of projection().rows) {
-      const process = group.processMembers.has(key), historical = Boolean(group.turn?.ended_at);
-      const outcome = group.terminalKey === key ? group.turn?.outcome : undefined;
-      const failureRunID = group.terminalKey === key && group.turn?.has_failure ? group.turn.run_id : undefined;
-      const summary = group.summaryKey === key && group.turn?.kind !== 'context_compaction' ? group : undefined;
-      const prior = previous.get(key);
-      next.set(key, prior && prior.turnID === group.turnID && prior.process === process && prior.disclosure === group.disclosure
-        && prior.interleavedInputs === group.interleavedInputs && prior.historical === historical && prior.outcome === outcome && prior.failureRunID === failureRunID && prior.summary === summary
-        ? prior : { turnID: group.turnID, process, disclosure: group.disclosure,
-          interleavedInputs: group.interleavedInputs, historical, outcome, failureRunID, summary });
-    }
-    previous = next;
-    return next;
+  return createProjectedSubscriptions<FlowerTurnProcess, ProcessRow>(() => projection().rows, (key, group, prior) => {
+    if (!group) return undefined;
+    const process = group.processMembers.has(key), historical = Boolean(group.turn?.ended_at);
+    const outcome = group.terminalKey === key ? group.turn?.outcome : undefined;
+    const failureRunID = group.terminalKey === key && group.turn?.has_failure ? group.turn.run_id : undefined;
+    const summary = group.summaryKey === key && group.turn?.kind !== 'context_compaction' ? group : undefined;
+    return prior && prior.turnID === group.turnID && prior.process === process && prior.disclosure === group.disclosure
+      && prior.interleavedInputs === group.interleavedInputs && prior.historical === historical && prior.outcome === outcome && prior.failureRunID === failureRunID && prior.summary === summary
+      ? prior : { turnID: group.turnID, process, disclosure: group.disclosure,
+        interleavedInputs: group.interleavedInputs, historical, outcome, failureRunID, summary };
   });
 }
 

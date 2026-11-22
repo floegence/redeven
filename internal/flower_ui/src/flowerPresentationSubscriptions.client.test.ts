@@ -93,6 +93,29 @@ it('notifies only changed process roles while a long active turn grows', () => c
   } finally { dispose(); }
 }));
 
+it('projects process roles only for subscribed keys on admission and replacement', () => createRoot(dispose => {
+  try {
+    const rows: FlowerTimelineEntry[] = Array.from({ length: 600 }, (_, index) => ({ type: 'message', key: `part-${index}`, blocks: [],
+      message: { id: `part-${index}`, role: 'assistant', turn_id: 'turn', content: 'Answer', status: 'complete', created_at_ms: 1 } }));
+    const original = projectFlowerTurnProcess(rows);
+    const group = original.groups.get('turn')!;
+    const visited = vi.spyOn(group.processMembers, 'has');
+    const [projection, setProjection] = createSignal(original);
+    const subscribe = createFlowerProcessSubscriptions(projection);
+    const active = subscribe('part-300');
+    expect(active()?.turnID).toBe('turn');
+    expect(visited.mock.calls.flat()).toEqual(['part-300']);
+    const replacement = { ...group, processMembers: new Set(['part-300']) };
+    const changed = vi.spyOn(replacement.processMembers, 'has');
+    setProjection({ groups: new Map([['turn', replacement]]), rows: new Map(rows.map(row => [row.key, replacement])) });
+    expect(active()?.process).toBe(true);
+    expect(changed.mock.calls.flat()).toEqual(['part-300']);
+    expect(subscribe('part-22')()?.process).toBe(false);
+    setProjection({ groups: new Map(), rows: new Map() });
+    expect(active()).toBeUndefined();
+  } finally { dispose(); }
+}));
+
 it('tracks final answer ownership across run changes and explicit clearing', () => createRoot(dispose => {
   try {
     const turn: FlowerRuntimeTurn = { turn_id: 'turn', run_id: 'run', started_at: '2026-10-28T00:00:00Z', elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
