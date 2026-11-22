@@ -105,8 +105,8 @@ export function FileBrowserQuickAccess(props: FileBrowserQuickAccessProps) {
     const pending = () => props.pendingNavigationPath === path;
     const split = path.lastIndexOf('/') + 1;
     const name = path.slice(split) || '/';
-    const icon = () => root()?.kind === 'home' ? <House size={14} /> : root()?.kind === 'computer' ? <Monitor class="size-3.5" />
-      : root() ? <Folder class="size-3.5" /> : <Bookmark size={14} />;
+    const icon = () => root()?.kind === 'home' ? <House size={14} class="file-shortcut-glyph" /> : root()?.kind === 'computer' ? <Monitor size={14} class="file-shortcut-glyph" />
+      : root() ? <Folder size={14} class="file-shortcut-glyph" /> : <Bookmark size={14} class="file-shortcut-glyph" />;
     return <div {...REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS} data-file-shortcut-path={path} data-file-shortcut-active={active()}
       data-filesystem-root-id={root()?.id} data-filesystem-root-path={root() ? path : undefined}
       data-directory-favorite-path={favoritePaths().has(path) ? path : undefined}

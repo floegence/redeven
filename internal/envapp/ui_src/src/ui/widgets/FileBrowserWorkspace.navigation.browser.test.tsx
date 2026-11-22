@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { FileBrowserWorkspace } from './FileBrowserWorkspace';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
-import { expectClearTreeMarker } from '../../styles/selectionContrast.test-support';
+import { expectClearTreeSelection } from '../../styles/selectionContrast.test-support';
 
 const cleanups: (() => void)[] = [];
 const paint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -48,7 +48,7 @@ it.each([1000, 640, 390])('reveals and focuses the exact current directory witho
   }
 });
 
-it('keeps the current folder text and marker legible in each published theme without requiring motion', async () => {
+it('keeps the current folder legible without a leading stripe in every theme and forced colors', async () => {
   await page.viewport(1100, 750);
   const host = document.createElement('div'); document.body.append(host);
   host.style.cssText = 'width:900px;height:400px';
@@ -64,9 +64,11 @@ it('keeps the current folder text and marker legible in each published theme wit
       html.dataset.floeShellTheme = preset.name;
       html.classList.toggle('dark', preset.mode === 'dark');
       html.classList.toggle('light', preset.mode === 'light');
-      expectClearTreeMarker(row, preset.name);
+      expectClearTreeSelection(row, preset.name);
       expect(getComputedStyle(row.parentElement!).transitionDuration).toBe('0s');
     }
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce', forcedColors: 'active' });
+    expectClearTreeSelection(row, 'forced colors');
   } finally {
     delete html.dataset.floeShellTheme; html.classList.remove('dark', 'light');
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' });

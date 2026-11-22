@@ -418,6 +418,17 @@ it.each(['light', 'dark'] as const)('distinguishes hover, keyboard focus and exc
   const row = (path: string) => host.querySelector<HTMLElement>('[data-file-shortcut-path="' + path + '"]')!;
   const button = (path: string) => row(path).querySelector<HTMLButtonElement>('button')!;
   const selected = () => [...host.querySelectorAll('[data-file-shortcut-active="true"]')].map(element => element.getAttribute('data-file-shortcut-path'));
+  const expectSelectedIcon = (path: string) => {
+    const check = button(path).querySelector(':scope > span:last-child svg')!;
+    expect(check).not.toBeNull();
+    for (const entry of host.querySelectorAll<HTMLElement>('[data-file-shortcut-path]')) {
+      const icon = entry.querySelector('button svg')!;
+      if (entry === row(path)) {
+        expect(getComputedStyle(icon).fill).not.toBe('none');
+        expect(getComputedStyle(icon).stroke).toBe(getComputedStyle(check).stroke);
+      } else expect(getComputedStyle(icon).fill).toBe('none');
+    }
+  };
   const frame = () => [...host.querySelectorAll('[data-file-shortcut-path]')].map(element => element.getBoundingClientRect().toJSON());
   const before = frame();
   const textGeometry = () => [...host.querySelectorAll('[data-file-shortcut-path] button:first-child')].map(element => {
@@ -426,6 +437,7 @@ it.each(['light', 'dark'] as const)('distinguishes hover, keyboard focus and exc
     return { weight: getComputedStyle(element).fontWeight, size: getComputedStyle(element).fontSize, rect: range.getBoundingClientRect().toJSON() };
   });
   const beforeText = textGeometry();
+  expectSelectedIcon('/Volumes/ExampleDrive');
   await userEvent.hover(button('/Volumes/ExampleDrive/code'));
   expect(selected()).toEqual(['/Volumes/ExampleDrive']);
   expect(getComputedStyle(row('/Volumes/ExampleDrive/code')).backgroundColor).not.toBe(getComputedStyle(row('/Volumes/ExampleDrive')).backgroundColor);
@@ -442,7 +454,9 @@ it.each(['light', 'dark'] as const)('distinguishes hover, keyboard focus and exc
   expect(frame()).toEqual(before);
   expect(textGeometry()).toEqual(beforeText);
   expect(row('/').querySelector('.animate-spin')).toBeNull();
+  expectSelectedIcon('/');
   await expect.poll(() => row('/').querySelector('.animate-spin')).not.toBeNull();
+  expect(getComputedStyle(row('/').querySelector('.animate-spin')!).fill).toBe('none');
   expect(document.activeElement).toBe(button('/'));
   await page.screenshot({ element: host, path: '../../../node_modules/.cache/files-navigation-feedback/pending-' + theme + '.png' });
   setCurrent('/'); setPending('');
@@ -453,6 +467,10 @@ it.each(['light', 'dark'] as const)('distinguishes hover, keyboard focus and exc
   expect(frame()).toEqual(before);
   expect(textGeometry()).toEqual(beforeText);
   expect(row('/').querySelector('.animate-spin')).toBeNull();
+  expectSelectedIcon('/');
+  setCurrent(home);
+  expectSelectedIcon(home);
+  expect(frame()).toEqual(before);
 });
 
 it('does not flash or replay progress for fast or superseded shortcut requests', async () => {

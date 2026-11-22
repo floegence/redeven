@@ -64,24 +64,24 @@
   .file-navigation-roots > :nth-child(even) { border-inline-start: 1px solid var(--sidebar-border); }
 }
 
-.file-tree-row { position: relative; }
+[data-file-shortcut-active="true"] .file-shortcut-glyph {
+  color: var(--sidebar-primary);
+  fill: currentColor;
+}
+[data-file-shortcut-active="true"][data-filesystem-root-id] .file-shortcut-glyph { fill-opacity: .32; }
+
 .file-tree-row[data-current]:not([data-drop-target]) {
   background-color: color-mix(in srgb, var(--sidebar-primary) 18%, var(--sidebar));
 }
 .file-tree-row[data-current] [data-tree-row-path] { color: color-mix(in srgb, var(--sidebar-foreground) 75%, CanvasText); }
-.file-tree-row[data-current]::before {
-  content: '';
-  position: absolute;
-  inset-block: 4px;
-  inset-inline-start: 0;
-  width: 3px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--sidebar-primary) 65%, var(--sidebar-foreground));
-  pointer-events: none;
-}
 @media (prefers-reduced-motion: no-preference) {
   .file-tree-row:not([data-current]) { transition: background-color 120ms ease-out; }
 }
 @media (forced-colors: active) {
-  .file-tree-row[data-current]::before { background: Highlight; forced-color-adjust: none; }
+  .file-tree-row[data-current]:not([data-drop-target]) {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+  .file-tree-row[data-current]:not([data-drop-target]) button { color: HighlightText; }
+  .file-tree-row[data-current]:not([data-drop-target]) button:focus-visible { outline: 1px solid HighlightText; outline-offset: -1px; }
 }
