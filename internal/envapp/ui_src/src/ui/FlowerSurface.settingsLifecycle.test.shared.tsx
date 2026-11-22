@@ -104,18 +104,20 @@ it('keeps slow settings pending without redispatch and accepts their eventual re
   const surface = renderSurfaceWithAdapterProps({ ...adapter(), loadSettings, loadModelDirectory: async () => withModelDirectoryFixture(settingsSnapshot()).model_directory! }, { settingsRevision: revision });
   await waitFor(() => status(surface) === null);
   fillDraft(surface);
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   setRevision(1);
-  await vi.advanceTimersByTimeAsync(300_000);
+  await Promise.resolve();
+  expect(loadSettings).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(300_000);
+  vi.useRealTimers();
+  await flush();
   expect(status(surface)?.getAttribute('aria-busy')).toBe('true');
   expect(submit(surface).disabled).toBe(true);
   expect(loadSettings).toHaveBeenCalledTimes(2);
   pending.resolve(settingsSnapshot());
-  await vi.advanceTimersByTimeAsync(0);
-  expect(status(surface)).toBeNull();
+  await waitFor(() => status(surface) === null);
   expect(submit(surface).disabled).toBe(false);
   expect(surface.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Preserve this unsent draft');
-  vi.useRealTimers();
 });
 
 it('keeps recovery accessible in a collapsed companion', async () => {
