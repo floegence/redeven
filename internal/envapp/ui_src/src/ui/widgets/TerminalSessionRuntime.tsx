@@ -1162,6 +1162,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       inputHost: canvas,
       inputElement,
       onData: sendInput,
+      onPreedit: text => renderer?.setPreeditText(props.active() && props.viewActive() && props.connected() ? text : ''),
       onPaste: sendPaste,
       onInputIntent: sendInputIntent,
       hasSelection: () => renderer?.hasSelection() ?? false,
@@ -1299,6 +1300,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     const active = props.active() && props.viewActive();
     historyController?.setVisible((props.visible?.() ?? props.active()) && props.viewVisible());
     if (active) inputBridge?.syncGeometry();
+    if (!active || !props.connected()) renderer?.setPreeditText('');
   });
 
   createEffect(() => {

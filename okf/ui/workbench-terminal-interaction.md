@@ -3,7 +3,7 @@ type: UI Contract
 title: Workbench terminal interaction
 tags: [ui, terminal, workbench, activity, semantic]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -15,6 +15,8 @@ Floeterm terminal-go owns PTY, VT, geometry, controller epoch, semantic history 
 One SessionActor owns each session; sequence/geometry generation only advance. All views receive the same canonical-dimension Presentation. Paint complete background before cells/graphics/selection/cursor to prevent stale resize/activation/theme edges. Floeterm owns attachment/geometry arbitration; browser views never parse bytes, own history or hide extra renderers.
 
 Layout grants no attachment/control/input authority. TerminalInputBridge sends confirmed Unicode once, structured keys to native encoder and bounded paste. Reject script/malformed URLs, stale capabilities and remote paths.
+
+IME marked text is underlined at the focused live view's cursor using the terminal palette. It is local to that view, never input, history or mirror content. Native candidate selection remains on the anchored textarea. Commit/cancel, blur, hiding the view or disconnecting clears the preview; input follows the IME's commit semantics, not a blur heuristic.
 
 Clear is actor semantic reset, never canvas erasure/Ctrl-L/recreation/detach. Stale generations do nothing. Close/delete removes catalog/attachments/capabilities; late events cannot resurrect sessions.
 

@@ -568,7 +568,14 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     ]);
     expect(runtime.sendInput).not.toHaveBeenCalled();
 
+    input.focus();
     input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    input.dispatchEvent(new CompositionEvent('compositionupdate', { data: 'zhong', bubbles: true }));
+    const preview = runtime.root.querySelector<HTMLElement>('[data-floeterm-preedit]');
+    expect(preview?.textContent).toBe('zhong');
+    expect(preview!.getBoundingClientRect().width).toBeGreaterThan(input.getBoundingClientRect().width);
+    expect(runtime.sendInput).not.toHaveBeenCalled();
+    expect(runtime.interactInput).not.toHaveBeenCalled();
     input.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'Process',
       code: 'KeyA',
@@ -578,6 +585,7 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
       cancelable: true,
     }));
     input.dispatchEvent(new CompositionEvent('compositionend', { data: '中', bubbles: true }));
+    expect(preview!.isConnected).toBe(false);
     await vi.waitFor(() => expect(
       runtime.sendInput.mock.calls.length + runtime.interactInput.mock.calls.length,
     ).toBe(1));
