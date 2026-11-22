@@ -213,6 +213,7 @@ export type ThreadCache = {
   resetRootSummaries(summaries: readonly FlowerThreadSummary[]): ThreadCache;
   beginRuntimeRead(id: string): () => void;
   runtimeDocument(threadID: string): object | undefined;
+  matchesObservedBaseline(current: FlowerRuntimeCurrentView, observation: ThreadObservation): boolean;
   runtimeItemIDs(threadID: string): readonly string[];
   readingItemIDs(threadID: string): readonly string[];
   runtimeItem(threadID: string, itemID: string): FlowerRuntimeCurrentItem | undefined;
@@ -466,6 +467,12 @@ function createCache(
     summaries,
     readingItemIDs(threadID) { return views.get(threadID)?.runtime?.readingItemIDs() ?? []; },
     runtimeDocument(threadID) { return views.get(threadID)?.runtime; },
+    matchesObservedBaseline(current, observation) {
+      const entry = views.get(current.thread_id), owner = entry?.observation;
+      return Boolean(current.window && entry?.view.version && owner && owner.observerID === observation.observerID
+        && owner.slot === observation.slot && owner.revision === observation.revision && owner.epoch === observation.epoch
+        && !reads.get(current.thread_id)?.updates.length && entry.runtime?.matchesBaseline(current));
+    },
     runtimeItemIDs(threadID) { return views.get(threadID)?.runtime?.itemIDs() ?? []; },
     runtimeItem(threadID, itemID) { return views.get(threadID)?.runtime?.item(itemID); },
     runtimePreviewItem(threadID, itemID) { return views.get(threadID)?.runtime?.previewItem(itemID); },

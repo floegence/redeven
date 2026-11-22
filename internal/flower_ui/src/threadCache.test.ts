@@ -33,6 +33,24 @@ function receive(
 }
 
 describe('ThreadCache', () => {
+  it('recognizes only the installed live baseline and its observer, epoch, revision and slot', () => {
+    const candidate = view('root', 7, 'Visible body');
+    const observation = { observerID: 'reader', epoch: 1, revision: 2, slot: 'root' as const };
+    const current: FlowerRuntimeCurrentView = { thread_id: 'root', view_version: 7, activity: 'idle',
+      items: [{ id: 'answer', kind: 'assistant', ordinal: 1, text: 'Visible body' }],
+      window: { leaf_id: 'leaf', first_item_id: 'answer', last_item_id: 'answer', has_before: false, has_after: false } };
+    const cache = createThreadCache().select('root').receiveView(candidate, { observation, current }).cache;
+    expect(cache.matchesObservedBaseline(structuredClone(current), observation)).toBe(true);
+    for (const owner of [{ ...observation, observerID: 'another' }, { ...observation, epoch: 2 }, { ...observation, revision: 3 }, { ...observation, slot: 'child' as const }]) {
+      expect(cache.matchesObservedBaseline(current, owner)).toBe(false);
+    }
+    for (const other of [{ ...current, thread_id: 'other' }, { ...current, items: [] },
+      { ...current, items: [{ ...current.items![0], text: 'Other body' }] }, { ...current, window: { ...current.window!, has_after: true } }]) {
+      expect(cache.matchesObservedBaseline(other, observation)).toBe(false);
+    }
+    expect(cache.select('other').matchesObservedBaseline(current, observation)).toBe(false);
+    expect(cache.invalidateRuntimeVersions().matchesObservedBaseline(current, observation)).toBe(false);
+  });
   it('isolates unavailable summaries, retains known content and clears the marker after recovery', () => {
     let cache = receive(createThreadCache(), view('a', 7, 'Known answer'));
     const unavailable = { ...thread('a', 0, ''), title: '', title_status: 'unset' as const, title_generation: 0,

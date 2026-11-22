@@ -6,6 +6,11 @@ import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurre
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { adapter, deferred, disposeRenderedSurface, liveBootstrap, readStatus, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
+vi.mock('../../../../flower_ui/src/runtimeCurrentView', async importOriginal => {
+  const original = await importOriginal<typeof import('../../../../flower_ui/src/runtimeCurrentView')>();
+  return { ...original, applyFlowerRuntimeCurrentView: vi.fn(original.applyFlowerRuntimeCurrentView) };
+});
+
 async function mount(initialFailures = 0, memberCount = 3) {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'sync-history', title: 'History recovery', status: 'success', messages: [] });
@@ -87,6 +92,41 @@ describe('Flower detail history recovery', () => {
       shared.resolve();
       await waitFor(() => history.mock.calls.length > installed);
     } finally { receipt.resolve(); shared.resolve(); disposeRenderedSurface(root); }
+  });
+
+  it.each(['ordered-first', 'http-first'])('projects the correlated window only once (%s) and accepts its next delta', async order => {
+    const fixture = await mount();
+    try {
+      await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-message-id="latest"]')));
+      const read = fixture.history.getMockImplementation()!;
+      const prepared = deferred<void>(), release = deferred<void>();
+      let baseline!: FlowerLiveStreamEnvelope;
+      fixture.history.mockImplementationOnce(async (...args) => {
+        const view = await read(...args);
+        baseline = { schema_version: 3, kind: 'thread.batch', thread_id: view.current.thread_id, reading_revision: args[1].reading_revision,
+          current: structuredClone(view.current), window: view.current.window };
+        prepared.resolve();
+        await release.promise;
+        return view;
+      });
+      vi.mocked(applyFlowerRuntimeCurrentView).mockClear();
+      fixture.refresh(0);
+      await prepared.promise;
+      if (order === 'ordered-first') {
+        fixture.push(baseline);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+      release.resolve();
+      await waitFor(() => fixture.root.querySelector<HTMLElement>('main')?.dataset.flowerSelectedThreadLoading === 'false');
+      if (order === 'http-first') fixture.push(baseline);
+      fixture.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'sync-history', reading_revision: baseline.reading_revision,
+        update: { thread_id: 'sync-history', turn_id: 'turn', run_id: 'run', base_version: 8, view_version: 9,
+          facts: { activity: 'idle', last_outcome: 'completed', queue_count: 0 },
+          items: [{ kind: 'replace', item_id: 'latest', item: { ...fixture.items.at(-1)!, text: 'Delta after the same baseline' } }] } });
+      await waitFor(() => fixture.root.textContent?.includes('Delta after the same baseline') === true);
+      expect(vi.mocked(applyFlowerRuntimeCurrentView).mock.calls.filter(([, current]) => current.view_version === 8)).toHaveLength(1);
+      expect(fixture.connect).toHaveBeenCalledTimes(1);
+    } finally { disposeRenderedSurface(fixture.root); }
   });
   it('starts the connected window on selection and cancels a rapid reversal without duplicate reads', async () => {
     await page.viewport(1280, 900);

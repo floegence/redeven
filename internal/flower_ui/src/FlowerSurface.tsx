@@ -5745,6 +5745,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ): boolean => {
     const threadID = trimString(current.thread_id);
     if (!threadID || retiredThreadIDs.has(threadID)) return false;
+    if (source === 'live_current' && observation && threadCache().matchesObservedBaseline(current, observation)) {
+      setThreadCache(cache => reconcileRuntimeObservation(current, cache, threadID));
+      applyThreadContext(threadID, { model_context: modelContext, context_usage: contextUsage,
+        context_compactions: contextCompactions, timeline_decorations: timelineDecorations });
+      return true;
+    }
     // The current reading subscription owns item membership. A command's
     // latest-page receipt must not replace an older interval underneath it.
     if (source === 'user_action' && current.window && props.adapter.loadHistory && selectedThreadID() === threadID
@@ -5863,8 +5869,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const base = threadCache().views.get(threadID)?.thread;
     if (!base || retiredThreadIDs.has(threadID)) return;
     const projected = applyFlowerRuntimeContext(base, context);
-    buildFlowerTimelineEntries(projected);
     if (projected === base) return;
+    buildFlowerTimelineEntries(projected);
     setThreadCache(cache => cache.updateDetailAdjuncts(threadID, thread => applyFlowerRuntimeContext(thread, context)));
   };
 
