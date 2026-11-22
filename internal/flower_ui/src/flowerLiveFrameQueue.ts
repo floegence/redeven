@@ -309,6 +309,13 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
           return;
         }
         const bytes = encodedBytes(envelope);
+        const preceding = pending.at(-1);
+        const priorUpdate = preceding?.envelope.update;
+        const confirmsGrowth = envelope.facts_only && update && !update.items?.length && preceding && !preceding.urgent
+          && priorUpdate && envelope.thread_id === preceding.envelope.thread_id && update.thread_id === priorUpdate.thread_id
+          && update.turn_id === priorUpdate.turn_id && update.run_id === priorUpdate.run_id
+          && (update.base_version === priorUpdate.view_version || update.view_version === priorUpdate.view_version)
+          && factsKey(envelope) === factsKey(preceding.envelope) && progressAdvances(preceding.envelope, envelope);
         // A supported atomic baseline may exceed the growth queue budget.
         // Reserve one wire envelope; the consumer waits before reading another.
         if (pending.length >= MAX_PENDING_UPDATES || bytes > FLOWER_LIVE_ENVELOPE_BYTES
@@ -317,12 +324,12 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
         }
         if (!pending.length) pendingStartedAt = value.queuedAt;
         const hadUrgent = hasUrgent();
-        value.bytes = bytes; value.urgent = true;
+        value.bytes = bytes; value.urgent = !confirmsGrowth;
         pendingBytes += bytes; maxPendingBytes = Math.max(maxPendingBytes, pendingBytes);
         pending.push(value);
         // Semantic events bypass drag throttling, but never preceding data or
         // the shared task budget. No WebSocket callback performs UI work.
-        if (!hadUrgent) cancelScheduled();
+        if (value.urgent && !hadUrgent) cancelScheduled();
         schedule();
       } catch (error) {
         reportError(error, connectionEpoch);

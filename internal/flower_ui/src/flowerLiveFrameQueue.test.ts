@@ -56,6 +56,30 @@ describe('ordered native live frame queue', () => {
     } finally { h.queue.dispose(); }
   });
 
+  it('keeps corroborating sidebar facts with pending text but immediately delivers changed attention', () => {
+    const h = harness();
+    try {
+      const growth = append(1);
+      const { items: _items, ...facts } = append(2).update!;
+      const sidebar = { ...growth, facts_only: true, update: facts };
+      h.queue.push(growth);
+      h.queue.push(sidebar);
+      vi.advanceTimersByTime(0);
+      expect(h.apply).not.toHaveBeenCalled();
+      h.flush();
+      expect(h.apply.mock.calls.map(([value]) => value)).toEqual([growth, sidebar]);
+      const attention = { ...sidebar, update: { ...facts, facts: { ...facts.facts, attention: { approval_count: 1, input_count: 0 } } } };
+      for (const boundary of [attention, { ...sidebar, update: { ...facts, view_version: 8, base_version: 7 } },
+        { ...sidebar, update: { ...facts, run_id: 'another-run' } }]) {
+        h.apply.mockClear();
+        h.queue.push(growth);
+        h.queue.push(boundary);
+        vi.advanceTimersByTime(0);
+        expect(h.apply.mock.calls.map(([value]) => value)).toEqual([growth, boundary]);
+      }
+    } finally { h.queue.dispose(); }
+  });
+
   it('admits a supported large atomic baseline and backpressures the next read', async () => {
     const h = harness();
     const value: FlowerLiveStreamEnvelope = { schema_version: 3, kind: 'thread.batch', thread_id: 'thread', current: {
