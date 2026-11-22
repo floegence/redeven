@@ -22878,7 +22878,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-22",
         "tags": [
           "flower",
           "progress",
@@ -22888,15 +22888,15 @@
         "title": "Flower progress and provisional edit presentation",
         "type": "UI Contract"
       },
-      "body_length": 3841,
+      "body_length": 4277,
       "summary": "Floret request facts drive output indicators; frozen tool schemas drive bounded provisional names/counts. Actual result names and counts replace previews on settlement. A failed patch shows only confirmed mutation diffs before its error, retaining the error status and stable disclosure row.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Output progress\n### Model request\nEach logical request and attempt has its own start, first-output time, last semantic-progress time and estimated received output tokens. Local tools, approvals and user input never use this model-pause presentation.\n\nOnly phase text is a live region; numerical updates are readable without repeated automatic announcements.\n\n### Indicator geometry\nA live run indicator holds one width while it reports. Inside a host that gives it a bounded track, the mark and phase label keep a constant start inset, the token-and-clock metric keeps a constant end inset, and digits grow only in the free space between them. Reveal dots reserve their full width instead of animating it, so no tick resizes or recenters the indicator. The [subagent detail window](flower-subagent-detail.md#detail-window) supplies that track in its footer rail.\n\n### Progress symbol\nThe shared Flower mark retains its five-petal geometry.\n\nThe symbol is decorative beside the existing localized status text and does not create another live announcement or execution state.\n\n### Edit arguments\nThe frozen tool definition supplies one optional argument preview parser per call. Their input budget is 1 MiB per call, with bounded JSON depth and field counts.\n\n[Confirmed file Activity](#confirmed-file-activity) remains the durable outcome.\n\n## Edit preparation\nTool schemas are the single declaration-order authority. For `file_apply_patch`, Redeven observes complete canonical Add/Update/Delete headers and optional Move headers before the body finishes.\n\nValidation failure shows no completed-edit preview. A partial Move presents the confirmed destination create/update, not a rename. Confirmed local mutation targets support the existing authorized file navigation;\npreview paths and unconfirmed operations never acquire file actions.\n\n## Confirmed file activity\n[Task files](../ai/flower-task-files.md) add explicit verified delivery results and a\nshared Files panel. The structured result links to the confirmed user destination;\nintermediates remain in a separate expandable working-file section.\n\nPublished Floret v7.30.0 owns the product-neutral file Activity payload. A read carries bounded content and line metadata.\n\n[Preview recovery](file-preview-window-actions.md#window-actions) keeps unavailable targets actionable without changing historical content.",
-          "char_count": 2370
+          "body": "## Output progress\n### Model request\nEach logical request and attempt has its own start, first-output time, last semantic-progress time and estimated received output tokens. Local tools, approvals and user input never use this model-pause presentation.\n\nOnly phase text is a live region; numerical updates are readable without repeated automatic announcements.\n\n### Indicator geometry\nA live run indicator holds one width while it reports. Inside a host that gives it a bounded track, the mark and phase label keep a constant start inset, the token-and-clock metric keeps a constant end inset, and digits grow only in the free space between them. Reveal dots reserve their full width instead of animating it, so no tick resizes or recenters the indicator. The [subagent detail window](flower-subagent-detail.md#detail-window) supplies that track in its footer rail.\n\n### Progress symbol\nThe shared Flower mark retains its five-petal geometry.\n\nThe symbol is decorative beside the existing localized status text and does not create another live announcement or execution state.\n\n### Edit arguments\nThe frozen tool definition supplies one optional argument preview parser per call. Their input budget is 1 MiB per call, with bounded JSON depth and field counts.\n\n[Confirmed file Activity](#confirmed-file-activity) remains the durable outcome.\n\n## Edit preparation\nTool schemas own declaration order; actual argument order may vary. Until a complete filename arrives, only model progress is visible. A named provisional row is noninteractive: it shows the proposed edit and provisional counts. Absolute and relative targets display only their basename. A rename shows both basenames; multiple targets show the first and the number of others. For `file_apply_patch`, names come from complete Begin Patch operation headers or Git unified diff headers, never from hunk text. The matching canonical activity replaces the preview in place; only successful, confirmed changes may be labeled as edited.\n\nValidation failure shows no completed-edit preview. A partial Move presents the confirmed destination create/update, not a rename. Confirmed local mutation targets support the existing authorized file navigation;\npreview paths and unconfirmed operations never acquire file actions.\n\n## Confirmed file activity\n[Task files](../ai/flower-task-files.md) add explicit verified delivery results and a\nshared Files panel. The structured result links to the confirmed user destination;\nintermediates remain in a separate expandable working-file section.\n\nPublished Floret v7.30.0 owns the product-neutral file Activity payload. A read carries bounded content and line metadata.\n\n[Preview recovery](file-preview-window-actions.md#window-actions) keeps unavailable targets actionable without changing historical content.",
+          "char_count": 2806
         },
         {
           "id": "boundaries",
@@ -25901,5 +25901,5 @@
       ]
     }
   ],
-  "source_sha256": "340c98113807834c911f6b1561450f0277e16ad6d789e1165736db9c7757d95d"
+  "source_sha256": "6089ee7e3372f2650f3416c546a8dd4d9a178fd6f7a8e5b38535baf6e8f17996"
 }

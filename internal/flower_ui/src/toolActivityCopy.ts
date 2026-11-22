@@ -103,6 +103,7 @@ export const toolActivityEnUS = {
   "viewImage": "View",
   "readFiles": "Read files",
   "edit": "Edit",
+  "edited": "Edited",
   "delete": "Delete",
   "searchFiles": "Search file contents",
   "findFiles": "Find files",

@@ -302,16 +302,17 @@ describe('Flower complete interaction subtree stability', () => {
     const indicator = runtime.querySelector('.flower-model-status-indicator');
     const streamingProgress = { phase: 'streaming' as const, request: { ...request, first_output_at: new Date().toISOString(), estimated_output_tokens: 128 } };
     fixture.replace({ ...base, view_version: 3, sampled_at_ms: Date.now(), run_progress: streamingProgress, tool_call_previews: [{ ...call, preview: { additions: 4096 } }] });
+    await waitFor(() => Boolean(runtime.querySelector('.flower-model-status-metric')?.textContent?.includes('128 tokens')));
+    expect(runtime.querySelector('[data-flower-argument-generation]')).toBeNull();
+    expect(runtime.textContent).not.toContain('+4096');
+    fixture.replace({ ...base, view_version: 4, sampled_at_ms: Date.now(), run_progress: streamingProgress, tool_call_previews: [call] });
     await waitFor(() => Boolean(runtime.querySelector('[data-flower-argument-generation]')));
     const row = runtime.querySelector('[data-flower-tool-row-identity]')!;
     const icon = row.querySelector('.flower-tool-icon')!;
-    expect(row.querySelector('.flower-activity-inline-title-target')).toBeNull();
-    expect(row.textContent).toContain('+4096');
-    fixture.replace({ ...base, view_version: 4, sampled_at_ms: Date.now(), run_progress: streamingProgress, tool_call_previews: [call] });
     await waitFor(() => row.querySelector('.flower-activity-inline-title-target')?.textContent === 'example.ts');
     expect(runtime.querySelector('[data-flower-tool-row-identity]')).toBe(row);
     expect(row.querySelector('.flower-activity-inline-title-target')?.getAttribute('title')).toBe('example.ts');
-    const names = toolName === 'file_apply_patch' ? 'example.ts, second.ts, third-with-a-long-filename-for-responsive-layout.ts' : 'example.ts';
+    const names = toolName === 'file_apply_patch' ? 'example.ts (+2)' : 'example.ts';
     if (toolName === 'file_apply_patch') {
       fixture.replace({ ...base, view_version: 5, sampled_at_ms: Date.now(), run_progress: streamingProgress, tool_call_previews: [{ ...call, preview: { ...call.preview, display_name: names } }] });
       await waitFor(() => row.querySelector('.flower-activity-inline-title-target')?.textContent === names);
@@ -319,7 +320,8 @@ describe('Flower complete interaction subtree stability', () => {
       expect(runtime.querySelector('[data-flower-tool-row-identity]')).toBe(row);
     }
     expect(icon.getAnimations({ subtree: true }).length).toBeGreaterThan(0);
-    expect(row.querySelector('.flower-activity-inline-detail')?.textContent).toBe('Preparing changes');
+    expect(row.querySelector('.flower-activity-inline-detail')).toBeNull();
+    expect(row.querySelector('.flower-activity-inline-title-verb')?.textContent).toBe('Proposed edit');
     expect(row.textContent).not.toContain('Generating arguments');
     expect(row.querySelector('.flower-activity-inline-change-stats')?.getAttribute('title')).toBe('These line counts preview the changes being prepared. Actual changes are shown after the tool finishes.');
     expect(row.textContent).toContain('+8');
@@ -367,7 +369,8 @@ describe('Flower complete interaction subtree stability', () => {
     await waitFor(() => row.textContent?.includes('+0') === true);
     expect(row.textContent).toContain('−0');
     expect(row.textContent).not.toContain('+8');
-    expect(row.textContent).not.toContain('second.ts');
+    expect(row.textContent).not.toContain('(+2)');
+    expect(row.textContent).not.toContain('Edited');
     expect(runtime.querySelector('[data-flower-tool-row-identity]')).toBe(row);
     expect(runtime.querySelectorAll('[data-flower-tool-row-identity]')).toHaveLength(1);
     expect(row.querySelector('.flower-tool-icon')!.getAnimations({ subtree: true })).toHaveLength(0);
@@ -391,7 +394,10 @@ describe('Flower complete interaction subtree stability', () => {
         items: phase === 'approval' ? [...base.items!, { ...tool, activity: { ...tool.activity, status: 'canceled' } }] : base.items });
     });
     const runtime = await mountFixture(fixture, { stopThread: stop });
-    await waitFor(() => Boolean(runtime.querySelector('[data-flower-tool-row-identity]')));
+    if (phase === 'before path') {
+      await waitFor(() => Boolean(runtime.querySelector('[data-flower-primary-action="stop"]')));
+      expect(runtime.querySelector('[data-flower-argument-generation]')).toBeNull();
+    } else await waitFor(() => Boolean(runtime.querySelector('[data-flower-tool-row-identity]')));
     const navigation = runtime.querySelector<HTMLButtonElement>(`[data-thread-id="${fixture.thread.thread_id}"] button`)!;
     expect(navigation.disabled).toBe(false);
     const button = runtime.querySelector<HTMLButtonElement>(phase === 'approval' ? '.flower-composer-stop-thread' : '[data-flower-primary-action="stop"]')!;

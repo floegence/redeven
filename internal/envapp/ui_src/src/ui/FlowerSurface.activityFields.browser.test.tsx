@@ -77,7 +77,7 @@ describe('field-backed activity in the product surface', () => {
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(loadActivityValue).toHaveBeenCalledTimes(3);
   });
-  it.each([['update', 1, 'Edit panda-bicycle.html'], ['delete', 1, 'Delete panda-bicycle.html'], ['noop', 1, 'Edit panda-bicycle.html'], ['update', 2, 'Edit 2 files']] as const)('shows %s patch titles for %d files without collapsed detail requests', async (changeType, count, label) => {
+  it.each([['update', 1, 'Edited panda-bicycle.html'], ['delete', 1, 'Delete panda-bicycle.html'], ['noop', 1, 'Edit panda-bicycle.html'], ['update', 2, 'Edited 2 files']] as const)('shows %s patch titles for %d files without collapsed detail requests', async (changeType, count, label) => {
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'patch-fields', title: 'Patch summary', messages: [] });
     const patchItem = (version: string) => ({ id: 'tool:turn:patch', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool' as const,

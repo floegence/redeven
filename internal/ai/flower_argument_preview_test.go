@@ -134,9 +134,9 @@ func TestFlowerArgumentPreviewPatchNamesStreamFromCompleteHeaders(t *testing.T) 
 		{`{"input":"*** Begin Patch\n*** Update File: src/exam`, ""},
 		{`ple.ts\n@@\n-old\n+new`, "example.ts"},
 		{`\n*** Add File: src/second.ts`, "example.ts"},
-		{`\n+second`, "example.ts, second.ts"},
-		{`\n*** Delete File: src/removed.ts\n`, "example.ts, second.ts, removed.ts"},
-		{`*** End Patch"}`, "example.ts, second.ts, removed.ts"},
+		{`\n+second`, "example.ts (+1)"},
+		{`\n*** Delete File: src/removed.ts\n`, "example.ts (+2)"},
+		{`*** End Patch"}`, "example.ts (+2)"},
 	} {
 		preview, err := parse(step.delta, false)
 		if err != nil || preview.DisplayName != step.name {
@@ -152,7 +152,14 @@ func TestFlowerArgumentPreviewPatchNamesRespectPatchStructure(t *testing.T) {
 		{"unicode", "*** Begin Patch\r\n*** Delete File: src/中文😀.ts\r\n*** End Patch", "中文😀.ts"},
 		{"no canonical envelope", "*** Update File: fake.ts\n+text", ""},
 		{"after end", "*** Begin Patch\n*** Delete File: real.ts\n*** End Patch\n*** Delete File: fake.ts\n", "real.ts"},
-		{"invalid path", "*** Begin Patch\n*** Update File: ../outside.ts\n*** Add File: /absolute.ts\n+text\n*** End Patch", ""},
+		{"invalid path", "*** Begin Patch\n*** Update File: ../outside.ts\n*** Add File: /\n+text\n*** End Patch", ""},
+		{"absolute rename", "*** Begin Patch\n*** Update File: /private/source/old.ts\n*** Move to: /private/target/new.ts\n@@\n-old\n+new\n*** End Patch", "old.ts → new.ts"},
+		{"unified add and delete", "diff --git a/first.ts b/first.ts\n--- /dev/null\n+++ b/first.ts\n@@ -0,0 +1 @@\n+new\ndiff --git a/second.ts b/second.ts\n--- a/second.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n", "first.ts (+1)"},
+		{"unified rename", "diff --git a/old.ts b/new.ts\n@@ -1 +1 @@\n-old\n+new\n", "old.ts → new.ts"},
+		{"final header without newline", "diff --git a/path/file.ts b/path/file.ts", "file.ts"},
+		{"identical basenames", "*** Begin Patch\n*** Delete File: /one/same.ts\n*** Delete File: /two/same.ts\n*** End Patch", "same.ts (+1)"},
+		{"unsafe display characters", "*** Begin Patch\n*** Delete File: /private/file\u202etxt\n*** End Patch", ""},
+		{"unified header-like content", "diff --git a/stub b/stub\n--- a/right.ts\tdate\n+++ b/right.ts\tdate\n@@ -1 +1 @@\n--- fake.ts\n+++ other.ts\n", "right.ts"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			raw, _ := json.Marshal(map[string]string{"input": test.patch})
@@ -167,6 +174,23 @@ func TestFlowerArgumentPreviewPatchNamesRespectPatchStructure(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestFlowerPatchPreviewNamesAbsoluteTargetBeforeBody(t *testing.T) {
+	parse := flowerArgumentPreviewFactory("file_apply_patch")()
+	for _, step := range []struct {
+		delta, name string
+		adds        int
+	}{
+		{`{"input":"*** Begin Patch\n*** Update File: /workspace/reports/rep`, "", 0},
+		{`ort.md\n`, "report.md", 0},
+		{`@@\n` + strings.Repeat(`+line\n`, 22), "report.md", 22},
+	} {
+		preview, err := parse(step.delta, false)
+		if err != nil || preview.DisplayName != step.name || preview.Additions == nil || *preview.Additions != step.adds || preview.Deletions == nil || *preview.Deletions != 0 {
+			t.Fatalf("expected %q +%d/-0, got %+v (%v)", step.name, step.adds, preview, err)
+		}
 	}
 }
 
@@ -193,7 +217,7 @@ func TestFlowerArgumentPreviewPatchNamesStayBounded(t *testing.T) {
 	patch.WriteString("*** End Patch")
 	raw, _ := json.Marshal(map[string]string{"input": patch.String()})
 	preview, err := flowerArgumentPreviewFactory("file_apply_patch")()(string(raw), true)
-	if err != nil || len([]rune(preview.DisplayName)) > 200 || !strings.HasSuffix(preview.DisplayName, "…") {
+	if err != nil || preview.DisplayName != "x.ts (+999)" {
 		t.Fatalf("unbounded display name: %#v, %v", preview, err)
 	}
 }

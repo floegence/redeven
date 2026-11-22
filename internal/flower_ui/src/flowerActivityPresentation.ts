@@ -273,6 +273,7 @@ export type FlowerActivityDetailBlock =
 
 export type FlowerActivityPresentation = Readonly<{
   label: string;
+  fileVerbLabel?: string;
   title: FlowerActivityTitle;
   meta: string;
   changeStats?: Readonly<{
@@ -1703,10 +1704,14 @@ export function presentFlowerActivityItem(item: FlowerActivityItem, copy?: Flowe
 
   const words = copy?.tools ?? toolActivityEnUS;
   if (result.title.kind === 'file') {
-    const verb = words[result.title.verb === 'Read' ? 'read' : result.title.verb === 'Delete' ? 'delete' : 'edit'];
     const count = renderer === 'patch' ? patchFileCount(item) : result.detailBlocks.find(block => block.kind === 'file_diff')?.files.length;
-    const name = count && count > 1 ? words.fileCount.replace('{count}', String(count)) : result.title.display_name === 'files' ? words.files : result.title.display_name;
-    return { ...result, title: { ...result.title, display_name: name }, label: [verb, name].filter(Boolean).join(' ') };
+    const firstMutation = asRecord(asArray(item.payload?.mutations)[0]);
+    const firstName = payloadValue(item.field_summary?.values, '/payload/mutations/0/display_name') || payloadValue(firstMutation, 'display_name');
+    const changeType = renderer === 'patch' && count === 1 ? payloadValue(item.field_summary?.values, '/payload/mutations/0/change_type') || payloadValue(firstMutation, 'change_type') : payloadValue(item.payload, 'change_type');
+    const edited = item.status === 'success' && changeType !== 'noop' && (result.changeStats?.additions || result.changeStats?.deletions || ['update', 'create', 'rename'].includes(changeType));
+    const verb = words[result.title.verb === 'Read' ? 'read' : result.title.verb === 'Delete' ? 'delete' : edited ? 'edited' : 'edit'];
+    const name = count && count > 1 ? firstName ? `${firstName} (+${count - 1})` : words.fileCount.replace('{count}', String(count)) : result.title.display_name === 'files' ? words.files : result.title.display_name;
+    return { ...result, title: { ...result.title, display_name: name }, fileVerbLabel: verb, label: [verb, name].filter(Boolean).join(' ') };
   }
   if (renderer === 'todos' || renderer === 'question' || renderer === 'web_fetch' || item.tool_name === 'source_list') {
     const action = renderer === 'todos' ? words.todos : renderer === 'question' ? words.question : item.tool_name === 'source_list' ? words.sources : words.fetch;

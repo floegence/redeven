@@ -785,7 +785,7 @@ export type FlowerSurfaceCopy = Readonly<{
       elapsed: (seconds: number) => string;
       outputTooltip: string;
       waitingForContinuation: string;
-      preparingChanges: string;
+      proposedEdit: string;
       previewTooltip: string;
     }>;
     liveProgressTool: string;
@@ -1356,7 +1356,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       elapsed: (seconds) => `${seconds} s`,
       waitingForContinuation: 'Waiting for model to continue',
       outputTooltip: 'Estimated output received for this model request, including reasoning and tool arguments. Billing usage is reported separately.',
-      preparingChanges: 'Preparing changes',
+      proposedEdit: 'Proposed edit',
       previewTooltip: 'These line counts preview the changes being prepared. Actual changes are shown after the tool finishes.',
     },
     liveProgressTool: 'Using a tool',

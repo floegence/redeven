@@ -294,7 +294,7 @@ func TestTypedFailureProjectionIsConsistentAcrossCurrentAndSummaryPaths(t *testi
 
 func TestFlowerCurrentPublishesParsedPatchNameBeforeArgumentsComplete(t *testing.T) {
 	parse := flowerArgumentPreviewFactory("file_apply_patch")()
-	preview, err := parse(`{"input":"*** Begin Patch\n*** Update File: src/example.ts\n@@\n-old\n+new`, false)
+	preview, err := parse(`{"input":"*** Begin Patch\n*** Update File: /workspace/private/report.md\n@@\n`+strings.Repeat(`+line\n`, 22), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,8 +310,12 @@ func TestFlowerCurrentPublishesParsedPatchNameBeforeArgumentsComplete(t *testing
 	if err := json.Unmarshal(encoded, &public); err != nil {
 		t.Fatal(err)
 	}
-	if len(public.ToolCallPreviews) != 1 || public.ToolCallPreviews[0].ArgumentsComplete || public.ToolCallPreviews[0].Preview.DisplayName != "example.ts" || len(public.Items) != 0 {
+	if len(public.ToolCallPreviews) != 1 || public.ToolCallPreviews[0].ArgumentsComplete || len(public.Items) != 0 || strings.Contains(string(encoded), "/workspace/private") {
 		t.Fatalf("partial patch preview lost or admitted: %s", encoded)
+	}
+	observed := public.ToolCallPreviews[0].Preview
+	if observed.DisplayName != "report.md" || observed.Additions == nil || *observed.Additions != 22 || observed.Deletions == nil || *observed.Deletions != 0 {
+		t.Fatalf("unexpected public patch preview: %+v", observed)
 	}
 }
 

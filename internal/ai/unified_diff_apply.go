@@ -337,13 +337,9 @@ func parseUnifiedDiff(patchText string) ([]unifiedDiffFile, error) {
 			continue
 		}
 
-		parts := strings.Fields(line)
-		if len(parts) < 4 {
+		fd, ok := unifiedFileHeader(line)
+		if !ok {
 			return nil, fmt.Errorf("invalid diff header: %q", line)
-		}
-		fd := unifiedDiffFile{
-			oldPath: trimDiffPath(parts[2]),
-			newPath: trimDiffPath(parts[3]),
 		}
 
 		i++
@@ -352,19 +348,7 @@ func parseUnifiedDiff(patchText string) ([]unifiedDiffFile, error) {
 			if strings.HasPrefix(l, "diff --git ") || strings.HasPrefix(l, "@@") {
 				break
 			}
-			switch {
-			case strings.HasPrefix(l, "new file mode "):
-				fd.isNew = true
-				if perm, ok := parseGitFileMode(strings.TrimSpace(strings.TrimPrefix(l, "new file mode "))); ok {
-					fd.newPerm = &perm
-				}
-			case strings.HasPrefix(l, "deleted file mode "):
-				fd.isDelete = true
-			case strings.HasPrefix(l, "--- "):
-				fd.oldPath = parseDiffPath(strings.TrimSpace(strings.TrimPrefix(l, "--- ")))
-			case strings.HasPrefix(l, "+++ "):
-				fd.newPath = parseDiffPath(strings.TrimSpace(strings.TrimPrefix(l, "+++ ")))
-			}
+			fd.consumeHeaderLine(l)
 			i++
 		}
 
@@ -413,6 +397,30 @@ func trimDiffPath(raw string) string {
 	raw = strings.TrimPrefix(raw, "a/")
 	raw = strings.TrimPrefix(raw, "b/")
 	return raw
+}
+
+func unifiedFileHeader(line string) (unifiedDiffFile, bool) {
+	parts := strings.Fields(line)
+	if len(parts) < 4 || parts[0] != "diff" || parts[1] != "--git" {
+		return unifiedDiffFile{}, false
+	}
+	return unifiedDiffFile{oldPath: trimDiffPath(parts[2]), newPath: trimDiffPath(parts[3])}, true
+}
+
+func (file *unifiedDiffFile) consumeHeaderLine(line string) {
+	switch {
+	case strings.HasPrefix(line, "new file mode "):
+		file.isNew = true
+		if perm, ok := parseGitFileMode(strings.TrimPrefix(line, "new file mode ")); ok {
+			file.newPerm = &perm
+		}
+	case strings.HasPrefix(line, "deleted file mode "):
+		file.isDelete = true
+	case strings.HasPrefix(line, "--- "):
+		file.oldPath = parseDiffPath(strings.TrimPrefix(line, "--- "))
+	case strings.HasPrefix(line, "+++ "):
+		file.newPath = parseDiffPath(strings.TrimPrefix(line, "+++ "))
+	}
 }
 
 func parseDiffPath(raw string) string {

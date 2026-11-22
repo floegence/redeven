@@ -11513,11 +11513,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     ].filter(Boolean).join('. ')
   );
 
-  const activityTitle = (title: FlowerActivityTitle) => {
+  const activityTitle = (title: FlowerActivityTitle, fileVerbLabel?: string) => {
     if (title.kind === 'file') {
       return (
         <>
-          <strong class="flower-activity-inline-title-verb">{copy().chat.toolActivity[title.verb === 'Read' ? 'read' : title.verb === 'Delete' ? 'delete' : 'edit']}</strong>
+          <strong class="flower-activity-inline-title-verb">{fileVerbLabel}</strong>
           <span class="flower-activity-inline-title-target">{title.display_name}</span>
         </>
       );
@@ -12521,7 +12521,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const Title = () => {
       const reveal = useFlowerActivityTitleReveal(() => flowerToolCallPreviewIdentity(block().call));
       return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={livePresentationConfirmed() && !reveal.revealing() ? 'text' : undefined}>
-        <span class="flower-activity-inline-title-verb">{historicalToolName(block().call.name ?? '') === 'goal_manage' ? copy().chat.goalTitle : historicalToolName(block().call.name ?? '') === 'file_apply_patch' ? copy().chat.toolActivity.patch : copy().chat.toolActivity.edit}</span>
+        <span class="flower-activity-inline-title-verb">{historicalToolName(block().call.name ?? '') === 'goal_manage' ? copy().chat.goalTitle : copy().chat.outputProgress.proposedEdit}</span>
         <Show when={block().call.preview?.display_name}>{name => <span class="flower-activity-inline-title-target" title={name()}>{name()}</span>}</Show>
       </span>;
     };
@@ -12532,7 +12532,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
             <span class="flower-activity-inline-copy">
               <FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
-              <Show when={historicalToolName(block().call.name ?? '') !== 'goal_manage'}><span class="flower-activity-inline-detail">{copy().chat.outputProgress.preparingChanges}</span></Show>
               {changeStats(() => block().call.preview ?? undefined, () => true)}
             </span>
           </div>
@@ -12737,7 +12736,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={item().tool_name} source={item().metadata?.source} webOperation={webOperation()} running={livePresentationConfirmed() && displayStatus() === 'running'} reducedMotion={reducedMotionPreferred()} /></span>;
     const Title = () => {
       const reveal = useFlowerActivityTitleReveal(disclosureKey, () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state));
-      return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle())}</span>;
+      return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
     };
     const Duration = () => <Show when={duration()}>{value => <span class="flower-activity-inline-duration">{value()}</span>}</Show>;
     const activityRowContent = (

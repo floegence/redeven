@@ -429,7 +429,7 @@ export const flowerSurfaceEnUS = {
     waitingForModelContinuation: 'Waiting for model to continue',
     waitSeconds: "{seconds} s",
     outputTokensTooltip: "Estimated output received for this model request, including reasoning and tool arguments. Billing usage is reported separately.",
-    toolPreparingChanges: "Preparing changes",
+    toolProposedEdit: "Proposed edit",
     toolArgumentPreviewTooltip: "These line counts preview the changes being prepared. Actual changes are shown after the tool finishes.",
     liveProgressTool: 'Using a tool',
     liveProgressOutput: 'Writing the reply',

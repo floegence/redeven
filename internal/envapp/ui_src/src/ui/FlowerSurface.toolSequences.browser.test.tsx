@@ -998,6 +998,34 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(Math.abs(row(root, 'c').getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
   });
 
+  it('keeps a named Chinese patch preview through confirmed line counts on a narrow screen', async () => {
+    const i18n = createTestI18nHelpers('zh-CN');
+    const copy = createLocalizedFlowerSurfaceCopy({ locale: 'zh-CN', t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
+      tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
+    const preceding = [tool('lookup'), item('update', 'assistant', 'Report')];
+    const call = preview('report');
+    const { root, push } = await mount(preceding, [{ ...call, preview: { additions: 0, deletions: 0 } }], [], false, copy);
+    await page.viewport(390, 844);
+    expect(root.querySelector('[data-flower-argument-generation]')).toBeNull();
+    push(preceding, [{ ...call, preview: { display_name: 'report.md', additions: 22, deletions: 0 } }]);
+    await waitFor(() => Boolean(root.querySelector('[data-flower-argument-generation]')));
+    const owner = group(root, 'report');
+    expect(owner.textContent).toContain('拟修改');
+    expect(owner.textContent).toContain('report.md');
+    expect(owner.textContent).toContain('+22');
+    expect(owner.querySelector('button, a')).toBeNull();
+    expect(owner.getBoundingClientRect().right).toBeLessThanOrEqual(391);
+    const settled = tool('report', 'success', 'file_apply_patch', 'patch');
+    push([...preceding, { ...settled, activity: { ...settled.activity!, presentation: { renderer: 'patch', payload: {
+      operation: 'file_apply_patch', additions: 32, mutations: [{ display_name: 'report.md', change_type: 'update', additions: 32 }],
+    } } } }]);
+    await waitFor(() => owner.textContent?.includes('已修改') === true);
+    expect(owner.textContent).toContain('report.md');
+    expect(owner.textContent).toContain('+32');
+    expect(owner.textContent).not.toContain('+22');
+    expect(group(root, 'report')).toBe(owner);
+  });
+
   it('keeps the argument-generation preview row compact and connected as it becomes a running tool', async () => {
     const { root, push } = await mount([tool('a'), tool('b', 'running')], [preview('c')]);
     openGroup(root);
@@ -1005,10 +1033,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     const pendingNode = pendingRow.closest<HTMLElement>('.flower-tool-sequence-node')!;
     const groupKey = pendingNode.dataset.flowerSequence;
     expect(pendingRow.classList.contains('flower-activity-inline-row-generating')).toBe(true);
-    const summary = pendingRow.querySelector('.flower-activity-inline-detail')!;
-    expect(summary.textContent).toBe('Preparing changes');
-    expect(getComputedStyle(summary).fontSize).toBe('13px');
-    expect(getComputedStyle(summary).lineHeight).toBe('18px');
+    expect(pendingRow.querySelector('.flower-activity-inline-detail')).toBeNull();
+    expect(pendingRow.querySelector('.flower-activity-inline-title-target')?.textContent).toBe('c.ts');
     expect(root.querySelector('.flower-tool-sequence-toggle')?.textContent).toContain('3 tool calls');
     expect(Math.abs(pendingRow.getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
 

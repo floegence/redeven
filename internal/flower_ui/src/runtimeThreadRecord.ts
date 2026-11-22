@@ -611,7 +611,8 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
       const affected = new Set(staged.keys());
       // Tool decoration depends on interactions and argument previews, never on
       // ordinary text growth. Revisit only tools at these explicit boundaries.
-      if (update.interactions || update.tool_call_previews && !previewGrowth) {
+      const previewMembershipChanged = Boolean(update.tool_call_previews) && !previewGrowth && (priorPreviews.length > 0 || nextPreviews.length > 0);
+      if (update.interactions || previewMembershipChanged) {
         const previewCalls = new Set([...priorPreviews, ...nextPreviews].map(call =>
           JSON.stringify([call.turn_id, call.run_id, call.call_id])));
         for (const [id, record] of items) {
@@ -645,7 +646,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         return record?.item.kind === 'tool' ? [record.item] : [];
       }) } : next;
       const projected = projectFlowerRuntimeComponents(base, projectionView, update.context?.value ?? {}, update);
-      const previewChanged = Boolean(update.tool_call_previews) && !previewGrowth || components.turn_id !== next.turn_id || components.run_id !== next.run_id;
+      const previewChanged = previewMembershipChanged || components.turn_id !== next.turn_id || components.run_id !== next.run_id;
       const previews = previewChanged ? runtimeMessages(base, { ...next, items: [] }).filter(message => !nextOrder.some(id => {
         const item = read(id)!.item;
         return item.kind === 'tool' && item.turn_id === message.turn_id && item.run_id === message.run_id && `tool:${item.turn_id}:${item.activity?.tool_id}` === message.id;

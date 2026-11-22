@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower progress and provisional edit presentation
 tags: [flower, streaming, progress, tools]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -31,7 +31,7 @@ The frozen tool definition supplies one optional argument preview parser per cal
 [Confirmed file Activity](#confirmed-file-activity) remains the durable outcome.
 
 ## Edit preparation
-Tool schemas are the single declaration-order authority. For `file_apply_patch`, Redeven observes complete canonical Add/Update/Delete headers and optional Move headers before the body finishes.
+Tool schemas own declaration order; actual argument order may vary. Until a complete filename arrives, only model progress is visible. A named provisional row is noninteractive: it shows the proposed edit and provisional counts. Absolute and relative targets display only their basename. A rename shows both basenames; multiple targets show the first and the number of others. For `file_apply_patch`, names come from complete Begin Patch operation headers or Git unified diff headers, never from hunk text. The matching canonical activity replaces the preview in place; only successful, confirmed changes may be labeled as edited.
 
 Validation failure shows no completed-edit preview. A partial Move presents the confirmed destination create/update, not a rename. Confirmed local mutation targets support the existing authorized file navigation;
 preview paths and unconfirmed operations never acquire file actions.

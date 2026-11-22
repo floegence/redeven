@@ -1,5 +1,6 @@
 import type { FlowerRuntimeCurrentView, FlowerToolCallPreview } from './contracts/flowerSurfaceContracts';
 import { flowerActivityIdentity } from './flowerActivityIdentity';
+import { historicalToolName } from './historicalToolName';
 
 export function flowerToolCallPreviewIdentity(call: FlowerToolCallPreview): string {
   return flowerActivityIdentity({ threadID: call.thread_id, turnID: call.turn_id, runID: call.run_id, itemID: call.call_id });
@@ -25,6 +26,7 @@ export function flowerCurrentToolCallPreviews(view: FlowerRuntimeCurrentView): r
     const key = flowerToolCallPreviewIdentity(call);
     if (seen.has(key)) throw new Error('Flower contract error: duplicate tool argument preview.');
     seen.add(key);
-    return call.preview != null;
+    const tool = historicalToolName(call.name);
+    return call.preview != null && (!(tool === 'file_write' || tool === 'file_apply_patch') || Boolean(call.preview.display_name?.trim()));
   });
 }

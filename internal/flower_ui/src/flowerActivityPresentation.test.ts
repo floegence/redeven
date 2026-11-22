@@ -1448,7 +1448,7 @@ Go Runtime`}}));
       },
     }));
 
-    expect(presentation.label).toBe('Edit app.ts');
+    expect(presentation.label).toBe('Edited app.ts');
     expect(presentation.title).toEqual({ kind: 'file', verb: 'Edit', display_name: 'app.ts' });
     expect(presentation.changeStats).toEqual({ additions: 1, deletions: 1 });
     expect(presentation.detailLines.some((line) => line.value.includes('unified_diff') || line.value.includes('file_path'))).toBe(false);
@@ -1491,7 +1491,7 @@ Go Runtime`}}));
       },
     }));
 
-    expect(presentation.label).toBe('Edit weather_gd.py');
+    expect(presentation.label).toBe('Edited weather_gd.py');
     expect(presentation.meta).toBe('');
     expect(presentation.changeStats).toBeUndefined();
     expect(presentation.detailBlocks).toEqual([]);
@@ -1562,8 +1562,8 @@ Go Runtime`}}));
     const presentation = presentFlowerActivityItem(item({ tool_name: 'file_apply_patch', label: 'file_apply_patch', renderer: 'patch',
       payload: { files_changed: 2, additions: 13, deletions: 11 },
       field_summary: { fields: [{ path: '/payload/mutations', kind: 'array', count: 2 }] },
-    }), { tools: { ...toolActivityEnUS, edit: '编辑', fileCount: '{count} 个文件' } });
-    expect(presentation.label).toBe('编辑 2 个文件');
+    }), { tools: { ...toolActivityEnUS, edited: '已修改', fileCount: '{count} 个文件' } });
+    expect(presentation.label).toBe('已修改 2 个文件');
     expect(presentation.detailBlocks).toEqual([]);
   });
 
@@ -1572,7 +1572,7 @@ Go Runtime`}}));
       payload: { files_changed: 1, additions: 13, deletions: 11 },
       field_summary: { fields: [{ path: '/payload/mutations', kind: 'array', count: 1 }] },
     }));
-    expect(presentation.label).toBe('Edit files');
+    expect(presentation.label).toBe('Edited files');
     expect(presentation.changeStats).toEqual({ additions: 13, deletions: 11 });
     expect(presentation.primaryAction).toBeUndefined();
     expect(presentation.detailBlocks).toEqual([]);
@@ -1629,8 +1629,8 @@ Go Runtime`}}));
       },
     }));
 
-    expect(presentation.label).toBe('Edit 2 files');
-    expect(presentation.title).toEqual({ kind: 'file', verb: 'Edit', display_name: '2 files' });
+    expect(presentation.label).toBe('Edited app.ts (+1)');
+    expect(presentation.title).toEqual({ kind: 'file', verb: 'Edit', display_name: 'app.ts (+1)' });
     expect(presentation.primaryAction).toBeUndefined();
     expect(presentation.changeStats).toEqual({ additions: 1, deletions: 2 });
     expect(presentation.detailLines.some((line) => line.value.includes('patch'))).toBe(false);
