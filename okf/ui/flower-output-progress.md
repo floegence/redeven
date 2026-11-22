@@ -17,6 +17,8 @@ Each logical request and attempt has its own start, first-output time, last sema
 
 Only phase text is a live region; numerical updates are readable without repeated automatic announcements.
 
+The waiting clock appears after three seconds without first output; the stall clock appears after fifteen seconds without semantic progress. New tokens update immediately. Each mounted indicator schedules at most one wakeup for the next visible time boundary, rechecks the latest request when it fires, and releases the timer on settlement or unmount.
+
 ### Indicator geometry
 A live run indicator holds one width while it reports. Inside a host that gives it a bounded track, the mark and phase label keep a constant start inset, the token-and-clock metric keeps a constant end inset, and digits grow only in the free space between them. Reveal dots reserve their full width instead of animating it, so no tick resizes or recenters the indicator. The [subagent detail window](flower-subagent-detail.md#detail-window) supplies that track in its footer rail.
 

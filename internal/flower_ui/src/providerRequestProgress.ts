@@ -1,5 +1,8 @@
 import type { FlowerProviderTransportProgress, FlowerProviderRequestProgress } from './contracts/flowerSurfaceContracts';
 
+export const FLOWER_WAIT_LABEL_MS = 3000;
+export const FLOWER_STALL_LABEL_MS = 15000;
+
 /** Anchor server-sampled elapsed time to the browser's monotonic clock. */
 export function mapFlowerProviderRequestProgress(raw: unknown, sampledAt: unknown, previous?: FlowerProviderRequestProgress): FlowerProviderRequestProgress {
   const value = raw as FlowerProviderRequestProgress | null;
@@ -31,14 +34,14 @@ export function mapFlowerProviderRequestProgress(raw: unknown, sampledAt: unknow
 export function flowerRequestWaitSeconds(request: FlowerProviderRequestProgress | undefined, now: number): number | null {
   if (!request || request.first_output_at || request.wait_anchor_monotonic_ms === undefined) return null;
   const elapsed = Math.max(0, now - request.wait_anchor_monotonic_ms);
-  return elapsed >= 3000 ? Math.floor(elapsed / 1000) : null;
+  return elapsed >= FLOWER_WAIT_LABEL_MS ? Math.floor(elapsed / 1000) : null;
 }
 
 /** Presentation only: the runtime owns deadlines, failures and recovery. */
 export function flowerRequestStallSeconds(request: FlowerProviderRequestProgress | undefined, now: number): number | null {
   if (!request?.first_output_at || request.progress_anchor_monotonic_ms === undefined) return null;
   const elapsed = Math.max(0, now - request.progress_anchor_monotonic_ms);
-  return elapsed >= 15000 ? Math.floor(elapsed / 1000) : null;
+  return elapsed >= FLOWER_STALL_LABEL_MS ? Math.floor(elapsed / 1000) : null;
 }
 
 /** Validate protocol facts only; this mapper never schedules recovery. */

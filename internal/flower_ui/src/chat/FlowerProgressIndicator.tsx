@@ -5,7 +5,7 @@ import { FlowerIcon } from '../icons/FlowerIcon';
 import { trimString } from '../flowerSurfaceModel';
 import type { FlowerProviderTransportProgress, FlowerProviderRequestProgress } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from '../copy';
-import { flowerRequestStallSeconds, flowerRequestWaitSeconds } from '../providerRequestProgress';
+import { FLOWER_STALL_LABEL_MS, FLOWER_WAIT_LABEL_MS, flowerRequestStallSeconds, flowerRequestWaitSeconds } from '../providerRequestProgress';
 
 export type FlowerProgressIndicatorState = Readonly<{
   kind: string;
@@ -23,34 +23,50 @@ export type FlowerProgressIndicatorProps = Readonly<{
 export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = (props) => {
   const runID = () => trimString(props.progress?.runID) || null;
 
-  const [now, setNow] = createSignal(performance.now());
+  const [elapsedSeconds, setElapsedSeconds] = createSignal<number | null>(null);
   const waiting = createMemo(() => props.progress?.kind === 'waiting_response'
     && props.progress.request != null && !props.progress.request.first_output_at);
   const streaming = createMemo(() => !!props.progress?.request?.first_output_at
     && (props.progress.kind === 'streaming' || props.progress.kind === 'waiting_response'));
-  const stalledSeconds = createMemo(() => streaming() ? flowerRequestStallSeconds(props.progress?.request, now()) : null);
+  const stalledSeconds = () => streaming() ? elapsedSeconds() : null;
   const label = () => stalledSeconds() !== null && props.outputCopy
     ? props.outputCopy.waitingForContinuation : props.label.replace(/\.\.\.$/, '');
-  createEffect(() => {
-    if (!waiting() && !streaming()) return;
-    // Align the first tick to a whole second of the sampled request age.
-    const anchor = waiting() ? props.progress?.request?.wait_anchor_monotonic_ms : props.progress?.request?.progress_anchor_monotonic_ms;
-    if (anchor === undefined) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      const timestamp = performance.now();
-      setNow(timestamp);
-      timer = setTimeout(tick, 1000 - Math.max(0, timestamp - anchor) % 1000);
-    };
-    tick();
-    onCleanup(() => clearTimeout(timer));
-  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let dueAt = Infinity;
+  const clearClock = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    dueAt = Infinity;
+  };
+  const refreshClock = () => {
+    const request = props.progress?.request;
+    const anchor = waiting() ? request?.wait_anchor_monotonic_ms : streaming() ? request?.progress_anchor_monotonic_ms : undefined;
+    if (anchor === undefined) {
+      clearClock();
+      setElapsedSeconds(null);
+      return;
+    }
+    const now = performance.now();
+    const seconds = waiting() ? flowerRequestWaitSeconds(request, now) : flowerRequestStallSeconds(request, now);
+    setElapsedSeconds(seconds);
+    const next = anchor + (seconds === null ? (waiting() ? FLOWER_WAIT_LABEL_MS : FLOWER_STALL_LABEL_MS) : (seconds + 1) * 1000);
+    if (dueAt <= next) return;
+    clearClock();
+    dueAt = next;
+    timer = setTimeout(() => {
+      timer = undefined;
+      dueAt = Infinity;
+      refreshClock();
+    }, Math.ceil(next - now));
+  };
+  createEffect(refreshClock);
+  onCleanup(clearClock);
   const metric = createMemo(() => {
     const progress = props.progress;
     const request = progress?.request;
     if (!request || !props.outputCopy) return null;
     if (waiting()) {
-      const seconds = flowerRequestWaitSeconds(request, now());
+      const seconds = elapsedSeconds();
       return seconds === null ? null : { label: props.outputCopy.elapsed(seconds) };
     }
     if (!request.first_output_at || (!streaming() && progress?.kind !== 'finalizing')) return null;
