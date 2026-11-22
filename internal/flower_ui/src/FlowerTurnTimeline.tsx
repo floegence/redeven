@@ -379,7 +379,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       return state()?.interleavedInputs === true && current.type === 'message'
         && current.blocks.some((block) => block.type === 'input_response');
     });
-    const rowReducedMotion = createMemo(() => props.reducedMotion() || props.scroll.isPreparing()
+    const rowReducedMotion = createMemo(() => props.reducedMotion() || props.scroll.isPreparing() || Boolean(state()?.immediateMotion)
       || Boolean(state() && !props.choices.motionEnabled(identity(state()!.turnID))));
     const motion = createFlowerActivityDisclosureMotion(expanded, {
       initialOpen: untrack(expanded),

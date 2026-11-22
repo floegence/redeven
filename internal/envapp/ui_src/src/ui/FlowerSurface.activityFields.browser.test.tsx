@@ -158,6 +158,15 @@ describe('field-backed activity in the product surface', () => {
         loadHistory: async () => ({ current, thread: applyFlowerRuntimeCurrentView(seed, current) }),
       }, { focusThreadRequest: { request_id: 'open-observer', thread_id: seed.thread_id } });
       await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="inspect"]')));
+      const row = root.querySelector<HTMLElement>('[data-flower-activity-item-id="inspect"]')!;
+      const toggle = row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
+      expect(observed.has(row)).toBe(false);
+      toggle.click();
+      await waitFor(() => observed.has(row));
+      toggle.click();
+      await waitFor(() => !observed.has(row));
+      toggle.click();
+      await waitFor(() => observed.has(row));
       disposeRenderedSurface(root);
       expect(root.querySelector('.flower-composer')).toBeNull();
       expect([...observed]).toEqual([]);

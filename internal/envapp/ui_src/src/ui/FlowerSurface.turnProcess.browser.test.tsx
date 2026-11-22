@@ -110,6 +110,29 @@ function expectEndedPresentation(notice: HTMLElement, label: string) {
 afterEach(async () => { document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
 describe('completed turn process disclosure', () => {
+  it('opens a large historical process without measuring animations throughout the document', async () => {
+    const base = current(true);
+    const progress = Array.from({ length: 160 }, (_, index) => ({ id: 'report-' + index, kind: 'assistant' as const,
+      ordinal: 2 + index, turn_id: 'turn', run_id: 'run', text: 'Progress paragraph ' + index }));
+    const { root } = await mount({ ...base, items: [base.items![0], ...progress, { ...base.items!.at(-1)!, ordinal: 170 }],
+      turns: [turn({ intermediate_item_ids: progress.map(item => item.id), final_item_ids: [base.items!.at(-1)!.id] })] });
+    const button = summary(root)!;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    const measured = new Set<Element>();
+    const original = Element.prototype.getBoundingClientRect;
+    const reads = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function(this: Element) {
+      if (this.matches('.flower-turn-row-content')) measured.add(this);
+      return original.call(this);
+    });
+    try {
+      await userEvent.click(button);
+      await waitFor(() => progress.every(item => messageRow(root, item.id).querySelector('.flower-turn-row-viewport')?.getAttribute('data-state') === 'open'));
+      expect(progress.every(item => message(root, item.id)?.textContent?.includes(item.text))).toBe(true);
+      expect(measured.size).toBeLessThanOrEqual(24);
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+    } finally { reads.mockRestore(); }
+  });
+
   it('defers inspection of newly classified live prose until the turn can actually fold', async () => {
     const { root, live } = await mount();
     const row = messageRow(root, 'progress');

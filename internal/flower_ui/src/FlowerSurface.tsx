@@ -12615,21 +12615,33 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const staticTool = useStaticFlowerToolRow();
     const [visible, setVisible] = createSignal(false);
     let activityNode!: HTMLDivElement;
+    const disclosureControl = createFlowerActivityDisclosureController({
+      manualOpen: () => openActivityRuns()[disclosureKey()],
+      defaultOpen: () => isSavedComputerScreenshot(item()),
+      onManualOpenChange: (open) => {
+        const key = disclosureKey();
+        setOpenActivityRuns((current) => ({ ...current, [key]: open }));
+      },
+    });
+    const subagentOperation = () => item().renderer === 'subagent' || item().renderer === 'subagent_operation';
+    const compactReports = () => historicalToolName(item().tool_name ?? '') === 'subagent_read_events';
+    const needsVisibility = createMemo(() => disclosureControl.open() || Boolean(item().field_summary && (subagentOperation() || compactReports())));
     // Template refs run before adoption into the live document. Chromium can
     // retain observers registered against that inert template document even
     // after disconnect; observe only once the row has mounted.
-    onMount(() => {
+    onMount(() => createEffect(() => {
+      if (!needsVisibility()) return;
+      let active = true;
       const observer = new IntersectionObserver(entries => {
-        setVisible(entries.some(entry => entry.isIntersecting));
+        if (active) setVisible(entries.at(-1)?.isIntersecting ?? false);
       });
       observer.observe(activityNode);
-      onCleanup(() => observer.disconnect());
-    });
+      onCleanup(() => { active = false; observer.disconnect(); setVisible(false); });
+    }));
     const fieldPresentation = createActivityFieldPresentation({ reader: activityFields, item, itemID: messageID,
       threadID: () => timeline().thread_id ?? '',
       execution: () => [timeline().run_id ?? '', timeline().turn_id ?? ''],
-      active: () => visible() && ((openActivityRuns()[disclosureKey()] ?? isSavedComputerScreenshot(item()))
-        || item().renderer === 'subagent' || item().renderer === 'subagent_operation' || historicalToolName(item().tool_name ?? '') === 'subagent_read_events'),
+      active: visible,
       connection: () => liveSyncState().connectionEpoch,
     });
     const presentation = createMemo<FlowerActivityPresentation>((previous) => retainEqualValue(previous, presentFlowerActivityItem(fieldPresentation.item(), {
@@ -12659,14 +12671,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const blocks = presentation().detailBlocks;
       return new Map<string, FlowerActivityDetailBlock>(blocks.map((block) => [`${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`, block]));
     });
-    const disclosureControl = createFlowerActivityDisclosureController({
-      manualOpen: () => openActivityRuns()[disclosureKey()],
-      defaultOpen: () => isSavedComputerScreenshot(item()),
-      onManualOpenChange: (open) => {
-        const key = disclosureKey();
-        setOpenActivityRuns((current) => ({ ...current, [key]: open }));
-      },
-    });
     const fieldCollections = createMemo(() => item().field_summary?.fields.filter(field => field.kind === 'array'
       && (field.path === '/payload/rows' || field.path === '/payload/inputs') && (field.count ?? 0) > 0) ?? []);
     const otherFieldCollections = createMemo(() => item().field_summary?.fields.filter(field => field.kind === 'array'
@@ -12675,7 +12679,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const fieldGoal = createMemo(() => historicalToolName(item().tool_name ?? '') === 'goal_manage'
       && Boolean(item().field_summary?.fields.some(field => field.path === '/payload/goal' && field.kind === 'object')));
     const hasDetails = createMemo(() => presentation().detailBlocks.length > 0 || fieldCollections().length > 0 || otherFieldCollections().length > 0 || fieldGoal());
-    const subagentOperation = () => item().renderer === 'subagent' || item().renderer === 'subagent_operation';
     // The field summary fixes placement before either request completes. Keep
     // one reader mounted here as its target and parent membership arrive.
     const inlineSubagentField = createMemo(() => subagentOperation()
@@ -12693,7 +12696,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const inlineSubagent = createMemo(() => presentation().detailBlocks.find((block) => (
       block.kind === 'subagents' && block.subagents.items.length === 1
     )));
-    const compactReports = () => historicalToolName(item().tool_name ?? '') === 'subagent_read_events';
     const subagentReadHint = () => {
       const rawAction = item().payload?.action;
       const action = typeof rawAction === 'string' ? rawAction : '';

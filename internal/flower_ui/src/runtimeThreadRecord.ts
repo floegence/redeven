@@ -201,6 +201,19 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
   };
   let components: FlowerRuntimeCurrentView = { ...current, items: undefined };
   let observedTurns = initial.turns;
+  let indexedTurns: typeof components.turns;
+  let referencedItems = new Set<string>();
+  const changesTurnReference = (id: string) => {
+    if (indexedTurns !== components.turns) {
+      referencedItems = new Set<string>();
+      for (const turn of components.turns ?? []) {
+        for (const itemID of turn.final_item_ids) referencedItems.add(itemID);
+        for (const itemID of turn.intermediate_item_ids ?? []) referencedItems.add(itemID);
+      }
+      indexedTurns = components.turns;
+    }
+    return referencedItems.has(id);
+  };
   const validateTurns = (incoming: FlowerRuntimeCurrentView, baseVersion = acceptedVersion, index?: Parameters<typeof validateIndexedFlowerRuntimeTurns>[1]) => {
     try { return index ? validateIndexedFlowerRuntimeTurns(incoming, index) : validateFlowerRuntimeTurns(incoming); } catch (error) {
       if (error instanceof FlowerTurnPresentationError) {
@@ -651,7 +664,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
       }
       let turns = observedTurns;
       const turnsChanged = Boolean(update.turns) || (update.items ?? []).some(change =>
-        (change.kind === 'remove' || change.kind === 'replace') && items.get(change.item_id)?.item.kind === 'assistant');
+        (change.kind === 'replace' || change.kind === 'remove') && changesTurnReference(change.item_id));
       if (turnsChanged) {
         turns = retainKeyedItems(observedTurns, validateTurns(next, update.base_version, {
           size: nextOrder.length, get: id => read(id)?.item,

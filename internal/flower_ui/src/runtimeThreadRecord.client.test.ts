@@ -545,6 +545,37 @@ it('does not republish unchanged tool presentation for transport extent replacem
   } finally { dispose(); }
 }));
 
+it('does not reread validated answers for unrelated live replacements and still rejects a damaged answer', () => createRoot(dispose => {
+  try {
+    let reads = 0;
+    const answers = Array.from({ length: 600 }, (_, index) => ({ id: 'answer-' + index, ordinal: index + 1,
+      kind: 'assistant' as const, turn_id: 'prior', run_id: 'prior-run', get text() { reads++; return 'Completed prose'; } }));
+    const tail = { id: 'tail', ordinal: 601, kind: 'thinking' as const, turn_id: 'turn', run_id: 'run', text: 'First', live: true };
+    const prior = { turn_id: 'prior', run_id: 'prior-run', started_at: '2026-01-01T00:00:00Z', ended_at: '2026-01-01T00:00:01Z',
+      elapsed_ms: 1000, waiting_ms: 0, work_duration_ms: 1000, outcome: 'completed' as const, final_boundary_complete: true,
+      final_item_ids: answers.map(item => item.id) };
+    const current: FlowerRuntimeCurrentView = { thread_id: 'thread', view_version: 1, activity: 'active', turn_id: 'turn', run_id: 'run',
+      run_progress: { phase: 'streaming' }, items: [...answers, tail], turns: [prior] };
+    const base = { thread_id: 'thread', title: '', title_status: 'unset', title_generation: 0, created_at_ms: 1, updated_at_ms: 1,
+      model_id: 'model', working_dir: '/', settings_revision: 0, status: 'running', source_label: '', target_labels: [], messages: [],
+      read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } } } satisfies FlowerThreadSnapshot;
+    const record = createRuntimeThreadRecord(current, applyFlowerRuntimeCurrentView(base, current));
+    const thread = record.initializeThread(), turns = thread.turns;
+    const facts = { activity: 'active' as const, queue_count: 0, run_progress: { phase: 'streaming' as const } };
+    reads = 0;
+    record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 1, view_version: 2, facts,
+      items: [{ kind: 'replace', item_id: tail.id, item: { ...tail, text: 'More reasoning' } }] });
+    expect(reads).toBe(0);
+    expect(thread.turns).toBe(turns);
+    expect(record.item(tail.id)?.text).toBe('More reasoning');
+    const damage = { ...answers[17], text: '' };
+    expect(() => record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 2, view_version: 3, facts,
+      items: [{ kind: 'replace', item_id: damage.id, item: damage }] })).toThrow('invalid canonical turn presentation');
+    expect(record.version).toBe(2);
+    expect(record.item(damage.id)?.text).toBe('Completed prose');
+  } finally { dispose(); }
+}));
+
 it('publishes a structural batch without rescanning membership for each replaced message', () => createRoot(dispose => {
   try {
     const items = Array.from({ length: 80 }, (_, index) => ({ id: 'item-' + index, kind: 'thinking' as const,

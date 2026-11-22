@@ -11,6 +11,8 @@ Indexed ThreadCache and published incremental Markdown apply actor-native change
 
 # Contract
 
+Unchanged turn definitions keep their validated item references. Replacing an unrelated live item does not reread historical answers; replacing or removing a referenced item or changing the definitions still validates before publication. A long turn disclosure animates up to 12 process rows at each end, next to the summary and the final answer. All other rows reach the same open or closed state immediately, retaining their DOM and disclosure owners. Tool rows observe visibility only while details are requested or inline fields need it; closing or leaving the document releases the observer.
+
 ## Incremental owners
 
 Initialize indexed records from snapshots. Text/extent changes preserve window/turn/decorations; only structure recomputes membership. Argument preview changes one active block. Withdrawn attempts retire; removal restores adjacent action/composer focus unless navigation superseded. Twenty appends over 100 or 10,000 archived items read no historical ordinals.

@@ -95,21 +95,34 @@ type ProcessRow = Readonly<{
   disclosure: FlowerTurnProcess['disclosure'];
   interleavedInputs: boolean;
   historical: boolean;
+  immediateMotion: boolean;
   outcome?: NonNullable<FlowerTurnProcess['turn']>['outcome'];
   failureRunID?: string;
   summary?: FlowerTurnProcess;
 }>;
 export function createFlowerProcessSubscriptions(projection: Accessor<FlowerTurnProcessProjection>) {
+  const motionEdges = new WeakMap<FlowerTurnProcess, ReadonlySet<string>>();
+  const immediateMotionFor = (group: FlowerTurnProcess, key: string) => {
+    const edge = 12;
+    if (group.disclosure === 'none' || group.processKeys.length <= edge * 2) return false;
+    let edges = motionEdges.get(group);
+    if (!edges) {
+      edges = new Set([...group.processKeys.slice(0, edge), ...group.processKeys.slice(-edge)]);
+      motionEdges.set(group, edges);
+    }
+    return !edges.has(key);
+  };
   return createProjectedSubscriptions<FlowerTurnProcess, ProcessRow>(() => projection().rows, (key, group, prior) => {
     if (!group) return undefined;
     const process = group.processMembers.has(key), historical = Boolean(group.turn?.ended_at);
+    const immediateMotion = process && immediateMotionFor(group, key);
     const outcome = group.terminalKey === key ? group.turn?.outcome : undefined;
     const failureRunID = group.terminalKey === key && group.turn?.has_failure ? group.turn.run_id : undefined;
     const summary = group.summaryKey === key && group.turn?.kind !== 'context_compaction' ? group : undefined;
     return prior && prior.turnID === group.turnID && prior.process === process && prior.disclosure === group.disclosure
-      && prior.interleavedInputs === group.interleavedInputs && prior.historical === historical && prior.outcome === outcome && prior.failureRunID === failureRunID && prior.summary === summary
+      && prior.interleavedInputs === group.interleavedInputs && prior.historical === historical && prior.immediateMotion === immediateMotion && prior.outcome === outcome && prior.failureRunID === failureRunID && prior.summary === summary
       ? prior : { turnID: group.turnID, process, disclosure: group.disclosure,
-        interleavedInputs: group.interleavedInputs, historical, outcome, failureRunID, summary };
+        interleavedInputs: group.interleavedInputs, historical, immediateMotion, outcome, failureRunID, summary };
   });
 }
 
