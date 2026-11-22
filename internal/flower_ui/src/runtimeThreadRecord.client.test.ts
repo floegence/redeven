@@ -618,16 +618,17 @@ it('publishes a structural batch without rescanning membership for each replaced
     const thread = record.initializeThread();
     const firstMessage = thread.messages[0];
     const membership = readPresentationValue(thread.messages);
-    const first = membership[0];
+    const middle = Math.floor(membership.length / 2);
+    const retained = membership[middle];
     let scans = 0;
-    Object.defineProperty(membership, 0, { configurable: true, get() { scans++; return first; } });
+    Object.defineProperty(membership, middle, { configurable: true, get() { scans++; return retained; } });
     const published: string[][] = [];
     createComputed(() => published.push(thread.messages.map(message => message.id)));
     scans = 0;
     record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 1, view_version: 2,
       facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
       items: items.slice(1).map(item => ({ kind: 'replace', item_id: item.id, item: { ...item, text: 'Canonical reasoning', live: false } })) });
-    Object.defineProperty(membership, 0, { configurable: true, writable: true, value: first });
+    Object.defineProperty(membership, middle, { configurable: true, writable: true, value: retained });
     expect(scans).toBeLessThanOrEqual(2);
     expect(published).toHaveLength(2);
     expect(published[1]).toEqual(items.map(item => item.id));

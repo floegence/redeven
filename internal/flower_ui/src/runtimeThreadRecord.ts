@@ -739,12 +739,13 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
           }
         }
         if (substitutions && (messageStructureChanged || messageOwnersChanged)) {
-          const membership = projectedMessages.slice();
-          for (const [before, after] of substitutions) {
-            const index = projectedMessages.lastIndexOf(before);
-            if (index < 0) invalid('runtime replacement has no mounted message owner');
-            membership[index] = after;
-          }
+          let located = 0;
+          const membership = substitutions.size ? projectedMessages.map(message => {
+            const replacement = substitutions.get(message);
+            if (replacement) located++;
+            return replacement ?? message;
+          }) : projectedMessages.slice();
+          if (located !== substitutions.size) invalid('runtime replacement has no mounted message owner');
           for (const id of appendMembers ?? []) {
             const message = messages.get(id);
             if (message) membership.push(message.value);
