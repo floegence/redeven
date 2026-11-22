@@ -10,10 +10,11 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   const hash = value => createHash('sha256').update(value).digest('hex');
   // Inspect after timing; compare every generated item with full parsing.
   const generatedTurn = visible.items.find(item => item.turn_id)?.turn_id;
+  const locate = selector => page.locator('css:light=' + selector);
   const turnSelector = bodySelector + '.flower-turn-row[data-flower-turn-id=' + JSON.stringify(generatedTurn) + ']';
   // Follow-latest owns programmatic scrolling until a real reading gesture.
   // Enter reading mode before scrolling older controls into view.
-  const viewport = page.locator(bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript').first();
+  const viewport = locate(bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript').first();
   await viewport.hover();
   const initialTop = await viewport.evaluate(node => node.scrollTop);
   await page.mouse.wheel(0, -360);
@@ -29,7 +30,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     }
     await locator.evaluate(node => node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }));
   };
-  const summary = page.locator(turnSelector + ' .flower-turn-summary-button').first();
+  const summary = locate(turnSelector + ' .flower-turn-summary-button').first();
   if (await summary.count() && await summary.getAttribute('aria-expanded') === 'false') {
     await revealSection(summary);
     await summary.click();
@@ -41,11 +42,11 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   for (const item of visible.items.filter(item => item.kind === 'assistant' || item.kind === 'thinking')) {
     // A turn can contain several independently folded process groups. Open
     // the control for this row rather than repeatedly opening the first one.
-    const wrapper = page.locator(bodySelector + '[data-flower-row-message-id=' + JSON.stringify(item.id) + ']').first();
+    const wrapper = locate(bodySelector + '[data-flower-row-message-id=' + JSON.stringify(item.id) + ']').first();
     // Window membership is bounded. Inspect older generated rows through
     // the product's history controls after timing, then scroll to admit
     // lazy body hydration before opening the thinking/message content.
-    const navigation = page.locator(bodySelector ? '.flower-subagent-detail-window .flower-history-navigation' : '.flower-transcript-stack .flower-history-navigation');
+    const navigation = locate(bodySelector ? '.flower-subagent-detail-window .flower-history-navigation' : '.flower-transcript-stack .flower-history-navigation');
     const latest = navigation.getByRole('button', { name: 'Back to latest', exact: true });
     if (!await wrapper.count() && await latest.count()) { await latest.click(); await page.waitForTimeout(100); }
     for (let moves = 0; !await wrapper.count() && moves < 100; moves++) {
@@ -59,7 +60,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     const rowViewport = wrapper.locator(':scope > .flower-turn-row-viewport');
     if (await rowViewport.getAttribute('aria-hidden') === 'true') {
       const viewportID = await rowViewport.getAttribute('id');
-      const disclosure = page.locator(bodySelector + '.flower-turn-summary-button[aria-controls~=' + JSON.stringify(viewportID) + ']').first();
+      const disclosure = locate(bodySelector + '.flower-turn-summary-button[aria-controls~=' + JSON.stringify(viewportID) + ']').first();
       if (await disclosure.count() && await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click();
     }
     await wrapper.locator(':scope > .flower-turn-row-viewport[data-state="open"]').waitFor({ state: 'attached', timeout: 15000 });
@@ -69,14 +70,14 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     const sequenceKeys = await wrapper.locator('[data-flower-sequence-owner]')
       .evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('data-flower-sequence-owner')).filter(Boolean))]);
     for (const key of sequenceKeys) {
-      const sequence = page.locator(turnSelector + ' [data-flower-sequence-owner=' + JSON.stringify(key)
+      const sequence = locate(turnSelector + ' [data-flower-sequence-owner=' + JSON.stringify(key)
         + '] .flower-tool-sequence-toggle').first();
       if (await sequence.count() && await sequence.getAttribute('aria-expanded') === 'false') {
         await revealSection(sequence);
         await sequence.click();
       }
     }
-    const row = page.locator(bodySelector + (item.kind === 'thinking'
+    const row = locate(bodySelector + (item.kind === 'thinking'
       ? '[data-flower-thinking-id=' + JSON.stringify(`${item.id}:block:0`) + ']'
       : '[data-flower-message-id=' + JSON.stringify(item.id) + ']')).first();
     try { await row.waitFor({ state: 'attached', timeout: 15000 }); } catch (error) {
@@ -87,7 +88,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     const sequenceIDs = await row.evaluate(node => [...node.querySelectorAll('.flower-tool-sequence-viewport[hidden]'), node.closest('.flower-tool-sequence-viewport[hidden]')]
       .filter(Boolean).map(viewport => viewport.id));
     for (const sequenceID of sequenceIDs) {
-      const sequence = page.locator(bodySelector + '.flower-tool-sequence-toggle[aria-controls~=' + JSON.stringify(sequenceID) + ']').first();
+      const sequence = locate(bodySelector + '.flower-tool-sequence-toggle[aria-controls~=' + JSON.stringify(sequenceID) + ']').first();
       if (await sequence.count() && await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();
     }
     await row.waitFor({ timeout: 15000 });
