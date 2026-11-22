@@ -129,6 +129,28 @@ it('notifies only affected text subscribers and preserves structural presentatio
   } finally { dispose(); }
 }));
 
+it('projects an arriving item without enumerating the mounted thread proxy', () => createRoot(dispose => {
+  try {
+    const current: FlowerRuntimeCurrentView = { thread_id: 'thread', view_version: 1, activity: 'idle', items: [] };
+    const base = { thread_id: 'thread', title: 'Original', title_status: 'unset', title_generation: 0, created_at_ms: 1, updated_at_ms: 1,
+      model_id: 'model', working_dir: '/', settings_revision: 0, status: 'idle', source_label: '', target_labels: [], messages: [],
+      read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } } } satisfies FlowerThreadSnapshot;
+    const record = createRuntimeThreadRecord(current, applyFlowerRuntimeCurrentView(base, current));
+    const thread = record.initializeThread();
+    const priorRead = thread.read_status;
+    let descriptors = 0;
+    const observed = new Proxy(thread, { getOwnPropertyDescriptor(target, key) {
+      descriptors++;
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    } });
+    record.apply(observed, { thread_id: 'thread', base_version: 1, view_version: 2, facts: { activity: 'idle', queue_count: 0 },
+      items: [{ kind: 'add', item_id: 'arrived', item: { id: 'arrived', kind: 'user', ordinal: 1, turn_id: 'turn', run_id: 'run', text: 'New request' } }] });
+    expect(thread.messages.map(message => message.content)).toEqual(['New request']);
+    expect(thread.read_status).toBe(priorRead);
+    expect(descriptors).toBe(0);
+  } finally { dispose(); }
+}));
+
 
 it('retains growing records across an authoritative snapshot and continues the same text source', () => createRoot(dispose => {
   try {

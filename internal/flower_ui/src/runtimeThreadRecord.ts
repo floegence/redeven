@@ -510,6 +510,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
       return thread;
     },
     apply(base: FlowerThreadSnapshot, update: FlowerRuntimeUpdate) {
+      base = readPresentationValue(base);
       if (update.thread_id !== threadID || !version(update.base_version) || !version(update.view_version)
         || update.view_version <= update.base_version) invalid('invalid runtime update identity or version');
       if (update.view_version <= acceptedVersion) return undefined;
@@ -755,15 +756,17 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         // Historical membership, metadata and turn boundaries do not depend on
         // text growth. Preserve their identities so an append neither sorts the
         // retained document nor invalidates every completed timeline section.
+        const published = readPresentationValue(thread);
         const incoming = { ...projected,
           ...(readingMembershipChanged || update.context ? readingDecorations(projected) : {}),
           history_window: readingMembershipChanged
-            ? retainEqualValue(readPresentationValue(thread).history_window, readingWindow(next.window)) : thread.history_window,
-          messages: projectedMessages === previousMembership ? thread.messages : projectedMessages.slice(),
-          turns: turns !== observedTurns || readingMembershipChanged && !retainsTurns ? mergeTurns(turns, thread.turns) : thread.turns };
+            ? retainEqualValue(published.history_window, readingWindow(next.window)) : published.history_window,
+          messages: projectedMessages === previousMembership ? published.messages : projectedMessages.slice(),
+          turns: turns !== observedTurns || readingMembershipChanged && !retainsTurns ? mergeTurns(turns, published.turns) : published.turns };
         observedTurns = turns;
         for (const key of Object.keys(incoming) as (keyof FlowerThreadSnapshot)[]) {
-          if (!Object.is(thread[key], incoming[key])) setThread({ [key]: incoming[key] });
+          const value = incoming[key];
+          if (!Object.is(published[key], value && typeof value === 'object' ? readPresentationValue(value) : value)) setThread({ [key]: value });
         }
         result = thread;
       });
