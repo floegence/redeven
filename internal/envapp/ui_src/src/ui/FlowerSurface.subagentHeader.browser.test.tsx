@@ -94,6 +94,11 @@ for (const theme of ['light', 'dark'] as const) {
     const stack = trigger.querySelector<HTMLElement>('[data-flower-subagent-stack]')!;
     expect(stack.querySelectorAll('[data-flower-subagent-avatar]')).toHaveLength(3);
     expect(stack.querySelector('[data-flower-subagent-overflow]')?.textContent).toBe('+3');
+    const portrait = stack.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!;
+    expect.soft(portrait.getBoundingClientRect().width).toBe(16);
+    expect.soft(stack.getBoundingClientRect().width).toBeLessThanOrEqual(52);
+    expect.soft(trigger.getBoundingClientRect().height).toBe(28);
+    expect.soft(trigger.closest('.flower-chat-header')!.getBoundingClientRect().height).toBe(32);
     expect(trigger.dataset.flowerSubagentCount).toBe('6');
     expect(trigger.getAttribute('aria-label')).toContain('Running');
     expect(getComputedStyle(trigger).cursor).toBe('pointer');
@@ -130,6 +135,8 @@ for (const theme of ['light', 'dark'] as const) {
     expect(trigger.getAttribute('aria-label')).toContain('Completed');
     await userEvent.keyboard('{Escape}');
     expect(document.activeElement).toBe(trigger);
+    expect.soft(stack.getBoundingClientRect().height).toBe(16);
+    await page.screenshot({ element: runtime.querySelector('.flower-chat-header')!, path: '__screenshots__/subagent-header/settled-desktop-' + theme + '.png' });
     await page.viewport(320, 750);
     const bounds = trigger.getBoundingClientRect();
     expect(bounds.left).toBeGreaterThanOrEqual(0);
@@ -162,6 +169,11 @@ it.each([
   expect(stack.querySelectorAll('[data-flower-subagent-avatar]')).toHaveLength(1);
   expect(stack.querySelector('[data-flower-subagent-overflow]')).toBeNull();
   const trigger = stack.closest('button')!;
+  const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+  onTestFinished(() => touch.emulateTouchInput(false));
+  await touch.emulateTouchInput(true);
+  expect(trigger.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   expect(trigger.getAttribute('aria-label')).toContain(label);
   expect(trigger.getAttribute('aria-label')).not.toContain('Completed');
   if (state === 'active') {

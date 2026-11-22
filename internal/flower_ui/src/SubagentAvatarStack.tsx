@@ -92,9 +92,8 @@ export function SubagentAvatarStack(props: Readonly<{
 
   return (
     <span ref={root} class="flower-subagent-header-stack"
-      style={{ '--flower-stack-count': count(), '--flower-stack-overflow-width': `${Math.max(26, (String(overflow()).length + 1) * 6 + 8)}px` }}
+      style={{ '--flower-stack-count': count() }}
       data-flower-subagent-stack={props.state}
-      data-overflow={overflow() > 0 ? 'true' : 'false'}
       data-animating={animating() ? 'true' : 'false'}
       data-moving={moving() ? 'true' : 'false'}
       data-replacing={overflow() > 0 ? 'true' : 'false'}

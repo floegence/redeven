@@ -9,15 +9,11 @@
   --flower-stack-size: 1.625rem;
   --flower-stack-step: 0.8125rem;
   position: relative;
-  display: inline-block;
-  width: calc(var(--flower-stack-size) + (var(--flower-stack-count) - 1) * var(--flower-stack-step));
+  display: inline-flex;
+  padding-left: calc(var(--flower-stack-size) + (var(--flower-stack-count) - 1) * var(--flower-stack-step));
   height: var(--flower-stack-size);
   flex: 0 0 auto;
   isolation: isolate;
-}
-
-.flower-subagent-header-stack[data-overflow='true'] {
-  width: calc(var(--flower-stack-size) + var(--flower-stack-overflow-width) + 2 * var(--flower-stack-step) + 0.1875rem);
 }
 
 .flower-subagent-header-portrait {
@@ -51,12 +47,10 @@
 }
 
 .flower-subagent-header-overflow {
-  position: absolute;
-  top: 0;
-  left: calc(var(--flower-stack-size) + 2 * var(--flower-stack-step) + 0.1875rem);
   display: flex;
-  width: var(--flower-stack-overflow-width);
-  height: var(--flower-stack-size);
+  min-width: var(--flower-stack-size);
+  margin-left: 0.1875rem;
+  padding: 0 0.25rem;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
@@ -77,6 +71,35 @@
 .flower-subagent-header-stack[data-flower-subagent-stack='settled'] .flower-subagent-header-overflow {
   color: var(--muted-foreground);
   opacity: 0.65;
+}
+
+.flower-chat-header[data-quiet] .flower-subagent-header-stack {
+  --flower-stack-size: 1rem;
+  --flower-stack-step: 0.5rem;
+}
+
+.flower-chat-header[data-quiet] .flower-subagent-header-portrait .flower-subagent-avatar {
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.flower-chat-header[data-quiet] .flower-subagent-header-portrait[data-front='true']::after {
+  width: 0.25rem;
+  height: 0.25rem;
+  box-shadow: 0 0 0 1px var(--flower-chat-surface, var(--background));
+}
+
+.flower-chat-header[data-quiet] .flower-subagent-header-overflow {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .flower-chat-header[data-quiet] .flower-subagent-header-button { min-width: 44px; }
 }
 
 .flower-subagent-header-stack[data-moving='true'] .flower-subagent-header-portrait {

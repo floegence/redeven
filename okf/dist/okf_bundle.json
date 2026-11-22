@@ -23413,7 +23413,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-19",
+        "reviewed_at": "2026-11-21",
         "tags": [
           "ai",
           "flower",
@@ -23423,15 +23423,15 @@
         "title": "Flower child task navigation and detail window",
         "type": "UI Contract"
       },
-      "body_length": 4193,
+      "body_length": 4409,
       "summary": "Authorized parent inventory controls child navigation; canonical thread identity chooses portraits and task labels. Single-target operations place the compact portrait/name capsule beside the action title. A deferred target field reserves the same line from its summary, before action or identity reads finish.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Task presentation\nThe parent header replaces the numeric robot badge with at most three circular canonical portraits and a separate `+N` remainder.\n\nOnly a confirmed running child gets a breathing status dot. The active count breathes when at least one child is running; queued and waiting children still count as active. Operation capsules keep their recorded status and stop breathing when their child is no longer running in the parent inventory. Reduced motion and forced colors keep the dots solid.\n\nLoading and read failures stay in that slot; long names truncate without wrapping. Touch targets and enlarged fonts retain stable row geometry. Creation failures retain their error details.\n\nThe existing field reader remains the sole read owner. Header rendering adds no request, polling, measurement loop, or child-detail prefetch. Portraits use bundled SVG selected by canonical `thread_id`. An identity without authorized parent membership remains informational; only the existing parent inventory enables child navigation. Name-only targets use the same compact capsule without inventing a portrait or navigation identity, including deferred fields and creation failures. Creation titles contain only the action; the capsule owns the task name and its full tooltip.\n\n[Subagent detail window](#detail-window) owns complete current-view reads, live replacement, Activity rendering, child navigation, and queued-input controls.\n\n## Detail window\nThe detail GET returns exactly `{ summary, current }` and accepts no paging query. Child currents use the same bounded unsent-text coalescing and transient browser-frame rules as roots, described by [live current transport](flower-live-timeline.md).\n\nThe window stacks three in-flow regions: a facts band, the transcript region, and an optional run-progress footer. The footer is a sibling of the transcript region, never an overlay, so a live run indicator can neither cover message text nor change the transcript's measured top and height. The footer centers one fixed-width pill under the window's inline center; [received output progress](flower-output-progress.md#output-progress) owns the pill's stability rules.\n\nFloret remains the lifecycle owner described in [Subagent runtime](../ai/subagent-runtime.md#child-runtime).",
-          "char_count": 2283
+          "body": "## Task presentation\nThe parent header shows at most three circular canonical portraits and a separate `+N` remainder. In the full-page header the portraits are 16px at the default text scale, with a plain text remainder. The entire group remains one directly accessible button, with a minimum 44px touch target. Dropdown and detail portraits retain their own sizes.\n\nOnly a confirmed running child gets a breathing status dot. The active count breathes when at least one child is running; queued and waiting children still count as active. Operation capsules keep their recorded status and stop breathing when their child is no longer running in the parent inventory. Reduced motion and forced colors keep the dots solid.\n\nLoading and read failures stay in that slot; long names truncate without wrapping. Touch targets and enlarged fonts retain stable row geometry. Creation failures retain their error details.\n\nThe existing field reader remains the sole read owner. Header rendering adds no request, polling, measurement loop, or child-detail prefetch. Portraits use bundled SVG selected by canonical `thread_id`. An identity without authorized parent membership remains informational; only the existing parent inventory enables child navigation. Name-only targets use the same compact capsule without inventing a portrait or navigation identity, including deferred fields and creation failures. Creation titles contain only the action; the capsule owns the task name and its full tooltip.\n\n[Subagent detail window](#detail-window) owns complete current-view reads, live replacement, Activity rendering, child navigation, and queued-input controls.\n\n## Detail window\nThe detail GET returns exactly `{ summary, current }` and accepts no paging query. Child currents use the same bounded unsent-text coalescing and transient browser-frame rules as roots, described by [live current transport](flower-live-timeline.md).\n\nThe window stacks three in-flow regions: a facts band, the transcript region, and an optional run-progress footer. The footer is a sibling of the transcript region, never an overlay, so a live run indicator can neither cover message text nor change the transcript's measured top and height. The footer centers one fixed-width pill under the window's inline center; [received output progress](flower-output-progress.md#output-progress) owns the pill's stability rules.\n\nFloret remains the lifecycle owner described in [Subagent runtime](../ai/subagent-runtime.md#child-runtime).",
+          "char_count": 2499
         },
         {
           "id": "boundaries",
@@ -25901,5 +25901,5 @@
       ]
     }
   ],
-  "source_sha256": "56951f766653d77d39b7bff8bad027b525ae39208cadb07c42a78f86766f1ba5"
+  "source_sha256": "009c5c25211996efd8d19ada69904d6e56baee60438486cf51d74554471bc357"
 }
