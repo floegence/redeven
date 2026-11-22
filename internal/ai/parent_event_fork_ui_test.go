@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -39,12 +40,11 @@ type parentEventForkFixture struct {
 
 func newParentEventForkFixture(t *testing.T) *parentEventForkFixture {
 	t.Helper()
-	f := &parentEventForkFixture{service: newSendTurnTestService(t), path: filepath.Join(t.TempDir(), "events.sqlite"), report: "Inherited research finding\n" + strings.Repeat("Complete source evidence and original formatting.\n", 24)}
+	f := &parentEventForkFixture{path: filepath.Join(t.TempDir(), "events.sqlite"), report: "Inherited research finding\n" + strings.Repeat("Complete source evidence and original formatting.\n", 24)}
 	raw, _ := json.Marshal(map[string]string{"message": f.report})
 	f.childGateway = delegationContextGateway(florettest.Step{Events: []flprovider.Event{{Type: flprovider.EventToolCalls, ToolCalls: []flprovider.ToolCall{{ID: "report", Name: "subagent_report", Args: string(raw)}}}, {Type: flprovider.EventDone, Reason: "tool_calls"}}}, delegationContextDone())
 	f.parentGateway = delegationContextGateway(delegationContextDone())
 	f.open(t)
-	t.Cleanup(func() { _ = f.host.Shutdown(context.Background()) })
 	source, err := f.service.CreateThread(t.Context(), testSendTurnMeta(), "Research source", "", "", "")
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +67,7 @@ func (f *parentEventForkFixture) open(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.host = host
+	t.Cleanup(func() { _ = host.Shutdown(context.Background()) })
 	report := fltools.Define[struct{ Message string }](fltools.Definition{Name: "subagent_report", ReadOnly: true, InputSchema: fltools.StrictObject(map[string]any{"message": map[string]any{"type": "string"}}, []string{"message"}), Permission: fltools.PermissionSpec{Mode: fltools.PermissionAllow}}, nil, nil, func(ctx context.Context, in fltools.Invocation[struct{ Message string }]) (fltools.Result, error) {
 		hash := sha256.Sum256([]byte(strings.TrimSpace(in.RawArgs)))
 		receipt, err := f.canonical.(flruntime.ThreadParentEventService).ReportToParent(ctx, flruntime.ReportToParentInput{ThreadID: in.ThreadID, TurnID: in.TurnID, RunID: in.RunID, ToolCallID: in.CallID, ToolName: in.Name, ArgumentHash: fmt.Sprintf("%x", hash), RequestKey: flruntime.RequestKey(in.CallID), Message: in.Args.Message})
@@ -85,7 +86,23 @@ func (f *parentEventForkFixture) open(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.service = newSendTurnTestServiceWithActivation(t, true, func(opts *Options) {
+		opts.StateDir = filepath.Join(filepath.Dir(f.path), "service")
+		opts.AgentHomeDir = filepath.Dir(f.path)
+	})
 	f.service.threadRuntime = f.canonical
+	f.service.floretMediaInventory = host.MediaInventory
+	f.service.floretThreadMediaInventory = host.ThreadMediaInventory
+	if err := f.service.Activate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.service.waitForStartupPreparation(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *parentEventForkFixture) close(ctx context.Context) error {
+	return errors.Join(f.service.Close(), f.host.Shutdown(ctx))
 }
 
 func TestFlowerForkParentEventScopeThroughService(t *testing.T) {
@@ -116,7 +133,7 @@ func TestFlowerForkParentEventScopeThroughService(t *testing.T) {
 		if err != nil || full.ThreadID.String() != fork.ThreadID || len(full.Events) != 2 || full.Events[0].Message != f.report || full.Events[0].ParentThreadID.String() != f.source {
 			t.Fatalf("inherited=%+v %v", full, err)
 		}
-		if err := f.host.Shutdown(t.Context()); err != nil {
+		if err := f.close(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		f.open(t)
@@ -237,7 +254,7 @@ func TestFlowerForkParentEventsUI(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode(value)
 		case "restart":
-			if err := f.host.Shutdown(r.Context()); err != nil {
+			if err := f.close(r.Context()); err != nil {
 				fail(err)
 				return
 			}
