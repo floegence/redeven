@@ -1,4 +1,31 @@
-import type { FlowerParentEventPage, FlowerParentEventQuery } from './contracts/flowerSurfaceContracts';
+import type { FlowerParentEventPage, FlowerParentEventQuery, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import { readPresentationValue } from './presentationIdentity';
+
+export function parentReadingInterval(thread: Pick<FlowerThreadSnapshot, 'thread_id' | 'history_window' | 'parent_events' | 'messages'> | null | undefined,
+  ordinalFor: (threadID: string, id: string) => number | undefined) {
+  if (!thread?.parent_events?.first_event_id || !thread.history_window) return;
+  const members: { canonical: number; ordinal: number | undefined }[] = [];
+  let ordered = true;
+  let lastCanonical = -Infinity;
+  for (const value of readPresentationValue(thread.messages)) {
+    const message = readPresentationValue(value);
+    if (message.canonical_ordinal !== undefined && Number.isSafeInteger(message.canonical_ordinal) && message.canonical_ordinal > 0) {
+      if (message.canonical_ordinal < lastCanonical) ordered = false;
+      lastCanonical = message.canonical_ordinal;
+      members.push({ canonical: message.canonical_ordinal, ordinal: ordinalFor(thread.thread_id, message.id) });
+    }
+  }
+  if (!ordered) members.sort((a, b) => a.canonical - b.canonical);
+  if (!members.length) return;
+  const spans: { first: number; last: number }[] = [];
+  for (const [index, member] of members.entries()) {
+    const previous = members[index - 1];
+    if (!previous || previous.ordinal !== undefined && member.ordinal !== undefined && member.ordinal > previous.ordinal + 1) {
+      spans.push({ first: member.canonical, last: member.canonical });
+    } else spans[spans.length - 1].last = member.canonical;
+  }
+  return { first: members[0].canonical, last: members.at(-1)!.canonical, hasAfter: thread.history_window.has_after, leafID: thread.history_window.leaf_id, spans };
+}
 
 const kinds = new Set(['report', 'completed', 'failed', 'cancelled', 'interrupted', 'timed_out', 'input_required', 'approval_required']);
 const identityFields = ['id', 'parent_thread_id', 'source_thread_id', 'source_turn_id', 'source_run_id', 'source_entry_id'] as const;

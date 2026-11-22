@@ -24,6 +24,7 @@ import { scheduleThreadSelectionCommit } from './threadSelectionSchedule';
 import { createThreadDetailLoader } from './threadDetailLoader';
 import type { FlowerConversationPreferencePatch, FlowerConversationPreferences } from './contracts/flowerSurfaceContracts';
 import { ParentEventRow, createParentEventReading } from './parentEvents';
+import { parentReadingInterval } from './parentEventPage';
 import { createStore } from 'solid-js/store';
 import { FlowerAnswerActions } from './FlowerAnswerActions';
 import { FlowerSyncNotice } from './FlowerSyncNotice';
@@ -7844,35 +7845,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   });
 
-  const parentReadingInterval = (thread: FlowerThreadSnapshot | null | undefined) => {
-    if (!thread?.history_window) return;
-    // Ordinals change with replaced membership, not cache-wide live text updates.
+  const receiptInterval = (thread: FlowerThreadSnapshot | null | undefined) => {
     const cache = untrack(threadCache);
-    const threadID = thread.thread_id;
-    const members: { canonical: number; ordinal: number | undefined }[] = [];
-    let ordered = true;
-    let lastCanonical = -Infinity;
-    for (const value of readPresentationValue(thread.messages)) {
-      const message = readPresentationValue(value);
-      if (message.canonical_ordinal !== undefined && Number.isSafeInteger(message.canonical_ordinal) && message.canonical_ordinal > 0) {
-        if (message.canonical_ordinal < lastCanonical) ordered = false;
-        lastCanonical = message.canonical_ordinal;
-        members.push({ canonical: message.canonical_ordinal, ordinal: cache.runtimeItem(threadID, message.id)?.ordinal });
-      }
-    }
-    if (!ordered) members.sort((a, b) => a.canonical - b.canonical);
-    if (!members.length) return;
-    const spans: { first: number; last: number }[] = [];
-    for (const [index, member] of members.entries()) {
-      const previous = members[index - 1];
-      if (!previous || previous.ordinal !== undefined && member.ordinal !== undefined && member.ordinal > previous.ordinal + 1) {
-        spans.push({ first: member.canonical, last: member.canonical });
-      } else spans[spans.length - 1].last = member.canonical;
-    }
-    return { first: members[0].canonical, last: members.at(-1)!.canonical, hasAfter: thread.history_window.has_after, leafID: thread.history_window.leaf_id, spans };
+    return parentReadingInterval(thread, (threadID, id) => cache.runtimeItem(threadID, id)?.ordinal);
   };
-  const selectedParentReadingInterval = createMemo(() => parentReadingInterval(selectedThread()));
-  const childParentReadingInterval = createMemo(() => subagentDetailOpen() ? parentReadingInterval(subagentDetailThread()) : undefined);
+  const selectedParentReadingInterval = createMemo(() => receiptInterval(selectedThread()));
+  const childParentReadingInterval = createMemo(() => subagentDetailOpen() ? receiptInterval(subagentDetailThread()) : undefined);
   const parentEventReading = createParentEventReading({
     scroll: transcriptScroll,
     get threadID() { return selectedThreadID(); },

@@ -1,9 +1,21 @@
 import { expect, it } from 'vitest';
-import { validateParentEventPage } from './parentEventPage';
+import { parentReadingInterval, validateParentEventPage } from './parentEventPage';
 import type { FlowerParentEvent } from './contracts/flowerSurfaceContracts';
 
 const event = (id: string): FlowerParentEvent => ({ id, parent_thread_id: 'parent', source_thread_id: 'child', source_turn_id: 'turn', source_run_id: 'run', source_entry_id: 'entry', kind: 'report', received_at: '2026-10-18T00:00:00Z', admitted: false, message: 'Report' });
 const query = { action: 'read' as const, first_event_id: 'z', last_event_id: 'a', limit: 50 };
+it('does not inspect the transcript until the event source has a canonical range', () => {
+  const messages = Array.from({ length: 600 }, (_, index) => ({ id: String(index + 1), canonical_ordinal: index + 1,
+    role: 'assistant' as const, content: 'Answer', created_at_ms: 1, status: 'complete' as const }));
+  let reads = 0;
+  const base = { thread_id: 'thread', history_window: { leaf_id: 'leaf', has_after: false, has_before: false } };
+  const page = { thread_id: 'thread', leaf_id: 'leaf', events: [] };
+  const ordinal = (_threadID: string, id: string) => Number(id) + (Number(id) > 300 ? 5 : 0);
+  for (const source of [undefined, page]) expect(parentReadingInterval({ ...base, parent_events: source, get messages() { reads++; return messages; } }, ordinal)).toBeUndefined();
+  expect(reads).toBe(0);
+  const covered = parentReadingInterval({ ...base, messages, parent_events: { ...page, first_event_id: 'first', last_event_id: 'last' } }, ordinal);
+  expect(covered?.spans).toEqual([{ first: 1, last: 300 }, { first: 301, last: 600 }]);
+});
 it.each(['', ' ', ' turn ', null, 1])('rejects malformed optional parent turn identity %j', (parent_turn_id) => {
   const page = { thread_id: 'parent', events: [{ ...event('z'), parent_turn_id }], first_event_id: 'z', last_event_id: 'z' };
   expect(() => validateParentEventPage(page, 'parent')).toThrow('Flower contract error:');
