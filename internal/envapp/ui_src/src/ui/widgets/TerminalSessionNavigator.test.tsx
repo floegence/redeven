@@ -539,6 +539,18 @@ describe('TerminalSessionNavigator agent status presentation', () => {
     expect(host.querySelector('[data-terminal-session-path]')).toBeNull();
   });
 
+  it.each(['pi', 'codex', 'claude'] as const)('replaces the folder with a single leading %s mark', (launcher) => {
+    const item = navigationItem();
+    const { host } = renderNavigator(item, vi.fn(), { groups: [{
+      id: 'project', name: 'Project', defaultWorkingDir: '/work', isDefault: false,
+      launcher, expanded: false, itemIds: [item.id], totalSessionCount: 1,
+    }] });
+    const toggle = host.querySelector('[data-testid="terminal-group-toggle-project"]')!;
+    expect(toggle.children).toHaveLength(3);
+    expect(toggle.children[1]?.getAttribute('data-terminal-agent-glyph')).toBe(launcher);
+    expect(toggle.lastElementChild?.textContent).toBe('Project');
+  });
+
   it('renders compact sessions beneath an independently collapsible group header', () => {
     const onToggleGroup = vi.fn();
     const item = navigationItem({ id: 'session-1' });

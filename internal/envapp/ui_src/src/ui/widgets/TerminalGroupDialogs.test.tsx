@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TerminalGroupEditorDialog, defaultTerminalGroupNameFromPath } from './TerminalGroupDialogs';
 
-vi.mock('@floegence/floe-webapp-core/ui', () => ({
+vi.mock('@floegence/floe-webapp-core/ui', async (importOriginal) => ({
+  Select: (await importOriginal<typeof import('@floegence/floe-webapp-core/ui')>()).Select,
   createFloatingPresence: (options: { open: () => boolean }) => ({
     mounted: () => Boolean(options.open()),
     exiting: () => false,
@@ -59,10 +60,16 @@ describe('TerminalGroupEditorDialog', () => {
     const dispose = render(() => <TerminalGroupEditorDialog open
       group={{ id: 'g', name: 'API', defaultWorkingDir: '/work', launcher: 'claude', isDefault: false, sortOrder: 1, createdAtMs: 1, updatedAtMs: 1 }}
       defaultWorkingDir="/" onCancel={() => undefined} onSubmit={onSubmit} />, host);
-    const select = host.querySelector('select')!;
-    expect(select.value).toBe('claude');
-    select.value = '';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const trigger = host.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
+    expect(trigger.textContent).toBe('Claude Code');
+    trigger.click();
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.map(option => option.textContent)).toEqual(['Shell', 'Pi', 'Codex', 'Claude Code']);
+    expect(options.slice(1).map(option => option.querySelector('[data-terminal-agent-glyph]')?.getAttribute('data-terminal-agent-glyph'))).toEqual(['pi', 'codex', 'claude']);
+    expect(options[3]?.getAttribute('aria-selected')).toBe('true');
+    options[0]!.click();
+    expect(trigger.textContent).toBe('Shell');
+    expect(onSubmit).not.toHaveBeenCalled();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
     expect(onSubmit).toHaveBeenCalledWith('API', '/work', '');
     dispose();

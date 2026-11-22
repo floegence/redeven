@@ -4904,6 +4904,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onResize={resizeSidebar}
         onResizeEnd={saveSidebarWidth}
         drawerOpen={sessionDrawerOpen()}
+        drawerModalCovered={groupEditorTarget() !== null || groupDeleteTarget() !== null}
         connected={connected()}
         refreshing={refreshing()}
         activeTitle={activeToolbarTitle()}

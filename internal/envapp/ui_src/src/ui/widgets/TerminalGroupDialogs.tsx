@@ -1,10 +1,23 @@
-import { Button, DirectoryPicker, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
-import { FolderOpen } from '@floegence/floe-webapp-core/icons';
-import { createEffect, createSignal } from 'solid-js';
+import { Button, DirectoryPicker, Select, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
+import { FolderOpen, Terminal } from '@floegence/floe-webapp-core/icons';
+import { Show, createEffect, createSignal, createUniqueId } from 'solid-js';
 
 import type { TerminalGroup, TerminalGroupLauncher } from '../protocol/redeven_v1/sdk/terminal';
 import { useI18n } from '../i18n';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
+import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
+import { TerminalAgentGlyph } from './TerminalAgentGlyph';
+import { TERMINAL_AGENT_CLI_PRESENTATIONS } from './terminalAgentSessionPresentation';
+
+const launcherOptions = (['', 'pi', 'codex', 'claude'] as const).map(value => ({
+  value, label: value === '' ? 'Shell' : value === 'pi' ? 'Pi' : TERMINAL_AGENT_CLI_PRESENTATIONS[value].label,
+}));
+
+function LauncherIcon(props: { value: TerminalGroupLauncher }) {
+  return <Show when={props.value || null} fallback={<Terminal class="size-4 shrink-0" aria-hidden="true" />}>
+    {agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}
+  </Show>;
+}
 
 export function defaultTerminalGroupNameFromPath(path: string): string {
   const raw = String(path ?? '').trim();
@@ -23,6 +36,7 @@ export function TerminalGroupEditorDialog(props: {
   onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher) => void;
 }) {
   const i18n = useI18n();
+  const launcherId = createUniqueId();
   const [name, setName] = createSignal('');
   const [workingDir, setWorkingDir] = createSignal('');
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
@@ -51,6 +65,7 @@ export function TerminalGroupEditorDialog(props: {
     <>
       <Dialog
         open={props.open && !pickerOpen()}
+        escapeKeyPhase="bubble"
         onOpenChange={(open) => { if (!open && !pickerOpen()) props.onCancel(); }}
         title={props.group ? i18n.t('terminal.editGroup') : i18n.t('terminal.newGroup')}
         footer={(
@@ -104,12 +119,19 @@ export function TerminalGroupEditorDialog(props: {
             </span>
           </label>
           <p class="text-[11px] leading-4 text-muted-foreground">{i18n.t('terminal.groupDefaultPathHint')}</p>
-          <label class="block text-xs font-medium text-foreground">
-            {i18n.t('terminal.groupLauncher')}
-            <select class="mt-1 h-9 w-full rounded-md border border-border bg-background px-3" value={launcher()} onChange={event => setLauncher(event.currentTarget.value as TerminalGroupLauncher)}>
-              <option value="">Shell</option><option value="pi">Pi</option><option value="codex">Codex</option><option value="claude">Claude Code</option>
-            </select>
-          </label>
+          <div>
+            <label for={launcherId} class="block text-xs font-medium text-foreground">{i18n.t('terminal.groupLauncher')}</label>
+            <div class="relative mt-1">
+              <Select id={launcherId} ariaLabel={i18n.t('terminal.groupLauncher')} class="h-9 cursor-pointer ps-9"
+                value={launcher()} options={launcherOptions} zIndex={ENV_APP_FLOATING_LAYER.productModal + 1}
+                onChange={value => setLauncher(value as TerminalGroupLauncher)}
+                renderOption={option => <><LauncherIcon value={option.value as TerminalGroupLauncher} /><span>{option.label}</span></>}
+              />
+              <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-foreground">
+                <LauncherIcon value={launcher()} />
+              </span>
+            </div>
+          </div>
         </div>
       </Dialog>
       <DirectoryPicker

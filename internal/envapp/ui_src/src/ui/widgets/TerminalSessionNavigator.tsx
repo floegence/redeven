@@ -16,6 +16,7 @@ import {
 } from './terminalAgentSessionPresentation';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import type { TerminalSessionChromeAvatar } from '../services/terminalSessionChrome';
+import { TerminalAgentGlyph } from './TerminalAgentGlyph';
 
 export type TerminalSessionTransitionIndicator = 'none' | 'spinner' | 'failed';
 export type TerminalSessionAttentionState = 'none' | 'waiting' | 'unread';
@@ -74,6 +75,7 @@ export type TerminalSessionNavigatorProps = Readonly<{
   onResize?: (delta: number) => void;
   onResizeEnd?: () => void;
   drawerOpen: boolean;
+  drawerModalCovered?: boolean;
   connected: boolean;
   refreshing: boolean;
   activeTitle: string;
@@ -144,8 +146,6 @@ function TerminalAgentIdentity(props: {
   sessionId: string;
   transitionIndicator: TerminalSessionTransitionIndicator;
 }) {
-  const presentation = createMemo(() => TERMINAL_AGENT_CLI_PRESENTATIONS[props.identity]);
-  const themeAdaptiveImage = createMemo(() => Boolean(presentation().lightIconPath && presentation().darkIconPath));
   return (
     <span
       class="pointer-events-none relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border/70 bg-[var(--redeven-surface-control)] text-sidebar-foreground shadow-[inset_0_1px_0_color-mix(in_srgb,var(--background)_18%,transparent)]"
@@ -153,34 +153,7 @@ function TerminalAgentIdentity(props: {
       data-terminal-agent-identity={props.identity}
       aria-hidden="true"
     >
-      <Show
-        when={presentation().render === 'mask'}
-        fallback={(
-          <Show
-            when={themeAdaptiveImage()}
-              fallback={<img style={{ width: `${presentation().opticalSizePx}px`, height: `${presentation().opticalSizePx}px` }} class="object-contain" src={presentation().iconPath} alt="" draggable={false} />}
-          >
-            <img style={{ width: `${presentation().opticalSizePx}px`, height: `${presentation().opticalSizePx}px` }} class="object-contain dark:hidden" src={presentation().lightIconPath} alt="" draggable={false} />
-            <img style={{ width: `${presentation().opticalSizePx}px`, height: `${presentation().opticalSizePx}px` }} class="hidden object-contain dark:block" src={presentation().darkIconPath} alt="" draggable={false} />
-          </Show>
-        )}
-      >
-        <span
-          class="bg-current"
-          style={{
-            width: `${presentation().opticalSizePx}px`,
-            height: `${presentation().opticalSizePx}px`,
-            'mask-image': `url(${presentation().iconPath})`,
-            '-webkit-mask-image': `url(${presentation().iconPath})`,
-            'mask-position': 'center',
-            '-webkit-mask-position': 'center',
-            'mask-repeat': 'no-repeat',
-            '-webkit-mask-repeat': 'no-repeat',
-            'mask-size': 'contain',
-            '-webkit-mask-size': 'contain',
-          }}
-        />
-      </Show>
+      <TerminalAgentGlyph identity={props.identity} />
       <TerminalSessionTransitionBadge state={props.transitionIndicator} />
     </span>
   );
@@ -190,49 +163,16 @@ export function TerminalSessionChromeIcon(props: {
   avatar: TerminalSessionChromeAvatar;
   class?: string;
 }) {
-  const agentPresentation = createMemo(() => (
-    props.avatar.kind === 'agent' ? TERMINAL_AGENT_CLI_PRESENTATIONS[props.avatar.identity] : null
-  ));
-  const themeAdaptiveImage = createMemo(() => Boolean(
-    agentPresentation()?.lightIconPath && agentPresentation()?.darkIconPath,
-  ));
   const iconClass = () => props.class ?? 'h-3.5 w-3.5';
 
   return (
     <Show
-      when={agentPresentation()}
+      when={props.avatar.kind === 'agent' && props.avatar.identity}
       fallback={props.avatar.kind === 'link'
         ? <Link class={iconClass()} />
         : <Terminal class={iconClass()} />}
     >
-      {(presentation) => (
-        <Show
-          when={presentation().render === 'mask'}
-          fallback={(
-            <Show
-              when={themeAdaptiveImage()}
-              fallback={<img class={`${iconClass()} object-contain`} src={presentation().iconPath} alt="" draggable={false} />}
-            >
-              <img class={`${iconClass()} object-contain dark:hidden`} src={presentation().lightIconPath} alt="" draggable={false} />
-              <img class={`hidden ${iconClass()} object-contain dark:block`} src={presentation().darkIconPath} alt="" draggable={false} />
-            </Show>
-          )}
-        >
-          <span
-            class={`${iconClass()} bg-current`}
-            style={{
-              'mask-image': `url(${presentation().iconPath})`,
-              '-webkit-mask-image': `url(${presentation().iconPath})`,
-              'mask-position': 'center',
-              '-webkit-mask-position': 'center',
-              'mask-repeat': 'no-repeat',
-              '-webkit-mask-repeat': 'no-repeat',
-              'mask-size': 'contain',
-              '-webkit-mask-size': 'contain',
-            }}
-          />
-        </Show>
-      )}
+      {identity => <TerminalAgentGlyph identity={identity()} class={iconClass()} />}
     </Show>
   );
 }
@@ -677,7 +617,7 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
   createEffect(() => {
     if (!props.mobile || !props.drawerOpen) return;
     queueMicrotask(() => {
-      if (!props.mobile || !props.drawerOpen || !drawerDialogEl) return;
+      if (!props.mobile || !props.drawerOpen || props.drawerModalCovered || !drawerDialogEl) return;
       const initialFocus = drawerInitialFocus()
         ?? drawerFocusableElements()[0];
       initialFocus?.focus({ preventScroll: true });
@@ -725,6 +665,7 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
     fallback?.focus({ preventScroll: true });
   };
   createEffect(() => {
+    if (props.mobile && props.drawerModalCovered) return;
     const trackFocusOwnership = (event: FocusEvent) => {
       const target = event.target as Node | null;
       if (drawerDialogEl?.contains(target)) {
@@ -813,8 +754,8 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
           ? 'terminal-mobile-session-sheet floe-floating-presence floe-bottom-drawer-panel absolute inset-x-2 bottom-2 z-40 overflow-hidden shadow-2xl'
           : 'hidden') : 'contents'}
         data-floating-presence={props.mobile ? drawerPresence.state() : undefined}
-        inert={props.mobile && !props.drawerOpen}
-        aria-hidden={props.mobile && !props.drawerOpen ? 'true' : undefined}
+        inert={props.mobile && (!props.drawerOpen || props.drawerModalCovered)}
+        aria-hidden={props.mobile && (!props.drawerOpen || props.drawerModalCovered) ? 'true' : undefined}
         data-terminal-mobile-drawer={props.mobile ? "true" : undefined}
         role={props.mobile && props.drawerOpen ? 'dialog' : undefined}
         aria-modal={props.mobile && props.drawerOpen ? 'true' : undefined}
@@ -1051,9 +992,10 @@ ${navigationGroup().defaultWorkingDir}`}
                             onClick={() => props.onToggleGroup?.(navigationGroup().id)}
                           >
                             <ChevronRight class={`h-3 w-3 shrink-0 text-muted-foreground transition-transform ${navigationGroup().expanded ? 'rotate-90' : ''}`} />
-                            <Show when={navigationGroup().expanded} fallback={<FolderIcon size={16} />}><FolderOpenIcon size={16} /></Show>
+                            <Show when={navigationGroup().launcher} fallback={
+                              <Show when={navigationGroup().expanded} fallback={<FolderIcon size={16} />}><FolderOpenIcon size={16} /></Show>
+                            }>{agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}</Show>
                             <span class="min-w-0 truncate text-[var(--floe-type-control)] font-semibold">{navigationGroup().name}</span>
-                            <Show when={navigationGroup().launcher}>{agent => <img class="h-3.5 w-3.5 shrink-0" src={TERMINAL_AGENT_CLI_PRESENTATIONS[agent()].iconPath} alt={TERMINAL_AGENT_CLI_PRESENTATIONS[agent()].label} />}</Show>
                           </button>
                           <button
                             type="button"

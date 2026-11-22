@@ -279,6 +279,13 @@ describe('TerminalPanel loading continuity', () => {
     await expect.element(dialog).toBeVisible();
     await expect.element(dialog.getByLabelText('Group name', { exact: true })).toBeVisible();
     await expect.element(dialog.getByLabelText('Startup directory', { exact: false })).toBeVisible();
+    const launcher = dialog.getByRole('combobox', { name: 'Default program' });
+    await userEvent.click(launcher);
+    await expect.element(page.getByRole('option', { name: 'Claude Code' })).toBeVisible();
+    await userEvent.keyboard('{End}{Enter}');
+    await expect.element(launcher).toHaveTextContent('Claude Code');
+    await userEvent.keyboard('{ArrowDown}{Escape}');
+    await expect.element(launcher).toHaveFocus();
     await page.screenshot({ path: '../../../node_modules/.cache/terminal-workspace/group-editor-' + (mobile ? 'mobile' : 'desktop') + '.png' });
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel', exact: true }));
     await expect.element(dialog).not.toBeInTheDocument();

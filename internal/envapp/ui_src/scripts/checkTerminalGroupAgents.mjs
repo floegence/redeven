@@ -68,15 +68,51 @@ const stop = async () => {
 try {
   await start();
   let panel = await selectSurface(page, 'panel');
+  const programNames = { pi: 'Pi', codex: 'Codex', claude: 'Claude Code' };
+  const checkGroupIcon = async (header, agent) => {
+    const toggle = header.locator('[data-terminal-group-drag-handle]');
+    await expect(toggle.locator(`[data-terminal-agent-glyph="${agent}"] + span`)).toBeVisible();
+    await expect(toggle.locator('[data-file-icon-type="folder"]')).toHaveCount(0);
+  };
   const createGroup = async (agent, name) => {
     await panel.getByTestId('terminal-sidebar-add-group').click();
     const dialog = page.getByRole('dialog', { name: 'New group', exact: true });
     await dialog.getByTestId('terminal-group-path-input').fill(project);
     await dialog.getByRole('textbox').first().fill(name);
-    await dialog.getByRole('combobox').selectOption(agent);
+    const program = dialog.getByRole('combobox', { name: 'Default program' });
+    await expect(program).toHaveText('Shell');
+    await program.click();
+    const list = page.getByRole('listbox', { name: 'Default program' });
+    await expect(list.getByRole('option', { selected: true })).toHaveText('Shell');
+    if (agent === 'pi') {
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme });
+        await expect.poll(() => page.locator('html').evaluate(root => root.classList.contains('dark'))).toBe(colorScheme === 'dark');
+        await expect(list.getByRole('option', { name: 'Shell' }).locator('svg').last()).toBeVisible();
+        for (const [value, label] of Object.entries(programNames)) {
+          const glyph = list.getByRole('option', { name: label, exact: true }).locator(`[data-terminal-agent-glyph="${value}"]`);
+          await expect(glyph).toBeVisible();
+          if (value === 'claude') await expect.poll(() => glyph.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+          else await expect(glyph.locator('span')).toHaveCSS('mask-image', new RegExp(`${value}\\.svg`));
+        }
+        await page.screenshot({ path: path.join(root, `launcher-${colorScheme}.png`), animations: 'disabled' });
+      }
+      await page.keyboard.press('Escape');
+      await expect(program).toBeFocused();
+      await program.press('ArrowDown');
+      await program.press('Home');
+      await program.press('ArrowDown');
+      await program.press('Enter');
+      mark('Light and dark program pickers show four icons; Escape retains the editor and arrow keys select Pi');
+    } else {
+      await list.getByRole('option', { name: programNames[agent], exact: true }).click();
+    }
+    await expect(program).toHaveText(programNames[agent]);
+    await expect(dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`)).toHaveCount(1);
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
     const header = panel.locator('[data-terminal-group-header]').filter({ hasText: name });
     await expect(header.getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
+    await checkGroupIcon(header, agent);
     return header;
   };
   const piGroup = await createGroup('pi', 'Pi test');
@@ -141,6 +177,28 @@ try {
     await expect(panel.locator('[data-terminal-group-header]').filter({ hasText: name }).getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
   }
   mark('A cold restart restores all three bindings');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/u);
+  await page.screenshot({ path: path.join(root, 'group-icons.png'), animations: 'disabled' });
+  const header = panel.locator('[data-terminal-group-header]').filter({ hasText: 'Codex test' });
+  await checkGroupIcon(header, 'codex');
+  await header.getByRole('button', { name: /Group actions|Actions for/iu }).click();
+  await page.getByRole('menuitem', { name: 'Edit group' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit group' });
+  const program = editor.getByRole('combobox', { name: 'Default program' });
+  await expect(program).toHaveText('Codex');
+  await program.click();
+  await page.getByRole('option', { name: 'Shell', exact: true }).click();
+  await editor.getByRole('button', { name: 'Confirm' }).click();
+  const toggle = header.locator('[data-terminal-group-drag-handle]');
+  const folder = toggle.locator('[data-file-icon-type="folder"]');
+  await expect(folder).toBeVisible();
+  await expect(toggle.locator('[data-terminal-agent-glyph]')).toHaveCount(0);
+  if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
+  await expect(folder).not.toHaveAttribute('data-file-icon-open');
+  await toggle.click();
+  await expect(folder).toHaveAttribute('data-file-icon-open', 'true');
+  mark('Editing a persisted agent group back to Shell restores its closed and open folder icons');
   report.status = 'passed';
 } catch (error) {
   report.status = 'failed';

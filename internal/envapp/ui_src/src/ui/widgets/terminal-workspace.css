@@ -29,8 +29,7 @@
   box-shadow: none;
 }
 
-.terminal-navigation-content [data-terminal-agent-identity] > img,
-.terminal-navigation-content [data-terminal-agent-identity] > .bg-current { max-width: 10px; max-height: 10px; }
+.terminal-navigation-content [data-terminal-agent-identity] > [data-terminal-agent-glyph] { max-width: 10px; max-height: 10px; }
 .terminal-workspace-toolbar, .terminal-work-area .terminal-status-bar { border-color: var(--border); }
 .terminal-workspace-new-session { margin-left: 8px; --primary: var(--foreground); --primary-foreground: var(--background); }
 .terminal-workspace-group { max-width: 40%; }
