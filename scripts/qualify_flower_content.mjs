@@ -12,6 +12,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   const generatedTurn = visible.items.find(item => item.turn_id)?.turn_id;
   const locate = selector => page.locator('css:light=' + selector);
   const turnSelector = bodySelector + '.flower-turn-row[data-flower-turn-id=' + JSON.stringify(generatedTurn) + ']';
+  const settleDisclosures = () => page.waitForFunction(selector => !document.querySelector(selector + ' :is([data-state="opening"], [data-state="closing"])'), turnSelector, { timeout: 15000 });
   // Follow-latest owns programmatic scrolling until a real reading gesture.
   // Enter reading mode before scrolling older controls into view.
   const viewport = locate(bodySelector ? '.flower-subagent-detail-transcript' : '.flower-chat-transcript').first();
@@ -61,7 +62,10 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     if (await rowViewport.getAttribute('aria-hidden') === 'true') {
       const viewportID = await rowViewport.getAttribute('id');
       const disclosure = locate(bodySelector + '.flower-turn-summary-button[aria-controls~=' + JSON.stringify(viewportID) + ']').first();
-      if (await disclosure.count() && await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click();
+      if (await disclosure.count() && await disclosure.getAttribute('aria-expanded') === 'false') {
+        await disclosure.click();
+        await settleDisclosures();
+      }
     }
     await wrapper.locator(':scope > .flower-turn-row-viewport[data-state="open"]').waitFor({ state: 'attached', timeout: 15000 });
     // A borrowed row retains its original slot and the owning sequence key.
@@ -75,6 +79,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       if (await sequence.count() && await sequence.getAttribute('aria-expanded') === 'false') {
         await revealSection(sequence);
         await sequence.click();
+        await settleDisclosures();
       }
     }
     const row = locate(bodySelector + (item.kind === 'thinking'
