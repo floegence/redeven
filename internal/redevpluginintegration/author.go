@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/redevpluginintegration/authorreference"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionhop"
 	"github.com/floegence/redevplugin/v3/pkg/authorguide"
@@ -206,14 +207,21 @@ func (a *authorBackend) AuthorOperation(ctx context.Context, meta *session.Meta,
 			return nil, err
 		}
 		name, ok := args["document_id"].(string)
-		if !ok || len(args) != 1 {
+		if !ok {
 			return nil, plugincreation.ErrInvalid
 		}
-		document, err := authorguide.Read(name)
+		section := "overview"
+		if value, exists := args["section"]; exists {
+			if section, ok = value.(string); !ok || len(args) != 2 {
+				return nil, plugincreation.ErrInvalid
+			}
+		} else if len(args) != 1 {
+			return nil, plugincreation.ErrInvalid
+		}
+		result, err := authorreference.Read(name, section)
 		if err != nil {
 			return nil, err
 		}
-		result := map[string]any{"reference": document}
 		if name == "agent-conversation" {
 			result["flower"] = authorFlowerGuide
 		} else {

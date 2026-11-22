@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/redevpluginintegration/authorreference"
 	"github.com/floegence/redevplugin/v3/pkg/authorguide"
 )
 
@@ -60,24 +61,43 @@ func TestAuthorCapabilityFactsSurviveTheFinalModelBoundary(t *testing.T) {
 
 func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 	for _, reference := range authorguide.Catalog() {
-		document, err := authorguide.Read(reference.ID)
+		published, err := authorguide.Read(reference.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		const note = "Host integration guidance"
-		encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess,
-			Data: map[string]any{"reference": document, "host": note}})
-		if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 {
-			t.Fatalf("guide lost at model boundary: %s %v %d", reference.ID, err, len(encoded.text))
-		}
-		var reply struct {
-			Data struct {
-				Reference authorguide.Document
-				Host      string
+		for section := "overview"; section != ""; {
+			data, err := authorreference.Read(reference.ID, section)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-		if err := json.Unmarshal(encoded.text, &reply); err != nil || reply.Data.Host != note || !reflect.DeepEqual(reply.Data.Reference, document) {
-			t.Fatalf("model did not receive the complete public guide %q: %v", reference.ID, err)
+			document := data["reference"].(authorguide.Document)
+			if section == "overview" && document.Content != published.Content {
+				t.Fatal("platform examples lost")
+			}
+			const note = "Host integration guidance"
+			data["host"] = note
+			encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess,
+				Data: data})
+			if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 {
+				t.Fatalf("guide lost at model boundary: %s %v %d", reference.ID, err, len(encoded.text))
+			}
+			var reply struct {
+				Data struct {
+					Reference   authorguide.Document
+					Host        string
+					NextSection string `json:"next_section"`
+				}
+			}
+			if err := json.Unmarshal(encoded.text, &reply); err != nil || reply.Data.Host != note || !reflect.DeepEqual(reply.Data.Reference, document) {
+				t.Fatalf("model did not receive the complete public guide %q: %v", reference.ID, err)
+			}
+			if section == "overview" && reference.ID == "agent-conversation" && reply.Data.NextSection != "methods" {
+				t.Fatal("missing method reference")
+			}
+			if section == "methods" && reply.Data.NextSection != "" {
+				t.Fatal("unexpected continuation")
+			}
+			section = reply.Data.NextSection
 		}
 	}
 }

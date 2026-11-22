@@ -17,6 +17,8 @@ Floret's canonical send lookup distinguishes a queued input, removal, redirectio
 
 ## Public integration
 
+The author guide overview preserves the published SDK examples. Its `next_section` points to the method declarations, permissions and confirmation requirements of Redeven's registered contract, not the latest upstream contract.
+
 Register 1.3 and exact earlier pins. `client.openAgent(id)` reads verified `agents.json` without starting work; optional `object_key` and profile ID may explicitly adopt a binding with preferences/history. Recheck instance under write lock; retired grants never cross versions. Revision-checked `bindAgent` remains dynamic. `conversations.open({ key, lifetime: "temporary" })` scopes multi-turn history to the window; omit lifetime for saved. Both allow custom UI or `agent.mount`.
 
 Temporary conversations bind a live surface, installation and Agent. Ordinary Flower runs on a memory Floret Host and memory product stores with disposable workspace and live authorization. Bounded reads carry updates; platform subscriptions contain no chat. Detach view or stop turn without deleting conversation; explicit close invalidates exact ID. Surface retirement releases it; another window cannot adopt it. External effects survive. For text-only `temporary.reply`, released synchronous `agent.conversation.client.execute` uses optional view-held prior exchanges and request-local `storage.Memory()`, shutting down before return. No product thread/scratch/history/tools/replay/durable fallback. Model/binding prefs are separate. [Host guide](../../internal/redevpluginintegration/author_capabilities.go) specifies limits for preview and installed calls.

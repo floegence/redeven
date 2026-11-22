@@ -23,6 +23,7 @@ import (
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redeven/internal/redevpluginintegration/authorreference"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redevplugin/v3/pkg/bridge"
 	"github.com/floegence/redevplugin/v3/pkg/execution"
@@ -38,7 +39,7 @@ type conversationServiceProvider struct {
 }
 
 func TestFlowerRegistersOnlyImplementedConversationContracts(t *testing.T) {
-	contracts, err := supportedFlowerConversationContracts()
+	contracts, err := authorreference.FlowerContracts()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +256,7 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 	resolved.CanRead = true
 	resolved.CanWrite = true
 	ctx := sessionctx.WithContext(context.WithValue(t.Context(), trustedOriginContextKey{}, "https://env.example.test"), resolved)
-	contracts, err := supportedFlowerConversationContracts()
+	contracts, err := authorreference.FlowerContracts()
 	if err != nil {
 		t.Fatal(err)
 	}

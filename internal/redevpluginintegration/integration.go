@@ -21,6 +21,7 @@ import (
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/pluginmarket"
+	"github.com/floegence/redeven/internal/redevpluginintegration/authorreference"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/floegence/redevplugin/v3/pkg/agentwork"
@@ -475,7 +476,7 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 		capabilities = &host.CapabilityModule{Registry: registry}
 	}
 	if opts.flowerAdapter != nil {
-		contracts, e := supportedFlowerConversationContracts()
+		contracts, e := authorreference.FlowerContracts()
 		if e != nil {
 			return host.Config{}, nil, nil, e
 		}

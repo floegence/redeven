@@ -19,7 +19,6 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/agentconversation"
 	"github.com/floegence/redevplugin/v3/pkg/authoring"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
-	"github.com/floegence/redevplugin/v3/pkg/capabilitycontract"
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	"github.com/floegence/redevplugin/v3/pkg/manifest"
 	"github.com/floegence/redevplugin/v3/pkg/mutation"
@@ -38,21 +37,6 @@ type agentConversationAdapter struct {
 	closed        bool
 	streams       sync.WaitGroup
 	lifecycleWake chan struct{}
-}
-
-func supportedFlowerConversationContracts() ([]capabilitycontract.KnownContract, error) {
-	contracts, err := agentconversation.SupportedContracts()
-	if err != nil {
-		return nil, err
-	}
-	supported := make([]capabilitycontract.KnownContract, 0, len(contracts))
-	for _, contract := range contracts {
-		switch contract.Pin.ContractVersion {
-		case "1.0.0", "1.1.0", "1.2.0", "1.3.0":
-			supported = append(supported, contract)
-		}
-	}
-	return supported, nil
 }
 
 func (a *agentConversationAdapter) wakeLifecycle() {

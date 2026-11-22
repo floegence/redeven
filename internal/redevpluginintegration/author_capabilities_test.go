@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/redevpluginintegration/authorreference"
 	"github.com/floegence/redevplugin/v3/pkg/authorguide"
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	"github.com/floegence/redevplugin/v3/pkg/version"
@@ -113,6 +114,30 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 					}
 					if guide.Binding == nil || guide.Binding.Contract != bindings[0].Contract {
 						t.Fatal("guide and runtime contract differ")
+					}
+					if result["next_section"] != "methods" || len(guide.Methods) != 0 {
+						t.Fatal("missing method section link")
+					}
+					page, err := a.AuthorOperation(ctx, f.meta, d.WorkspaceID, "read_guide", map[string]any{"document_id": ref.ID, "section": "methods"})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if raw, err := json.Marshal(page); err != nil || len(raw) > 11800 {
+						t.Fatalf("methods budget: %d, %v", len(raw), err)
+					}
+					methods := page.(map[string]any)["reference"].(authorguide.Document)
+					contracts, err := authorreference.FlowerContracts()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if methods.Binding.Contract != bindings[0].Contract || len(methods.Methods) != len(contracts[0].Contract.Methods) {
+						t.Fatal("method section not bound to host registration")
+					}
+					for index, method := range contracts[0].Contract.Methods {
+						example := methods.Methods[index]
+						if example.Declaration.Route.TargetMethod != method.Name || example.Effect != method.Effect || !reflect.DeepEqual(example.RequiredPermissions, method.RequiredPermissions) || example.ConfirmationRequired != (method.Confirmation != nil && method.Confirmation.Mode == "required") {
+							t.Fatal("incorrect method example", method.Name)
+						}
 					}
 				}
 			}
