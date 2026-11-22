@@ -45,9 +45,11 @@ export function ImagePreviewPane(props: ImagePreviewPaneProps) {
     <div class="redeven-file-preview-canvas relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
       <FilePreviewZoomControls zoom={zoom} kind="Image" />
       <div ref={setViewport} {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} onWheel={handleWheel} onKeyDown={handleKeyDown}
-        class="image-preview-viewport relative min-h-0 min-w-0 flex-1 overflow-auto p-3 [overflow-anchor:none]" tabindex="0" role="region" aria-label={i18n.t('uiCopy.preview.imageViewport')}>
+        class="image-preview-viewport relative min-h-0 min-w-0 flex-1 p-3 [overflow-anchor:none]"
+        classList={{ 'overflow-clip': zoom.mode() === 'contain', 'overflow-auto': zoom.mode() !== 'contain' }}
+        tabindex="0" role="region" aria-label={i18n.t('uiCopy.preview.imageViewport')}>
         <Show when={!failed()} fallback={<FilePreviewErrorState errorType="render_error" />}>
-          <div class="relative grid place-items-center" style={{ width: `${Math.max(width(), zoom.viewportSize()?.width ?? 0)}px`, height: `${Math.max(height(), zoom.viewportSize()?.height ?? 0)}px` }}>
+          <div class="relative grid h-max min-h-full w-max min-w-full place-items-center">
             <Show when={props.objectUrl} keyed fallback={<div class="text-[length:var(--floe-type-body)] text-muted-foreground">{i18n.t('uiCopy.preview.loadingImage')}</div>}>{source => (
               <img data-preview-zoom-content src={source} alt={props.item?.name ?? i18n.t('uiCopy.preview.imageAlt')} class="block max-w-none shrink-0 select-none" draggable={false}
                 style={{ width: `${width()}px`, height: `${height()}px` }}

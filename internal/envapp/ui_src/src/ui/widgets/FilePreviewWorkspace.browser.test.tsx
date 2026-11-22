@@ -10,6 +10,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createFlowerContextSources, FlowerContextSources } from '../flower/FlowerContextSource';
 import { FilePreviewContext } from './FilePreviewContext';
 import { FilePreviewHost } from './FilePreviewHost';
+import { writeUIStorageJSON } from '../services/uiStorage';
+import { floatingWindowStorageKey } from './PersistentFloatingWindow';
 import { createFilePreviewWorkspace, type FilePreviewWorkspace } from './createFilePreviewWorkspace';
 const transport = vi.hoisted(() => ({ read: vi.fn(), enqueue: vi.fn(), copy: vi.fn() }));
 vi.mock('../utils/fileStreamReader', () => ({ openReadFileStreamChannel: (...args: unknown[]) => transport.read(...args) }));
@@ -43,6 +45,48 @@ async function openFind() {
   await expect.element(item).toBeEnabled();
   await userEvent.click(item);
 }
+
+it('keeps a fitted image still in the floating window and restores it after scrolling at actual size', async () => {
+  await page.viewport(1400, 1000);
+  writeUIStorageJSON(floatingWindowStorageKey('file-preview'), { x: 40, y: 60, width: 707, height: 440 });
+  const workspace = mount('dark');
+  const canvas = document.createElement('canvas');
+  canvas.width = 1440; canvas.height = 758;
+  const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!), 'image/png'));
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  transport.read.mockResolvedValueOnce({ meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } });
+  await workspace.openPreview(file('capture.png'));
+  await expect.poll(() => document.querySelector<HTMLImageElement>('.image-preview-viewport img')?.naturalWidth).toBe(1440);
+  const image = document.querySelector<HTMLImageElement>('.image-preview-viewport img')!;
+  const viewport = image.closest<HTMLElement>('.image-preview-viewport')!;
+  const windowRoot = image.closest<HTMLElement>('[data-floe-geometry-surface="floating-window"]')!;
+  const controls = windowRoot.querySelector('.image-preview-controls')!;
+  const trigger = controls.querySelector<HTMLElement>('[data-floe-dropdown-trigger]')!;
+  await expect.poll(() => controls.textContent).toContain('47%');
+  await Promise.all(windowRoot.getAnimations({ subtree: true }).filter(animation => animation.effect?.getComputedTiming().endTime !== Infinity).map(animation => animation.finished.catch(() => {})));
+  const rect = () => image.getBoundingClientRect().toJSON();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const initial = rect();
+  for (let frame = 0; frame < 120; frame++) { await new Promise(requestAnimationFrame); expect(rect()).toEqual(initial); }
+  await userEvent.click(trigger);
+  await userEvent.click(page.getByRole('menuitem', { name: 'Actual size', exact: true }));
+  expect(image.getBoundingClientRect().width).toBe(image.naturalWidth);
+  for (const horizontal of [0, viewport.scrollWidth]) {
+    for (const vertical of [0, viewport.scrollHeight]) {
+      viewport.scrollLeft = horizontal; viewport.scrollTop = vertical;
+      const view = viewport.getBoundingClientRect(), content = image.getBoundingClientRect();
+      if (horizontal) expect(content.right).toBeLessThanOrEqual(view.right);
+      else expect(content.left).toBeGreaterThanOrEqual(view.left);
+      if (vertical) expect(content.bottom).toBeLessThanOrEqual(view.bottom);
+      else expect(content.top).toBeGreaterThanOrEqual(view.top);
+    }
+  }
+  await userEvent.click(trigger);
+  await userEvent.click(page.getByRole('menuitem', { name: 'Fit to window', exact: true }));
+  await expect.poll(rect).toEqual(initial);
+  expect(document.querySelector('.image-preview-viewport img')).toBe(image);
+  expect(transport.read).toHaveBeenCalledTimes(1);
+}, 15000);
 
 it.each([
   ['docx', docxURL, 'Second page', '1 of 1'],

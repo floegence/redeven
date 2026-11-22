@@ -3,7 +3,7 @@ type: UI Contract
 title: File preview rendering, formats and viewport
 tags: [ui, files, preview, viewport, rendering]
 lifecycle: contract
-reviewed_at: "2026-11-20"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Product owns source/authority/modes; released renderers own parsing/layout. More
 
 ## Viewport and formats
 
-[Floating layers](env-app-floating-layer-order.md) clamp title/actions with local scroll. Fit uses local CSS extent minus padding/scrollbar, not canvas transform. Lazy Floe PDF owns native layers and CSS; fence one PDF/PPTX renderer per page. Images/attachments shrink to fit.
+[Floating layers](env-app-floating-layer-order.md) clamp title/actions with local scroll. Fit uses local CSS extent minus padding/scrollbar, not canvas transform. Lazy Floe PDF owns native layers and CSS; fence one PDF/PPTX renderer per page. Images/attachments shrink to fit. In the image viewer, Fit to window centers the whole image without scrollbars, including at fractional viewport sizes. Actual size and manual zoom allow scrolling to every edge when the image is larger than the viewport.
 
 Localized More/Mod+F searches text, code, Markdown, PDF, DOCX, PPTX, HTML and sheets/delimited, not media. Published search owns literal case-insensitive counts/navigation, Enter/Shift+Enter/Escape and highlights without replacing nodes or selecting controls/line numbers. Active document owns search/header/theme; replacement resets, Escape precedes window. Markdown hides controls without reflow. Use native Monaco/PDF/sheet search, PPTX all-slide index, private HTML channel, DOCX ranges and same CSV action.
 

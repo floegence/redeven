@@ -182,6 +182,45 @@ describe('File preview sizing with real renderers', () => {
     expect(image.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom);
   });
 
+  it('keeps a fitted PNG still at fractional viewport sizes, including after manual zoom', async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1440; canvas.height = 758;
+    const source = canvas.toDataURL('image/png');
+    const host = mount(() => <ImagePreviewPane descriptor={{ mode: 'image' }} objectUrl={source} />, 704.625, 405.625);
+    host.style.zoom = '1.1';
+    const viewport = host.querySelector<HTMLElement>('.image-preview-viewport')!;
+    const image = viewport.querySelector('img')!;
+    const checkStill = async () => {
+      await vi.waitFor(() => expect(zoomMenuTrigger(host).getAttribute('aria-label')).toContain('Fit to window ·'));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const initial = image.getBoundingClientRect();
+      for (let frame = 0; frame < 30; frame++) {
+        await new Promise(requestAnimationFrame);
+        expect(image.getBoundingClientRect().toJSON()).toEqual(initial.toJSON());
+      }
+      assertContained(viewport, image);
+      const view = viewport.getBoundingClientRect();
+      expect(Math.abs(initial.left + initial.right - view.left - view.right)).toBeLessThan(2);
+      expect(Math.abs(initial.top + initial.bottom - view.top - view.bottom)).toBeLessThan(2);
+      return initial.width;
+    };
+    await vi.waitFor(() => expect(zoomMenuTrigger(host).getAttribute('aria-label')).toContain('47%'));
+    const originalWidth = await checkStill();
+    host.style.width = '594.625px';
+    expect(await checkStill()).toBeLessThan(originalWidth);
+    await userEvent.click(host.querySelector<HTMLButtonElement>('button[aria-label="Zoom in image preview"]')!);
+    expect(viewport.scrollWidth).toBeGreaterThan(viewport.clientWidth);
+    expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+    viewport.scrollLeft = viewport.scrollWidth; viewport.scrollTop = viewport.scrollHeight;
+    expect(image.getBoundingClientRect().right).toBeLessThanOrEqual(viewport.getBoundingClientRect().right);
+    expect(image.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom);
+    host.style.width = '704.625px';
+    await selectZoomMode(host, 'Fit to window');
+    expect(await checkStill()).toBe(originalWidth);
+    expect(viewport.scrollLeft).toBe(0);
+    expect(viewport.scrollTop).toBe(0);
+  });
+
   it.each([10, 100000])('keeps manual zoom monotonic outside its bounds for a %spx image', async size => {
     const source = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"/>`)}`;
     const host = mount(() => <ImagePreviewPane descriptor={{ mode: 'image' }} objectUrl={source} />, 400, 320);
