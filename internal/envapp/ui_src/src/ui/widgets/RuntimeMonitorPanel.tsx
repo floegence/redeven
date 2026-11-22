@@ -28,6 +28,7 @@ import { PermissionEmptyState } from './PermissionEmptyState';
 import { ActivityPageLoading } from '../primitives/ActivityPageLoading';
 import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { useI18n } from '../i18n';
+import { formatSpeed, resolveNetworkAxis } from '../utils/monitorNetworkSpeed';
 
 export type RuntimeMonitorPanelVariant = 'page' | 'workbench';
 
@@ -43,21 +44,6 @@ type chart_sample = {
   netIn: number;
   netOut: number;
 };
-
-function formatSpeed(bytesPerSecond: number): string {
-  const bps = Number(bytesPerSecond ?? 0);
-  if (!Number.isFinite(bps) || bps <= 0) return '0 B/s';
-
-  const units = ['B/s', 'kB/s', 'MB/s', 'GB/s'];
-  let value = bps;
-  let idx = 0;
-  while (value >= 1024 && idx < units.length - 1) {
-    value /= 1024;
-    idx += 1;
-  }
-  const rounded = idx === 0 ? Math.round(value) : Math.round(value * 100) / 100;
-  return `${rounded} ${units[idx]}`;
-}
 
 function formatTimeLabel(ts: number): string {
   const d = new Date(Number(ts ?? 0));
@@ -541,7 +527,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
         }
       >
         <Show when={data() || error()} fallback={<ActivityPageLoading />}>
-        <div class="max-w-7xl mx-auto space-y-3 h-full flex flex-col">
+        <div class="@container max-w-7xl mx-auto space-y-3 h-full flex flex-col">
           <Show when={!data() && error()}>
             <Panel class="border-error/40">
               <PanelContent class="p-3 text-xs">
@@ -551,7 +537,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
             </Panel>
           </Show>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-shrink-0">
+        <div class="grid grid-cols-1 @min-[62rem]:grid-cols-2 gap-3 flex-shrink-0">
           <Panel class="overflow-hidden">
             <PanelContent class="p-3 space-y-2">
               <For each={[chartToken()]}>
@@ -596,7 +582,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
                     showLegend
                     yMin={0}
                     smooth={false}
-                    formatYTick={(v) => formatSpeed(v)}
+                    resolveYAxis={resolveNetworkAxis}
                     formatTooltipValue={(v) => formatSpeed(v)}
                     maxXAxisLabels={6}
                   />

@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Runtime system monitoring
 tags: [architecture, runtime, monitoring]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Monitor owns one CPU/memory/network/process snapshot for page and Workbench. All
 
 ## Sampling and presentation
 The service refreshes system metrics every two seconds and process metrics every ten seconds.
+
+Activity and Workbench arrange the charts by the panel's available width. The network axis uses one rate unit for the visible upload/download window and evenly spaced numeric ticks. The shared chart measures rendered labels and retains the required gutter between samples. Header and hover readings keep per-sample units and precision; scale rounding never changes the measured rates.
 
 Totals are not a persisted usage ledger and are not reset to zero when Redeven starts.
 
@@ -32,3 +34,4 @@ Existing client request errors retain their Retry action, subsequent polling, an
 
 - `redeven:internal/monitor/service.go` - Source.
 - `redeven:internal/monitor/network_counters_test.go` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/widgets/RuntimeMonitorDensity.browser.test.tsx` - Chart layout, live updates and hover acceptance.

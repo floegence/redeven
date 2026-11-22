@@ -5,7 +5,8 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { RuntimeMonitorPanel } from './RuntimeMonitorPanel';
 
 const failures = vi.hoisted(() => ({ monitor: '', sessions: '' }));
-afterEach(() => { failures.monitor = ''; failures.sessions = ''; });
+const rates = vi.hoisted(() => ({ received: 10, sent: 20 }));
+afterEach(() => { failures.monitor = ''; failures.sessions = ''; rates.received = 10; rates.sent = 20; });
 
 vi.mock('@floegence/floe-webapp-core', async original => ({
   ...await original<typeof import('@floegence/floe-webapp-core')>(),
@@ -21,12 +22,64 @@ vi.mock('../protocol/redeven_v1', () => ({
   useRedevenRpc: () => ({
     monitor: { getSysMonitor: async () => { if (failures.monitor) throw new Error(failures.monitor); return ({ cpuUsage: 12.5, cpuCores: 8, loadAverage: [1, 0.5, 0.25],
       memoryTotalBytes: 17179869184, memoryUsedBytes: 8589934592, networkBytesReceived: 100, networkBytesSent: 200,
-      networkSpeedReceived: 10, networkSpeedSent: 20, platform: 'darwin', timestampMs: 1000,
+      networkSpeedReceived: rates.received, networkSpeedSent: rates.sent, platform: 'darwin', timestampMs: 1000,
       processes: Array.from({ length: 25 }, (_, index) => ({ pid: 1000 + index, name: `workspace-worker-${index}`, cpuPercent: 12.5, memoryBytes: 268435456, username: 'developer' })),
     }); } },
     sessions: { listActiveSessions: async () => { if (failures.sessions) throw new Error(failures.sessions); return { sessions: [] }; } },
   }),
 }));
+
+it.each([
+  { variant: 'page' as const, width: 1400, zoom: 1 },
+  { variant: 'workbench' as const, width: 380, zoom: 1.5 },
+])('keeps network ticks inside the $variant chart at $zoom scale', async ({ variant, width, zoom }) => {
+  await page.viewport(1440, 960);
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  const sample = () => vi.advanceTimersByTimeAsync(2000);
+  rates.received = 224.78 * 1024;
+  rates.sent = 116.58 * 1024;
+  const host = document.createElement('main');
+  host.style.cssText = `width:${width}px;height:620px;zoom:${zoom}`;
+  document.body.append(host);
+  const dispose = render(() => <RuntimeMonitorPanel variant={variant} />, host);
+  onTestFinished(() => { dispose(); host.remove(); });
+  await expect.poll(() => host.querySelectorAll('.chart-svg').length).toBe(2);
+  const [cpu, network] = host.querySelectorAll<SVGSVGElement>('.chart-svg');
+  const axisTicks = () => [...network.querySelector('.chart-axis-labels')!.querySelectorAll('text:not(.chart-axis-unit)')];
+  const plot = () => network.querySelector('.chart-hover-area')!.getBoundingClientRect();
+  const unit = () => network.querySelector('.chart-axis-unit')?.textContent;
+  await sample();
+  await expect.poll(() => network.querySelectorAll('.chart-axis-labels')[1].textContent, { timeout: 5000 }).not.toBe('');
+  await document.fonts.ready;
+  const leftClearance = () => Math.min(...axisTicks().map(tick => tick.getBoundingClientRect().left - network.getBoundingClientRect().left));
+  expect(leftClearance()).toBeGreaterThanOrEqual(0);
+  expect(unit()).toBe('kB/s');
+  const [cpuPanel, networkPanel] = host.querySelector('.grid')!.children;
+  expect(cpuPanel.getBoundingClientRect().top === networkPanel.getBoundingClientRect().top).toBe(variant === 'page');
+  expect(cpu.querySelector('.chart-axis-unit')).toBeNull();
+  const left = plot().left;
+  rates.sent = 1.86 * 1024 ** 2;
+  await sample();
+  await expect.poll(unit, { timeout: 6500 }).toBe('MB/s');
+  expect(axisTicks().map(tick => tick.textContent)).toEqual(['0', '0.5', '1', '1.5', '2']);
+  expect(leftClearance()).toBeGreaterThanOrEqual(0);
+  rates.sent = 116.58 * 1024;
+  await sample();
+  await expect.poll(() => network.closest('.chart-monitoring')!.querySelector('.chart-monitoring-meta')!.textContent, { timeout: 5000 }).toContain('116.58 kB/s');
+  await expect.poll(() => (network.querySelector('path.chart-line')?.getAttribute('d')?.match(/L/g) ?? []).length, { timeout: 6500 }).toBeGreaterThanOrEqual(2);
+  expect(unit()).toBe('MB/s');
+  expect(plot().left).toBe(left);
+  const area = plot();
+  network.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: area.right - 1, clientY: area.top + 4 }));
+  const hoverValues = () => [...network.querySelectorAll('.chart-tooltip-value')].map(label => label.textContent).join(' ');
+  await expect.poll(hoverValues).toContain('224.78 kB/s');
+  await expect.poll(hoverValues).toContain('116.58 kB/s');
+  await page.screenshot({ element: network.closest<HTMLElement>('.chart-monitoring')!, path: `__screenshots__/network-axis-${variant}.png` });
+  await vi.advanceTimersByTimeAsync(60 * 2000);
+  expect(unit()).toBe('kB/s');
+  expect(plot().left).toBe(left);
+}, 25000);
 
 it.each([false, true])('measures real monitoring rows and retains chart content with touch=%s', async touch => {
   await page.viewport(1440, 1000);

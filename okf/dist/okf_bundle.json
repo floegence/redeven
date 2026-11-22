@@ -754,7 +754,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.4, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
             "section_count": 3
           },
           {
@@ -11117,7 +11117,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.",
-        "reviewed_at": "2026-11-17",
+        "reviewed_at": "2026-11-22",
         "tags": [
           "architecture",
           "dependencies",
@@ -11128,7 +11128,7 @@
         "type": "Frontend Contract"
       },
       "body_length": 3415,
-      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.4, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
       "sections": [
         {
           "id": "contract",
@@ -11164,7 +11164,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floe",
+      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.4, FloeBrowser v0.1.28, Floeterm terminal-web v0.20.0, Flowersec Core v5.12.0. Floe",
       "links": [
         {
           "label": "Citations",
@@ -14908,7 +14908,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-22",
         "tags": [
           "architecture",
           "monitoring",
@@ -14917,15 +14917,15 @@
         "title": "Runtime system monitoring",
         "type": "Runtime Contract"
       },
-      "body_length": 1282,
+      "body_length": 1808,
       "summary": "Monitor owns one CPU/memory/network/process snapshot for page and Workbench. All OS-marked loopback interfaces are excluded from the shared network counters/rates. Failed network samples never enter history or fall back to unfiltered totals; later samples recover independently while other metrics remain usable.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Sampling and presentation\nThe service refreshes system metrics every two seconds and process metrics every ten seconds.\n\nTotals are not a persisted usage ledger and are not reset to zero when Redeven starts.\n\n## Network accounting\nEach sample reads interface metadata through Go's `net.Interfaces()` and individual byte counters through the published gopsutil per-interface API.\n\nInterface topology changes retain the existing aggregate-counter rate behavior rather than introducing a second rate algorithm.",
-          "char_count": 510
+          "body": "## Sampling and presentation\nThe service refreshes system metrics every two seconds and process metrics every ten seconds.\n\nActivity and Workbench arrange the charts by the panel's available width. The network axis uses one rate unit for the visible upload/download window and evenly spaced numeric ticks. The shared chart measures rendered labels and retains the required gutter between samples. Header and hover readings keep per-sample units and precision; scale rounding never changes the measured rates.\n\nTotals are not a persisted usage ledger and are not reset to zero when Redeven starts.\n\n## Network accounting\nEach sample reads interface metadata through Go's `net.Interfaces()` and individual byte counters through the published gopsutil per-interface API.\n\nInterface topology changes retain the existing aggregate-counter rate behavior rather than introducing a second rate algorithm.",
+          "char_count": 896
         },
         {
           "id": "boundaries",
@@ -14938,8 +14938,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/monitor/service.go` - Source.\n- `redeven:internal/monitor/network_counters_test.go` - Tests.",
-          "char_count": 112
+          "body": "- `redeven:internal/monitor/service.go` - Source.\n- `redeven:internal/monitor/network_counters_test.go` - Tests.\n- `redeven:internal/envapp/ui_src/src/ui/widgets/RuntimeMonitorDensity.browser.test.tsx` - Chart layout, live updates and hover acceptance.",
+          "char_count": 252
         }
       ],
       "evidence": [
@@ -14952,6 +14952,11 @@
           "id": "redeven:internal/monitor/network_counters_test.go:0:tests.",
           "source": "redeven:internal/monitor/network_counters_test.go",
           "description": "Tests."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/widgets/RuntimeMonitorDensity.browser.test.tsx:0:chart layout, live updates and hover acceptance.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/widgets/RuntimeMonitorDensity.browser.test.tsx",
+          "description": "Chart layout, live updates and hover acceptance."
         }
       ],
       "snippet": "Monitor owns one CPU/memory/network/process snapshot for page and Workbench. All OS-marked loopback interfaces are excluded from the shared network counters/rates. Failed network samples never enter history or fall back to unfiltered totals",
@@ -25901,5 +25906,5 @@
       ]
     }
   ],
-  "source_sha256": "8a0e6780380a696e6ec573929bbcc50ce4b12b944dc7b40d17c6c25eae1458c8"
+  "source_sha256": "7f975a4332ca1bbace12e579f5cb19267b4e8834f7c1aed413ef18e18e4889e6"
 }
